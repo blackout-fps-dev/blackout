@@ -49,7 +49,7 @@ public class FootballBootstrap : MonoBehaviour
     void Awake()
     {
         Screen.orientation = ScreenOrientation.LandscapeLeft;
-        QualitySettings.shadows = true;
+        QualitySettings.shadows = ShadowQuality.All;
         Application.targetFrameRate = 60;
         BuildLighting();
         BuildPitch();
