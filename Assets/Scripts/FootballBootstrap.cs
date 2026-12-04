@@ -46,6 +46,17 @@ public class FootballBootstrap : MonoBehaviour
         public float stam = 1f;
     }
 
+    // Safety net: if the scene has no bootstrap (e.g. an empty scene was built), create one.
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static void BootIfMissing()
+    {
+        if (Object.FindFirstObjectByType<FootballBootstrap>() == null)
+        {
+            var go = new GameObject("FootballBootstrap");
+            go.AddComponent<FootballBootstrap>();
+        }
+    }
+
     void Awake()
     {
         Screen.orientation = ScreenOrientation.LandscapeLeft;

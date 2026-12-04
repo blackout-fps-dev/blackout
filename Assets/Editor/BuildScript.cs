@@ -9,29 +9,33 @@ public class BuildScript
 {
     public static void BuildAndroid()
     {
-        const string scenePath = "Assets/Scenes/Slice.unity";
+        const string scenePath = "Assets/Scenes/Football.unity";
         if (!File.Exists(scenePath))
         {
             Directory.CreateDirectory("Assets/Scenes");
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            var go = new GameObject("FootballBootstrap");
+            go.AddComponent<FootballBootstrap>();
             EditorSceneManager.SaveScene(scene, scenePath);
         }
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(scenePath, true) };
 
         PlayerSettings.companyName = "Instinct";
-        PlayerSettings.productName = "Unity Slice";
-        PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "com.instinct.unityslice");
+        PlayerSettings.productName = "Football 3D";
+        PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "com.sostawy.football3d");
         PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
         PlayerSettings.SetScriptingBackend(BuildTargetGroup.Android, ScriptingImplementation.IL2CPP);
         PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
-        PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel22;
+        // 26 is the lowest API level Unity 6 accepts (AndroidApiLevel22 members are obsolete errors).
+        PlayerSettings.Android.minSdkVersion = (AndroidSdkVersions)26;
         PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
+        PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { UnityEngine.Rendering.GraphicsDeviceType.OpenGLES3 });
 
         Directory.CreateDirectory("Builds");
         var options = new BuildPlayerOptions
         {
             scenes = new[] { scenePath },
-            locationPathName = "Builds/UnitySlice.apk",
+            locationPathName = "Builds/Football3D.apk",
             target = BuildTarget.Android,
             options = BuildOptions.None
         };
