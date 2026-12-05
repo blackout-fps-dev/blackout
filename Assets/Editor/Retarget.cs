@@ -98,6 +98,9 @@ public static class Retarget
         if (Done()) return;
         foreach (var ap in AssetDatabase.GetAllAssetPaths())
             if (ap.Contains("Models/Soldier")) Debug.Log("RETRACHPATH " + ap + " type=" + AssetDatabase.GetMainAssetTypeAtPath(ap));
+        // A fresh cloud build starts with an empty Library: the model is registered in the asset
+        // database but not imported yet, so force one import before asking for its importer.
+        AssetDatabase.ImportAsset(DstPath, ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);
         // The soldier is a plain FBX with a Mixamo skeleton: import it as a generic rig so the raw
         // bone transforms are exposed and our baked clips bind to them directly.
         var mi = AssetImporter.GetAtPath(DstPath) as ModelImporter;
