@@ -485,10 +485,11 @@ public class FpsGame : MonoBehaviour
             }
             bool canSee = los && d < 45f;
             if (canSee) { e.lastSeen = 0f; e.lastKnown = tp; } else e.lastSeen += dt;
+            UpdateDirector(dt);
             e.stT += dt; e.think -= dt; e.nadeCd -= dt;
             if (Time.time > squadNext[e.team])
             {
-                squadNext[e.team] = Time.time + UnityEngine.Random.Range(5f, 8f);
+                squadNext[e.team] = Time.time + Mathf.Lerp(9f, 3.5f, aiAggro) * UnityEngine.Random.Range(0.85f, 1.15f);
                 Enemy lead = null; float bestHp = -1f;
                 foreach (var o in enemies) if (o.hp > 0f && o.team == e.team && o.hp > bestHp) { bestHp = o.hp; lead = o; }
                 bool strong = mates >= foes;
@@ -568,8 +569,8 @@ public class FpsGame : MonoBehaviour
                 e.shootCd -= dt;
                 if (e.shootCd <= 0f)
                 {
-                    e.shootCd = e.st == AIState.Suppress ? UnityEngine.Random.Range(0.4f, 0.85f) : UnityEngine.Random.Range(0.7f, 1.7f);
-                    float spread = e.st == AIState.Suppress ? 0.9f : 0.45f;
+                    e.shootCd = (e.st == AIState.Suppress ? UnityEngine.Random.Range(0.4f, 0.85f) : UnityEngine.Random.Range(0.7f, 1.7f)) * Mathf.Lerp(1.35f, 0.72f, aiAggro);
+                    float spread = (e.st == AIState.Suppress ? 0.9f : 0.45f) * Mathf.Lerp(1.3f, 0.75f, aiAggro);
                     var aim = tp + Vector3.up * 1.15f + new Vector3(UnityEngine.Random.Range(-spread, spread), UnityEngine.Random.Range(-0.35f, 0.35f), UnityEngine.Random.Range(-spread, spread));
                     AddTracer(eye + e.t.forward * 0.7f, aim);
                     if (e.h != null) e.h.Play(Human.A.Shoot);
@@ -688,6 +689,21 @@ public class FpsGame : MonoBehaviour
     static readonly float[] GunLen = { 1.00f, 0.40f, 0.82f, 1.08f, 0f, 1.28f, 1.06f }, GunTop = { 0.06f, 0.05f, 0.05f, 0.06f, 0f, 0.055f, 0.07f }, GunZ = { 0.30f, 0.22f, 0.26f, 0.32f, 0f, 0.34f, 0.32f };
     float reloadTotal = 2f; int reloadStage;
     int shotIdx; float recoilIdxT, spreadAdd, spread = 0.5f, hitMarkerT; bool hitKill;
+    // AI director: it reads how the player is actually doing (accuracy, health, kills) and moves the
+    // whole enemy team between cautious and aggressive instead of running one fixed difficulty.
+    float aiAggro = 0.5f, aiDirT, dmgTaken; int shotsFired, shotsHit;
+    void UpdateDirector(float dt)
+    {
+        aiDirT -= dt;
+        if (aiDirT > 0f) return;
+        aiDirT = 5f;
+        float acc = shotsFired > 0 ? (float)shotsHit / shotsFired : 0.45f;
+        float score = Mathf.Clamp01(acc * 0.45f + Mathf.Clamp01(health / 100f) * 0.35f + Mathf.Clamp01(kills / 12f) * 0.20f);
+        aiAggro = Mathf.Lerp(aiAggro, score, 0.5f);
+        float bias = FpsSettings.difficulty == 0 ? -0.14f : FpsSettings.difficulty == 2 ? 0.16f : 0f;
+        aiAggro = Mathf.Clamp01(aiAggro + bias);
+        shotsFired = 0; shotsHit = 0; dmgTaken = 0f;
+    }
     readonly List<string> feedText = new List<string>(); readonly List<float> feedT = new List<float>();
 
     // touch buttons
@@ -1361,7 +1377,7 @@ public class FpsGame : MonoBehaviour
     {
         if (curW == 4) { MeleeStab(); return; }
         var w = wpns[curW];
-        fireCd = w.cd; ammo--; shotIdx++; recoilIdxT = 0.28f;
+        fireCd = w.cd; ammo--; shotIdx++; recoilIdxT = 0.28f; shotsFired++;
         float ae = 1f - 0.35f * adsT;
         float vk = w.kick * Mathf.Lerp(0.8f, 1.3f, Mathf.Clamp01(shotIdx / 10f)) * ae;
         float hk = Pat(curW, shotIdx) * 2.2f * ae + UnityEngine.Random.Range(-0.05f, 0.05f);
@@ -1396,7 +1412,7 @@ public class FpsGame : MonoBehaviour
             {
                 bool head = hit.collider.gameObject.name == "Head";
                 e.hp -= head ? 100f : w.dmg; e.flash = 0.08f; e.alert = true;
-                if (e.h != null && e.hp > 0) e.h.Play(Human.A.Hit); hitMarkerT = 0.18f; hitKill = false; PlayFx(cHit, 0.9f); BloodBurst(hit.point, dir, e.hp <= 0);
+                if (e.h != null && e.hp > 0) e.h.Play(Human.A.Hit); hitMarkerT = 0.18f; hitKill = false; PlayFx(cHit, 0.9f); BloodBurst(hit.point, dir, e.hp <= 0); shotsHit++;
                 if (e.h != null) Human.Bloody(e.h.visual, 0.34f); else Human.Bloody(e.t, 0.34f);
                 if (e.hp <= 0)
                 {
