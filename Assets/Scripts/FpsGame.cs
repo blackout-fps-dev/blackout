@@ -1717,13 +1717,13 @@ public class FpsGame : MonoBehaviour
 
         // squad score
         int a0 = Alive(TeamPlayer), a1 = Alive(TeamRival);
-        float tw = W * 0.40f, tx0 = W * 0.5f - tw * 0.5f, ty0 = H * 0.030f, th0 = H * 0.075f, gap = W * 0.004f;
-        RBox(new Rect(tx0, ty0, tw * 0.5f - gap, th0), new Color(0.12f, 0.26f, 0.55f, 0.62f), th0 * 0.16f);
-        RBox(new Rect(tx0 + tw * 0.5f + gap, ty0, tw * 0.5f - gap, th0), new Color(0.55f, 0.18f, 0.13f, 0.62f), th0 * 0.16f);
-        Txt(new Rect(tx0, ty0, tw * 0.5f - gap, th0 * 0.62f), "METRO  " + teamKills[TeamPlayer], sBig, FS(0.040f), Color.white, TextAnchor.MiddleCenter);
-        Txt(new Rect(tx0, ty0 + th0 * 0.58f, tw * 0.5f - gap, th0 * 0.40f), a0 + " / " + PerTeam + " ALIVE", sSmall, FS(0.019f), new Color(1, 1, 1, 0.75f), TextAnchor.MiddleCenter);
-        Txt(new Rect(tx0 + tw * 0.5f + gap, ty0, tw * 0.5f - gap, th0 * 0.62f), teamKills[TeamRival] + "  STREET", sBig, FS(0.040f), Color.white, TextAnchor.MiddleCenter);
-        Txt(new Rect(tx0 + tw * 0.5f + gap, ty0 + th0 * 0.58f, tw * 0.5f - gap, th0 * 0.40f), a1 + " / " + PerTeam + " ALIVE", sSmall, FS(0.019f), new Color(1, 1, 1, 0.75f), TextAnchor.MiddleCenter);
+        float tw = W * 0.40f, tx0 = W * 0.5f - tw * 0.5f, ty0 = H * 0.030f, th0 = H * 0.075f, hgap = W * 0.004f;
+        RBox(new Rect(tx0, ty0, tw * 0.5f - hgap, th0), new Color(0.12f, 0.26f, 0.55f, 0.62f), th0 * 0.16f);
+        RBox(new Rect(tx0 + tw * 0.5f + hgap, ty0, tw * 0.5f - hgap, th0), new Color(0.55f, 0.18f, 0.13f, 0.62f), th0 * 0.16f);
+        Txt(new Rect(tx0, ty0, tw * 0.5f - hgap, th0 * 0.62f), "METRO  " + teamKills[TeamPlayer], sBig, FS(0.040f), Color.white, TextAnchor.MiddleCenter);
+        Txt(new Rect(tx0, ty0 + th0 * 0.58f, tw * 0.5f - hgap, th0 * 0.40f), a0 + " / " + PerTeam + " ALIVE", sSmall, FS(0.019f), new Color(1, 1, 1, 0.75f), TextAnchor.MiddleCenter);
+        Txt(new Rect(tx0 + tw * 0.5f + hgap, ty0, tw * 0.5f - hgap, th0 * 0.62f), teamKills[TeamRival] + "  STREET", sBig, FS(0.040f), Color.white, TextAnchor.MiddleCenter);
+        Txt(new Rect(tx0 + tw * 0.5f + hgap, ty0 + th0 * 0.58f, tw * 0.5f - hgap, th0 * 0.40f), a1 + " / " + PerTeam + " ALIVE", sSmall, FS(0.019f), new Color(1, 1, 1, 0.75f), TextAnchor.MiddleCenter);
 
         // kill feed
         for (int i = 0; i < feedText.Count; i++)
