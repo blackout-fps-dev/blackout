@@ -1228,7 +1228,7 @@ public class FpsGame : MonoBehaviour
                 e.hp -= w.dmg; e.flash = 0.1f; e.alert = true;
                 if (e.h != null && e.hp > 0) e.h.Play(Human.A.Hit);
                 hitMarkerT = 0.2f; hitKill = false;
-                if (e.h != null) Models.Bloody(e.h.visual, 0.5f); else Models.Bloody(e.t, 0.5f);
+                if (e.h != null) Human.Bloody(e.h.visual, 0.5f); else Human.Bloody(e.t, 0.5f);
                 BloodBurst(hit.point, cam.forward, e.hp <= 0);
                 if (e.hp <= 0)
                 {
@@ -1271,7 +1271,7 @@ public class FpsGame : MonoBehaviour
                 bool head = hit.collider.gameObject.name == "Head";
                 e.hp -= head ? 100f : w.dmg; e.flash = 0.08f; e.alert = true;
                 if (e.h != null && e.hp > 0) e.h.Play(Human.A.Hit); hitMarkerT = 0.18f; hitKill = false; PlayFx(cHit, 0.9f); BloodBurst(hit.point, dir, e.hp <= 0);
-                if (e.h != null) Models.Bloody(e.h.visual, 0.34f); else Models.Bloody(e.t, 0.34f);
+                if (e.h != null) Human.Bloody(e.h.visual, 0.34f); else Human.Bloody(e.t, 0.34f);
                 if (e.hp <= 0)
                 {
                     kills++; hitKill = true; teamKills[TeamPlayer]++; Say(e, voiceDeath, 1f, 0f);
