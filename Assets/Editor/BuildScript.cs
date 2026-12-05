@@ -16,6 +16,9 @@ public class BuildScript
         AssetDatabase.CreateAsset(m, "Assets/Resources/FpsMats/" + name + ".mat");
     }
 
+    // The Cloud Build target may still call the diagnostic entry point name.
+    public static void BuildDiagnosticAndroid() { BuildAndroid(); }
+
     public static void BuildAndroid()
     {
         // Materials are real assets in Resources so the Standard shader is packed into the player.
