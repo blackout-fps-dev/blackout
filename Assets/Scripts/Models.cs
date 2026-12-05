@@ -242,3 +242,97 @@ public class Human
 
     public void SetVisible(bool v) { if (visual != null) visual.gameObject.SetActive(v); }
 }
+
+// Real modular building facades (Quaternius Downtown City MegaKit, CC0).
+public static class Bld
+{
+    static readonly Dictionary<string, bool> flip = new Dictionary<string, bool>();
+    static readonly Dictionary<string, Material> matCache = new Dictionary<string, Material>();
+    public static Transform Root;
+    public static int count;
+
+    static Material Q(string miName, Color tint, int tintKey)
+    {
+        string n = miName.Replace("MI_", "").Replace(" (Instance)", "");
+        bool tintable = n == "RedBrick" || n == "RedBrick_Pale" || n == "Trim";
+        string key = n + (tintable ? "#" + tintKey : "");
+        Material m;
+        if (matCache.TryGetValue(key, out m)) return m;
+        var src = Resources.Load<Material>("FpsMats/Q_" + n);
+        if (src == null) src = Resources.Load<Material>("FpsMats/Q_Trim");
+        if (src == null) return null;
+        m = src;
+        if (tintable) { m = new Material(src); m.color = tint; }
+        matCache[key] = m; return m;
+    }
+
+    static GameObject Place(string name, Vector3 pos, Quaternion rot, float sx, float sy, float sz, Color tint, int tintKey, bool shadows)
+    {
+        var pf = Resources.Load<GameObject>("Models/Bld/" + name);
+        if (pf == null) return null;
+        var g = UnityEngine.Object.Instantiate(pf, Root, false); g.name = name;
+        var t = g.transform;
+        bool f;
+        if (!flip.TryGetValue(name, out f))
+        {
+            t.localPosition = Vector3.zero; t.localRotation = Quaternion.identity; t.localScale = Vector3.one;
+            var b = Models.BoundsOf(Models.Verts(t, t));
+            f = Mathf.Abs(b.max.z) > Mathf.Abs(b.min.z);
+            flip[name] = f;
+        }
+        t.position = pos; t.rotation = rot * (f ? Quaternion.Euler(0, 180, 0) : Quaternion.identity); t.localScale = new Vector3(sx, sy, sz);
+        foreach (var r in g.GetComponentsInChildren<Renderer>())
+        {
+            var ms = r.sharedMaterials; var nm = new Material[ms.Length];
+            for (int i = 0; i < ms.Length; i++) { var q = ms[i] != null ? Q(ms[i].name, tint, tintKey) : null; nm[i] = q != null ? q : ms[i]; }
+            r.sharedMaterials = nm;
+            if (!shadows) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+        count++;
+        return g;
+    }
+
+    // One street-facing facade: origin = centre of the wall at ground level, outward = which way it faces.
+    public static void Facade(Vector3 origin, Vector3 outward, float width, int floors, float floorH, int seed, float doorOff, Color tint)
+    {
+        if (Root == null) return;
+        var rot = Quaternion.LookRotation(outward, Vector3.up);
+        var right = rot * Vector3.right;
+        int n = Mathf.Max(2, Mathf.RoundToInt(width / 2f)); float step = width / n;
+        bool brick = (seed % 2) == 0;
+        int doorK = Mathf.Clamp(Mathf.RoundToInt((width / 2f + doorOff) / step - 0.5f), 0, n - 1);
+        float sy = floorH / 3f;
+        string win = brick ? "Brick_Window_Square_Single" : "Metal_FullWindow", plain = brick ? "Brick_Plain_3" : "Metal_Plain_3";
+        var start = origin - right * (width / 2f);
+        var off = outward * 0.2f;
+        for (int f = 0; f < floors; f++)
+            for (int k = 0; k < n; k++)
+            {
+                var c = start + right * (step * (k + 0.5f)) + Vector3.up * (f * floorH) + off;
+                string nm;
+                if (f == 0) nm = (k == doorK) ? "DoorFrame_Wooden" : (((k + seed) % 3 == 0) ? "Metal_FirstFloor_Wall" : "Metal_FirstFloor_Window");
+                else nm = ((k + f + seed) % 3 == 2) ? plain : win;
+                Place(nm, c, rot, step / 2f, sy, 1f, tint, seed, true);
+                if (f == 0 && k == doorK) Place("Door_1", c, rot, 1f, 1f, 1f, tint, seed, true);
+            }
+        for (int k = 0; k < n; k++)
+            Place(brick ? "Cornice_Brick_Center" : "Cornice_Metal_Center", start + right * (step * (k + 0.5f)) + Vector3.up * (floors * floorH) + off, rot, step / 2f, 1f, 1f, tint, seed, true);
+        // one solid collider so bullets and holes land on the visible face
+        var col = new GameObject("FacadeCollider"); col.transform.SetParent(Root, false);
+        col.transform.position = origin + Vector3.up * (floors * floorH / 2f) + outward * 0.1f; col.transform.rotation = rot;
+        var bc = col.AddComponent<BoxCollider>(); bc.size = new Vector3(width, floors * floorH, 0.4f);
+    }
+
+    public static void Skyline(Vector3 frontPos, float yaw, string name, bool shadows)
+    {
+        Place(name, frontPos, Quaternion.Euler(0, yaw, 0), 1f, 1f, 1f, Color.white, 0, shadows);
+    }
+
+    public static void Prop(string name, Vector3 pos, float yaw) { Place(name, pos, Quaternion.Euler(0, yaw, 0), 1f, 1f, 1f, Color.white, 0, true); }
+
+    public static void Finish()
+    {
+        if (Root == null) return;
+        try { StaticBatchingUtility.Combine(Root.gameObject); } catch (System.Exception e) { Debug.LogWarning("Combine skipped: " + e.Message); }
+    }
+}

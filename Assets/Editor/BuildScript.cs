@@ -120,6 +120,20 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         AssetDatabase.Refresh();
     }
 
+    static void QMat(string name, string basePath, string normPath, Color tint, float gloss, string emitPath)
+    {
+        var m = new Material(Shader.Find("Standard"));
+        if (basePath != null) m.SetTexture("_MainTex", AssetDatabase.LoadAssetAtPath<Texture2D>(basePath));
+        if (normPath != null) { m.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>(normPath)); m.EnableKeyword("_NORMALMAP"); }
+        m.color = tint; m.SetFloat("_Glossiness", gloss);
+        if (emitPath != null)
+        {
+            m.EnableKeyword("_EMISSION"); m.SetTexture("_EmissionMap", AssetDatabase.LoadAssetAtPath<Texture2D>(emitPath)); m.SetColor("_EmissionColor", new Color(0.85f, 0.8f, 0.7f));
+            m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+        }
+        AssetDatabase.CreateAsset(m, "Assets/Resources/FpsMats/Q_" + name + ".mat");
+    }
+
     static void SetupModels()
     {
         // Model import: meshes readable (runtime measures and orients them), animation only on the clip library.
@@ -133,6 +147,11 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
             mi.importBlendShapes = false; mi.importCameras = false; mi.importLights = false;
             if (path.Contains("/Char/") || anim) mi.animationType = ModelImporterAnimationType.Generic;
             mi.SaveAndReimport();
+        }
+        foreach (var f in Directory.GetFiles("Assets/Resources/Models/BldTex", "*Normal.png"))
+        {
+            var ti = AssetImporter.GetAtPath(f.Replace('\\', '/')) as TextureImporter;
+            if (ti != null && ti.textureType != TextureImporterType.NormalMap) { ti.textureType = TextureImporterType.NormalMap; ti.SaveAndReimport(); }
         }
         foreach (var f in Directory.GetFiles("Assets/Resources/Models/Char", "*Normal.png"))
         {
@@ -150,6 +169,24 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         AssetDatabase.CreateAsset(eyes, "Assets/Resources/FpsMats/CharEyes.mat");
         var brow = new Material(Shader.Find("Standard")); brow.color = new Color(0.08f, 0.06f, 0.05f); brow.SetFloat("_Glossiness", 0.1f);
         AssetDatabase.CreateAsset(brow, "Assets/Resources/FpsMats/CharBrow.mat");
+        string T = "Assets/Resources/Models/BldTex/";
+        QMat("RedBrick", T + "T_RedBrick_BaseColor.png", T + "T_RedBrick_Normal.png", Color.white, 0.1f, null);
+        QMat("RedBrick_Pale", T + "T_RedBrick_BaseColor.png", T + "T_RedBrick_Normal.png", new Color(0.92f, 0.85f, 0.78f), 0.1f, null);
+        QMat("Trim", T + "T_Trim_BaseColor.png", T + "T_Trim_Normal.png", Color.white, 0.15f, null);
+        QMat("Trim_Dark", T + "T_Trim_BaseColor.png", T + "T_Trim_Normal.png", new Color(0.28f, 0.28f, 0.32f), 0.2f, null);
+        QMat("Trim_Green", T + "T_Trim_BaseColor.png", T + "T_Trim_Normal.png", new Color(0.30f, 0.52f, 0.40f), 0.2f, null);
+        QMat("Trim_MetalConcrete", T + "T_MetalConcrete_BaseColor.png", T + "T_MetalConcrete_Normal.png", Color.white, 0.3f, null);
+        QMat("Concrete", T + "T_Concrete_BaseColor.png", T + "T_Concrete_Normal.png", Color.white, 0.1f, null);
+        QMat("InteriorWall", T + "T_Concrete_BaseColor.png", T + "T_Concrete_Normal.png", new Color(0.9f, 0.84f, 0.72f), 0.1f, null);
+        QMat("InteriorFloor", T + "T_MarbleFloor_BaseColor.png", null, Color.white, 0.4f, null);
+        QMat("Asphalt", T + "T_Concrete_Asphalt_BaseColor.png", null, Color.white, 0.1f, null);
+        QMat("Glass", null, null, new Color(0.07f, 0.10f, 0.14f), 0.95f, null);
+        string L1 = T + "T_lit_interior_1.png", L2 = T + "T_lit_interior_2.png", D1 = T + "T_dark_interior.png";
+        QMat("FakeInterior", L2, null, Color.white, 0.2f, L2);
+        QMat("FakeInterior_1", L1, null, Color.white, 0.2f, L1);
+        QMat("FakeInterior_2", L2, null, Color.white, 0.2f, L2);
+        QMat("FakeInterior_3", D1, null, Color.white, 0.2f, null);
+        QMat("FakeInterior_4", L1, null, new Color(1f, 0.9f, 0.75f), 0.2f, L1);
         AssetDatabase.SaveAssets();
     }
 

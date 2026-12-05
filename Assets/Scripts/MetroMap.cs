@@ -351,6 +351,7 @@ public static class MetroMap
     }
 
     // ------------------------------------------------------------ houses
+    static float W2(float a, float b) { return b - a; }
     static void House(float x0, float x1, float z0, float z1, int floors, string wall, int frontArg, int seed)
     {
         wall = Facade[(seed * 5 + 3) % Facade.Length]; string trim = Trim[seed % Trim.Length], trim2 = Trim[(seed * 3 + 1) % Trim.Length];
@@ -360,6 +361,14 @@ public static class MetroMap
         float W = x1 - x0, D = z1 - z0;
         float top = floors * fh;
         float cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+        try
+        {
+            Color ft = Color.white; int hx = wall.IndexOf('#'); if (hx >= 0 && ColorUtility.TryParseHtmlString("#" + wall.Substring(hx + 1), out ft)) ft = Color.Lerp(Color.white, ft, 0.75f);
+            float fz = frontSide == 1 ? z0 : z1, bz = frontSide == 1 ? z1 : z0; float so = frontSide == 1 ? -1f : 1f;
+            Bld.Facade(new Vector3(cx, 0f, fz), new Vector3(0, 0, so), W2(x0, x1), floors, fh, seed, 1.2f, ft);
+            Bld.Facade(new Vector3(cx, 0f, bz), new Vector3(0, 0, -so), W2(x0, x1), floors, fh, seed + 1, -1.2f, ft);
+        }
+        catch (System.Exception ex) { Debug.LogWarning("Facade fallback: " + ex.Message); }
         // ground floor room, walls with door + windows
         var winsX = new List<Op>(); var winsX2 = new List<Op>();
         int nw = Mathf.Max(1, (int)(W / 4.5f));
@@ -499,6 +508,7 @@ public static class MetroMap
         };
         var go = new GameObject("MetroLevel");
         root = go.transform;
+        Bld.Root = new GameObject("Facades").transform; Bld.Root.SetParent(root, false); Bld.count = 0;
         Spawns.Clear(); Waypoints.Clear(); carN = 0;
 
         BuildUnderground();
@@ -765,6 +775,16 @@ public static class MetroMap
         B(-24f, -18f, 2.6f, 2.8f, 21.5f, 24.5f, "Roof"); B(-24f, -18f, 0, 2.6f, 24.3f, 24.5f, "Glass");
         // crates / dumpsters in alleys
         foreach (float ax in new[] { -47f, -23f, 0f, 23f, 49f }) { B(ax - 0.9f, ax + 0.9f, 0, 1.3f, 60f, 61.8f, "Metal"); B(ax + 1.5f, ax + 2.7f, 0, 1.0f, 52f, 53.2f, "Wood"); B(ax - 2.7f, ax - 1.6f, 0, 1.0f, 72f, 73.2f, "Wood"); }
+
+        // real buildings beyond the walls (skyline) and street props
+        try
+        {
+            string[] sk = { "Building_Large_2", "Building_Medium_2_001", "Building_Small_1" };
+            for (int i = 0; i < 3; i++) { Bld.Skyline(new Vector3(-45f + i * 45f, 0f, 86f), 180f, sk[i], false); Bld.Skyline(new Vector3(-40f + i * 42f, 0f, -76f), 0f, sk[(i + 1) % 3], false); }
+            for (float bx = -9f; bx <= 9.1f; bx += 3f) Bld.Prop("Prop_Bollard", new Vector3(bx, 0f, 5.2f), 0f);
+            Bld.Finish();
+        }
+        catch (System.Exception ex) { Debug.LogWarning("Skyline fallback: " + ex.Message); }
 
         // enemy spawns on the surface
         Spawns.Add(new Vector3(30f, 0f, 31f));
