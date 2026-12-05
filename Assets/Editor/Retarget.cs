@@ -177,7 +177,7 @@ public static class Retarget
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
             Debug.Log("RETARGET ok manual: " + made + " clips baked onto " + DstPath);
-            File.WriteAllText(OutDir + "/_bake_v3.txt", "manual bake " + made + " clips onto " + DstPath);
+            File.WriteAllText(OutDir + "/_bake_manual.txt", "manual bake " + made + " clips onto " + DstPath);
         }
         finally
         {
