@@ -172,6 +172,18 @@ public class Human
     {
         if (soldierTried) return; soldierTried = true;
         protoSoldier = Resources.Load<GameObject>("Models/Soldier/soldier");
+        if (protoSoldier == null)
+        {
+            // glTFast may name the imported prefab after the file; take any rigged object in the folder
+            var gos = Resources.LoadAll<GameObject>("Models/Soldier");
+            Debug.Log("SOLDIER probe: " + gos.Length + " objects in Models/Soldier");
+            foreach (var g in gos)
+            {
+                Debug.Log("SOLDIER candidate: " + g.name + " skinned=" + (g.GetComponentInChildren<SkinnedMeshRenderer>() != null));
+                if (protoSoldier == null && g.GetComponentInChildren<SkinnedMeshRenderer>() != null) protoSoldier = g;
+            }
+        }
+        Debug.Log("SOLDIER loaded: " + (protoSoldier != null ? protoSoldier.name : "none"));
         if (protoSoldier == null) return;
         var all = Resources.LoadAll<AnimationClip>("Models/Soldier");
         soldierClips = new AnimationClip[7];

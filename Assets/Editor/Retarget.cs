@@ -95,6 +95,8 @@ public static class Retarget
     static void Do()
     {
         if (Done()) return;
+        foreach (var ap in AssetDatabase.GetAllAssetPaths())
+            if (ap.Contains("Models/Soldier")) Debug.Log("RETRACHPATH " + ap + " type=" + AssetDatabase.GetMainAssetTypeAtPath(ap));
         var srcPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(SrcPath);
         var dstPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(DstPath);
         if (srcPrefab == null) { Debug.LogWarning("RETARGET: source fbx not found"); return; }
