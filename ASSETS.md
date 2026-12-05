@@ -23,6 +23,15 @@ the "Replace before release" column is what has to be cleared before publishing.
 | 3dmodelscc0 "Free CC0 Guns & Explosives Pack" (M4A1, Makarov, Suomi KP, Shotgun, Sniper, Grease Gun; 2K basecolour / normal / metallic / roughness per weapon) | the player's weapon models, one distinct model per slot | 3dmodelscc0.itch.io/free-cc0-guns-explosives-pack | CC0 | no |
 | Grab3D "Soldier" (800k-tri rigged FBX + 4K basecolor / normal / metallic / roughness maps) | the modern infantry soldier the player fights alongside and against; replaces the SWAT model | grab3d.com/models/characters/soldier | CC0 1.0, no attribution. Publisher's own note: AI-assisted, base mesh and textures generated with Meshy and cleaned in Blender, so a store that requires AI-content disclosure must be told | no |
 
+## Open risks
+
+- The soldier mesh is 800k triangles. Eight of them on screen is a lot for a Mali-G615 phone.
+  If the measured frame rate drops, the answer is a lighter PBR character, not a return to flat shapes.
+- The weapon pack has no machine gun, so the LMG slot uses the Grease Gun mesh. A real MG model is
+  still needed.
+- Every weapon material is built at build time by `Assets/Editor/GunsMat.cs`, and the soldier material
+  by `Assets/Editor/SoldierMat.cs`. If a build shows grey models, check those two scripts in the log.
+
 ## Rules
 - Nothing goes into the build without a row in this table.
 - Any asset that is not licensed for commercial use is marked "temporary" in the table and must be
