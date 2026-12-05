@@ -1,0 +1,294 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+// Persistent settings, display detection, procedural icons and placeholder audio.
+public static class FpsSettings
+{
+    public static int preset = 3;          // 0 low, 1 medium, 2 high, 3 ultra, 4 custom
+    public static int fpsCap = 60;
+    public static float resScale = 1f;
+    public static int shadows = 3;         // 0 off, 1 low, 2 medium, 3 high
+    public static int msaa = 4;            // 0, 2, 4
+    public static bool vignette = true;
+    public static bool showFps = true;
+    public static float master = 0.9f, fx = 1f, music = 0.5f, voice = 1f, sens = 1f, hud = 1f;
+    public static int maxHz = 60;
+    public static int nativeW, nativeH;
+    public static readonly List<int> caps = new List<int>();
+    static int appliedW = -1, appliedH = -1;
+
+    public static void DetectDisplay()
+    {
+        int mx = 60;
+        try
+        {
+            foreach (var r in Screen.resolutions) { int hz = Mathf.RoundToInt((float)r.refreshRateRatio.value); if (hz > mx) mx = hz; }
+            int cur = Mathf.RoundToInt((float)Screen.currentResolution.refreshRateRatio.value);
+            if (cur > mx) mx = cur;
+        }
+        catch (Exception) { }
+        maxHz = mx;
+        caps.Clear();
+        foreach (int c in new[] { 30, 60, 90, 120 }) if (c <= maxHz + 2) caps.Add(c);
+        if (caps.Count == 0) caps.Add(30);
+        nativeW = Display.main.systemWidth; nativeH = Display.main.systemHeight;
+        if (nativeW <= 0 || nativeH <= 0) { nativeW = Screen.width; nativeH = Screen.height; }
+        if (!caps.Contains(fpsCap)) { int best = caps[0]; foreach (int c in caps) if (c <= fpsCap) best = c; fpsCap = best; }
+    }
+
+    public static void Load()
+    {
+        preset = PlayerPrefs.GetInt("preset", 3);
+        fpsCap = PlayerPrefs.GetInt("fpsCap", 60);
+        resScale = PlayerPrefs.GetFloat("resScale", 1f);
+        shadows = PlayerPrefs.GetInt("shadows", 3);
+        msaa = PlayerPrefs.GetInt("msaa", 4);
+        vignette = PlayerPrefs.GetInt("vignette", 1) == 1;
+        showFps = PlayerPrefs.GetInt("showFps", 1) == 1;
+        master = PlayerPrefs.GetFloat("master", 0.9f); fx = PlayerPrefs.GetFloat("fx", 1f);
+        music = PlayerPrefs.GetFloat("music", 0.5f); voice = PlayerPrefs.GetFloat("voice", 1f);
+        sens = PlayerPrefs.GetFloat("sens", 1f); hud = PlayerPrefs.GetFloat("hud", 1f);
+        DetectDisplay();
+    }
+
+    public static void Save()
+    {
+        PlayerPrefs.SetInt("preset", preset); PlayerPrefs.SetInt("fpsCap", fpsCap); PlayerPrefs.SetFloat("resScale", resScale);
+        PlayerPrefs.SetInt("shadows", shadows); PlayerPrefs.SetInt("msaa", msaa);
+        PlayerPrefs.SetInt("vignette", vignette ? 1 : 0); PlayerPrefs.SetInt("showFps", showFps ? 1 : 0);
+        PlayerPrefs.SetFloat("master", master); PlayerPrefs.SetFloat("fx", fx); PlayerPrefs.SetFloat("music", music); PlayerPrefs.SetFloat("voice", voice);
+        PlayerPrefs.SetFloat("sens", sens); PlayerPrefs.SetFloat("hud", hud);
+        PlayerPrefs.Save();
+    }
+
+    public static void ApplyPreset(int p)
+    {
+        preset = p;
+        switch (p)
+        {
+            case 0: resScale = 0.65f; shadows = 1; msaa = 0; vignette = false; break;
+            case 1: resScale = 0.85f; shadows = 2; msaa = 2; vignette = true; break;
+            case 2: resScale = 1f; shadows = 3; msaa = 2; vignette = true; break;
+            default: resScale = 1f; shadows = 3; msaa = 4; vignette = true; break;
+        }
+    }
+
+    public static void Apply()
+    {
+        QualitySettings.vSyncCount = 0;
+        Application.targetFrameRate = fpsCap;
+        QualitySettings.antiAliasing = msaa;
+        QualitySettings.anisotropicFiltering = AnisotropicFiltering.ForceEnable;
+        QualitySettings.pixelLightCount = 6;
+        switch (shadows)
+        {
+            case 0: QualitySettings.shadows = ShadowQuality.Disable; break;
+            case 1: QualitySettings.shadows = ShadowQuality.HardOnly; QualitySettings.shadowResolution = ShadowResolution.Medium; QualitySettings.shadowCascades = 2; QualitySettings.shadowDistance = 35f; break;
+            case 2: QualitySettings.shadows = ShadowQuality.All; QualitySettings.shadowResolution = ShadowResolution.High; QualitySettings.shadowCascades = 2; QualitySettings.shadowDistance = 50f; break;
+            default: QualitySettings.shadows = ShadowQuality.All; QualitySettings.shadowResolution = ShadowResolution.VeryHigh; QualitySettings.shadowCascades = 4; QualitySettings.shadowDistance = 60f; break;
+        }
+        ApplyResolution();
+    }
+
+    public static void ApplyResolution()
+    {
+        int w = Mathf.Max(640, Mathf.RoundToInt(nativeW * resScale)), h = Mathf.Max(360, Mathf.RoundToInt(nativeH * resScale));
+        if (resScale >= 0.999f) { w = nativeW; h = nativeH; }
+        if (w == appliedW && h == appliedH) return;
+        appliedW = w; appliedH = h;
+        Screen.SetResolution(w, h, FullScreenMode.FullScreenWindow);
+    }
+}
+
+// ------------------------------------------------------------------ icons
+// One visual language: same stroke width, drawn from lines, arcs and discs.
+public static class FpsIcons
+{
+    const int N = 96;
+    const float Stroke = 0.075f;
+    static Dictionary<string, Texture2D> cache = new Dictionary<string, Texture2D>();
+    static List<Func<Vector2, float>> prims;
+
+    static float SegD(Vector2 p, Vector2 a, Vector2 b) { var ab = b - a; float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / ab.sqrMagnitude); return (p - (a + ab * t)).magnitude - Stroke / 2f; }
+    static void Seg(float x0, float y0, float x1, float y1) { var a = new Vector2(x0, y0); var b = new Vector2(x1, y1); prims.Add(p => SegD(p, a, b)); }
+    static void Poly(params float[] xy) { for (int i = 0; i + 3 < xy.Length; i += 2) Seg(xy[i], xy[i + 1], xy[i + 2], xy[i + 3]); }
+    static void Ring(float cx, float cy, float r) { var c = new Vector2(cx, cy); prims.Add(p => Mathf.Abs((p - c).magnitude - r) - Stroke / 2f); }
+    static void Disc(float cx, float cy, float r) { var c = new Vector2(cx, cy); prims.Add(p => (p - c).magnitude - r); }
+    static void Arc(float cx, float cy, float r, float a0, float a1)
+    {
+        var c = new Vector2(cx, cy);
+        prims.Add(p =>
+        {
+            var d = p - c; float ang = Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg; if (ang < a0) ang += 360f; if (ang > a1 + 360f) ang -= 360f;
+            if (ang >= a0 && ang <= a1) return Mathf.Abs(d.magnitude - r) - Stroke / 2f;
+            var e0 = c + new Vector2(Mathf.Cos(a0 * Mathf.Deg2Rad), Mathf.Sin(a0 * Mathf.Deg2Rad)) * r;
+            var e1 = c + new Vector2(Mathf.Cos(a1 * Mathf.Deg2Rad), Mathf.Sin(a1 * Mathf.Deg2Rad)) * r;
+            return Mathf.Min((p - e0).magnitude, (p - e1).magnitude) - Stroke / 2f;
+        });
+    }
+    static void Tri(float x0, float y0, float x1, float y1, float x2, float y2)
+    {
+        var a = new Vector2(x0, y0); var b = new Vector2(x1, y1); var c = new Vector2(x2, y2);
+        prims.Add(p =>
+        {
+            float d = Mathf.Min(SegD(p, a, b), Mathf.Min(SegD(p, b, c), SegD(p, c, a)));
+            float s1 = Cross(b - a, p - a), s2 = Cross(c - b, p - b), s3 = Cross(a - c, p - c);
+            bool inside = (s1 >= 0 && s2 >= 0 && s3 >= 0) || (s1 <= 0 && s2 <= 0 && s3 <= 0);
+            return inside ? Mathf.Min(d, -0.001f) : d;
+        });
+    }
+    static float Cross(Vector2 a, Vector2 b) { return a.x * b.y - a.y * b.x; }
+
+    static void Define(string name)
+    {
+        switch (name)
+        {
+            case "play": Tri(0.34f, 0.24f, 0.34f, 0.76f, 0.78f, 0.5f); break;
+            case "pause": Seg(0.38f, 0.28f, 0.38f, 0.72f); Seg(0.62f, 0.28f, 0.62f, 0.72f); break;
+            case "gear":
+                Ring(0.5f, 0.5f, 0.24f); Ring(0.5f, 0.5f, 0.09f);
+                for (int i = 0; i < 8; i++) { float a = i * Mathf.PI / 4f; Seg(0.5f + Mathf.Cos(a) * 0.27f, 0.5f + Mathf.Sin(a) * 0.27f, 0.5f + Mathf.Cos(a) * 0.37f, 0.5f + Mathf.Sin(a) * 0.37f); }
+                break;
+            case "restart": Arc(0.5f, 0.5f, 0.27f, 50f, 330f); Tri(0.66f, 0.84f, 0.80f, 0.66f, 0.56f, 0.66f); break;
+            case "reload": Arc(0.5f, 0.5f, 0.27f, 20f, 300f); Tri(0.84f, 0.70f, 0.70f, 0.56f, 0.94f, 0.50f); break;
+            case "jump": Seg(0.5f, 0.28f, 0.5f, 0.72f); Poly(0.3f, 0.52f, 0.5f, 0.74f, 0.7f, 0.52f); break;
+            case "crouch": Poly(0.3f, 0.62f, 0.5f, 0.42f, 0.7f, 0.62f); Seg(0.3f, 0.28f, 0.7f, 0.28f); break;
+            case "aim": Ring(0.5f, 0.5f, 0.2f); Disc(0.5f, 0.5f, 0.04f); Seg(0.5f, 0.78f, 0.5f, 0.64f); Seg(0.5f, 0.22f, 0.5f, 0.36f); Seg(0.22f, 0.5f, 0.36f, 0.5f); Seg(0.78f, 0.5f, 0.64f, 0.5f); break;
+            case "fire": Ring(0.5f, 0.5f, 0.3f); Ring(0.5f, 0.5f, 0.15f); Disc(0.5f, 0.5f, 0.05f); break;
+            case "swap": Seg(0.22f, 0.62f, 0.76f, 0.62f); Tri(0.84f, 0.62f, 0.7f, 0.74f, 0.7f, 0.5f); Seg(0.78f, 0.38f, 0.24f, 0.38f); Tri(0.16f, 0.38f, 0.3f, 0.5f, 0.3f, 0.26f); break;
+            case "sprint": Poly(0.28f, 0.72f, 0.48f, 0.5f, 0.28f, 0.28f); Poly(0.5f, 0.72f, 0.7f, 0.5f, 0.5f, 0.28f); break;
+            case "sound": Tri(0.2f, 0.4f, 0.2f, 0.6f, 0.42f, 0.5f); Tri(0.2f, 0.4f, 0.42f, 0.5f, 0.42f, 0.74f); Tri(0.2f, 0.6f, 0.42f, 0.5f, 0.42f, 0.26f); Arc(0.42f, 0.5f, 0.2f, -45f, 45f); Arc(0.42f, 0.5f, 0.33f, -45f, 45f); break;
+            case "graphics": Seg(0.18f, 0.72f, 0.82f, 0.72f); Seg(0.18f, 0.5f, 0.82f, 0.5f); Seg(0.18f, 0.28f, 0.82f, 0.28f); Disc(0.36f, 0.72f, 0.075f); Disc(0.66f, 0.5f, 0.075f); Disc(0.46f, 0.28f, 0.075f); break;
+            case "controls": Seg(0.5f, 0.24f, 0.5f, 0.76f); Seg(0.24f, 0.5f, 0.76f, 0.5f); Ring(0.5f, 0.5f, 0.34f); break;
+            case "back": Poly(0.62f, 0.76f, 0.34f, 0.5f, 0.62f, 0.24f); break;
+            case "info": Ring(0.5f, 0.5f, 0.34f); Seg(0.5f, 0.3f, 0.5f, 0.52f); Disc(0.5f, 0.68f, 0.045f); break;
+            case "health": Seg(0.5f, 0.24f, 0.5f, 0.76f); Seg(0.24f, 0.5f, 0.76f, 0.5f); break;
+            case "bullet": Seg(0.5f, 0.2f, 0.5f, 0.56f); Arc(0.5f, 0.56f, 0.12f, 0f, 180f); Seg(0.38f, 0.56f, 0.38f, 0.2f); Seg(0.62f, 0.56f, 0.62f, 0.2f); break;
+            case "arrow": Tri(0.5f, 0.92f, 0.82f, 0.12f, 0.5f, 0.3f); Tri(0.5f, 0.92f, 0.18f, 0.12f, 0.5f, 0.3f); break;
+            case "home": Poly(0.2f, 0.5f, 0.5f, 0.78f, 0.8f, 0.5f); Poly(0.3f, 0.5f, 0.3f, 0.24f, 0.7f, 0.24f, 0.7f, 0.5f); break;
+            default: Ring(0.5f, 0.5f, 0.3f); break;
+        }
+    }
+
+    public static Texture2D Get(string name)
+    {
+        Texture2D t;
+        if (cache.TryGetValue(name, out t)) return t;
+        prims = new List<Func<Vector2, float>>();
+        Define(name);
+        t = new Texture2D(N, N, TextureFormat.RGBA32, true);
+        t.wrapMode = TextureWrapMode.Clamp; t.filterMode = FilterMode.Trilinear;
+        var px = new Color32[N * N];
+        for (int y = 0; y < N; y++)
+            for (int x = 0; x < N; x++)
+            {
+                var p = new Vector2((x + 0.5f) / N, (y + 0.5f) / N);
+                float d = 1e9f;
+                foreach (var f in prims) { float v = f(p); if (v < d) d = v; }
+                float a = Mathf.Clamp01(0.5f - d * N);
+                px[y * N + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(a * 255f));
+            }
+        t.SetPixels32(px); t.Apply(true);
+        cache[name] = t;
+        return t;
+    }
+}
+
+// ------------------------------------------------------------------ placeholder audio
+// Generated in code so the build has sound with no downloads. Replaced by real
+// recordings (CC0) in a later build.
+public static class ProcAudio
+{
+    const int SR = 44100;
+    static System.Random rng = new System.Random(1234);
+    static float Noise() { return (float)(rng.NextDouble() * 2.0 - 1.0); }
+
+    static AudioClip Make(string name, float[] d, float peak)
+    {
+        float m = 0.0001f; for (int i = 0; i < d.Length; i++) m = Mathf.Max(m, Mathf.Abs(d[i]));
+        float g = peak / m;
+        for (int i = 0; i < d.Length; i++) d[i] = (float)Math.Tanh(d[i] * g * 1.1f) / 1.0f;
+        var c = AudioClip.Create(name, d.Length, 1, SR, false);
+        c.SetData(d, 0);
+        return c;
+    }
+
+    // close transient + body + tail
+    public static AudioClip Gun(int variant, float tailLen)
+    {
+        int n = (int)(SR * tailLen); var d = new float[n];
+        float lp = 0, lp2 = 0, prev = 0; float pitch = 1f + variant * 0.06f;
+        for (int i = 0; i < n; i++)
+        {
+            float t = i / (float)SR;
+            float nz = Noise();
+            float hp = nz - prev; prev = nz;
+            float trans = hp * Mathf.Exp(-t * 520f) * 1.0f;
+            lp += (nz - lp) * 0.18f;
+            float body = lp * Mathf.Exp(-t * 16f) * 1.1f + Mathf.Sin(2 * Mathf.PI * (50f * pitch + 95f * Mathf.Exp(-t * 28f)) * t) * Mathf.Exp(-t * 12f) * 0.9f;
+            lp2 += (nz - lp2) * 0.035f;
+            float tail = t > 0.015f ? lp2 * Mathf.Exp(-(t - 0.015f) * 2.6f) * 0.55f : 0f;
+            d[i] = trans + body + tail;
+        }
+        return Make("gun" + variant, d, 0.85f);
+    }
+
+    static float Ping(float t, float f, float decay) { return Mathf.Sin(2 * Mathf.PI * f * t) * Mathf.Exp(-t * decay); }
+
+    public static AudioClip MagOut()
+    {
+        int n = (int)(SR * 0.35f); var d = new float[n]; float lp = 0;
+        for (int i = 0; i < n; i++) { float t = i / (float)SR; float nz = Noise(); lp += (nz - lp) * 0.3f; d[i] = lp * Mathf.Exp(-t * 60f) * 0.9f + Ping(t, 1100f, 70f) * 0.5f + Ping(t, 2300f, 90f) * 0.3f + Ping(t, 140f, 30f) * 0.6f + (t > 0.12f ? Ping(t - 0.12f, 700f, 80f) * 0.4f : 0f); }
+        return Make("magout", d, 0.9f);
+    }
+    public static AudioClip MagIn()
+    {
+        int n = (int)(SR * 0.4f); var d = new float[n]; float lp = 0;
+        for (int i = 0; i < n; i++) { float t = i / (float)SR; float nz = Noise(); lp += (nz - lp) * 0.25f; d[i] = lp * Mathf.Exp(-t * 40f) * 0.7f + Ping(t, 90f, 22f) * 0.9f + Ping(t, 1500f, 80f) * 0.5f + (t > 0.09f ? Ping(t - 0.09f, 2600f, 120f) * 0.6f : 0f); }
+        return Make("magin", d, 0.95f);
+    }
+    public static AudioClip Charge()
+    {
+        int n = (int)(SR * 0.35f); var d = new float[n]; float lp = 0;
+        for (int i = 0; i < n; i++) { float t = i / (float)SR; float nz = Noise(); lp += (nz - lp) * 0.5f; float sl = (t < 0.12f ? lp * Mathf.Sin(t / 0.12f * Mathf.PI) * 0.5f : 0f); float c1 = t > 0.14f ? Ping(t - 0.14f, 900f, 60f) * 0.8f + Ping(t - 0.14f, 3200f, 140f) * 0.5f : 0f; d[i] = sl + c1; }
+        return Make("charge", d, 0.9f);
+    }
+    public static AudioClip Empty()
+    {
+        int n = (int)(SR * 0.12f); var d = new float[n];
+        for (int i = 0; i < n; i++) { float t = i / (float)SR; d[i] = Ping(t, 3400f, 160f) * 0.8f + Ping(t, 1200f, 110f) * 0.5f; }
+        return Make("empty", d, 0.8f);
+    }
+    public static AudioClip Step(bool tile, int v)
+    {
+        int n = (int)(SR * 0.16f); var d = new float[n]; float lp = 0; float a = tile ? 0.35f : 0.12f;
+        for (int i = 0; i < n; i++) { float t = i / (float)SR; lp += (Noise() - lp) * a; d[i] = lp * Mathf.Exp(-t * (tile ? 38f : 28f)) + Ping(t, 70f + v * 8f, 30f) * 0.5f + (tile ? Ping(t, 2200f + v * 150f, 200f) * 0.15f : 0f); }
+        return Make("step", d, 0.45f);
+    }
+    public static AudioClip Tick()
+    {
+        int n = (int)(SR * 0.05f); var d = new float[n];
+        for (int i = 0; i < n; i++) { float t = i / (float)SR; d[i] = Ping(t, 1800f, 120f); }
+        return Make("tick", d, 0.7f);
+    }
+    public static AudioClip Hit()
+    {
+        int n = (int)(SR * 0.08f); var d = new float[n];
+        for (int i = 0; i < n; i++) { float t = i / (float)SR; d[i] = Ping(t, 2400f, 70f) * 0.7f + Noise() * Mathf.Exp(-t * 120f) * 0.3f; }
+        return Make("hit", d, 0.75f);
+    }
+    public static AudioClip Tone(float f, float len)
+    {
+        int n = (int)(SR * len); var d = new float[n];
+        for (int i = 0; i < n; i++) { float t = i / (float)SR; float e = Mathf.Min(1f, t / 0.01f) * Mathf.Min(1f, (len - t) / 0.05f); d[i] = Mathf.Sin(2 * Mathf.PI * f * t) * e; }
+        return Make("tone", d, 0.6f);
+    }
+    public static AudioClip Pad()
+    {
+        int n = SR * 8; var d = new float[n];
+        float[] fr = { 55f, 82.41f, 110f, 164.81f, 130.81f };
+        for (int i = 0; i < n; i++) { float t = i / (float)SR; float s = 0; for (int k = 0; k < fr.Length; k++) s += Mathf.Sin(2 * Mathf.PI * fr[k] * t + k) * (0.5f + 0.5f * Mathf.Sin(2 * Mathf.PI * t / 8f * (k + 1))); d[i] = s * 0.2f; }
+        var c = AudioClip.Create("pad", n, 1, SR, false); c.SetData(d, 0); return c;
+    }
+}

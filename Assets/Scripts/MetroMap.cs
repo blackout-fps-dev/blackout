@@ -7,8 +7,34 @@ using UnityEngine;
 // ticket concourse, a platform hall with tracks and a train, flanking passages.
 // Geometry only, authored here from boxes. Materials are CC0 (ambientCG).
 // This layout must be replaced with an original design before any release.
+public class MapRect { public float x0, x1, z0, z1; public int kind; public bool under, both; public string label; }
 public static class MetroMap
 {
+    public static List<MapRect> Map = new List<MapRect>();
+    static void MR(float x0, float x1, float z0, float z1, int kind, bool under, string label = null, bool both = false)
+    { Map.Add(new MapRect { x0 = x0, x1 = x1, z0 = z0, z1 = z1, kind = kind, under = under, label = label, both = both }); }
+    static void MapData()
+    {
+        Map.Clear();
+        MR(-72, 72, 18, 44, 1, false, "MAIN STREET"); MR(-72, 72, 58, 68, 1, false, "BACK STREET"); MR(-72, 72, -24, 6, 1, false, "SOUTH STREET");
+        float[][] n1 = { new[] { -66f, -50f }, new[] { -44f, -28f }, new[] { -20f, -4f }, new[] { 4f, 20f }, new[] { 26f, 42f }, new[] { 56f, 68f } };
+        float[][] n2 = { new[] { -66f, -50f }, new[] { -44f, -26f }, new[] { -20f, -2f }, new[] { 6f, 24f }, new[] { 30f, 44f }, new[] { 56f, 68f } };
+        float[][] s1 = { new[] { -66f, -56f }, new[] { -44f, -22f }, new[] { -18f, -8f }, new[] { 8f, 24f }, new[] { 30f, 44f }, new[] { 56f, 68f } };
+        float[][] s2 = { new[] { -66f, -50f }, new[] { -44f, -26f }, new[] { -20f, -4f }, new[] { 4f, 22f }, new[] { 28f, 44f }, new[] { 56f, 68f } };
+        foreach (var h in n1) MR(h[0], h[1], 44, 58, 0, false);
+        foreach (var h in n2) MR(h[0], h[1], 68, 79, 0, false);
+        foreach (var h in s1) MR(h[0], h[1], 6, 18, 0, false);
+        foreach (var h in s2) MR(h[0], h[1], -34, -24, 0, false);
+        MR(-3, 3, 22, 28, 3, false, "ENTRANCE A", true); MR(-46, -40, -3, 3, 3, false, "ENTRANCE B", true); MR(40, 46, -3, 3, 3, false, "ENTRANCE C", true);
+        MR(-2.8f, 2.8f, 12.5f, 25.5f, 3, true);
+        MR(-16.3f, 16.3f, -18.5f, 12.5f, 2, true, "CONCOURSE");
+        MR(-43.4f, -16.3f, -2.8f, 2.8f, 3, true); MR(16.3f, 43.4f, -2.8f, 2.8f, 3, true);
+        MR(-6.5f, 6.5f, -17, -6, 3, true, "ESCALATORS");
+        MR(-46.2f, 46.2f, -58, -4, 2, true, "PLATFORM HALL");
+        MR(-37, 37, -42, -26, 4, true, "TRACKS");
+        MR(-46.2f, -37, -58, -4, 3, true, "FLANK PASSAGE"); MR(37, 46.2f, -58, -4, 3, true, "FLANK PASSAGE");
+    }
+
     public const string Note = "REFERENCE PROTOTYPE - NOT FOR DISTRIBUTION";
 
     // heights
@@ -342,6 +368,7 @@ public static class MetroMap
         BuildUnderground();
         BuildSurface();
         BuildWaypoints();
+        MapData();
         Flush();
         return go;
     }

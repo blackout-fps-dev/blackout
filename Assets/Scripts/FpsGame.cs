@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -9,7 +10,7 @@ using UnityEngine;
 //   buttons    : FIRE, JUMP, RELOAD
 public class FpsGame : MonoBehaviour
 {
-    public const string Version = "FPS v2 | metro reference prototype | NOT FOR DISTRIBUTION";
+    public const string Version = "FPS v3a | metro reference prototype | NOT FOR DISTRIBUTION";
 
     // ---- player ----
     CharacterController cc;
@@ -43,8 +44,9 @@ public class FpsGame : MonoBehaviour
     float fpsSmooth = 60f;
     GUIStyle sBig, sMid, sSmall;
 
-    void Awake()
+    IEnumerator Start()
     {
+        yield return null; yield return null;
         try { Boot(); }
         catch (Exception e) { error = e.ToString(); Debug.LogError("FPSBOOT: " + e); }
     }
@@ -54,16 +56,8 @@ public class FpsGame : MonoBehaviour
     {
         Screen.orientation = ScreenOrientation.LandscapeLeft;
         Screen.sleepTimeout = SleepTimeout.NeverSleep;
-        Application.targetFrameRate = 120;
-        QualitySettings.vSyncCount = 0;
-        QualitySettings.antiAliasing = 4;
-        QualitySettings.shadows = ShadowQuality.All;
-        QualitySettings.shadowResolution = ShadowResolution.VeryHigh;
-        QualitySettings.shadowDistance = 60f;
-        QualitySettings.shadowCascades = 4;
-        QualitySettings.anisotropicFiltering = AnisotropicFiltering.ForceEnable;
-        QualitySettings.pixelLightCount = 6;
 
+        FpsSettings.Load(); FpsSettings.Apply(); Input.multiTouchEnabled = true;
         white = new Texture2D(1, 1); white.SetPixel(0, 0, Color.white); white.Apply();
 
         matGrey = LoadMat("Grey", new Color(0.55f, 0.56f, 0.58f), 0.1f);
@@ -79,6 +73,8 @@ public class FpsGame : MonoBehaviour
         BuildNav();
         BuildPlayer();
         yaw = MetroMap.PlayerYaw;
+        BuildAudio();
+        SetState(St.Title);
         for (int i = 0; i < EnemyCount; i++) SpawnEnemy(i);
     }
 
@@ -205,20 +201,11 @@ public class FpsGame : MonoBehaviour
         camGo.AddComponent<AudioListener>();
         cam = camGo.transform;
 
-        // weapon model from boxes, parented to the camera
+        camGoRef = camGo;
         weapon = new GameObject("Weapon").transform;
         weapon.SetParent(cam, false);
         weapon.localPosition = new Vector3(0.22f, -0.22f, 0.45f);
-        Part(weapon, new Vector3(0, 0, 0), new Vector3(0.07f, 0.11f, 0.5f));
-        Part(weapon, new Vector3(0, -0.10f, -0.12f), new Vector3(0.06f, 0.16f, 0.09f)).localRotation = Quaternion.Euler(12, 0, 0);
-        Part(weapon, new Vector3(0, -0.05f, 0.30f), new Vector3(0.03f, 0.03f, 0.22f));
-        Part(weapon, new Vector3(0, 0.07f, 0.05f), new Vector3(0.03f, 0.04f, 0.2f));
-        muzzle = new GameObject("Muzzle").transform;
-        muzzle.SetParent(weapon, false);
-        muzzle.localPosition = new Vector3(0, -0.05f, 0.45f);
-        muzzleLight = muzzle.gameObject.AddComponent<Light>();
-        muzzleLight.type = LightType.Point; muzzleLight.range = 7f; muzzleLight.intensity = 0f;
-        muzzleLight.color = new Color(1f, 0.8f, 0.45f); muzzleLight.shadows = LightShadows.None;
+        BuildWeaponModel(0);
     }
 
     Transform Part(Transform parent, Vector3 lp, Vector3 size)
@@ -388,78 +375,281 @@ public class FpsGame : MonoBehaviour
 
     void Respawn()
     {
-        dead = false; health = 100; ammo = mag; reserve = 120; reloadT = 0; kills = 0;
+        dead = false; health = 100; kills = 0; ammoW[0] = 30; ammoW[1] = 12; resW[0] = 120; resW[1] = 48; if (curW != 0) { curW = 0; BuildWeaponModel(0); } mag = wpns[0].mag; ammo = ammoW[0]; reserve = resW[0]; reloadT = 0;
         cc.enabled = false; cc.transform.position = MetroMap.PlayerStart; cc.enabled = true;
         yaw = MetroMap.PlayerYaw; pitch = 0; velY = 0;
         for (int i = 0; i < enemies.Count; i++) { enemies[i].hp = 100; enemies[i].t.position = enemies[i].home; foreach (var r in enemies[i].rs) r.enabled = true; enemies[i].t.gameObject.SetActive(true); }
     }
 
     // ---------------------------------------------------------------- input
-    Rect MoveZone() { return new Rect(0, 0, Screen.width * 0.40f, Screen.height * 0.65f); }
-    Rect FireBtn() { float s = Screen.height * 0.22f; return new Rect(Screen.width - s * 1.35f, Screen.height * 0.08f, s, s); }
-    Rect JumpBtn() { float s = Screen.height * 0.16f; return new Rect(Screen.width - s * 1.2f - Screen.height * 0.25f, Screen.height * 0.34f, s, s); }
-    Rect ReloadBtn() { float s = Screen.height * 0.14f; return new Rect(Screen.width - s * 1.2f - Screen.height * 0.30f, Screen.height * 0.12f, s, s); }
+    // ================================================================ state
+    enum St { Title, Playing, Paused, Settings, Credits, Map }
+    St state = St.Title, settingsFrom = St.Title;
+    int tab = 0; string loadMsg = "";
 
-    // touch y is bottom-up; the Rect helpers above are bottom-up too (converted when drawing)
+    // locomotion
+    Vector3 hvel; float stamina = 1f, staminaDelay, crouchT, stridePhase, landDip, adsT, adsTarget, rollT, sprintT, bobBlend, airT;
+    bool sprinting, crouchToggle, staminaLock, wasGrounded = true, firePrev, swapPressed, pausePressed, mapPressed;
+    float fallSpeed, swayX, swayY; Vector2 lookDelta;
+    int lastStepIdx; float breathT;
+
+    // weapons
+    class Wpn { public string name; public int mag, reserveMax; public float cd, dmg, reloadTime, spreadBase, kick; public bool auto; }
+    readonly Wpn[] wpns = {
+        new Wpn { name = "RIFLE", mag = 30, reserveMax = 150, cd = 0.085f, dmg = 34f, reloadTime = 2.0f, spreadBase = 0.5f, kick = 0.55f, auto = true },
+        new Wpn { name = "PISTOL", mag = 12, reserveMax = 60, cd = 0.20f, dmg = 30f, reloadTime = 1.4f, spreadBase = 0.35f, kick = 0.9f, auto = false } };
+    int curW = 0; readonly int[] ammoW = { 30, 12 }; readonly int[] resW = { 120, 48 };
+    float reloadTotal = 2f; int reloadStage;
+    int shotIdx; float recoilIdxT, spreadAdd, spread = 0.5f, hitMarkerT; bool hitKill;
+    readonly List<string> feedText = new List<string>(); readonly List<float> feedT = new List<float>();
+
+    // touch buttons
+    enum Btn { Fire, Aim, Jump, Crouch, Reload, Swap, Pause, FireL, Map }
+    readonly int[] btnFinger = { -1, -1, -1, -1, -1, -1, -1, -1, -1 };
+    readonly Vector2[] btnLast = new Vector2[9];
+    const int NBtn = 9;
+
+    // frame stats
+    readonly float[] ft = new float[180]; int ftI; float statT, avgFps = 60f, lowFps = 60f, holdT; string holdWarn = "";
+
+    // audio
+    AudioSource sFx, sUi, sMusic, sVoice; AudioClip[] gunC = new AudioClip[3]; AudioClip cMagOut, cMagIn, cCharge, cEmpty, cHit, cUi, cTone, cPad, cMusicTest;
+    AudioClip[] stepTile = new AudioClip[3], stepOut = new AudioClip[3]; AudioReverbFilter rev; float revT;
+    Light flashlight; readonly List<Light> flickers = new List<Light>(); readonly List<float> flickBase = new List<float>();
+
+    void BuildAudio()
+    {
+        sFx = gameObject.AddComponent<AudioSource>(); sUi = gameObject.AddComponent<AudioSource>();
+        sMusic = gameObject.AddComponent<AudioSource>(); sVoice = gameObject.AddComponent<AudioSource>();
+        sFx.playOnAwake = sUi.playOnAwake = sVoice.playOnAwake = false; sMusic.loop = true;
+        for (int i = 0; i < 3; i++) { gunC[i] = ProcAudio.Gun(i, 1.6f); stepTile[i] = ProcAudio.Step(true, i); stepOut[i] = ProcAudio.Step(false, i); }
+        cMagOut = ProcAudio.MagOut(); cMagIn = ProcAudio.MagIn(); cCharge = ProcAudio.Charge(); cEmpty = ProcAudio.Empty();
+        cHit = ProcAudio.Hit(); cUi = ProcAudio.Tick(); cTone = ProcAudio.Tone(880f, 0.25f); cPad = ProcAudio.Pad(); cMusicTest = ProcAudio.Tone(220f, 0.6f);
+        sMusic.clip = cPad; sMusic.Play();
+        rev = camGoRef.AddComponent<AudioReverbFilter>(); rev.reverbPreset = AudioReverbPreset.Off;
+        ApplyVolumes();
+    }
+    GameObject camGoRef;
+
+    void ApplyVolumes()
+    {
+        AudioListener.volume = FpsSettings.master;
+        if (sFx == null) return;
+        sFx.volume = FpsSettings.fx; sUi.volume = FpsSettings.fx; sMusic.volume = FpsSettings.music * 0.5f; sVoice.volume = FpsSettings.voice;
+    }
+    void PlayFx(AudioClip c, float v = 1f) { if (sFx != null && c != null) sFx.PlayOneShot(c, v); }
+    void PlayUi() { if (sUi != null) sUi.PlayOneShot(cUi, 0.8f); }
+    void PlayTest(int i)
+    {
+        if (sFx == null) return;
+        if (i == 0) sUi.PlayOneShot(cTone, 0.8f);
+        else if (i == 1) sFx.PlayOneShot(gunC[1], 0.9f);
+        else if (i == 2) sUi.PlayOneShot(cMusicTest, 0.9f);
+        else sVoice.PlayOneShot(cTone, 0.8f);
+    }
+
+    // ================================================================ state changes
+    void SetState(St s)
+    {
+        state = s;
+        Time.timeScale = (s == St.Playing || s == St.Title) ? 1f : 0f;
+        if (s == St.Playing) { fireHeld = false; for (int i = 0; i < NBtn; i++) btnFinger[i] = -1; moveFinger = lookFinger = -1; moveVec = Vector2.zero; holdT = 0; }
+        if (weapon != null) weapon.gameObject.SetActive(s != St.Title);
+    }
+
+    void StartGame() { Respawn(); SetState(St.Playing); }
+
+    void ResetStats() { holdT = 0; holdWarn = ""; }
+
+    // ================================================================ touch layout
+    Vector2 BtnCenter(int b, out float r)
+    {
+        float W = Screen.width, H = Screen.height, s = FpsSettings.hud;
+        switch ((Btn)b)
+        {
+            case Btn.Fire: r = 0.095f * H * s; return new Vector2(0.84f * W, 0.60f * H);
+            case Btn.Aim: r = 0.065f * H * s; return new Vector2(0.72f * W, 0.46f * H);
+            case Btn.Jump: r = 0.07f * H * s; return new Vector2(0.94f * W, 0.80f * H);
+            case Btn.Crouch: r = 0.06f * H * s; return new Vector2(0.69f * W, 0.80f * H);
+            case Btn.Reload: r = 0.06f * H * s; return new Vector2(0.94f * W, 0.40f * H);
+            case Btn.Swap: r = 0.055f * H * s; return new Vector2(0.81f * W, 0.32f * H);
+            case Btn.Pause: r = 0.05f * H; return new Vector2(0.97f * W - 0.05f * H, 0.07f * H);
+            case Btn.Map: r = 0.05f * H; return new Vector2(0.97f * W - 0.17f * H, 0.07f * H);
+            default: r = 0.065f * H * s; return new Vector2(0.37f * W, 0.52f * H);   // FireL
+        }
+    }
+
+    int HitBtn(Vector2 p)
+    {
+        int best = -1; float bd = 1e9f;
+        for (int b = 0; b < NBtn; b++)
+        {
+            float r; var c = BtnCenter(b, out r);
+            float d = (p - c).magnitude;
+            if (d <= r * 1.25f && d < bd) { bd = d; best = b; }
+        }
+        return best;
+    }
+
+    void ApplyLook(Vector2 d)
+    {
+        float dpi = Screen.dpi > 0 ? Mathf.Clamp(420f / Screen.dpi, 0.5f, 2f) : 1f;
+        float k = 0.085f * FpsSettings.sens * dpi * (1f - 0.45f * adsT);
+        yaw += d.x * k; pitch += d.y * k;
+        lookDelta += d;
+    }
+
     void ReadInput()
     {
-        jumpPressed = false; reloadPressed = false;
-        bool fireTouch = false;
+        jumpPressed = false; reloadPressed = false; swapPressed = false; pausePressed = false; mapPressed = false; lookDelta = Vector2.zero;
+        float W = Screen.width, H = Screen.height;
         for (int i = 0; i < Input.touchCount; i++)
         {
             var t = Input.GetTouch(i);
-            Vector2 p = t.position;
+            Vector2 p = new Vector2(t.position.x, H - t.position.y);
             if (t.phase == TouchPhase.Began)
             {
-                if (FireBtn().Contains(p)) { fireFinger = t.fingerId; }
-                else if (JumpBtn().Contains(p)) { jumpPressed = true; }
-                else if (ReloadBtn().Contains(p)) { reloadPressed = true; }
-                else if (MoveZone().Contains(p) && moveFinger == -1) { moveFinger = t.fingerId; moveOrigin = p; moveVec = Vector2.zero; }
-                else if (lookFinger == -1) { lookFinger = t.fingerId; lookLast = p; }
+                int b = HitBtn(p);
+                if (b >= 0 && btnFinger[b] == -1)
+                {
+                    btnFinger[b] = t.fingerId; btnLast[b] = p;
+                    switch ((Btn)b)
+                    {
+                        case Btn.Jump: jumpPressed = true; break;
+                        case Btn.Crouch: crouchToggle = !crouchToggle; break;
+                        case Btn.Aim: adsTarget = adsTarget > 0.5f ? 0f : 1f; break;
+                        case Btn.Reload: reloadPressed = true; break;
+                        case Btn.Swap: swapPressed = true; break;
+                        case Btn.Pause: pausePressed = true; break;
+                        case Btn.Map: mapPressed = true; break;
+                    }
+                }
+                else if (p.x < W * 0.42f && p.y > H * 0.15f && moveFinger == -1) { moveFinger = t.fingerId; moveOrigin = p; moveVec = Vector2.zero; }
+                else if (p.x >= W * 0.42f && lookFinger == -1) { lookFinger = t.fingerId; lookLast = p; }
             }
             else if (t.phase == TouchPhase.Moved || t.phase == TouchPhase.Stationary)
             {
                 if (t.fingerId == moveFinger)
                 {
-                    var d = (p - moveOrigin) / (Screen.height * 0.12f);
-                    moveVec = Vector2.ClampMagnitude(d, 1f);
+                    float R = H * 0.11f; var d = p - moveOrigin;
+                    if (d.magnitude > R) { moveOrigin += d.normalized * (d.magnitude - R); d = p - moveOrigin; }
+                    var n = d / R; float m = n.magnitude;
+                    if (m < 0.05f) moveVec = Vector2.zero;
+                    else { float f = Mathf.Pow(Mathf.Clamp01((m - 0.05f) / 0.95f), 1.1f); moveVec = new Vector2(n.x / m * f, -n.y / m * f); }
                 }
-                else if (t.fingerId == lookFinger)
+                else if (t.fingerId == lookFinger) { ApplyLook(p - lookLast); lookLast = p; }
+                else
                 {
-                    var d = p - lookLast; lookLast = p;
-                    float k = 0.12f * (Screen.dpi > 0 ? 400f / Screen.dpi : 1f);
-                    yaw += d.x * k; pitch -= d.y * k;
+                    for (int b = 0; b < NBtn; b++)
+                        if (btnFinger[b] == t.fingerId && (b == (int)Btn.Fire || b == (int)Btn.FireL)) { ApplyLook(p - btnLast[b]); btnLast[b] = p; }
                 }
             }
-            else if (t.phase == TouchPhase.Ended || t.phase == TouchPhase.Canceled)
+            if (t.phase == TouchPhase.Ended || t.phase == TouchPhase.Canceled)
             {
                 if (t.fingerId == moveFinger) { moveFinger = -1; moveVec = Vector2.zero; }
                 if (t.fingerId == lookFinger) lookFinger = -1;
-                if (t.fingerId == fireFinger) fireFinger = -1;
+                for (int b = 0; b < NBtn; b++) if (btnFinger[b] == t.fingerId) btnFinger[b] = -1;
             }
-            if (t.fingerId == fireFinger && t.phase != TouchPhase.Ended && t.phase != TouchPhase.Canceled) fireTouch = true;
         }
-        fireHeld = fireTouch;
+        fireHeld = btnFinger[(int)Btn.Fire] >= 0 || btnFinger[(int)Btn.FireL] >= 0;
 
-        // keyboard and mouse so it can also be tried in the editor
         if (Input.touchCount == 0)
         {
             float h = Input.GetAxisRaw("Horizontal"), v = Input.GetAxisRaw("Vertical");
-            if (Mathf.Abs(h) + Mathf.Abs(v) > 0) moveVec = new Vector2(h, v).normalized;
-            yaw += Input.GetAxis("Mouse X") * 2f; pitch -= Input.GetAxis("Mouse Y") * 2f;
+            if (Mathf.Abs(h) + Mathf.Abs(v) > 0) moveVec = new Vector2(h, v).normalized; else if (moveFinger == -1) moveVec = Vector2.zero;
+            ApplyLook(new Vector2(Input.GetAxis("Mouse X") * 12f, -Input.GetAxis("Mouse Y") * 12f));
             fireHeld = Input.GetMouseButton(0);
             if (Input.GetKeyDown(KeyCode.Space)) jumpPressed = true;
             if (Input.GetKeyDown(KeyCode.R)) reloadPressed = true;
+            if (Input.GetKeyDown(KeyCode.Escape)) pausePressed = true;
+            if (Input.GetKeyDown(KeyCode.M)) mapPressed = true;
+            if (Input.GetKeyDown(KeyCode.C)) crouchToggle = !crouchToggle;
+            if (Input.GetKeyDown(KeyCode.Q)) swapPressed = true;
+            if (Input.GetMouseButtonDown(1)) adsTarget = adsTarget > 0.5f ? 0f : 1f;
         }
         pitch = Mathf.Clamp(pitch, -85f, 85f);
     }
 
-    // ---------------------------------------------------------------- loop
+    // ================================================================ weapon models
+    void BuildWeaponModel(int w)
+    {
+        for (int i = weapon.childCount - 1; i >= 0; i--) Destroy(weapon.GetChild(i).gameObject);
+        if (w == 0)
+        {
+            Part(weapon, new Vector3(0, 0, 0), new Vector3(0.07f, 0.11f, 0.5f));
+            Part(weapon, new Vector3(0, -0.10f, -0.12f), new Vector3(0.06f, 0.16f, 0.09f)).localRotation = Quaternion.Euler(12, 0, 0);
+            Part(weapon, new Vector3(0, -0.05f, 0.30f), new Vector3(0.03f, 0.03f, 0.22f));
+            Part(weapon, new Vector3(0, 0.07f, 0.05f), new Vector3(0.03f, 0.04f, 0.2f));
+            muzzle = new GameObject("Muzzle").transform; muzzle.SetParent(weapon, false); muzzle.localPosition = new Vector3(0, -0.05f, 0.45f);
+        }
+        else
+        {
+            Part(weapon, new Vector3(0, 0, 0.02f), new Vector3(0.05f, 0.07f, 0.26f));
+            Part(weapon, new Vector3(0, -0.09f, -0.06f), new Vector3(0.045f, 0.12f, 0.06f)).localRotation = Quaternion.Euler(14, 0, 0);
+            Part(weapon, new Vector3(0, 0.045f, 0.02f), new Vector3(0.02f, 0.015f, 0.2f));
+            muzzle = new GameObject("Muzzle").transform; muzzle.SetParent(weapon, false); muzzle.localPosition = new Vector3(0, 0.0f, 0.17f);
+        }
+        muzzleLight = muzzle.gameObject.AddComponent<Light>();
+        muzzleLight.type = LightType.Point; muzzleLight.range = 14f; muzzleLight.intensity = 0f;
+        muzzleLight.color = new Color(1f, 0.78f, 0.45f); muzzleLight.shadows = LightShadows.None;
+    }
+
+    void SwapWeapon()
+    {
+        if (reloadT > 0) return;
+        ammoW[curW] = ammo; resW[curW] = reserve;
+        curW = 1 - curW; ammo = ammoW[curW]; reserve = resW[curW]; mag = wpns[curW].mag;
+        BuildWeaponModel(curW); adsTarget = 0; shotIdx = 0; fireCd = 0.3f;
+        weapon.localPosition = new Vector3(0.22f, -0.45f, 0.45f);
+        PlayFx(cCharge, 0.6f);
+    }
+
+    // ================================================================ loop
+    void FrameStats(float raw)
+    {
+        ft[ftI] = raw; ftI = (ftI + 1) % ft.Length;
+        statT += raw;
+        if (statT >= 0.5f)
+        {
+            statT = 0;
+            float sum = 0, worst = 0; int n = 0; var tmp = new List<float>(ft.Length);
+            for (int i = 0; i < ft.Length; i++) if (ft[i] > 0) { sum += ft[i]; n++; tmp.Add(ft[i]); }
+            if (n > 10)
+            {
+                avgFps = n / sum; tmp.Sort(); int k = Mathf.Max(0, tmp.Count - 1 - tmp.Count / 100);
+                worst = tmp[k]; lowFps = 1f / Mathf.Max(worst, 0.0001f);
+            }
+        }
+        if (state == St.Playing)
+        {
+            holdT += raw;
+            int cap = FpsSettings.fpsCap;
+            if (holdT > 6f && avgFps < cap * 0.92f)
+            {
+                int lower = 30; foreach (int c in FpsSettings.caps) if (c < cap) lower = c;
+                holdWarn = "This phone holds about " + Mathf.RoundToInt(avgFps) + " fps here, not " + cap + ". " + (cap > 30 ? "Pick " + lower + " fps or lower the graphics." : "Lower the graphics.");
+            }
+            else if (holdT > 6f) holdWarn = "";
+        }
+    }
+
     void Update()
     {
         if (error != null || cc == null) return;
+        float raw = Time.unscaledDeltaTime;
         float dt = Mathf.Min(Time.deltaTime, 0.05f);
-        fpsSmooth = Mathf.Lerp(fpsSmooth, 1f / Mathf.Max(Time.unscaledDeltaTime, 0.0001f), 0.05f);
+        FrameStats(raw);
+        fpsSmooth = avgFps;
+
+        if (state == St.Title)
+        {
+            yaw += raw * 5f; pitch = 6f;
+            cc.transform.rotation = Quaternion.Euler(0, yaw, 0);
+            camRig.localRotation = Quaternion.Euler(pitch, 0, 0);
+            UpdateFlicker();
+            return;
+        }
+        if (state != St.Playing) return;
 
         if (dead)
         {
@@ -469,33 +659,109 @@ public class FpsGame : MonoBehaviour
         }
 
         ReadInput();
+        if (pausePressed) { SetState(St.Paused); return; }
+        if (mapPressed) { SetState(St.Map); return; }
+        if (swapPressed) SwapWeapon();
 
-        // look
+        var w = wpns[curW];
         cc.transform.rotation = Quaternion.Euler(0, yaw, 0);
-        camRig.localRotation = Quaternion.Euler(pitch - recoilVis, 0, 0);
 
-        // move
+        // crouch
+        bool wantCrouch = crouchToggle;
+        if (!crouchToggle && crouchT > 0.01f && Physics.Raycast(cc.transform.position + Vector3.up * 1.0f, Vector3.up, 0.95f, NavMask)) wantCrouch = true;
+        crouchT = Mathf.MoveTowards(crouchT, wantCrouch ? 1f : 0f, dt * 5f);
+        float chh = Mathf.Lerp(1.8f, 1.15f, crouchT); cc.height = chh; cc.center = new Vector3(0, chh / 2f, 0);
+
+        // sprint and stamina
+        float mag = moveVec.magnitude;
+        bool want = moveVec.y > 0.75f && mag > 0.9f && !wantCrouch && adsT < 0.2f && !fireHeld && reloadT <= 0f && !staminaLock;
+        sprinting = want && stamina > 0.02f;
+        if (sprinting) { stamina = Mathf.Max(0f, stamina - dt * 0.22f); staminaDelay = 1f; if (stamina <= 0.02f) staminaLock = true; adsTarget = 0f; }
+        else { staminaDelay -= dt; if (staminaDelay <= 0f) stamina = Mathf.Min(1f, stamina + dt * 0.30f); }
+        if (staminaLock && stamina > 0.3f) staminaLock = false;
+
+        // speed with acceleration
+        float mm = Mathf.Clamp01(mag);
+        float tgt = mm < 0.55f ? mm / 0.55f * 3.0f : Mathf.Lerp(3.0f, 5.0f, (mm - 0.55f) / 0.45f);
+        if (sprinting) tgt = 7.4f;
+        if (crouchT > 0.5f) tgt *= 0.5f;
+        if (adsT > 0.5f) tgt *= 0.6f;
+        if (moveVec.y < -0.2f) tgt *= 0.75f;
         Vector3 wish = cc.transform.right * moveVec.x + cc.transform.forward * moveVec.y;
-        float speed = 5.2f * Mathf.Clamp01(moveVec.magnitude + 0.001f) * (moveVec.y > 0.95f ? 1.2f : 1f);
-        Vector3 vel = wish.normalized * (wish.sqrMagnitude > 0.0001f ? speed : 0f);
-        if (cc.isGrounded) { velY = -1f; if (jumpPressed) velY = 6.2f; }
-        else velY -= 18f * dt;
-        vel.y = velY;
+        wish = wish.sqrMagnitude > 0.0001f ? wish.normalized * tgt : Vector3.zero;
+        bool grounded = cc.isGrounded;
+        float acc = wish.sqrMagnitude > 0f ? (sprinting ? 14f : 22f) : 30f; if (!grounded) acc *= 0.25f;
+        hvel = Vector3.MoveTowards(hvel, wish, acc * dt);
+
+        // vertical, jump and landing
+        if (grounded)
+        {
+            if (!wasGrounded && airT > 0.25f && fallSpeed > 6.5f) landDip -= Mathf.Clamp(fallSpeed * 0.012f, 0.04f, 0.16f);
+            fallSpeed = 0f; airT = 0f; velY = -2f;
+            if (jumpPressed && crouchT < 0.3f) velY = 6.2f;
+        }
+        else { velY -= 18f * dt; airT += dt; if (-velY > fallSpeed) fallSpeed = -velY; }
+        wasGrounded = grounded;
+        var vel = hvel; vel.y = velY;
         cc.Move(vel * dt);
 
-        // weapon sway and bob
-        float bob = cc.isGrounded ? moveVec.magnitude : 0f;
-        weapon.localPosition = Vector3.Lerp(weapon.localPosition,
-            new Vector3(0.22f, -0.22f + Mathf.Sin(Time.time * 9f) * 0.008f * bob, 0.45f - recoil * 0.06f), 0.4f);
+        // stride, bob, footsteps
+        float hs = new Vector2(hvel.x, hvel.z).magnitude;
+        bool moving = cc.isGrounded && hs > 0.3f;
+        bobBlend = Mathf.MoveTowards(bobBlend, moving ? 1f : 0f, dt * 6f);
+        if (moving) stridePhase += dt * hs / 1.6f * Mathf.PI;
+        int stepIdx = Mathf.FloorToInt(stridePhase / Mathf.PI);
+        if (stepIdx != lastStepIdx) { lastStepIdx = stepIdx; if (moving) Footstep(hs); }
+        float amp = Mathf.Lerp(0.012f, 0.045f, Mathf.InverseLerp(2f, 7.4f, hs)) * (1f - 0.7f * adsT) * Mathf.Lerp(1f, 0.6f, crouchT);
+        float bobY = -Mathf.Abs(Mathf.Cos(stridePhase)) * amp * bobBlend, bobX = Mathf.Sin(stridePhase) * amp * 0.7f * bobBlend;
+        landDip = Mathf.Lerp(landDip, 0f, dt * 7f);
+        breathT += dt;
+        float breath = Mathf.Sin(breathT * 1.3f) * 0.12f * (1f - bobBlend) * (1f - 0.6f * adsT);
+        camRig.localPosition = new Vector3(bobX, Mathf.Lerp(1.62f, 1.12f, crouchT) + bobY + landDip, 0f);
+        rollT = Mathf.Lerp(rollT, -moveVec.x * 1.6f * (sprinting ? 1.5f : 1f), dt * 8f);
+        camRig.localRotation = Quaternion.Euler(pitch - recoilVis + breath, 0, rollT);
+
+        // ads and fov
+        adsT = Mathf.MoveTowards(adsT, adsTarget, dt * 7f);
+        sprintT = Mathf.MoveTowards(sprintT, sprinting ? 1f : 0f, dt * 6f);
+        float fovT = Mathf.Lerp(72f + (sprinting ? 6f : 0f), 52f, Mathf.SmoothStep(0, 1, adsT));
+        cam.GetComponent<Camera>().fieldOfView = Mathf.Lerp(cam.GetComponent<Camera>().fieldOfView, fovT, Mathf.Clamp01(dt * 12f));
+
+        // weapon pose: hip, ads, sprint, bob, sway, recoil, reload
+        Vector3 hip = new Vector3(0.22f, -0.22f, 0.45f), ads = new Vector3(0f, curW == 0 ? -0.115f : -0.10f, 0.40f), spr = new Vector3(0.12f, -0.30f, 0.40f);
+        float ae = Mathf.SmoothStep(0, 1, adsT);
+        Vector3 pos = Vector3.Lerp(hip, ads, ae); pos = Vector3.Lerp(pos, spr, sprintT);
+        pos.x += Mathf.Sin(stridePhase) * 0.010f * bobBlend * (1f - ae);
+        pos.y += (-Mathf.Abs(Mathf.Cos(stridePhase)) * 0.012f * bobBlend + Mathf.Sin(breathT * 1.3f) * 0.0015f) * (1f - 0.7f * ae);
+        pos.z -= recoil * 0.06f;
+        float rx = sprintT * 22f, ry = -sprintT * 26f;
+        if (reloadT > 0f)
+        {
+            float pr = 1f - reloadT / reloadTotal; float s = Mathf.Sin(pr * Mathf.PI);
+            pos.y -= s * 0.12f; rx += s * 35f; ry += s * 8f;
+        }
+        float tx = Mathf.Clamp(-lookDelta.x * 0.05f, -5f, 5f), ty = Mathf.Clamp(lookDelta.y * 0.05f, -4f, 4f);
+        swayX = Mathf.Lerp(swayX, tx, Mathf.Clamp01(dt * 10f)); swayY = Mathf.Lerp(swayY, ty, Mathf.Clamp01(dt * 10f));
+        weapon.localPosition = Vector3.Lerp(weapon.localPosition, pos, Mathf.Clamp01(dt * 25f));
+        weapon.localRotation = Quaternion.Euler(rx + swayY * (1f - 0.7f * ae), ry + swayX * (1f - 0.7f * ae), 0);
         recoilVis = Mathf.Lerp(recoilVis, 0f, dt * 9f);
         recoil = Mathf.Lerp(recoil, 0f, dt * 12f);
 
+        // spread
+        float targetSpread = w.spreadBase * (1f - 0.6f * ae) + hs * 0.12f * (1f - 0.5f * ae) + (grounded ? 0f : 2.5f) - 0.12f * crouchT;
+        spreadAdd = Mathf.Max(0f, spreadAdd - dt * 2.2f);
+        spread = Mathf.Lerp(spread, Mathf.Max(0.05f, targetSpread) + spreadAdd, Mathf.Clamp01(dt * 14f));
+
         // weapon logic
-        fireCd -= dt;
+        fireCd -= dt; recoilIdxT -= dt; if (recoilIdxT <= 0f) shotIdx = 0;
+        bool fireEdge = fireHeld && !firePrev; firePrev = fireHeld;
         if (reloadT > 0)
         {
             reloadT -= dt;
-            weapon.localRotation = Quaternion.Euler(Mathf.Sin((1.6f - reloadT) / 1.6f * Mathf.PI) * 35f, 0, 0);
+            float pr = 1f - reloadT / reloadTotal;
+            if (reloadStage == 0 && pr > 0.15f) { reloadStage = 1; PlayFx(cMagOut, 1.2f); }
+            if (reloadStage == 1 && pr > 0.55f) { reloadStage = 2; PlayFx(cMagIn, 1.2f); }
+            if (reloadStage == 2 && pr > 0.85f) { reloadStage = 3; PlayFx(cCharge, 1.1f); }
             if (reloadT <= 0)
             {
                 int need = mag - ammo, take = Mathf.Min(need, reserve);
@@ -504,43 +770,87 @@ public class FpsGame : MonoBehaviour
         }
         else
         {
-            if (reloadPressed && ammo < mag && reserve > 0) reloadT = 1.6f;
-            if (fireHeld && fireCd <= 0f)
+            if (reloadPressed && ammo < mag && reserve > 0) StartReload();
+            bool trig = w.auto ? fireHeld : fireEdge;
+            if (trig && fireCd <= 0f)
             {
                 if (ammo > 0) Shoot();
-                else if (reserve > 0) reloadT = 1.6f;
+                else { fireCd = 0.25f; PlayFx(cEmpty, 1f); if (reserve > 0) StartReload(); }
             }
         }
         if (flashT > 0) { flashT -= dt; if (flashT <= 0) muzzleLight.intensity = 0f; }
+        if (hitMarkerT > 0) hitMarkerT -= dt;
+        for (int i = feedT.Count - 1; i >= 0; i--) { feedT[i] -= dt; if (feedT[i] <= 0) { feedT.RemoveAt(i); feedText.RemoveAt(i); } }
 
+        revT -= dt;
+        if (revT <= 0f && rev != null)
+        {
+            revT = 0.3f; float y = cc.transform.position.y;
+            rev.reverbPreset = y > -1f ? AudioReverbPreset.Off : (y > -12f ? AudioReverbPreset.Hallway : AudioReverbPreset.Auditorium);
+        }
+        UpdateFlicker();
         UpdateEnemies(dt);
         UpdateFx(dt);
         if (hurtT > 0) hurtT -= dt;
     }
 
+    void StartReload()
+    {
+        reloadTotal = wpns[curW].reloadTime; reloadT = reloadTotal; reloadStage = 0; adsTarget = 0f;
+    }
+
+    void Footstep(float hs)
+    {
+        bool tile = cc.transform.position.y < -1f; int v = UnityEngine.Random.Range(0, 3);
+        float vol = Mathf.Clamp(0.25f + hs * 0.08f, 0.2f, 0.8f) * (crouchT > 0.5f ? 0.5f : 1f);
+        PlayFx(tile ? stepTile[v] : stepOut[v], vol);
+    }
+
+    void UpdateFlicker()
+    {
+        for (int i = 0; i < flickers.Count; i++)
+        {
+            if (flickers[i] == null) continue;
+            float n = Mathf.PerlinNoise(Time.time * 9f + i * 17f, i * 3.1f);
+            float on = n < 0.18f ? 0.15f : 1f;
+            flickers[i].intensity = flickBase[i] * on;
+        }
+    }
+
     void Shoot()
     {
-        fireCd = 0.095f; ammo--;
-        recoil = 1f; recoilVis += 0.7f; yaw += UnityEngine.Random.Range(-0.15f, 0.15f);
-        pitch -= 0.12f;
-        muzzleLight.intensity = 2.5f; flashT = 0.04f;
+        var w = wpns[curW];
+        fireCd = w.cd; ammo--; shotIdx++; recoilIdxT = 0.28f;
+        float ae = 1f - 0.35f * adsT;
+        float vk = w.kick * Mathf.Lerp(0.8f, 1.3f, Mathf.Clamp01(shotIdx / 10f)) * ae;
+        float hk = Mathf.Sin(shotIdx * 1.9f) * 0.30f * ae + UnityEngine.Random.Range(-0.08f, 0.08f);
+        pitch -= vk; yaw += hk; recoilVis += vk * 1.2f; recoil = 1f; spreadAdd += 0.22f;
+        muzzleLight.intensity = 6f; flashT = 0.05f;
+        PlayFx(gunC[UnityEngine.Random.Range(0, 3)], curW == 0 ? 1f : 0.85f);
 
-        Vector3 spread = UnityEngine.Random.insideUnitSphere * 0.012f;
-        var ray = new Ray(cam.position, cam.forward + cam.TransformDirection(spread));
-        Vector3 end = ray.origin + ray.direction * 80f;
+        Vector2 r = UnityEngine.Random.insideUnitCircle * Mathf.Tan(spread * Mathf.Deg2Rad);
+        Vector3 dir = (cam.forward + cam.right * r.x + cam.up * r.y).normalized;
+        var ray = new Ray(cam.position, dir);
+        Vector3 end = ray.origin + dir * 90f;
         RaycastHit hit;
-        if (Physics.Raycast(ray, out hit, 80f, ~0, QueryTriggerInteraction.Ignore))
+        if (Physics.Raycast(ray, out hit, 90f, ~0, QueryTriggerInteraction.Ignore))
         {
             end = hit.point;
             var e = EnemyFrom(hit.collider.transform, enemies);
             if (e != null && e.hp > 0)
             {
                 bool head = hit.collider.gameObject.name == "Head";
-                e.hp -= head ? 100f : 34f; e.flash = 0.08f;
-                if (e.hp <= 0) { kills++; e.t.gameObject.SetActive(false); Invoke("RespawnEnemies", 3f); }
+                e.hp -= head ? 100f : w.dmg; e.flash = 0.08f; e.alert = true;
+                hitMarkerT = 0.18f; hitKill = false; PlayFx(cHit, 0.9f);
+                if (e.hp <= 0)
+                {
+                    kills++; hitKill = true; e.t.gameObject.SetActive(false); Invoke("RespawnEnemies", 6f);
+                    feedText.Add("YOU eliminated " + e.t.name.ToUpper() + (head ? "  (headshot)" : "")); feedT.Add(4f); if (feedT.Count > 4) { feedT.RemoveAt(0); feedText.RemoveAt(0); }
+                }
             }
             Spark(hit.point + hit.normal * 0.02f);
         }
+        lastShotT = Time.time;
         AddTracer(muzzle.position, end);
     }
 
@@ -587,81 +897,404 @@ public class FpsGame : MonoBehaviour
     }
 
     // ---------------------------------------------------------------- HUD
+    // ================================================================ UI
+    static readonly Color Accent = new Color(1f, 0.58f, 0.12f);
+    static readonly Color Panel = new Color(0.05f, 0.07f, 0.09f, 0.94f);
+    static readonly Color Ink = new Color(0.92f, 0.95f, 1f, 1f);
+    Texture2D vigTex;
+    int pressId; int activeSlider;
+
     void Styles()
     {
         if (sBig != null) return;
-        sBig = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(Screen.height * 0.07f), fontStyle = FontStyle.Bold };
-        sMid = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(Screen.height * 0.04f), fontStyle = FontStyle.Bold };
-        sSmall = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(Screen.height * 0.028f) };
+        sBig = new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft };
+        sMid = new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft };
+        sSmall = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleLeft };
         sBig.normal.textColor = sMid.normal.textColor = sSmall.normal.textColor = Color.white;
     }
 
     void Fill(Rect r, Color c) { var o = GUI.color; GUI.color = c; GUI.DrawTexture(r, white); GUI.color = o; }
+    void RBox(Rect r, Color c, float rad) { GUI.DrawTexture(r, white, ScaleMode.StretchToFill, true, 0, c, Vector4.zero, new Vector4(rad, rad, rad, rad)); }
+    void Icon(Rect r, string n, Color c) { var o = GUI.color; GUI.color = c; GUI.DrawTexture(r, FpsIcons.Get(n), ScaleMode.ScaleToFit, true); GUI.color = o; }
+    void Txt(Rect r, string s, GUIStyle st, int size, Color c, TextAnchor a)
+    {
+        st.fontSize = size; st.alignment = a; var o = st.normal.textColor; st.normal.textColor = c; GUI.Label(r, s, st); st.normal.textColor = o;
+    }
+    int FS(float f) { return Mathf.Max(10, Mathf.RoundToInt(Screen.height * f)); }
 
-    // convert a bottom-up rect (touch space) to GUI space
-    Rect G(Rect r) { return new Rect(r.x, Screen.height - r.y - r.height, r.width, r.height); }
+    bool UiBtn(Rect r, string label, string icon, bool accent)
+    {
+        var e = Event.current; int id = 1000 + (int)(r.x * 7 + r.y * 13);
+        bool inside = r.Contains(e.mousePosition), click = false;
+        if (e.type == EventType.MouseDown && inside) { pressId = id; e.Use(); }
+        if (e.type == EventType.MouseUp) { if (pressId == id && inside) { click = true; e.Use(); } if (pressId == id) pressId = 0; }
+        bool down = pressId == id;
+        Color bg = accent ? (down ? Accent * 0.8f : Accent) : (down ? new Color(0.3f, 0.34f, 0.4f, 1f) : new Color(0.14f, 0.17f, 0.21f, 1f));
+        bg.a = 1f;
+        RBox(r, bg, r.height * 0.22f);
+        float ih = r.height * 0.56f; Color ic = accent ? new Color(0.08f, 0.08f, 0.1f) : Ink;
+        float x = r.x + r.height * 0.28f;
+        if (icon != null) { Icon(new Rect(x, r.y + (r.height - ih) / 2, ih, ih), icon, ic); x += ih + r.height * 0.2f; }
+        if (!string.IsNullOrEmpty(label)) Txt(new Rect(x, r.y, r.xMax - x, r.height), label, sMid, FS(0.042f), ic, TextAnchor.MiddleLeft);
+        if (click) PlayUi();
+        return click;
+    }
+
+    int Seg(Rect r, string[] labels, int sel)
+    {
+        var e = Event.current; int n = labels.Length; float w = r.width / n; int res = sel;
+        RBox(r, new Color(0.11f, 0.13f, 0.17f, 1f), r.height * 0.22f);
+        for (int i = 0; i < n; i++)
+        {
+            var cr = new Rect(r.x + i * w + 3, r.y + 3, w - 6, r.height - 6);
+            bool on = i == sel;
+            if (on) RBox(cr, Accent, cr.height * 0.2f);
+            Txt(cr, labels[i], sMid, FS(0.032f), on ? new Color(0.08f, 0.08f, 0.1f) : Ink, TextAnchor.MiddleCenter);
+            if (e.type == EventType.MouseDown && cr.Contains(e.mousePosition)) { res = i; e.Use(); PlayUi(); }
+        }
+        return res;
+    }
+
+    // returns true on release; value updates while dragging
+    bool Slider(Rect r, ref float v, float min, float max, int id, string valText)
+    {
+        var e = Event.current; bool released = false;
+        float pad = r.height * 0.5f; var tr = new Rect(r.x + pad, r.y + r.height * 0.4f, r.width - r.height * 2.4f, r.height * 0.2f);
+        var hit = new Rect(r.x, r.y, tr.width + pad * 2, r.height);
+        if (e.type == EventType.MouseDown && hit.Contains(e.mousePosition)) { activeSlider = id; e.Use(); }
+        if (activeSlider == id && (e.type == EventType.MouseDrag || e.type == EventType.MouseDown))
+        { v = Mathf.Lerp(min, max, Mathf.Clamp01((e.mousePosition.x - tr.x) / tr.width)); e.Use(); }
+        if (e.type == EventType.MouseUp && activeSlider == id) { activeSlider = 0; released = true; e.Use(); }
+        float f = Mathf.InverseLerp(min, max, v);
+        RBox(tr, new Color(0.18f, 0.21f, 0.26f, 1f), tr.height / 2);
+        RBox(new Rect(tr.x, tr.y, tr.width * f, tr.height), Accent, tr.height / 2);
+        float kr = r.height * 0.34f; RBox(new Rect(tr.x + tr.width * f - kr, r.y + r.height / 2 - kr, kr * 2, kr * 2), Ink, kr);
+        Txt(new Rect(tr.xMax + pad * 1.2f, r.y, r.height * 1.9f, r.height), valText, sMid, FS(0.032f), Ink, TextAnchor.MiddleLeft);
+        if (released) PlayUi();
+        return released;
+    }
+
+    void Dim(float a) { Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(0.01f, 0.02f, 0.04f, a)); }
 
     void OnGUI()
     {
         Styles();
+        float W = Screen.width, H = Screen.height;
         if (error != null)
         {
-            Fill(new Rect(0, 0, Screen.width, Screen.height), Color.black);
-            sSmall.normal.textColor = new Color(1, 0.3f, 0.3f);
-            GUI.Label(new Rect(20, 20, Screen.width - 40, Screen.height - 40), Version + " BOOT ERROR\n" + error, sSmall);
+            Fill(new Rect(0, 0, W, H), Color.black);
+            Txt(new Rect(20, 20, W - 40, H - 40), Version + " BOOT ERROR\n" + error, sSmall, FS(0.028f), new Color(1, 0.3f, 0.3f), TextAnchor.UpperLeft);
             return;
         }
-        float W = Screen.width, H = Screen.height;
-
-        // crosshair
-        float cx = W / 2, cy = H / 2, gap = H * 0.012f, len = H * 0.022f, th = Mathf.Max(2, H * 0.003f);
-        Color ch = new Color(1, 1, 1, 0.9f);
-        Fill(new Rect(cx - gap - len, cy - th / 2, len, th), ch);
-        Fill(new Rect(cx + gap, cy - th / 2, len, th), ch);
-        Fill(new Rect(cx - th / 2, cy - gap - len, th, len), ch);
-        Fill(new Rect(cx - th / 2, cy + gap, th, len), ch);
-
-        // damage vignette
-        if (hurtT > 0) Fill(new Rect(0, 0, W, H), new Color(0.8f, 0, 0, hurtT * 0.8f));
-
-        // health bar
-        float bw = W * 0.22f, bh = H * 0.035f, bx = W * 0.04f, by = H * 0.06f;
-        Fill(new Rect(bx, by, bw, bh), new Color(0, 0, 0, 0.5f));
-        Fill(new Rect(bx, by, bw * Mathf.Clamp01(health / 100f), bh), new Color(0.2f, 0.85f, 0.3f));
-        GUI.Label(new Rect(bx, by + bh, bw, H * 0.05f), Mathf.CeilToInt(health) + " HP", sMid);
-
-        // ammo and kills
-        GUI.Label(new Rect(W - W * 0.30f, H * 0.04f, W * 0.28f, H * 0.1f),
-            reloadT > 0 ? "RELOADING" : ammo + " / " + reserve, sBig);
-        GUI.Label(new Rect(W * 0.04f, H * 0.14f + bh, W * 0.3f, H * 0.06f), "KILLS " + kills, sMid);
-        GUI.Label(new Rect(W * 0.40f, 4, W * 0.3f, H * 0.04f), Version + "  " + Mathf.RoundToInt(fpsSmooth) + " fps", sSmall);
-
-        // touch controls
-        DrawStick(); DrawBtn(FireBtn(), "FIRE", fireHeld); DrawBtn(JumpBtn(), "JUMP", false); DrawBtn(ReloadBtn(), "R", reloadT > 0);
-
-        if (dead)
+        if (cc == null)
         {
-            Fill(new Rect(0, 0, W, H), new Color(0, 0, 0, 0.6f));
-            GUI.Label(new Rect(W * 0.35f, H * 0.4f, W * 0.4f, H * 0.2f), "YOU DIED", sBig);
+            Fill(new Rect(0, 0, W, H), new Color(0.03f, 0.04f, 0.06f));
+            Txt(new Rect(W * 0.06f, H * 0.36f, W * 0.8f, H * 0.14f), "STATION ZERO", sBig, FS(0.12f), Ink, TextAnchor.MiddleLeft);
+            float p = (Time.realtimeSinceStartup * 0.6f) % 1f;
+            Fill(new Rect(W * 0.06f, H * 0.56f, W * 0.4f, H * 0.012f), new Color(1, 1, 1, 0.12f));
+            Fill(new Rect(W * 0.06f + W * 0.4f * p * 0.8f, H * 0.56f, W * 0.08f, H * 0.012f), Accent);
+            Txt(new Rect(W * 0.06f, H * 0.59f, W * 0.5f, H * 0.06f), "LOADING THE STATION...", sSmall, FS(0.032f), new Color(1, 1, 1, 0.6f), TextAnchor.MiddleLeft);
+            return;
+        }
+        if (state == St.Playing || state == St.Paused) DrawHud();
+        switch (state)
+        {
+            case St.Title: DrawTitle(); break;
+            case St.Paused: DrawPause(); break;
+            case St.Settings: DrawSettings(); break;
+            case St.Credits: DrawCredits(); break;
+            case St.Map: DrawFullMap(); break;
         }
     }
 
-    void DrawStick()
+    // ---------------------------------------------------------------- HUD
+    void DrawHud()
     {
-        var z = MoveZone();
-        Vector2 o = moveFinger >= 0 ? moveOrigin : new Vector2(Screen.height * 0.25f, Screen.height * 0.25f);
-        float r = Screen.height * 0.12f;
-        Fill(new Rect(o.x - r, Screen.height - o.y - r, r * 2, r * 2), new Color(1, 1, 1, 0.10f));
-        Vector2 k = o + moveVec * r;
-        float kr = r * 0.45f;
-        Fill(new Rect(k.x - kr, Screen.height - k.y - kr, kr * 2, kr * 2), new Color(1, 1, 1, moveFinger >= 0 ? 0.5f : 0.25f));
+        float W = Screen.width, H = Screen.height;
+        if (FpsSettings.vignette) { if (vigTex == null) vigTex = MakeVignette(); var o = GUI.color; GUI.color = new Color(1, 1, 1, 0.55f); GUI.DrawTexture(new Rect(0, 0, W, H), vigTex); GUI.color = o; }
+        // crosshair reacts to spread
+        float cx = W / 2, cy = H / 2, gap = H * 0.008f + spread * H * 0.011f, len = H * 0.018f, th = Mathf.Max(2, H * 0.003f);
+        float ca = 1f - 0.5f * adsT; Color ch = new Color(1, 1, 1, 0.9f * ca);
+        Fill(new Rect(cx - gap - len, cy - th / 2, len, th), ch); Fill(new Rect(cx + gap, cy - th / 2, len, th), ch);
+        Fill(new Rect(cx - th / 2, cy - gap - len, th, len), ch); Fill(new Rect(cx - th / 2, cy + gap, th, len), ch);
+        Fill(new Rect(cx - th / 2, cy - th / 2, th, th), ch);
+        if (hitMarkerT > 0)
+        {
+            Color hm = hitKill ? new Color(1, 0.2f, 0.2f, 1) : Color.white; float a = hitMarkerT / 0.18f; hm.a = a;
+            var m = GUI.matrix; GUIUtility.RotateAroundPivot(45f, new Vector2(cx, cy));
+            float g = H * 0.022f, l = H * 0.018f;
+            Fill(new Rect(cx - g - l, cy - th / 2, l, th), hm); Fill(new Rect(cx + g, cy - th / 2, l, th), hm);
+            Fill(new Rect(cx - th / 2, cy - g - l, th, l), hm); Fill(new Rect(cx - th / 2, cy + g, th, l), hm);
+            GUI.matrix = m;
+        }
+        if (hurtT > 0 && FpsSettings.vignette) Fill(new Rect(0, 0, W, H), new Color(0.8f, 0, 0, hurtT * 0.6f));
+        else if (hurtT > 0) Fill(new Rect(0, 0, W, H), new Color(0.8f, 0, 0, hurtT * 0.25f));
+
+        // health
+        float bw = W * 0.2f, bh = H * 0.028f, bx = W * 0.045f, by = H * 0.045f;
+        Icon(new Rect(bx - H * 0.045f, by - H * 0.01f, H * 0.048f, H * 0.048f), "health", new Color(0.35f, 0.95f, 0.45f));
+        RBox(new Rect(bx, by, bw, bh), new Color(0, 0, 0, 0.55f), bh / 2);
+        RBox(new Rect(bx, by, Mathf.Max(bh, bw * Mathf.Clamp01(health / 100f)), bh), health > 35 ? new Color(0.3f, 0.9f, 0.4f) : new Color(0.95f, 0.3f, 0.25f), bh / 2);
+        Txt(new Rect(bx + bw + 8, by - 4, W * 0.1f, bh + 8), Mathf.CeilToInt(health).ToString(), sMid, FS(0.034f), Ink, TextAnchor.MiddleLeft);
+
+        // kill feed
+        for (int i = 0; i < feedText.Count; i++)
+            Txt(new Rect(bx, by + bh + H * 0.025f + i * H * 0.04f, W * 0.4f, H * 0.04f), feedText[i], sSmall, FS(0.028f), new Color(1, 1, 1, Mathf.Clamp01(feedT[i])), TextAnchor.MiddleLeft);
+
+        // ammo
+        Txt(new Rect(W * 0.78f, H * 0.14f, W * 0.2f, H * 0.04f), wpns[curW].name, sSmall, FS(0.028f), new Color(1, 1, 1, 0.7f), TextAnchor.MiddleRight);
+        Txt(new Rect(W * 0.70f, H * 0.17f, W * 0.28f, H * 0.1f), reloadT > 0 ? "RELOADING" : ammo + " | " + reserve, sBig, FS(0.075f), ammo <= 5 && reloadT <= 0 ? new Color(1, 0.4f, 0.3f) : Ink, TextAnchor.MiddleRight);
+
+        // stamina
+        if (stamina < 0.999f) { float sw = W * 0.18f; Fill(new Rect(W * 0.06f, H * 0.93f, sw, H * 0.008f), new Color(1, 1, 1, 0.15f)); Fill(new Rect(W * 0.06f, H * 0.93f, sw * stamina, H * 0.008f), staminaLock ? new Color(1, 0.4f, 0.3f) : Accent); }
+
+        // minimap
+        float ms = H * 0.30f; var mr = new Rect(W * 0.5f - ms / 2 + W * 0.2f, H * 0.012f, ms, ms * 0.62f);
+        mr = new Rect(W * 0.045f, H * 0.17f + feedText.Count * H * 0.04f, ms * 1.1f, ms * 0.7f);
+        DrawMiniMap(mr);
+
+        // fps overlay
+        if (FpsSettings.showFps)
+        {
+            int cap = FpsSettings.fpsCap; bool ok = avgFps >= cap * 0.92f;
+            Txt(new Rect(W * 0.3f, 2, W * 0.4f, H * 0.04f), Mathf.RoundToInt(avgFps) + " FPS  |  cap " + cap + "  |  low " + Mathf.RoundToInt(lowFps), sSmall, FS(0.026f), ok ? new Color(0.5f, 1f, 0.55f) : new Color(1f, 0.75f, 0.3f), TextAnchor.MiddleCenter);
+            if (holdWarn.Length > 0) Txt(new Rect(W * 0.2f, H * 0.04f, W * 0.6f, H * 0.04f), holdWarn, sSmall, FS(0.024f), new Color(1f, 0.75f, 0.3f), TextAnchor.MiddleCenter);
+        }
+        Txt(new Rect(W * 0.01f, H * 0.965f, W * 0.6f, H * 0.03f), Version, sSmall, FS(0.02f), new Color(1, 1, 1, 0.35f), TextAnchor.MiddleLeft);
+
+        DrawTouchControls();
+        if (dead)
+        {
+            Dim(0.6f);
+            Txt(new Rect(0, H * 0.4f, W, H * 0.2f), "YOU DIED", sBig, FS(0.12f), new Color(1, 0.35f, 0.3f), TextAnchor.MiddleCenter);
+        }
     }
 
-    void DrawBtn(Rect touchRect, string label, bool on)
+    Texture2D MakeVignette()
     {
-        var r = G(touchRect);
-        Fill(r, new Color(1, 1, 1, on ? 0.45f : 0.18f));
-        var s = new GUIStyle(sMid) { alignment = TextAnchor.MiddleCenter };
-        GUI.Label(r, label, s);
+        int n = 128; var t = new Texture2D(n, n, TextureFormat.RGBA32, false); t.wrapMode = TextureWrapMode.Clamp;
+        for (int y = 0; y < n; y++) for (int x = 0; x < n; x++)
+            {
+                float dx = (x / (n - 1f) - 0.5f) * 2f, dy = (y / (n - 1f) - 0.5f) * 2f; float d = Mathf.Sqrt(dx * dx * 0.6f + dy * dy);
+                float a = Mathf.SmoothStep(0.55f, 1.35f, d);
+                t.SetPixel(x, y, new Color(0, 0, 0, a * 0.85f));
+            }
+        t.Apply(); return t;
     }
+
+    void DrawTouchControls()
+    {
+        float H = Screen.height;
+        // floating stick
+        float R = H * 0.11f;
+        Vector2 o = moveFinger >= 0 ? moveOrigin : new Vector2(Screen.width * 0.13f, H * 0.72f);
+        RBox(new Rect(o.x - R, o.y - R, R * 2, R * 2), new Color(1, 1, 1, moveFinger >= 0 ? 0.13f : 0.07f), R);
+        Vector2 k = o + new Vector2(moveVec.x, -moveVec.y) * R; float kr = R * 0.42f;
+        RBox(new Rect(k.x - kr, k.y - kr, kr * 2, kr * 2), new Color(1, 1, 1, moveFinger >= 0 ? 0.5f : 0.22f), kr);
+        if (sprinting) Icon(new Rect(o.x - R * 0.3f, o.y - R * 1.45f, R * 0.6f, R * 0.6f), "sprint", Accent);
+        string[] ic = { "fire", "aim", "jump", "crouch", "reload", "swap", "pause", "fire", "info" };
+        for (int b = 0; b < NBtn; b++)
+        {
+            float r; var c = BtnCenter(b, out r);
+            bool on = btnFinger[b] >= 0 || (b == (int)Btn.Aim && adsTarget > 0.5f) || (b == (int)Btn.Crouch && crouchToggle) || (b == (int)Btn.Reload && reloadT > 0f);
+            RBox(new Rect(c.x - r, c.y - r, r * 2, r * 2), on ? new Color(Accent.r, Accent.g, Accent.b, 0.55f) : new Color(0.05f, 0.06f, 0.08f, 0.38f), r);
+            float ir = r * (b == (int)Btn.Fire || b == (int)Btn.FireL ? 1.1f : 1.2f);
+            Icon(new Rect(c.x - ir / 2f * 1.0f, c.y - ir / 2f, ir, ir), b == (int)Btn.Map ? "controls" : ic[b], on ? Color.white : new Color(1, 1, 1, 0.85f));
+        }
+    }
+
+    // ---------------------------------------------------------------- map
+    static readonly Color[] MapCol = {
+        new Color(0.22f, 0.26f, 0.34f, 1f),   // house
+        new Color(0.34f, 0.37f, 0.42f, 1f),   // street
+        new Color(0.30f, 0.42f, 0.55f, 1f),   // hall / room
+        new Color(0.40f, 0.52f, 0.45f, 1f),   // passage / stairs
+        new Color(0.25f, 0.20f, 0.18f, 1f),   // tracks
+        new Color(0.18f, 0.2f, 0.24f, 1f) };  // plaza
+
+    void DrawMapLayer(bool under, Vector2 center, float s, bool labels)
+    {
+        foreach (var m in MetroMap.Map)
+        {
+            if (m.under != under && !m.both) continue;
+            float x0 = (m.x0 - center.x) * s, x1 = (m.x1 - center.x) * s, y0 = -(m.z1 - center.y) * s, y1 = -(m.z0 - center.y) * s;
+            Fill(new Rect(x0, y0, x1 - x0, y1 - y0), MapCol[m.kind]);
+        }
+        if (labels)
+            foreach (var m in MetroMap.Map)
+            {
+                if (m.label == null || (m.under != under && !m.both)) continue;
+                float x0 = (m.x0 - center.x) * s, x1 = (m.x1 - center.x) * s, y0 = -(m.z1 - center.y) * s, y1 = -(m.z0 - center.y) * s;
+                Txt(new Rect(x0 - 60, (y0 + y1) / 2f - FS(0.02f), x1 - x0 + 120, FS(0.04f)), m.label, sMid, FS(0.024f), Ink, TextAnchor.MiddleCenter);
+            }
+    }
+
+    void DrawMiniMap(Rect r)
+    {
+        bool under = cc.transform.position.y < -1.2f;
+        float s = r.width / 70f;   // 70 m across
+        RBox(r, new Color(0.02f, 0.03f, 0.05f, 0.72f), 10);
+        GUI.BeginGroup(r);
+        var pc = new Vector2(r.width / 2f, r.height / 2f);
+        var m = GUI.matrix;
+        GUIUtility.RotateAroundPivot(-yaw, pc);
+        GUI.BeginGroup(new Rect(pc.x, pc.y, 1, 1));   // origin = player position
+        var p3 = cc.transform.position; DrawMapLayer(under, new Vector2(p3.x, p3.z), s, false);
+        GUI.EndGroup();
+        GUI.matrix = m;
+        // player marker (fixed, always pointing up)
+        Icon(new Rect(pc.x - r.height * 0.08f, pc.y - r.height * 0.08f, r.height * 0.16f, r.height * 0.16f), "arrow", Accent);
+        GUI.EndGroup();
+        Txt(new Rect(r.x, r.yMax + 2, r.width, FS(0.03f)), under ? "UNDERGROUND" : "STREET", sSmall, FS(0.022f), new Color(1, 1, 1, 0.55f), TextAnchor.MiddleLeft);
+    }
+
+    void DrawFullMap()
+    {
+        float W = Screen.width, H = Screen.height;
+        Dim(0.88f);
+        if (UiBtn(new Rect(W * 0.03f, H * 0.04f, H * 0.11f, H * 0.11f), "", "back", false)) SetState(St.Playing);
+        Txt(new Rect(W * 0.03f + H * 0.14f, H * 0.04f, W * 0.5f, H * 0.11f), "MAP", sBig, FS(0.075f), Ink, TextAnchor.MiddleLeft);
+        Txt(new Rect(W * 0.3f, H * 0.04f, W * 0.67f, H * 0.11f), "OBJECTIVE: clear the station. Eliminated: " + kills, sMid, FS(0.036f), Accent, TextAnchor.MiddleRight);
+        var pp = cc.transform.position; bool under = pp.y < -1.2f;
+        float ph = H * 0.74f, pw = W * 0.455f, top = H * 0.18f;
+        for (int i = 0; i < 2; i++)
+        {
+            bool u = i == 1; var rr = new Rect(W * 0.03f + i * (pw + W * 0.03f), top, pw, ph);
+            RBox(rr, new Color(0.03f, 0.04f, 0.06f, 1f), 12);
+            Txt(new Rect(rr.x + 10, rr.y + 4, pw, FS(0.04f)), u ? "UNDERGROUND STATION" : "STREET LEVEL", sMid, FS(0.03f), new Color(1, 1, 1, 0.7f), TextAnchor.MiddleLeft);
+            Vector2 c = u ? new Vector2(0, -22) : new Vector2(0, 5);
+            float zr = u ? 82f : 150f, xr = u ? 96f : 142f;
+            float s = Mathf.Min((ph - FS(0.06f)) / zr, pw / xr);
+            GUI.BeginGroup(rr);
+            var g0 = new Rect(rr.width / 2f, rr.height / 2f + FS(0.02f), 1, 1);
+            GUI.BeginGroup(g0);
+            DrawMapLayer(u, c, s, true);
+            if (u == under)
+            {
+                var m = GUI.matrix; var pm = new Vector2((pp.x - c.x) * s, -(pp.z - c.y) * s);
+                GUIUtility.RotateAroundPivot(yaw, pm);
+                float ms = H * 0.06f; Icon(new Rect(pm.x - ms / 2, pm.y - ms / 2, ms, ms), "arrow", new Color(1f, 0.9f, 0.2f));
+                GUI.matrix = m;
+            }
+            GUI.EndGroup(); GUI.EndGroup();
+        }
+        Txt(new Rect(W * 0.03f, H * 0.93f, W * 0.94f, H * 0.05f), "Yellow arrow = you. Hostiles are not shown: this mode keeps them hidden so you have to scout.", sSmall, FS(0.026f), new Color(1, 1, 1, 0.6f), TextAnchor.MiddleLeft);
+    }
+
+    // ---------------------------------------------------------------- screens
+    void DrawTitle()
+    {
+        float W = Screen.width, H = Screen.height;
+        Fill(new Rect(0, 0, W * 0.5f, H), new Color(0.01f, 0.02f, 0.04f, 0.62f));
+        Fill(new Rect(W * 0.5f, 0, W * 0.1f, H), new Color(0.01f, 0.02f, 0.04f, 0.25f));
+        Txt(new Rect(W * 0.06f, H * 0.12f, W * 0.5f, H * 0.16f), "STATION ZERO", sBig, FS(0.12f), Ink, TextAnchor.MiddleLeft);
+        Txt(new Rect(W * 0.06f, H * 0.27f, W * 0.5f, H * 0.05f), "REFERENCE PROTOTYPE  -  NOT FOR DISTRIBUTION", sSmall, FS(0.026f), Accent, TextAnchor.MiddleLeft);
+        float bw = W * 0.30f, bh = H * 0.12f, x = W * 0.06f, y = H * 0.40f;
+        if (UiBtn(new Rect(x, y, bw, bh), "PLAY", "play", true)) StartGame();
+        if (UiBtn(new Rect(x, y + bh * 1.2f, bw, bh), "SETTINGS", "gear", false)) { settingsFrom = St.Title; SetState(St.Settings); }
+        if (UiBtn(new Rect(x, y + bh * 2.4f, bw, bh), "CREDITS", "info", false)) SetState(St.Credits);
+        Txt(new Rect(W * 0.06f, H * 0.93f, W * 0.8f, H * 0.04f), Version + "   |   display max " + FpsSettings.maxHz + " Hz", sSmall, FS(0.022f), new Color(1, 1, 1, 0.45f), TextAnchor.MiddleLeft);
+    }
+
+    void DrawPause()
+    {
+        float W = Screen.width, H = Screen.height;
+        Dim(0.7f);
+        var pr = new Rect(W * 0.33f, H * 0.12f, W * 0.34f, H * 0.76f); RBox(pr, Panel, 18);
+        Txt(new Rect(pr.x + 20, pr.y + 10, pr.width, H * 0.12f), "PAUSED", sBig, FS(0.075f), Ink, TextAnchor.MiddleLeft);
+        float bw = pr.width - 40, bh = H * 0.1f, x = pr.x + 20, y = pr.y + H * 0.14f;
+        if (UiBtn(new Rect(x, y, bw, bh), "RESUME", "play", true)) SetState(St.Playing);
+        if (UiBtn(new Rect(x, y + bh * 1.2f, bw, bh), "MAP", "controls", false)) SetState(St.Map);
+        if (UiBtn(new Rect(x, y + bh * 2.4f, bw, bh), "SETTINGS", "gear", false)) { settingsFrom = St.Paused; SetState(St.Settings); }
+        if (UiBtn(new Rect(x, y + bh * 3.6f, bw, bh), "RESTART", "restart", false)) StartGame();
+        if (UiBtn(new Rect(x, y + bh * 4.8f, bw, bh), "MAIN MENU", "home", false)) { Respawn(); SetState(St.Title); }
+    }
+
+    void DrawCredits()
+    {
+        float W = Screen.width, H = Screen.height;
+        Dim(0.93f);
+        if (UiBtn(new Rect(W * 0.03f, H * 0.04f, H * 0.11f, H * 0.11f), "", "back", false)) SetState(St.Title);
+        Txt(new Rect(W * 0.03f + H * 0.14f, H * 0.04f, W * 0.5f, H * 0.11f), "CREDITS", sBig, FS(0.075f), Ink, TextAnchor.MiddleLeft);
+        string t = "Textures: ambientCG (CC0): Tiles138, Tiles074, Concrete034, Concrete047A, Concrete031, PaintedPlaster017,\nPlaster003, Bricks105, Asphalt031, DiamondPlate009.  https://ambientcg.com\n\n" +
+                   "Planned, not yet in this build: AK model by adeniky (CGTrader, free licence, credit required),\nQuaternius CC0 characters and weapons, Poly Haven CC0 HDRI and props, OpenGameArt CC0 audio.\n\n" +
+                   "Audio in this build is generated in code as a placeholder.\nLevel layout: reference prototype, to be replaced with an original design before any release.\n\nMade with Unity.";
+        Txt(new Rect(W * 0.06f, H * 0.2f, W * 0.88f, H * 0.7f), t, sSmall, FS(0.03f), Ink, TextAnchor.UpperLeft);
+    }
+
+    void DrawSettings()
+    {
+        float W = Screen.width, H = Screen.height;
+        Dim(settingsFrom == St.Title ? 0.82f : 0.9f);
+        var pr = new Rect(W * 0.05f, H * 0.04f, W * 0.9f, H * 0.92f); RBox(pr, Panel, 18);
+        if (UiBtn(new Rect(pr.x + 14, pr.y + 14, H * 0.1f, H * 0.1f), "", "back", false)) { FpsSettings.Save(); SetState(settingsFrom); }
+        Txt(new Rect(pr.x + H * 0.14f, pr.y + 14, W * 0.4f, H * 0.1f), "SETTINGS", sBig, FS(0.065f), Ink, TextAnchor.MiddleLeft);
+        string[] tn = { "GRAPHICS", "AUDIO", "CONTROLS" }; string[] ti = { "graphics", "sound", "controls" };
+        float tw = W * 0.17f, th = H * 0.095f;
+        for (int i = 0; i < 3; i++)
+            if (UiBtn(new Rect(pr.xMax - (3 - i) * (tw + 8) - 6, pr.y + 16, tw, th), tn[i], ti[i], tab == i)) tab = i;
+
+        float lx = pr.x + W * 0.03f, cx = pr.x + W * 0.30f, cw = pr.width - W * 0.34f, rh = H * 0.082f, y = pr.y + H * 0.15f;
+        bool changed = false;
+        if (tab == 0)
+        {
+            Row(lx, y, "QUALITY PRESET"); int ps = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { "LOW", "MEDIUM", "HIGH", "ULTRA" }, FpsSettings.preset > 3 ? -1 : FpsSettings.preset);
+            if (ps != (FpsSettings.preset > 3 ? -1 : FpsSettings.preset) && ps >= 0) { FpsSettings.ApplyPreset(ps); FpsSettings.Apply(); changed = true; ResetStats(); }
+            if (FpsSettings.preset > 3) Txt(new Rect(cx + cw + 4, y, W * 0.1f, rh * 0.8f), "custom", sSmall, FS(0.024f), Accent, TextAnchor.MiddleLeft);
+            y += rh;
+            Row(lx, y, "RESOLUTION SCALE"); float rs = FpsSettings.resScale * 100f;
+            bool rel = Slider(new Rect(cx, y, cw, rh * 0.8f), ref rs, 50f, 100f, 11, Mathf.RoundToInt(rs) + "%");
+            if (Mathf.Abs(rs / 100f - FpsSettings.resScale) > 0.001f) { FpsSettings.resScale = Mathf.Round(rs) / 100f; FpsSettings.preset = 4; changed = true; }
+            if (rel) { FpsSettings.ApplyResolution(); ResetStats(); }
+            y += rh;
+            Row(lx, y, "SHADOWS"); int sh = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { "OFF", "LOW", "MEDIUM", "HIGH" }, FpsSettings.shadows);
+            if (sh != FpsSettings.shadows) { FpsSettings.shadows = sh; FpsSettings.preset = 4; FpsSettings.Apply(); changed = true; ResetStats(); }
+            y += rh;
+            Row(lx, y, "ANTI-ALIASING"); int[] mv = { 0, 2, 4 }; int mi = FpsSettings.msaa == 4 ? 2 : (FpsSettings.msaa == 2 ? 1 : 0);
+            int mn = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { "OFF", "2x MSAA", "4x MSAA" }, mi);
+            if (mn != mi) { FpsSettings.msaa = mv[mn]; FpsSettings.preset = 4; FpsSettings.Apply(); changed = true; ResetStats(); }
+            y += rh;
+            Row(lx, y, "VIGNETTE + HIT EFFECTS"); int vg = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { "OFF", "ON" }, FpsSettings.vignette ? 1 : 0);
+            if ((vg == 1) != FpsSettings.vignette) { FpsSettings.vignette = vg == 1; FpsSettings.preset = 4; changed = true; }
+            y += rh;
+            Row(lx, y, "FRAME RATE"); var capL = new List<string>(); foreach (int c in FpsSettings.caps) capL.Add(c + " FPS");
+            int ci = Mathf.Max(0, FpsSettings.caps.IndexOf(FpsSettings.fpsCap)); int cn = Seg(new Rect(cx, y, cw, rh * 0.8f), capL.ToArray(), ci);
+            if (cn != ci) { FpsSettings.fpsCap = FpsSettings.caps[cn]; FpsSettings.Apply(); changed = true; ResetStats(); }
+            y += rh;
+            Row(lx, y, "SHOW FPS"); int sf = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { "OFF", "ON" }, FpsSettings.showFps ? 1 : 0);
+            if ((sf == 1) != FpsSettings.showFps) { FpsSettings.showFps = sf == 1; changed = true; }
+            y += rh;
+            string info = "Display max " + FpsSettings.maxHz + " Hz (only rates the screen can show are offered).  Measured now: " + Mathf.RoundToInt(avgFps) + " fps, low " + Mathf.RoundToInt(lowFps) + ".";
+            Txt(new Rect(lx, y, pr.width - W * 0.06f, rh), info + (holdWarn.Length > 0 ? "\n" + holdWarn : "\nChoosing a higher frame rate never lowers the resolution by itself. Change the scale above if it stutters."), sSmall, FS(0.024f), new Color(1, 1, 1, 0.65f), TextAnchor.UpperLeft);
+        }
+        else if (tab == 1)
+        {
+            string[] nm = { "MASTER", "EFFECTS", "MUSIC", "VOICE" };
+            for (int i = 0; i < 4; i++)
+            {
+                float v = i == 0 ? FpsSettings.master : i == 1 ? FpsSettings.fx : i == 2 ? FpsSettings.music : FpsSettings.voice;
+                Row(lx, y, nm[i]);
+                bool rel = Slider(new Rect(cx, y, cw - H * 0.12f, rh * 0.8f), ref v, 0f, 1f, 21 + i, Mathf.RoundToInt(v * 100) + "%");
+                if (i == 0) FpsSettings.master = v; else if (i == 1) FpsSettings.fx = v; else if (i == 2) FpsSettings.music = v; else FpsSettings.voice = v;
+                ApplyVolumes();
+                if (rel) { PlayTest(i); changed = true; }
+                if (UiBtn(new Rect(cx + cw - H * 0.1f, y, H * 0.1f, rh * 0.8f), "", "sound", false)) PlayTest(i);
+                y += rh * 1.15f;
+            }
+            Txt(new Rect(lx, y, pr.width - W * 0.06f, rh * 1.5f), "Tap the speaker or release a slider to hear a test sound. Sound effects in this build are generated placeholders; real recordings come in a later build.", sSmall, FS(0.024f), new Color(1, 1, 1, 0.6f), TextAnchor.UpperLeft);
+        }
+        else
+        {
+            Row(lx, y, "LOOK SENSITIVITY"); float se = FpsSettings.sens;
+            if (Slider(new Rect(cx, y, cw, rh * 0.8f), ref se, 0.3f, 2.5f, 31, se.ToString("0.00") + "x")) changed = true;
+            FpsSettings.sens = se; y += rh * 1.15f;
+            Row(lx, y, "BUTTON SIZE"); float hs = FpsSettings.hud;
+            if (Slider(new Rect(cx, y, cw, rh * 0.8f), ref hs, 0.7f, 1.4f, 32, Mathf.RoundToInt(hs * 100) + "%")) changed = true;
+            FpsSettings.hud = hs; y += rh * 1.15f;
+            Txt(new Rect(lx, y, pr.width - W * 0.06f, rh * 3f), "Layout: left floating stick, right drag to look (the fire buttons also let you look while firing), aim = toggle, crouch = toggle.\nPush the stick all the way forward to sprint. Moving the buttons around comes in a later build.", sSmall, FS(0.026f), new Color(1, 1, 1, 0.7f), TextAnchor.UpperLeft);
+        }
+        if (changed) FpsSettings.Save();
+    }
+
+    void Row(float x, float y, string label) { Txt(new Rect(x, y, Screen.width * 0.26f, Screen.height * 0.066f), label, sMid, FS(0.032f), Ink, TextAnchor.MiddleLeft); }
 }
