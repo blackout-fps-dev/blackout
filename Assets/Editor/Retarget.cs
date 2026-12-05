@@ -93,6 +93,99 @@ public static class Retarget
         c.AddKey(new Keyframe(time, value));
     }
 
+    // Fallback that needs no avatar at all: sample the UAL1 clip, then copy each bone's rotation
+    // delta from its rest pose onto the matching Mixamo bone.
+    static void BakeManual(Dictionary<string, AnimationClip> clips, GameObject srcPrefab, GameObject dstPrefab)
+    {
+        var src = Object.Instantiate(srcPrefab); src.name = "rtm_src";
+        var dst = Object.Instantiate(dstPrefab); dst.name = "rtm_dst";
+        try
+        {
+            var srcBones = new Dictionary<string, Transform>();
+            foreach (var t in src.GetComponentsInChildren<Transform>())
+            {
+                string n = t.name; int c = n.IndexOf(':'); if (c >= 0) n = n.Substring(c + 1);
+                if (!srcBones.ContainsKey(n)) srcBones[n] = t;
+            }
+            var dstBones = new Dictionary<string, Transform>();
+            foreach (var t in dst.GetComponentsInChildren<Transform>())
+            {
+                string n = t.name; int c = n.IndexOf(':'); if (c >= 0) n = n.Substring(c + 1);
+                if (!dstBones.ContainsKey(n)) dstBones[n] = t;
+            }
+            var pairs = new List<Transform[]>();
+            for (int i = 0; i < Ual.Length; i++)
+            {
+                Transform sb, db;
+                if (srcBones.TryGetValue(Ual[i][1], out sb) && dstBones.TryGetValue(Mix[i][1], out db)) pairs.Add(new[] { sb, db });
+            }
+            Debug.Log("RETARGET manual: " + pairs.Count + " bones matched");
+            if (pairs.Count < 12) return;
+
+            var srcRest = new Quaternion[pairs.Count];
+            var dstRest = new Quaternion[pairs.Count];
+            for (int i = 0; i < pairs.Count; i++) { srcRest[i] = pairs[i][0].localRotation; dstRest[i] = pairs[i][1].localRotation; }
+            var dstRoot = dst.transform;
+            var paths = new string[pairs.Count];
+            for (int i = 0; i < pairs.Count; i++) paths[i] = AnimationUtility.CalculateTransformPath(pairs[i][1], dstRoot);
+
+            Directory.CreateDirectory(OutDir);
+            int made = 0;
+            for (int ci = 0; ci < Want.Length; ci++)
+            {
+                AnimationClip clip = null;
+                if (!clips.TryGetValue(Want[ci], out clip))
+                    foreach (var kv in clips) if (kv.Key.EndsWith("|" + Want[ci])) { clip = kv.Value; break; }
+                if (clip == null) { Debug.LogWarning("RETARGET manual: clip missing " + Want[ci]); continue; }
+
+                int frames = Mathf.Max(2, Mathf.RoundToInt(clip.length * 30f) + 1);
+                var rot = new Dictionary<string, AnimationCurve>();
+                AnimationMode.StartAnimationMode();
+                try
+                {
+                    for (int f = 0; f < frames; f++)
+                    {
+                        float t = clip.length * f / (frames - 1);
+                        AnimationMode.SampleAnimationClip(src, clip, t);
+                        for (int i = 0; i < pairs.Count; i++)
+                        {
+                            var delta = Quaternion.Inverse(srcRest[i]) * pairs[i][0].localRotation;
+                            var q = dstRest[i] * delta;
+                            AddKey(rot, paths[i], "m_LocalRotation.x", t, q.x);
+                            AddKey(rot, paths[i], "m_LocalRotation.y", t, q.y);
+                            AddKey(rot, paths[i], "m_LocalRotation.z", t, q.z);
+                            AddKey(rot, paths[i], "m_LocalRotation.w", t, q.w);
+                        }
+                    }
+                }
+                finally { AnimationMode.StopAnimationMode(); }
+
+                var nc = new AnimationClip();
+                nc.name = Want[ci];
+                nc.frameRate = 30f;
+                nc.wrapMode = Loops[ci] ? WrapMode.Loop : WrapMode.Clamp;
+                foreach (var kv in rot)
+                {
+                    int bar = kv.Key.LastIndexOf('|');
+                    AnimationUtility.SetEditorCurve(nc, EditorCurveBinding.FloatCurve(kv.Key.Substring(0, bar), typeof(Transform), kv.Key.Substring(bar + 1)), kv.Value);
+                }
+                string outPath = OutDir + "/" + Want[ci] + ".anim";
+                AssetDatabase.DeleteAsset(outPath);
+                AssetDatabase.CreateAsset(nc, outPath);
+                made++;
+            }
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            Debug.Log("RETARGET ok manual: " + made + " clips baked onto " + DstPath);
+            File.WriteAllText(OutDir + "/_bake_v3.txt", "manual bake " + made + " clips onto " + DstPath);
+        }
+        finally
+        {
+            Object.DestroyImmediate(src);
+            Object.DestroyImmediate(dst);
+        }
+    }
+
     static void Do()
     {
         if (Done()) return;
@@ -140,7 +233,12 @@ public static class Retarget
             Avatar dstAv = null;
             foreach (var o in AssetDatabase.LoadAllAssetsAtPath(DstPath)) { var av = o as Avatar; if (av != null && av.isValid && av.isHuman) { dstAv = av; break; } }
             if (dstAv == null) dstAv = BuildAvatar(dst, Mix);
-            if (dstAv == null || !dstAv.isValid) { Debug.LogWarning("RETARGET: no valid humanoid avatar on the soldier model"); return; }
+            if (dstAv == null || !dstAv.isValid)
+            {
+                Debug.LogWarning("RETARGET: no humanoid avatar, falling back to a direct bone delta bake");
+                BakeManual(clips, srcPrefab, dstPrefab);
+                return;
+            }
             var srcH = new HumanPoseHandler(srcAv, src.transform);
             var dstH = new HumanPoseHandler(dstAv, dst.transform);
             var bones = dst.GetComponentsInChildren<Transform>();
