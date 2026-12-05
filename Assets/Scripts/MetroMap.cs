@@ -1,0 +1,607 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+// REFERENCE PROTOTYPE LEVEL - NOT FOR DISTRIBUTION.
+// A subway-station level: street with buildings on top, escalators down, a big
+// ticket concourse, a platform hall with tracks and a train, flanking passages.
+// Geometry only, authored here from boxes. Materials are CC0 (ambientCG).
+// This layout must be replaced with an original design before any release.
+public static class MetroMap
+{
+    public const string Note = "REFERENCE PROTOTYPE - NOT FOR DISTRIBUTION";
+
+    // heights
+    const float SlabT = 0.8f;
+    const float CY = -8.8f;   // concourse floor top
+    const float PY = -15.2f;  // platform floor top
+    const float TY = -16.0f;  // track bed top
+    const float CeilY = -0.8f;
+
+    public static Vector3 PlayerStart = new Vector3(-58f, 0.1f, 32f);
+    public static float PlayerYaw = 90f;
+    public static List<Vector3> Spawns = new List<Vector3>();
+    public static List<Vector3> Waypoints = new List<Vector3>();
+    public static Bounds Walkable = new Bounds(Vector3.zero, new Vector3(150, 80, 160));
+
+    // ------------------------------------------------------------ batching
+    class MD { public List<Vector3> v = new List<Vector3>(), n = new List<Vector3>(); public List<Vector2> uv = new List<Vector2>(); public List<int> t = new List<int>(); public Material m; public int cx, cz; }
+    static Dictionary<string, MD> md;
+    static Transform root;
+    static Dictionary<string, Material> mats;
+    static Dictionary<string, float> tile;
+    static Material Grey;
+
+    static Material M(string key)
+    {
+        Material m;
+        if (mats.TryGetValue(key, out m)) return m;
+        m = Resources.Load<Material>("FpsMats/" + key);
+        if (m == null) m = Resources.Load<Material>("FpsMats/Grey");
+        if (m == null) { m = new Material(Shader.Find("Standard") ?? Shader.Find("Sprites/Default")); m.color = Color.gray; }
+        mats[key] = m;
+        return m;
+    }
+
+    static float Tile(string key) { float t; return tile.TryGetValue(key, out t) ? t : 3f; }
+
+    static void Quad(MD d, Vector3 a, Vector3 b, Vector3 c, Vector3 e, Vector3 nrm, Vector2 ua, Vector2 ub, Vector2 uc, Vector2 ue)
+    {
+        int i = d.v.Count;
+        d.v.Add(a); d.v.Add(b); d.v.Add(c); d.v.Add(e);
+        d.n.Add(nrm); d.n.Add(nrm); d.n.Add(nrm); d.n.Add(nrm);
+        d.uv.Add(ua); d.uv.Add(ub); d.uv.Add(uc); d.uv.Add(ue);
+        d.t.Add(i); d.t.Add(i + 1); d.t.Add(i + 2); d.t.Add(i); d.t.Add(i + 2); d.t.Add(i + 3);
+    }
+
+    // centre, size, material key, rotation. Geometry goes into a per-material chunk mesh,
+    // the collider is a separate invisible BoxCollider.
+    static void Box(Vector3 c, Vector3 s, string key, Quaternion q, bool collide = true, bool render = true)
+    {
+        if (s.x <= 0.001f || s.y <= 0.001f || s.z <= 0.001f) return;
+        if (collide)
+        {
+            var g = new GameObject("c");
+            g.transform.SetParent(root, false);
+            g.transform.position = c; g.transform.rotation = q;
+            g.AddComponent<BoxCollider>().size = s;
+            g.isStatic = true;
+        }
+        if (!render) return;
+        var mat = M(key);
+        int cx = Mathf.FloorToInt(c.x / 40f), cz = Mathf.FloorToInt(c.z / 40f);
+        int lvl = c.y < -1f ? 1 : 0;
+        string k = key + "|" + cx + "|" + cz + "|" + lvl;
+        MD d;
+        if (!md.TryGetValue(k, out d)) { d = new MD { m = mat, cx = cx, cz = cz }; md[k] = d; }
+        float tl = Tile(key);
+        Vector3 h = s * 0.5f;
+        // local-space corners; UV from local+centre metres so textures keep a real-world scale
+        Func<float, float, float, Vector3> P = (x, y, z) => c + q * new Vector3(x * h.x, y * h.y, z * h.z);
+        Func<float, float, Vector2> U = (a, b) => new Vector2(a / tl, b / tl);
+        Vector3 cc = c;
+        // +X
+        Quad(d, P(1, -1, -1), P(1, 1, -1), P(1, 1, 1), P(1, -1, 1), q * Vector3.right,
+            U(cc.z - h.z, cc.y - h.y), U(cc.z - h.z, cc.y + h.y), U(cc.z + h.z, cc.y + h.y), U(cc.z + h.z, cc.y - h.y));
+        // -X
+        Quad(d, P(-1, -1, 1), P(-1, 1, 1), P(-1, 1, -1), P(-1, -1, -1), q * Vector3.left,
+            U(cc.z + h.z, cc.y - h.y), U(cc.z + h.z, cc.y + h.y), U(cc.z - h.z, cc.y + h.y), U(cc.z - h.z, cc.y - h.y));
+        // +Y
+        Quad(d, P(-1, 1, -1), P(-1, 1, 1), P(1, 1, 1), P(1, 1, -1), q * Vector3.up,
+            U(cc.x - h.x, cc.z - h.z), U(cc.x - h.x, cc.z + h.z), U(cc.x + h.x, cc.z + h.z), U(cc.x + h.x, cc.z - h.z));
+        // -Y
+        Quad(d, P(-1, -1, 1), P(-1, -1, -1), P(1, -1, -1), P(1, -1, 1), q * Vector3.down,
+            U(cc.x - h.x, cc.z + h.z), U(cc.x - h.x, cc.z - h.z), U(cc.x + h.x, cc.z - h.z), U(cc.x + h.x, cc.z + h.z));
+        // +Z
+        Quad(d, P(1, -1, 1), P(1, 1, 1), P(-1, 1, 1), P(-1, -1, 1), q * Vector3.forward,
+            U(cc.x + h.x, cc.y - h.y), U(cc.x + h.x, cc.y + h.y), U(cc.x - h.x, cc.y + h.y), U(cc.x - h.x, cc.y - h.y));
+        // -Z
+        Quad(d, P(-1, -1, -1), P(-1, 1, -1), P(1, 1, -1), P(1, -1, -1), q * Vector3.back,
+            U(cc.x - h.x, cc.y - h.y), U(cc.x - h.x, cc.y + h.y), U(cc.x + h.x, cc.y + h.y), U(cc.x + h.x, cc.y - h.y));
+    }
+
+    static void B(float x0, float x1, float y0, float y1, float z0, float z1, string key, bool collide = true, bool render = true)
+    {
+        Box(new Vector3((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), new Vector3(Mathf.Abs(x1 - x0), Mathf.Abs(y1 - y0), Mathf.Abs(z1 - z0)), key, Quaternion.identity, collide, render);
+    }
+
+    static void Flush()
+    {
+        foreach (var kv in md)
+        {
+            var d = kv.Value;
+            var mesh = new Mesh();
+            mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+            mesh.SetVertices(d.v); mesh.SetNormals(d.n); mesh.SetUVs(0, d.uv); mesh.SetTriangles(d.t, 0);
+            mesh.RecalculateBounds();
+            var g = new GameObject("M_" + kv.Key);
+            g.transform.SetParent(root, false);
+            g.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var r = g.AddComponent<MeshRenderer>();
+            r.sharedMaterial = d.m;
+            g.isStatic = true;
+        }
+        md.Clear();
+    }
+
+    // ------------------------------------------------------------ helpers
+    struct Op { public float c, w, sill, head; public Op(float c, float w, float sill, float head) { this.c = c; this.w = w; this.sill = sill; this.head = head; } }
+
+    // wall running along X at z (thickness t) with openings
+    static void WallX(float z, float x0, float x1, float t, float y0, float y1, string key, params Op[] ops)
+    {
+        Array.Sort(ops, (a, b) => a.c.CompareTo(b.c));
+        float cur = x0;
+        foreach (var o in ops)
+        {
+            float a = o.c - o.w / 2, b = o.c + o.w / 2;
+            B(cur, a, y0, y1, z - t / 2, z + t / 2, key);
+            if (o.sill > 0) B(a, b, y0, y0 + o.sill, z - t / 2, z + t / 2, key);
+            if (o.head < y1 - y0) B(a, b, y0 + o.head, y1, z - t / 2, z + t / 2, key);
+            cur = b;
+        }
+        B(cur, x1, y0, y1, z - t / 2, z + t / 2, key);
+    }
+    static void WallZ(float x, float z0, float z1, float t, float y0, float y1, string key, params Op[] ops)
+    {
+        Array.Sort(ops, (a, b) => a.c.CompareTo(b.c));
+        float cur = z0;
+        foreach (var o in ops)
+        {
+            float a = o.c - o.w / 2, b = o.c + o.w / 2;
+            B(x - t / 2, x + t / 2, y0, y1, cur, a, key);
+            if (o.sill > 0) B(x - t / 2, x + t / 2, y0, y0 + o.sill, a, b, key);
+            if (o.head < y1 - y0) B(x - t / 2, x + t / 2, y0 + o.head, y1, a, b, key);
+            cur = b;
+        }
+        B(x - t / 2, x + t / 2, y0, y1, cur, z1, key);
+    }
+
+    // flat slab with rectangular holes
+    static void SlabHoles(float x0, float x1, float z0, float z1, float y0, float y1, string key, List<float[]> holes)
+    {
+        var xs = new SortedSet<float> { x0, x1 }; var zs = new SortedSet<float> { z0, z1 };
+        foreach (var h in holes)
+        {
+            if (h[0] > x0 && h[0] < x1) xs.Add(h[0]); if (h[1] > x0 && h[1] < x1) xs.Add(h[1]);
+            if (h[2] > z0 && h[2] < z1) zs.Add(h[2]); if (h[3] > z0 && h[3] < z1) zs.Add(h[3]);
+        }
+        var xl = new List<float>(xs); var zl = new List<float>(zs);
+        for (int i = 0; i < xl.Count - 1; i++)
+            for (int j = 0; j < zl.Count - 1; j++)
+            {
+                float cx = (xl[i] + xl[i + 1]) / 2, cz = (zl[j] + zl[j + 1]) / 2;
+                bool inHole = false;
+                foreach (var h in holes) if (cx > h[0] && cx < h[1] && cz > h[2] && cz < h[3]) { inHole = true; break; }
+                if (!inHole) B(xl[i], xl[i + 1], y0, y1, zl[j], zl[j + 1], key);
+            }
+    }
+
+    // real steps. top = centre of the top edge at landing height, dir = horizontal descent direction
+    static void Stairs(Vector3 top, Vector3 dir, float width, float rise, float run, int n, float baseY, string key)
+    {
+        dir.y = 0; dir.Normalize();
+        var q = Quaternion.LookRotation(dir, Vector3.up);
+        for (int i = 0; i < n; i++)
+        {
+            float topY = top.y - (i + 1) * rise;
+            float h = topY - baseY; if (h < 0.05f) h = 0.05f;
+            var c = top + dir * (i * run + run / 2f); c.y = baseY + h / 2f;
+            Box(c, new Vector3(width, h, run), key, q);
+        }
+    }
+
+    // sloped walkable ramp (escalator body) descending along dir
+    static void Ramp(Vector3 top, Vector3 dir, float width, float rise, float run, string key)
+    {
+        dir.y = 0; dir.Normalize();
+        var fwd = (dir * run + Vector3.down * rise);
+        float len = fwd.magnitude;
+        var q = Quaternion.LookRotation(fwd.normalized, Vector3.up);
+        float th = 0.3f;
+        var c = top + dir * run / 2f + Vector3.down * rise / 2f;
+        c += q * new Vector3(0, -th / 2f, 0);
+        Box(c, new Vector3(width, th, len), key, q);
+        // moving-stair look: dark steps strips + balustrades
+        for (int i = 0; i < (int)(len / 0.45f); i++)
+        {
+            float f = (i + 0.5f) * 0.45f - len / 2f;
+            Box(top + dir * run / 2f + Vector3.down * rise / 2f + q * new Vector3(0, 0.012f, f), new Vector3(width - 0.1f, 0.02f, 0.05f), "Dark", q, false);
+        }
+        foreach (float sx in new[] { -1f, 1f })
+        {
+            var cb = top + dir * run / 2f + Vector3.down * rise / 2f + q * new Vector3(sx * (width / 2f + 0.1f), 0.5f, 0);
+            Box(cb, new Vector3(0.2f, 1.1f, len), "Metal", q);
+        }
+    }
+
+    static void Pillar(float x, float z, float y0, float y1, float w, string key)
+    {
+        B(x - w / 2, x + w / 2, y0, y1, z - w / 2, z + w / 2, key);
+    }
+
+    static void LampStrip(float x, float y, float z, float lx, float lz) { B(x - lx / 2, x + lx / 2, y - 0.05f, y + 0.05f, z - lz / 2, z + lz / 2, "Lamp", false); }
+
+    static List<GameObject> lights = new List<GameObject>();
+    static void PointLight(Vector3 p, float range, float inten, Color c)
+    {
+        var g = new GameObject("L");
+        g.transform.SetParent(root, false);
+        g.transform.position = p;
+        var l = g.AddComponent<Light>();
+        l.type = LightType.Point; l.range = range; l.intensity = inten; l.color = c; l.shadows = LightShadows.None;
+    }
+
+    // ------------------------------------------------------------ houses
+    static void House(float x0, float x1, float z0, float z1, int floors, string wall, int frontArg, int seed)
+    {
+        // front: 0 = door on +z side (street to the south of the house is -z...) see calls: 1 = faces -z, 2 = faces +z
+        var rng = new System.Random(seed);
+        float fh = 3.3f, t = 0.3f;
+        float W = x1 - x0, D = z1 - z0;
+        float top = floors * fh;
+        float cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+        // ground floor room, walls with door + windows
+        var winsX = new List<Op>(); var winsX2 = new List<Op>();
+        int nw = Mathf.Max(1, (int)(W / 4.5f));
+        for (int i = 0; i < nw; i++) { float c = x0 + W * (i + 0.5f) / nw; winsX.Add(new Op(c, 1.6f, 1.0f, 2.3f)); winsX2.Add(new Op(c, 1.6f, 1.0f, 2.3f)); }
+        // door on the street-facing wall (replace middle window), back door too
+        float dc = cx + (rng.Next(2) == 0 ? -1.2f : 1.2f);
+        var front = new List<Op>(); var back = new List<Op>();
+        foreach (var o in winsX) if (Mathf.Abs(o.c - dc) > 2.0f) front.Add(o);
+        front.Add(new Op(dc, 1.5f, 0f, 2.4f));
+        foreach (var o in winsX2) if (Mathf.Abs(o.c - (cx - 2f)) > 2.0f) back.Add(o);
+        back.Add(new Op(cx - 2f, 1.4f, 0f, 2.4f));
+        bool southIsFront = (frontSide == 1);
+        WallX(z0 + t / 2, x0, x1, t, 0, fh, wall, southIsFront ? front.ToArray() : back.ToArray());
+        WallX(z1 - t / 2, x0, x1, t, 0, fh, wall, southIsFront ? back.ToArray() : front.ToArray());
+        var sideWins = new List<Op>();
+        int nd = Mathf.Max(1, (int)(D / 5f));
+        for (int i = 0; i < nd; i++) sideWins.Add(new Op(z0 + D * (i + 0.5f) / nd, 1.4f, 1.1f, 2.3f));
+        WallZ(x0 + t / 2, z0, z1, t, 0, fh, wall, sideWins.ToArray());
+        WallZ(x1 - t / 2, z0, z1, t, 0, fh, wall, sideWins.ToArray());
+        // interior partition with a doorway and some furniture
+        float pz = cz + 0.5f;
+        WallX(pz, x0 + t, x1 - t, 0.2f, 0, fh, "Plaster2", new Op(cx + 2.5f, 1.2f, 0, 2.2f));
+        B(x0 + 0.8f, x0 + 2.4f, 0, 0.8f, z0 + 0.5f, z0 + 1.2f, "Wood");
+        B(x1 - 2.4f, x1 - 0.8f, 0, 1.0f, z1 - 1.8f, z1 - 0.6f, "Wood");
+        // ceiling slab over the room
+        B(x0, x1, fh, fh + 0.3f, z0, z1, "Concrete");
+        // upper floors: solid block with window recesses and balconies
+        B(x0, x1, fh + 0.3f, top, z0, z1, wall);
+        for (int f = 1; f < floors; f++)
+        {
+            float y = f * fh + 0.3f;
+            for (int side = 0; side < 2; side++)
+            {
+                float zz = side == 0 ? z0 : z1; float dz = side == 0 ? -1f : 1f;
+                for (int i = 0; i < nw; i++)
+                {
+                    float c = x0 + W * (i + 0.5f) / nw;
+                    B(c - 0.8f, c + 0.8f, y + 0.8f, y + 2.0f, zz + dz * 0.0f, zz + dz * 0.04f, "Glass", false);
+                    // lintel + sill ledges
+                    B(c - 0.95f, c + 0.95f, y + 2.0f, y + 2.12f, zz, zz + dz * 0.12f, "Concrete", false);
+                    B(c - 0.95f, c + 0.95f, y + 0.72f, y + 0.8f, zz, zz + dz * 0.2f, "Concrete", false);
+                }
+                if (side == 0 == (frontSide == 1) || side == 1 == (frontSide == 2))
+                {
+                    // balcony on the street side
+                    float bc = x0 + W * 0.5f;
+                    B(bc - 1.4f, bc + 1.4f, y, y + 0.15f, side == 0 ? zz - 1.2f : zz, side == 0 ? zz : zz + 1.2f, "Concrete");
+                    B(bc - 1.4f, bc + 1.4f, y + 0.15f, y + 1.0f, side == 0 ? zz - 1.2f : zz + 1.15f, side == 0 ? zz - 1.15f : zz + 1.2f, "Metal");
+                }
+            }
+        }
+        // roof: parapet, water tank, stair hut
+        B(x0, x1, top, top + 0.9f, z0, z0 + 0.25f, wall);
+        B(x0, x1, top, top + 0.9f, z1 - 0.25f, z1, wall);
+        B(x0, x0 + 0.25f, top, top + 0.9f, z0, z1, wall);
+        B(x1 - 0.25f, x1, top, top + 0.9f, z0, z1, wall);
+        B(cx - 1.2f, cx + 1.2f, top, top + 1.6f, cz - 1.2f, cz + 1.2f, "Concrete2");
+        B(x1 - 2.2f, x1 - 0.8f, top + 0.2f, top + 1.6f, z0 + 0.8f, z0 + 2.2f, "Metal");
+        // eaves slab above the ground floor door for a shaded entry
+    }
+    static int frontSide = 1;
+
+    // ------------------------------------------------------------ street props
+    static void Car(float x, float z, float yawDeg, string body)
+    {
+        var q = Quaternion.Euler(0, yawDeg, 0);
+        Box(new Vector3(x, 0.55f, z), new Vector3(1.8f, 0.7f, 4.4f), body, q);
+        Box(new Vector3(x, 1.2f, z) + q * new Vector3(0, 0, -0.2f), new Vector3(1.6f, 0.65f, 2.2f), "Glass", q);
+        foreach (float sx in new[] { -0.85f, 0.85f }) foreach (float sz in new[] { -1.4f, 1.4f })
+            Box(new Vector3(x, 0.32f, z) + q * new Vector3(sx, 0, sz), new Vector3(0.25f, 0.64f, 0.64f), "Dark", q, false);
+    }
+
+    static void Tree(float x, float z)
+    {
+        B(x - 0.2f, x + 0.2f, 0, 3.2f, z - 0.2f, z + 0.2f, "Wood");
+        B(x - 1.4f, x + 1.4f, 3.0f, 5.4f, z - 1.4f, z + 1.4f, "Leaf", false);
+        B(x - 0.9f, x + 0.9f, 5.2f, 6.6f, z - 0.9f, z + 0.9f, "Leaf", false);
+    }
+
+    static void Lamppost(float x, float z)
+    {
+        B(x - 0.1f, x + 0.1f, 0, 6f, z - 0.1f, z + 0.1f, "Metal");
+        B(x - 0.5f, x + 0.5f, 6f, 6.15f, z - 0.2f, z + 0.2f, "Lamp", false);
+    }
+
+    // ------------------------------------------------------------ build
+    public static GameObject Build()
+    {
+        md = new Dictionary<string, MD>();
+        mats = new Dictionary<string, Material>();
+        tile = new Dictionary<string, float> {
+            {"TileWall", 2.0f}, {"TileFloor", 2.5f}, {"Concrete", 4f}, {"Concrete2", 4f}, {"Plaster", 4f}, {"Plaster2", 4f},
+            {"Brick", 3f}, {"Asphalt", 5f}, {"Metal", 2f}, {"Roof", 4f}, {"Wood", 2f}, {"Dark", 4f}, {"Lamp", 4f}, {"Leaf", 3f}, {"Glass", 4f}
+        };
+        var go = new GameObject("MetroLevel");
+        root = go.transform;
+        Spawns.Clear(); Waypoints.Clear();
+
+        BuildUnderground();
+        BuildSurface();
+        BuildWaypoints();
+        Flush();
+        return go;
+    }
+
+    static void BuildUnderground()
+    {
+        // ---------------- concourse (ticket hall)
+        // shell: floor/ceiling slab is shared with the platform hall roof
+        var holes = new List<float[]>();
+        holes.Add(new float[] { -6.5f, 6.5f, -18f, -6f });   // escalator + stair void
+        SlabHoles(-46f, 46f, -58f, -4f, CY - SlabT, CY, "Concrete2", holes);
+        SlabHoles(-16f, 16f, -4f, 12f, CY - SlabT, CY, "TileFloor", new List<float[]>());
+        // tile floor skin over concourse floor (visual only)
+        B(-16f, 16f, CY, CY + 0.01f, -4f, 12f, "TileFloor", false);
+        // concourse walls (tile), openings: stairs A north (x +-2.5), west + east corridors (z +-2.5)
+        WallX(12.25f, -16.5f, 16.5f, 0.5f, CY, CeilY, "TileWall", new Op(0f, 5f, 0f, 20f));
+        WallX(-18.25f, -16.5f, 16.5f, 0.5f, CY, CeilY, "TileWall");
+        WallZ(-16.25f, -18.5f, 12.5f, 0.5f, CY, CeilY, "TileWall", new Op(0f, 5f, 0f, 4.6f));
+        WallZ(16.25f, -18.5f, 12.5f, 0.5f, CY, CeilY, "TileWall", new Op(0f, 5f, 0f, 4.6f));
+        // darker band at the base and a lamp ceiling
+        for (int i = -3; i <= 3; i++) LampStrip(i * 4.5f, CeilY - 0.06f, -3f, 0.5f, 26f);
+        // pillars
+        foreach (float px in new[] { -10f, 10f }) foreach (float pz in new[] { -13f, -2f, 8f }) Pillar(px, pz, CY, CeilY, 1.2f, "Concrete");
+        // ticket gate line (low cover) with gaps near the escalators
+        for (int i = 0; i < 2; i++)
+        {
+            float s = i == 0 ? -1 : 1;
+            B(s * 7.2f - 0.1f + (s > 0 ? 0 : 0), s * 7.2f + 0.1f, CY, CY + 1.1f, -9f, -7.8f, "Metal");
+        }
+        B(-16f, -8f, CY, CY + 1.1f, -8.2f, -7.8f, "Metal");
+        B(8f, 16f, CY, CY + 1.1f, -8.2f, -7.8f, "Metal");
+        B(-12.4f, -11.6f, CY, CY + 1.1f, -8.2f, -7.8f, "Metal", true); // post
+        // info kiosk and ticket machines
+        B(-2.2f, 2.2f, CY, CY + 2.6f, 2f, 4.4f, "Concrete");
+        B(-2.0f, 2.0f, CY + 1.0f, CY + 1.8f, 1.95f, 2.0f, "Lamp", false);
+        for (int i = 0; i < 4; i++) { B(-14.8f + i * 1.4f, -13.8f + i * 1.4f, CY, CY + 1.9f, 9.2f, 9.9f, "Dark"); B(-14.8f + i * 1.4f, -13.9f + i * 1.4f, CY + 1.2f, CY + 1.7f, 9.15f, 9.2f, "Lamp", false); }
+        for (int i = 0; i < 4; i++) { B(10.6f + i * 1.4f, 11.6f + i * 1.4f, CY, CY + 1.9f, 9.2f, 9.9f, "Dark"); }
+        // benches
+        B(-13f, -8f, CY, CY + 0.5f, 4.8f, 5.5f, "Wood"); B(8f, 13f, CY, CY + 0.5f, 4.8f, 5.5f, "Wood");
+        // shop booths on the sides = cover
+        B(-14.8f, -12.2f, CY, CY + 2.4f, -1.2f, 1.2f, "Brick");  // note: leaves the west corridor mouth free (z +-2.5 is clear at x < -16)
+        B(12.2f, 14.8f, CY, CY + 2.4f, -1.2f, 1.2f, "Brick");
+
+        // stairs A (north) from street down into the concourse
+        float sa = 25.2f;
+        Stairs(new Vector3(0, 0, sa), Vector3.back, 5f, 0.4f, 0.6f, 22, CY - SlabT, "Concrete2");
+        B(-2.8f, -2.5f, CY - SlabT, 0f, 12f, 25.6f, "Concrete2");
+        B(2.5f, 2.8f, CY - SlabT, 0f, 12f, 25.6f, "Concrete2");
+        // stairs B west, C east (descend toward the concourse)
+        Stairs(new Vector3(-43f, 0, 0), Vector3.right, 5f, 0.4f, 0.6f, 22, CY - SlabT, "Concrete2");
+        Stairs(new Vector3(43f, 0, 0), Vector3.left, 5f, 0.4f, 0.6f, 22, CY - SlabT, "Concrete2");
+        foreach (float sg in new[] { -1f, 1f })
+        {
+            float xa = sg * 29.8f, xb = sg * 43.4f;
+            B(Mathf.Min(xa, xb), Mathf.Max(xa, xb), CY - SlabT, 0f, -2.8f, -2.5f, "Concrete2");
+            B(Mathf.Min(xa, xb), Mathf.Max(xa, xb), CY - SlabT, 0f, 2.5f, 2.8f, "Concrete2");
+            // corridor from stair foot to concourse: walls + low ceiling
+            float c0 = Mathf.Min(sg * 16.5f, sg * 29.8f), c1 = Mathf.Max(sg * 16.5f, sg * 29.8f);
+            B(c0, c1, CY, -4.2f - 0.4f, -2.8f, -2.5f, "TileWall");
+            B(c0, c1, CY, -4.6f, 2.5f, 2.8f, "TileWall");
+            B(c0, c1, -4.6f, -4.2f, -2.8f, 2.8f, "Concrete");
+            for (float lx = c0 + 2; lx < c1; lx += 4) LampStrip(lx, -4.65f, 0, 0.5f, 3f);
+            B(Mathf.Min(sg * 16f, sg * 30f), Mathf.Max(sg * 16f, sg * 30f), CY - SlabT, CY, -2.8f, 2.8f, "TileFloor");
+        }
+        // fix: wall rectangle above for the west/east corridor (already above)
+
+        // ---------------- escalators and stair down to the platform hall
+        float rise = CY - PY, run = 11.1f;
+        Ramp(new Vector3(-4.5f, CY, -6f), Vector3.back, 2.6f, rise, run, "Metal");
+        Ramp(new Vector3(4.5f, CY, -6f), Vector3.back, 2.6f, rise, run, "Metal");
+        Stairs(new Vector3(0, CY, -6f), Vector3.back, 2.4f, 0.4f, 0.6f, 16, PY - 0.8f, "Concrete");
+        // hole edges: low rails around the void on the concourse side
+        B(-6.5f, -5.9f, CY, CY + 1.0f, -6f, -0.0f + 0.0f, "Metal", false);
+        // ---------------- platform hall
+        // floor slabs (platform A, trench bed, platform B) spanning hall + passages
+        B(-46f, 46f, PY - 1.8f, PY, -26f, -4f, "TileFloor");
+        B(-46f, 46f, PY - 1.8f, PY, -58f, -42f, "TileFloor");
+        B(-37f, 37f, TY - 1.0f, TY, -42f, -26f, "Concrete2");
+        B(-46f, -37f, PY - 1.8f, PY, -42f, -26f, "TileFloor"); B(37f, 46f, PY - 1.8f, PY, -42f, -26f, "TileFloor");
+        // hall walls (north z=-6 closes platform A; south z=-58; x=+-36 walls with doors; passages beyond to +-46)
+        WallX(-4.25f, -46.5f, 46.5f, 0.5f, PY - 0.6f, CY - SlabT, "TileWall");
+        WallX(-58.25f, -46.5f, 46.5f, 0.5f, PY - 0.6f, CY - SlabT, "TileWall");
+        WallZ(-46.25f, -58.5f, -3.9f, 0.5f, PY - 0.6f, CY - SlabT, "TileWall");
+        WallZ(46.25f, -58.5f, -3.9f, 0.5f, PY - 0.6f, CY - SlabT, "TileWall");
+        // inner walls between hall and flank passages (x = +-37) with doors at both platform ends
+        foreach (float sg in new[] { -1f, 1f })
+        {
+            float xw = sg * 37f;
+            // door openings on platform A (z -20..-12) and platform B (z -52..-46); tunnel mouth in the middle at track level
+            WallZ(xw, -58f, -4f, 0.5f, PY, CY - SlabT, "TileWall", new Op(-16f, 5f, 0, 3.4f), new Op(-49f, 5f, 0, 3.4f), new Op(-34f, 11f, TY - PY, 4.6f));
+            B(sg * 37f - 0.2f, sg * 37f + 0.2f, TY - 0.5f, PY + 4.6f, -39.5f, -28.5f, "Dark");
+            // passage cross-walls: two rooms along it
+            WallZ(sg * 41.5f, -58f, -4f, 0.3f, PY, CY - SlabT, "Plaster", new Op(-30f, 3f, 0, 2.6f), new Op(-9f, 3f, 0, 2.6f), new Op(-50f, 3f, 0, 2.6f));
+        }
+        // platform edge strips (yellow safety line) and trench walls
+        B(-37f, 37f, PY, PY + 0.02f, -26.5f, -26f, "Lamp", false);
+        B(-37f, 37f, PY, PY + 0.02f, -42f, -41.5f, "Lamp", false);
+        B(-37f, 37f, TY - 1.0f, PY, -26.2f, -26f, "Concrete");
+        B(-37f, 37f, TY - 1.0f, PY, -42f, -41.8f, "Concrete");
+        // small step-downs so players can climb in and out of the trench
+        foreach (float sx in new[] { -33f, 33f })
+        {
+            Stairs(new Vector3(sx, PY, -26f), Vector3.back, 3f, 0.4f, 0.6f, 2, TY - 1f, "Concrete");
+            Stairs(new Vector3(sx, PY, -42f), Vector3.forward, 3f, 0.4f, 0.6f, 2, TY - 1f, "Concrete");
+        }
+        // clear the trench-wall strips where the stairs are: they are only visual-collider-free gaps, handled by removing collision on the wall segments
+        // rails and sleepers
+        foreach (float tz in new[] { -30f, -38f })
+        {
+            B(-37f, 37f, TY, TY + 0.15f, tz - 0.78f, tz - 0.68f, "Metal", false);
+            B(-37f, 37f, TY, TY + 0.15f, tz + 0.68f, tz + 0.78f, "Metal", false);
+            for (float sx = -36f; sx < 36f; sx += 1.4f) B(sx, sx + 0.3f, TY, TY + 0.08f, tz - 1.2f, tz + 1.2f, "Wood", false);
+        }
+        // the train on the far track: hull, window band, doors
+        float tzc = -38f;
+        B(-20f, 14f, TY + 0.5f, TY + 4.0f, tzc - 1.7f, tzc + 1.7f, "Metal");
+        for (float tx = -19f; tx < 13f; tx += 4.0f)
+        {
+            B(tx, tx + 2.5f, TY + 2.0f, TY + 3.0f, tzc - 1.72f, tzc - 1.69f, "Lamp", false);
+            B(tx, tx + 2.5f, TY + 2.0f, TY + 3.0f, tzc + 1.69f, tzc + 1.72f, "Lamp", false);
+            B(tx + 2.7f, tx + 3.0f, TY + 0.5f, TY + 3.3f, tzc - 1.72f, tzc - 1.69f, "Dark", false);
+            B(tx + 2.7f, tx + 3.0f, TY + 0.5f, TY + 3.3f, tzc + 1.69f, tzc + 1.72f, "Dark", false);
+        }
+        // platform pillars, benches, kiosks, stair rails
+        for (float px = -32f; px <= 32f; px += 8f) { Pillar(px, -23f, PY, CY - SlabT, 1.0f, "Concrete"); Pillar(px, -45f, PY, CY - SlabT, 1.0f, "Concrete"); }
+        for (float px = -28f; px <= 28f; px += 14f) { B(px - 1.5f, px + 1.5f, PY, PY + 0.5f, -14.4f, -13.6f, "Wood"); B(px - 1.5f, px + 1.5f, PY, PY + 0.5f, -53f, -52.2f, "Wood"); }
+        B(18f, 22f, PY, PY + 2.2f, -15f, -12f, "Brick");   // kiosk on platform A
+        B(-26f, -22f, PY, PY + 2.2f, -54f, -51f, "Brick"); // kiosk on platform B
+        B(20f, 23f, PY, PY + 1.2f, -36f, -34f, "Concrete", false);
+        // crates/cover on the platforms
+        B(26f, 27.4f, PY, PY + 1.4f, -20f, -18.6f, "Wood"); B(-27f, -25.6f, PY, PY + 1.4f, -49f, -47.6f, "Wood");
+        B(-20f, -18.6f, PY, PY + 1.2f, -10f, -8.6f, "Wood"); B(5f, 6.4f, PY, PY + 1.2f, -52f, -50.6f, "Wood");
+        // ceiling lamp strips
+        for (float lx = -40f; lx <= 40f; lx += 8f) { LampStrip(lx, CY - SlabT - 0.06f, -15f, 0.5f, 18f); LampStrip(lx, CY - SlabT - 0.06f, -34f, 0.5f, 12f); LampStrip(lx, CY - SlabT - 0.06f, -50f, 0.5f, 10f); }
+        // exit signs
+        B(-6f, -3f, CY - 0.8f, CY - 0.4f, -6.1f, -6.0f, "Lamp", false);
+
+        // lights (no shadows): a handful of point lights, Unity picks the nearest per pixel
+        for (float lx = -24f; lx <= 24f; lx += 12f) { PointLight(new Vector3(lx, CeilY - 1.6f, 4f), 16f, 1.1f, new Color(1f, 0.93f, 0.8f)); PointLight(new Vector3(lx, CeilY - 1.6f, -10f), 14f, 1.0f, new Color(1f, 0.93f, 0.8f)); }
+        for (float lx = -32f; lx <= 32f; lx += 16f) { PointLight(new Vector3(lx, CY - 2f, -15f), 15f, 1.1f, new Color(0.9f, 0.95f, 1f)); PointLight(new Vector3(lx, CY - 2f, -33f), 15f, 0.9f, new Color(0.9f, 0.95f, 1f)); PointLight(new Vector3(lx, CY - 2f, -50f), 14f, 1.0f, new Color(0.9f, 0.95f, 1f)); }
+        PointLight(new Vector3(-23f, -4.5f, 0f), 9f, 1.0f, new Color(1f, 0.9f, 0.75f));
+        PointLight(new Vector3(23f, -4.5f, 0f), 9f, 1.0f, new Color(1f, 0.9f, 0.75f));
+        PointLight(new Vector3(0f, -5f, 20f), 9f, 1.0f, new Color(1f, 0.9f, 0.75f));
+
+        // spawns for enemies underground
+        Spawns.Add(new Vector3(-22f, CY, 4f));
+        Spawns.Add(new Vector3(24f, PY, -16f));
+        Spawns.Add(new Vector3(-20f, PY, -50f));
+    }
+
+    static void BuildSurface()
+    {
+        var holes = new List<float[]>();
+        holes.Add(new float[] { -2.5f, 2.5f, 12f, 25.2f });
+        holes.Add(new float[] { -43f, -29.8f, -2.5f, 2.5f });
+        holes.Add(new float[] { 29.8f, 43f, -2.5f, 2.5f });
+        // ground slab (sidewalk concrete), then street skins
+        SlabHoles(-70f, 70f, -70f, 80f, -SlabT, 0f, "Concrete2", holes);
+        B(-70f, 70f, 0f, 0.02f, 26f, 38f, "Asphalt", false);      // avenue
+        B(-6f, 6f, 0f, 0.02f, 58f, 66f, "Asphalt", false);
+        B(-70f, 70f, 0f, 0.02f, 58f, 66f, "Asphalt", false);      // rear lane
+        B(-70f, 70f, 0f, 0.02f, -22f, -14f, "Asphalt", false);    // south street
+        B(46f, 54f, 0f, 0.02f, -70f, 80f, "Asphalt", false);      // cross street east
+        B(-54f, -46f, 0f, 0.02f, -70f, 80f, "Asphalt", false);    // cross street west
+        // lane markings
+        for (float x = -68f; x < 68f; x += 6f) B(x, x + 3f, 0.02f, 0.03f, 31.9f, 32.1f, "Lamp", false);
+        // perimeter walls
+        B(-70f, 70f, 0, 7f, 80f, 80.8f, "Brick"); B(-70f, 70f, 0, 7f, -70.8f, -70f, "Brick");
+        B(-70.8f, -70f, 0, 7f, -70f, 80f, "Brick"); B(70f, 70.8f, 0, 7f, -70f, 80f, "Brick");
+
+        // station entrance canopy over stairs A: pillars + roof, rails
+        foreach (float px in new[] { -3f, 3f }) foreach (float pz in new[] { 14f, 24f }) B(px - 0.2f, px + 0.2f, 0, 3.6f, pz - 0.2f, pz + 0.2f, "Metal");
+        B(-3.6f, 3.6f, 3.6f, 3.9f, 13.4f, 24.8f, "Roof");
+        B(-3.6f, 3.6f, 3.9f, 4.4f, 24.4f, 24.8f, "Lamp", false);
+        B(-2.9f, -2.7f, 0, 1.1f, 12.2f, 25.2f, "Metal"); B(2.7f, 2.9f, 0, 1.1f, 12.2f, 25.2f, "Metal");
+        // entrance rails at stairs B and C
+        foreach (float sg in new[] { -1f, 1f })
+        {
+            float xa = Mathf.Min(sg * 29.8f, sg * 43f), xb = Mathf.Max(sg * 29.8f, sg * 43f);
+            B(xa, xb, 0, 1.1f, -2.9f, -2.7f, "Metal"); B(xa, xb, 0, 1.1f, 2.7f, 2.9f, "Metal");
+            B(sg * 43f - 0.1f, sg * 43f + 0.1f, 0, 1.1f, -2.9f, 2.9f, "Metal", false);
+            B(sg * 36f - 3f, sg * 36f + 3f, 3.6f, 3.9f, -3.4f, 3.4f, "Roof");
+        }
+
+        // houses. facing: 1 = street on -z side (south), 2 = street on +z side (north)
+        frontSide = 1;
+        float[][] north1 = { new[] { -66f, -50f }, new[] { -44f, -28f }, new[] { -20f, -4f }, new[] { 4f, 20f }, new[] { 26f, 42f }, new[] { 56f, 68f } };
+        int[] fl1 = { 3, 4, 5, 3, 4, 3 };
+        for (int i = 0; i < north1.Length; i++) { frontSide = 1; House(north1[i][0], north1[i][1], 44f, 58f, fl1[i], i % 2 == 0 ? "Plaster" : "Brick", 1, 11 + i); }
+        float[][] north2 = { new[] { -66f, -50f }, new[] { -44f, -26f }, new[] { -20f, -2f }, new[] { 6f, 24f }, new[] { 30f, 44f }, new[] { 56f, 68f } };
+        int[] fl2 = { 4, 3, 4, 5, 3, 4 };
+        for (int i = 0; i < north2.Length; i++) { frontSide = 2; House(north2[i][0], north2[i][1], 68f, 79f, fl2[i], i % 2 == 0 ? "Brick" : "Plaster2", 2, 31 + i); }
+        float[][] south1 = { new[] { -66f, -56f }, new[] { -44f, -22f }, new[] { -18f, -8f }, new[] { 8f, 24f }, new[] { 30f, 44f }, new[] { 56f, 68f } };
+        int[] fl3 = { 3, 4, 3, 4, 3, 5 };
+        for (int i = 0; i < south1.Length; i++) { frontSide = 2; House(south1[i][0], south1[i][1], 6f, 18f, fl3[i], i % 2 == 0 ? "Plaster2" : "Brick", 2, 51 + i); }
+        // block south of the south street
+        float[][] south2 = { new[] { -66f, -50f }, new[] { -44f, -26f }, new[] { -20f, -4f }, new[] { 4f, 22f }, new[] { 28f, 44f }, new[] { 56f, 68f } };
+        int[] fl4 = { 3, 4, 3, 5, 3, 4 };
+        for (int i = 0; i < south2.Length; i++) { frontSide = 2; House(south2[i][0], south2[i][1], -34f, -24f, fl4[i], i % 2 == 0 ? "Plaster" : "Brick", 2, 71 + i); }
+
+        // street furniture: cars as cover, trees, lamps, shelters, low walls
+        string[] cc = { "Car1", "Car2", "Car3" };
+        float[][] cars = { new[] { -40f, 29f, 0f }, new[] { -22f, 35f, 180f }, new[] { -8f, 29.5f, 0f }, new[] { 14f, 34f, 180f }, new[] { 30f, 29f, 4f }, new[] { 40f, 35f, 176f },
+            new[] { -50f, 10f, 90f }, new[] { 50f, 5f, 90f }, new[] { -12f, -18f, 0f }, new[] { 22f, -18f, 180f }, new[] { 2f, 62f, 90f }, new[] { -30f, 62f, 90f }, new[] { 38f, 62f, 90f } };
+        for (int i = 0; i < cars.Length; i++) Car(cars[i][0], cars[i][1], cars[i][2], cc[i % 3]);
+        for (float x = -62f; x <= 62f; x += 14f) { Lamppost(x, 39f); Lamppost(x + 7f, 25.5f); }
+        float[][] trees = { new[] { -10f, 22f }, new[] { 10f, 22f }, new[] { -20f, 0f }, new[] { 20f, 0f }, new[] { -8f, -8f }, new[] { 8f, -8f }, new[] { -60f, 40f }, new[] { 60f, 40f }, new[] { -30f, -14f }, new[] { 34f, -12f } };
+        foreach (var t in trees) Tree(t[0], t[1]);
+        // plaza cover south of the entrance
+        B(-10f, -4f, 0, 1.0f, 6f, 6.8f, "Concrete"); B(4f, 10f, 0, 1.0f, 6f, 6.8f, "Concrete");
+        B(-14f, -13f, 0, 1.2f, -12f, -4f, "Concrete"); B(13f, 14f, 0, 1.2f, -12f, -4f, "Concrete");
+        B(-26f, -22f, 0, 2.6f, -12f, -8f, "Brick");           // kiosk
+        B(22f, 26f, 0, 2.6f, -12f, -8f, "Brick");
+        B(-8f, 8f, 0, 1.0f, -30f, -29f, "Concrete");
+        B(-40f, -34f, 0, 1.2f, -10f, -9f, "Concrete"); B(34f, 40f, 0, 1.2f, -10f, -9f, "Concrete");
+        // bus shelter
+        B(-24f, -18f, 0, 0.1f, 22f, 24f, "Concrete", false);
+        B(-24f, -18f, 2.6f, 2.8f, 21.5f, 24.5f, "Roof"); B(-24f, -18f, 0, 2.6f, 24.3f, 24.5f, "Glass");
+        // crates / dumpsters in alleys
+        foreach (float ax in new[] { -47f, -23f, 0f, 23f, 49f }) { B(ax - 0.9f, ax + 0.9f, 0, 1.3f, 60f, 61.8f, "Metal"); B(ax + 1.5f, ax + 2.7f, 0, 1.0f, 52f, 53.2f, "Wood"); B(ax - 2.7f, ax - 1.6f, 0, 1.0f, 72f, 73.2f, "Wood"); }
+
+        // enemy spawns on the surface
+        Spawns.Add(new Vector3(30f, 0f, 31f));
+        Spawns.Add(new Vector3(-22f, 0f, 61f));
+        Spawns.Add(new Vector3(10f, 0f, -18f));
+        Spawns.Add(new Vector3(56f, 0f, 20f));
+        Spawns.Add(new Vector3(0f, 0f, 30f));
+    }
+
+    static void BuildWaypoints()
+    {
+        var w = Waypoints;
+        // surface: avenue, plaza, lanes, alleys
+        foreach (float x in new[] { -62f, -40f, -18f, 0f, 18f, 40f, 62f }) { w.Add(new Vector3(x, 0.1f, 31f)); w.Add(new Vector3(x, 0.1f, 62f)); w.Add(new Vector3(x, 0.1f, -18f)); }
+        foreach (float x in new[] { -47f, -23f, 0f, 23f, 49f }) { w.Add(new Vector3(x, 0.1f, 52f)); w.Add(new Vector3(x, 0.1f, 40f)); w.Add(new Vector3(x, 0.1f, 22f)); }
+        foreach (float x in new[] { -48f, -10f, 12f, 50f }) w.Add(new Vector3(x, 0.1f, 2f));
+        w.Add(new Vector3(0, 0.1f, 28f)); w.Add(new Vector3(0, 0.1f, 26.5f)); w.Add(new Vector3(0, 0.1f, 8f)); w.Add(new Vector3(-24f, 0.1f, 8f)); w.Add(new Vector3(24f, 0.1f, 8f));
+        w.Add(new Vector3(-24f, 0.1f, -4f)); w.Add(new Vector3(24f, 0.1f, -4f)); w.Add(new Vector3(0, 0.1f, -6f)); w.Add(new Vector3(0, 0.1f, -28f));
+        // stairs A: top, mid, bottom
+        w.Add(new Vector3(0, 0f, 24.5f)); w.Add(new Vector3(0, -4.4f, 18.6f)); w.Add(new Vector3(0, CY, 11f));
+        // stairs B, C
+        w.Add(new Vector3(-44f, 0f, 0f)); w.Add(new Vector3(-36.5f, -4.4f, 0f)); w.Add(new Vector3(-28.5f, CY, 0f)); w.Add(new Vector3(-20f, CY, 0f));
+        w.Add(new Vector3(44f, 0f, 0f)); w.Add(new Vector3(36.5f, -4.4f, 0f)); w.Add(new Vector3(28.5f, CY, 0f)); w.Add(new Vector3(20f, CY, 0f));
+        // concourse
+        foreach (float x in new[] { -12f, -4f, 4f, 12f }) { w.Add(new Vector3(x, CY, 6f)); w.Add(new Vector3(x, CY, -4f)); }
+        w.Add(new Vector3(0, CY, 8f)); w.Add(new Vector3(0, CY, -5f));
+        w.Add(new Vector3(-4.5f, CY, -5f)); w.Add(new Vector3(4.5f, CY, -5f));
+        // escalators and stair: mid and bottom
+        foreach (float x in new[] { -4.5f, 0f, 4.5f }) { w.Add(new Vector3(x, (CY + PY) / 2f, -11.5f)); w.Add(new Vector3(x, PY, -17.5f)); }
+        // platform A, trench, platform B, passages
+        foreach (float x in new[] { -32f, -22f, -12f, 0f, 12f, 22f, 32f }) { w.Add(new Vector3(x, PY, -20f)); w.Add(new Vector3(x, PY, -9f)); }
+        foreach (float x in new[] { -32f, -22f, -12f, 0f, 12f, 22f, 32f }) w.Add(new Vector3(x, PY, -50f));
+        foreach (float x in new[] { -32f, -22f, -12f, 0f, 12f, 22f, 32f }) w.Add(new Vector3(x, PY, -46f));
+        w.Add(new Vector3(-33f, TY, -34f)); w.Add(new Vector3(33f, TY, -34f)); w.Add(new Vector3(-33f, PY - 0.4f, -27f)); w.Add(new Vector3(33f, PY - 0.4f, -27f));
+        w.Add(new Vector3(-33f, PY - 0.4f, -41.4f)); w.Add(new Vector3(33f, PY - 0.4f, -41.4f));
+        foreach (float sg in new[] { -1f, 1f })
+        {
+            w.Add(new Vector3(sg * 39f, PY, -16f)); w.Add(new Vector3(sg * 39f, PY, -49f)); w.Add(new Vector3(sg * 39f, PY, -32f));
+            w.Add(new Vector3(sg * 44f, PY, -16f)); w.Add(new Vector3(sg * 44f, PY, -49f)); w.Add(new Vector3(sg * 44f, PY, -32f));
+            w.Add(new Vector3(sg * 39f, PY, -8f)); w.Add(new Vector3(sg * 39f, PY, -54f));
+        }
+    }
+}

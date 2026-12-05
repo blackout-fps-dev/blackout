@@ -9,7 +9,7 @@ using UnityEngine;
 //   buttons    : FIRE, JUMP, RELOAD
 public class FpsGame : MonoBehaviour
 {
-    public const string Version = "FPS v1";
+    public const string Version = "FPS v2 | metro reference prototype | NOT FOR DISTRIBUTION";
 
     // ---- player ----
     CharacterController cc;
@@ -27,7 +27,7 @@ public class FpsGame : MonoBehaviour
     bool fireHeld, jumpPressed, reloadPressed;
 
     // ---- enemies ----
-    class Enemy { public Transform t; public float hp; public float cd; public Renderer[] rs; public float flash; public Vector3 home; }
+    class Enemy { public Transform t; public float hp; public float cd; public Renderer[] rs; public float flash; public Vector3 home; public bool alert; public float repath, shootCd = 1.5f; public int target = -1; public float gy; }
     readonly List<Enemy> enemies = new List<Enemy>();
     const int EnemyCount = 6;
 
@@ -59,10 +59,10 @@ public class FpsGame : MonoBehaviour
         QualitySettings.antiAliasing = 4;
         QualitySettings.shadows = ShadowQuality.All;
         QualitySettings.shadowResolution = ShadowResolution.VeryHigh;
-        QualitySettings.shadowDistance = 70f;
+        QualitySettings.shadowDistance = 60f;
         QualitySettings.shadowCascades = 4;
         QualitySettings.anisotropicFiltering = AnisotropicFiltering.ForceEnable;
-        QualitySettings.pixelLightCount = 4;
+        QualitySettings.pixelLightCount = 6;
 
         white = new Texture2D(1, 1); white.SetPixel(0, 0, Color.white); white.Apply();
 
@@ -75,8 +75,10 @@ public class FpsGame : MonoBehaviour
         matFx = LoadMat("Fx", new Color(1f, 0.85f, 0.4f), 0f);
 
         BuildLighting();
-        BuildLevel();
+        MetroMap.Build();
+        BuildNav();
         BuildPlayer();
+        yaw = MetroMap.PlayerYaw;
         for (int i = 0; i < EnemyCount; i++) SpawnEnemy(i);
     }
 
@@ -104,7 +106,7 @@ public class FpsGame : MonoBehaviour
 
     void BuildLighting()
     {
-        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat; RenderSettings.ambientLight = new Color(0.30f, 0.32f, 0.36f);
         RenderSettings.ambientSkyColor = new Color(0.60f, 0.68f, 0.80f);
         RenderSettings.ambientEquatorColor = new Color(0.45f, 0.47f, 0.50f);
         RenderSettings.ambientGroundColor = new Color(0.22f, 0.22f, 0.24f);
@@ -181,7 +183,7 @@ public class FpsGame : MonoBehaviour
     void BuildPlayer()
     {
         var go = new GameObject("Player");
-        go.transform.position = new Vector3(0, 0.1f, -40);
+        go.transform.position = MetroMap.PlayerStart;
         cc = go.AddComponent<CharacterController>();
         cc.height = 1.8f; cc.radius = 0.35f; cc.center = new Vector3(0, 0.9f, 0);
         cc.stepOffset = 0.45f; cc.slopeLimit = 50f; cc.skinWidth = 0.05f;
@@ -235,8 +237,7 @@ public class FpsGame : MonoBehaviour
     {
         var e = new Enemy();
         var root = new GameObject("Enemy" + i).transform;
-        float a = i * Mathf.PI * 2 / EnemyCount + 0.4f;
-        e.home = new Vector3(Mathf.Cos(a) * 34, 0, Mathf.Sin(a) * 34);
+        e.home = MetroMap.Spawns[i % MetroMap.Spawns.Count];
         root.position = e.home;
         var body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
         body.transform.SetParent(root, false);
@@ -250,7 +251,8 @@ public class FpsGame : MonoBehaviour
         head.transform.localScale = Vector3.one * 0.38f;
         head.GetComponent<Renderer>().sharedMaterial = matSkin;
         head.name = "Head";
-        e.t = root; e.hp = 100f;
+        e.t = root; e.hp = 100f; e.gy = e.home.y; e.repath = i * 0.13f;
+        foreach (var tr in root.GetComponentsInChildren<Transform>()) tr.gameObject.layer = 8;
         e.rs = root.GetComponentsInChildren<Renderer>();
         enemies.Add(e);
     }
@@ -264,24 +266,110 @@ public class FpsGame : MonoBehaviour
         return null;
     }
 
+    // ---------------------------------------------------------------- navigation
+    List<Vector3> wp; List<int>[] adj; int[,] nxt; float[,] pd;
+    static readonly int NavMask = ~((1 << 8) | (1 << 2));
+    float lastShotT = -99f;
+
+    void BuildNav()
+    {
+        wp = MetroMap.Waypoints;
+        int n = wp.Count;
+        adj = new List<int>[n]; for (int i = 0; i < n; i++) adj[i] = new List<int>();
+        pd = new float[n, n]; nxt = new int[n, n];
+        for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) { pd[i, j] = i == j ? 0 : 1e9f; nxt[i, j] = -1; }
+        Vector3 up = Vector3.up * 0.9f;
+        for (int i = 0; i < n; i++)
+            for (int j = i + 1; j < n; j++)
+            {
+                float d = Vector3.Distance(wp[i], wp[j]);
+                if (d > 26f) continue;
+                if (Physics.Linecast(wp[i] + up, wp[j] + up, NavMask)) continue;
+                adj[i].Add(j); adj[j].Add(i);
+                pd[i, j] = pd[j, i] = d; nxt[i, j] = j; nxt[j, i] = i;
+            }
+        for (int k = 0; k < n; k++) for (int i = 0; i < n; i++) { if (pd[i, k] > 1e8f) continue; for (int j = 0; j < n; j++) { float v = pd[i, k] + pd[k, j]; if (v < pd[i, j]) { pd[i, j] = v; nxt[i, j] = nxt[i, k]; } } }
+    }
+
+    int NearestVisible(Vector3 p, Vector3 goalPos, int goalNode)
+    {
+        int best = -1; float bc = 1e9f; Vector3 eye = p + Vector3.up * 0.9f;
+        for (int i = 0; i < wp.Count; i++)
+        {
+            float d = Vector3.Distance(p, wp[i]);
+            if (d > 28f) continue;
+            if (goalNode >= 0 && pd[i, goalNode] > 1e8f) continue;
+            float c = d + (goalNode >= 0 ? pd[i, goalNode] : 0f);
+            if (c >= bc) continue;
+            if (Physics.Linecast(eye, wp[i] + Vector3.up * 0.9f, NavMask)) continue;
+            bc = c; best = i;
+        }
+        return best;
+    }
+
+    void Ground(Enemy e, float dt)
+    {
+        RaycastHit h;
+        var p = e.t.position;
+        if (Physics.Raycast(p + Vector3.up * 1.2f, Vector3.down, out h, 3.5f, NavMask)) e.gy = Mathf.Lerp(e.gy, h.point.y, Mathf.Clamp01(dt * 14f));
+        p.y = e.gy; e.t.position = p;
+    }
+
     void UpdateEnemies(float dt)
     {
         var pp = cc.transform.position;
+        var chest = pp + Vector3.up * 1.2f;
         foreach (var e in enemies)
         {
             if (e.hp <= 0) continue;
-            var to = pp - e.t.position; to.y = 0;
+            var ep = e.t.position;
+            var eye = ep + Vector3.up * 1.5f;
+            var to = pp - ep; var flat = to; flat.y = 0;
             float d = to.magnitude;
-            if (d < 60f && d > 1.6f)
+            bool los = d < 60f && !Physics.Linecast(eye, chest - to.normalized * 0.4f, NavMask);
+            if (!e.alert && ((los && d < 38f) || (Time.time - lastShotT < 3f && d < 70f))) e.alert = true;
+            if (e.alert && !dead)
             {
-                var dir = to / d;
-                e.t.position += dir * 2.4f * dt;
-                e.t.rotation = Quaternion.LookRotation(dir);
-            }
-            e.cd -= dt;
-            if (d <= 1.9f && e.cd <= 0f && !dead)
-            {
-                e.cd = 0.9f; Damage(12f);
+                Vector3 goal = Vector3.zero; bool move = false;
+                if (los)
+                {
+                    if (d > 8.5f) { goal = pp; move = true; }
+                    e.repath = 0;
+                    var look = flat.normalized; if (look.sqrMagnitude > 0.1f) e.t.rotation = Quaternion.Slerp(e.t.rotation, Quaternion.LookRotation(look), dt * 10f);
+                    e.shootCd -= dt;
+                    if (d < 40f && e.shootCd <= 0f)
+                    {
+                        e.shootCd = UnityEngine.Random.Range(0.9f, 1.6f);
+                        var tgt = chest + new Vector3(UnityEngine.Random.Range(-0.4f, 0.4f), UnityEngine.Random.Range(-0.5f, 0.4f), UnityEngine.Random.Range(-0.4f, 0.4f));
+                        AddTracer(eye + e.t.forward * 0.6f, tgt);
+                        float hitP = Mathf.Clamp(0.55f - d * 0.01f, 0.15f, 0.5f);
+                        if (UnityEngine.Random.value < hitP) Damage(7f);
+                    }
+                }
+                else
+                {
+                    e.repath -= dt;
+                    if (e.repath <= 0f || e.target < 0 || Vector3.Distance(ep, wp[e.target]) < 1.0f)
+                    {
+                        e.repath = 0.5f;
+                        int goalN = NearestVisible(pp, pp, -1);
+                        int from = goalN >= 0 ? NearestVisible(ep, pp, goalN) : -1;
+                        if (from >= 0 && goalN >= 0) e.target = from == goalN ? goalN : (Vector3.Distance(ep, wp[from]) < 1.2f ? nxt[from, goalN] : from);
+                    }
+                    if (e.target >= 0) { goal = wp[e.target]; move = true; }
+                }
+                if (move)
+                {
+                    var dir = goal - ep; dir.y = 0;
+                    if (dir.sqrMagnitude > 0.04f)
+                    {
+                        dir.Normalize();
+                        if (!Physics.Raycast(ep + Vector3.up * 0.6f, dir, 0.7f, NavMask))
+                            e.t.position += dir * 3.4f * dt;
+                        if (!los) e.t.rotation = Quaternion.Slerp(e.t.rotation, Quaternion.LookRotation(dir), dt * 8f);
+                    }
+                }
+                Ground(e, dt);
             }
             if (e.flash > 0)
             {
@@ -301,8 +389,8 @@ public class FpsGame : MonoBehaviour
     void Respawn()
     {
         dead = false; health = 100; ammo = mag; reserve = 120; reloadT = 0; kills = 0;
-        cc.enabled = false; cc.transform.position = new Vector3(0, 0.1f, -40); cc.enabled = true;
-        yaw = 0; pitch = 0; velY = 0;
+        cc.enabled = false; cc.transform.position = MetroMap.PlayerStart; cc.enabled = true;
+        yaw = MetroMap.PlayerYaw; pitch = 0; velY = 0;
         for (int i = 0; i < enemies.Count; i++) { enemies[i].hp = 100; enemies[i].t.position = enemies[i].home; foreach (var r in enemies[i].rs) r.enabled = true; enemies[i].t.gameObject.SetActive(true); }
     }
 

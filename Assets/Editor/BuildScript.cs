@@ -19,6 +19,31 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         AssetDatabase.CreateAsset(m, "Assets/Resources/FpsMats/" + name + ".mat");
     }
 
+    static void MakeLamp(string name, Color c, float inten)
+    {
+        var m = new Material(Shader.Find("Standard"));
+        m.color = c;
+        m.EnableKeyword("_EMISSION");
+        m.SetColor("_EmissionColor", c * inten);
+        m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+        AssetDatabase.CreateAsset(m, "Assets/Resources/FpsMats/" + name + ".mat");
+    }
+
+    // PBR-ish material from an ambientCG colour + normal map pair (CC0).
+    static void MakeTex(string name, string src, float gloss)
+    {
+        string cp = "Assets/Resources/Tex/" + src + ".color.jpg", np = "Assets/Resources/Tex/" + src + ".normal.jpg";
+        var ni = AssetImporter.GetAtPath(np) as TextureImporter;
+        if (ni != null && ni.textureType != TextureImporterType.NormalMap) { ni.textureType = TextureImporterType.NormalMap; ni.SaveAndReimport(); }
+        var m = new Material(Shader.Find("Standard"));
+        var ct = AssetDatabase.LoadAssetAtPath<Texture2D>(cp);
+        var nt = AssetDatabase.LoadAssetAtPath<Texture2D>(np);
+        if (ct != null) m.SetTexture("_MainTex", ct);
+        if (nt != null) { m.SetTexture("_BumpMap", nt); m.EnableKeyword("_NORMALMAP"); m.SetFloat("_BumpScale", 1f); }
+        m.SetFloat("_Glossiness", gloss);
+        AssetDatabase.CreateAsset(m, "Assets/Resources/FpsMats/" + name + ".mat");
+    }
+
     // The Cloud Build target may still call the diagnostic entry point name.
     public static void BuildDiagnosticAndroid() { BuildAndroid(); }
 
@@ -32,7 +57,7 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
 
     public static void Prepare()
     {
-        if (!File.Exists("Assets/Scenes/Fps.unity") || !File.Exists("Assets/Resources/FpsMats/Fx.mat")) MakeAssets();
+        if (!File.Exists("Assets/Scenes/Fps.unity") || !File.Exists("Assets/Resources/FpsMats/Fx.mat") || !File.Exists("Assets/Resources/FpsMats/Concrete.mat")) MakeAssets();
         ApplySettings();
     }
 
@@ -47,6 +72,25 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         MakeMat("Skin", new Color(0.85f, 0.70f, 0.58f), 0.1f);
         MakeMat("Gun", new Color(0.10f, 0.10f, 0.11f), 0.6f);
         MakeMat("Fx", new Color(1f, 0.85f, 0.4f), 0f);
+        MakeMat("Wood", new Color(0.35f, 0.24f, 0.14f), 0.15f);
+        MakeMat("Leaf", new Color(0.18f, 0.34f, 0.14f), 0.05f);
+        MakeMat("Glass", new Color(0.10f, 0.14f, 0.18f), 0.9f);
+        MakeMat("Car1", new Color(0.55f, 0.08f, 0.08f), 0.8f);
+        MakeMat("Car2", new Color(0.75f, 0.76f, 0.78f), 0.8f);
+        MakeMat("Car3", new Color(0.10f, 0.14f, 0.30f), 0.8f);
+        MakeLamp("Lamp", new Color(1f, 0.95f, 0.82f), 2.2f);
+        AssetDatabase.SaveAssets();
+        AssetDatabase.Refresh();
+        MakeTex("TileWall", "Tiles138", 0.55f);
+        MakeTex("TileFloor", "Tiles074", 0.6f);
+        MakeTex("Concrete", "Concrete034", 0.1f);
+        MakeTex("Concrete2", "Concrete047A", 0.1f);
+        MakeTex("Plaster", "PaintedPlaster017", 0.1f);
+        MakeTex("Plaster2", "Plaster003", 0.1f);
+        MakeTex("Brick", "Bricks105", 0.1f);
+        MakeTex("Asphalt", "Asphalt031", 0.15f);
+        MakeTex("Metal", "DiamondPlate009", 0.55f);
+        MakeTex("Roof", "Concrete031", 0.1f);
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
 
