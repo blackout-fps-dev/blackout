@@ -6,7 +6,7 @@ using UnityEngine;
 public static class GunsMat
 {
     const string Dir = "Assets/Resources/Models/Guns";
-    static readonly string[] Guns = { "M4A1", "Makarov", "Suomi_KP", "Shotgun", "Sniper", "Grease_Gun" };
+    static readonly string[] Guns = { "M4A1", "Makarov", "Suomi_KP", "Shotgun", "Sniper", "Grease_Gun", "Knife" };
 
     [MenuItem("FPS/Build gun PBR materials")]
     public static void Run()
@@ -17,7 +17,9 @@ public static class GunsMat
 
     static Texture2D Find(string stem)
     {
-        return AssetDatabase.LoadAssetAtPath<Texture2D>(Dir + "/" + stem + ".png");
+        var t = AssetDatabase.LoadAssetAtPath<Texture2D>(Dir + "/" + stem + ".png");
+        if (t == null) t = AssetDatabase.LoadAssetAtPath<Texture2D>(Dir + "/" + stem + ".jpg");
+        return t;
     }
 
     static void Build(string g)

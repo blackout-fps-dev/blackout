@@ -929,6 +929,26 @@ public class FpsGame : MonoBehaviour
         for (int i = weapon.childCount - 1; i >= 0; i--) Destroy(weapon.GetChild(i).gameObject);
         if (w == 4)
         {
+            var kpf = Resources.Load<GameObject>("Models/Guns/Knife");
+            if (kpf != null)
+            {
+                var kg = Instantiate(kpf); kg.name = "GunModel";
+                foreach (var c in kg.GetComponentsInChildren<Collider>()) Destroy(c);
+                var kmp = Models.FitGun(kg, weapon, 0.34f, -0.01f, 0.30f);
+                var kmat = Resources.Load<Material>("Models/Guns/Knife_Mat");
+                if (kmat != null)
+                    foreach (var r in kg.GetComponentsInChildren<Renderer>())
+                    {
+                        var karr = new Material[Mathf.Max(1, r.sharedMaterials.Length)];
+                        for (int i = 0; i < karr.Length; i++) karr[i] = kmat;
+                        r.sharedMaterials = karr;
+                    }
+                muzzle = new GameObject("Muzzle").transform; muzzle.SetParent(weapon, false); muzzle.localPosition = kmp;
+                muzzleLight = muzzle.gameObject.AddComponent<Light>();
+                muzzleLight.type = LightType.Point; muzzleLight.range = 3f; muzzleLight.intensity = 0f;
+                muzzleLight.color = Color.white; muzzleLight.shadows = LightShadows.None;
+                return;
+            }
             var bl = Part(weapon, new Vector3(0f, 0.005f, 0.17f), new Vector3(0.026f, 0.075f, 0.30f));
             bl.localRotation = Quaternion.Euler(0, 0, 0);
             Part(weapon, new Vector3(0f, 0.038f, 0.30f), new Vector3(0.020f, 0.028f, 0.10f));

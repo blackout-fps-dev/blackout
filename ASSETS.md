@@ -19,6 +19,7 @@ the "Replace before release" column is what has to be cleared before publishing.
 | Menu music and sprint recording | audio | recorded by the user | owned by the user | no |
 | Voice callouts | squad callouts | generated TTS for this project | generated for the user | no |
 | Camo uniform, helmet and gear materials | soldier look | generated in the game's own code | original work | no |
+| Grab3D "Knife" (static FBX + 2K basecolour / normal / metallic / roughness) | the melee weapon model, replacing the code-built primitives | grab3d.com/models/weapons/knife | CC0 1.0, AI-assisted per the publisher note | no |
 | 3dmodelscc0 "Free CC0 Guns & Explosives Pack" (M4A1, Makarov, Suomi KP, Shotgun, Sniper, Grease Gun; 2K basecolour / normal / metallic / roughness per weapon) | the player's weapon models, one distinct model per slot | 3dmodelscc0.itch.io/free-cc0-guns-explosives-pack | CC0 | no |
 | Grab3D "Soldier" (800k-tri rigged FBX + 4K basecolor / normal / metallic / roughness maps) | the modern infantry soldier the player fights alongside and against; replaces the SWAT model | grab3d.com/models/characters/soldier | CC0 1.0, no attribution. Publisher's own note: AI-assisted, base mesh and textures generated with Meshy and cleaned in Blender, so a store that requires AI-content disclosure must be told | no |
 
