@@ -975,6 +975,11 @@ public class FpsGame : MonoBehaviour
                     for (int i = 0; i < arr.Length; i++) arr[i] = gunMat;
                     r.sharedMaterials = arr;
                 }
+            // The Makarov pack ships the spare magazine as a separate child that sits beside the
+            // pistol once the model is assembled; keep it out of the held weapon.
+            if (GunModel[w] == "Makarov")
+                foreach (var r in g.GetComponentsInChildren<Renderer>())
+                    if (r.gameObject.name.ToLower().Contains("magazine")) r.enabled = false;
             muzzle = new GameObject("Muzzle").transform; muzzle.SetParent(weapon, false); muzzle.localPosition = mp;
         }
         else if (w == 0)
