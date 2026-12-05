@@ -699,7 +699,7 @@ public class FpsGame : MonoBehaviour
         if (mag > wpns[curW].mag) mag = wpns[curW].mag;
     }
     int curW = 0; readonly int[] ammoW = { 30, 12, 32, 6, 1, 5, 75 }; readonly int[] resW = { 120, 48, 128, 30, 0, 30, 225 };
-    static readonly string[] GunModel = { "AssaultRifle_2", "Pistol_1", "SubmachineGun_1", "Shotgun_1", "", "AssaultRifle_2", "SubmachineGun_1" };
+    static readonly string[] GunModel = { "M4A1", "Makarov", "Suomi_KP", "Shotgun", "", "Sniper", "Grease_Gun" };
     static readonly float[] GunLen = { 1.00f, 0.40f, 0.82f, 1.08f, 0f, 1.28f, 1.06f }, GunTop = { 0.06f, 0.05f, 0.05f, 0.06f, 0f, 0.055f, 0.07f }, GunZ = { 0.30f, 0.22f, 0.26f, 0.32f, 0f, 0.34f, 0.32f };
     float reloadTotal = 2f; int reloadStage;
     int shotIdx; float recoilIdxT, spreadAdd, spread = 0.5f, hitMarkerT; bool hitKill;
@@ -947,6 +947,14 @@ public class FpsGame : MonoBehaviour
             var g = Instantiate(pf); g.name = "GunModel";
             foreach (var c in g.GetComponentsInChildren<Collider>()) Destroy(c);
             var mp = Models.FitGun(g, weapon, GunLen[w], GunTop[w], GunZ[w]);
+            var gunMat = Resources.Load<Material>("Models/Guns/" + GunModel[w] + "_Mat");
+            if (gunMat != null)
+                foreach (var r in g.GetComponentsInChildren<Renderer>())
+                {
+                    var arr = new Material[Mathf.Max(1, r.sharedMaterials.Length)];
+                    for (int i = 0; i < arr.Length; i++) arr[i] = gunMat;
+                    r.sharedMaterials = arr;
+                }
             muzzle = new GameObject("Muzzle").transform; muzzle.SetParent(weapon, false); muzzle.localPosition = mp;
         }
         else if (w == 0)

@@ -26,7 +26,7 @@ public static class SoldierMat
             return;
         }
         SetNormal(normTex);
-        var packed = (metTex != null && rouTex != null) ? Pack(metTex, rouTex) : null;
+        var packed = (metTex != null && rouTex != null) ? Pack(metTex, rouTex, PackedPath) : null;
 
         var sh = Shader.Find("Standard");
         if (sh == null) { Debug.LogWarning("SOLDIERMAT: Standard shader missing"); return; }
@@ -66,7 +66,7 @@ public static class SoldierMat
         }
     }
 
-    static Texture2D Pack(Texture2D met, Texture2D rou)
+    public static Texture2D Pack(Texture2D met, Texture2D rou, string outPath)
     {
         MakeReadable(met);
         MakeReadable(rou);
@@ -93,10 +93,10 @@ public static class SoldierMat
         var tex = new Texture2D(size, size, TextureFormat.RGBA32, true);
         tex.SetPixels32(res);
         tex.Apply(true);
-        File.WriteAllBytes(PackedPath, tex.EncodeToPNG());
+        File.WriteAllBytes(outPath, tex.EncodeToPNG());
         Object.DestroyImmediate(tex);
-        AssetDatabase.ImportAsset(PackedPath, ImportAssetOptions.ForceUpdate);
-        var ti2 = AssetImporter.GetAtPath(PackedPath) as TextureImporter;
+        AssetDatabase.ImportAsset(outPath, ImportAssetOptions.ForceUpdate);
+        var ti2 = AssetImporter.GetAtPath(outPath) as TextureImporter;
         if (ti2 != null)
         {
             ti2.sRGBTexture = false;
@@ -104,7 +104,7 @@ public static class SoldierMat
             ti2.textureCompression = TextureImporterCompression.CompressedHQ;
             ti2.SaveAndReimport();
         }
-        return AssetDatabase.LoadAssetAtPath<Texture2D>(PackedPath);
+        return AssetDatabase.LoadAssetAtPath<Texture2D>(outPath);
     }
 
     static void MakeReadable(Texture2D t)
