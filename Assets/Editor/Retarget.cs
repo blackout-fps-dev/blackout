@@ -135,7 +135,12 @@ public static class Retarget
         try
         {
             var srcAv = BuildAvatar(src, Ual);
-            var dstAv = BuildAvatar(dst, Mix);
+            // Unity's own humanoid auto-mapping handles the Mixamo skeleton better than a hand map:
+            // the SWAT rig has three spine bones and carries weapon bones, which breaks a manual map.
+            Avatar dstAv = null;
+            foreach (var o in AssetDatabase.LoadAllAssetsAtPath(DstPath)) { var av = o as Avatar; if (av != null && av.isValid && av.isHuman) { dstAv = av; break; } }
+            if (dstAv == null) dstAv = BuildAvatar(dst, Mix);
+            if (dstAv == null || !dstAv.isValid) { Debug.LogWarning("RETARGET: no valid humanoid avatar on the soldier model"); return; }
             var srcH = new HumanPoseHandler(srcAv, src.transform);
             var dstH = new HumanPoseHandler(dstAv, dst.transform);
             var bones = dst.GetComponentsInChildren<Transform>();
