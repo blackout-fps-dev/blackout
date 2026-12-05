@@ -1763,8 +1763,9 @@ public class FpsGame : MonoBehaviour
 
     // ---------------------------------------------------------------- HUD
     // ================================================================ UI
-    static readonly Color Accent = new Color(1f, 0.58f, 0.12f);
-    static readonly Color Panel = new Color(0.05f, 0.07f, 0.09f, 0.94f);
+    static readonly Color Accent = new Color(0.84f, 0.12f, 0.16f);
+    static readonly Color Accent2 = new Color(1f, 0.30f, 0.22f);
+    static readonly Color Panel = new Color(0.045f, 0.045f, 0.05f, 0.95f);
     static readonly Color Ink = new Color(0.92f, 0.95f, 1f, 1f);
     Texture2D vigTex;
     int pressId; int activeSlider;
@@ -2060,12 +2061,23 @@ public class FpsGame : MonoBehaviour
     }
 
     // ---------------------------------------------------------------- screens
+    // the approved look: black panel, red slashes, heavy slanted headers
+    void Slash(Rect r, float lean)
+    {
+        var m = GUI.matrix;
+        GUIUtility.RotateAroundPivot(lean, new Vector2(r.x, r.y));
+        Fill(r, new Color(Accent.r, Accent.g, Accent.b, 0.92f));
+        GUI.matrix = m;
+    }
+
     void DrawTitle()
     {
         float W = Screen.width, H = Screen.height;
         Fill(new Rect(0, 0, W * 0.5f, H), new Color(0.01f, 0.02f, 0.04f, 0.62f));
         Fill(new Rect(W * 0.5f, 0, W * 0.1f, H), new Color(0.01f, 0.02f, 0.04f, 0.25f));
-        Txt(new Rect(W * 0.06f, H * 0.12f, W * 0.5f, H * 0.16f), "STATION ZERO", sBig, FS(0.12f), Ink, TextAnchor.MiddleLeft);
+        Slash(new Rect(W * 0.06f, H * 0.115f, W * 0.006f, H * 0.17f), -9f);
+        Slash(new Rect(W * 0.072f, H * 0.115f, W * 0.004f, H * 0.17f), -9f);
+        Txt(new Rect(W * 0.085f, H * 0.12f, W * 0.5f, H * 0.16f), "STATION ZERO", sBig, FS(0.12f), Ink, TextAnchor.MiddleLeft);
         Txt(new Rect(W * 0.06f, H * 0.27f, W * 0.5f, H * 0.05f), "REFERENCE PROTOTYPE  -  NOT FOR DISTRIBUTION", sSmall, FS(0.026f), Accent, TextAnchor.MiddleLeft);
         float bw = W * 0.30f, bh = H * 0.12f, x = W * 0.06f, y = H * 0.40f;
         if (UiBtn(new Rect(x, y, bw, bh), "PLAY", "play", true)) StartGame();

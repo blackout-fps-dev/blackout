@@ -670,7 +670,7 @@ public static class Bld
         matCache[key] = m; return m;
     }
 
-    static GameObject Place(string name, Vector3 pos, Quaternion rot, float sx, float sy, float sz, Color tint, int tintKey, bool shadows)
+    public static GameObject Place(string name, Vector3 pos, Quaternion rot, float sx, float sy, float sz, Color tint, int tintKey, bool shadows)
     {
         var pf = Resources.Load<GameObject>("Models/Bld/" + name);
         if (pf == null) return null;
