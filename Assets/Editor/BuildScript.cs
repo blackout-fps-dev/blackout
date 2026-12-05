@@ -5,8 +5,11 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 
 // Unity Build Automation entry point: BuildScript.BuildAndroid
-public class BuildScript
+public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
 {
+    public int callbackOrder { get { return 0; } }
+    public void OnPreprocessBuild(BuildReport report) { ApplySettings(); }
+
     static void MakeMat(string name, Color c, float gloss)
     {
         var sh = Shader.Find("Standard");
@@ -19,7 +22,21 @@ public class BuildScript
     // The Cloud Build target may still call the diagnostic entry point name.
     public static void BuildDiagnosticAndroid() { BuildAndroid(); }
 
-    public static void BuildAndroid()
+    [InitializeOnLoadMethod]
+    static void OnLoad()
+    {
+        // Cloud Build target here has no build method, it opens the project and exports.
+        // So the scene, materials and player settings are prepared when the editor loads.
+        try { Prepare(); } catch (System.Exception e) { Debug.LogError("FPSPREP failed: " + e); }
+    }
+
+    public static void Prepare()
+    {
+        if (!File.Exists("Assets/Scenes/Fps.unity") || !File.Exists("Assets/Resources/FpsMats/Fx.mat")) MakeAssets();
+        ApplySettings();
+    }
+
+    static void MakeAssets()
     {
         // Materials are real assets in Resources so the Standard shader is packed into the player.
         Directory.CreateDirectory("Assets/Resources/FpsMats");
@@ -42,7 +59,14 @@ public class BuildScript
         go.AddComponent<FpsGame>();
         EditorSceneManager.SaveScene(scene, scenePath);
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(scenePath, true) };
+        AssetDatabase.SaveAssets();
+        AssetDatabase.Refresh();
+    }
 
+    static void ApplySettings()
+    {
+        const string scenePath = "Assets/Scenes/Fps.unity";
+        EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(scenePath, true) };
         PlayerSettings.companyName = "Instinct";
         PlayerSettings.productName = "FPS Prototype";
         PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "com.sostawy.fps");
@@ -62,6 +86,13 @@ public class BuildScript
             UnityEngine.Rendering.GraphicsDeviceType.OpenGLES3
         });
 
+        AssetDatabase.SaveAssets();
+    }
+
+    public static void BuildAndroid()
+    {
+        Prepare();
+        const string scenePath = "Assets/Scenes/Fps.unity";
         Directory.CreateDirectory("Builds");
         var options = new BuildPlayerOptions
         {
