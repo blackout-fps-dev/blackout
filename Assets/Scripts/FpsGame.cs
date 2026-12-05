@@ -458,7 +458,7 @@ public class FpsGame : MonoBehaviour
     readonly float[] ft = new float[180]; int ftI; float statT, avgFps = 60f, lowFps = 60f, holdT; string holdWarn = "";
 
     // audio
-    AudioSource sFx, sUi, sMusic, sVoice; AudioClip[] gunC = new AudioClip[3]; AudioClip cMagOut, cMagIn, cCharge, cEmpty, cHit, cUi, cTone, cPad, cMusicTest;
+    AudioSource sFx, sUi, sMusic, sVoice; AudioClip[] gunC = new AudioClip[3], gunP = new AudioClip[3]; AudioClip cMagOut, cMagIn, cCharge, cEmpty, cHit, cUi, cTone, cPad, cMusicTest;
     AudioClip[] stepTile = new AudioClip[3], stepOut = new AudioClip[3]; AudioReverbFilter rev; float revT;
     Light flashlight; readonly List<Light> flickers = new List<Light>(); readonly List<float> flickBase = new List<float>();
 
@@ -469,6 +469,16 @@ public class FpsGame : MonoBehaviour
         sFx.playOnAwake = sUi.playOnAwake = sVoice.playOnAwake = false; sMusic.loop = true;
         for (int i = 0; i < 3; i++) { gunC[i] = ProcAudio.Gun(i, 1.6f); stepTile[i] = ProcAudio.Step(true, i); stepOut[i] = ProcAudio.Step(false, i); }
         cMagOut = ProcAudio.MagOut(); cMagIn = ProcAudio.MagIn(); cCharge = ProcAudio.Charge(); cEmpty = ProcAudio.Empty();
+        for (int i = 0; i < 3; i++)
+        {
+            gunP[i] = gunC[i];
+            var rc = Resources.Load<AudioClip>("Audio/rifle" + (i + 1)); if (rc != null) gunC[i] = rc;
+            var pc = Resources.Load<AudioClip>("Audio/pistol" + (i + 1)); if (pc != null) gunP[i] = pc;
+        }
+        var lc = Resources.Load<AudioClip>("Audio/magout"); if (lc != null) cMagOut = lc;
+        lc = Resources.Load<AudioClip>("Audio/magin"); if (lc != null) cMagIn = lc;
+        lc = Resources.Load<AudioClip>("Audio/charge"); if (lc != null) cCharge = lc;
+        lc = Resources.Load<AudioClip>("Audio/empty"); if (lc != null) cEmpty = lc;
         cHit = ProcAudio.Hit(); cUi = ProcAudio.Tick(); cTone = ProcAudio.Tone(880f, 0.25f); cPad = ProcAudio.Pad(); cMusicTest = ProcAudio.Tone(220f, 0.6f);
         var bg = Resources.Load<AudioClip>("Audio/bg_music");
         sMusic.clip = bg != null ? bg : cPad; sMusic.Play();
@@ -887,7 +897,7 @@ public class FpsGame : MonoBehaviour
         float hk = Mathf.Sin(shotIdx * 1.9f) * 0.30f * ae + UnityEngine.Random.Range(-0.08f, 0.08f);
         pitch -= vk; yaw += hk; recoilVis += vk * 1.2f; recoil = 1f; spreadAdd += 0.22f;
         muzzleLight.intensity = 6f; flashT = 0.05f;
-        PlayFx(gunC[UnityEngine.Random.Range(0, 3)], curW == 0 ? 1f : 0.85f);
+        PlayFx((curW == 0 ? gunC : gunP)[UnityEngine.Random.Range(0, 3)], curW == 0 ? 1f : 0.85f);
 
         Vector2 r = UnityEngine.Random.insideUnitCircle * Mathf.Tan(spread * Mathf.Deg2Rad);
         Vector3 dir = (cam.forward + cam.right * r.x + cam.up * r.y).normalized;
@@ -1375,7 +1385,7 @@ public class FpsGame : MonoBehaviour
         if (UiBtn(new Rect(W * 0.03f, H * 0.04f, H * 0.11f, H * 0.11f), "", "back", false)) SetState(St.Title);
         Txt(new Rect(W * 0.03f + H * 0.14f, H * 0.04f, W * 0.5f, H * 0.11f), "CREDITS", sBig, FS(0.075f), Ink, TextAnchor.MiddleLeft);
         string t = "Textures: ambientCG (CC0): Tiles138, Tiles074, Concrete034, Concrete047A, Concrete031, PaintedPlaster017,\nPlaster003, Bricks105, Asphalt031, DiamondPlate009.  https://ambientcg.com\nNight sky: Poly Haven HDRI 'Moonless Golf' (CC0).  https://polyhaven.com\n\n" +
-                   "Models (CC0, by Quaternius): Universal Base Characters, Universal Animation Library, Ultimate Gun Pack, Realistic Car Pack, Downtown City MegaKit (buildings).  https://quaternius.com\n\nAudio: background music and sprint sound are the user's own recordings.\n\nPlanned, not yet in this build: AK model by adeniky (CGTrader, free licence, credit required),\nPoly Haven CC0 props, CC0 audio.\n\n" +
+                   "Models (CC0, by Quaternius): Universal Base Characters, Universal Animation Library, Ultimate Gun Pack, Realistic Car Pack, Downtown City MegaKit (buildings).  https://quaternius.com\n\nGun and reload sounds: OpenGameArt CC0 (Free Firearm Sound Library and reload packs).\nAudio: background music and sprint sound are the user's own recordings.\n\nPlanned, not yet in this build: AK model by adeniky (CGTrader, free licence, credit required),\nPoly Haven CC0 props, CC0 audio.\n\n" +
                    "Audio in this build is generated in code as a placeholder.\nLevel layout: reference prototype, to be replaced with an original design before any release.\n\nMade with Unity.";
         Txt(new Rect(W * 0.06f, H * 0.2f, W * 0.88f, H * 0.7f), t, sSmall, FS(0.03f), Ink, TextAnchor.UpperLeft);
     }
