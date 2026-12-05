@@ -166,6 +166,7 @@ public static class FpsIcons
             case "health": Seg(0.5f, 0.24f, 0.5f, 0.76f); Seg(0.24f, 0.5f, 0.76f, 0.5f); break;
             case "bullet": Seg(0.5f, 0.2f, 0.5f, 0.56f); Arc(0.5f, 0.56f, 0.12f, 0f, 180f); Seg(0.38f, 0.56f, 0.38f, 0.2f); Seg(0.62f, 0.56f, 0.62f, 0.2f); break;
             case "arrow": Tri(0.5f, 0.92f, 0.82f, 0.12f, 0.5f, 0.3f); Tri(0.5f, 0.92f, 0.18f, 0.12f, 0.5f, 0.3f); break;
+            case "grenade": Disc(0.5f, 0.58f, 0.22f); Seg(0.5f, 0.36f, 0.5f, 0.26f); Seg(0.43f, 0.26f, 0.57f, 0.26f); Arc(0.5f, 0.58f, 0.3f, -32f, 32f); break;
             case "home": Poly(0.2f, 0.5f, 0.5f, 0.78f, 0.8f, 0.5f); Poly(0.3f, 0.5f, 0.3f, 0.24f, 0.7f, 0.24f, 0.7f, 0.5f); break;
             default: Ring(0.5f, 0.5f, 0.3f); break;
         }

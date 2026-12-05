@@ -1,0 +1,5 @@
+
+
+Explosions: explosion.wav, explosion_1.wav, Chunky Explosion.mp3 - OpenGameArt, CC0
+Soldier shouts/grunts (pain, effort, death): "yelling sounds" pack - OpenGameArt, CC0
+Soldier voice callouts (Contact / Reloading / Grenade out / Taking fire / Man down / Move up / Cover me / Target down): generated for this project with a TTS voice, processed here (radio band-pass + drive), no third-party samples

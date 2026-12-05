@@ -10,7 +10,7 @@ using UnityEngine;
 //   buttons    : FIRE, JUMP, RELOAD
 public class FpsGame : MonoBehaviour
 {
-    public const string Version = "FPS v5 two squads+reload | metro reference prototype | NOT FOR DISTRIBUTION";
+    public const string Version = "FPS v6 squads+grenades+destruction | metro reference prototype | NOT FOR DISTRIBUTION";
 
     // ---- player ----
     CharacterController cc;
@@ -71,10 +71,13 @@ public class FpsGame : MonoBehaviour
         matSkin = LoadMat("Skin", new Color(0.85f, 0.70f, 0.58f), 0.1f);
         matGun = LoadMat("Gun", new Color(0.10f, 0.10f, 0.11f), 0.6f);
         matFx = LoadMat("Fx", new Color(1f, 0.85f, 0.4f), 0f);
+        matBrick = LoadMat("BrickDebris", new Color(0.52f, 0.26f, 0.19f), 0.05f);
+        matGren = LoadMat("Grenade", new Color(0.20f, 0.26f, 0.17f), 0.35f);
 
         BuildLighting();
         MetroMap.Build();
         BuildNav();
+        BuildBreakables();
         BuildPlayer();
         yaw = MetroMap.PlayerYaw;
         BuildAudio();
@@ -371,6 +374,15 @@ public class FpsGame : MonoBehaviour
         e.src.PlayOneShot(pool[UnityEngine.Random.Range(0, pool.Length)], vol);
     }
 
+    void Say(Enemy e, AudioClip c, float vol, float gap)
+    {
+        if (e == null || e.src == null || c == null) return;
+        if (gap > 0f && Time.time < e.voiceCd) return;
+        e.voiceCd = Time.time + gap + UnityEngine.Random.Range(0f, 1.5f);
+        e.src.pitch = UnityEngine.Random.Range(0.88f, 1.1f);
+        e.src.PlayOneShot(c, vol);
+    }
+
     void PlayAt(Enemy e, AudioClip c, float vol)
     {
         if (e == null || e.src == null || c == null) return;
@@ -402,10 +414,12 @@ public class FpsGame : MonoBehaviour
         if (v == null || v.hp <= 0) return;
         v.hp -= dmg; v.flash = 0.08f; v.alert = true;
         BloodBurst(point, dir, v.hp <= 0);
-        if (v.hp > 0) { if (v.h != null) v.h.Play(Human.A.Hit); Say(v, voicePain, 0.85f, 1.2f); return; }
+        if (v.hp > 0) { if (v.h != null) v.h.Play(Human.A.Hit); Say(v, voicePain, 0.8f, 1.2f); Say(v, cCallFire, 0.9f, 0f); return; }
         if (by != null) teamKills[by.team]++;
         if (v.h != null) { v.h.Die(); v.col.enabled = false; v.hcol.enabled = false; } else v.t.gameObject.SetActive(false);
         Say(v, voiceDeath, 1f, 0f);
+        if (by != null) Say(by, cCallKill, 1f, 3f);
+        foreach (var ally in enemies) if (ally != v && ally.team == v.team && ally.hp > 0 && Vector3.Distance(ally.t.position, v.t.position) < 22f) { Say(ally, cCallDown, 0.9f, 4f); break; }
         v.deadT = 0f;
         feedText.Add((by != null && by.team == TeamPlayer ? "METRO" : "STREET") + " eliminated " + (v.team == TeamPlayer ? "METRO" : "STREET") + " soldier");
         feedT.Add(4f); if (feedT.Count > 4) { feedT.RemoveAt(0); feedText.RemoveAt(0); }
@@ -432,7 +446,8 @@ public class FpsGame : MonoBehaviour
             var flat = tp - ep; flat.y = 0;
             float d = Vector3.Distance(ep, tp);
             bool los = d < 55f && !Physics.Linecast(eye, tp + Vector3.up * 1.15f, NavMask);
-            if (!e.alert && los && d < 45f) { e.alert = true; Say(e, voiceShout, 1f, 4f); }
+            if (!e.alert && los && d < 45f) { e.alert = true; Say(e, voiceShout, 0.85f, 3f); Say(e, cCallContact, 1f, 0f); }
+            else if (e.alert && los && UnityEngine.Random.value < dt * 0.06f) Say(e, UnityEngine.Random.value < 0.5f ? cCallCover : cCallMove, 0.85f, 9f);
             bool move = false; Vector3 goal = tp;
             if (los && d < 45f)
             {
@@ -504,7 +519,7 @@ public class FpsGame : MonoBehaviour
 
     void Respawn()
     {
-        dead = false; health = 100; kills = 0; ammoW[0] = 30; ammoW[1] = 12; ammoW[2] = 32; ammoW[3] = 6; resW[0] = 120; resW[1] = 48; resW[2] = 128; resW[3] = 30; if (curW != 0) { curW = 0; BuildWeaponModel(0); } mag = wpns[0].mag; ammo = ammoW[0]; reserve = resW[0]; reloadT = 0;
+        dead = false; health = 100; kills = 0; grenCount = GrenMax; grenCd = 0f; ammoW[0] = 30; ammoW[1] = 12; ammoW[2] = 32; ammoW[3] = 6; resW[0] = 120; resW[1] = 48; resW[2] = 128; resW[3] = 30; if (curW != 0) { curW = 0; BuildWeaponModel(0); } mag = wpns[0].mag; ammo = ammoW[0]; reserve = resW[0]; reloadT = 0;
         cc.enabled = false; cc.transform.position = MetroMap.PlayerStart; cc.enabled = true;
         yaw = MetroMap.PlayerYaw; pitch = 0; velY = 0;
         teamKills[0] = 0; teamKills[1] = 0;
@@ -538,10 +553,10 @@ public class FpsGame : MonoBehaviour
     readonly List<string> feedText = new List<string>(); readonly List<float> feedT = new List<float>();
 
     // touch buttons
-    enum Btn { Fire, Aim, Jump, Crouch, Reload, Swap, Pause, FireL, Map }
-    readonly int[] btnFinger = { -1, -1, -1, -1, -1, -1, -1, -1, -1 };
-    readonly Vector2[] btnLast = new Vector2[9];
-    const int NBtn = 9;
+    enum Btn { Fire, Aim, Jump, Crouch, Reload, Swap, Pause, FireL, Map, Gren }
+    readonly int[] btnFinger = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
+    readonly Vector2[] btnLast = new Vector2[10];
+    const int NBtn = 10;
 
     // frame stats
     readonly float[] ft = new float[180]; int ftI; float statT, avgFps = 60f, lowFps = 60f, holdT; string holdWarn = "";
@@ -571,6 +586,15 @@ public class FpsGame : MonoBehaviour
         lc = Resources.Load<AudioClip>("Audio/charge"); if (lc != null) cCharge = lc;
         lc = Resources.Load<AudioClip>("Audio/empty"); if (lc != null) cEmpty = lc;
         voicePain = LoadVoice("voice_pain", 3); voiceShout = LoadVoice("voice_shout", 3); voiceDeath = LoadVoice("voice_death", 3);
+        cBoom = LoadVoice("explosion", 3);
+        cCallContact = Resources.Load<AudioClip>("Audio/voice_call_contact");
+        cCallReload = Resources.Load<AudioClip>("Audio/voice_call_reload");
+        cCallGrenade = Resources.Load<AudioClip>("Audio/voice_call_grenade");
+        cCallFire = Resources.Load<AudioClip>("Audio/voice_call_fire");
+        cCallDown = Resources.Load<AudioClip>("Audio/voice_call_down");
+        cCallMove = Resources.Load<AudioClip>("Audio/voice_call_move");
+        cCallCover = Resources.Load<AudioClip>("Audio/voice_call_cover");
+        cCallKill = Resources.Load<AudioClip>("Audio/voice_call_kill");
         cHit = ProcAudio.Hit(); cUi = ProcAudio.Tick(); cTone = ProcAudio.Tone(880f, 0.25f); cPad = ProcAudio.Pad(); cMusicTest = ProcAudio.Tone(220f, 0.6f);
         var bg = Resources.Load<AudioClip>("Audio/bg_music");
         sMusic.clip = bg != null ? bg : cPad; sMusic.Play();
@@ -631,6 +655,7 @@ public class FpsGame : MonoBehaviour
             case Btn.Crouch: r = 0.06f * H * s; return new Vector2(0.69f * W, 0.80f * H);
             case Btn.Reload: r = 0.06f * H * s; return new Vector2(0.94f * W, 0.40f * H);
             case Btn.Swap: r = 0.055f * H * s; return new Vector2(0.81f * W, 0.32f * H);
+            case Btn.Gren: r = 0.055f * H * s; return new Vector2(0.70f * W, 0.63f * H);
             case Btn.Pause: r = 0.05f * H; return new Vector2(0.97f * W - 0.05f * H, 0.07f * H);
             case Btn.Map: r = 0.05f * H; return new Vector2(0.97f * W - 0.17f * H, 0.07f * H);
             default: r = 0.065f * H * s; return new Vector2(0.37f * W, 0.52f * H);   // FireL
@@ -659,7 +684,7 @@ public class FpsGame : MonoBehaviour
 
     void ReadInput()
     {
-        jumpPressed = false; reloadPressed = false; swapPressed = false; pausePressed = false; mapPressed = false; lookDelta = Vector2.zero;
+        jumpPressed = false; reloadPressed = false; swapPressed = false; pausePressed = false; mapPressed = false; grenPressed = false; lookDelta = Vector2.zero;
         float W = Screen.width, H = Screen.height;
         for (int i = 0; i < Input.touchCount; i++)
         {
@@ -680,6 +705,7 @@ public class FpsGame : MonoBehaviour
                         case Btn.Swap: swapPressed = true; break;
                         case Btn.Pause: pausePressed = true; break;
                         case Btn.Map: mapPressed = true; break;
+                        case Btn.Gren: grenPressed = true; break;
                     }
                 }
                 else if (p.x < W * 0.42f && p.y > H * 0.15f && moveFinger == -1) { moveFinger = t.fingerId; moveOrigin = p; moveVec = Vector2.zero; }
@@ -723,6 +749,7 @@ public class FpsGame : MonoBehaviour
             if (Input.GetKeyDown(KeyCode.M)) mapPressed = true;
             if (Input.GetKeyDown(KeyCode.C)) crouchToggle = !crouchToggle;
             if (Input.GetKeyDown(KeyCode.Q)) swapPressed = true;
+            if (Input.GetKeyDown(KeyCode.G)) grenPressed = true;
             if (Input.GetMouseButtonDown(1)) adsTarget = adsTarget > 0.5f ? 0f : 1f;
         }
         pitch = Mathf.Clamp(pitch, -85f, 85f);
@@ -956,6 +983,12 @@ public class FpsGame : MonoBehaviour
         camRig.localPosition = new Vector3(bobX, Mathf.Lerp(1.62f, 1.12f, crouchT) + bobY + landDip, 0f);
         rollT = Mathf.Lerp(rollT, -moveVec.x * 1.6f * (sprinting ? 1.5f : 1f), dt * 8f);
         camRig.localRotation = Quaternion.Euler(pitch - recoilVis + breath, 0, rollT);
+        if (shakeT > 0f)
+        {
+            shakeT -= dt; float sa = shakeAmp * Mathf.Clamp01(shakeT / 0.45f);
+            camRig.localPosition += new Vector3(Mathf.Sin(Time.time * 74f) * sa * 0.012f, Mathf.Sin(Time.time * 57f) * sa * 0.016f, 0f);
+            camRig.localRotation *= Quaternion.Euler(Mathf.Sin(Time.time * 63f) * sa * 0.6f, Mathf.Cos(Time.time * 49f) * sa * 0.6f, 0f);
+        }
 
         // ads and fov
         adsT = Mathf.MoveTowards(adsT, adsTarget, dt * 7f);
@@ -1034,6 +1067,9 @@ public class FpsGame : MonoBehaviour
         }
         UpdateFlicker();
         UpdateEnemies(dt);
+        UpdateGrenades(dt);
+        UpdateDebris(dt);
+        if (grenPressed) ThrowGrenade();
         UpdateFx(dt);
         if (hurtT > 0) hurtT -= dt;
         UpdateGibs(dt);
@@ -1043,6 +1079,7 @@ public class FpsGame : MonoBehaviour
     void StartReload()
     {
         reloadTotal = wpns[curW].reloadTime; reloadT = reloadTotal; reloadStage = 0; adsTarget = 0f;
+        if (sVoice != null && cCallReload != null) { sVoice.pitch = UnityEngine.Random.Range(0.94f, 1.04f); sVoice.PlayOneShot(cCallReload, 0.85f); }
     }
 
     void Footstep(float hs)
@@ -1100,6 +1137,11 @@ public class FpsGame : MonoBehaviour
                 }
             }
             if (e == null) AddHole(hit.point, hit.normal);
+            if (e == null)
+            {
+                var bk = BrkFrom(hit.collider.transform);
+                if (bk != null && !bk.broken) { bk.hp--; Puff(hit.point, 1, new Color(0.5f, 0.46f, 0.42f)); if (bk.hp <= 0) Shatter(bk, hit.point); }
+            }
             Spark(hit.point + hit.normal * 0.02f);
         }
         AddTracer(muzzle.position, end);
@@ -1113,6 +1155,21 @@ public class FpsGame : MonoBehaviour
     Mesh discMesh, blobMesh;
     class Gib { public Transform t; public Vector3 v; public float life; }
     readonly List<Gib> gibs = new List<Gib>();
+
+    // ---- grenades, breakables and debris
+    class Gren { public Transform t; public Vector3 v; public float fuse; public int bounces; }
+    readonly List<Gren> grenades = new List<Gren>();
+    int grenCount = 2; const int GrenMax = 2; float grenCd; bool grenPressed;
+    float shakeT, shakeAmp;
+    Material matBrick, matGren;
+    AudioClip[] cBoom; AudioClip cCallContact, cCallReload, cCallGrenade, cCallFire, cCallDown, cCallMove, cCallCover, cCallKill;
+    class Brk { public Transform t; public List<Transform> parts = new List<Transform>(); public int kind, hp; public bool broken; public BoxCollider col; }
+    readonly List<Brk> brks = new List<Brk>();
+    class Deb { public Transform t; public Rigidbody rb; public float life; }
+    readonly List<Deb> debs = new List<Deb>();
+    class Puff { public Transform t; public float life, max; public Vector3 v; public Vector3 s0; }
+    readonly List<Puff> puffs = new List<Puff>();
+    readonly HashSet<Transform> burntCars = new HashSet<Transform>();
     System.Random markRng = new System.Random(5);
 
     Mesh MakeDisc(int n, float r, float jitter, int seed)
@@ -1200,6 +1257,278 @@ public class FpsGame : MonoBehaviour
             }
             g.t.position = np;
             if (g.life <= 0) { Destroy(g.t.gameObject); gibs.RemoveAt(i); }
+        }
+    }
+
+    // ---------------------------------------------------------------- breakables
+    void BuildBreakables()
+    {
+        var w = MetroMap.Waypoints;
+        if (w == null || w.Count == 0) return;
+        int step = Mathf.Max(1, w.Count / 34), made = 0;
+        for (int i = 0; i < w.Count && made < 30; i += step)
+        {
+            var baseP = w[i];
+            RaycastHit h;
+            if (!Physics.Raycast(baseP + Vector3.up * 3.5f, Vector3.down, out h, 9f, ~0, QueryTriggerInteraction.Ignore)) continue;
+            if (Vector3.Distance(h.point, MetroMap.PlayerStart) < 7f) continue;
+            var off = new Vector3(Mathf.Cos(i * 1.7f), 0f, Mathf.Sin(i * 1.7f)) * 1.7f;
+            var pos = h.point + off;
+            if (Physics.CheckBox(pos + Vector3.up * 1.0f, new Vector3(0.55f, 1.0f, 0.55f), Quaternion.identity, ~0, QueryTriggerInteraction.Ignore)) continue;
+            if (made % 3 == 2) MakeCrate(pos, i * 37f); else MakeBrickPillar(pos, i * 53f);
+            made++;
+        }
+    }
+
+    void MakeBrickPillar(Vector3 pos, float yaw)
+    {
+        var holder = new GameObject("BreakBrick").transform;
+        holder.position = pos; holder.rotation = Quaternion.Euler(0f, yaw % 360f, 0f);
+        var b = new Brk { t = holder, kind = 0, hp = 6 };
+        for (int r = 0; r < 7; r++)
+            for (int c = 0; c < 3; c++)
+            {
+                float jit = (r % 2) * 0.055f;
+                var brick = PartM(holder, new Vector3(-0.19f + c * 0.19f + jit, 0.085f + r * 0.172f, 0f), new Vector3(0.178f, 0.163f, 0.16f), matBrick);
+                brick.gameObject.name = "Brick";
+                b.parts.Add(brick);
+            }
+        var col = holder.gameObject.AddComponent<BoxCollider>();
+        col.center = new Vector3(0f, 0.61f, 0f); col.size = new Vector3(0.62f, 1.25f, 0.22f);
+        b.col = col; brks.Add(b);
+    }
+
+    void MakeCrate(Vector3 pos, float yaw)
+    {
+        var holder = new GameObject("BreakCrate").transform;
+        holder.position = pos; holder.rotation = Quaternion.Euler(0f, yaw % 360f, 0f);
+        var b = new Brk { t = holder, kind = 1, hp = 4 };
+        const float S = 0.5f;
+        b.parts.Add(PartM(holder, new Vector3(0f, S * 2f, 0f), new Vector3(S * 2f, 0.05f, S * 2f), matCrate));
+        b.parts.Add(PartM(holder, new Vector3(0f, 0.03f, 0f), new Vector3(S * 2f, 0.05f, S * 2f), matCrate));
+        b.parts.Add(PartM(holder, new Vector3(0f, S, S), new Vector3(S * 2f, S * 2f, 0.05f), matCrate));
+        b.parts.Add(PartM(holder, new Vector3(0f, S, -S), new Vector3(S * 2f, S * 2f, 0.05f), matCrate));
+        b.parts.Add(PartM(holder, new Vector3(S, S, 0f), new Vector3(0.05f, S * 2f, S * 2f), matCrate));
+        b.parts.Add(PartM(holder, new Vector3(-S, S, 0f), new Vector3(0.05f, S * 2f, S * 2f), matCrate));
+        var col = holder.gameObject.AddComponent<BoxCollider>();
+        col.center = new Vector3(0f, S, 0f); col.size = new Vector3(S * 2f, S * 2f, S * 2f);
+        b.col = col; brks.Add(b);
+    }
+
+    Brk BrkFrom(Transform hit)
+    {
+        var r = hit;
+        while (r != null && !r.name.StartsWith("Break")) r = r.parent;
+        if (r == null) return null;
+        foreach (var b in brks) if (b.t == r) return b;
+        return null;
+    }
+
+    // ---------------------------------------------------------------- grenades and explosions
+    void ThrowGrenade()
+    {
+        if (grenCount <= 0 || grenCd > 0f) return;
+        grenCount--; grenCd = 0.9f;
+        var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        go.name = "Grenade";
+        go.transform.localScale = Vector3.one * 0.15f;
+        go.transform.position = cam.position + cam.forward * 0.5f - cam.up * 0.08f;
+        go.GetComponent<Renderer>().sharedMaterial = matGren;
+        PartM(go.transform, new Vector3(0f, 0.62f, 0f), new Vector3(0.45f, 0.32f, 0.45f), matDark);
+        var v = cam.forward * 16.5f + Vector3.up * 2.6f + cc.velocity * 0.5f;
+        grenades.Add(new Gren { t = go.transform, v = v, fuse = 2.9f });
+        if (sVoice != null && cCallGrenade != null) { sVoice.pitch = UnityEngine.Random.Range(0.95f, 1.05f); sVoice.PlayOneShot(cCallGrenade, 0.9f); }
+        PlayFx(cMagOut, 0.45f);
+    }
+
+    void UpdateGrenades(float dt)
+    {
+        grenCd = Mathf.Max(0f, grenCd - dt);
+        for (int i = grenades.Count - 1; i >= 0; i--)
+        {
+            var g = grenades[i];
+            if (g.t == null) { grenades.RemoveAt(i); continue; }
+            g.fuse -= dt;
+            g.v += Physics.gravity * dt;
+            float step = g.v.magnitude * dt;
+            RaycastHit h;
+            if (step > 0.002f && Physics.SphereCast(g.t.position, 0.07f, g.v.normalized, out h, step + 0.08f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                g.t.position = h.point + h.normal * 0.075f;
+                g.v = Vector3.Reflect(g.v, h.normal) * 0.36f;
+                g.v *= 0.85f;
+                if (g.bounces++ < 3) { PlayFx(cHit, 0.3f); Spark(h.point + h.normal * 0.05f); }
+            }
+            else g.t.position += g.v * dt;
+            g.t.Rotate(new Vector3(260f, 180f, 340f) * dt, Space.Self);
+            if (g.fuse <= 0f)
+            {
+                Explode(g.t.position);
+                Destroy(g.t.gameObject);
+                grenades.RemoveAt(i);
+            }
+        }
+    }
+
+    void Explode(Vector3 p)
+    {
+        if (cBoom != null && cBoom.Length > 0) PlayFx(cBoom[UnityEngine.Random.Range(0, cBoom.Length)], 1.35f);
+        var lg = new GameObject("BoomLight");
+        lg.transform.position = p + Vector3.up * 0.6f;
+        var li = lg.AddComponent<Light>();
+        li.type = LightType.Point; li.range = 18f; li.intensity = 16f; li.color = new Color(1f, 0.62f, 0.24f);
+        li.shadows = LightShadows.None;
+        Destroy(lg, 0.45f);
+        var fb = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        Destroy(fb.GetComponent<Collider>());
+        fb.transform.position = p;
+        fb.GetComponent<Renderer>().sharedMaterial = matFx;
+        fb.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        StartCoroutine(BoomFx(fb.transform, li));
+        Puff(p + Vector3.up * 0.4f, 6, new Color(0.28f, 0.26f, 0.24f));
+        for (int i = 0; i < 8; i++) Spark(p + UnityEngine.Random.insideUnitSphere * 0.7f);
+        float d = Vector3.Distance(p, cam.position);
+        shakeAmp = Mathf.Clamp01(1.5f - d / 13f) * 3.2f; shakeT = 0.5f;
+        foreach (var e in enemies)
+        {
+            if (e.hp <= 0 || !e.t.gameObject.activeSelf) continue;
+            float de = Vector3.Distance(p, e.t.position + Vector3.up);
+            if (de < 9f) HitBot(e, Mathf.Lerp(170f, 22f, de / 9f), e.t.position + Vector3.up, (e.t.position - p).normalized, null);
+        }
+        float dp = Vector3.Distance(p, cc.transform.position + Vector3.up);
+        if (dp < 8f) Damage(Mathf.Lerp(78f, 10f, dp / 8f));
+        foreach (var b in brks) if (!b.broken && b.t != null && Vector3.Distance(p, b.t.position) < 8.5f) Shatter(b, p);
+        foreach (var col in Physics.OverlapSphere(p, 8.5f, ~0, QueryTriggerInteraction.Ignore))
+        {
+            var r = col.transform;
+            while (r.parent != null && !r.name.StartsWith("Car_")) r = r.parent;
+            if (r.name.StartsWith("Car_")) CarBoom(r);
+        }
+    }
+
+    System.Collections.IEnumerator BoomFx(Transform fb, Light li)
+    {
+        float t = 0f; const float dur = 0.5f;
+        var rend = fb.GetComponent<Renderer>();
+        while (t < dur)
+        {
+            t += Time.deltaTime;
+            float k = Mathf.Clamp01(t / dur);
+            fb.localScale = Vector3.one * Mathf.Lerp(1.3f, 4.6f, k);
+            if (li != null) li.intensity = Mathf.Lerp(16f, 0f, k);
+            if (rend != null) { var c = new Color(1f, Mathf.Lerp(0.75f, 0.35f, k), Mathf.Lerp(0.35f, 0.1f, k)); rend.material.color = c; }
+            yield return null;
+        }
+        Destroy(fb.gameObject);
+    }
+
+    void Puff(Vector3 p, int n, Color c)
+    {
+        var sh = FindShader();
+        for (int i = 0; i < n; i++)
+        {
+            var g = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            Destroy(g.GetComponent<Collider>());
+            g.transform.position = p + UnityEngine.Random.insideUnitSphere * 0.6f;
+            float s0 = UnityEngine.Random.Range(0.45f, 1.0f);
+            g.transform.localScale = Vector3.one * s0;
+            var m = new Material(sh); m.color = c;
+            if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0f);
+            var rr = g.GetComponent<Renderer>(); rr.sharedMaterial = m;
+            rr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            puffs.Add(new Puff { t = g.transform, life = 1.7f, max = 1.7f, s0 = Vector3.one * s0, v = new Vector3(UnityEngine.Random.Range(-0.45f, 0.45f), UnityEngine.Random.Range(0.7f, 1.7f), UnityEngine.Random.Range(-0.45f, 0.45f)) });
+        }
+    }
+
+    void Shatter(Brk b, Vector3 origin)
+    {
+        if (b == null || b.broken) return;
+        b.broken = true;
+        if (b.col != null) b.col.enabled = false;
+        int n = 0;
+        foreach (var part in b.parts)
+        {
+            if (part == null) continue;
+            part.SetParent(null, true);
+            var rb = part.gameObject.AddComponent<Rigidbody>();
+            rb.mass = b.kind == 0 ? 3f : 1.4f;
+            var dir = part.position - origin;
+            if (dir.sqrMagnitude < 0.02f) dir = UnityEngine.Random.insideUnitSphere;
+            rb.linearVelocity = dir.normalized * UnityEngine.Random.Range(2.5f, 7.5f) + Vector3.up * UnityEngine.Random.Range(1.5f, 5f);
+            rb.angularVelocity = UnityEngine.Random.insideUnitSphere * 9f;
+            debs.Add(new Deb { t = part, rb = rb, life = 9f });
+            if (++n > 40) break;
+        }
+        b.parts.Clear();
+        if (cBoom != null && cBoom.Length > 0) PlayFx(cBoom[UnityEngine.Random.Range(0, cBoom.Length)], 0.4f);
+        Puff(origin, 4, new Color(0.52f, 0.48f, 0.43f));
+    }
+
+    void CarBoom(Transform car)
+    {
+        if (car == null || burntCars.Contains(car)) return;
+        burntCars.Add(car);
+        var cc2 = car.GetComponent<Collider>(); if (cc2 != null) cc2.enabled = false;
+        Vector3 p = car.position + Vector3.up * 0.7f;
+        var lg = new GameObject("CarFire");
+        lg.transform.position = p + Vector3.up * 0.9f;
+        var li = lg.AddComponent<Light>();
+        li.type = LightType.Point; li.range = 22f; li.intensity = 11f; li.color = new Color(1f, 0.48f, 0.14f);
+        li.shadows = LightShadows.None;
+        Destroy(lg, 7f);
+        var fb = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        Destroy(fb.GetComponent<Collider>());
+        fb.transform.position = p;
+        fb.GetComponent<Renderer>().sharedMaterial = matFx;
+        fb.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        StartCoroutine(BoomFx(fb.transform, li));
+        if (cBoom != null && cBoom.Length > 0) PlayFx(cBoom[UnityEngine.Random.Range(0, cBoom.Length)], 1.3f);
+        Puff(p, 8, new Color(0.2f, 0.19f, 0.18f));
+        float d = Vector3.Distance(p, cam.position);
+        shakeAmp = Mathf.Clamp01(1.6f - d / 15f) * 3.4f; shakeT = 0.55f;
+        if (d < 9f) Damage(Mathf.Lerp(72f, 8f, d / 9f));
+        car.Rotate(new Vector3(UnityEngine.Random.Range(-7f, 7f), 0f, UnityEngine.Random.Range(7f, 15f)), Space.World);
+        car.position += Vector3.up * 0.12f;
+        for (int i = 0; i < 9; i++)
+        {
+            var ch = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            ch.transform.localScale = Vector3.one * UnityEngine.Random.Range(0.12f, 0.3f);
+            ch.transform.position = p + UnityEngine.Random.insideUnitSphere * 0.7f;
+            ch.GetComponent<Renderer>().sharedMaterial = matDark;
+            var rb = ch.AddComponent<Rigidbody>(); rb.mass = 1.2f;
+            rb.linearVelocity = UnityEngine.Random.insideUnitSphere * 6f + Vector3.up * 5f;
+            rb.angularVelocity = UnityEngine.Random.insideUnitSphere * 10f;
+            debs.Add(new Deb { t = ch.transform, rb = rb, life = 10f });
+        }
+        foreach (var e in enemies)
+            if (e.hp > 0 && e.t.gameObject.activeSelf && Vector3.Distance(e.t.position, p) < 7f)
+                HitBot(e, 130f, e.t.position + Vector3.up, (e.t.position - p).normalized, null);
+    }
+
+    void UpdateDebris(float dt)
+    {
+        for (int i = debs.Count - 1; i >= 0; i--)
+        {
+            var d = debs[i];
+            d.life -= dt;
+            if (d.t == null || d.life <= 0f)
+            {
+                if (d.t != null) Destroy(d.t.gameObject);
+                debs.RemoveAt(i);
+                if (debs.Count > 110) { var o = debs[0]; if (o.t != null) Destroy(o.t.gameObject); debs.RemoveAt(0); }
+            }
+        }
+        for (int i = puffs.Count - 1; i >= 0; i--)
+        {
+            var p = puffs[i];
+            if (p.t == null) { puffs.RemoveAt(i); continue; }
+            p.life -= dt;
+            float k = 1f - Mathf.Clamp01(p.life / p.max);
+            p.t.position += p.v * dt;
+            p.v *= 0.985f;
+            float sc = Mathf.Lerp(1f, 2.4f, k) * (p.life < 0.5f ? Mathf.Clamp01(p.life / 0.5f) : 1f);
+            p.t.localScale = p.s0 * sc;
+            if (p.life <= 0f) { Destroy(p.t.gameObject); puffs.RemoveAt(i); }
         }
     }
 
@@ -1401,6 +1730,8 @@ public class FpsGame : MonoBehaviour
 
         // ammo
         Txt(new Rect(W * 0.78f, H * 0.14f, W * 0.2f, H * 0.04f), wpns[curW].name, sSmall, FS(0.028f), new Color(1, 1, 1, 0.7f), TextAnchor.MiddleRight);
+        Icon(new Rect(W * 0.68f, H * 0.235f, H * 0.042f, H * 0.042f), "grenade", grenCount > 0 ? new Color(0.85f, 0.92f, 0.75f) : new Color(1, 1, 1, 0.25f));
+        Txt(new Rect(W * 0.72f, H * 0.228f, W * 0.06f, H * 0.05f), "x" + grenCount, sSmall, FS(0.03f), grenCount > 0 ? Color.white : new Color(1, 1, 1, 0.35f), TextAnchor.MiddleLeft);
         Txt(new Rect(W * 0.70f, H * 0.17f, W * 0.28f, H * 0.1f), reloadT > 0 ? "RELOADING" : ammo + " | " + reserve, sBig, FS(0.075f), ammo <= 5 && reloadT <= 0 ? new Color(1, 0.4f, 0.3f) : Ink, TextAnchor.MiddleRight);
 
         // stamina
@@ -1450,7 +1781,7 @@ public class FpsGame : MonoBehaviour
         Vector2 k = o + new Vector2(moveVec.x, -moveVec.y) * R; float kr = R * 0.42f;
         RBox(new Rect(k.x - kr, k.y - kr, kr * 2, kr * 2), new Color(1, 1, 1, moveFinger >= 0 ? 0.5f : 0.22f), kr);
         if (sprinting) Icon(new Rect(o.x - R * 0.3f, o.y - R * 1.45f, R * 0.6f, R * 0.6f), "sprint", Accent);
-        string[] ic = { "fire", "aim", "jump", "crouch", "reload", "swap", "pause", "fire", "info" };
+        string[] ic = { "fire", "aim", "jump", "crouch", "reload", "swap", "pause", "fire", "info", "grenade" };
         for (int b = 0; b < NBtn; b++)
         {
             float r; var c = BtnCenter(b, out r);
