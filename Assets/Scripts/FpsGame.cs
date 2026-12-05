@@ -232,8 +232,8 @@ public class FpsGame : MonoBehaviour
     }
 
     // ---------------------------------------------------------------- enemies
-    static readonly Color[] MetroTint = { new Color(0.30f,0.38f,0.58f), new Color(0.34f,0.42f,0.62f), new Color(0.26f,0.34f,0.52f), new Color(0.38f,0.44f,0.60f) };
-    static readonly Color[] StreetTint = { new Color(0.62f,0.52f,0.34f), new Color(0.66f,0.50f,0.30f), new Color(0.58f,0.44f,0.30f), new Color(0.70f,0.56f,0.36f) };
+    static readonly Color[] MetroTint = { new Color(0.24f,0.30f,0.44f), new Color(0.27f,0.33f,0.47f), new Color(0.21f,0.27f,0.40f), new Color(0.30f,0.36f,0.50f) };
+    static readonly Color[] StreetTint = { new Color(0.40f,0.34f,0.24f), new Color(0.44f,0.36f,0.22f), new Color(0.36f,0.30f,0.21f), new Color(0.46f,0.38f,0.26f) };
     static readonly List<Vector3> metroSpawns = new List<Vector3>(), streetSpawns = new List<Vector3>();
     static void SplitSpawns()
     {

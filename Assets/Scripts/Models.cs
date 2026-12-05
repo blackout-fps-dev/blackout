@@ -200,8 +200,86 @@ public class Human
             foreach (var c in g.GetComponentsInChildren<Collider>()) UnityEngine.Object.Destroy(c);
             h.gun = holder.gameObject;
         }
+        try { Dress(h.visual, tint); } catch (System.Exception ex) { Debug.LogWarning("Kit: " + ex.Message); }
+        h.rs = inst.GetComponentsInChildren<Renderer>();
         h.ok = true;
         return h;
+    }
+
+    // ---- military kit: helmet, plate carrier with pouches, belt, shoulder pads, gloves, boots.
+    // Built in bone space so every piece follows the animation. Sizes are world metres and are
+    // divided by the bone's lossy scale, so a rig with 0.01 or 100 scale still fits.
+    static Material gearCacheMat;
+    static Material GearMat(Color c, float gloss)
+    {
+        var m = new Material(Shader.Find("Standard"));
+        m.color = c;
+        if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", gloss);
+        if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0.05f);
+        return m;
+    }
+
+    static Transform Kit(Transform bone, string name, Vector3 worldSize, Vector3 worldOffset, Material m, Vector3 euler)
+    {
+        if (bone == null) return null;
+        var g = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        UnityEngine.Object.Destroy(g.GetComponent<Collider>());
+        g.name = name;
+        g.transform.SetParent(bone, false);
+        Vector3 ls = bone.lossyScale;
+        float kx = Mathf.Abs(ls.x) > 1e-4f ? ls.x : 1f, ky = Mathf.Abs(ls.y) > 1e-4f ? ls.y : 1f, kz = Mathf.Abs(ls.z) > 1e-4f ? ls.z : 1f;
+        g.transform.localScale = new Vector3(worldSize.x / kx, worldSize.y / ky, worldSize.z / kz);
+        g.transform.localPosition = new Vector3(worldOffset.x / kx, worldOffset.y / ky, worldOffset.z / kz);
+        g.transform.localRotation = Quaternion.Euler(euler);
+        var r = g.GetComponent<Renderer>(); r.sharedMaterial = m;
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+        return g.transform;
+    }
+
+    public static void Dress(Transform visual, Color uniform)
+    {
+        var cloth = GearMat(uniform * 0.9f, 0.12f);
+        var gear = GearMat(new Color(uniform.r * 0.55f, uniform.g * 0.55f, uniform.b * 0.6f, 1f), 0.18f);
+        var boot = GearMat(new Color(0.055f, 0.055f, 0.06f, 1f), 0.3f);
+        var accent = GearMat(new Color(Mathf.Clamp01(uniform.r * 1.9f), Mathf.Clamp01(uniform.g * 1.9f), Mathf.Clamp01(uniform.b * 1.9f), 1f), 0.1f);
+        var head = Find(visual, "Head");
+        var spine = Find(visual, "spine_03") ?? Find(visual, "spine_02");
+        var pelvis = Find(visual, "pelvis");
+        var armL = Find(visual, "upperarm_l"); var armR = Find(visual, "upperarm_r");
+        var handL = Find(visual, "hand_l"); var handR = Find(visual, "hand_r");
+        var footL = Find(visual, "foot_l"); var footR = Find(visual, "foot_r");
+        var calfL = Find(visual, "calf_l"); var calfR = Find(visual, "calf_r");
+        var thighL = Find(visual, "thigh_l"); var thighR = Find(visual, "thigh_r");
+        // helmet + brim + side rails
+        Kit(head, "Helmet", new Vector3(0.235f, 0.155f, 0.255f), new Vector3(0f, 0.075f, 0.005f), gear, Vector3.zero);
+        Kit(head, "HelmetBrim", new Vector3(0.25f, 0.028f, 0.30f), new Vector3(0f, 0.008f, 0.02f), gear, Vector3.zero);
+        Kit(head, "HelmetRail", new Vector3(0.26f, 0.03f, 0.05f), new Vector3(0f, 0.055f, 0.11f), boot, Vector3.zero);
+        // plate carrier, pouches, team patch
+        Kit(spine, "Vest", new Vector3(0.375f, 0.40f, 0.255f), new Vector3(0f, 0.01f, 0.01f), gear, Vector3.zero);
+        Kit(spine, "Pouch1", new Vector3(0.10f, 0.115f, 0.055f), new Vector3(-0.10f, -0.10f, 0.145f), cloth, Vector3.zero);
+        Kit(spine, "Pouch2", new Vector3(0.10f, 0.115f, 0.055f), new Vector3(0f, -0.10f, 0.15f), cloth, Vector3.zero);
+        Kit(spine, "Pouch3", new Vector3(0.10f, 0.115f, 0.055f), new Vector3(0.10f, -0.10f, 0.145f), cloth, Vector3.zero);
+        Kit(spine, "Patch", new Vector3(0.075f, 0.06f, 0.02f), new Vector3(-0.135f, 0.12f, 0.135f), accent, Vector3.zero);
+        Kit(spine, "BackPlate", new Vector3(0.30f, 0.30f, 0.05f), new Vector3(0f, 0.02f, -0.135f), gear, Vector3.zero);
+        // belt
+        Kit(pelvis, "Belt", new Vector3(0.345f, 0.075f, 0.255f), new Vector3(0f, 0.045f, 0f), boot, Vector3.zero);
+        // shoulder pads + team band
+        Kit(armL, "ShoulderL", new Vector3(0.135f, 0.105f, 0.145f), new Vector3(0f, 0.075f, 0f), gear, Vector3.zero);
+        Kit(armR, "ShoulderR", new Vector3(0.135f, 0.105f, 0.145f), new Vector3(0f, 0.075f, 0f), gear, Vector3.zero);
+        Kit(armL, "BandL", new Vector3(0.14f, 0.032f, 0.15f), new Vector3(0f, 0.02f, 0f), accent, Vector3.zero);
+        Kit(armR, "BandR", new Vector3(0.14f, 0.032f, 0.15f), new Vector3(0f, 0.02f, 0f), accent, Vector3.zero);
+        // gloves
+        Kit(handL, "GloveL", new Vector3(0.085f, 0.085f, 0.13f), new Vector3(0f, 0.03f, 0.03f), boot, Vector3.zero);
+        Kit(handR, "GloveR", new Vector3(0.085f, 0.085f, 0.13f), new Vector3(0f, 0.03f, 0.03f), boot, Vector3.zero);
+        // trousers over thighs and calves, boots, knee pads
+        Kit(thighL, "TrouserL", new Vector3(0.175f, 0.36f, 0.185f), new Vector3(0f, -0.16f, 0f), cloth, Vector3.zero);
+        Kit(thighR, "TrouserR", new Vector3(0.175f, 0.36f, 0.185f), new Vector3(0f, -0.16f, 0f), cloth, Vector3.zero);
+        Kit(calfL, "ShinL", new Vector3(0.155f, 0.30f, 0.16f), new Vector3(0f, -0.13f, 0f), cloth, Vector3.zero);
+        Kit(calfR, "ShinR", new Vector3(0.155f, 0.30f, 0.16f), new Vector3(0f, -0.13f, 0f), cloth, Vector3.zero);
+        Kit(calfL, "KneeL", new Vector3(0.13f, 0.11f, 0.09f), new Vector3(0f, -0.02f, 0.075f), gear, Vector3.zero);
+        Kit(calfR, "KneeR", new Vector3(0.13f, 0.11f, 0.09f), new Vector3(0f, -0.02f, 0.075f), gear, Vector3.zero);
+        Kit(footL, "BootL", new Vector3(0.115f, 0.10f, 0.27f), new Vector3(0f, 0.02f, 0.055f), boot, Vector3.zero);
+        Kit(footR, "BootR", new Vector3(0.115f, 0.10f, 0.27f), new Vector3(0f, 0.02f, 0.055f), boot, Vector3.zero);
     }
 
     public void SetBase(A a) { if (!dead) baseA = a; }
