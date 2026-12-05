@@ -200,7 +200,8 @@ public class Human
             foreach (var c in g.GetComponentsInChildren<Collider>()) UnityEngine.Object.Destroy(c);
             h.gun = holder.gameObject;
         }
-        try { Dress(h.visual, tint); } catch (System.Exception ex) { Debug.LogWarning("Kit: " + ex.Message); }
+        // box kit disabled: replaced by a real clothed soldier model in the next build
+        // try { Dress(h.visual, tint); } catch (System.Exception ex) { Debug.LogWarning("Kit: " + ex.Message); }
         h.rs = inst.GetComponentsInChildren<Renderer>();
         h.ok = true;
         return h;
