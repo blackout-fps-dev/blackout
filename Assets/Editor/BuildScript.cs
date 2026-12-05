@@ -57,7 +57,7 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
 
     public static void Prepare()
     {
-        if (!File.Exists("Assets/Scenes/Fps.unity") || !File.Exists("Assets/Resources/FpsMats/Fx.mat") || !File.Exists("Assets/Resources/FpsMats/Concrete.mat")) MakeAssets();
+        if (!File.Exists("Assets/Scenes/Fps.unity") || !File.Exists("Assets/Resources/FpsMats/Fx.mat") || !File.Exists("Assets/Resources/FpsMats/Concrete.mat") || !File.Exists("Assets/Resources/FpsMats/Sky.mat")) MakeAssets();
         ApplySettings();
     }
 
@@ -93,6 +93,18 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         MakeTex("Roof", "Concrete031", 0.1f);
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
+        try
+        {
+            var hdr = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Resources/Sky/night.hdr");
+            var sh = Shader.Find("Skybox/Panoramic");
+            if (hdr != null && sh != null)
+            {
+                var sm = new Material(sh); sm.SetTexture("_MainTex", hdr); sm.SetFloat("_Exposure", 1.0f);
+                AssetDatabase.CreateAsset(sm, "Assets/Resources/FpsMats/Sky.mat");
+            }
+        }
+        catch (System.Exception e) { Debug.LogError("FPSSKY failed: " + e); }
+        AssetDatabase.SaveAssets();
 
         // The scene is built here, so the script binding is made by the editor
         // (no hand-written MonoBehaviour reference that can point at nothing).

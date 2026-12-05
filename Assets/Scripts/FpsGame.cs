@@ -10,7 +10,7 @@ using UnityEngine;
 //   buttons    : FIRE, JUMP, RELOAD
 public class FpsGame : MonoBehaviour
 {
-    public const string Version = "FPS v3a | metro reference prototype | NOT FOR DISTRIBUTION";
+    public const string Version = "FPS v3b night+palette | metro reference prototype | NOT FOR DISTRIBUTION";
 
     // ---- player ----
     CharacterController cc;
@@ -102,24 +102,28 @@ public class FpsGame : MonoBehaviour
 
     void BuildLighting()
     {
-        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat; RenderSettings.ambientLight = new Color(0.30f, 0.32f, 0.36f);
-        RenderSettings.ambientSkyColor = new Color(0.60f, 0.68f, 0.80f);
-        RenderSettings.ambientEquatorColor = new Color(0.45f, 0.47f, 0.50f);
-        RenderSettings.ambientGroundColor = new Color(0.22f, 0.22f, 0.24f);
+        // night: dark blue ambient with a lift so enemies stay visible, moon, warm lamps from the level
+        var skyMat = Resources.Load<Material>("FpsMats/Sky");
+        if (skyMat != null) { RenderSettings.skybox = skyMat; }
+        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+        RenderSettings.ambientSkyColor = new Color(0.16f, 0.20f, 0.32f);
+        RenderSettings.ambientEquatorColor = new Color(0.12f, 0.14f, 0.21f);
+        RenderSettings.ambientGroundColor = new Color(0.07f, 0.07f, 0.10f);
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.Linear;
-        RenderSettings.fogColor = new Color(0.62f, 0.72f, 0.85f);
-        RenderSettings.fogStartDistance = 45f;
-        RenderSettings.fogEndDistance = 110f;
+        RenderSettings.fogColor = new Color(0.05f, 0.07f, 0.12f);
+        RenderSettings.fogStartDistance = 40f;
+        RenderSettings.fogEndDistance = 120f;
+        QualitySettings.pixelLightCount = 8;
 
-        var sunGo = new GameObject("Sun");
+        var sunGo = new GameObject("Moon");
         var sun = sunGo.AddComponent<Light>();
         sun.type = LightType.Directional;
-        sun.color = new Color(1f, 0.96f, 0.88f);
-        sun.intensity = 1.25f;
+        sun.color = new Color(0.55f, 0.65f, 1f);
+        sun.intensity = 0.55f;
         sun.shadows = LightShadows.Soft;
-        sun.shadowStrength = 0.9f;
-        sunGo.transform.rotation = Quaternion.Euler(48f, -35f, 0f);
+        sun.shadowStrength = 0.85f;
+        sunGo.transform.rotation = Quaternion.Euler(52f, -35f, 0f);
     }
 
     GameObject Box(string n, Vector3 pos, Vector3 size, Material m, bool collide = true)
@@ -192,8 +196,8 @@ public class FpsGame : MonoBehaviour
         camGo.tag = "MainCamera";
         camGo.transform.SetParent(camRig, false);
         var c = camGo.AddComponent<Camera>();
-        c.clearFlags = CameraClearFlags.SolidColor;
-        c.backgroundColor = new Color(0.62f, 0.72f, 0.85f);
+        c.clearFlags = RenderSettings.skybox != null ? CameraClearFlags.Skybox : CameraClearFlags.SolidColor;
+        c.backgroundColor = new Color(0.03f, 0.04f, 0.08f);
         c.fieldOfView = 72f;
         c.nearClipPlane = 0.05f;
         c.farClipPlane = 150f;
@@ -792,6 +796,7 @@ public class FpsGame : MonoBehaviour
         UpdateEnemies(dt);
         UpdateFx(dt);
         if (hurtT > 0) hurtT -= dt;
+        for (int fi = 0; fi < MetroMap.Flicker.Count; fi++) { var fl = MetroMap.Flicker[fi]; if (fl != null) fl.intensity = (Mathf.PerlinNoise(Time.time * (6f + fi), fi * 7.3f) > 0.35f) ? 1.1f : 0.15f; }
     }
 
     void StartReload()
@@ -1216,7 +1221,7 @@ public class FpsGame : MonoBehaviour
         Dim(0.93f);
         if (UiBtn(new Rect(W * 0.03f, H * 0.04f, H * 0.11f, H * 0.11f), "", "back", false)) SetState(St.Title);
         Txt(new Rect(W * 0.03f + H * 0.14f, H * 0.04f, W * 0.5f, H * 0.11f), "CREDITS", sBig, FS(0.075f), Ink, TextAnchor.MiddleLeft);
-        string t = "Textures: ambientCG (CC0): Tiles138, Tiles074, Concrete034, Concrete047A, Concrete031, PaintedPlaster017,\nPlaster003, Bricks105, Asphalt031, DiamondPlate009.  https://ambientcg.com\n\n" +
+        string t = "Textures: ambientCG (CC0): Tiles138, Tiles074, Concrete034, Concrete047A, Concrete031, PaintedPlaster017,\nPlaster003, Bricks105, Asphalt031, DiamondPlate009.  https://ambientcg.com\nNight sky: Poly Haven HDRI 'Moonless Golf' (CC0).  https://polyhaven.com\n\n" +
                    "Planned, not yet in this build: AK model by adeniky (CGTrader, free licence, credit required),\nQuaternius CC0 characters and weapons, Poly Haven CC0 HDRI and props, OpenGameArt CC0 audio.\n\n" +
                    "Audio in this build is generated in code as a placeholder.\nLevel layout: reference prototype, to be replaced with an original design before any release.\n\nMade with Unity.";
         Txt(new Rect(W * 0.06f, H * 0.2f, W * 0.88f, H * 0.7f), t, sSmall, FS(0.03f), Ink, TextAnchor.UpperLeft);

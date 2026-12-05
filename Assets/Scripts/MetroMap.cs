@@ -62,6 +62,18 @@ public static class MetroMap
     {
         Material m;
         if (mats.TryGetValue(key, out m)) return m;
+        int hh = key.IndexOf('#');
+        if (hh > 0)
+        {
+            m = new Material(M(key.Substring(0, hh)));
+            Color tc;
+            if (ColorUtility.TryParseHtmlString(key.Substring(hh), out tc))
+            {
+                m.color = tc;
+                if (key.StartsWith("Lamp") && m.HasProperty("_EmissionColor")) m.SetColor("_EmissionColor", tc * 2.0f);
+            }
+            mats[key] = m; return m;
+        }
         m = Resources.Load<Material>("FpsMats/" + key);
         if (m == null) m = Resources.Load<Material>("FpsMats/Grey");
         if (m == null) { m = new Material(Shader.Find("Standard") ?? Shader.Find("Sprites/Default")); m.color = Color.gray; }
@@ -69,7 +81,7 @@ public static class MetroMap
         return m;
     }
 
-    static float Tile(string key) { float t; return tile.TryGetValue(key, out t) ? t : 3f; }
+    static float Tile(string key) { int hh = key.IndexOf('#'); if (hh > 0) key = key.Substring(0, hh); float t; return tile.TryGetValue(key, out t) ? t : 3f; }
 
     static void Quad(MD d, Vector3 a, Vector3 b, Vector3 c, Vector3 e, Vector3 nrm, Vector2 ua, Vector2 ub, Vector2 uc, Vector2 ue)
     {
@@ -95,7 +107,7 @@ public static class MetroMap
         }
         if (!render) return;
         var mat = M(key);
-        int cx = Mathf.FloorToInt(c.x / 40f), cz = Mathf.FloorToInt(c.z / 40f);
+        int cx = Mathf.FloorToInt(c.x / 16f), cz = Mathf.FloorToInt(c.z / 16f);
         int lvl = c.y < -1f ? 1 : 0;
         string k = key + "|" + cx + "|" + cz + "|" + lvl;
         MD d;
@@ -227,7 +239,7 @@ public static class MetroMap
         float th = 0.3f;
         var c = top + dir * run / 2f + Vector3.down * rise / 2f;
         c += q * new Vector3(0, -th / 2f, 0);
-        Box(c, new Vector3(width, th, len), key, q);
+        Box(c, new Vector3(width, th, len), "Metal#7B838A", q);
         // moving-stair look: dark steps strips + balustrades
         for (int i = 0; i < (int)(len / 0.45f); i++)
         {
@@ -237,13 +249,93 @@ public static class MetroMap
         foreach (float sx in new[] { -1f, 1f })
         {
             var cb = top + dir * run / 2f + Vector3.down * rise / 2f + q * new Vector3(sx * (width / 2f + 0.1f), 0.5f, 0);
-            Box(cb, new Vector3(0.2f, 1.1f, len), "Metal", q);
+            Box(cb, new Vector3(0.2f, 1.1f, len), "Metal#AEB6BD", q);
+            Box(cb + q * new Vector3(0, 0.58f, 0), new Vector3(0.26f, 0.08f, len), "Dark", q, false);
+        }
+    }
+
+    // ------------------------------------------------------------ palette
+    static readonly string[] Facade = { "Plaster#EBD3A8", "Plaster#E8B9A0", "Plaster2#CFE0D6", "Plaster#F0E2B6", "Plaster2#B9CCE0", "Plaster#E3A98F", "Plaster2#D9C7E0", "Brick#C9876A" };
+    static readonly string[] Trim = { "Plaster#1F5FA8", "Plaster#2E8B57", "Plaster#B3261E", "Plaster#E0A800", "Plaster#5B3A8C", "Plaster#1E6F8C" };
+    static readonly string[] Neon = { "Lamp#FF2A6D", "Lamp#00E5FF", "Lamp#7CFF4D", "Lamp#FFB000" };
+    static readonly string[] CarPaint = { "Car1#B3261E", "Car1#1F4E8C", "Car1#D8D8DC", "Car1#2B2B2E", "Car1#D9A400", "Car1#2E6B3F" };
+    public static List<Light> Flicker = new List<Light>();
+    static int neonLights;
+
+    static void Bench(float cx, float y, float cz, float len, bool alongX)
+    {
+        float hl = len / 2f;
+        if (alongX)
+        {
+            B(cx - hl, cx + hl, y + 0.42f, y + 0.5f, cz - 0.3f, cz + 0.3f, "Wood#8A5A2B", false);
+            B(cx - hl, cx + hl, y + 0.5f, y + 0.9f, cz + 0.28f, cz + 0.34f, "Wood#8A5A2B", false);
+            B(cx - hl + 0.1f, cx - hl + 0.18f, y, y + 0.42f, cz - 0.28f, cz + 0.34f, "Plaster#2A2F33", false);
+            B(cx + hl - 0.18f, cx + hl - 0.1f, y, y + 0.42f, cz - 0.28f, cz + 0.34f, "Plaster#2A2F33", false);
+            B(cx - hl, cx + hl, y, y + 0.9f, cz - 0.3f, cz + 0.34f, "Wood", true, false);
+        }
+        else
+        {
+            B(cx - 0.3f, cx + 0.3f, y + 0.42f, y + 0.5f, cz - hl, cz + hl, "Wood#8A5A2B", false);
+            B(cx + 0.28f, cx + 0.34f, y + 0.5f, y + 0.9f, cz - hl, cz + hl, "Wood#8A5A2B", false);
+            B(cx - 0.28f, cx + 0.34f, y, y + 0.42f, cz - hl + 0.1f, cz - hl + 0.18f, "Plaster#2A2F33", false);
+            B(cx - 0.28f, cx + 0.34f, y, y + 0.42f, cz + hl - 0.18f, cz + hl - 0.1f, "Plaster#2A2F33", false);
+            B(cx - 0.3f, cx + 0.34f, y, y + 0.9f, cz - hl, cz + hl, "Wood", true, false);
+        }
+    }
+
+    // machine facing -z (face on its -z side)
+    static void Machine(float cx, float y, float cz, float w, float h, string body, string screen, bool faceNeg)
+    {
+        float d = 0.7f, fz = faceNeg ? cz - d / 2 : cz + d / 2, dz = faceNeg ? -1f : 1f;
+        B(cx - w / 2, cx + w / 2, y, y + h, cz - d / 2, cz + d / 2, body);
+        B(cx - w / 2 + 0.1f, cx + w / 2 - 0.1f, y + h * 0.45f, y + h * 0.9f, fz, fz + dz * 0.04f, screen, false);
+        B(cx - w / 2 + 0.1f, cx + w / 2 - 0.1f, y + h * 0.15f, y + h * 0.3f, fz, fz + dz * 0.05f, "Dark", false);
+        B(cx - w / 2, cx + w / 2, y + h, y + h + 0.05f, cz - d / 2 - 0.02f, cz + d / 2 + 0.02f, "Dark", false);
+    }
+
+    static void Bin(float x, float y, float z)
+    {
+        B(x - 0.3f, x + 0.3f, y, y + 0.85f, z - 0.3f, z + 0.3f, "Plaster#2E6F4E");
+        B(x - 0.34f, x + 0.34f, y + 0.85f, y + 0.92f, z - 0.34f, z + 0.34f, "Dark", false);
+    }
+
+    static void Turnstiles(float x0, float x1, float y, float z)
+    {
+        B(x0, x1, y, y + 1.1f, z - 0.2f, z + 0.2f, "Metal", true, false);  // collider only
+        for (float x = x0 + 0.5f; x < x1; x += 1.1f)
+        {
+            B(x - 0.15f, x + 0.15f, y, y + 1.0f, z - 0.35f, z + 0.35f, "Plaster#2E8B57", false);
+            B(x - 0.15f, x + 0.15f, y + 1.0f, y + 1.05f, z - 0.35f, z + 0.35f, "Metal#C0C4C8", false);
+            B(x - 0.12f, x + 0.12f, y + 0.82f, y + 0.9f, z - 0.36f, z - 0.34f, "Lamp#44FF88", false);
+            B(x + 0.15f, x + 0.55f, y + 0.8f, y + 0.84f, z - 0.03f, z + 0.03f, "Metal#C0C4C8", false);
+        }
+        B(x0 - 0.1f, x0 + 0.1f, y, y + 1.1f, z - 0.35f, z + 0.35f, "Plaster#2E8B57", false);
+        B(x1 - 0.1f, x1 + 0.1f, y, y + 1.1f, z - 0.35f, z + 0.35f, "Plaster#2E8B57", false);
+    }
+
+    static void Sign(float cx, float y, float cz, float w, bool alongX, string col, string stripe)
+    {
+        if (alongX)
+        {
+            B(cx - w / 2, cx + w / 2, y, y + 0.5f, cz - 0.05f, cz + 0.05f, col, false);
+            B(cx - w / 2, cx + w / 2, y + 0.5f, y + 0.58f, cz - 0.06f, cz + 0.06f, stripe, false);
+            B(cx - w / 2 + 0.2f, cx - w / 2 + 0.26f, y + 0.58f, y + 1.2f, cz - 0.02f, cz + 0.02f, "Dark", false);
+            B(cx + w / 2 - 0.26f, cx + w / 2 - 0.2f, y + 0.58f, y + 1.2f, cz - 0.02f, cz + 0.02f, "Dark", false);
+        }
+        else
+        {
+            B(cx - 0.05f, cx + 0.05f, y, y + 0.5f, cz - w / 2, cz + w / 2, col, false);
+            B(cx - 0.06f, cx + 0.06f, y + 0.5f, y + 0.58f, cz - w / 2, cz + w / 2, stripe, false);
         }
     }
 
     static void Pillar(float x, float z, float y0, float y1, float w, string key)
     {
-        B(x - w / 2, x + w / 2, y0, y1, z - w / 2, z + w / 2, key);
+        B(x - w / 2, x + w / 2, y0 + 0.3f, y1 - 0.25f, z - w / 2, z + w / 2, "Plaster#E4DED0");
+        B(x - w / 2 - 0.1f, x + w / 2 + 0.1f, y0, y0 + 0.3f, z - w / 2 - 0.1f, z + w / 2 + 0.1f, "Plaster#3A4046", false);
+        B(x - w / 2 - 0.08f, x + w / 2 + 0.08f, y1 - 0.25f, y1, z - w / 2 - 0.08f, z + w / 2 + 0.08f, "Plaster#3A4046", false);
+        B(x - w / 2 - 0.02f, x + w / 2 + 0.02f, y0 + 1.3f, y0 + 1.5f, z - w / 2 - 0.02f, z + w / 2 + 0.02f, "Plaster#E0A800", false);
+        B(x - w / 2, x + w / 2, y0, y1, z - w / 2, z + w / 2, "Concrete", true, false);
     }
 
     static void LampStrip(float x, float y, float z, float lx, float lz) { B(x - lx / 2, x + lx / 2, y - 0.05f, y + 0.05f, z - lz / 2, z + lz / 2, "Lamp", false); }
@@ -261,6 +353,7 @@ public static class MetroMap
     // ------------------------------------------------------------ houses
     static void House(float x0, float x1, float z0, float z1, int floors, string wall, int frontArg, int seed)
     {
+        wall = Facade[(seed * 5 + 3) % Facade.Length]; string trim = Trim[seed % Trim.Length], trim2 = Trim[(seed * 3 + 1) % Trim.Length];
         // front: 0 = door on +z side (street to the south of the house is -z...) see calls: 1 = faces -z, 2 = faces +z
         var rng = new System.Random(seed);
         float fh = 3.3f, t = 0.3f;
@@ -286,6 +379,20 @@ public static class MetroMap
         for (int i = 0; i < nd; i++) sideWins.Add(new Op(z0 + D * (i + 0.5f) / nd, 1.4f, 1.1f, 2.3f));
         WallZ(x0 + t / 2, z0, z1, t, 0, fh, wall, sideWins.ToArray());
         WallZ(x1 - t / 2, z0, z1, t, 0, fh, wall, sideWins.ToArray());
+        {
+            float zf = southIsFront ? z0 : z1, dzf = southIsFront ? -1f : 1f;
+            B(dc - 0.85f, dc - 0.7f, 0, 2.5f, zf, zf + dzf * 0.1f, trim, false); B(dc + 0.7f, dc + 0.85f, 0, 2.5f, zf, zf + dzf * 0.1f, trim, false);
+            B(dc - 0.85f, dc + 0.85f, 2.4f, 2.55f, zf, zf + dzf * 0.1f, trim, false);
+            B(dc - 1.2f, dc + 1.2f, 2.8f, 2.9f, zf, zf + dzf * 1.0f, trim2, false);
+            B(dc - 0.35f, dc + 0.35f, 0.3f, 0.35f, zf + dzf * 0.02f, zf + dzf * 0.5f, "Concrete", false);
+            if (seed % 3 == 0 && neonLights < 9)
+            {
+                string nc = Neon[(seed / 3) % Neon.Length];
+                B(dc - 1.0f, dc + 1.0f, 3.1f, 3.6f, zf + dzf * 0.02f, zf + dzf * 0.14f, nc, false);
+                PointLight(new Vector3(dc, 3.3f, zf + dzf * 1.2f), 7f, 1.0f, nc == Neon[0] ? new Color(1f, 0.2f, 0.45f) : nc == Neon[1] ? new Color(0f, 0.9f, 1f) : nc == Neon[2] ? new Color(0.5f, 1f, 0.3f) : new Color(1f, 0.7f, 0f));
+                neonLights++;
+            }
+        }
         // interior partition with a doorway and some furniture
         float pz = cz + 0.5f;
         WallX(pz, x0 + t, x1 - t, 0.2f, 0, fh, "Plaster2", new Op(cx + 2.5f, 1.2f, 0, 2.2f));
@@ -304,7 +411,18 @@ public static class MetroMap
                 for (int i = 0; i < nw; i++)
                 {
                     float c = x0 + W * (i + 0.5f) / nw;
-                    B(c - 0.8f, c + 0.8f, y + 0.8f, y + 2.0f, zz + dz * 0.0f, zz + dz * 0.04f, "Glass", false);
+                    string gk = rng.Next(100) < 38 ? "Lamp#FFC46B" : "Glass";
+                    B(c - 0.8f, c + 0.8f, y + 0.8f, y + 2.0f, zz + dz * 0.0f, zz + dz * 0.04f, gk, false);
+                    B(c - 0.84f, c - 0.8f, y + 0.8f, y + 2.0f, zz, zz + dz * 0.07f, "Plaster#F4F1EA", false);
+                    B(c + 0.8f, c + 0.84f, y + 0.8f, y + 2.0f, zz, zz + dz * 0.07f, "Plaster#F4F1EA", false);
+                    B(c - 0.8f, c + 0.8f, y + 1.38f, y + 1.42f, zz, zz + dz * 0.07f, "Plaster#F4F1EA", false);
+                    if (rng.Next(3) == 0)
+                    {
+                        string sc2 = Trim[(seed + i + f) % Trim.Length];
+                        B(c - 1.45f, c - 0.86f, y + 0.8f, y + 2.0f, zz, zz + dz * 0.06f, sc2, false);
+                        B(c + 0.86f, c + 1.45f, y + 0.8f, y + 2.0f, zz, zz + dz * 0.06f, sc2, false);
+                    }
+                    else if (rng.Next(4) == 0) B(c + 0.9f, c + 1.6f, y + 0.9f, y + 1.4f, zz, zz + dz * 0.5f, "Plaster#D9D9D9", false);
                     // lintel + sill ledges
                     B(c - 0.95f, c + 0.95f, y + 2.0f, y + 2.12f, zz, zz + dz * 0.12f, "Concrete", false);
                     B(c - 0.95f, c + 0.95f, y + 0.72f, y + 0.8f, zz, zz + dz * 0.2f, "Concrete", false);
@@ -335,6 +453,13 @@ public static class MetroMap
         var q = Quaternion.Euler(0, yawDeg, 0);
         Box(new Vector3(x, 0.55f, z), new Vector3(1.8f, 0.7f, 4.4f), body, q);
         Box(new Vector3(x, 1.2f, z) + q * new Vector3(0, 0, -0.2f), new Vector3(1.6f, 0.65f, 2.2f), "Glass", q);
+        foreach (float sx in new[] { -0.6f, 0.6f })
+        {
+            Box(new Vector3(x, 0.62f, z) + q * new Vector3(sx, 0, 2.2f), new Vector3(0.4f, 0.16f, 0.06f), "Lamp#FFF2C0", q, false);
+            Box(new Vector3(x, 0.62f, z) + q * new Vector3(sx, 0, -2.2f), new Vector3(0.4f, 0.14f, 0.06f), "Lamp#FF2020", q, false);
+        }
+        Box(new Vector3(x, 0.3f, z) + q * new Vector3(0, 0, 2.2f), new Vector3(1.8f, 0.2f, 0.12f), "Dark", q, false);
+        Box(new Vector3(x, 0.3f, z) + q * new Vector3(0, 0, -2.2f), new Vector3(1.8f, 0.2f, 0.12f), "Dark", q, false);
         foreach (float sx in new[] { -0.85f, 0.85f }) foreach (float sz in new[] { -1.4f, 1.4f })
             Box(new Vector3(x, 0.32f, z) + q * new Vector3(sx, 0, sz), new Vector3(0.25f, 0.64f, 0.64f), "Dark", q, false);
     }
@@ -348,8 +473,11 @@ public static class MetroMap
 
     static void Lamppost(float x, float z)
     {
-        B(x - 0.1f, x + 0.1f, 0, 6f, z - 0.1f, z + 0.1f, "Metal");
-        B(x - 0.5f, x + 0.5f, 6f, 6.15f, z - 0.2f, z + 0.2f, "Lamp", false);
+        B(x - 0.15f, x + 0.15f, 0, 0.5f, z - 0.15f, z + 0.15f, "Plaster#2D3A40");
+        B(x - 0.08f, x + 0.08f, 0.5f, 6f, z - 0.08f, z + 0.08f, "Plaster#2D3A40");
+        B(x - 0.5f, x + 0.5f, 5.9f, 6.0f, z - 0.05f, z + 0.05f, "Plaster#2D3A40", false);
+        B(x - 0.45f, x + 0.45f, 5.78f, 5.9f, z - 0.2f, z + 0.2f, "Lamp#FFB45A", false);
+        PointLight(new Vector3(x, 5.5f, z), 13f, 1.5f, new Color(1f, 0.72f, 0.4f));
     }
 
     // ------------------------------------------------------------ build
@@ -369,6 +497,12 @@ public static class MetroMap
         BuildSurface();
         BuildWaypoints();
         MapData();
+        Flicker.Clear(); int fk = 0;
+        for (int ci = 0; ci < root.childCount; ci++)
+        {
+            var ch = root.GetChild(ci);
+            if (ch.name == "L" && ch.position.y < -1f && (fk++ % 6) == 3) { var lg = ch.GetComponent<Light>(); if (lg != null) Flicker.Add(lg); }
+        }
         Flush();
         return go;
     }
@@ -380,14 +514,14 @@ public static class MetroMap
         var holes = new List<float[]>();
         holes.Add(new float[] { -6.5f, 6.5f, -18f, -6f });   // escalator + stair void
         SlabHoles(-46f, 46f, -58f, -4f, CY - SlabT, CY, "Concrete2", holes);
-        SlabHoles(-16f, 16f, -4f, 12f, CY - SlabT, CY, "TileFloor", new List<float[]>());
+        SlabHoles(-16f, 16f, -4f, 12f, CY - SlabT, CY, "TileFloor#D9D3C3", new List<float[]>());
         // tile floor skin over concourse floor (visual only)
-        B(-16f, 16f, CY, CY + 0.01f, -4f, 12f, "TileFloor", false);
+        B(-16f, 16f, CY, CY + 0.01f, -4f, 12f, "TileFloor#D9D3C3", false);
         // concourse walls (tile), openings: stairs A north (x +-2.5), west + east corridors (z +-2.5)
-        WallX(12.25f, -16.5f, 16.5f, 0.5f, CY, CeilY, "TileWall", new Op(0f, 5f, 0f, 20f));
-        WallX(-18.25f, -16.5f, 16.5f, 0.5f, CY, CeilY, "TileWall");
-        WallZ(-16.25f, -18.5f, 12.5f, 0.5f, CY, CeilY, "TileWall", new Op(0f, 5f, 0f, 4.6f));
-        WallZ(16.25f, -18.5f, 12.5f, 0.5f, CY, CeilY, "TileWall", new Op(0f, 5f, 0f, 4.6f));
+        WallX(12.25f, -16.5f, 16.5f, 0.5f, CY, CeilY, "TileWall#E9E0C6", new Op(0f, 5f, 0f, 20f));
+        WallX(-18.25f, -16.5f, 16.5f, 0.5f, CY, CeilY, "TileWall#E9E0C6");
+        WallZ(-16.25f, -18.5f, 12.5f, 0.5f, CY, CeilY, "TileWall#E9E0C6", new Op(0f, 5f, 0f, 4.6f));
+        WallZ(16.25f, -18.5f, 12.5f, 0.5f, CY, CeilY, "TileWall#E9E0C6", new Op(0f, 5f, 0f, 4.6f));
         // darker band at the base and a lamp ceiling
         for (int i = -3; i <= 3; i++) LampStrip(i * 4.5f, CeilY - 0.06f, -3f, 0.5f, 26f);
         // pillars
@@ -398,20 +532,29 @@ public static class MetroMap
             float s = i == 0 ? -1 : 1;
             B(s * 7.2f - 0.1f + (s > 0 ? 0 : 0), s * 7.2f + 0.1f, CY, CY + 1.1f, -9f, -7.8f, "Metal");
         }
-        B(-16f, -8f, CY, CY + 1.1f, -8.2f, -7.8f, "Metal");
-        B(8f, 16f, CY, CY + 1.1f, -8.2f, -7.8f, "Metal");
+        Turnstiles(-16f, -8f, CY, -8f); Turnstiles(8f, 16f, CY, -8f);
         B(-12.4f, -11.6f, CY, CY + 1.1f, -8.2f, -7.8f, "Metal", true); // post
         // info kiosk and ticket machines
-        B(-2.2f, 2.2f, CY, CY + 2.6f, 2f, 4.4f, "Concrete");
-        B(-2.0f, 2.0f, CY + 1.0f, CY + 1.8f, 1.95f, 2.0f, "Lamp", false);
-        for (int i = 0; i < 4; i++) { B(-14.8f + i * 1.4f, -13.8f + i * 1.4f, CY, CY + 1.9f, 9.2f, 9.9f, "Dark"); B(-14.8f + i * 1.4f, -13.9f + i * 1.4f, CY + 1.2f, CY + 1.7f, 9.15f, 9.2f, "Lamp", false); }
-        for (int i = 0; i < 4; i++) { B(10.6f + i * 1.4f, 11.6f + i * 1.4f, CY, CY + 1.9f, 9.2f, 9.9f, "Dark"); }
+        B(-2.2f, 2.2f, CY, CY + 1.1f, 2f, 4.4f, "Plaster#1E6F8C");
+        B(-2.3f, 2.3f, CY + 1.1f, CY + 1.2f, 1.9f, 4.5f, "Plaster#E9E0C6", false);
+        B(-2.0f, 2.0f, CY + 1.2f, CY + 2.4f, 2.1f, 2.15f, "Glass", false);
+        B(-2.2f, 2.2f, CY + 2.4f, CY + 2.6f, 2f, 4.4f, "Plaster#1E6F8C", false);
+        B(-1.8f, 1.8f, CY + 2.65f, CY + 3.0f, 2.9f, 3.0f, "Lamp#FFF2C0", false);
+        B(-2.0f, 2.0f, CY + 1.0f, CY + 1.1f, 1.95f, 2.0f, "Lamp#FFF2C0", false);
+        for (int i = 0; i < 4; i++) { Machine(-14.3f + i * 1.4f, CY, 9.55f, 1.0f, 1.9f, "Plaster#0F5E8C", "Lamp#7FD6FF", true); Machine(11.1f + i * 1.4f, CY, 9.55f, 1.0f, 1.9f, "Plaster#0F5E8C", "Lamp#7FD6FF", true); }
+        Machine(-15.4f, CY, -13f, 1.1f, 1.9f, "Plaster#C8102E", "Lamp#FFD27F", false); Machine(-15.4f, CY, -11.6f, 1.1f, 1.9f, "Plaster#1F5FA8", "Lamp#BFEFFF", false);
+        Machine(15.4f, CY, -13f, 1.1f, 1.9f, "Plaster#C8102E", "Lamp#FFD27F", false);
+        Bin(-15.5f, CY, 6f); Bin(15.5f, CY, 6f); Bin(-9f, CY, -15f); Bin(9f, CY, -15f);
+        Sign(-4.5f, CY + 3.3f, -5.5f, 3.2f, true, "Plaster#1F5FA8", "Lamp#FFFFFF"); Sign(4.5f, CY + 3.3f, -5.5f, 3.2f, true, "Plaster#1F5FA8", "Lamp#FFFFFF"); Sign(0f, CY + 3.6f, -5.5f, 2.6f, true, "Plaster#2E8B57", "Lamp#FFFFFF");
+        Sign(-10f, CY + 3.4f, 11.9f, 4f, true, "Plaster#E0A800", "Lamp#FFF2C0"); Sign(10f, CY + 3.4f, 11.9f, 4f, true, "Plaster#E0A800", "Lamp#FFF2C0");
         // benches
-        B(-13f, -8f, CY, CY + 0.5f, 4.8f, 5.5f, "Wood"); B(8f, 13f, CY, CY + 0.5f, 4.8f, 5.5f, "Wood");
+        Bench(-10.5f, CY, 5.15f, 5f, true); Bench(10.5f, CY, 5.15f, 5f, true);
         // shop booths on the sides = cover
-        B(-14.8f, -12.2f, CY, CY + 2.4f, -1.2f, 1.2f, "Brick");  // note: leaves the west corridor mouth free (z +-2.5 is clear at x < -16)
-        B(12.2f, 14.8f, CY, CY + 2.4f, -1.2f, 1.2f, "Brick");
+        B(-14.8f, -12.2f, CY, CY + 2.4f, -1.2f, 1.2f, "Brick#B5603F"); B(-14.9f, -12.1f, CY + 2.4f, CY + 2.6f, -1.3f, 1.3f, "Plaster#C8102E", false); B(-12.2f, -12.15f, CY + 1.0f, CY + 2.0f, -0.9f, 0.9f, "Lamp#FFD070", false);  // note: leaves the west corridor mouth free (z +-2.5 is clear at x < -16)
+        B(12.2f, 14.8f, CY, CY + 2.4f, -1.2f, 1.2f, "Brick#B5603F"); B(12.1f, 14.9f, CY + 2.4f, CY + 2.6f, -1.3f, 1.3f, "Plaster#C8102E", false); B(12.15f, 12.2f, CY + 1.0f, CY + 2.0f, -0.9f, 0.9f, "Lamp#FFD070", false);
 
+        B(-16.0f, -15.96f, CY, CY + 1.2f, -18f, 12f, "Plaster#1E6F8C", false); B(15.96f, 16.0f, CY, CY + 1.2f, -18f, 12f, "Plaster#1E6F8C", false);
+        B(-16f, 16f, CY, CY + 1.2f, -17.98f, -17.94f, "Plaster#1E6F8C", false);
         // stairs A (north) from street down into the concourse
         float sa = 25.2f;
         Stairs(new Vector3(0, 0, sa), Vector3.back, 5f, 0.4f, 0.6f, 22, CY - SlabT, "Concrete2");
@@ -427,11 +570,11 @@ public static class MetroMap
             B(Mathf.Min(xa, xb), Mathf.Max(xa, xb), CY - SlabT, 0f, 2.5f, 2.8f, "Concrete2");
             // corridor from stair foot to concourse: walls + low ceiling
             float c0 = Mathf.Min(sg * 16.5f, sg * 29.8f), c1 = Mathf.Max(sg * 16.5f, sg * 29.8f);
-            B(c0, c1, CY, -4.2f - 0.4f, -2.8f, -2.5f, "TileWall");
-            B(c0, c1, CY, -4.6f, 2.5f, 2.8f, "TileWall");
+            B(c0, c1, CY, -4.2f - 0.4f, -2.8f, -2.5f, "TileWall#E9E0C6");
+            B(c0, c1, CY, -4.6f, 2.5f, 2.8f, "TileWall#E9E0C6");
             B(c0, c1, -4.6f, -4.2f, -2.8f, 2.8f, "Concrete");
             for (float lx = c0 + 2; lx < c1; lx += 4) LampStrip(lx, -4.65f, 0, 0.5f, 3f);
-            B(Mathf.Min(sg * 16f, sg * 30f), Mathf.Max(sg * 16f, sg * 30f), CY - SlabT, CY, -2.8f, 2.8f, "TileFloor");
+            B(Mathf.Min(sg * 16f, sg * 30f), Mathf.Max(sg * 16f, sg * 30f), CY - SlabT, CY, -2.8f, 2.8f, "TileFloor#D9D3C3");
         }
         // fix: wall rectangle above for the west/east corridor (already above)
 
@@ -443,29 +586,34 @@ public static class MetroMap
         // hole edges: low rails around the void on the concourse side
         B(-6.5f, -5.9f, CY, CY + 1.0f, -6f, -0.0f + 0.0f, "Metal", false);
         // ---------------- platform hall
+        B(-45.96f, -45.92f, PY, PY + 1.3f, -58f, -4.5f, "Plaster#1F4E79", false); B(45.92f, 45.96f, PY, PY + 1.3f, -58f, -4.5f, "Plaster#1F4E79", false);
+        B(-46f, 46f, PY, PY + 1.3f, -57.98f, -57.94f, "Plaster#1F4E79", false); B(-46f, 46f, PY, PY + 1.3f, -4.54f, -4.5f, "Plaster#1F4E79", false);
+        for (float bx = -30f; bx <= 30f; bx += 20f) { Sign(bx, PY + 2.7f, -57.9f, 3.4f, true, "Plaster#1F5FA8", "Lamp#FFFFFF"); Sign(bx, PY + 2.7f, -4.6f, 3.4f, true, "Plaster#2E8B57", "Lamp#FFFFFF"); }
+        Machine(-44f, PY, -8f, 1.1f, 1.9f, "Plaster#C8102E", "Lamp#FFD27F", false); Machine(44f, PY, -52f, 1.1f, 1.9f, "Plaster#1F5FA8", "Lamp#BFEFFF", true);
+        Bin(-42f, PY, -20f); Bin(42f, PY, -20f); Bin(-20f, PY, -56f); Bin(20f, PY, -5.5f);
         // floor slabs (platform A, trench bed, platform B) spanning hall + passages
-        B(-46f, 46f, PY - 1.8f, PY, -26f, -4f, "TileFloor");
-        B(-46f, 46f, PY - 1.8f, PY, -58f, -42f, "TileFloor");
+        B(-46f, 46f, PY - 1.8f, PY, -26f, -4f, "TileFloor#BCC3CA");
+        B(-46f, 46f, PY - 1.8f, PY, -58f, -42f, "TileFloor#BCC3CA");
         B(-37f, 37f, TY - 1.0f, TY, -42f, -26f, "Concrete2");
-        B(-46f, -37f, PY - 1.8f, PY, -42f, -26f, "TileFloor"); B(37f, 46f, PY - 1.8f, PY, -42f, -26f, "TileFloor");
+        B(-46f, -37f, PY - 1.8f, PY, -42f, -26f, "TileFloor#BCC3CA"); B(37f, 46f, PY - 1.8f, PY, -42f, -26f, "TileFloor#BCC3CA");
         // hall walls (north z=-6 closes platform A; south z=-58; x=+-36 walls with doors; passages beyond to +-46)
-        WallX(-4.25f, -46.5f, 46.5f, 0.5f, PY - 0.6f, CY - SlabT, "TileWall");
-        WallX(-58.25f, -46.5f, 46.5f, 0.5f, PY - 0.6f, CY - SlabT, "TileWall");
-        WallZ(-46.25f, -58.5f, -3.9f, 0.5f, PY - 0.6f, CY - SlabT, "TileWall");
-        WallZ(46.25f, -58.5f, -3.9f, 0.5f, PY - 0.6f, CY - SlabT, "TileWall");
+        WallX(-4.25f, -46.5f, 46.5f, 0.5f, PY - 0.6f, CY - SlabT, "TileWall#CDE2EA");
+        WallX(-58.25f, -46.5f, 46.5f, 0.5f, PY - 0.6f, CY - SlabT, "TileWall#CDE2EA");
+        WallZ(-46.25f, -58.5f, -3.9f, 0.5f, PY - 0.6f, CY - SlabT, "TileWall#CDE2EA");
+        WallZ(46.25f, -58.5f, -3.9f, 0.5f, PY - 0.6f, CY - SlabT, "TileWall#CDE2EA");
         // inner walls between hall and flank passages (x = +-37) with doors at both platform ends
         foreach (float sg in new[] { -1f, 1f })
         {
             float xw = sg * 37f;
             // door openings on platform A (z -20..-12) and platform B (z -52..-46); tunnel mouth in the middle at track level
-            WallZ(xw, -58f, -4f, 0.5f, PY, CY - SlabT, "TileWall", new Op(-16f, 5f, 0, 3.4f), new Op(-49f, 5f, 0, 3.4f), new Op(-34f, 11f, TY - PY, 4.6f));
+            WallZ(xw, -58f, -4f, 0.5f, PY, CY - SlabT, "TileWall#CDE2EA", new Op(-16f, 5f, 0, 3.4f), new Op(-49f, 5f, 0, 3.4f), new Op(-34f, 11f, TY - PY, 4.6f));
             B(sg * 37f - 0.2f, sg * 37f + 0.2f, TY - 0.5f, PY + 4.6f, -39.5f, -28.5f, "Dark");
             // passage cross-walls: two rooms along it
             WallZ(sg * 41.5f, -58f, -4f, 0.3f, PY, CY - SlabT, "Plaster", new Op(-30f, 3f, 0, 2.6f), new Op(-9f, 3f, 0, 2.6f), new Op(-50f, 3f, 0, 2.6f));
         }
         // platform edge strips (yellow safety line) and trench walls
-        B(-37f, 37f, PY, PY + 0.02f, -26.5f, -26f, "Lamp", false);
-        B(-37f, 37f, PY, PY + 0.02f, -42f, -41.5f, "Lamp", false);
+        B(-37f, 37f, PY, PY + 0.02f, -26.6f, -26f, "Lamp#F2C400", false);
+        B(-37f, 37f, PY, PY + 0.02f, -42f, -41.4f, "Lamp#F2C400", false);
         B(-37f, 37f, TY - 1.0f, PY, -26.2f, -26f, "Concrete");
         B(-37f, 37f, TY - 1.0f, PY, -42f, -41.8f, "Concrete");
         // small step-downs so players can climb in and out of the trench
@@ -482,19 +630,39 @@ public static class MetroMap
             B(-37f, 37f, TY, TY + 0.15f, tz + 0.68f, tz + 0.78f, "Metal", false);
             for (float sx = -36f; sx < 36f; sx += 1.4f) B(sx, sx + 0.3f, TY, TY + 0.08f, tz - 1.2f, tz + 1.2f, "Wood", false);
         }
-        // the train on the far track: hull, window band, doors
+        // the train on the far track: three cars with livery, windows, doors, bogies
         float tzc = -38f;
-        B(-20f, 14f, TY + 0.5f, TY + 4.0f, tzc - 1.7f, tzc + 1.7f, "Metal");
-        for (float tx = -19f; tx < 13f; tx += 4.0f)
+        B(-20f, 14f, TY + 0.5f, TY + 4.0f, tzc - 1.7f, tzc + 1.7f, "Metal", true, false);   // collider
+        for (int car = 0; car < 3; car++)
         {
-            B(tx, tx + 2.5f, TY + 2.0f, TY + 3.0f, tzc - 1.72f, tzc - 1.69f, "Lamp", false);
-            B(tx, tx + 2.5f, TY + 2.0f, TY + 3.0f, tzc + 1.69f, tzc + 1.72f, "Lamp", false);
-            B(tx + 2.7f, tx + 3.0f, TY + 0.5f, TY + 3.3f, tzc - 1.72f, tzc - 1.69f, "Dark", false);
-            B(tx + 2.7f, tx + 3.0f, TY + 0.5f, TY + 3.3f, tzc + 1.69f, tzc + 1.72f, "Dark", false);
+            float cx0 = -20f + car * 11.6f, cx1 = cx0 + 10.8f;
+            B(cx0, cx1, TY + 0.9f, TY + 3.8f, tzc - 1.65f, tzc + 1.65f, "Plaster2#D5D8DC", false);
+            B(cx0 + 0.3f, cx1 - 0.3f, TY + 3.8f, TY + 4.1f, tzc - 1.3f, tzc + 1.3f, "Plaster2#9AA0A6", false);
+            B(cx0, cx1, TY + 0.45f, TY + 0.9f, tzc - 1.55f, tzc + 1.55f, "Dark", false);
+            foreach (float zs in new[] { -1f, 1f })
+            {
+                float zf = tzc + zs * 1.65f, zo = zs * 0.03f;
+                B(cx0, cx1, TY + 1.15f, TY + 1.45f, Mathf.Min(zf, zf + zo), Mathf.Max(zf, zf + zo), "Plaster#C8102E", false);
+                B(cx0, cx1, TY + 1.45f, TY + 1.52f, Mathf.Min(zf, zf + zo), Mathf.Max(zf, zf + zo), "Plaster#F2C400", false);
+                for (int w = 0; w < 6; w++)
+                {
+                    float wx = cx0 + 0.6f + w * 1.7f;
+                    if (w == 1 || w == 4) { B(wx - 0.05f, wx + 1.15f, TY + 1.0f, TY + 3.4f, Mathf.Min(zf, zf + zo * 2), Mathf.Max(zf, zf + zo * 2), "Plaster#1F5FA8", false); continue; }
+                    B(wx, wx + 1.3f, TY + 2.0f, TY + 3.2f, Mathf.Min(zf, zf + zo * 2), Mathf.Max(zf, zf + zo * 2), "Lamp#FFE2A0", false);
+                }
+            }
+            foreach (float bx in new[] { cx0 + 1.8f, cx1 - 1.8f })
+            {
+                B(bx - 1.2f, bx + 1.2f, TY + 0.15f, TY + 0.55f, tzc - 1.3f, tzc + 1.3f, "Dark", false);
+                foreach (float wx in new[] { -0.8f, 0.8f }) foreach (float wz in new[] { -1.45f, 1.45f }) B(bx + wx - 0.4f, bx + wx + 0.4f, TY + 0.0f, TY + 0.8f, tzc + wz - 0.08f, tzc + wz + 0.08f, "Metal#5A6168", false);
+            }
         }
+        B(14f, 14.1f, TY + 1.2f, TY + 3.6f, tzc - 1.5f, tzc + 1.5f, "Plaster#1F5FA8", false);
+        B(14f, 14.15f, TY + 1.0f, TY + 1.3f, tzc - 1.2f, tzc - 0.6f, "Lamp#FFFFFF", false); B(14f, 14.15f, TY + 1.0f, TY + 1.3f, tzc + 0.6f, tzc + 1.2f, "Lamp#FFFFFF", false);
+        PointLight(new Vector3(15f, TY + 1.2f, tzc), 12f, 1.2f, new Color(1f, 0.98f, 0.9f));
         // platform pillars, benches, kiosks, stair rails
         for (float px = -32f; px <= 32f; px += 8f) { Pillar(px, -23f, PY, CY - SlabT, 1.0f, "Concrete"); Pillar(px, -45f, PY, CY - SlabT, 1.0f, "Concrete"); }
-        for (float px = -28f; px <= 28f; px += 14f) { B(px - 1.5f, px + 1.5f, PY, PY + 0.5f, -14.4f, -13.6f, "Wood"); B(px - 1.5f, px + 1.5f, PY, PY + 0.5f, -53f, -52.2f, "Wood"); }
+        for (float px = -28f; px <= 28f; px += 14f) { Bench(px, PY, -14f, 3f, true); Bench(px, PY, -52.6f, 3f, true); }
         B(18f, 22f, PY, PY + 2.2f, -15f, -12f, "Brick");   // kiosk on platform A
         B(-26f, -22f, PY, PY + 2.2f, -54f, -51f, "Brick"); // kiosk on platform B
         B(20f, 23f, PY, PY + 1.2f, -36f, -34f, "Concrete", false);
@@ -570,10 +738,10 @@ public static class MetroMap
         for (int i = 0; i < south2.Length; i++) { frontSide = 2; House(south2[i][0], south2[i][1], -34f, -24f, fl4[i], i % 2 == 0 ? "Plaster" : "Brick", 2, 71 + i); }
 
         // street furniture: cars as cover, trees, lamps, shelters, low walls
-        string[] cc = { "Car1", "Car2", "Car3" };
+        string[] cc = CarPaint;
         float[][] cars = { new[] { -40f, 29f, 0f }, new[] { -22f, 35f, 180f }, new[] { -8f, 29.5f, 0f }, new[] { 14f, 34f, 180f }, new[] { 30f, 29f, 4f }, new[] { 40f, 35f, 176f },
             new[] { -50f, 10f, 90f }, new[] { 50f, 5f, 90f }, new[] { -12f, -18f, 0f }, new[] { 22f, -18f, 180f }, new[] { 2f, 62f, 90f }, new[] { -30f, 62f, 90f }, new[] { 38f, 62f, 90f } };
-        for (int i = 0; i < cars.Length; i++) Car(cars[i][0], cars[i][1], cars[i][2], cc[i % 3]);
+        for (int i = 0; i < cars.Length; i++) Car(cars[i][0], cars[i][1], cars[i][2], cc[i % cc.Length]);
         for (float x = -62f; x <= 62f; x += 14f) { Lamppost(x, 39f); Lamppost(x + 7f, 25.5f); }
         float[][] trees = { new[] { -10f, 22f }, new[] { 10f, 22f }, new[] { -20f, 0f }, new[] { 20f, 0f }, new[] { -8f, -8f }, new[] { 8f, -8f }, new[] { -60f, 40f }, new[] { 60f, 40f }, new[] { -30f, -14f }, new[] { 34f, -12f } };
         foreach (var t in trees) Tree(t[0], t[1]);
