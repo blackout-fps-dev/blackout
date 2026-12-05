@@ -31,6 +31,19 @@ so v17 is the last APK until the Unity build minutes are restored.
 | v4a | https://gofile.io/d/ONmhwexw | - | - |
 | v3c | https://gofile.io/d/mNr1WJjZ | - | - |
 
+## After v17 (no new APK possible)
+
+| Commit | What |
+|---|---|
+| 64ebf8d | retarget fallback: a manual bone-delta bake when no humanoid avatar can be built |
+| 2c53025 | this build log |
+| b00e777 | free CI path: CircleCI config + a GitHub Actions workflow template, activating a Unity Personal licence with Unity's licensing client (no quota, no .ulf file) |
+| 36845c7 | soldier replaced: CC0 Grab3D model, 800k tris, rigged, 4K PBR maps, material built at build time |
+
+Unity Cloud stopped starting builds on 2026-12-06 00:02 EET with "Billing denied request. errorCannotStartBuild".
+Unity's DevOps free allowance is 200 compute minutes and exceeding it locks the service until the plan is
+upgraded, so this is not something that comes back by waiting. Until a CI path is live, v17 is the newest APK.
+
 ## How the pipeline works
 
 - POST `.../buildtargets/default-android/builds` with `{"clean":false,"branch":"fps","label":"..."}`.
