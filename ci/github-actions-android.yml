@@ -1,0 +1,31 @@
+# Paste this file into the repo as .github/workflows/android.yml
+# (GitHub only lets a token with the "workflow" scope write files there).
+# Needs two repository secrets: UNITY_EMAIL and UNITY_PASSWORD.
+name: Android build
+on:
+  workflow_dispatch:
+  push:
+    branches: [fps]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: unityci/editor:ubuntu-6000.3.30f1-android-4
+    steps:
+      - uses: actions/checkout@v4
+      - name: Activate Unity Personal licence
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          /opt/unity/Editor/Data/Resources/Licensing/Client/Unity.Licensing.Client \
+            --activate-all --include-personal \
+            --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD"
+      - name: Build the APK
+        run: |
+          /opt/unity/Editor/Unity -batchmode -nographics -projectPath . \
+            -executeMethod BuildScript.BuildAndroid -quit -logFile -
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fps-apk
+          path: Builds/FpsPrototype.apk
