@@ -470,17 +470,21 @@ public class FpsGame : MonoBehaviour
         for (int i = 0; i < 3; i++) { gunC[i] = ProcAudio.Gun(i, 1.6f); stepTile[i] = ProcAudio.Step(true, i); stepOut[i] = ProcAudio.Step(false, i); }
         cMagOut = ProcAudio.MagOut(); cMagIn = ProcAudio.MagIn(); cCharge = ProcAudio.Charge(); cEmpty = ProcAudio.Empty();
         cHit = ProcAudio.Hit(); cUi = ProcAudio.Tick(); cTone = ProcAudio.Tone(880f, 0.25f); cPad = ProcAudio.Pad(); cMusicTest = ProcAudio.Tone(220f, 0.6f);
-        sMusic.clip = cPad; sMusic.Play();
+        var bg = Resources.Load<AudioClip>("Audio/bg_music");
+        sMusic.clip = bg != null ? bg : cPad; sMusic.Play();
+        runClip = Resources.Load<AudioClip>("Audio/run_loop");
+        sRun = gameObject.AddComponent<AudioSource>(); sRun.playOnAwake = false; sRun.loop = true; sRun.clip = runClip; sRun.volume = 0f;
+        if (runClip != null) sRun.Play();
         rev = camGoRef.AddComponent<AudioReverbFilter>(); rev.reverbPreset = AudioReverbPreset.Off;
         ApplyVolumes();
     }
-    GameObject camGoRef;
+    GameObject camGoRef; AudioSource sRun; AudioClip runClip;
 
     void ApplyVolumes()
     {
         AudioListener.volume = FpsSettings.master;
         if (sFx == null) return;
-        sFx.volume = FpsSettings.fx; sUi.volume = FpsSettings.fx; sMusic.volume = FpsSettings.music * 0.5f; sVoice.volume = FpsSettings.voice;
+        sFx.volume = FpsSettings.fx; sUi.volume = FpsSettings.fx; sMusic.volume = FpsSettings.music * (sMusic.clip == cPad ? 0.5f : 0.45f); sVoice.volume = FpsSettings.voice;
     }
     void PlayFx(AudioClip c, float v = 1f) { if (sFx != null && c != null) sFx.PlayOneShot(c, v); }
     void PlayUi() { if (sUi != null) sUi.PlayOneShot(cUi, 0.8f); }
@@ -497,6 +501,7 @@ public class FpsGame : MonoBehaviour
     void SetState(St s)
     {
         state = s;
+        if (s != St.Playing && sRun != null) sRun.volume = 0f;
         Time.timeScale = (s == St.Playing || s == St.Title) ? 1f : 0f;
         if (s == St.Playing) { fireHeld = false; for (int i = 0; i < NBtn; i++) btnFinger[i] = -1; moveFinger = lookFinger = -1; moveVec = Vector2.zero; holdT = 0; }
         if (weapon != null) weapon.gameObject.SetActive(s != St.Title);
@@ -764,7 +769,8 @@ public class FpsGame : MonoBehaviour
         bobBlend = Mathf.MoveTowards(bobBlend, moving ? 1f : 0f, dt * 6f);
         if (moving) stridePhase += dt * hs / 1.6f * Mathf.PI;
         int stepIdx = Mathf.FloorToInt(stridePhase / Mathf.PI);
-        if (stepIdx != lastStepIdx) { lastStepIdx = stepIdx; if (moving) Footstep(hs); }
+        if (stepIdx != lastStepIdx) { lastStepIdx = stepIdx; if (moving && !(sprinting && runClip != null)) Footstep(hs); }
+        if (sRun != null) sRun.volume = Mathf.MoveTowards(sRun.volume, (moving && sprinting) ? FpsSettings.fx * 0.75f : 0f, dt * 7f);
         float amp = Mathf.Lerp(0.012f, 0.045f, Mathf.InverseLerp(2f, 7.4f, hs)) * (1f - 0.7f * adsT) * Mathf.Lerp(1f, 0.6f, crouchT);
         float bobY = -Mathf.Abs(Mathf.Cos(stridePhase)) * amp * bobBlend, bobX = Mathf.Sin(stridePhase) * amp * 0.7f * bobBlend;
         landDip = Mathf.Lerp(landDip, 0f, dt * 7f);
@@ -1369,7 +1375,7 @@ public class FpsGame : MonoBehaviour
         if (UiBtn(new Rect(W * 0.03f, H * 0.04f, H * 0.11f, H * 0.11f), "", "back", false)) SetState(St.Title);
         Txt(new Rect(W * 0.03f + H * 0.14f, H * 0.04f, W * 0.5f, H * 0.11f), "CREDITS", sBig, FS(0.075f), Ink, TextAnchor.MiddleLeft);
         string t = "Textures: ambientCG (CC0): Tiles138, Tiles074, Concrete034, Concrete047A, Concrete031, PaintedPlaster017,\nPlaster003, Bricks105, Asphalt031, DiamondPlate009.  https://ambientcg.com\nNight sky: Poly Haven HDRI 'Moonless Golf' (CC0).  https://polyhaven.com\n\n" +
-                   "Models (CC0, by Quaternius): Universal Base Characters, Universal Animation Library, Ultimate Gun Pack, Realistic Car Pack.  https://quaternius.com\n\nPlanned, not yet in this build: AK model by adeniky (CGTrader, free licence, credit required),\nPoly Haven CC0 props, CC0 audio.\n\n" +
+                   "Models (CC0, by Quaternius): Universal Base Characters, Universal Animation Library, Ultimate Gun Pack, Realistic Car Pack.  https://quaternius.com\n\nAudio: background music and sprint sound are the user's own recordings.\n\nPlanned, not yet in this build: AK model by adeniky (CGTrader, free licence, credit required),\nPoly Haven CC0 props, CC0 audio.\n\n" +
                    "Audio in this build is generated in code as a placeholder.\nLevel layout: reference prototype, to be replaced with an original design before any release.\n\nMade with Unity.";
         Txt(new Rect(W * 0.06f, H * 0.2f, W * 0.88f, H * 0.7f), t, sSmall, FS(0.03f), Ink, TextAnchor.UpperLeft);
     }
