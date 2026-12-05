@@ -10,7 +10,7 @@ using UnityEngine;
 //   buttons    : FIRE, JUMP, RELOAD
 public class FpsGame : MonoBehaviour
 {
-    public const string Version = "FPS v3b night+palette | metro reference prototype | NOT FOR DISTRIBUTION";
+    public const string Version = "FPS v4a real models | metro reference prototype | NOT FOR DISTRIBUTION";
 
     // ---- player ----
     CharacterController cc;
@@ -28,7 +28,7 @@ public class FpsGame : MonoBehaviour
     bool fireHeld, jumpPressed, reloadPressed;
 
     // ---- enemies ----
-    class Enemy { public Transform t; public float hp; public float cd; public Renderer[] rs; public float flash; public Vector3 home; public bool alert; public float repath, shootCd = 1.5f; public int target = -1; public float gy; }
+    class Enemy { public Transform t; public float hp; public float cd; public Renderer[] rs; public float flash; public Vector3 home; public bool alert; public float repath, shootCd = 1.5f; public int target = -1; public float gy; public Human h; public CapsuleCollider col; public SphereCollider hcol; public float deadT; public Vector3 lastPos; }
     readonly List<Enemy> enemies = new List<Enemy>();
     const int EnemyCount = 6;
 
@@ -224,28 +224,55 @@ public class FpsGame : MonoBehaviour
     }
 
     // ---------------------------------------------------------------- enemies
+    static readonly Color[] EnemyTint = { new Color(0.55f,0.62f,0.45f), new Color(0.50f,0.52f,0.58f), new Color(0.42f,0.50f,0.72f), new Color(0.75f,0.42f,0.38f), new Color(0.78f,0.68f,0.48f), new Color(0.60f,0.60f,0.62f) };
     void SpawnEnemy(int i)
     {
         var e = new Enemy();
         var root = new GameObject("Enemy" + i).transform;
         e.home = MetroMap.Spawns[i % MetroMap.Spawns.Count];
         root.position = e.home;
-        var body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-        body.transform.SetParent(root, false);
-        body.transform.localPosition = new Vector3(0, 0.9f, 0);
-        body.transform.localScale = new Vector3(0.7f, 0.9f, 0.7f);
-        body.GetComponent<Renderer>().sharedMaterial = matRed;
-        body.name = "Body";
-        var head = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        head.transform.SetParent(root, false);
-        head.transform.localPosition = new Vector3(0, 1.85f, 0);
-        head.transform.localScale = Vector3.one * 0.38f;
-        head.GetComponent<Renderer>().sharedMaterial = matSkin;
-        head.name = "Head";
-        e.t = root; e.hp = 100f; e.gy = e.home.y; e.repath = i * 0.13f;
-        foreach (var tr in root.GetComponentsInChildren<Transform>()) tr.gameObject.layer = 8;
+        Human hm = null;
+        try
+        {
+            hm = Human.Create(root, Resources.Load<Material>("FpsMats/CharBody"), Resources.Load<Material>("FpsMats/CharEyes"), Resources.Load<Material>("FpsMats/CharBrow"),
+                EnemyTint[i % EnemyTint.Length], Resources.Load<GameObject>("Models/Guns/Pistol_3"));
+        }
+        catch (System.Exception ex) { Debug.LogWarning("Human fallback: " + ex.Message); hm = null; }
+        if (hm != null && hm.ok)
+        {
+            e.h = hm;
+            e.col = root.gameObject.AddComponent<CapsuleCollider>(); e.col.height = 1.8f; e.col.radius = 0.3f; e.col.center = new Vector3(0, 0.9f, 0);
+            var hg = new GameObject("Head"); hg.transform.SetParent(root, false); hg.transform.localPosition = new Vector3(0, 1.68f, 0);
+            e.hcol = hg.AddComponent<SphereCollider>(); e.hcol.radius = 0.14f; hm.head = hg.transform;
+        }
+        else
+        {
+            var body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            body.transform.SetParent(root, false);
+            body.transform.localPosition = new Vector3(0, 0.9f, 0);
+            body.transform.localScale = new Vector3(0.7f, 0.9f, 0.7f);
+            body.GetComponent<Renderer>().sharedMaterial = matRed;
+            body.name = "Body";
+            var head = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            head.transform.SetParent(root, false);
+            head.transform.localPosition = new Vector3(0, 1.85f, 0);
+            head.transform.localScale = Vector3.one * 0.38f;
+            head.GetComponent<Renderer>().sharedMaterial = matSkin;
+            head.name = "Head";
+        }
+        e.t = root; e.hp = 100f; e.gy = e.home.y; e.repath = i * 0.13f; e.lastPos = root.position;
+        foreach (var tr in root.GetComponentsInChildren<Transform>(true)) tr.gameObject.layer = 8;
         e.rs = root.GetComponentsInChildren<Renderer>();
         enemies.Add(e);
+    }
+
+    void ReviveEnemy(Enemy e)
+    {
+        e.hp = 100; e.t.position = e.home; e.alert = false; e.deadT = 0; e.lastPos = e.home;
+        foreach (var r in e.rs) r.enabled = true;
+        e.t.gameObject.SetActive(true);
+        if (e.h != null) { e.h.Revive(); }
+        if (e.col != null) e.col.enabled = true; if (e.hcol != null) e.hcol.enabled = true;
     }
 
     static Enemy EnemyFrom(Transform hit, List<Enemy> list)
@@ -312,7 +339,14 @@ public class FpsGame : MonoBehaviour
         var chest = pp + Vector3.up * 1.2f;
         foreach (var e in enemies)
         {
-            if (e.hp <= 0) continue;
+            if (!e.t.gameObject.activeSelf) continue;
+            if (e.h != null) e.h.Tick(dt);
+            if (e.hp <= 0)
+            {
+                e.deadT += dt;
+                if (e.deadT > 3.5f) e.t.gameObject.SetActive(false);
+                continue;
+            }
             var ep = e.t.position;
             var eye = ep + Vector3.up * 1.5f;
             var to = pp - ep; var flat = to; flat.y = 0;
@@ -333,6 +367,7 @@ public class FpsGame : MonoBehaviour
                         e.shootCd = UnityEngine.Random.Range(0.9f, 1.6f);
                         var tgt = chest + new Vector3(UnityEngine.Random.Range(-0.4f, 0.4f), UnityEngine.Random.Range(-0.5f, 0.4f), UnityEngine.Random.Range(-0.4f, 0.4f));
                         AddTracer(eye + e.t.forward * 0.6f, tgt);
+                        if (e.h != null) e.h.Play(Human.A.Shoot);
                         float hitP = Mathf.Clamp(0.55f - d * 0.01f, 0.15f, 0.5f);
                         if (UnityEngine.Random.value < hitP) Damage(7f);
                     }
@@ -362,7 +397,13 @@ public class FpsGame : MonoBehaviour
                 }
                 Ground(e, dt);
             }
-            if (e.flash > 0)
+            if (e.h != null)
+            {
+                float sp = (e.t.position - e.lastPos).magnitude / Mathf.Max(dt, 0.0001f); e.lastPos = e.t.position;
+                e.h.SetBase(sp > 0.6f ? Human.A.Run : (e.alert ? Human.A.Aim : Human.A.Idle));
+                if (e.flash > 0) e.flash -= dt;
+            }
+            else if (e.flash > 0)
             {
                 e.flash -= dt;
                 foreach (var r in e.rs) r.enabled = ((int)(Time.time * 40) % 2) == 0 || e.flash <= 0.02f;
@@ -382,7 +423,7 @@ public class FpsGame : MonoBehaviour
         dead = false; health = 100; kills = 0; ammoW[0] = 30; ammoW[1] = 12; resW[0] = 120; resW[1] = 48; if (curW != 0) { curW = 0; BuildWeaponModel(0); } mag = wpns[0].mag; ammo = ammoW[0]; reserve = resW[0]; reloadT = 0;
         cc.enabled = false; cc.transform.position = MetroMap.PlayerStart; cc.enabled = true;
         yaw = MetroMap.PlayerYaw; pitch = 0; velY = 0;
-        for (int i = 0; i < enemies.Count; i++) { enemies[i].hp = 100; enemies[i].t.position = enemies[i].home; foreach (var r in enemies[i].rs) r.enabled = true; enemies[i].t.gameObject.SetActive(true); }
+        for (int i = 0; i < enemies.Count; i++) ReviveEnemy(enemies[i]);
     }
 
     // ---------------------------------------------------------------- input
@@ -578,7 +619,15 @@ public class FpsGame : MonoBehaviour
     void BuildWeaponModel(int w)
     {
         for (int i = weapon.childCount - 1; i >= 0; i--) Destroy(weapon.GetChild(i).gameObject);
-        if (w == 0)
+        var pf = Resources.Load<GameObject>(w == 0 ? "Models/Guns/AssaultRifle_2" : "Models/Guns/Pistol_1");
+        if (pf != null)
+        {
+            var g = Instantiate(pf); g.name = "GunModel";
+            foreach (var c in g.GetComponentsInChildren<Collider>()) Destroy(c);
+            var mp = Models.FitGun(g, weapon, w == 0 ? 0.82f : 0.26f, w == 0 ? 0.08f : 0.06f, w == 0 ? 0.12f : 0.02f);
+            muzzle = new GameObject("Muzzle").transform; muzzle.SetParent(weapon, false); muzzle.localPosition = mp;
+        }
+        else if (w == 0)
         {
             Part(weapon, new Vector3(0, 0, 0), new Vector3(0.07f, 0.11f, 0.5f));
             Part(weapon, new Vector3(0, -0.10f, -0.12f), new Vector3(0.06f, 0.16f, 0.09f)).localRotation = Quaternion.Euler(12, 0, 0);
@@ -847,10 +896,10 @@ public class FpsGame : MonoBehaviour
             {
                 bool head = hit.collider.gameObject.name == "Head";
                 e.hp -= head ? 100f : w.dmg; e.flash = 0.08f; e.alert = true;
-                hitMarkerT = 0.18f; hitKill = false; PlayFx(cHit, 0.9f); BloodBurst(hit.point, dir, e.hp <= 0);
+                if (e.h != null && e.hp > 0) e.h.Play(Human.A.Hit); hitMarkerT = 0.18f; hitKill = false; PlayFx(cHit, 0.9f); BloodBurst(hit.point, dir, e.hp <= 0);
                 if (e.hp <= 0)
                 {
-                    kills++; hitKill = true; e.t.gameObject.SetActive(false); Invoke("RespawnEnemies", 6f);
+                    kills++; hitKill = true; if (e.h != null) { e.h.Die(); e.col.enabled = false; e.hcol.enabled = false; } else e.t.gameObject.SetActive(false); Invoke("RespawnEnemies", 6f);
                     feedText.Add("YOU eliminated " + e.t.name.ToUpper() + (head ? "  (headshot)" : "")); feedT.Add(4f); if (feedT.Count > 4) { feedT.RemoveAt(0); feedText.RemoveAt(0); }
                 }
             }
@@ -960,7 +1009,7 @@ public class FpsGame : MonoBehaviour
     void RespawnEnemies()
     {
         foreach (var e in enemies)
-            if (e.hp <= 0) { e.hp = 100; e.t.position = e.home; e.t.gameObject.SetActive(true); break; }
+            if (e.hp <= 0) { ReviveEnemy(e); break; }
     }
 
     // ---------------------------------------------------------------- fx
@@ -1320,7 +1369,7 @@ public class FpsGame : MonoBehaviour
         if (UiBtn(new Rect(W * 0.03f, H * 0.04f, H * 0.11f, H * 0.11f), "", "back", false)) SetState(St.Title);
         Txt(new Rect(W * 0.03f + H * 0.14f, H * 0.04f, W * 0.5f, H * 0.11f), "CREDITS", sBig, FS(0.075f), Ink, TextAnchor.MiddleLeft);
         string t = "Textures: ambientCG (CC0): Tiles138, Tiles074, Concrete034, Concrete047A, Concrete031, PaintedPlaster017,\nPlaster003, Bricks105, Asphalt031, DiamondPlate009.  https://ambientcg.com\nNight sky: Poly Haven HDRI 'Moonless Golf' (CC0).  https://polyhaven.com\n\n" +
-                   "Planned, not yet in this build: AK model by adeniky (CGTrader, free licence, credit required),\nQuaternius CC0 characters and weapons, Poly Haven CC0 HDRI and props, OpenGameArt CC0 audio.\n\n" +
+                   "Models (CC0, by Quaternius): Universal Base Characters, Universal Animation Library, Ultimate Gun Pack, Realistic Car Pack.  https://quaternius.com\n\nPlanned, not yet in this build: AK model by adeniky (CGTrader, free licence, credit required),\nPoly Haven CC0 props, CC0 audio.\n\n" +
                    "Audio in this build is generated in code as a placeholder.\nLevel layout: reference prototype, to be replaced with an original design before any release.\n\nMade with Unity.";
         Txt(new Rect(W * 0.06f, H * 0.2f, W * 0.88f, H * 0.7f), t, sSmall, FS(0.03f), Ink, TextAnchor.UpperLeft);
     }

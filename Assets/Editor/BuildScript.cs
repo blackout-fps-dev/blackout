@@ -93,6 +93,7 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         MakeTex("Roof", "Concrete031", 0.1f);
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
+        try { SetupModels(); } catch (System.Exception e) { Debug.LogError("FPSMODELS failed: " + e); }
         try
         {
             var hdr = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Resources/Sky/night.hdr");
@@ -117,6 +118,39 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(scenePath, true) };
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
+    }
+
+    static void SetupModels()
+    {
+        // Model import: meshes readable (runtime measures and orients them), animation only on the clip library.
+        foreach (var f in Directory.GetFiles("Assets/Resources/Models", "*.fbx", SearchOption.AllDirectories))
+        {
+            string path = f.Replace('\\', '/');
+            var mi = AssetImporter.GetAtPath(path) as ModelImporter; if (mi == null) continue;
+            bool anim = path.Contains("/Anim/");
+            mi.isReadable = !path.Contains("/Char/") && !anim;
+            mi.importAnimation = anim;
+            mi.importBlendShapes = false; mi.importCameras = false; mi.importLights = false;
+            if (path.Contains("/Char/") || anim) mi.animationType = ModelImporterAnimationType.Generic;
+            mi.SaveAndReimport();
+        }
+        foreach (var f in Directory.GetFiles("Assets/Resources/Models/Char", "*Normal.png"))
+        {
+            var ti = AssetImporter.GetAtPath(f.Replace('\\', '/')) as TextureImporter;
+            if (ti != null && ti.textureType != TextureImporterType.NormalMap) { ti.textureType = TextureImporterType.NormalMap; ti.SaveAndReimport(); }
+        }
+        AssetDatabase.Refresh();
+        var body = new Material(Shader.Find("Standard"));
+        body.SetTexture("_MainTex", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Resources/Models/Char/T_Superhero_Male_Dark.png"));
+        body.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Resources/Models/Char/T_Superhero_Male_Normal.png")); body.EnableKeyword("_NORMALMAP");
+        body.SetFloat("_Glossiness", 0.25f);
+        AssetDatabase.CreateAsset(body, "Assets/Resources/FpsMats/CharBody.mat");
+        var eyes = new Material(Shader.Find("Standard"));
+        eyes.SetTexture("_MainTex", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Resources/Models/Char/T_Eye_Brown.png")); eyes.SetFloat("_Glossiness", 0.8f);
+        AssetDatabase.CreateAsset(eyes, "Assets/Resources/FpsMats/CharEyes.mat");
+        var brow = new Material(Shader.Find("Standard")); brow.color = new Color(0.08f, 0.06f, 0.05f); brow.SetFloat("_Glossiness", 0.1f);
+        AssetDatabase.CreateAsset(brow, "Assets/Resources/FpsMats/CharBrow.mat");
+        AssetDatabase.SaveAssets();
     }
 
     static void ApplySettings()

@@ -5,4 +5,5 @@
      "class 'BoxCollider' doesn't exist". Keep the whole physics module. -->
 <linker>
   <assembly fullname="UnityEngine.PhysicsModule" preserve="all" />
+  <assembly fullname="UnityEngine.AnimationModule" preserve="all" />
 </linker>

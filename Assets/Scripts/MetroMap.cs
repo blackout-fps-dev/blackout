@@ -448,8 +448,16 @@ public static class MetroMap
     static int frontSide = 1;
 
     // ------------------------------------------------------------ street props
+    static int carN;
+    static readonly string[] CarModels = { "NormalCar1", "SportsCar", "SUV", "NormalCar2", "Taxi", "SportsCar2" };
     static void Car(float x, float z, float yawDeg, string body)
     {
+        {
+            Color paint = Color.white; int hx = body.IndexOf('#'); if (hx >= 0) ColorUtility.TryParseHtmlString("#" + body.Substring(hx + 1), out paint);
+            GameObject cgo = null;
+            try { cgo = Models.Car(CarModels[carN++ % CarModels.Length], new Vector3(x, 0f, z), yawDeg, paint, 4.3f, root); } catch (System.Exception ex) { Debug.LogWarning("Car fallback: " + ex.Message); }
+            if (cgo != null) return;
+        }
         var q = Quaternion.Euler(0, yawDeg, 0);
         Box(new Vector3(x, 0.55f, z), new Vector3(1.8f, 0.7f, 4.4f), body, q);
         Box(new Vector3(x, 1.2f, z) + q * new Vector3(0, 0, -0.2f), new Vector3(1.6f, 0.65f, 2.2f), "Glass", q);
@@ -491,7 +499,7 @@ public static class MetroMap
         };
         var go = new GameObject("MetroLevel");
         root = go.transform;
-        Spawns.Clear(); Waypoints.Clear();
+        Spawns.Clear(); Waypoints.Clear(); carN = 0;
 
         BuildUnderground();
         BuildSurface();
