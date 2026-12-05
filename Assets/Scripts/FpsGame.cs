@@ -941,6 +941,61 @@ public class FpsGame : MonoBehaviour
     }
 
     Transform magObj, chargeObj, hand;
+    // viewmodel feel: the gun trails the camera, gets drawn on swap, ejects brass, and the left
+    // hand stays on the handguard instead of floating
+    float lagYaw, lagPitch, prevYaw, prevPitch, drawT, idleT;
+    class Shell { public Transform t; public Vector3 v; public float life; public float spin; }
+    readonly List<Shell> shells = new List<Shell>();
+    static readonly float[][] RecoilPat = {
+        new[]{ 0.00f, 0.06f, 0.10f, 0.14f, 0.16f, 0.12f, 0.06f, 0.00f, -0.06f, -0.10f, -0.06f, 0.02f },
+        new[]{ 0.00f, 0.10f, 0.16f, 0.12f, 0.04f, -0.02f },
+        new[]{ 0.00f, 0.04f, 0.07f, 0.09f, 0.10f, 0.08f, 0.05f, 0.01f, -0.03f, -0.05f },
+        new[]{ 0.00f, 0.22f, 0.30f, 0.20f, 0.08f, 0.00f },
+        new[]{ 0f },
+        new[]{ 0.00f, 0.34f, 0.26f, 0.12f, 0.00f, -0.10f },
+        new[]{ 0.00f, 0.03f, 0.06f, 0.08f, 0.09f, 0.09f, 0.07f, 0.05f, 0.02f, -0.02f, -0.05f, -0.07f }
+    };
+    static float Pat(int w, int i)
+    {
+        if (w < 0 || w >= RecoilPat.Length) return 0f;
+        var a = RecoilPat[w];
+        return a[((i % a.Length) + a.Length) % a.Length];
+    }
+    void EjectShell(Vector3 from, Vector3 dir)
+    {
+        var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        var col = go.GetComponent<Collider>(); if (col) Destroy(col);
+        go.name = "Shell"; go.transform.SetParent(null, false);
+        go.transform.position = from; go.transform.localScale = new Vector3(0.012f, 0.012f, 0.026f);
+        var r = go.GetComponent<Renderer>(); r.sharedMaterial = matFx;
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        var s = new Shell { t = go.transform, life = 2.4f, spin = UnityEngine.Random.Range(280f, 620f) };
+        s.v = dir * UnityEngine.Random.Range(1.6f, 2.6f) + cam.right * UnityEngine.Random.Range(0.8f, 1.9f) + Vector3.up * UnityEngine.Random.Range(0.6f, 1.4f);
+        shells.Add(s);
+    }
+    void UpdateShells(float dt)
+    {
+        for (int i = shells.Count - 1; i >= 0; i--)
+        {
+            var s = shells[i];
+            s.life -= dt;
+            if (s.t == null || s.life <= 0f) { if (s.t != null) Destroy(s.t.gameObject); shells.RemoveAt(i); continue; }
+            s.v += Vector3.down * 9.8f * dt;
+            s.t.position += s.v * dt;
+            s.t.Rotate(new Vector3(s.spin, s.spin * 0.6f, 0f) * dt, Space.Self);
+        }
+    }
+    void HandHold(float dt, float ae)
+    {
+        if (hand == null) return;
+        if (reloadT > 0f) return;
+        hand.gameObject.SetActive(true);
+        Vector3 hold = curW == 4 ? new Vector3(0.02f, -0.03f, 0.02f) : new Vector3(0f, -0.015f, 0.185f);
+        Vector3 hp = weapon.TransformPoint(hold);
+        hand.position = Vector3.Lerp(hand.position, hp, Mathf.Clamp01(dt * 18f));
+        Quaternion hr = weapon.rotation * Quaternion.Euler(6f, 0f, -24f);
+        hand.rotation = Quaternion.Slerp(hand.rotation, hr, Mathf.Clamp01(dt * 14f));
+    }
     Transform PartM(Transform parent, Vector3 lp, Vector3 size, Material m)
     {
         var g = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -1013,7 +1068,7 @@ public class FpsGame : MonoBehaviour
         if (reloadT > 0) return;
         ammoW[curW] = ammo; resW[curW] = reserve;
         curW = (curW + 1) % wpns.Length; ammo = ammoW[curW]; reserve = resW[curW]; mag = wpns[curW].mag;
-        BuildWeaponModel(curW); adsTarget = 0; shotIdx = 0; fireCd = 0.3f;
+        BuildWeaponModel(curW); adsTarget = 0; shotIdx = 0; fireCd = 0.3f; drawT = 0.42f; idleT = 0f;
         weapon.localPosition = new Vector3(0.22f, -0.45f, 0.45f);
         PlayFx(cCharge, 0.6f);
     }
@@ -1171,8 +1226,29 @@ public class FpsGame : MonoBehaviour
         AnimateReload(rpr, dt);
         float tx = Mathf.Clamp(-lookDelta.x * 0.05f, -5f, 5f), ty = Mathf.Clamp(lookDelta.y * 0.05f, -4f, 4f);
         swayX = Mathf.Lerp(swayX, tx, Mathf.Clamp01(dt * 10f)); swayY = Mathf.Lerp(swayY, ty, Mathf.Clamp01(dt * 10f));
+        float dyaw = Mathf.DeltaAngle(prevYaw, yaw), dpit = pitch - prevPitch;
+        prevYaw = yaw; prevPitch = pitch;
+        lagYaw = Mathf.Lerp(lagYaw, Mathf.Clamp(-dyaw * 1.6f, -8f, 8f), Mathf.Clamp01(dt * 11f));
+        lagPitch = Mathf.Lerp(lagPitch, Mathf.Clamp(-dpit * 1.6f, -7f, 7f), Mathf.Clamp01(dt * 11f));
+        pos += new Vector3(lagYaw * 0.0018f, lagPitch * 0.0018f, 0f);
+        rx += lagPitch * 0.55f; ry += lagYaw * 0.55f;
+        if (drawT > 0f)
+        {
+            drawT = Mathf.Max(0f, drawT - dt);
+            float k = drawT / 0.42f; k = k * k;
+            pos += new Vector3(0.05f * k, -0.34f * k, -0.04f * k);
+            rx += 26f * k; rz += 18f * k;
+        }
+        idleT += dt;
+        if (idleT > 9f && reloadT <= 0f && !fireHeld)
+        {
+            float w2 = Mathf.Sin((idleT - 9f) * 1.1f);
+            rz += w2 * 7f; ry += w2 * 4f; pos.y += w2 * 0.006f;
+        }
         weapon.localPosition = Vector3.Lerp(weapon.localPosition, pos, Mathf.Clamp01(dt * 25f));
         weapon.localRotation = Quaternion.Euler(rx + swayY * (1f - 0.7f * ae), ry + swayX * (1f - 0.7f * ae), rz);
+        HandHold(dt, ae);
+        UpdateShells(dt);
         recoilVis = Mathf.Lerp(recoilVis, 0f, dt * 9f);
         recoil = Mathf.Lerp(recoil, 0f, dt * 12f);
 
@@ -1288,9 +1364,15 @@ public class FpsGame : MonoBehaviour
         fireCd = w.cd; ammo--; shotIdx++; recoilIdxT = 0.28f;
         float ae = 1f - 0.35f * adsT;
         float vk = w.kick * Mathf.Lerp(0.8f, 1.3f, Mathf.Clamp01(shotIdx / 10f)) * ae;
-        float hk = Mathf.Sin(shotIdx * 1.9f) * 0.30f * ae + UnityEngine.Random.Range(-0.08f, 0.08f);
+        float hk = Pat(curW, shotIdx) * 2.2f * ae + UnityEngine.Random.Range(-0.05f, 0.05f);
+        idleT = 0f;
         pitch -= vk; yaw += hk; recoilVis += vk * 1.2f; recoil = 1f; spreadAdd += 0.22f;
         muzzleLight.intensity = 6f; flashT = 0.05f;
+        if (curW != 4)
+        {
+            EjectShell(muzzle.position - cam.forward * 0.30f + cam.right * 0.05f + cam.up * 0.04f, cam.forward);
+            if (muzzle != null) SpawnPuff(muzzle.position + cam.forward * 0.06f, 1, new Color(0.62f, 0.62f, 0.66f));
+        }
         float gv = (curW == 1 ? 0.85f : 1f) * (attSup ? 0.5f : 1f);
         if (curW == 3) PlayFx(gunSh, gv);
         else if (curW == 5) PlayFx(gunSh, gv * 1.15f);
