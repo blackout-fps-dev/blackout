@@ -81,7 +81,8 @@ public static class Models
         float mid = (b.min[up] + b.max[up]) * 0.5f;
         float muzzleC = SliceMean(vs, ax, up, dir < 0f ? lo : hi, k * 1.5f);
         Vector3 upv = Vector3.zero; upv[up] = muzzleC >= mid ? 1f : -1f;
-        t.localRotation = Quaternion.LookRotation(fwd, upv);
+        // inverse: the model barrel axis has to land on +Z, not the model +Z on the barrel axis
+        t.localRotation = Quaternion.Inverse(Quaternion.LookRotation(fwd, upv));
         t.localScale = Vector3.one * (length / len);
         var b2 = BoundsOf(Verts(t, parent));
         t.localPosition += new Vector3(-b2.center.x, topY - b2.max.y, zCenter - b2.center.z);
