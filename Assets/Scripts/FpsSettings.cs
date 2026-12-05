@@ -15,6 +15,11 @@ public static class FpsSettings
     public static float master = 0.9f, fx = 1f, music = 0.5f, voice = 1f, sens = 1f, hud = 1f;
     public static int maxHz = 60;
     public static int perfMode = 1;        // 0 performance, 1 balanced, 2 battery, 3 auto-detect
+    // gameplay, accessibility and language options
+    public static int difficulty = 1, blood = 2, hudSize = 1, autoAim = 1, crosshair = 1, minimap = 1, shake = 2;
+    public static int colorblind = 0, subtitles = 1, vibration = 1, language = 0, subtitleLang = 0;
+    public static float fontScale = 1f, contrast = 1f, adsSens = 1f, touchSens = 1f, fov = 65f, brightness = 1f;
+    public static bool invertY = false, showHitDir = true;
     public static int nativeW, nativeH;
     public static readonly List<int> caps = new List<int>();
     static int appliedW = -1, appliedH = -1;
@@ -51,6 +56,16 @@ public static class FpsSettings
         music = PlayerPrefs.GetFloat("music", 0.5f); voice = PlayerPrefs.GetFloat("voice", 1f);
         sens = PlayerPrefs.GetFloat("sens", 1f); hud = PlayerPrefs.GetFloat("hud", 1f);
         perfMode = PlayerPrefs.GetInt("perfMode", 1);
+        difficulty = PlayerPrefs.GetInt("difficulty", 1); blood = PlayerPrefs.GetInt("blood", 2);
+        hudSize = PlayerPrefs.GetInt("hudSize", 1); autoAim = PlayerPrefs.GetInt("autoAim", 1);
+        crosshair = PlayerPrefs.GetInt("crosshair", 1); minimap = PlayerPrefs.GetInt("minimap", 1);
+        shake = PlayerPrefs.GetInt("shake", 2); colorblind = PlayerPrefs.GetInt("colorblind", 0);
+        subtitles = PlayerPrefs.GetInt("subtitles", 1); vibration = PlayerPrefs.GetInt("vibration", 1);
+        language = PlayerPrefs.GetInt("language", 0); subtitleLang = PlayerPrefs.GetInt("subtitleLang", 0);
+        fontScale = PlayerPrefs.GetFloat("fontScale", 1f); contrast = PlayerPrefs.GetFloat("contrast", 1f);
+        adsSens = PlayerPrefs.GetFloat("adsSens", 1f); touchSens = PlayerPrefs.GetFloat("touchSens", 1f);
+        fov = PlayerPrefs.GetFloat("fov", 65f); brightness = PlayerPrefs.GetFloat("brightness", 1f);
+        invertY = PlayerPrefs.GetInt("invertY", 0) == 1; showHitDir = PlayerPrefs.GetInt("showHitDir", 1) == 1;
         DetectDisplay();
     }
 
@@ -61,6 +76,16 @@ public static class FpsSettings
         PlayerPrefs.SetInt("vignette", vignette ? 1 : 0); PlayerPrefs.SetInt("showFps", showFps ? 1 : 0);
         PlayerPrefs.SetFloat("master", master); PlayerPrefs.SetFloat("fx", fx); PlayerPrefs.SetFloat("music", music); PlayerPrefs.SetFloat("voice", voice);
         PlayerPrefs.SetFloat("sens", sens); PlayerPrefs.SetFloat("hud", hud); PlayerPrefs.SetInt("perfMode", perfMode);
+        PlayerPrefs.SetInt("difficulty", difficulty); PlayerPrefs.SetInt("blood", blood);
+        PlayerPrefs.SetInt("hudSize", hudSize); PlayerPrefs.SetInt("autoAim", autoAim);
+        PlayerPrefs.SetInt("crosshair", crosshair); PlayerPrefs.SetInt("minimap", minimap);
+        PlayerPrefs.SetInt("shake", shake); PlayerPrefs.SetInt("colorblind", colorblind);
+        PlayerPrefs.SetInt("subtitles", subtitles); PlayerPrefs.SetInt("vibration", vibration);
+        PlayerPrefs.SetInt("language", language); PlayerPrefs.SetInt("subtitleLang", subtitleLang);
+        PlayerPrefs.SetFloat("fontScale", fontScale); PlayerPrefs.SetFloat("contrast", contrast);
+        PlayerPrefs.SetFloat("adsSens", adsSens); PlayerPrefs.SetFloat("touchSens", touchSens);
+        PlayerPrefs.SetFloat("fov", fov); PlayerPrefs.SetFloat("brightness", brightness);
+        PlayerPrefs.SetInt("invertY", invertY ? 1 : 0); PlayerPrefs.SetInt("showHitDir", showHitDir ? 1 : 0);
         PlayerPrefs.Save();
     }
 
