@@ -497,6 +497,71 @@ public static class MetroMap
         PointLight(new Vector3(x, 5.5f, z), 13f, 1.5f, new Color(1f, 0.72f, 0.4f));
     }
 
+    // ------------------------------------------------------------ small detail props
+    // Cheap, deterministic clutter that makes the street read as a real place: bollards, manholes,
+    // dumpsters, bins, benches, AC units on the facades, puddles, rubble, cables and awnings.
+    static void DetailProps()
+    {
+        // bollards along both sidewalk edges of the avenue
+        for (float x = -64f; x <= 64f; x += 6.5f)
+        {
+            if (Mathf.Abs(x) < 5f) continue;
+            B(x - 0.11f, x + 0.11f, 0f, 0.86f, 26.3f, 26.55f, "Metal");
+            B(x - 0.11f, x + 0.11f, 0f, 0.86f, 37.4f, 37.65f, "Metal");
+        }
+        // manhole covers and drain grates on the asphalt
+        float[][] mh = { new[]{-46f,31f}, new[]{-18f,34f}, new[]{6f,30.5f}, new[]{28f,36f}, new[]{48f,31.5f}, new[]{-34f,-18f}, new[]{20f,-16f}, new[]{2f,62f} };
+        foreach (var m in mh) { B(m[0] - 0.42f, m[0] + 0.42f, 0.02f, 0.05f, m[1] - 0.42f, m[1] + 0.42f, "Dark", false); }
+        // puddles after rain, low and glossy
+        float[][] pd = { new[]{-30f,33f,3.2f}, new[]{-6f,28f,2.4f}, new[]{22f,35.5f,3.6f}, new[]{44f,29f,2.2f}, new[]{-44f,-17f,2.8f}, new[]{12f,60f,3f} };
+        foreach (var q in pd) { B(q[0] - q[2], q[0] + q[2], 0.02f, 0.035f, q[1] - q[2] * 0.45f, q[1] + q[2] * 0.45f, "Glass#1B2529", false); }
+        // dumpsters and bins near the corners
+        float[][] dp = { new[]{-52f,42.4f}, new[]{-14f,42.6f}, new[]{30f,42.2f}, new[]{58f,42.5f}, new[]{-40f,20f}, new[]{24f,20.4f} };
+        foreach (var d in dp)
+        {
+            B(d[0] - 1.0f, d[0] + 1.0f, 0f, 1.05f, d[1] - 0.55f, d[1] + 0.55f, "Metal#2A3B33");
+            B(d[0] - 1.02f, d[0] + 1.02f, 1.05f, 1.14f, d[1] - 0.58f, d[1] + 0.58f, "Dark");
+        }
+        // rubbish bags and rubble piles
+        var rr = new System.Random(19);
+        for (int i = 0; i < 22; i++)
+        {
+            float x = (float)(rr.NextDouble() * 128 - 64), z = (float)(rr.NextDouble() * 96 - 40);
+            if (Mathf.Abs(x) < 8f && z > -4f && z < 28f) continue;
+            float sz = 0.22f + (float)rr.NextDouble() * 0.34f;
+            B(x - sz, x + sz, 0f, sz * 1.5f, z - sz, z + sz, i % 3 == 0 ? "Concrete#6B6A63" : "Dark#1E2224", false);
+        }
+        // benches along the plaza edge
+        foreach (float bx in new[] { -16f, -7f, 7f, 16f })
+        {
+            B(bx - 1.1f, bx + 1.1f, 0.42f, 0.52f, 9.4f, 10.0f, "Wood");
+            B(bx - 1.1f, bx + 1.1f, 0.0f, 0.42f, 9.55f, 9.85f, "Metal");
+        }
+        // overhead cables across the avenue
+        for (float z = 30f; z <= 66f; z += 18f) B(-70f, 70f, 6.4f, 6.46f, z, z + 0.06f, "Dark", false);
+        // awnings over two shopfronts on the north side
+        foreach (float ax in new[] { -38f, 12f })
+            B(ax - 3.4f, ax + 3.4f, 3.0f, 3.14f, 40.4f, 43.4f, "Brick#7A3B2E");
+        // AC units and satellite dishes bolted to the facades
+        float[][] ac = { new[]{-45f,4.6f,43.7f}, new[]{-16f,3.8f,43.7f}, new[]{18f,5.2f,43.7f}, new[]{34f,4.2f,43.7f}, new[]{-40f,4.4f,68.3f}, new[]{26f,3.9f,68.3f} };
+        int k = 0;
+        foreach (var a in ac)
+        {
+            var g = Bld.Place("Prop_ACUnit", new Vector3(a[0], a[1], a[2]), Quaternion.Euler(0f, a[2] > 50f ? 180f : 0f, 0f), 1f, 1f, 1f, Color.white, 900 + k, true);
+            k++;
+        }
+        // graffiti and posters on the street-facing walls
+        var gr = new System.Random(23);
+        for (int i = 0; i < 26; i++)
+        {
+            float x = (float)(gr.NextDouble() * 130 - 65);
+            float z = gr.Next(2) == 0 ? 43.85f : 6.15f;
+            float w = 0.8f + (float)gr.NextDouble() * 1.8f, h = 0.7f + (float)gr.NextDouble() * 1.4f, y0 = 0.9f + (float)gr.NextDouble() * 2.4f;
+            string col = gr.Next(3) == 0 ? "Brick#8E3A2A" : gr.Next(2) == 0 ? "Plaster#3C4A52" : "Lamp#C8B58A";
+            B(x - w / 2, x + w / 2, y0, y0 + h, z, z + 0.03f, col, false);
+        }
+    }
+
     // ------------------------------------------------------------ build
     public static GameObject Build()
     {
@@ -513,6 +578,7 @@ public static class MetroMap
 
         BuildUnderground();
         BuildSurface();
+        DetailProps();
         BuildWaypoints();
         MapData();
         Flicker.Clear(); int fk = 0;
