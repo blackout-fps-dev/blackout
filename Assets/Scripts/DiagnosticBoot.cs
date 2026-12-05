@@ -7,8 +7,8 @@ using UnityEngine;
 using UnityEngine.Networking;
 
 // Minimal Unity startup diagnostic. Its only job is to prove whether the Unity
-// player starts on the device and to make any failure readable on screen and
-// retrievable off the device. It draws one cube, a solid background and a text
+// player starts on this device and to make any failure readable on screen and
+// retrievable off the device. It draws a solid background, one cube and a text
 // panel with the startup log, and it tries to upload that log to a paste service.
 public class DiagnosticBoot : MonoBehaviour
 {
@@ -34,9 +34,8 @@ public class DiagnosticBoot : MonoBehaviour
         catch { }
     }
 
-    // Runs before the splash screen and before any scene loads: the earliest
-    // point managed code can run in a player. If the app reaches this, the
-    // managed runtime started.
+    // Earliest point managed code runs in a player: before the splash screen and
+    // before any scene loads. Reaching this proves the managed runtime started.
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSplashScreen)]
     static void Earliest()
     {
@@ -54,21 +53,28 @@ public class DiagnosticBoot : MonoBehaviour
             };
             L("BeforeSplashScreen reached");
             L("unity=" + Application.unityVersion);
-            L("pkg=" + Application.identifier + " ver=" + Application.version + " vcode=" + Application.version);
+            L("pkg=" + Application.identifier + " ver=" + Application.version);
             L("device=" + SystemInfo.deviceModel + " / " + SystemInfo.deviceType);
             L("os=" + SystemInfo.operatingSystem);
             L("graphics=" + SystemInfo.graphicsDeviceType + " gpu=" + SystemInfo.graphicsDeviceName);
-            L("gl=" + SystemInfo.graphicsDeviceVersion + " shader=" + SystemInfo.graphicsShaderLevel + " maxTex=" + SystemInfo.maxTextureSize);
+            L("gl=" + SystemInfo.graphicsDeviceVersion + " shaderLvl=" + SystemInfo.graphicsShaderLevel);
             L("cpu=" + SystemInfo.processorType + " cores=" + SystemInfo.processorCount);
             L("ram=" + SystemInfo.systemMemorySize + "MB");
             L("screen=" + Screen.width + "x" + Screen.height + " dpi=" + Screen.dpi);
             L("persistent=" + Application.persistentDataPath);
-            L("systemLanguage=" + Application.systemLanguage);
         }
         catch (Exception e)
         {
             L("EARLIEST EXCEPTION " + e.GetType().Name + ": " + e.Message);
         }
+    }
+
+    // Safety net: build the visible scene even if the scene's own Awake throws.
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static void AfterScene()
+    {
+        try { MakeScene(); }
+        catch (Exception e) { L("AFTERSCENE EXCEPTION " + e.GetType().Name + ": " + e.Message); }
     }
 
     void Awake()
@@ -105,23 +111,31 @@ public class DiagnosticBoot : MonoBehaviour
             go.transform.rotation = Quaternion.Euler(8f, 0f, 0f);
             L("camera created");
         }
-        var lightGo = new GameObject("DiagLight");
-        var light = lightGo.AddComponent<Light>();
-        light.type = LightType.Directional;
-        light.intensity = 1.2f;
-        lightGo.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
-
-        cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        cube.transform.position = new Vector3(1.6f, 0.6f, 0f);
-        cube.transform.localScale = new Vector3(1.1f, 1.1f, 1.1f);
-
-        Shader s = Shader.Find("Standard");
-        if (s == null) s = Shader.Find("Legacy Shaders/Diffuse");
-        if (s == null) s = Shader.Find("Sprites/Default");
-        var mat = new Material(s);
-        mat.color = new Color(0.9f, 0.15f, 0.15f, 1f);
-        cube.GetComponent<Renderer>().material = mat;
-        L("cube created, shader=" + (s == null ? "NONE" : s.name));
+        if (GameObject.Find("DiagLight") == null)
+        {
+            var lightGo = new GameObject("DiagLight");
+            var light = lightGo.AddComponent<Light>();
+            light.type = LightType.Directional;
+            light.intensity = 1.2f;
+            lightGo.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
+        }
+        if (cube == null)
+        {
+            cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            cube.name = "DiagCube";
+            cube.transform.position = new Vector3(1.9f, 0.7f, 0f);
+            cube.transform.localScale = new Vector3(1.1f, 1.1f, 1.1f);
+            Shader s = Shader.Find("Standard");
+            if (s == null) s = Shader.Find("Legacy Shaders/Diffuse");
+            if (s == null) s = Shader.Find("Sprites/Default");
+            if (s != null)
+            {
+                var mat = new Material(s);
+                mat.color = new Color(0.9f, 0.15f, 0.15f, 1f);
+                cube.GetComponent<Renderer>().material = mat;
+            }
+            L("cube created, shader=" + (s == null ? "NONE" : s.name));
+        }
     }
 
     void Update()
@@ -139,7 +153,7 @@ public class DiagnosticBoot : MonoBehaviour
         {
             var body = new StringBuilder();
             body.AppendLine(TAG + " startup log");
-            foreach (var l in lines) body.AppendLine(l);
+            for (int i = 0; i < lines.Count; i++) body.AppendLine(lines[i]);
             body.AppendLine("frames=" + frames + " time=" + Time.realtimeSinceStartup.ToString("F1"));
             using (var req = new UnityWebRequest("https://paste.rs/", "POST"))
             {
@@ -162,23 +176,23 @@ public class DiagnosticBoot : MonoBehaviour
 
     void OnGUI()
     {
-        int fs = Mathf.Max(14, Mathf.RoundToInt(Screen.height / 34f));
-        var box = new GUIStyle(GUI.skin.box);
-        box.fontSize = fs;
-        box.alignment = TextAnchor.UpperLeft;
-        box.wordWrap = true;
-        box.normal.textColor = Color.white;
+        int fs = Mathf.Max(14, Mathf.RoundToInt(Screen.height / 36f));
+        var style = new GUIStyle(GUI.skin.label);
+        style.fontSize = fs;
+        style.alignment = TextAnchor.UpperLeft;
+        style.wordWrap = true;
+        style.normal.textColor = Color.white;
 
-        var r = new Rect(4, 4, Screen.width * 0.66f, Screen.height - 8);
-        GUI.color = new Color(0f, 0f, 0f, 0.78f);
+        var r = new Rect(4, 4, Screen.width * 0.70f, Screen.height - 8);
+        GUI.color = new Color(0f, 0f, 0f, 0.80f);
         GUI.DrawTexture(r, Texture2D.whiteTexture);
         GUI.color = Color.white;
 
         var sb = new StringBuilder();
-        sb.AppendLine(TAG + "  frames=" + frames + "  up=" + (pasteUrl.Length > 0 ? pasteUrl : (uploadStarted ? "trying" : "waiting")));
-        int show = Mathf.Min(lines.Count, 26);
+        sb.AppendLine(TAG + "  frames=" + frames + "  upload=" + (pasteUrl.Length > 0 ? pasteUrl : (uploadStarted ? "trying" : "waiting")));
+        int show = Mathf.Min(lines.Count, 24);
         for (int i = lines.Count - show; i < lines.Count; i++) sb.AppendLine(lines[i]);
         if (lastError.Length > 0) sb.AppendLine("LAST ERROR: " + lastError);
-        GUI.Label(new Rect(r.x + 10, r.y + 6, r.width - 20, r.height - 12), sb.ToString(), box);
+        GUI.Label(new Rect(r.x + 10, r.y + 6, r.width - 20, r.height - 12), sb.ToString(), style);
     }
 }

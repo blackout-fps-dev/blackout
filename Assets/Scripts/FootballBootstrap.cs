@@ -46,18 +46,9 @@ public class FootballBootstrap : MonoBehaviour
         public float stam = 1f;
     }
 
-    // The bootstrap object lives in Football.unity. It is deliberately NOT created by a
-    // RuntimeInitializeOnLoadMethod: that hook fires for every scene in the build, including
-    // diagnostic scenes, which made it impossible to ship a minimal startup build.
-    [System.Obsolete("Bootstrap is placed in the scene; kept only so the Football scene keeps its reference.")]
-    static void BootIfMissing()
-    {
-        if (Object.FindFirstObjectByType<FootballBootstrap>() == null)
-        {
-            var go = new GameObject("FootballBootstrap");
-            go.AddComponent<FootballBootstrap>();
-        }
-    }
+    // The bootstrap object lives in Football.unity. There is deliberately no
+    // RuntimeInitializeOnLoadMethod here: that hook fires for every scene in the build,
+    // which made a minimal startup-diagnostic scene impossible to ship.
 
     string bootErr = "";
 
