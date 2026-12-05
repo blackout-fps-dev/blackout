@@ -113,12 +113,12 @@ public class FpsGame : MonoBehaviour
         var skyMat = Resources.Load<Material>("FpsMats/Sky");
         if (skyMat != null) { RenderSettings.skybox = skyMat; }
         RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
-        RenderSettings.ambientSkyColor = new Color(0.16f, 0.20f, 0.32f);
-        RenderSettings.ambientEquatorColor = new Color(0.12f, 0.14f, 0.21f);
+        RenderSettings.ambientSkyColor = new Color(0.13f, 0.21f, 0.26f);
+        RenderSettings.ambientEquatorColor = new Color(0.10f, 0.16f, 0.19f);
         RenderSettings.ambientGroundColor = new Color(0.07f, 0.07f, 0.10f);
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.Linear;
-        RenderSettings.fogColor = new Color(0.05f, 0.07f, 0.12f);
+        RenderSettings.fogColor = new Color(0.05f, 0.09f, 0.11f);
         RenderSettings.fogStartDistance = 40f;
         RenderSettings.fogEndDistance = 120f;
         QualitySettings.pixelLightCount = 8;
@@ -126,7 +126,7 @@ public class FpsGame : MonoBehaviour
         var sunGo = new GameObject("Moon");
         var sun = sunGo.AddComponent<Light>();
         sun.type = LightType.Directional;
-        sun.color = new Color(0.55f, 0.65f, 1f);
+        sun.color = new Color(0.52f, 0.70f, 0.85f);
         sun.intensity = 0.55f;
         sun.shadows = LightShadows.Soft;
         sun.shadowStrength = 0.85f;
@@ -971,7 +971,7 @@ public class FpsGame : MonoBehaviour
         float hs = new Vector2(hvel.x, hvel.z).magnitude;
         bool moving = cc.isGrounded && hs > 0.3f;
         bobBlend = Mathf.MoveTowards(bobBlend, moving ? 1f : 0f, dt * 6f);
-        if (moving) stridePhase += dt * hs / 1.6f * Mathf.PI;
+        if (moving) stridePhase += dt * hs / 2.45f * Mathf.PI;
         int stepIdx = Mathf.FloorToInt(stridePhase / Mathf.PI);
         if (stepIdx != lastStepIdx) { lastStepIdx = stepIdx; if (moving && !(sprinting && runClip != null)) Footstep(hs); }
         if (sRun != null) sRun.volume = Mathf.MoveTowards(sRun.volume, (moving && sprinting) ? FpsSettings.fx * 0.75f : 0f, dt * 7f);
@@ -991,7 +991,7 @@ public class FpsGame : MonoBehaviour
         }
 
         // ads and fov
-        adsT = Mathf.MoveTowards(adsT, adsTarget, dt * 7f);
+        adsT = Mathf.MoveTowards(adsT, adsTarget, dt * 5.5f);
         sprintT = Mathf.MoveTowards(sprintT, sprinting ? 1f : 0f, dt * 6f);
         float fovT = Mathf.Lerp(65f + (sprinting ? 5f : 0f), 42f, Mathf.SmoothStep(0, 1, adsT));
         cam.GetComponent<Camera>().fieldOfView = Mathf.Lerp(cam.GetComponent<Camera>().fieldOfView, fovT, Mathf.Clamp01(dt * 12f));
