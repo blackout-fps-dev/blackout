@@ -51,6 +51,7 @@ public class FpsGame : MonoBehaviour
     Texture2D white;
     string error;
     float fpsSmooth = 60f;
+    bool ptOn; float ptT, ptSum, ptMin; int ptN;
     GUIStyle sBig, sMid, sSmall;
 
     IEnumerator Start()
@@ -2008,8 +2009,7 @@ public class FpsGame : MonoBehaviour
 
     void DrawMiniMap(Rect r)
     {
-        bool ptOn; float ptT, ptSum, ptMin; int ptN;
-    bool under = cc.transform.position.y < -1.2f;
+        bool under = cc.transform.position.y < -1.2f;
         float s = r.width / 70f;   // 70 m across
         RBox(r, new Color(0.02f, 0.03f, 0.05f, 0.72f), 10);
         GUI.BeginGroup(r);
