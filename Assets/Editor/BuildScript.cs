@@ -219,6 +219,8 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         });
 
         AssetDatabase.SaveAssets();
+        // the CC0 soldier ships as an fbx plus four loose texture maps: build its PBR material here
+        SoldierMat.Run();
     }
 
     public static void BuildAndroid()

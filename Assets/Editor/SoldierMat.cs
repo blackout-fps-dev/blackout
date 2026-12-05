@@ -1,0 +1,120 @@
+using System.IO;
+using UnityEditor;
+using UnityEngine;
+
+// Builds the PBR material for the CC0 soldier from the four texture maps that ship with it.
+// The Standard shader wants metallic in R and smoothness in A of a single map, so the metal and
+// roughness images are packed into one 1K texture at build time.
+public static class SoldierMat
+{
+    const string Dir = "Assets/Resources/Models/Soldier";
+    const string MatPath = Dir + "/SoldierBody.mat";
+    const string PackedPath = Dir + "/soldier_mg.png";
+
+    [MenuItem("FPS/Build soldier PBR material")]
+    public static void Run()
+    {
+        if (AssetDatabase.LoadAssetAtPath<Material>(MatPath) != null) return;
+
+        var baseTex = AssetDatabase.LoadAssetAtPath<Texture2D>(Dir + "/soldier-rigged_basecolor.jpg");
+        var normTex = AssetDatabase.LoadAssetAtPath<Texture2D>(Dir + "/soldier-rigged_normal.jpg");
+        var metTex = AssetDatabase.LoadAssetAtPath<Texture2D>(Dir + "/soldier-rigged_metallic-roughness_metallic.jpg");
+        var rouTex = AssetDatabase.LoadAssetAtPath<Texture2D>(Dir + "/soldier-rigged_metallic-roughness_roughness.jpg");
+        if (baseTex == null)
+        {
+            Debug.LogWarning("SOLDIERMAT: basecolor map missing, keeping the generated camo");
+            return;
+        }
+        SetNormal(normTex);
+        var packed = (metTex != null && rouTex != null) ? Pack(metTex, rouTex) : null;
+
+        var sh = Shader.Find("Standard");
+        if (sh == null) { Debug.LogWarning("SOLDIERMAT: Standard shader missing"); return; }
+        var m = new Material(sh);
+        m.name = "SoldierBody";
+        m.SetTexture("_MainTex", baseTex);
+        m.SetColor("_Color", Color.white);
+        if (normTex != null)
+        {
+            m.SetTexture("_BumpMap", normTex);
+            m.EnableKeyword("_NORMALMAP");
+            m.SetFloat("_BumpScale", 1f);
+        }
+        if (packed != null)
+        {
+            m.SetTexture("_MetallicGlossMap", packed);
+            m.EnableKeyword("_METALLICGLOSSMAP");
+            m.SetFloat("_SmoothnessTextureChannel", 0f);
+        }
+        m.SetFloat("_Glossiness", 1f);
+        m.SetFloat("_Metallic", 1f);
+        m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.BakedEmissive;
+        AssetDatabase.CreateAsset(m, MatPath);
+        AssetDatabase.SaveAssets();
+        Debug.Log("SOLDIERMAT: built " + MatPath);
+    }
+
+    static void SetNormal(Texture2D tex)
+    {
+        if (tex == null) return;
+        var path = AssetDatabase.GetAssetPath(tex);
+        var ti = AssetImporter.GetAtPath(path) as TextureImporter;
+        if (ti != null && ti.textureType != TextureImporterType.NormalMap)
+        {
+            ti.textureType = TextureImporterType.NormalMap;
+            ti.SaveAndReimport();
+        }
+    }
+
+    static Texture2D Pack(Texture2D met, Texture2D rou)
+    {
+        MakeReadable(met);
+        MakeReadable(rou);
+        met = AssetDatabase.LoadAssetAtPath<Texture2D>(AssetDatabase.GetAssetPath(met));
+        rou = AssetDatabase.LoadAssetAtPath<Texture2D>(AssetDatabase.GetAssetPath(rou));
+        if (met == null || rou == null) return null;
+
+        int size = 1024;
+        var srcM = met.GetPixels32();
+        var srcR = rou.GetPixels32();
+        int wm = met.width, wr = rou.width, hm = met.height, hr = rou.height;
+        var res = new Color32[size * size];
+        for (int y = 0; y < size; y++)
+        {
+            int ym = y * hm / size, yr = y * hr / size;
+            for (int x = 0; x < size; x++)
+            {
+                int xm = x * wm / size, xr = x * wr / size;
+                byte metal = srcM[ym * wm + xm].r;
+                byte rough = srcR[yr * wr + xr].r;
+                res[y * size + x] = new Color32(metal, 0, 0, (byte)(255 - rough));
+            }
+        }
+        var tex = new Texture2D(size, size, TextureFormat.RGBA32, true);
+        tex.SetPixels32(res);
+        tex.Apply(true);
+        File.WriteAllBytes(PackedPath, tex.EncodeToPNG());
+        Object.DestroyImmediate(tex);
+        AssetDatabase.ImportAsset(PackedPath, ImportAssetOptions.ForceUpdate);
+        var ti2 = AssetImporter.GetAtPath(PackedPath) as TextureImporter;
+        if (ti2 != null)
+        {
+            ti2.sRGBTexture = false;
+            ti2.alphaSource = TextureImporterAlphaSource.FromInput;
+            ti2.textureCompression = TextureImporterCompression.CompressedHQ;
+            ti2.SaveAndReimport();
+        }
+        return AssetDatabase.LoadAssetAtPath<Texture2D>(PackedPath);
+    }
+
+    static void MakeReadable(Texture2D t)
+    {
+        if (t == null) return;
+        var ti = AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(t)) as TextureImporter;
+        if (ti != null && !ti.isReadable)
+        {
+            ti.isReadable = true;
+            ti.SaveAndReimport();
+        }
+    }
+}

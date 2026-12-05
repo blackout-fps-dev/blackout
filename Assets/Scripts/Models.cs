@@ -258,8 +258,18 @@ public class Human
             useClips = new AnimationClip[7];
             for (int i = 0; i < 7; i++) useClips[i] = soldierClips[i];
         }
+        // the CC0 soldier brings its own 4K PBR maps; use them when the build produced the material
+        var pbrMat = useSoldier ? Resources.Load<Material>("Models/Soldier/SoldierBody") : null;
         foreach (var r in inst.GetComponentsInChildren<Renderer>())
         {
+            if (useSoldier && pbrMat != null)
+            {
+                var pm = new Material[Mathf.Max(1, r.sharedMaterials.Length)];
+                for (int i = 0; i < pm.Length; i++) pm[i] = pbrMat;
+                r.sharedMaterials = pm;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+                continue;
+            }
             if (useSoldier)
             {
                 // the model ships with no textures: dress it in generated camo uniform, dark helmet

@@ -19,6 +19,7 @@ the "Replace before release" column is what has to be cleared before publishing.
 | Menu music and sprint recording | audio | recorded by the user | owned by the user | no |
 | Voice callouts | squad callouts | generated TTS for this project | generated for the user | no |
 | Camo uniform, helmet and gear materials | soldier look | generated in the game's own code | original work | no |
+| Grab3D "Soldier" (800k-tri rigged FBX + 4K basecolor / normal / metallic / roughness maps) | the modern infantry soldier the player fights alongside and against; replaces the SWAT model | grab3d.com/models/characters/soldier | CC0 1.0, no attribution. Publisher's own note: AI-assisted, base mesh and textures generated with Meshy and cleaned in Blender, so a store that requires AI-content disclosure must be told | no |
 
 ## Rules
 - Nothing goes into the build without a row in this table.
