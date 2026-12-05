@@ -118,6 +118,8 @@ public class Human
     static readonly string[] clipNames = { "Pistol_Idle_Loop", "Walk_Loop", "Jog_Fwd_Loop", "Pistol_Aim_Neutral", "Pistol_Shoot", "Hit_Chest", "Death01" };
     static readonly bool[] looped = { true, true, true, true, false, false, false };
     static AnimationClip[] clips; static GameObject proto; static bool loaded;
+    static GameObject protoSoldier; static AnimationClip[] soldierClips; static bool soldierTried;
+    public bool soldierMode; Vector3 visualBase; Quaternion visualBaseRot;
 
     public Transform root, visual, headBone, handBone; public GameObject gun; public Transform head;
     public Renderer[] rs;
@@ -125,9 +127,36 @@ public class Human
     A baseA = A.Idle, one = A.Idle; float oneT; public bool dead; float deadHold;
     public bool ok;
 
+    static Transform FindLike(Transform t, string token)
+    {
+        if (t.name.ToLower().Contains(token.ToLower())) return t;
+        for (int i = 0; i < t.childCount; i++) { var r = FindLike(t.GetChild(i), token); if (r != null) return r; }
+        return null;
+    }
+
+    static void LoadSoldier()
+    {
+        if (soldierTried) return; soldierTried = true;
+        protoSoldier = Resources.Load<GameObject>("Models/Soldier/soldier");
+        if (protoSoldier == null) return;
+        var all = Resources.LoadAll<AnimationClip>("Models/Soldier");
+        soldierClips = new AnimationClip[3];
+        foreach (var c in all)
+        {
+            string n = c.name.ToLower();
+            if (n.Contains("idle")) soldierClips[0] = c;
+            else if (n.Contains("walk")) soldierClips[1] = c;
+            else if (n.Contains("run")) soldierClips[2] = c;
+        }
+        if (soldierClips[0] == null) soldierClips[0] = soldierClips[1] ?? soldierClips[2];
+        if (soldierClips[1] == null) soldierClips[1] = soldierClips[0];
+        if (soldierClips[2] == null) soldierClips[2] = soldierClips[1];
+    }
+
     static void Load()
     {
         if (loaded) return; loaded = true;
+        LoadSoldier();
         proto = Resources.Load<GameObject>("Models/Char/Superhero_Male_FullBody");
         var all = Resources.LoadAll<AnimationClip>("Models/Anim/UAL1_Standard");
         clips = new AnimationClip[clipNames.Length];
@@ -145,10 +174,12 @@ public class Human
     public static Human Create(Transform parent, Material body, Material eyes, Material brow, Color tint, GameObject gunPrefab)
     {
         Load();
-        if (proto == null) return null;
-        for (int i = 0; i < clips.Length; i++) if (clips[i] == null) return null;
-        var h = new Human(); h.root = parent;
-        var inst = UnityEngine.Object.Instantiate(proto, parent, false); inst.name = "Visual";
+        bool useSoldier = protoSoldier != null && soldierClips != null && soldierClips[0] != null;
+        var src = useSoldier ? protoSoldier : proto;
+        if (src == null) return null;
+        if (!useSoldier) for (int i = 0; i < clips.Length; i++) if (clips[i] == null) return null;
+        var h = new Human(); h.root = parent; h.soldierMode = useSoldier;
+        var inst = UnityEngine.Object.Instantiate(src, parent, false); inst.name = "Visual";
         h.visual = inst.transform; h.visual.localPosition = Vector3.zero; h.visual.localRotation = Quaternion.identity; h.visual.localScale = Vector3.one;
         // facing: toes ahead of the ankle
         var foot = Find(inst.transform, "foot_l"); var ball = Find(inst.transform, "ball_l");
@@ -166,8 +197,34 @@ public class Human
             var b2 = srs[0].bounds; foreach (var s in srs) b2.Encapsulate(s.bounds);
             h.visual.localPosition = new Vector3(0, parent.position.y - b2.min.y, 0);
         }
+        AnimationClip[] useClips = clips;
+        if (useSoldier)
+        {
+            useClips = new AnimationClip[7];
+            useClips[(int)A.Idle] = soldierClips[0];
+            useClips[(int)A.Walk] = soldierClips[1];
+            useClips[(int)A.Run] = soldierClips[2];
+            useClips[(int)A.Aim] = soldierClips[0];
+            useClips[(int)A.Shoot] = soldierClips[0];
+            useClips[(int)A.Hit] = soldierClips[0];
+            useClips[(int)A.Death] = soldierClips[0];
+        }
         foreach (var r in inst.GetComponentsInChildren<Renderer>())
         {
+            if (useSoldier)
+            {
+                // keep the model's own uniform texture, only tint it toward the team colour
+                var srcMats = r.sharedMaterials; var copy = new Material[srcMats.Length];
+                for (int i = 0; i < srcMats.Length; i++)
+                {
+                    var mm = srcMats[i] != null ? new Material(srcMats[i]) : new Material(body);
+                    if (mm.HasProperty("_Color")) mm.color = Color.Lerp(Color.white, tint * 1.9f, 0.42f);
+                    copy[i] = mm;
+                }
+                r.sharedMaterials = copy;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+                continue;
+            }
             string n = r.name.ToLower();
             Material m = body;
             if (n.Contains("eyebrow")) m = brow; else if (n.Contains("eye")) m = eyes;
@@ -178,15 +235,17 @@ public class Human
         }
         foreach (var s in srs) s.updateWhenOffscreen = true;
         h.rs = inst.GetComponentsInChildren<Renderer>();
-        h.headBone = Find(inst.transform, "Head"); h.handBone = Find(inst.transform, "hand_r");
+        h.headBone = useSoldier ? FindLike(inst.transform, "Head") : Find(inst.transform, "Head");
+        h.handBone = useSoldier ? FindLike(inst.transform, "RightHand") : Find(inst.transform, "hand_r");
+        if (h.handBone == null) h.handBone = FindLike(inst.transform, "hand");
         var an = inst.GetComponent<Animator>(); if (an == null) an = inst.AddComponent<Animator>();
         an.runtimeAnimatorController = null; an.applyRootMotion = false; an.cullingMode = AnimatorCullingMode.AlwaysAnimate;
         h.graph = PlayableGraph.Create("Human"); h.graph.SetTimeUpdateMode(DirectorUpdateMode.GameTime);
-        h.mix = AnimationMixerPlayable.Create(h.graph, clips.Length);
-        h.cp = new AnimationClipPlayable[clips.Length]; h.tm = new float[clips.Length]; h.wt = new float[clips.Length];
-        for (int i = 0; i < clips.Length; i++)
+        h.mix = AnimationMixerPlayable.Create(h.graph, useClips.Length);
+        h.cp = new AnimationClipPlayable[useClips.Length]; h.tm = new float[useClips.Length]; h.wt = new float[useClips.Length];
+        for (int i = 0; i < useClips.Length; i++)
         {
-            h.cp[i] = AnimationClipPlayable.Create(h.graph, clips[i]); h.cp[i].SetSpeed(0);
+            h.cp[i] = AnimationClipPlayable.Create(h.graph, useClips[i]); h.cp[i].SetSpeed(0);
             h.graph.Connect(h.cp[i], 0, h.mix, i); h.mix.SetInputWeight(i, i == 0 ? 1f : 0f);
         }
         h.wt[0] = 1f;
@@ -202,6 +261,7 @@ public class Human
         }
         try { DressMesh(inst, tint); } catch (System.Exception ex) { Debug.LogWarning("Cloth: " + ex.Message); }
         h.rs = inst.GetComponentsInChildren<Renderer>();
+        h.visualBase = h.visual.localPosition; h.visualBaseRot = h.visual.localRotation;
         h.ok = true;
         return h;
     }
@@ -347,9 +407,10 @@ public class Human
     }
 
     public void SetBase(A a) { if (!dead) baseA = a; }
-    public void Play(A a) { if (dead) return; one = a; oneT = Mathf.Min(clips[(int)a].length, a == A.Shoot ? 0.5f : 0.7f); tm[(int)a] = 0; }
+    public void Play(A a) { if (dead) return; one = a; float len = cps(a).length; oneT = Mathf.Min(len, a == A.Shoot ? 0.5f : 0.7f); tm[(int)a] = 0; }
+    AnimationClip cps(A a) { return soldierMode ? soldierClips[Mathf.Min(soldierClips.Length - 1, a == A.Run ? 2 : a == A.Walk ? 1 : 0)] : clips[(int)a]; }
     public void Die() { if (dead) return; dead = true; tm[(int)A.Death] = 0; deadHold = 0; }
-    public void Revive() { dead = false; baseA = A.Idle; oneT = 0; for (int i = 0; i < tm.Length; i++) tm[i] = 0; if (gun) gun.SetActive(true); }
+    public void Revive() { dead = false; baseA = A.Idle; oneT = 0; for (int i = 0; i < tm.Length; i++) tm[i] = 0; if (gun) gun.SetActive(true); if (soldierMode && visual != null) { visual.localRotation = visualBaseRot; visual.localPosition = visualBase; } }
 
     // called every frame
     public void Tick(float dt)
@@ -357,14 +418,16 @@ public class Human
         if (!ok) return;
         A target = dead ? A.Death : (oneT > 0 ? one : baseA);
         if (oneT > 0) oneT -= dt;
-        for (int i = 0; i < clips.Length; i++)
+        int nClips = tm.Length;
+        for (int i = 0; i < nClips; i++)
         {
             float goal = (i == (int)target) ? 1f : 0f;
             wt[i] = Mathf.MoveTowards(wt[i], goal, dt * (dead ? 8f : 6f));
             if (wt[i] > 0.001f)
             {
                 tm[i] += dt;
-                float len = clips[i].length;
+                float len = soldierMode ? cps((A)i).length : clips[i].length;
+                if (len <= 0.0001f) len = 1f;
                 float tt = looped[i] ? tm[i] % len : Mathf.Min(tm[i], len - 0.001f);
                 cp[i].SetTime(tt);
             }
@@ -373,6 +436,15 @@ public class Human
         if (sum < 0.001f) sum = 1f;
         for (int i = 0; i < wt.Length; i++) mix.SetInputWeight(i, wt[i] / sum);
         if (dead) { deadHold += dt; if (gun && deadHold > 0.4f) gun.SetActive(false); }
+        if (soldierMode && visual != null)
+        {
+            if (dead)
+            {
+                float k = Mathf.Clamp01(deadHold / 0.7f);
+                visual.localRotation = Quaternion.Slerp(visualBaseRot, visualBaseRot * Quaternion.Euler(-82f, 0f, 0f), k);
+                visual.localPosition = visualBase + Vector3.down * (0.35f * k);
+            }
+        }
         // head hit box and gun follow
         if (head != null && headBone != null) head.position = headBone.position + Vector3.up * 0.04f;
         if (gun != null && gun.activeSelf && handBone != null)
