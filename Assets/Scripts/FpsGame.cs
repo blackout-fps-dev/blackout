@@ -2008,7 +2008,8 @@ public class FpsGame : MonoBehaviour
 
     void DrawMiniMap(Rect r)
     {
-        bool under = cc.transform.position.y < -1.2f;
+        bool ptOn; float ptT, ptSum, ptMin; int ptN;
+    bool under = cc.transform.position.y < -1.2f;
         float s = r.width / 70f;   // 70 m across
         RBox(r, new Color(0.02f, 0.03f, 0.05f, 0.72f), 10);
         GUI.BeginGroup(r);
@@ -2152,6 +2153,23 @@ public class FpsGame : MonoBehaviour
         bool changed = false;
         if (tab == 0)
         {
+            Row(lx, y, "PERFORMANCE MODE");
+            int pm = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { "PERF", "BALANCED", "BATTERY", "AUTO" }, FpsSettings.perfMode);
+            if (pm != FpsSettings.perfMode && pm >= 0) { FpsSettings.perfMode = pm; FpsSettings.ApplyPerfMode(); FpsSettings.Apply(); FpsSettings.ApplyResolution(); changed = true; ResetStats(); }
+            y += rh;
+            Row(lx, y, "YOUR PHONE"); Txt(new Rect(cx, y, cw, rh * 0.8f), FpsSettings.DeviceLine() + "   -> preset " + new[] { "LOW", "MEDIUM", "HIGH", "ULTRA" }[FpsSettings.AutoPreset()], sSmall, FS(0.024f), new Color(1, 1, 1, 0.6f), TextAnchor.MiddleLeft);
+            y += rh;
+            Row(lx, y, "PERFORMANCE TEST");
+            if (!ptOn && UiBtn(new Rect(cx, y, cw * 0.45f, rh * 0.8f), "RUN 8 SECOND TEST", "play", false)) { ptOn = true; ptT = 8f; ptSum = 0f; ptN = 0; ptMin = 999f; }
+            if (ptOn)
+            {
+                float inst = 1f / Mathf.Max(1e-4f, Time.unscaledDeltaTime);
+                ptSum += inst; ptN++; if (inst < ptMin) ptMin = inst; ptT -= Time.unscaledDeltaTime;
+                if (ptT <= 0f) ptOn = false;
+            }
+            if (ptN > 0)
+                Txt(new Rect(cx + cw * 0.47f, y, cw * 0.53f, rh * 0.8f), (ptOn ? "measuring... " : "") + "avg " + (ptSum / ptN).ToString("0") + "   lowest " + ptMin.ToString("0"), sSmall, FS(0.024f), ptOn ? Accent : Ink, TextAnchor.MiddleLeft);
+            y += rh;
             Row(lx, y, "QUALITY PRESET"); int ps = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { "LOW", "MEDIUM", "HIGH", "ULTRA" }, FpsSettings.preset > 3 ? -1 : FpsSettings.preset);
             if (ps != (FpsSettings.preset > 3 ? -1 : FpsSettings.preset) && ps >= 0) { FpsSettings.ApplyPreset(ps); FpsSettings.Apply(); changed = true; ResetStats(); }
             if (FpsSettings.preset > 3) Txt(new Rect(cx + cw + 4, y, W * 0.1f, rh * 0.8f), "custom", sSmall, FS(0.024f), Accent, TextAnchor.MiddleLeft);

@@ -14,6 +14,7 @@ public static class FpsSettings
     public static bool showFps = true;
     public static float master = 0.9f, fx = 1f, music = 0.5f, voice = 1f, sens = 1f, hud = 1f;
     public static int maxHz = 60;
+    public static int perfMode = 1;        // 0 performance, 1 balanced, 2 battery, 3 auto-detect
     public static int nativeW, nativeH;
     public static readonly List<int> caps = new List<int>();
     static int appliedW = -1, appliedH = -1;
@@ -49,6 +50,7 @@ public static class FpsSettings
         master = PlayerPrefs.GetFloat("master", 0.9f); fx = PlayerPrefs.GetFloat("fx", 1f);
         music = PlayerPrefs.GetFloat("music", 0.5f); voice = PlayerPrefs.GetFloat("voice", 1f);
         sens = PlayerPrefs.GetFloat("sens", 1f); hud = PlayerPrefs.GetFloat("hud", 1f);
+        perfMode = PlayerPrefs.GetInt("perfMode", 1);
         DetectDisplay();
     }
 
@@ -58,8 +60,41 @@ public static class FpsSettings
         PlayerPrefs.SetInt("shadows", shadows); PlayerPrefs.SetInt("msaa", msaa);
         PlayerPrefs.SetInt("vignette", vignette ? 1 : 0); PlayerPrefs.SetInt("showFps", showFps ? 1 : 0);
         PlayerPrefs.SetFloat("master", master); PlayerPrefs.SetFloat("fx", fx); PlayerPrefs.SetFloat("music", music); PlayerPrefs.SetFloat("voice", voice);
-        PlayerPrefs.SetFloat("sens", sens); PlayerPrefs.SetFloat("hud", hud);
+        PlayerPrefs.SetFloat("sens", sens); PlayerPrefs.SetFloat("hud", hud); PlayerPrefs.SetInt("perfMode", perfMode);
         PlayerPrefs.Save();
+    }
+
+    // Picks a preset the phone can actually hold: cores, RAM, GPU memory and max texture size.
+    public static int AutoPreset()
+    {
+        int score = 0;
+        score += SystemInfo.processorCount >= 8 ? 2 : SystemInfo.processorCount >= 6 ? 1 : 0;
+        score += SystemInfo.systemMemorySize >= 6000 ? 2 : SystemInfo.systemMemorySize >= 4000 ? 1 : 0;
+        score += SystemInfo.graphicsMemorySize >= 1500 ? 2 : SystemInfo.graphicsMemorySize >= 800 ? 1 : 0;
+        score += SystemInfo.maxTextureSize >= 8192 ? 1 : 0;
+        if (score >= 6) return 3;
+        if (score >= 4) return 2;
+        if (score >= 2) return 1;
+        return 0;
+    }
+
+    public static string DeviceLine()
+    {
+        return SystemInfo.graphicsDeviceName + "  |  " + SystemInfo.processorCount + " cores  |  " +
+               SystemInfo.systemMemorySize + " MB RAM  |  GPU " + SystemInfo.graphicsMemorySize + " MB";
+    }
+
+    // performance first, battery first, or the automatic pick
+    public static void ApplyPerfMode()
+    {
+        switch (perfMode)
+        {
+            case 0: ApplyPreset(1); fpsCap = 60; resScale = 0.75f; shadows = 2; msaa = 0; break;
+            case 1: ApplyPreset(AutoPreset()); fpsCap = 60; break;
+            case 2: ApplyPreset(0); fpsCap = 30; resScale = 0.6f; shadows = 1; msaa = 0; break;
+            default: ApplyPreset(AutoPreset()); fpsCap = 60; break;
+        }
+        if (!caps.Contains(fpsCap)) { int best = caps[0]; foreach (int c in caps) if (c <= fpsCap) best = c; fpsCap = best; }
     }
 
     public static void ApplyPreset(int p)
