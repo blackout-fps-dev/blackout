@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The game builds its props with GameObject.CreatePrimitive, which attaches
+     colliders from native code. Nothing in managed code names those classes, so
+     IL2CPP stripping removed them and every primitive failed with
+     "class 'BoxCollider' doesn't exist". Keep the whole physics module. -->
+<linker>
+  <assembly fullname="UnityEngine.PhysicsModule" preserve="all" />
+</linker>
