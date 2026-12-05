@@ -66,7 +66,7 @@ public class FpsGame : MonoBehaviour
         Screen.orientation = ScreenOrientation.LandscapeLeft;
         Screen.sleepTimeout = SleepTimeout.NeverSleep;
 
-        FpsSettings.Load(); FpsSettings.Apply(); Input.multiTouchEnabled = true;
+        FpsSettings.Load(); LoadAtt(); FpsSettings.Apply(); Input.multiTouchEnabled = true;
         white = new Texture2D(1, 1); white.SetPixel(0, 0, Color.white); white.Apply();
 
         matGrey = LoadMat("Grey", new Color(0.55f, 0.56f, 0.58f), 0.1f);
@@ -221,6 +221,7 @@ public class FpsGame : MonoBehaviour
         weapon = new GameObject("Weapon").transform;
         weapon.SetParent(cam, false);
         weapon.localPosition = new Vector3(0.22f, -0.22f, 0.45f);
+        ApplyAttachments();
         BuildWeaponModel(0);
         BuildHand();
     }
@@ -616,7 +617,7 @@ public class FpsGame : MonoBehaviour
 
     void Respawn()
     {
-        dead = false; health = 100; kills = 0; grenCount = GrenMax; grenCd = 0f; ammoW[0] = 30; ammoW[1] = 12; ammoW[2] = 32; ammoW[3] = 6; ammoW[4] = 1; resW[0] = 120; resW[1] = 48; resW[2] = 128; resW[3] = 30; resW[4] = 0; if (curW != 0) { curW = 0; BuildWeaponModel(0); } mag = wpns[0].mag; ammo = ammoW[0]; reserve = resW[0]; reloadT = 0;
+        dead = false; health = 100; kills = 0; grenCount = GrenMax; grenCd = 0f; for (int wi = 0; wi < wpns.Length; wi++) { ammoW[wi] = wpns[wi].mag; resW[wi] = wpns[wi].reserveMax; } if (curW != 0) { curW = 0; BuildWeaponModel(0); } mag = wpns[0].mag; ammo = ammoW[0]; reserve = resW[0]; reloadT = 0;
         cc.enabled = false; cc.transform.position = MetroMap.PlayerStart; cc.enabled = true;
         yaw = MetroMap.PlayerYaw; pitch = 0; velY = 0;
         teamKills[0] = 0; teamKills[1] = 0;
@@ -625,7 +626,7 @@ public class FpsGame : MonoBehaviour
 
     // ---------------------------------------------------------------- input
     // ================================================================ state
-    enum St { Title, Playing, Paused, Settings, Credits, Map }
+    enum St { Title, Playing, Paused, Settings, Credits, Map, Loadout }
     St state = St.Title, settingsFrom = St.Title;
     int tab = 0;
 
@@ -642,10 +643,48 @@ public class FpsGame : MonoBehaviour
         new Wpn { name = "PISTOL", mag = 12, reserveMax = 60, cd = 0.20f, dmg = 30f, reloadTime = 1.4f, spreadBase = 0.35f, kick = 0.9f, auto = false },
         new Wpn { name = "SMG", mag = 32, reserveMax = 160, cd = 0.065f, dmg = 22f, reloadTime = 1.8f, spreadBase = 0.7f, kick = 0.38f, auto = true },
         new Wpn { name = "SHOTGUN", mag = 6, reserveMax = 36, cd = 0.85f, dmg = 15f, reloadTime = 2.6f, spreadBase = 1.0f, kick = 2.2f, auto = false },
-        new Wpn { name = "KNIFE", mag = 1, reserveMax = 0, cd = 0.62f, dmg = 150f, reloadTime = 0f, spreadBase = 0f, kick = 0.35f, auto = false } };
-    int curW = 0; readonly int[] ammoW = { 30, 12, 32, 6, 1 }; readonly int[] resW = { 120, 48, 128, 30, 0 };
-    static readonly string[] GunModel = { "AssaultRifle_2", "Pistol_1", "SubmachineGun_1", "Shotgun_1", "" };
-    static readonly float[] GunLen = { 1.00f, 0.40f, 0.82f, 1.08f, 0f }, GunTop = { 0.06f, 0.05f, 0.05f, 0.06f, 0f }, GunZ = { 0.30f, 0.22f, 0.26f, 0.32f, 0f };
+        new Wpn { name = "KNIFE", mag = 1, reserveMax = 0, cd = 0.62f, dmg = 150f, reloadTime = 0f, spreadBase = 0f, kick = 0.35f, auto = false },
+        new Wpn { name = "SNIPER", mag = 5, reserveMax = 30, cd = 1.15f, dmg = 110f, reloadTime = 2.8f, spreadBase = 0.08f, kick = 2.6f, auto = false },
+        new Wpn { name = "LMG", mag = 75, reserveMax = 225, cd = 0.075f, dmg = 30f, reloadTime = 3.4f, spreadBase = 0.85f, kick = 0.72f, auto = true } };
+    // weapon attachments, chosen in the loadout screen and applied to the real weapon stats
+    bool attScope, attMag, attSup, attGrip; bool attApplied;
+    float[] baseMag, baseKick, baseSpread; int[] baseRes;
+    void LoadAtt()
+    {
+        attScope = PlayerPrefs.GetInt("att_scope", 0) == 1;
+        attMag = PlayerPrefs.GetInt("att_mag", 0) == 1;
+        attSup = PlayerPrefs.GetInt("att_sup", 0) == 1;
+        attGrip = PlayerPrefs.GetInt("att_grip", 0) == 1;
+    }
+    void SaveAtt()
+    {
+        PlayerPrefs.SetInt("att_scope", attScope ? 1 : 0);
+        PlayerPrefs.SetInt("att_mag", attMag ? 1 : 0);
+        PlayerPrefs.SetInt("att_sup", attSup ? 1 : 0);
+        PlayerPrefs.SetInt("att_grip", attGrip ? 1 : 0);
+        PlayerPrefs.Save();
+    }
+    void ApplyAttachments()
+    {
+        if (baseMag == null)
+        {
+            baseMag = new float[wpns.Length]; baseKick = new float[wpns.Length]; baseSpread = new float[wpns.Length]; baseRes = new int[wpns.Length];
+            for (int i = 0; i < wpns.Length; i++) { baseMag[i] = wpns[i].mag; baseKick[i] = wpns[i].kick; baseSpread[i] = wpns[i].spreadBase; baseRes[i] = wpns[i].reserveMax; }
+            attApplied = true;
+        }
+        for (int i = 0; i < wpns.Length; i++)
+        {
+            if (i == 4) continue;   // the knife has no ammo or recoil to tune
+            wpns[i].mag = Mathf.Max(1, Mathf.RoundToInt(baseMag[i] * (attMag ? 1.5f : 1f)));
+            wpns[i].reserveMax = Mathf.RoundToInt(baseRes[i] * (attMag ? 1.5f : 1f));
+            wpns[i].kick = baseKick[i] * (attGrip ? 0.72f : 1f);
+            wpns[i].spreadBase = baseSpread[i] * (attSup ? 0.88f : 1f);
+        }
+        if (mag > wpns[curW].mag) mag = wpns[curW].mag;
+    }
+    int curW = 0; readonly int[] ammoW = { 30, 12, 32, 6, 1, 5, 75 }; readonly int[] resW = { 120, 48, 128, 30, 0, 30, 225 };
+    static readonly string[] GunModel = { "AssaultRifle_2", "Pistol_1", "SubmachineGun_1", "Shotgun_1", "", "AssaultRifle_2", "SubmachineGun_1" };
+    static readonly float[] GunLen = { 1.00f, 0.40f, 0.82f, 1.08f, 0f, 1.28f, 1.06f }, GunTop = { 0.06f, 0.05f, 0.05f, 0.06f, 0f, 0.055f, 0.07f }, GunZ = { 0.30f, 0.22f, 0.26f, 0.32f, 0f, 0.34f, 0.32f };
     float reloadTotal = 2f; int reloadStage;
     int shotIdx; float recoilIdxT, spreadAdd, spread = 0.5f, hitMarkerT; bool hitKill;
     readonly List<string> feedText = new List<string>(); readonly List<float> feedT = new List<float>();
@@ -1105,7 +1144,7 @@ public class FpsGame : MonoBehaviour
         // ads and fov
         adsT = Mathf.MoveTowards(adsT, adsTarget, dt * 5.5f);
         sprintT = Mathf.MoveTowards(sprintT, sprinting ? 1f : 0f, dt * 6f);
-        float fovT = Mathf.Lerp(65f + (sprinting ? 5f : 0f), 42f, Mathf.SmoothStep(0, 1, adsT));
+        float fovT = Mathf.Lerp(65f + (sprinting ? 5f : 0f), attScope ? 28f : 42f, Mathf.SmoothStep(0, 1, adsT));
         cam.GetComponent<Camera>().fieldOfView = Mathf.Lerp(cam.GetComponent<Camera>().fieldOfView, fovT, Mathf.Clamp01(dt * 12f));
 
         // weapon pose: hip, ads, sprint, bob, sway, recoil, reload
@@ -1251,7 +1290,11 @@ public class FpsGame : MonoBehaviour
         float hk = Mathf.Sin(shotIdx * 1.9f) * 0.30f * ae + UnityEngine.Random.Range(-0.08f, 0.08f);
         pitch -= vk; yaw += hk; recoilVis += vk * 1.2f; recoil = 1f; spreadAdd += 0.22f;
         muzzleLight.intensity = 6f; flashT = 0.05f;
-        if (curW == 3) PlayFx(gunSh, 1f); else PlayFx((curW == 0 ? gunC : curW == 1 ? gunP : gunS)[UnityEngine.Random.Range(0, 3)], curW == 1 ? 0.85f : 1f);
+        float gv = (curW == 1 ? 0.85f : 1f) * (attSup ? 0.5f : 1f);
+        if (curW == 3) PlayFx(gunSh, gv);
+        else if (curW == 5) PlayFx(gunSh, gv * 1.15f);
+        else if (curW == 6) PlayFx(gunC[UnityEngine.Random.Range(0, 3)], gv * 0.95f);
+        else PlayFx((curW == 0 ? gunC : curW == 1 ? gunP : gunS)[UnityEngine.Random.Range(0, 3)], gv);
 
         int pellets = curW == 3 ? 8 : 1;
         for (int pel = 0; pel < pellets; pel++)
@@ -1825,6 +1868,7 @@ public class FpsGame : MonoBehaviour
             case St.Settings: DrawSettings(); break;
             case St.Credits: DrawCredits(); break;
             case St.Map: DrawFullMap(); break;
+            case St.Loadout: DrawLoadout(); break;
         }
     }
 
@@ -2024,8 +2068,9 @@ public class FpsGame : MonoBehaviour
         Txt(new Rect(W * 0.06f, H * 0.27f, W * 0.5f, H * 0.05f), "REFERENCE PROTOTYPE  -  NOT FOR DISTRIBUTION", sSmall, FS(0.026f), Accent, TextAnchor.MiddleLeft);
         float bw = W * 0.30f, bh = H * 0.12f, x = W * 0.06f, y = H * 0.40f;
         if (UiBtn(new Rect(x, y, bw, bh), "PLAY", "play", true)) StartGame();
-        if (UiBtn(new Rect(x, y + bh * 1.2f, bw, bh), "SETTINGS", "gear", false)) { settingsFrom = St.Title; SetState(St.Settings); }
-        if (UiBtn(new Rect(x, y + bh * 2.4f, bw, bh), "CREDITS", "info", false)) SetState(St.Credits);
+        if (UiBtn(new Rect(x, y + bh * 1.2f, bw, bh), "LOADOUT", "controls", false)) SetState(St.Loadout);
+        if (UiBtn(new Rect(x, y + bh * 2.4f, bw, bh), "SETTINGS", "gear", false)) { settingsFrom = St.Title; SetState(St.Settings); }
+        if (UiBtn(new Rect(x, y + bh * 3.6f, bw, bh), "CREDITS", "info", false)) SetState(St.Credits);
         Txt(new Rect(W * 0.06f, H * 0.93f, W * 0.8f, H * 0.04f), Version + "   |   display max " + FpsSettings.maxHz + " Hz", sSmall, FS(0.022f), new Color(1, 1, 1, 0.45f), TextAnchor.MiddleLeft);
     }
 
@@ -2053,6 +2098,42 @@ public class FpsGame : MonoBehaviour
                    "Models (CC0, by Quaternius): Universal Base Characters, Universal Animation Library, Ultimate Gun Pack, Realistic Car Pack, Downtown City MegaKit (buildings).  https://quaternius.com\n\nGun and reload sounds: OpenGameArt CC0 (Free Firearm Sound Library and reload packs).\nAudio: background music and sprint sound are the user's own recordings.\n\nPlanned, not yet in this build: AK model by adeniky (CGTrader, free licence, credit required),\nPoly Haven CC0 props, CC0 audio.\n\n" +
                    "Audio in this build is generated in code as a placeholder.\nLevel layout: reference prototype, to be replaced with an original design before any release.\n\nMade with Unity.";
         Txt(new Rect(W * 0.06f, H * 0.2f, W * 0.88f, H * 0.7f), t, sSmall, FS(0.03f), Ink, TextAnchor.UpperLeft);
+    }
+
+    void DrawLoadout()
+    {
+        float W = Screen.width, H = Screen.height;
+        Dim(0.86f);
+        var pr = new Rect(W * 0.05f, H * 0.04f, W * 0.9f, H * 0.92f); RBox(pr, Panel, 18);
+        if (UiBtn(new Rect(pr.x + 14, pr.y + 14, H * 0.1f, H * 0.1f), "", "back", false)) { SaveAtt(); SetState(St.Title); }
+        Txt(new Rect(pr.x + H * 0.14f, pr.y + 14, W * 0.5f, H * 0.1f), "LOADOUT", sBig, FS(0.065f), Ink, TextAnchor.MiddleLeft);
+        Txt(new Rect(pr.x + W * 0.5f, pr.y + 14, pr.width - W * 0.55f, H * 0.1f), "tap an attachment to fit or remove it", sSmall, FS(0.026f), new Color(1, 1, 1, 0.55f), TextAnchor.MiddleRight);
+        float lx = pr.x + W * 0.03f, rh = H * 0.082f, y = pr.y + H * 0.15f;
+        for (int i = 0; i < wpns.Length; i++)
+        {
+            var rr = new Rect(lx, y, pr.width - W * 0.06f, rh * 0.76f);
+            RBox(rr, new Color(0.055f, 0.065f, 0.085f, 0.92f), 8);
+            Txt(new Rect(rr.x + 14, rr.y, rr.width * 0.30f, rr.height), (i + 1) + "   " + wpns[i].name, sMid, FS(0.032f), i == 0 ? Accent : Ink, TextAnchor.MiddleLeft);
+            Txt(new Rect(rr.x + rr.width * 0.32f, rr.y, rr.width * 0.66f, rr.height),
+                (i == 4 ? "melee" : "mag " + wpns[i].mag + " / reserve " + wpns[i].reserveMax) + "    dmg " + Mathf.RoundToInt(wpns[i].dmg) + "    recoil " + wpns[i].kick.ToString("0.00") + "    spread " + wpns[i].spreadBase.ToString("0.00"),
+                sSmall, FS(0.026f), new Color(1, 1, 1, 0.62f), TextAnchor.MiddleLeft);
+            y += rh * 0.84f;
+        }
+        y += rh * 0.3f;
+        Txt(new Rect(lx, y, pr.width, rh * 0.6f), "ATTACHMENTS  -  they change the numbers above", sMid, FS(0.03f), Accent, TextAnchor.MiddleLeft);
+        y += rh * 0.85f;
+        string[] an = { "SCOPE   tighter aim zoom", "EXTENDED MAG   +50% rounds", "SUPPRESSOR   quieter, tighter spread", "GRIP   less recoil" };
+        bool[] av = { attScope, attMag, attSup, attGrip };
+        for (int i = 0; i < 4; i++)
+        {
+            if (UiBtn(new Rect(lx, y, pr.width - W * 0.06f, rh * 0.72f), an[i], "", av[i]))
+            {
+                av[i] = !av[i];
+                if (i == 0) attScope = av[0]; else if (i == 1) attMag = av[1]; else if (i == 2) attSup = av[2]; else attGrip = av[3];
+                ApplyAttachments(); SaveAtt(); PlayUi();
+            }
+            y += rh * 0.8f;
+        }
     }
 
     void DrawSettings()
