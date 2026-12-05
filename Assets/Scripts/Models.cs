@@ -259,7 +259,7 @@ public class Human
             foreach (var c in g.GetComponentsInChildren<Collider>()) UnityEngine.Object.Destroy(c);
             h.gun = holder.gameObject;
         }
-        try { DressMesh(inst, tint); } catch (System.Exception ex) { Debug.LogWarning("Cloth: " + ex.Message); }
+        if (!useSoldier) { try { DressMesh(inst, tint); } catch (System.Exception ex) { Debug.LogWarning("Cloth: " + ex.Message); } }
         h.rs = inst.GetComponentsInChildren<Renderer>();
         h.visualBase = h.visual.localPosition; h.visualBaseRot = h.visual.localRotation;
         h.ok = true;
