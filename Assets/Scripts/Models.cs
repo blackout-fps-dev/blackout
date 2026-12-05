@@ -140,14 +140,21 @@ public class Human
         protoSoldier = Resources.Load<GameObject>("Models/Soldier/soldier");
         if (protoSoldier == null) return;
         var all = Resources.LoadAll<AnimationClip>("Models/Soldier");
-        soldierClips = new AnimationClip[3];
+        soldierClips = new AnimationClip[7];
         foreach (var c in all)
         {
-            string n = c.name.ToLower();
-            if (n.Contains("idle")) soldierClips[0] = c;
-            else if (n.Contains("walk")) soldierClips[1] = c;
-            else if (n.Contains("run")) soldierClips[2] = c;
+            string n = c.name;
+            for (int i = 0; i < clipNames.Length; i++)
+                if (n == clipNames[i] || n.EndsWith("|" + clipNames[i])) soldierClips[i] = c;
         }
+        // retargeted clips are named like the UAL1 ones; the glb only has Idle/Walk/Run as a fallback
+        if (soldierClips[0] == null) foreach (var c in all) if (c.name.ToLower().Contains("idle")) { soldierClips[0] = c; break; }
+        if (soldierClips[1] == null) foreach (var c in all) if (c.name.ToLower().Contains("walk")) { soldierClips[1] = c; break; }
+        if (soldierClips[2] == null) foreach (var c in all) if (c.name.ToLower().Contains("run")) { soldierClips[2] = c; break; }
+        if (soldierClips[3] == null) soldierClips[3] = soldierClips[0];
+        if (soldierClips[4] == null) soldierClips[4] = soldierClips[0];
+        if (soldierClips[5] == null) soldierClips[5] = soldierClips[0];
+        if (soldierClips[6] == null) soldierClips[6] = soldierClips[0];
         if (soldierClips[0] == null) soldierClips[0] = soldierClips[1] ?? soldierClips[2];
         if (soldierClips[1] == null) soldierClips[1] = soldierClips[0];
         if (soldierClips[2] == null) soldierClips[2] = soldierClips[1];
@@ -201,13 +208,7 @@ public class Human
         if (useSoldier)
         {
             useClips = new AnimationClip[7];
-            useClips[(int)A.Idle] = soldierClips[0];
-            useClips[(int)A.Walk] = soldierClips[1];
-            useClips[(int)A.Run] = soldierClips[2];
-            useClips[(int)A.Aim] = soldierClips[0];
-            useClips[(int)A.Shoot] = soldierClips[0];
-            useClips[(int)A.Hit] = soldierClips[0];
-            useClips[(int)A.Death] = soldierClips[0];
+            for (int i = 0; i < 7; i++) useClips[i] = soldierClips[i];
         }
         foreach (var r in inst.GetComponentsInChildren<Renderer>())
         {

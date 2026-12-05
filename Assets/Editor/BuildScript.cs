@@ -8,7 +8,11 @@ using UnityEngine;
 public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
 {
     public int callbackOrder { get { return 0; } }
-    public void OnPreprocessBuild(BuildReport report) { ApplySettings(); }
+    public void OnPreprocessBuild(BuildReport report)
+    {
+        try { Retarget.Run(); } catch (System.Exception e) { Debug.LogWarning("RETARGET: " + e.Message); }
+        ApplySettings();
+    }
 
     static void MakeMat(string name, Color c, float gloss)
     {
@@ -57,6 +61,7 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
 
     public static void Prepare()
     {
+        try { Retarget.Run(); } catch (System.Exception e) { Debug.LogWarning("RETARGET: " + e.Message); }
         if (!File.Exists("Assets/Scenes/Fps.unity") || !File.Exists("Assets/Resources/FpsMats/Fx.mat") || !File.Exists("Assets/Resources/FpsMats/Concrete.mat") || !File.Exists("Assets/Resources/FpsMats/Sky.mat")) MakeAssets();
         ApplySettings();
     }
