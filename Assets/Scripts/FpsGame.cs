@@ -796,6 +796,7 @@ public class FpsGame : MonoBehaviour
         UpdateEnemies(dt);
         UpdateFx(dt);
         if (hurtT > 0) hurtT -= dt;
+        UpdateGibs(dt);
         for (int fi = 0; fi < MetroMap.Flicker.Count; fi++) { var fl = MetroMap.Flicker[fi]; if (fl != null) fl.intensity = (Mathf.PerlinNoise(Time.time * (6f + fi), fi * 7.3f) > 0.35f) ? 1.1f : 0.15f; }
     }
 
@@ -846,17 +847,114 @@ public class FpsGame : MonoBehaviour
             {
                 bool head = hit.collider.gameObject.name == "Head";
                 e.hp -= head ? 100f : w.dmg; e.flash = 0.08f; e.alert = true;
-                hitMarkerT = 0.18f; hitKill = false; PlayFx(cHit, 0.9f);
+                hitMarkerT = 0.18f; hitKill = false; PlayFx(cHit, 0.9f); BloodBurst(hit.point, dir, e.hp <= 0);
                 if (e.hp <= 0)
                 {
                     kills++; hitKill = true; e.t.gameObject.SetActive(false); Invoke("RespawnEnemies", 6f);
                     feedText.Add("YOU eliminated " + e.t.name.ToUpper() + (head ? "  (headshot)" : "")); feedT.Add(4f); if (feedT.Count > 4) { feedT.RemoveAt(0); feedText.RemoveAt(0); }
                 }
             }
+            if (e == null) AddHole(hit.point, hit.normal);
             Spark(hit.point + hit.normal * 0.02f);
         }
         lastShotT = Time.time;
         AddTracer(muzzle.position, end);
+    }
+
+    // ---------------------------------------------------------------- impact marks and blood
+    // Bullet holes and blood stay where they land. Pool caps: 400 holes, 160 blood marks; after that the oldest is reused.
+    readonly List<Transform> holes = new List<Transform>(), bloods = new List<Transform>(); int holeI, bloodI;
+    Mesh discMesh, blobMesh;
+    class Gib { public Transform t; public Vector3 v; public float life; }
+    readonly List<Gib> gibs = new List<Gib>();
+    System.Random markRng = new System.Random(5);
+
+    Mesh MakeDisc(int n, float r, float jitter, int seed)
+    {
+        var rnd = new System.Random(seed);
+        var v = new List<Vector3>(); var t = new List<int>(); var nr = new List<Vector3>();
+        v.Add(Vector3.zero); nr.Add(Vector3.back);
+        for (int i = 0; i < n; i++)
+        {
+            float a = i * Mathf.PI * 2f / n, rr = r * (1f - jitter + jitter * 2f * (float)rnd.NextDouble());
+            v.Add(new Vector3(Mathf.Cos(a) * rr, Mathf.Sin(a) * rr, 0)); nr.Add(Vector3.back);
+        }
+        for (int i = 0; i < n; i++) { int a = 1 + i, b = 1 + (i + 1) % n; t.Add(0); t.Add(a); t.Add(b); t.Add(0); t.Add(b); t.Add(a); }
+        var m = new Mesh(); m.SetVertices(v); m.SetNormals(nr); m.SetTriangles(t, 0); m.RecalculateBounds(); return m;
+    }
+
+    Transform MakeMark(Mesh m, Material mat)
+    {
+        var g = new GameObject("Mark");
+        g.AddComponent<MeshFilter>().sharedMesh = m;
+        var r = g.AddComponent<MeshRenderer>(); r.sharedMaterial = mat; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false;
+        return g.transform;
+    }
+
+    void AddHole(Vector3 p, Vector3 n)
+    {
+        if (discMesh == null) { discMesh = MakeDisc(10, 1f, 0.35f, 3); blobMesh = MakeDisc(14, 1f, 0.55f, 9); }
+        Transform root;
+        if (holes.Count < 400)
+        {
+            root = new GameObject("Hole").transform;
+            var chip = MakeMark(discMesh, matDark); chip.SetParent(root, false); chip.localScale = Vector3.one * 0.075f; chip.localPosition = Vector3.zero;
+            var core = MakeMark(discMesh, matGun); core.SetParent(root, false); core.localScale = Vector3.one * 0.028f; core.localPosition = new Vector3(0, 0, -0.004f);
+            holes.Add(root);
+        }
+        else { root = holes[holeI]; holeI = (holeI + 1) % holes.Count; }
+        root.position = p + n * 0.012f;
+        root.rotation = Quaternion.LookRotation(-n, Mathf.Abs(n.y) > 0.9f ? Vector3.forward : Vector3.up) * Quaternion.Euler(0, 0, markRng.Next(360));
+    }
+
+    void AddBlood(Vector3 p, Vector3 n, float size)
+    {
+        if (discMesh == null) { discMesh = MakeDisc(10, 1f, 0.35f, 3); blobMesh = MakeDisc(14, 1f, 0.55f, 9); }
+        for (int k = 0; k < 3; k++)
+        {
+            Transform t;
+            if (bloods.Count < 160) { t = MakeMark(blobMesh, matRed); t.GetComponent<Renderer>().sharedMaterial = matRed; bloods.Add(t); }
+            else { t = bloods[bloodI]; bloodI = (bloodI + 1) % bloods.Count; }
+            float sz = size * (k == 0 ? 1f : 0.35f + 0.25f * (float)markRng.NextDouble());
+            Vector3 off = k == 0 ? Vector3.zero : Quaternion.LookRotation(n) * new Vector3((float)markRng.NextDouble() - 0.5f, (float)markRng.NextDouble() - 0.5f, 0) * size * 2.2f;
+            t.position = p + off + n * (0.014f + 0.002f * k);
+            t.rotation = Quaternion.LookRotation(-n, Mathf.Abs(n.y) > 0.9f ? Vector3.forward : Vector3.up) * Quaternion.Euler(0, 0, markRng.Next(360));
+            t.localScale = new Vector3(sz, sz * (0.6f + 0.5f * (float)markRng.NextDouble()), 1f);
+        }
+    }
+
+    void BloodBurst(Vector3 p, Vector3 dir, bool kill)
+    {
+        int n = kill ? 16 : 7;
+        for (int i = 0; i < n; i++)
+        {
+            var g = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var col = g.GetComponent<Collider>(); if (col) Destroy(col);
+            g.GetComponent<Renderer>().sharedMaterial = matRed; g.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            g.transform.position = p; g.transform.localScale = Vector3.one * (0.03f + 0.04f * (float)markRng.NextDouble());
+            var v = dir * (1.5f + 3f * (float)markRng.NextDouble()) + new Vector3((float)markRng.NextDouble() - 0.5f, 0.2f + (float)markRng.NextDouble(), (float)markRng.NextDouble() - 0.5f) * 2.5f;
+            gibs.Add(new Gib { t = g.transform, v = v, life = 1.6f });
+        }
+        // splash on the surface behind the target
+        RaycastHit h;
+        if (Physics.Raycast(p, dir, out h, 4f, NavMask, QueryTriggerInteraction.Ignore)) AddBlood(h.point, h.normal, kill ? 0.3f : 0.18f);
+        if (kill && Physics.Raycast(p, Vector3.down, out h, 4f, NavMask, QueryTriggerInteraction.Ignore)) AddBlood(h.point, h.normal, 0.55f);
+    }
+
+    void UpdateGibs(float dt)
+    {
+        for (int i = gibs.Count - 1; i >= 0; i--)
+        {
+            var g = gibs[i]; g.life -= dt; g.v += Vector3.down * 9.8f * dt;
+            Vector3 np = g.t.position + g.v * dt; RaycastHit h;
+            if (Physics.Linecast(g.t.position, np, out h, NavMask, QueryTriggerInteraction.Ignore))
+            {
+                AddBlood(h.point, h.normal, 0.05f + 0.07f * (float)markRng.NextDouble());
+                Destroy(g.t.gameObject); gibs.RemoveAt(i); continue;
+            }
+            g.t.position = np;
+            if (g.life <= 0) { Destroy(g.t.gameObject); gibs.RemoveAt(i); }
+        }
     }
 
     void RespawnEnemies()
