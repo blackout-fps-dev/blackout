@@ -104,10 +104,10 @@ public static class Retarget
         // The soldier is a plain FBX with a Mixamo skeleton: import it as a generic rig so the raw
         // bone transforms are exposed and our baked clips bind to them directly.
         var mi = AssetImporter.GetAtPath(DstPath) as ModelImporter;
-        if (mi != null && (mi.animationType != ModelImporterAnimationType.Generic || mi.importAnimation))
+        if (mi != null && (mi.animationType != ModelImporterAnimationType.Human || mi.importAnimation))
         {
-            Debug.Log("RETARGET: setting " + DstPath + " to generic rig, no imported animation");
-            mi.animationType = ModelImporterAnimationType.Generic;
+            Debug.Log("RETARGET: setting " + DstPath + " to humanoid rig, no imported animation");
+            mi.animationType = ModelImporterAnimationType.Human;
             mi.importAnimation = false;
             mi.importBlendShapes = false;
             mi.SaveAndReimport();
