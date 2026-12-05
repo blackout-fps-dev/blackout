@@ -97,6 +97,14 @@ public static class Retarget
         if (Done()) return;
         foreach (var ap in AssetDatabase.GetAllAssetPaths())
             if (ap.Contains("Models/Soldier")) Debug.Log("RETRACHPATH " + ap + " type=" + AssetDatabase.GetMainAssetTypeAtPath(ap));
+        // The Library cache can keep a .glb imported as a plain asset from before glTFast existed.
+        // Force one reimport so the glTFast scripted importer runs and the prefab is real.
+        var dstType = AssetDatabase.GetMainAssetTypeAtPath(DstPath);
+        if (dstType != null && dstType != typeof(GameObject))
+        {
+            Debug.Log("RETARGET: forcing reimport of " + DstPath + " (was " + dstType.Name + ")");
+            AssetDatabase.ImportAsset(DstPath, ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);
+        }
         var srcPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(SrcPath);
         var dstPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(DstPath);
         if (srcPrefab == null) { Debug.LogWarning("RETARGET: source fbx not found"); return; }
