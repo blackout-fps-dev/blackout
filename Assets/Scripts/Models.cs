@@ -232,6 +232,7 @@ public class Human
         var src = useSoldier ? protoSoldier : proto;
         if (src == null) return null;
         if (!useSoldier) for (int i = 0; i < clips.Length; i++) if (clips[i] == null) return null;
+        int variant = useSoldier ? soldierSeq++ % 3 : 0;
         var h = new Human(); h.root = parent; h.soldierMode = useSoldier;
         var inst = UnityEngine.Object.Instantiate(src, parent, false); inst.name = "Visual";
         h.visual = inst.transform; h.visual.localPosition = Vector3.zero; h.visual.localRotation = Quaternion.identity; h.visual.localScale = Vector3.one;
@@ -261,14 +262,10 @@ public class Human
         {
             if (useSoldier)
             {
-                // keep the model's own uniform texture, only tint it toward the team colour
+                // the model ships with no textures: dress it in generated camo uniform, dark helmet
+                // and gunmetal gear, cycling three palettes so a squad is not eight identical clones
                 var srcMats = r.sharedMaterials; var copy = new Material[srcMats.Length];
-                for (int i = 0; i < srcMats.Length; i++)
-                {
-                    var mm = srcMats[i] != null ? new Material(srcMats[i]) : new Material(body);
-                    if (mm.HasProperty("_Color")) mm.color = Color.Lerp(Color.white, tint * 1.9f, 0.42f);
-                    copy[i] = mm;
-                }
+                for (int i = 0; i < srcMats.Length; i++) copy[i] = SoldierMat(srcMats[i] != null ? srcMats[i].name : "Body", tint, variant);
                 r.sharedMaterials = copy;
                 r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
                 continue;
@@ -325,6 +322,87 @@ public class Human
         m.color = c;
         if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", gloss);
         if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0.05f);
+        return m;
+    }
+
+    // ---------------------------------------------------------------- soldier materials
+    // The SWAT model ships without textures, so the uniform, gear and weapon materials are made
+    // here: a procedurally generated camo albedo per variant, with roughness and metalness set to
+    // real values. Three palettes cycle so a squad never looks like clones of one soldier.
+    static readonly Dictionary<string, Material> solMats = new Dictionary<string, Material>();
+    static readonly Dictionary<int, Texture2D> camoTex = new Dictionary<int, Texture2D>();
+    static int soldierSeq;
+
+    static readonly Color[][] Palettes = {
+        new[]{ new Color(0.19f, 0.22f, 0.15f), new Color(0.10f, 0.12f, 0.09f), new Color(0.30f, 0.31f, 0.22f) },   // olive woodland
+        new[]{ new Color(0.33f, 0.29f, 0.20f), new Color(0.19f, 0.16f, 0.12f), new Color(0.46f, 0.41f, 0.30f) },   // desert tan
+        new[]{ new Color(0.17f, 0.19f, 0.21f), new Color(0.09f, 0.10f, 0.12f), new Color(0.29f, 0.32f, 0.35f) }    // urban grey
+    };
+
+    static Texture2D Camo(int variant, Color team)
+    {
+        Texture2D t;
+        if (camoTex.TryGetValue(variant, out t) && t != null) return t;
+        var pal = Palettes[Mathf.Abs(variant) % Palettes.Length];
+        Color a = Color.Lerp(pal[0], team, 0.18f), b = pal[1], c = pal[2];
+        const int S = 256;
+        var px = new Color[S * S];
+        for (int i = 0; i < px.Length; i++) px[i] = a;
+        var rnd = new System.Random(101 + variant);
+        for (int k = 0; k < 90; k++)
+        {
+            int cx = rnd.Next(S), cy = rnd.Next(S), r = 5 + rnd.Next(20);
+            var col = rnd.Next(2) == 0 ? b : c;
+            for (int y = -r; y <= r; y++)
+                for (int x = -r; x <= r; x++)
+                {
+                    if (x * x + y * y > r * r) continue;
+                    int ix = ((cx + x) % S + S) % S, iy = ((cy + y) % S + S) % S;
+                    px[iy * S + ix] = col;
+                }
+        }
+        // fine weave so the cloth is not flat colour up close
+        for (int i = 0; i < px.Length; i++)
+        {
+            float n = ((i * 7919) % 13) / 13f - 0.5f;
+            px[i] = new Color(Mathf.Clamp01(px[i].r + n * 0.045f), Mathf.Clamp01(px[i].g + n * 0.045f), Mathf.Clamp01(px[i].b + n * 0.045f), 1f);
+        }
+        t = new Texture2D(S, S, TextureFormat.RGBA32, true);
+        t.SetPixels(px); t.wrapMode = TextureWrapMode.Repeat; t.filterMode = FilterMode.Trilinear; t.Apply(true);
+        camoTex[variant] = t;
+        return t;
+    }
+
+    static Material SoldierMat(string name, Color team, int variant)
+    {
+        string key = name + "|" + variant + "|" + ColorUtility.ToHtmlStringRGB(team);
+        Material m;
+        if (solMats.TryGetValue(key, out m) && m != null) return m;
+        string n = (name ?? "").ToLower();
+        if (n.Contains("eyelash") || n.Contains("eye"))
+        {
+            m = GearMat(new Color(0.10f, 0.08f, 0.07f), 0.2f);
+        }
+        else if (n.Contains("ksvr") || n.Contains("gun") || n.Contains("vector") || n.Contains("weapon"))
+        {
+            m = GearMat(new Color(0.075f, 0.078f, 0.082f), 0.55f);
+            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0.65f);
+        }
+        else if (n.Contains("headgear") || n.Contains("helmet"))
+        {
+            m = GearMat(new Color(0.11f, 0.12f, 0.11f), 0.40f);
+            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0.25f);
+        }
+        else
+        {
+            m = new Material(Shader.Find("Standard"));
+            var tex = Camo(variant, team);
+            m.SetTexture("_MainTex", tex);
+            m.SetTextureScale("_MainTex", new Vector2(3f, 3f));
+            if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.28f);
+            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0.0f);
+        }
+        solMats[key] = m;
         return m;
     }
 
