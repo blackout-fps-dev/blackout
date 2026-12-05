@@ -28,7 +28,9 @@ public class FpsGame : MonoBehaviour
     bool fireHeld, jumpPressed, reloadPressed;
 
     // ---- enemies ----
-    class Enemy { public Transform t; public float hp; public float cd; public Renderer[] rs; public float flash; public Vector3 home; public bool alert; public float repath, shootCd = 1.5f; public int target = -1; public float gy; public Human h; public CapsuleCollider col; public SphereCollider hcol; public float deadT; public Vector3 lastPos; public int team; public AudioSource src; public float voiceCd; }
+    enum AIState { Advance, Cover, Flank, Suppress, Retreat, Grenade }
+    class Enemy { public Transform t; public float hp; public float cd; public Renderer[] rs; public float flash; public Vector3 home; public bool alert; public float repath, shootCd = 1.5f; public int target = -1; public float gy; public Human h; public CapsuleCollider col; public SphereCollider hcol; public float deadT; public Vector3 lastPos; public int team; public AudioSource src; public float voiceCd;
+        public AIState st; public float stT, think, nadeCd, lastSeen; public Vector3 cover, lastKnown; public int flankSide; }
     readonly List<Enemy> enemies = new List<Enemy>();
     const int TeamPlayer = 0, TeamRival = 1;   // 0 = metro squad (player's side), 1 = street squad
     const int PerTeam = 4;
@@ -298,6 +300,7 @@ public class FpsGame : MonoBehaviour
     void ReviveEnemy(Enemy e)
     {
         e.hp = 100; e.home = SpawnPoint(e.team, UnityEngine.Random.Range(0, 4)); e.t.position = e.home; e.alert = false; e.deadT = 0; e.lastPos = e.home;
+        e.st = AIState.Advance; e.stT = 0f; e.think = 0f; e.nadeCd = UnityEngine.Random.Range(6f, 16f); e.lastSeen = 99f; e.cover = Vector3.zero; e.lastKnown = e.home; e.flankSide = UnityEngine.Random.value < 0.5f ? -1 : 1;
         e.target = -1; e.shootCd = UnityEngine.Random.Range(0.6f, 1.6f); e.voiceCd = 0f;
         foreach (var r in e.rs) r.enabled = true;
         e.t.gameObject.SetActive(true);
@@ -351,6 +354,25 @@ public class FpsGame : MonoBehaviour
             if (c >= bc) continue;
             if (Physics.Linecast(eye, wp[i] + Vector3.up * 0.9f, NavMask)) continue;
             bc = c; best = i;
+        }
+        return best;
+    }
+
+    Vector3 FindCover(Vector3 from, Vector3 threat, float range)
+    {
+        Vector3 best = from; float bestScore = -1e9f;
+        var eye = threat + Vector3.up * 1.5f;
+        for (int i = 0; i < 14; i++)
+        {
+            float a = UnityEngine.Random.Range(0f, Mathf.PI * 2f), r = UnityEngine.Random.Range(3f, range);
+            var p = from + new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r);
+            RaycastHit hit;
+            if (!Physics.Raycast(p + Vector3.up * 4f, Vector3.down, out hit, 9f, NavMask)) continue;
+            var gp = hit.point;
+            if (Physics.CheckSphere(gp + Vector3.up * 0.9f, 0.35f, NavMask)) continue;
+            if (!Physics.Linecast(eye, gp + Vector3.up * 1.15f, NavMask)) continue;
+            float score = -Mathf.Abs(Vector3.Distance(gp, threat) - 15f) + UnityEngine.Random.Range(0f, 2.5f);
+            if (score > bestScore) { bestScore = score; best = gp; }
         }
         return best;
     }
@@ -448,20 +470,84 @@ public class FpsGame : MonoBehaviour
             bool los = d < 55f && !Physics.Linecast(eye, tp + Vector3.up * 1.15f, NavMask);
             if (!e.alert && los && d < 45f) { e.alert = true; Say(e, voiceShout, 0.85f, 3f); Say(e, cCallContact, 1f, 0f); }
             else if (e.alert && los && UnityEngine.Random.value < dt * 0.06f) Say(e, UnityEngine.Random.value < 0.5f ? cCallCover : cCallMove, 0.85f, 9f);
-            bool move = false; Vector3 goal = tp;
-            if (los && d < 45f)
+            // ---------------- squad AI: cover, advance, flank, suppress, retreat, grenade
+            int mates = 0, foes = 0;
+            foreach (var o in enemies) { if (o == e || o.hp <= 0f) continue; if (o.team == e.team) mates++; else foes++; }
+            bool canSee = los && d < 45f;
+            if (canSee) { e.lastSeen = 0f; e.lastKnown = tp; } else e.lastSeen += dt;
+            e.stT += dt; e.think -= dt; e.nadeCd -= dt;
+            if (e.think <= 0f)
             {
-                e.repath = 0f;
+                e.think = UnityEngine.Random.Range(0.9f, 1.8f);
+                AIState next = e.st;
+                bool hurt = e.hp < 32f, outnumbered = foes > mates + 1;
+                if (hurt) next = AIState.Retreat;
+                else if (e.nadeCd <= 0f && !canSee && e.lastSeen < 4f && d > 9f && d < 26f) next = AIState.Grenade;
+                else if (canSee && d < 11f) next = AIState.Advance;
+                else if (canSee) next = outnumbered ? (UnityEngine.Random.value < 0.6f ? AIState.Cover : AIState.Suppress)
+                                                    : (UnityEngine.Random.value < 0.5f ? AIState.Suppress : AIState.Cover);
+                else if (e.lastSeen < 9f) next = UnityEngine.Random.value < 0.45f ? AIState.Flank : AIState.Advance;
+                else next = AIState.Cover;
+                if (next != e.st) { e.st = next; e.stT = 0f; e.cover = Vector3.zero; e.flankSide = UnityEngine.Random.value < 0.5f ? -1 : 1; }
+            }
+            Vector3 goal = ep; bool move = false;
+            bool shootOk = canSee && e.st != AIState.Retreat && e.st != AIState.Grenade;
+            switch (e.st)
+            {
+                case AIState.Retreat:
+                    if (e.cover == Vector3.zero) e.cover = FindCover(ep, tp, 14f);
+                    goal = e.cover; move = true;
+                    if (e.stT > 5f) { e.st = AIState.Cover; e.stT = 0f; e.cover = Vector3.zero; }
+                    break;
+                case AIState.Cover:
+                    if (e.cover == Vector3.zero) e.cover = FindCover(ep, tp, 10f);
+                    goal = e.cover; move = Vector3.Distance(ep, e.cover) > 0.8f;
+                    if (e.stT > 7f) { e.st = AIState.Advance; e.stT = 0f; e.cover = Vector3.zero; }
+                    break;
+                case AIState.Suppress:
+                    move = false;
+                    if (e.stT > 3.5f) { e.st = AIState.Cover; e.stT = 0f; e.cover = Vector3.zero; }
+                    break;
+                case AIState.Flank:
+                    if (e.cover == Vector3.zero)
+                    {
+                        var toT = e.lastKnown - ep; toT.y = 0f;
+                        if (toT.sqrMagnitude < 0.5f) toT = e.t.forward;
+                        toT.Normalize();
+                        var side = new Vector3(-toT.z, 0f, toT.x) * e.flankSide * UnityEngine.Random.Range(8f, 14f);
+                        var cand = e.lastKnown + side;
+                        RaycastHit gh;
+                        e.cover = Physics.Raycast(cand + Vector3.up * 4f, Vector3.down, out gh, 9f, NavMask) ? gh.point : cand;
+                    }
+                    goal = e.cover; move = Vector3.Distance(ep, e.cover) > 1.2f;
+                    if (!move) { e.st = AIState.Advance; e.stT = 0f; }
+                    break;
+                case AIState.Grenade:
+                    if (e.stT > 0.9f && e.stT < 1.0f)
+                    {
+                        Explode(e.lastKnown);
+                        e.nadeCd = UnityEngine.Random.Range(18f, 30f);
+                        Say(e, cCallGrenade, 0.9f, 0f);
+                    }
+                    if (e.stT > 1.2f) { e.st = AIState.Advance; e.stT = 0f; }
+                    break;
+                default:
+                    goal = e.lastKnown; move = Vector3.Distance(ep, e.lastKnown) > 2.5f;
+                    break;
+            }
+            if (shootOk)
+            {
                 if (flat.sqrMagnitude > 0.04f) e.t.rotation = Quaternion.Slerp(e.t.rotation, Quaternion.LookRotation(flat.normalized), dt * 9f);
                 e.shootCd -= dt;
                 if (e.shootCd <= 0f)
                 {
-                    e.shootCd = UnityEngine.Random.Range(0.7f, 1.7f);
-                    var aim = tp + Vector3.up * 1.15f + new Vector3(UnityEngine.Random.Range(-0.45f, 0.45f), UnityEngine.Random.Range(-0.35f, 0.35f), UnityEngine.Random.Range(-0.45f, 0.45f));
+                    e.shootCd = e.st == AIState.Suppress ? UnityEngine.Random.Range(0.4f, 0.85f) : UnityEngine.Random.Range(0.7f, 1.7f);
+                    float spread = e.st == AIState.Suppress ? 0.9f : 0.45f;
+                    var aim = tp + Vector3.up * 1.15f + new Vector3(UnityEngine.Random.Range(-spread, spread), UnityEngine.Random.Range(-0.35f, 0.35f), UnityEngine.Random.Range(-spread, spread));
                     AddTracer(eye + e.t.forward * 0.7f, aim);
                     if (e.h != null) e.h.Play(Human.A.Shoot);
                     PlayAt(e, gunC[UnityEngine.Random.Range(0, 3)], 0.7f);
-                    float hitP = Mathf.Clamp(0.60f - d * 0.010f, 0.12f, 0.5f);
+                    float hitP = Mathf.Clamp(0.60f - d * 0.010f, 0.12f, 0.5f) * (e.st == AIState.Suppress ? 0.6f : 1f);
                     if (UnityEngine.Random.value < hitP)
                     {
                         if (isPlayer) Damage(8f);
@@ -469,20 +555,6 @@ public class FpsGame : MonoBehaviour
                     }
                     else Spark(aim);
                 }
-                if (d > 18f) { move = true; goal = tp; }
-            }
-            else
-            {
-                e.repath -= dt;
-                if (e.repath <= 0f || e.target < 0 || Vector3.Distance(ep, wp[e.target]) < 1.2f)
-                {
-                    e.repath = 0.7f;
-                    int goalN = NearestVisible(tp, tp, -1);
-                    int from = goalN >= 0 ? NearestVisible(ep, tp, goalN) : -1;
-                    if (from >= 0 && goalN >= 0) e.target = from == goalN ? goalN : (Vector3.Distance(ep, wp[from]) < 1.4f ? nxt[from, goalN] : from);
-                    else e.target = -1;
-                }
-                if (e.target >= 0) { goal = wp[e.target]; move = true; }
             }
             if (move)
             {
@@ -492,7 +564,7 @@ public class FpsGame : MonoBehaviour
                     dir.Normalize();
                     if (!Physics.Raycast(ep + Vector3.up * 0.6f, dir, 0.7f, NavMask))
                         e.t.position += dir * (e.alert ? 3.6f : 2.8f) * dt;
-                    if (!los) e.t.rotation = Quaternion.Slerp(e.t.rotation, UnityEngine.Quaternion.LookRotation(dir), dt * 8f);
+                    if (!canSee) e.t.rotation = Quaternion.Slerp(e.t.rotation, Quaternion.LookRotation(dir), dt * 8f);
                 }
             }
             Ground(e, dt);
