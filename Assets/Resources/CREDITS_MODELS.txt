@@ -1,0 +1,27 @@
+MODEL CREDITS - FPS prototype
+=============================
+
+SWAT Operator (user supplied, CGTrader item 4153582 by "jeandiz")
+  Source: https://www.cgtrader.com/free-3d-models/character/man/swat-operator
+  The author states the model is assembled from these CC-BY works:
+    Gloves          - bobeer
+    NVGs            - VassKacsoHunor
+    Helmet          - Simon Coenen
+    Soldier Uniform - Bzovius
+    Boots           - Albin
+    Balaclava       - Shedmon
+    KRISS Vector    - h1ggs
+  Licence: CC-BY (attribution required, commercial use allowed).
+  If this model ships, these credits must stay with the build.
+
+Cyber Combat Soldier (fallback soldier, models.codelove.in)
+  Licence: CC0 1.0 public domain, commercial use allowed, no attribution required.
+
+Flockbay Character Soldier (evaluated, not used - too low detail)
+  Licence: CC0.
+
+Gun models (Assets/Resources/Models/Guns): CC0 pack, commercial use allowed.
+
+Characters / buildings / props (Assets/Resources/Models/Char, Bld, Cars): Quaternius CC0 packs.
+
+Audio: see CREDITS_AUDIO.txt.
