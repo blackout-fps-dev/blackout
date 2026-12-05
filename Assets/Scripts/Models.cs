@@ -311,6 +311,15 @@ public class Human
             var holder = new GameObject("GunHolder").transform; holder.SetParent(parent, false);
             var g = UnityEngine.Object.Instantiate(gunPrefab); g.name = "EnemyGun";
             Models.FitGun(g, holder, 0.30f, 0.05f, 0f);
+            // the PBR weapon packs ship without materials, so pull the one the editor built for it
+            var gm = Resources.Load<Material>("Models/Guns/" + gunPrefab.name + "_Mat");
+            if (gm != null)
+                foreach (var gr in g.GetComponentsInChildren<Renderer>())
+                {
+                    var garr = new Material[Mathf.Max(1, gr.sharedMaterials.Length)];
+                    for (int i = 0; i < garr.Length; i++) garr[i] = gm;
+                    gr.sharedMaterials = garr;
+                }
             foreach (var c in g.GetComponentsInChildren<Collider>()) UnityEngine.Object.Destroy(c);
             h.gun = holder.gameObject;
         }

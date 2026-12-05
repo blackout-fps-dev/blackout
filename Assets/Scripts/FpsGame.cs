@@ -269,7 +269,7 @@ public class FpsGame : MonoBehaviour
         {
             hm = Human.Create(root, Resources.Load<Material>("FpsMats/CharBody"), Resources.Load<Material>("FpsMats/CharEyes"), Resources.Load<Material>("FpsMats/CharBrow"),
                 (e.team == TeamPlayer ? MetroTint : StreetTint)[i % 4],
-                Resources.Load<GameObject>((i % 4) == 2 ? "Models/Guns/SubmachineGun_1" : (i % 4) == 1 ? "Models/Guns/Shotgun_1" : "Models/Guns/AssaultRifle_2"));
+                Resources.Load<GameObject>((i % 4) == 2 ? "Models/Guns/Suomi_KP" : (i % 4) == 1 ? "Models/Guns/Shotgun" : "Models/Guns/M4A1"));
         }
         catch (System.Exception ex) { Debug.LogWarning("Human fallback: " + ex.Message); hm = null; }
         if (hm != null && hm.ok)
