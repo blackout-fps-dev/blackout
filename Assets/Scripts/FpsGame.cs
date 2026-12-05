@@ -1140,7 +1140,7 @@ public class FpsGame : MonoBehaviour
             if (e == null)
             {
                 var bk = BrkFrom(hit.collider.transform);
-                if (bk != null && !bk.broken) { bk.hp--; Puff(hit.point, 1, new Color(0.5f, 0.46f, 0.42f)); if (bk.hp <= 0) Shatter(bk, hit.point); }
+                if (bk != null && !bk.broken) { bk.hp--; SpawnPuff(hit.point, 1, new Color(0.5f, 0.46f, 0.42f)); if (bk.hp <= 0) Shatter(bk, hit.point); }
             }
             Spark(hit.point + hit.normal * 0.02f);
         }
@@ -1385,7 +1385,7 @@ public class FpsGame : MonoBehaviour
         fb.GetComponent<Renderer>().sharedMaterial = matFx;
         fb.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         StartCoroutine(BoomFx(fb.transform, li));
-        Puff(p + Vector3.up * 0.4f, 6, new Color(0.28f, 0.26f, 0.24f));
+        SpawnPuff(p + Vector3.up * 0.4f, 6, new Color(0.28f, 0.26f, 0.24f));
         for (int i = 0; i < 8; i++) Spark(p + UnityEngine.Random.insideUnitSphere * 0.7f);
         float d = Vector3.Distance(p, cam.position);
         shakeAmp = Mathf.Clamp01(1.5f - d / 13f) * 3.2f; shakeT = 0.5f;
@@ -1422,7 +1422,7 @@ public class FpsGame : MonoBehaviour
         Destroy(fb.gameObject);
     }
 
-    void Puff(Vector3 p, int n, Color c)
+    void SpawnPuff(Vector3 p, int n, Color c)
     {
         var sh = FindShader();
         for (int i = 0; i < n; i++)
@@ -1461,7 +1461,7 @@ public class FpsGame : MonoBehaviour
         }
         b.parts.Clear();
         if (cBoom != null && cBoom.Length > 0) PlayFx(cBoom[UnityEngine.Random.Range(0, cBoom.Length)], 0.4f);
-        Puff(origin, 4, new Color(0.52f, 0.48f, 0.43f));
+        SpawnPuff(origin, 4, new Color(0.52f, 0.48f, 0.43f));
     }
 
     void CarBoom(Transform car)
@@ -1483,7 +1483,7 @@ public class FpsGame : MonoBehaviour
         fb.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         StartCoroutine(BoomFx(fb.transform, li));
         if (cBoom != null && cBoom.Length > 0) PlayFx(cBoom[UnityEngine.Random.Range(0, cBoom.Length)], 1.3f);
-        Puff(p, 8, new Color(0.2f, 0.19f, 0.18f));
+        SpawnPuff(p, 8, new Color(0.2f, 0.19f, 0.18f));
         float d = Vector3.Distance(p, cam.position);
         shakeAmp = Mathf.Clamp01(1.6f - d / 15f) * 3.4f; shakeT = 0.55f;
         if (d < 9f) Damage(Mathf.Lerp(72f, 8f, d / 9f));
