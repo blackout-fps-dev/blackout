@@ -46,8 +46,10 @@ public class FootballBootstrap : MonoBehaviour
         public float stam = 1f;
     }
 
-    // Safety net: if the scene has no bootstrap (e.g. an empty scene was built), create one.
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    // The bootstrap object lives in Football.unity. It is deliberately NOT created by a
+    // RuntimeInitializeOnLoadMethod: that hook fires for every scene in the build, including
+    // diagnostic scenes, which made it impossible to ship a minimal startup build.
+    [System.Obsolete("Bootstrap is placed in the scene; kept only so the Football scene keeps its reference.")]
     static void BootIfMissing()
     {
         if (Object.FindFirstObjectByType<FootballBootstrap>() == null)
