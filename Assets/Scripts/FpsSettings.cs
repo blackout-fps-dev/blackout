@@ -97,6 +97,17 @@ public static class FpsSettings
         if (!caps.Contains(fpsCap)) { int best = caps[0]; foreach (int c in caps) if (c <= fpsCap) best = c; fpsCap = best; }
     }
 
+    // Puts gameplay, accessibility and language options back to their defaults.
+    public static void ResetAll()
+    {
+        difficulty = 1; blood = 2; hudSize = 1; autoAim = 1; crosshair = 1; minimap = 1; shake = 2;
+        colorblind = 0; subtitles = 1; vibration = 1; language = 0; subtitleLang = 0;
+        fontScale = 1f; contrast = 1f; adsSens = 1f; touchSens = 1f; fov = 65f; brightness = 1f;
+        invertY = false; showHitDir = true; perfMode = 1; sens = 1f; hud = 1f;
+        master = 0.9f; fx = 1f; music = 0.5f; voice = 1f; showFps = true; vignette = true;
+        ApplyPreset(2); Apply(); Save();
+    }
+
     public static void ApplyPreset(int p)
     {
         preset = p;
