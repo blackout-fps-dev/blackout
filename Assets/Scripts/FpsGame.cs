@@ -1856,6 +1856,7 @@ public class FpsGame : MonoBehaviour
     {
         if (sBig != null) return;
         sBig = new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft };
+        ApplyFont();
         sMid = new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft };
         sSmall = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleLeft };
         sBig.normal.textColor = sMid.normal.textColor = sSmall.normal.textColor = Color.white;
@@ -2160,12 +2161,12 @@ public class FpsGame : MonoBehaviour
         Slash(new Rect(W * 0.06f, H * 0.115f, W * 0.006f, H * 0.17f), -9f);
         Slash(new Rect(W * 0.072f, H * 0.115f, W * 0.004f, H * 0.17f), -9f);
         Txt(new Rect(W * 0.085f, H * 0.12f, W * 0.5f, H * 0.16f), "STATION ZERO", sBig, FS(0.12f), Ink, TextAnchor.MiddleLeft);
-        Txt(new Rect(W * 0.06f, H * 0.27f, W * 0.5f, H * 0.05f), "REFERENCE PROTOTYPE  -  NOT FOR DISTRIBUTION", sSmall, FS(0.026f), Accent, TextAnchor.MiddleLeft);
+        Txt(new Rect(W * 0.06f, H * 0.27f, W * 0.5f, H * 0.05f), Loc.T("title.sub"), sSmall, FS(0.026f), Accent, TextAnchor.MiddleLeft);
         float bw = W * 0.30f, bh = H * 0.12f, x = W * 0.06f, y = H * 0.40f;
-        if (UiBtn(new Rect(x, y, bw, bh), "PLAY", "play", true)) StartGame();
-        if (UiBtn(new Rect(x, y + bh * 1.2f, bw, bh), "LOADOUT", "controls", false)) SetState(St.Loadout);
-        if (UiBtn(new Rect(x, y + bh * 2.4f, bw, bh), "SETTINGS", "gear", false)) { settingsFrom = St.Title; SetState(St.Settings); }
-        if (UiBtn(new Rect(x, y + bh * 3.6f, bw, bh), "CREDITS", "info", false)) SetState(St.Credits);
+        if (UiBtn(new Rect(x, y, bw, bh), Loc.T("title.play"), "play", true)) StartGame();
+        if (UiBtn(new Rect(x, y + bh * 1.2f, bw, bh), Loc.T("title.loadout"), "controls", false)) SetState(St.Loadout);
+        if (UiBtn(new Rect(x, y + bh * 2.4f, bw, bh), Loc.T("title.settings"), "gear", false)) { settingsFrom = St.Title; SetState(St.Settings); }
+        if (UiBtn(new Rect(x, y + bh * 3.6f, bw, bh), Loc.T("title.credits"), "info", false)) SetState(St.Credits);
         Txt(new Rect(W * 0.06f, H * 0.93f, W * 0.8f, H * 0.04f), Version + "   |   display max " + FpsSettings.maxHz + " Hz", sSmall, FS(0.022f), new Color(1, 1, 1, 0.45f), TextAnchor.MiddleLeft);
     }
 
@@ -2176,11 +2177,11 @@ public class FpsGame : MonoBehaviour
         var pr = new Rect(W * 0.33f, H * 0.12f, W * 0.34f, H * 0.76f); RBox(pr, Panel, 18);
         Txt(new Rect(pr.x + 20, pr.y + 10, pr.width, H * 0.12f), "PAUSED", sBig, FS(0.075f), Ink, TextAnchor.MiddleLeft);
         float bw = pr.width - 40, bh = H * 0.1f, x = pr.x + 20, y = pr.y + H * 0.14f;
-        if (UiBtn(new Rect(x, y, bw, bh), "RESUME", "play", true)) SetState(St.Playing);
-        if (UiBtn(new Rect(x, y + bh * 1.2f, bw, bh), "MAP", "controls", false)) SetState(St.Map);
+        if (UiBtn(new Rect(x, y, bw, bh), Loc.T("pause.resume"), "play", true)) SetState(St.Playing);
+        if (UiBtn(new Rect(x, y + bh * 1.2f, bw, bh), Loc.T("pause.map"), "controls", false)) SetState(St.Map);
         if (UiBtn(new Rect(x, y + bh * 2.4f, bw, bh), "SETTINGS", "gear", false)) { settingsFrom = St.Paused; SetState(St.Settings); }
-        if (UiBtn(new Rect(x, y + bh * 3.6f, bw, bh), "RESTART", "restart", false)) StartGame();
-        if (UiBtn(new Rect(x, y + bh * 4.8f, bw, bh), "MAIN MENU", "home", false)) { Respawn(); SetState(St.Title); }
+        if (UiBtn(new Rect(x, y + bh * 3.6f, bw, bh), Loc.T("pause.restart"), "restart", false)) StartGame();
+        if (UiBtn(new Rect(x, y + bh * 4.8f, bw, bh), Loc.T("pause.menu"), "home", false)) { Respawn(); SetState(St.Title); }
     }
 
     void DrawCredits()
@@ -2237,7 +2238,7 @@ public class FpsGame : MonoBehaviour
         Dim(settingsFrom == St.Title ? 0.82f : 0.9f);
         var pr = new Rect(W * 0.05f, H * 0.04f, W * 0.9f, H * 0.92f); RBox(pr, Panel, 18);
         if (UiBtn(new Rect(pr.x + 14, pr.y + 14, H * 0.1f, H * 0.1f), "", "back", false)) { FpsSettings.Save(); SetState(settingsFrom); }
-        Txt(new Rect(pr.x + H * 0.14f, pr.y + 14, W * 0.4f, H * 0.1f), "SETTINGS", sBig, FS(0.065f), Ink, TextAnchor.MiddleLeft);
+        Txt(new Rect(pr.x + H * 0.14f, pr.y + 14, W * 0.4f, H * 0.1f), Loc.T("settings.title"), sBig, FS(0.065f), Ink, TextAnchor.MiddleLeft);
         string[] tn = { "VIDEO", "AUDIO", "CONTROLS", "GAMEPLAY", "ACCESS", "LANGUAGE" };
         string[] ti = { "graphics", "sound", "controls", "play", "info", "home" };
         float tw = W * 0.112f, th = H * 0.095f;
@@ -2370,7 +2371,7 @@ public class FpsGame : MonoBehaviour
         else if (tab == 5)
         {
             Row(lx, y, "LANGUAGE"); int lg = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { "ENGLISH", "ARABIC" }, FpsSettings.language);
-            if (lg != FpsSettings.language) { FpsSettings.language = lg; changed = true; } y += rh * 1.15f;
+            if (lg != FpsSettings.language) { FpsSettings.language = lg; changed = true; ApplyFont(); } y += rh * 1.15f;
             Row(lx, y, "SUBTITLE LANGUAGE"); int sl = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { "SAME AS GAME", "ENGLISH", "ARABIC" }, FpsSettings.subtitleLang);
             if (sl != FpsSettings.subtitleLang) { FpsSettings.subtitleLang = sl; changed = true; } y += rh * 1.15f;
             Txt(new Rect(lx, y, pr.width - W * 0.06f, rh * 3f), "All interface text lives in one strings file inside the game, so more languages can be added without rebuilding. Arabic runs right to left with its own font.", sSmall, FS(0.026f), new Color(1, 1, 1, 0.65f), TextAnchor.UpperLeft);
@@ -2380,6 +2381,17 @@ public class FpsGame : MonoBehaviour
             FpsSettings.ResetAll(); FpsSettings.Apply(); FpsSettings.ApplyResolution(); ResetStats(); changed = true;
         }
         if (changed) FpsSettings.Save();
+    }
+
+    // Arabic gets its own bundled font; the labels themselves come from the strings file.
+    void ApplyFont()
+    {
+        if (!Loc.Arabic) return;
+        var f = Resources.Load<Font>("Fonts/Tajawal-Regular");
+        if (f == null) { Debug.LogWarning("LOC: arabic font missing"); return; }
+        if (sBig != null) sBig.font = f;
+        if (sMid != null) sMid.font = f;
+        if (sSmall != null) sSmall.font = f;
     }
 
     void Row(float x, float y, string label) { Txt(new Rect(x, y, Screen.width * 0.26f, Screen.height * 0.066f), label, sMid, FS(0.032f), Ink, TextAnchor.MiddleLeft); }
