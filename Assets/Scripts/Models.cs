@@ -344,6 +344,24 @@ public class Human
         return g.transform;
     }
 
+    public static void Bloody(Transform visual, float amount)
+    {
+        if (visual == null || amount <= 0f) return;
+        var blood = new Color(0.30f, 0.035f, 0.03f, 1f);
+        foreach (var r in visual.GetComponentsInChildren<Renderer>())
+        {
+            if (r == null) continue;
+            var mats = r.materials;
+            for (int i = 0; i < mats.Length; i++)
+            {
+                if (mats[i] == null || !mats[i].HasProperty("_Color")) continue;
+                mats[i].color = Color.Lerp(mats[i].color, blood, Mathf.Clamp01(amount));
+                if (mats[i].HasProperty("_Glossiness")) mats[i].SetFloat("_Glossiness", Mathf.Min(mats[i].GetFloat("_Glossiness"), 0.25f));
+            }
+            r.materials = mats;
+        }
+    }
+
     public static void Dress(Transform visual, Color uniform)
     {
         var cloth = GearMat(uniform * 0.9f, 0.12f);
@@ -369,6 +387,19 @@ public class Human
         Kit(spine, "Pouch3", new Vector3(0.10f, 0.115f, 0.055f), new Vector3(0.10f, -0.10f, 0.145f), cloth, Vector3.zero);
         Kit(spine, "Patch", new Vector3(0.075f, 0.06f, 0.02f), new Vector3(-0.135f, 0.12f, 0.135f), accent, Vector3.zero);
         Kit(spine, "BackPlate", new Vector3(0.30f, 0.30f, 0.05f), new Vector3(0f, 0.02f, -0.135f), gear, Vector3.zero);
+        // assault pack on the back: body, top flap, side pouch, shoulder straps, bedroll
+        Kit(spine, "Backpack", new Vector3(0.30f, 0.335f, 0.175f), new Vector3(0f, -0.015f, -0.245f), cloth, Vector3.zero);
+        Kit(spine, "BackpackFlap", new Vector3(0.315f, 0.115f, 0.195f), new Vector3(0f, 0.125f, -0.245f), gear, Vector3.zero);
+        Kit(spine, "BackpackPouch", new Vector3(0.155f, 0.155f, 0.085f), new Vector3(0f, -0.115f, -0.345f), cloth, Vector3.zero);
+        Kit(spine, "BackpackBuckle", new Vector3(0.055f, 0.035f, 0.03f), new Vector3(0f, -0.055f, -0.375f), accent, Vector3.zero);
+        Kit(spine, "StrapL", new Vector3(0.05f, 0.30f, 0.032f), new Vector3(-0.145f, 0.055f, 0.13f), boot, new Vector3(0f, 0f, 7f));
+        Kit(spine, "StrapR", new Vector3(0.05f, 0.30f, 0.032f), new Vector3(0.145f, 0.055f, 0.13f), boot, new Vector3(0f, 0f, -7f));
+        Kit(spine, "Bedroll", new Vector3(0.335f, 0.085f, 0.105f), new Vector3(0f, -0.205f, -0.25f), accent, Vector3.zero);
+        // holster on the right thigh, knife sheath on the left
+        Kit(thighR, "Holster", new Vector3(0.095f, 0.185f, 0.085f), new Vector3(0.015f, -0.115f, 0.01f), boot, Vector3.zero);
+        Kit(thighR, "HolsterGrip", new Vector3(0.055f, 0.075f, 0.05f), new Vector3(0.015f, 0.005f, 0.01f), gear, Vector3.zero);
+        Kit(thighL, "Sheath", new Vector3(0.07f, 0.20f, 0.05f), new Vector3(-0.01f, -0.125f, 0.02f), boot, Vector3.zero);
+        Kit(thighL, "SheathHandle", new Vector3(0.035f, 0.10f, 0.04f), new Vector3(-0.01f, 0.01f, 0.02f), gear, Vector3.zero);
         // belt
         Kit(pelvis, "Belt", new Vector3(0.345f, 0.075f, 0.255f), new Vector3(0f, 0.045f, 0f), boot, Vector3.zero);
         // shoulder pads + team band

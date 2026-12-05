@@ -616,7 +616,7 @@ public class FpsGame : MonoBehaviour
 
     void Respawn()
     {
-        dead = false; health = 100; kills = 0; grenCount = GrenMax; grenCd = 0f; ammoW[0] = 30; ammoW[1] = 12; ammoW[2] = 32; ammoW[3] = 6; resW[0] = 120; resW[1] = 48; resW[2] = 128; resW[3] = 30; if (curW != 0) { curW = 0; BuildWeaponModel(0); } mag = wpns[0].mag; ammo = ammoW[0]; reserve = resW[0]; reloadT = 0;
+        dead = false; health = 100; kills = 0; grenCount = GrenMax; grenCd = 0f; ammoW[0] = 30; ammoW[1] = 12; ammoW[2] = 32; ammoW[3] = 6; ammoW[4] = 1; resW[0] = 120; resW[1] = 48; resW[2] = 128; resW[3] = 30; resW[4] = 0; if (curW != 0) { curW = 0; BuildWeaponModel(0); } mag = wpns[0].mag; ammo = ammoW[0]; reserve = resW[0]; reloadT = 0;
         cc.enabled = false; cc.transform.position = MetroMap.PlayerStart; cc.enabled = true;
         yaw = MetroMap.PlayerYaw; pitch = 0; velY = 0;
         teamKills[0] = 0; teamKills[1] = 0;
@@ -641,10 +641,11 @@ public class FpsGame : MonoBehaviour
         new Wpn { name = "RIFLE", mag = 30, reserveMax = 150, cd = 0.085f, dmg = 34f, reloadTime = 2.0f, spreadBase = 0.5f, kick = 0.55f, auto = true },
         new Wpn { name = "PISTOL", mag = 12, reserveMax = 60, cd = 0.20f, dmg = 30f, reloadTime = 1.4f, spreadBase = 0.35f, kick = 0.9f, auto = false },
         new Wpn { name = "SMG", mag = 32, reserveMax = 160, cd = 0.065f, dmg = 22f, reloadTime = 1.8f, spreadBase = 0.7f, kick = 0.38f, auto = true },
-        new Wpn { name = "SHOTGUN", mag = 6, reserveMax = 36, cd = 0.85f, dmg = 15f, reloadTime = 2.6f, spreadBase = 1.0f, kick = 2.2f, auto = false } };
-    int curW = 0; readonly int[] ammoW = { 30, 12, 32, 6 }; readonly int[] resW = { 120, 48, 128, 30 };
-    static readonly string[] GunModel = { "AssaultRifle_2", "Pistol_1", "SubmachineGun_1", "Shotgun_1" };
-    static readonly float[] GunLen = { 1.00f, 0.40f, 0.82f, 1.08f }, GunTop = { 0.06f, 0.05f, 0.05f, 0.06f }, GunZ = { 0.30f, 0.22f, 0.26f, 0.32f };
+        new Wpn { name = "SHOTGUN", mag = 6, reserveMax = 36, cd = 0.85f, dmg = 15f, reloadTime = 2.6f, spreadBase = 1.0f, kick = 2.2f, auto = false },
+        new Wpn { name = "KNIFE", mag = 1, reserveMax = 0, cd = 0.62f, dmg = 150f, reloadTime = 0f, spreadBase = 0f, kick = 0.35f, auto = false } };
+    int curW = 0; readonly int[] ammoW = { 30, 12, 32, 6, 1 }; readonly int[] resW = { 120, 48, 128, 30, 0 };
+    static readonly string[] GunModel = { "AssaultRifle_2", "Pistol_1", "SubmachineGun_1", "Shotgun_1", "" };
+    static readonly float[] GunLen = { 1.00f, 0.40f, 0.82f, 1.08f, 0f }, GunTop = { 0.06f, 0.05f, 0.05f, 0.06f, 0f }, GunZ = { 0.30f, 0.22f, 0.26f, 0.32f, 0f };
     float reloadTotal = 2f; int reloadStage;
     int shotIdx; float recoilIdxT, spreadAdd, spread = 0.5f, hitMarkerT; bool hitKill;
     readonly List<string> feedText = new List<string>(); readonly List<float> feedT = new List<float>();
@@ -856,6 +857,20 @@ public class FpsGame : MonoBehaviour
     void BuildWeaponModel(int w)
     {
         for (int i = weapon.childCount - 1; i >= 0; i--) Destroy(weapon.GetChild(i).gameObject);
+        if (w == 4)
+        {
+            var bl = Part(weapon, new Vector3(0f, 0.005f, 0.17f), new Vector3(0.026f, 0.075f, 0.30f));
+            bl.localRotation = Quaternion.Euler(0, 0, 0);
+            Part(weapon, new Vector3(0f, 0.038f, 0.30f), new Vector3(0.020f, 0.028f, 0.10f));
+            Part(weapon, new Vector3(0f, -0.055f, 0.10f), new Vector3(0.030f, 0.020f, 0.16f));
+            Part(weapon, new Vector3(0f, 0f, -0.03f), new Vector3(0.052f, 0.085f, 0.022f));
+            Part(weapon, new Vector3(0f, -0.005f, -0.13f), new Vector3(0.036f, 0.052f, 0.17f));
+            muzzle = new GameObject("Muzzle").transform; muzzle.SetParent(weapon, false); muzzle.localPosition = new Vector3(0f, 0.02f, 0.36f);
+            muzzleLight = muzzle.gameObject.AddComponent<Light>();
+            muzzleLight.type = LightType.Point; muzzleLight.range = 6f; muzzleLight.intensity = 0f;
+            muzzleLight.color = new Color(1f, 0.8f, 0.6f); muzzleLight.shadows = LightShadows.None;
+            return;
+        }
         var pf = Resources.Load<GameObject>("Models/Guns/" + GunModel[w]);
         if (pf != null)
         {
@@ -1144,7 +1159,7 @@ public class FpsGame : MonoBehaviour
         }
         else
         {
-            if (reloadPressed && ammo < mag && reserve > 0) StartReload();
+            if (reloadPressed && curW != 4 && ammo < mag && reserve > 0) StartReload();
             bool trig = w.auto ? fireHeld : fireEdge;
             if (trig && fireCd <= 0f)
             {
@@ -1197,8 +1212,38 @@ public class FpsGame : MonoBehaviour
         }
     }
 
+    void MeleeStab()
+    {
+        var w = wpns[curW];
+        fireCd = w.cd; shotIdx++; recoilIdxT = 0.2f; recoilVis += 0.5f;
+        PlayFx(cHit, 1.15f);
+        Vector3 origin = cam.position + cam.forward * 0.35f;
+        RaycastHit hit;
+        if (Physics.Raycast(new Ray(origin, cam.forward), out hit, 2.4f, ~0, QueryTriggerInteraction.Ignore))
+        {
+            var e = EnemyFrom(hit.collider.transform, enemies);
+            if (e != null && e.team == TeamPlayer) e = null;
+            if (e != null && e.hp > 0)
+            {
+                e.hp -= w.dmg; e.flash = 0.1f; e.alert = true;
+                if (e.h != null && e.hp > 0) e.h.Play(Human.A.Hit);
+                hitMarkerT = 0.2f; hitKill = false;
+                if (e.h != null) Models.Bloody(e.h.visual, 0.5f); else Models.Bloody(e.t, 0.5f);
+                BloodBurst(hit.point, cam.forward, e.hp <= 0);
+                if (e.hp <= 0)
+                {
+                    kills++; hitKill = true; teamKills[TeamPlayer]++; Say(e, voiceDeath, 1f, 0f);
+                    if (e.h != null) { e.h.Die(); e.col.enabled = false; e.hcol.enabled = false; } else e.t.gameObject.SetActive(false);
+                    feedText.Add("YOU knifed " + e.t.name.ToUpper()); feedT.Add(4f); if (feedT.Count > 4) { feedT.RemoveAt(0); feedText.RemoveAt(0); }
+                }
+            }
+            else { AddHole(hit.point, hit.normal); SpawnPuff(hit.point, 1, new Color(0.5f, 0.46f, 0.42f)); }
+        }
+    }
+
     void Shoot()
     {
+        if (curW == 4) { MeleeStab(); return; }
         var w = wpns[curW];
         fireCd = w.cd; ammo--; shotIdx++; recoilIdxT = 0.28f;
         float ae = 1f - 0.35f * adsT;
@@ -1226,6 +1271,7 @@ public class FpsGame : MonoBehaviour
                 bool head = hit.collider.gameObject.name == "Head";
                 e.hp -= head ? 100f : w.dmg; e.flash = 0.08f; e.alert = true;
                 if (e.h != null && e.hp > 0) e.h.Play(Human.A.Hit); hitMarkerT = 0.18f; hitKill = false; PlayFx(cHit, 0.9f); BloodBurst(hit.point, dir, e.hp <= 0);
+                if (e.h != null) Models.Bloody(e.h.visual, 0.34f); else Models.Bloody(e.t, 0.34f);
                 if (e.hp <= 0)
                 {
                     kills++; hitKill = true; teamKills[TeamPlayer]++; Say(e, voiceDeath, 1f, 0f);
@@ -1830,7 +1876,7 @@ public class FpsGame : MonoBehaviour
         Txt(new Rect(W * 0.78f, H * 0.14f, W * 0.2f, H * 0.04f), wpns[curW].name, sSmall, FS(0.028f), new Color(1, 1, 1, 0.7f), TextAnchor.MiddleRight);
         Icon(new Rect(W * 0.68f, H * 0.235f, H * 0.042f, H * 0.042f), "grenade", grenCount > 0 ? new Color(0.85f, 0.92f, 0.75f) : new Color(1, 1, 1, 0.25f));
         Txt(new Rect(W * 0.72f, H * 0.228f, W * 0.06f, H * 0.05f), "x" + grenCount, sSmall, FS(0.03f), grenCount > 0 ? Color.white : new Color(1, 1, 1, 0.35f), TextAnchor.MiddleLeft);
-        Txt(new Rect(W * 0.70f, H * 0.17f, W * 0.28f, H * 0.1f), reloadT > 0 ? "RELOADING" : ammo + " | " + reserve, sBig, FS(0.075f), ammo <= 5 && reloadT <= 0 ? new Color(1, 0.4f, 0.3f) : Ink, TextAnchor.MiddleRight);
+        Txt(new Rect(W * 0.70f, H * 0.17f, W * 0.28f, H * 0.1f), curW == 4 ? "KNIFE  -  MELEE" : reloadT > 0 ? "RELOADING" : ammo + " | " + reserve, sBig, FS(0.075f), ammo <= 5 && reloadT <= 0 ? new Color(1, 0.4f, 0.3f) : Ink, TextAnchor.MiddleRight);
 
         // stamina
         if (stamina < 0.999f) { float sw = W * 0.18f; Fill(new Rect(W * 0.06f, H * 0.93f, sw, H * 0.008f), new Color(1, 1, 1, 0.15f)); Fill(new Rect(W * 0.06f, H * 0.93f, sw * stamina, H * 0.008f), staminaLock ? new Color(1, 0.4f, 0.3f) : Accent); }
