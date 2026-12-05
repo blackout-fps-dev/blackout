@@ -30,7 +30,7 @@ public class FpsGame : MonoBehaviour
     // ---- enemies ----
     enum AIState { Advance, Cover, Flank, Suppress, Retreat, Grenade }
     class Enemy { public Transform t; public float hp; public float cd; public Renderer[] rs; public float flash; public Vector3 home; public bool alert; public float repath, shootCd = 1.5f; public int target = -1; public float gy; public Human h; public CapsuleCollider col; public SphereCollider hcol; public float deadT; public Vector3 lastPos; public int team; public AudioSource src; public float voiceCd;
-        public AIState st; public float stT, think, nadeCd, lastSeen; public Vector3 cover, lastKnown; public int flankSide; }
+        public AIState st; public float stT, think, nadeCd, lastSeen; public Vector3 cover, lastKnown; public int flankSide; public int cls; public float spd = 3.4f; public string role = "RIFLEMAN"; }
     readonly List<Enemy> enemies = new List<Enemy>();
     const int TeamPlayer = 0, TeamRival = 1;   // 0 = metro squad (player's side), 1 = street squad
     const int PerTeam = 4;
@@ -268,7 +268,8 @@ public class FpsGame : MonoBehaviour
         try
         {
             hm = Human.Create(root, Resources.Load<Material>("FpsMats/CharBody"), Resources.Load<Material>("FpsMats/CharEyes"), Resources.Load<Material>("FpsMats/CharBrow"),
-                (e.team == TeamPlayer ? MetroTint : StreetTint)[i % 4], Resources.Load<GameObject>(i % 3 == 0 ? "Models/Guns/SubmachineGun_1" : "Models/Guns/AssaultRifle_2"));
+                (e.team == TeamPlayer ? MetroTint : StreetTint)[i % 4],
+                Resources.Load<GameObject>((i % 4) == 2 ? "Models/Guns/SubmachineGun_1" : (i % 4) == 1 ? "Models/Guns/Shotgun_1" : "Models/Guns/AssaultRifle_2"));
         }
         catch (System.Exception ex) { Debug.LogWarning("Human fallback: " + ex.Message); hm = null; }
         if (hm != null && hm.ok)
@@ -293,7 +294,15 @@ public class FpsGame : MonoBehaviour
             head.GetComponent<Renderer>().sharedMaterial = matSkin;
             head.name = "Head";
         }
-        e.t = root; e.hp = 100f; e.gy = e.home.y; e.repath = i * 0.13f; e.lastPos = root.position;
+        e.cls = i % 4;
+        switch (e.cls)
+        {
+            case 0: e.role = "RIFLEMAN"; e.hp = 100f; e.spd = 3.4f; break;
+            case 1: e.role = "SNIPER"; e.hp = 85f; e.spd = 2.9f; break;
+            case 2: e.role = "HEAVY"; e.hp = 165f; e.spd = 2.6f; break;
+            default: e.role = "BREACHER"; e.hp = 95f; e.spd = 4.5f; break;
+        }
+        e.t = root; e.gy = e.home.y; e.repath = i * 0.13f; e.lastPos = root.position;
         e.src = root.gameObject.AddComponent<AudioSource>();
         e.src.playOnAwake = false; e.src.spatialBlend = 1f; e.src.minDistance = 2.5f; e.src.maxDistance = 65f;
         e.src.rolloffMode = AudioRolloffMode.Linear; e.src.volume = Mathf.Clamp01(FpsSettings.voice) * 0.85f; e.src.dopplerLevel = 0f;
@@ -569,16 +578,21 @@ public class FpsGame : MonoBehaviour
                 e.shootCd -= dt;
                 if (e.shootCd <= 0f)
                 {
-                    e.shootCd = (e.st == AIState.Suppress ? UnityEngine.Random.Range(0.4f, 0.85f) : UnityEngine.Random.Range(0.7f, 1.7f)) * Mathf.Lerp(1.35f, 0.72f, aiAggro);
-                    float spread = (e.st == AIState.Suppress ? 0.9f : 0.45f) * Mathf.Lerp(1.3f, 0.75f, aiAggro);
+                    float baseCd = e.cls == 1 ? UnityEngine.Random.Range(1.8f, 2.8f) : e.cls == 2 ? UnityEngine.Random.Range(0.11f, 0.18f) : e.cls == 3 ? UnityEngine.Random.Range(0.42f, 0.7f) : (e.st == AIState.Suppress ? UnityEngine.Random.Range(0.4f, 0.85f) : UnityEngine.Random.Range(0.7f, 1.7f));
+                    e.shootCd = baseCd * Mathf.Lerp(1.35f, 0.72f, aiAggro);
+                    float clsSpread = e.cls == 1 ? 0.12f : e.cls == 2 ? 0.85f : e.cls == 3 ? 0.75f : (e.st == AIState.Suppress ? 0.9f : 0.45f);
+                    float spread = clsSpread * Mathf.Lerp(1.3f, 0.75f, aiAggro);
                     var aim = tp + Vector3.up * 1.15f + new Vector3(UnityEngine.Random.Range(-spread, spread), UnityEngine.Random.Range(-0.35f, 0.35f), UnityEngine.Random.Range(-spread, spread));
                     AddTracer(eye + e.t.forward * 0.7f, aim);
                     if (e.h != null) e.h.Play(Human.A.Shoot);
                     PlayAt(e, gunC[UnityEngine.Random.Range(0, 3)], 0.7f);
                     float hitP = Mathf.Clamp(0.60f - d * 0.010f, 0.12f, 0.5f) * (e.st == AIState.Suppress ? 0.6f : 1f);
+                    if (e.cls == 1) hitP = Mathf.Clamp(0.85f - d * 0.004f, 0.25f, 0.8f);
+                    if (e.cls == 2) hitP *= 0.75f;
                     if (UnityEngine.Random.value < hitP)
                     {
-                        if (isPlayer) Damage(8f);
+                        float clsDmg = e.cls == 1 ? 32f : e.cls == 2 ? 6f : e.cls == 3 ? 11f : 8f;
+                        if (isPlayer) Damage(clsDmg);
                         else if (ti >= 0) HitBot(enemies[ti], 14f, aim, (aim - eye).normalized, e);
                     }
                     else Spark(aim);
@@ -591,7 +605,7 @@ public class FpsGame : MonoBehaviour
                 {
                     dir.Normalize();
                     if (!Physics.Raycast(ep + Vector3.up * 0.6f, dir, 0.7f, NavMask))
-                        e.t.position += dir * (e.alert ? 3.6f : 2.8f) * dt;
+                        e.t.position += dir * (e.alert ? e.spd * 1.1f : e.spd * 0.85f) * dt;
                     if (!canSee) e.t.rotation = Quaternion.Slerp(e.t.rotation, Quaternion.LookRotation(dir), dt * 8f);
                 }
             }
