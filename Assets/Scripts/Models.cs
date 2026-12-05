@@ -308,6 +308,7 @@ public class Human
             h.gun = holder.gameObject;
         }
         if (!useSoldier) { try { DressMesh(inst, tint); } catch (System.Exception ex) { Debug.LogWarning("Cloth: " + ex.Message); } }
+        try { Pack(inst.transform, tint); } catch (System.Exception ex) { Debug.LogWarning("Pack: " + ex.Message); }
         h.rs = inst.GetComponentsInChildren<Renderer>();
         h.visualBase = h.visual.localPosition; h.visualBaseRot = h.visual.localRotation;
         h.ok = true;
@@ -360,6 +361,38 @@ public class Human
             }
             r.materials = mats;
         }
+    }
+
+    static Transform Bone(Transform t, params string[] names)
+    {
+        foreach (var n in names) { var r = Find(t, n); if (r != null) return r; }
+        foreach (var n in names) { var r = FindLike(t, n); if (r != null) return r; }
+        return null;
+    }
+
+    // Assault pack, bedroll, thigh holster and knife sheath. Works on both rigs: UAL1 bone names and
+    // the Mixamo skeleton of the SWAT model, so the soldier always carries his kit.
+    public static void Pack(Transform visual, Color uniform)
+    {
+        if (visual == null) return;
+        var cloth = GearMat(new Color(0.16f, 0.19f, 0.14f, 1f), 0.22f);
+        var gear = GearMat(new Color(0.09f, 0.10f, 0.09f, 1f), 0.3f);
+        var strap = GearMat(new Color(0.055f, 0.055f, 0.05f, 1f), 0.35f);
+        var accent = GearMat(new Color(Mathf.Clamp01(uniform.r * 1.7f), Mathf.Clamp01(uniform.g * 1.7f), Mathf.Clamp01(uniform.b * 1.7f), 1f), 0.12f);
+        var spine = Bone(visual, "spine_03", "Spine2", "spine_02", "Spine1", "Spine");
+        var thighR = Bone(visual, "thigh_r", "RightUpLeg");
+        var thighL = Bone(visual, "thigh_l", "LeftUpLeg");
+        Kit(spine, "Backpack", new Vector3(0.30f, 0.335f, 0.175f), new Vector3(0f, -0.015f, -0.245f), cloth, Vector3.zero);
+        Kit(spine, "BackpackFlap", new Vector3(0.315f, 0.115f, 0.195f), new Vector3(0f, 0.125f, -0.245f), gear, Vector3.zero);
+        Kit(spine, "BackpackPouch", new Vector3(0.155f, 0.155f, 0.085f), new Vector3(0f, -0.115f, -0.345f), cloth, Vector3.zero);
+        Kit(spine, "BackpackBuckle", new Vector3(0.055f, 0.035f, 0.03f), new Vector3(0f, -0.055f, -0.375f), accent, Vector3.zero);
+        Kit(spine, "StrapL", new Vector3(0.05f, 0.30f, 0.032f), new Vector3(-0.145f, 0.055f, 0.13f), strap, new Vector3(0f, 0f, 7f));
+        Kit(spine, "StrapR", new Vector3(0.05f, 0.30f, 0.032f), new Vector3(0.145f, 0.055f, 0.13f), strap, new Vector3(0f, 0f, -7f));
+        Kit(spine, "Bedroll", new Vector3(0.335f, 0.085f, 0.105f), new Vector3(0f, -0.205f, -0.25f), accent, Vector3.zero);
+        Kit(thighR, "Holster", new Vector3(0.095f, 0.185f, 0.085f), new Vector3(0.015f, -0.115f, 0.01f), gear, Vector3.zero);
+        Kit(thighR, "HolsterGrip", new Vector3(0.055f, 0.075f, 0.05f), new Vector3(0.015f, 0.005f, 0.01f), strap, Vector3.zero);
+        Kit(thighL, "Sheath", new Vector3(0.07f, 0.20f, 0.05f), new Vector3(-0.01f, -0.125f, 0.02f), gear, Vector3.zero);
+        Kit(thighL, "SheathHandle", new Vector3(0.035f, 0.10f, 0.04f), new Vector3(-0.01f, 0.01f, 0.02f), strap, Vector3.zero);
     }
 
     public static void Dress(Transform visual, Color uniform)

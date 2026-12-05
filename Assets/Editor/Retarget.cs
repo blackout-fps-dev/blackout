@@ -8,7 +8,7 @@ using UnityEngine;
 public static class Retarget
 {
     const string SrcPath = "Assets/Resources/Models/Anim/UAL1_Standard.fbx";
-    const string DstPath = "Assets/Resources/Models/Soldier/soldier.glb";
+    const string DstPath = "Assets/Resources/Models/Soldier/soldier.fbx";
     const string OutDir = "Assets/Resources/Models/Soldier/Retargeted";
 
     static readonly string[] Want = { "Pistol_Idle_Loop", "Walk_Loop", "Jog_Fwd_Loop", "Pistol_Aim_Neutral", "Pistol_Shoot", "Hit_Chest", "Death01" };
@@ -34,6 +34,7 @@ public static class Retarget
 
     static bool Done()
     {
+        if (!File.Exists(OutDir + "/_bake_v3.txt")) return false;
         foreach (var w in Want) if (!File.Exists(OutDir + "/" + w + ".anim")) return false;
         return true;
     }
@@ -97,8 +98,17 @@ public static class Retarget
         if (Done()) return;
         foreach (var ap in AssetDatabase.GetAllAssetPaths())
             if (ap.Contains("Models/Soldier")) Debug.Log("RETRACHPATH " + ap + " type=" + AssetDatabase.GetMainAssetTypeAtPath(ap));
-        // The Library cache can keep a .glb imported as a plain asset from before glTFast existed.
-        // Force one reimport so the glTFast scripted importer runs and the prefab is real.
+        // The soldier is a plain FBX with a Mixamo skeleton: import it as a generic rig so the raw
+        // bone transforms are exposed and our baked clips bind to them directly.
+        var mi = AssetImporter.GetAtPath(DstPath) as ModelImporter;
+        if (mi != null && (mi.animationType != ModelImporterAnimationType.Generic || mi.importAnimation))
+        {
+            Debug.Log("RETARGET: setting " + DstPath + " to generic rig, no imported animation");
+            mi.animationType = ModelImporterAnimationType.Generic;
+            mi.importAnimation = false;
+            mi.importBlendShapes = false;
+            mi.SaveAndReimport();
+        }
         var dstType = AssetDatabase.GetMainAssetTypeAtPath(DstPath);
         if (dstType != null && dstType != typeof(GameObject))
         {
@@ -174,6 +184,8 @@ public static class Retarget
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
             Debug.Log("RETARGET ok: " + made + " clips baked for the soldier");
+            if (!Directory.Exists(OutDir)) Directory.CreateDirectory(OutDir);
+            File.WriteAllText(OutDir + "/_bake_v3.txt", "baked " + made + " clips onto " + DstPath);
         }
         finally
         {

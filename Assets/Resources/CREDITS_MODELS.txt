@@ -25,3 +25,5 @@ Gun models (Assets/Resources/Models/Guns): CC0 pack, commercial use allowed.
 Characters / buildings / props (Assets/Resources/Models/Char, Bld, Cars): Quaternius CC0 packs.
 
 Audio: see CREDITS_AUDIO.txt.
+SWAT Operator soldier model by jeandiz (CGTrader, free licence, commercial use with attribution).
+Assembled by the author from CC-BY parts: bobeer gloves, VassKacsoHunor NVGs, Simon Coenen helmet, Bzovius uniform, Albin boots, Shedmon balaclava, h1ggs KRISS Vector.
