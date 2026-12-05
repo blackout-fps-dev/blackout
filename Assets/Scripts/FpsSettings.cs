@@ -39,11 +39,11 @@ public static class FpsSettings
 
     public static void Load()
     {
-        preset = PlayerPrefs.GetInt("preset", 3);
+        preset = PlayerPrefs.GetInt("preset", 2);
         fpsCap = PlayerPrefs.GetInt("fpsCap", 60);
-        resScale = PlayerPrefs.GetFloat("resScale", 1f);
+        resScale = PlayerPrefs.GetFloat("resScale", 0.85f);
         shadows = PlayerPrefs.GetInt("shadows", 3);
-        msaa = PlayerPrefs.GetInt("msaa", 4);
+        msaa = PlayerPrefs.GetInt("msaa", 2);
         vignette = PlayerPrefs.GetInt("vignette", 1) == 1;
         showFps = PlayerPrefs.GetInt("showFps", 1) == 1;
         master = PlayerPrefs.GetFloat("master", 0.9f); fx = PlayerPrefs.GetFloat("fx", 1f);
@@ -69,7 +69,7 @@ public static class FpsSettings
         {
             case 0: resScale = 0.65f; shadows = 1; msaa = 0; vignette = false; break;
             case 1: resScale = 0.85f; shadows = 2; msaa = 2; vignette = true; break;
-            case 2: resScale = 1f; shadows = 3; msaa = 2; vignette = true; break;
+            case 2: resScale = 0.85f; shadows = 3; msaa = 2; vignette = true; break;
             default: resScale = 1f; shadows = 3; msaa = 4; vignette = true; break;
         }
     }
@@ -80,12 +80,12 @@ public static class FpsSettings
         Application.targetFrameRate = fpsCap;
         QualitySettings.antiAliasing = msaa;
         QualitySettings.anisotropicFiltering = AnisotropicFiltering.ForceEnable;
-        QualitySettings.pixelLightCount = 6;
+        QualitySettings.pixelLightCount = preset >= 3 ? 6 : 4;
         switch (shadows)
         {
             case 0: QualitySettings.shadows = ShadowQuality.Disable; break;
             case 1: QualitySettings.shadows = ShadowQuality.HardOnly; QualitySettings.shadowResolution = ShadowResolution.Medium; QualitySettings.shadowCascades = 2; QualitySettings.shadowDistance = 35f; break;
-            case 2: QualitySettings.shadows = ShadowQuality.All; QualitySettings.shadowResolution = ShadowResolution.High; QualitySettings.shadowCascades = 2; QualitySettings.shadowDistance = 50f; break;
+            case 2: QualitySettings.shadows = ShadowQuality.All; QualitySettings.shadowResolution = ShadowResolution.High; QualitySettings.shadowCascades = 2; QualitySettings.shadowDistance = 45f; break;
             default: QualitySettings.shadows = ShadowQuality.All; QualitySettings.shadowResolution = ShadowResolution.VeryHigh; QualitySettings.shadowCascades = 4; QualitySettings.shadowDistance = 60f; break;
         }
         ApplyResolution();

@@ -30,25 +30,59 @@ public static class Models
         return b;
     }
 
-    // Puts the barrel end towards +Z, scales to a length, centres it, returns the muzzle point (in parent space).
+    // Puts the barrel end towards +Z, its top towards +Y, scales to a length, centres it,
+    // and returns the muzzle point (in parent space). Works from the mesh itself, so the
+    // orientation of the source file does not matter.
+    static float EndArea(List<Vector3> vs, int ax, int o1, int o2, float a0, float a1)
+    {
+        float mn1 = 1e9f, mx1 = -1e9f, mn2 = 1e9f, mx2 = -1e9f; int n = 0;
+        foreach (var p in vs)
+        {
+            float a = p[ax]; if (a < a0 || a > a1) continue;
+            if (p[o1] < mn1) mn1 = p[o1]; if (p[o1] > mx1) mx1 = p[o1];
+            if (p[o2] < mn2) mn2 = p[o2]; if (p[o2] > mx2) mx2 = p[o2];
+            n++;
+        }
+        if (n == 0) return 0f;
+        return Mathf.Max(mx1 - mn1, 0.0001f) * Mathf.Max(mx2 - mn2, 0.0001f);
+    }
+
+    static float SliceMean(List<Vector3> vs, int ax, int o, float edge, float k)
+    {
+        float sum = 0f; int n = 0;
+        foreach (var p in vs)
+        {
+            if (Mathf.Abs(p[ax] - edge) > k) continue;
+            sum += p[o]; n++;
+        }
+        return n > 0 ? sum / n : 0f;
+    }
+
     public static Vector3 FitGun(GameObject inst, Transform parent, float length, float topY, float zCenter)
     {
         var t = inst.transform; t.SetParent(parent, false);
         t.localPosition = Vector3.zero; t.localRotation = Quaternion.identity; t.localScale = Vector3.one;
-        var vs = Verts(t, parent); var b = BoundsOf(vs);
-        int axis = b.size.x >= b.size.z ? 0 : 2;
-        float lo = b.min[axis], hi = b.max[axis], len = hi - lo, k = len * 0.2f;
-        float loMax = -1e9f, loMin = 1e9f, hiMax = -1e9f, hiMin = 1e9f;
-        foreach (var p in vs)
-        {
-            float a = p[axis];
-            if (a < lo + k) { loMax = Mathf.Max(loMax, p.y); loMin = Mathf.Min(loMin, p.y); }
-            if (a > hi - k) { hiMax = Mathf.Max(hiMax, p.y); hiMin = Mathf.Min(hiMin, p.y); }
-        }
-        bool frontHi = (loMax - loMin) > (hiMax - hiMin);
-        Quaternion rot;
-        if (axis == 0) rot = Quaternion.Euler(0, frontHi ? -90f : 90f, 0); else rot = Quaternion.Euler(0, frontHi ? 0f : 180f, 0);
-        t.localRotation = rot; t.localScale = Vector3.one * (length / Mathf.Max(len, 0.0001f));
+        var vs = Verts(t, parent);
+        var b = BoundsOf(vs);
+        var sz = b.size;
+        // barrel axis = the longest axis of the mesh
+        int ax = 0;
+        if (sz.y > sz[ax]) ax = 1;
+        if (sz.z > sz[ax]) ax = 2;
+        int o1 = (ax + 1) % 3, o2 = (ax + 2) % 3;
+        float lo = b.min[ax], hi = b.max[ax], len = Mathf.Max(hi - lo, 0.0001f), k = len * 0.18f;
+        // the muzzle is the thin end: barrels have a much smaller cross section than stocks and grips
+        float areaLo = EndArea(vs, ax, o1, o2, lo, lo + k);
+        float areaHi = EndArea(vs, ax, o1, o2, hi - k, hi);
+        float dir = areaLo <= areaHi ? -1f : 1f;
+        Vector3 fwd = Vector3.zero; fwd[ax] = dir;
+        // up axis = the taller of the other two; the barrel sits high, so the muzzle slice is above the middle
+        int up = sz[o1] >= sz[o2] ? o1 : o2;
+        float mid = (b.min[up] + b.max[up]) * 0.5f;
+        float muzzleC = SliceMean(vs, ax, up, dir < 0f ? lo : hi, k * 1.5f);
+        Vector3 upv = Vector3.zero; upv[up] = muzzleC >= mid ? 1f : -1f;
+        t.localRotation = Quaternion.LookRotation(fwd, upv);
+        t.localScale = Vector3.one * (length / len);
         var b2 = BoundsOf(Verts(t, parent));
         t.localPosition += new Vector3(-b2.center.x, topY - b2.max.y, zCenter - b2.center.z);
         var b3 = BoundsOf(Verts(t, parent));

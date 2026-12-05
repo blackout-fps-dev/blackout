@@ -205,7 +205,7 @@ public class FpsGame : MonoBehaviour
         var c = camGo.AddComponent<Camera>();
         c.clearFlags = RenderSettings.skybox != null ? CameraClearFlags.Skybox : CameraClearFlags.SolidColor;
         c.backgroundColor = new Color(0.03f, 0.04f, 0.08f);
-        c.fieldOfView = 72f;
+        c.fieldOfView = 65f;
         c.nearClipPlane = 0.05f;
         c.farClipPlane = 150f;
         c.allowMSAA = true;
@@ -547,7 +547,7 @@ public class FpsGame : MonoBehaviour
         new Wpn { name = "SHOTGUN", mag = 6, reserveMax = 36, cd = 0.85f, dmg = 15f, reloadTime = 2.6f, spreadBase = 1.0f, kick = 2.2f, auto = false } };
     int curW = 0; readonly int[] ammoW = { 30, 12, 32, 6 }; readonly int[] resW = { 120, 48, 128, 30 };
     static readonly string[] GunModel = { "AssaultRifle_2", "Pistol_1", "SubmachineGun_1", "Shotgun_1" };
-    static readonly float[] GunLen = { 0.82f, 0.26f, 0.58f, 0.95f }, GunTop = { 0.08f, 0.06f, 0.07f, 0.07f }, GunZ = { 0.12f, 0.02f, 0.10f, 0.12f };
+    static readonly float[] GunLen = { 1.00f, 0.40f, 0.82f, 1.08f }, GunTop = { 0.06f, 0.05f, 0.05f, 0.06f }, GunZ = { 0.30f, 0.22f, 0.26f, 0.32f };
     float reloadTotal = 2f; int reloadStage;
     int shotIdx; float recoilIdxT, spreadAdd, spread = 0.5f, hitMarkerT; bool hitKill;
     readonly List<string> feedText = new List<string>(); readonly List<float> feedT = new List<float>();
@@ -944,15 +944,15 @@ public class FpsGame : MonoBehaviour
 
         // speed with acceleration
         float mm = Mathf.Clamp01(mvMag);
-        float tgt = mm < 0.55f ? mm / 0.55f * 3.0f : Mathf.Lerp(3.0f, 5.0f, (mm - 0.55f) / 0.45f);
-        if (sprinting) tgt = 7.4f;
-        if (crouchT > 0.5f) tgt *= 0.5f;
-        if (adsT > 0.5f) tgt *= 0.6f;
+        float tgt = mm < 0.55f ? mm / 0.55f * 3.2f : Mathf.Lerp(3.2f, 5.4f, (mm - 0.55f) / 0.45f);
+        if (sprinting) tgt = 6.9f;
+        if (crouchT > 0.5f) tgt *= 0.55f;
+        if (adsT > 0.5f) tgt *= 0.55f;
         if (moveVec.y < -0.2f) tgt *= 0.75f;
         Vector3 wish = cc.transform.right * moveVec.x + cc.transform.forward * moveVec.y;
         wish = wish.sqrMagnitude > 0.0001f ? wish.normalized * tgt : Vector3.zero;
         bool grounded = cc.isGrounded;
-        float acc = wish.sqrMagnitude > 0f ? (sprinting ? 14f : 22f) : 30f; if (!grounded) acc *= 0.25f;
+        float acc = wish.sqrMagnitude > 0f ? (sprinting ? 11f : 20f) : 26f; if (!grounded) acc *= 0.25f;
         hvel = Vector3.MoveTowards(hvel, wish, acc * dt);
 
         // vertical, jump and landing
@@ -993,17 +993,17 @@ public class FpsGame : MonoBehaviour
         // ads and fov
         adsT = Mathf.MoveTowards(adsT, adsTarget, dt * 7f);
         sprintT = Mathf.MoveTowards(sprintT, sprinting ? 1f : 0f, dt * 6f);
-        float fovT = Mathf.Lerp(72f + (sprinting ? 6f : 0f), 52f, Mathf.SmoothStep(0, 1, adsT));
+        float fovT = Mathf.Lerp(65f + (sprinting ? 5f : 0f), 42f, Mathf.SmoothStep(0, 1, adsT));
         cam.GetComponent<Camera>().fieldOfView = Mathf.Lerp(cam.GetComponent<Camera>().fieldOfView, fovT, Mathf.Clamp01(dt * 12f));
 
         // weapon pose: hip, ads, sprint, bob, sway, recoil, reload
-        Vector3 hip = new Vector3(0.22f, -0.22f, 0.45f), ads = new Vector3(0f, (curW == 0 || curW == 3) ? -0.115f : -0.10f, 0.40f), spr = new Vector3(0.12f, -0.30f, 0.40f);
+        Vector3 hip = new Vector3(0.20f, -0.20f, 0.34f), ads = new Vector3(0f, (curW == 0 || curW == 3) ? -0.085f : -0.075f, 0.34f), spr = new Vector3(0.15f, -0.27f, 0.32f);
         float ae = Mathf.SmoothStep(0, 1, adsT);
         Vector3 pos = Vector3.Lerp(hip, ads, ae); pos = Vector3.Lerp(pos, spr, sprintT);
         pos.x += Mathf.Sin(stridePhase) * 0.010f * bobBlend * (1f - ae);
         pos.y += (-Mathf.Abs(Mathf.Cos(stridePhase)) * 0.012f * bobBlend + Mathf.Sin(breathT * 1.3f) * 0.0015f) * (1f - 0.7f * ae);
         pos.z -= recoil * 0.06f;
-        float rx = sprintT * 22f, ry = -sprintT * 26f, rz = 0f;
+        float rx = Mathf.Lerp(-1.5f + sprintT * 22f, 0f, ae), ry = Mathf.Lerp(-5f - sprintT * 21f, 0f, ae), rz = Mathf.Lerp(-2f, 0f, ae);
         float rpr = reloadT > 0f ? 1f - reloadT / reloadTotal : -1f;
         if (rpr >= 0f)
         {
@@ -1376,7 +1376,7 @@ public class FpsGame : MonoBehaviour
         var lg = new GameObject("BoomLight");
         lg.transform.position = p + Vector3.up * 0.6f;
         var li = lg.AddComponent<Light>();
-        li.type = LightType.Point; li.range = 18f; li.intensity = 16f; li.color = new Color(1f, 0.62f, 0.24f);
+        li.type = LightType.Point; li.range = 18f; li.intensity = 16f; li.color = new Color(1f, 0.62f, 0.24f); li.shadows = LightShadows.None;
         li.shadows = LightShadows.None;
         Destroy(lg, 0.45f);
         var fb = GameObject.CreatePrimitive(PrimitiveType.Sphere);
@@ -1473,7 +1473,7 @@ public class FpsGame : MonoBehaviour
         var lg = new GameObject("CarFire");
         lg.transform.position = p + Vector3.up * 0.9f;
         var li = lg.AddComponent<Light>();
-        li.type = LightType.Point; li.range = 22f; li.intensity = 11f; li.color = new Color(1f, 0.48f, 0.14f);
+        li.type = LightType.Point; li.range = 22f; li.intensity = 11f; li.color = new Color(1f, 0.48f, 0.14f); li.shadows = LightShadows.None;
         li.shadows = LightShadows.None;
         Destroy(lg, 7f);
         var fb = GameObject.CreatePrimitive(PrimitiveType.Sphere);
@@ -1717,12 +1717,13 @@ public class FpsGame : MonoBehaviour
 
         // squad score
         int a0 = Alive(TeamPlayer), a1 = Alive(TeamRival);
-        float tw = W * 0.32f, tx0 = W * 0.5f - tw * 0.5f, ty0 = H * 0.028f, th0 = H * 0.052f;
-        RBox(new Rect(tx0, ty0, tw, th0), new Color(0f, 0f, 0f, 0.45f), th0 * 0.2f);
-        RBox(new Rect(tx0, ty0, tw * 0.5f, th0), new Color(0.16f, 0.34f, 0.75f, 0.7f), th0 * 0.2f);
-        RBox(new Rect(tx0 + tw * 0.5f, ty0, tw * 0.5f, th0), new Color(0.72f, 0.22f, 0.16f, 0.7f), th0 * 0.2f);
-        Txt(new Rect(tx0, ty0, tw * 0.5f, th0), "METRO " + teamKills[TeamPlayer] + "  " + a0 + "/" + PerTeam, sSmall, FS(0.028f), Color.white, TextAnchor.MiddleCenter);
-        Txt(new Rect(tx0 + tw * 0.5f, ty0, tw * 0.5f, th0), a1 + "/" + PerTeam + "  " + teamKills[TeamRival] + " STREET", sSmall, FS(0.028f), Color.white, TextAnchor.MiddleCenter);
+        float tw = W * 0.40f, tx0 = W * 0.5f - tw * 0.5f, ty0 = H * 0.030f, th0 = H * 0.075f, gap = W * 0.004f;
+        RBox(new Rect(tx0, ty0, tw * 0.5f - gap, th0), new Color(0.12f, 0.26f, 0.55f, 0.62f), th0 * 0.16f);
+        RBox(new Rect(tx0 + tw * 0.5f + gap, ty0, tw * 0.5f - gap, th0), new Color(0.55f, 0.18f, 0.13f, 0.62f), th0 * 0.16f);
+        Txt(new Rect(tx0, ty0, tw * 0.5f - gap, th0 * 0.62f), "METRO  " + teamKills[TeamPlayer], sBig, FS(0.040f), Color.white, TextAnchor.MiddleCenter);
+        Txt(new Rect(tx0, ty0 + th0 * 0.58f, tw * 0.5f - gap, th0 * 0.40f), a0 + " / " + PerTeam + " ALIVE", sSmall, FS(0.019f), new Color(1, 1, 1, 0.75f), TextAnchor.MiddleCenter);
+        Txt(new Rect(tx0 + tw * 0.5f + gap, ty0, tw * 0.5f - gap, th0 * 0.62f), teamKills[TeamRival] + "  STREET", sBig, FS(0.040f), Color.white, TextAnchor.MiddleCenter);
+        Txt(new Rect(tx0 + tw * 0.5f + gap, ty0 + th0 * 0.58f, tw * 0.5f - gap, th0 * 0.40f), a1 + " / " + PerTeam + " ALIVE", sSmall, FS(0.019f), new Color(1, 1, 1, 0.75f), TextAnchor.MiddleCenter);
 
         // kill feed
         for (int i = 0; i < feedText.Count; i++)
@@ -1746,7 +1747,7 @@ public class FpsGame : MonoBehaviour
         if (FpsSettings.showFps)
         {
             int cap = FpsSettings.fpsCap; bool ok = avgFps >= cap * 0.92f;
-            Txt(new Rect(W * 0.3f, 2, W * 0.4f, H * 0.04f), Mathf.RoundToInt(avgFps) + " FPS  |  cap " + cap + "  |  low " + Mathf.RoundToInt(lowFps), sSmall, FS(0.026f), ok ? new Color(0.5f, 1f, 0.55f) : new Color(1f, 0.75f, 0.3f), TextAnchor.MiddleCenter);
+            Txt(new Rect(W * 0.012f, H * 0.925f, W * 0.3f, H * 0.035f), Mathf.RoundToInt(avgFps) + " FPS  |  cap " + cap + "  |  low " + Mathf.RoundToInt(lowFps), sSmall, FS(0.022f), ok ? new Color(0.5f, 1f, 0.55f) : new Color(1f, 0.75f, 0.3f), TextAnchor.MiddleLeft);
             if (holdWarn.Length > 0) Txt(new Rect(W * 0.2f, H * 0.04f, W * 0.6f, H * 0.04f), holdWarn, sSmall, FS(0.024f), new Color(1f, 0.75f, 0.3f), TextAnchor.MiddleCenter);
         }
         Txt(new Rect(W * 0.01f, H * 0.965f, W * 0.6f, H * 0.03f), Version, sSmall, FS(0.02f), new Color(1, 1, 1, 0.35f), TextAnchor.MiddleLeft);
