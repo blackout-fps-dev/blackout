@@ -10,7 +10,7 @@ using UnityEngine;
 //   buttons    : FIRE, JUMP, RELOAD
 public class FpsGame : MonoBehaviour
 {
-    public const string Version = "FPS v4b real buildings | metro reference prototype | NOT FOR DISTRIBUTION";
+    public const string Version = "FPS v4c buildings+4 guns | metro reference prototype | NOT FOR DISTRIBUTION";
 
     // ---- player ----
     CharacterController cc;
@@ -420,7 +420,7 @@ public class FpsGame : MonoBehaviour
 
     void Respawn()
     {
-        dead = false; health = 100; kills = 0; ammoW[0] = 30; ammoW[1] = 12; resW[0] = 120; resW[1] = 48; if (curW != 0) { curW = 0; BuildWeaponModel(0); } mag = wpns[0].mag; ammo = ammoW[0]; reserve = resW[0]; reloadT = 0;
+        dead = false; health = 100; kills = 0; ammoW[0] = 30; ammoW[1] = 12; ammoW[2] = 32; ammoW[3] = 6; resW[0] = 120; resW[1] = 48; resW[2] = 128; resW[3] = 30; if (curW != 0) { curW = 0; BuildWeaponModel(0); } mag = wpns[0].mag; ammo = ammoW[0]; reserve = resW[0]; reloadT = 0;
         cc.enabled = false; cc.transform.position = MetroMap.PlayerStart; cc.enabled = true;
         yaw = MetroMap.PlayerYaw; pitch = 0; velY = 0;
         for (int i = 0; i < enemies.Count; i++) ReviveEnemy(enemies[i]);
@@ -442,8 +442,12 @@ public class FpsGame : MonoBehaviour
     class Wpn { public string name; public int mag, reserveMax; public float cd, dmg, reloadTime, spreadBase, kick; public bool auto; }
     readonly Wpn[] wpns = {
         new Wpn { name = "RIFLE", mag = 30, reserveMax = 150, cd = 0.085f, dmg = 34f, reloadTime = 2.0f, spreadBase = 0.5f, kick = 0.55f, auto = true },
-        new Wpn { name = "PISTOL", mag = 12, reserveMax = 60, cd = 0.20f, dmg = 30f, reloadTime = 1.4f, spreadBase = 0.35f, kick = 0.9f, auto = false } };
-    int curW = 0; readonly int[] ammoW = { 30, 12 }; readonly int[] resW = { 120, 48 };
+        new Wpn { name = "PISTOL", mag = 12, reserveMax = 60, cd = 0.20f, dmg = 30f, reloadTime = 1.4f, spreadBase = 0.35f, kick = 0.9f, auto = false },
+        new Wpn { name = "SMG", mag = 32, reserveMax = 160, cd = 0.065f, dmg = 22f, reloadTime = 1.8f, spreadBase = 0.7f, kick = 0.38f, auto = true },
+        new Wpn { name = "SHOTGUN", mag = 6, reserveMax = 36, cd = 0.85f, dmg = 15f, reloadTime = 2.6f, spreadBase = 1.0f, kick = 2.2f, auto = false } };
+    int curW = 0; readonly int[] ammoW = { 30, 12, 32, 6 }; readonly int[] resW = { 120, 48, 128, 30 };
+    static readonly string[] GunModel = { "AssaultRifle_2", "Pistol_1", "SubmachineGun_1", "Shotgun_1" };
+    static readonly float[] GunLen = { 0.82f, 0.26f, 0.58f, 0.95f }, GunTop = { 0.08f, 0.06f, 0.07f, 0.07f }, GunZ = { 0.12f, 0.02f, 0.10f, 0.12f };
     float reloadTotal = 2f; int reloadStage;
     int shotIdx; float recoilIdxT, spreadAdd, spread = 0.5f, hitMarkerT; bool hitKill;
     readonly List<string> feedText = new List<string>(); readonly List<float> feedT = new List<float>();
@@ -458,7 +462,7 @@ public class FpsGame : MonoBehaviour
     readonly float[] ft = new float[180]; int ftI; float statT, avgFps = 60f, lowFps = 60f, holdT; string holdWarn = "";
 
     // audio
-    AudioSource sFx, sUi, sMusic, sVoice; AudioClip[] gunC = new AudioClip[3], gunP = new AudioClip[3]; AudioClip cMagOut, cMagIn, cCharge, cEmpty, cHit, cUi, cTone, cPad, cMusicTest;
+    AudioSource sFx, sUi, sMusic, sVoice; AudioClip[] gunC = new AudioClip[3], gunP = new AudioClip[3], gunS = new AudioClip[3]; AudioClip gunSh; AudioClip cMagOut, cMagIn, cCharge, cEmpty, cHit, cUi, cTone, cPad, cMusicTest;
     AudioClip[] stepTile = new AudioClip[3], stepOut = new AudioClip[3]; AudioReverbFilter rev; float revT;
     Light flashlight; readonly List<Light> flickers = new List<Light>(); readonly List<float> flickBase = new List<float>();
 
@@ -474,7 +478,9 @@ public class FpsGame : MonoBehaviour
             gunP[i] = gunC[i];
             var rc = Resources.Load<AudioClip>("Audio/rifle" + (i + 1)); if (rc != null) gunC[i] = rc;
             var pc = Resources.Load<AudioClip>("Audio/pistol" + (i + 1)); if (pc != null) gunP[i] = pc;
+            var sc = Resources.Load<AudioClip>("Audio/smg" + (i + 1)); gunS[i] = sc != null ? sc : gunC[i];
         }
+        gunSh = Resources.Load<AudioClip>("Audio/shotgun1"); if (gunSh == null) gunSh = gunC[0];
         var lc = Resources.Load<AudioClip>("Audio/magout"); if (lc != null) cMagOut = lc;
         lc = Resources.Load<AudioClip>("Audio/magin"); if (lc != null) cMagIn = lc;
         lc = Resources.Load<AudioClip>("Audio/charge"); if (lc != null) cCharge = lc;
@@ -634,12 +640,12 @@ public class FpsGame : MonoBehaviour
     void BuildWeaponModel(int w)
     {
         for (int i = weapon.childCount - 1; i >= 0; i--) Destroy(weapon.GetChild(i).gameObject);
-        var pf = Resources.Load<GameObject>(w == 0 ? "Models/Guns/AssaultRifle_2" : "Models/Guns/Pistol_1");
+        var pf = Resources.Load<GameObject>("Models/Guns/" + GunModel[w]);
         if (pf != null)
         {
             var g = Instantiate(pf); g.name = "GunModel";
             foreach (var c in g.GetComponentsInChildren<Collider>()) Destroy(c);
-            var mp = Models.FitGun(g, weapon, w == 0 ? 0.82f : 0.26f, w == 0 ? 0.08f : 0.06f, w == 0 ? 0.12f : 0.02f);
+            var mp = Models.FitGun(g, weapon, GunLen[w], GunTop[w], GunZ[w]);
             muzzle = new GameObject("Muzzle").transform; muzzle.SetParent(weapon, false); muzzle.localPosition = mp;
         }
         else if (w == 0)
@@ -666,7 +672,7 @@ public class FpsGame : MonoBehaviour
     {
         if (reloadT > 0) return;
         ammoW[curW] = ammo; resW[curW] = reserve;
-        curW = 1 - curW; ammo = ammoW[curW]; reserve = resW[curW]; mag = wpns[curW].mag;
+        curW = (curW + 1) % wpns.Length; ammo = ammoW[curW]; reserve = resW[curW]; mag = wpns[curW].mag;
         BuildWeaponModel(curW); adsTarget = 0; shotIdx = 0; fireCd = 0.3f;
         weapon.localPosition = new Vector3(0.22f, -0.45f, 0.45f);
         PlayFx(cCharge, 0.6f);
@@ -797,7 +803,7 @@ public class FpsGame : MonoBehaviour
         cam.GetComponent<Camera>().fieldOfView = Mathf.Lerp(cam.GetComponent<Camera>().fieldOfView, fovT, Mathf.Clamp01(dt * 12f));
 
         // weapon pose: hip, ads, sprint, bob, sway, recoil, reload
-        Vector3 hip = new Vector3(0.22f, -0.22f, 0.45f), ads = new Vector3(0f, curW == 0 ? -0.115f : -0.10f, 0.40f), spr = new Vector3(0.12f, -0.30f, 0.40f);
+        Vector3 hip = new Vector3(0.22f, -0.22f, 0.45f), ads = new Vector3(0f, (curW == 0 || curW == 3) ? -0.115f : -0.10f, 0.40f), spr = new Vector3(0.12f, -0.30f, 0.40f);
         float ae = Mathf.SmoothStep(0, 1, adsT);
         Vector3 pos = Vector3.Lerp(hip, ads, ae); pos = Vector3.Lerp(pos, spr, sprintT);
         pos.x += Mathf.Sin(stridePhase) * 0.010f * bobBlend * (1f - ae);
@@ -897,9 +903,12 @@ public class FpsGame : MonoBehaviour
         float hk = Mathf.Sin(shotIdx * 1.9f) * 0.30f * ae + UnityEngine.Random.Range(-0.08f, 0.08f);
         pitch -= vk; yaw += hk; recoilVis += vk * 1.2f; recoil = 1f; spreadAdd += 0.22f;
         muzzleLight.intensity = 6f; flashT = 0.05f;
-        PlayFx((curW == 0 ? gunC : gunP)[UnityEngine.Random.Range(0, 3)], curW == 0 ? 1f : 0.85f);
+        if (curW == 3) PlayFx(gunSh, 1f); else PlayFx((curW == 0 ? gunC : curW == 1 ? gunP : gunS)[UnityEngine.Random.Range(0, 3)], curW == 1 ? 0.85f : 1f);
 
-        Vector2 r = UnityEngine.Random.insideUnitCircle * Mathf.Tan(spread * Mathf.Deg2Rad);
+        int pellets = curW == 3 ? 8 : 1;
+        for (int pel = 0; pel < pellets; pel++)
+        {
+            Vector2 r = UnityEngine.Random.insideUnitCircle * Mathf.Tan((curW == 3 ? 3.4f : spread) * Mathf.Deg2Rad);
         Vector3 dir = (cam.forward + cam.right * r.x + cam.up * r.y).normalized;
         var ray = new Ray(cam.position, dir);
         Vector3 end = ray.origin + dir * 90f;
@@ -922,8 +931,9 @@ public class FpsGame : MonoBehaviour
             if (e == null) AddHole(hit.point, hit.normal);
             Spark(hit.point + hit.normal * 0.02f);
         }
-        lastShotT = Time.time;
         AddTracer(muzzle.position, end);
+        }
+        lastShotT = Time.time;
     }
 
     // ---------------------------------------------------------------- impact marks and blood
