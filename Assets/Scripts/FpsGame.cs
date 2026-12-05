@@ -36,6 +36,9 @@ public class FpsGame : MonoBehaviour
     const int PerTeam = 4;
     const int EnemyCount = PerTeam * 2;
     readonly int[] teamKills = new int[2];
+    readonly float[] squadNext = new float[2];
+    readonly AIState[] squadOrder = new AIState[2];
+    readonly float[] squadWave = new float[2];
     AudioClip[] voicePain, voiceShout, voiceDeath;
 
     // ---- fx ----
@@ -471,22 +474,44 @@ public class FpsGame : MonoBehaviour
             if (!e.alert && los && d < 45f) { e.alert = true; Say(e, voiceShout, 0.85f, 3f); Say(e, cCallContact, 1f, 0f); }
             else if (e.alert && los && UnityEngine.Random.value < dt * 0.06f) Say(e, UnityEngine.Random.value < 0.5f ? cCallCover : cCallMove, 0.85f, 9f);
             // ---------------- squad AI: cover, advance, flank, suppress, retreat, grenade
-            int mates = 0, foes = 0;
-            foreach (var o in enemies) { if (o == e || o.hp <= 0f) continue; if (o.team == e.team) mates++; else foes++; }
+            int mates = 0, foes = 0; float mateNear = 999f;
+            foreach (var o in enemies)
+            {
+                if (o == e || o.hp <= 0f) continue;
+                if (o.team == e.team) { mates++; mateNear = Mathf.Min(mateNear, Vector3.Distance(o.t.position, ep)); }
+                else foes++;
+            }
             bool canSee = los && d < 45f;
             if (canSee) { e.lastSeen = 0f; e.lastKnown = tp; } else e.lastSeen += dt;
             e.stT += dt; e.think -= dt; e.nadeCd -= dt;
+            if (Time.time > squadNext[e.team])
+            {
+                squadNext[e.team] = Time.time + UnityEngine.Random.Range(5f, 8f);
+                Enemy lead = null; float bestHp = -1f;
+                foreach (var o in enemies) if (o.hp > 0f && o.team == e.team && o.hp > bestHp) { bestHp = o.hp; lead = o; }
+                bool strong = mates >= foes;
+                squadOrder[e.team] = strong ? (UnityEngine.Random.value < 0.55f ? AIState.Advance : AIState.Flank) : AIState.Cover;
+                squadWave[e.team] = UnityEngine.Random.Range(2.5f, 4.5f);
+                if (lead != null) Say(lead, squadOrder[e.team] == AIState.Advance ? cCallMove : cCallCover, 0.9f, 0f);
+            }
+            AIState order = squadOrder[e.team];
             if (e.think <= 0f)
             {
                 e.think = UnityEngine.Random.Range(0.9f, 1.8f);
                 AIState next = e.st;
                 bool hurt = e.hp < 32f, outnumbered = foes > mates + 1;
+                bool alone = mateNear > 14f;
                 if (hurt) next = AIState.Retreat;
                 else if (e.nadeCd <= 0f && !canSee && e.lastSeen < 4f && d > 9f && d < 26f) next = AIState.Grenade;
-                else if (canSee && d < 11f) next = AIState.Advance;
+                else if (alone && !canSee) next = AIState.Cover;                    // regroup, never wander off alone
+                else if (canSee && d < 11f) next = alone ? AIState.Cover : AIState.Advance;
+                else if (order == AIState.Cover) next = canSee ? AIState.Suppress : AIState.Cover;
+                else if (order == AIState.Flank)
+                    next = canSee ? AIState.Suppress
+                                  : (UnityEngine.Random.value < 0.5f ? AIState.Flank : AIState.Advance);
                 else if (canSee) next = outnumbered ? (UnityEngine.Random.value < 0.6f ? AIState.Cover : AIState.Suppress)
-                                                    : (UnityEngine.Random.value < 0.5f ? AIState.Suppress : AIState.Cover);
-                else if (e.lastSeen < 9f) next = UnityEngine.Random.value < 0.45f ? AIState.Flank : AIState.Advance;
+                                                    : (UnityEngine.Random.value < 0.35f ? AIState.Cover : AIState.Advance);
+                else if (e.lastSeen < 9f) next = UnityEngine.Random.value < 0.4f ? AIState.Flank : AIState.Advance;
                 else next = AIState.Cover;
                 if (next != e.st) { e.st = next; e.stT = 0f; e.cover = Vector3.zero; e.flankSide = UnityEngine.Random.value < 0.5f ? -1 : 1; }
             }
