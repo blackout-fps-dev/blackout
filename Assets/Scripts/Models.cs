@@ -200,8 +200,7 @@ public class Human
             foreach (var c in g.GetComponentsInChildren<Collider>()) UnityEngine.Object.Destroy(c);
             h.gun = holder.gameObject;
         }
-        // box kit disabled: replaced by a real clothed soldier model in the next build
-        // try { Dress(h.visual, tint); } catch (System.Exception ex) { Debug.LogWarning("Kit: " + ex.Message); }
+        try { DressMesh(inst, tint); } catch (System.Exception ex) { Debug.LogWarning("Cloth: " + ex.Message); }
         h.rs = inst.GetComponentsInChildren<Renderer>();
         h.ok = true;
         return h;
@@ -281,6 +280,66 @@ public class Human
         Kit(calfR, "KneeR", new Vector3(0.13f, 0.11f, 0.09f), new Vector3(0f, -0.02f, 0.075f), gear, Vector3.zero);
         Kit(footL, "BootL", new Vector3(0.115f, 0.10f, 0.27f), new Vector3(0f, 0.02f, 0.055f), boot, Vector3.zero);
         Kit(footR, "BootR", new Vector3(0.115f, 0.10f, 0.27f), new Vector3(0f, 0.02f, 0.055f), boot, Vector3.zero);
+    }
+
+    // Fitted clothing cut from the soldier's own body mesh: the uniform is the body surface pushed
+    // out a few centimetres along its normals, split into vest / sleeves / trousers / boots and
+    // skinned with the same bones, so it moves exactly like the body instead of sitting on it as boxes.
+    public static void DressMesh(GameObject go, Color uniform)
+    {
+        var sr = go.GetComponentInChildren<SkinnedMeshRenderer>();
+        if (sr == null || sr.sharedMesh == null || !sr.sharedMesh.isReadable) return;
+        var m = sr.sharedMesh;
+        var verts = m.vertices; var norms = m.normals;
+        if (verts == null || verts.Length == 0 || norms == null || norms.Length != verts.Length) return;
+        var b = m.bounds;
+        float h0 = b.min.y, H = Mathf.Max(0.01f, b.size.y);
+        var vs = new Vector3[verts.Length];
+        for (int i = 0; i < verts.Length; i++)
+        {
+            float ny = (verts[i].y - h0) / H, ax = Mathf.Abs(verts[i].x);
+            float off;
+            if (ny < 0.085f) off = 0.035f;                       // boots
+            else if (ny < 0.50f) off = 0.026f;                   // trousers
+            else if (ny < 0.82f) off = ax < 0.20f ? 0.055f : 0.022f;  // plate carrier over the chest, sleeves on the arms
+            else off = 0.0f;                                     // head and neck stay skin
+            vs[i] = verts[i] + norms[i] * (off * H / 1.8f);
+        }
+        var groups = new List<int>[4];
+        for (int i = 0; i < 4; i++) groups[i] = new List<int>();
+        for (int sm = 0; sm < m.subMeshCount; sm++)
+        {
+            var idx = m.GetTriangles(sm);
+            for (int i = 0; i + 2 < idx.Length; i += 3)
+            {
+                var c = (verts[idx[i]] + verts[idx[i + 1]] + verts[idx[i + 2]]) / 3f;
+                float ny = (c.y - h0) / H, ax = Mathf.Abs(c.x);
+                int g;
+                if (ny < 0.085f) g = 3;
+                else if (ny < 0.50f) g = 2;
+                else if (ny < 0.82f) g = ax < 0.20f ? 0 : 1;
+                else continue;
+                groups[g].Add(idx[i]); groups[g].Add(idx[i + 1]); groups[g].Add(idx[i + 2]);
+            }
+        }
+        var mesh = UnityEngine.Object.Instantiate(m);
+        mesh.name = "Uniform";
+        mesh.vertices = vs;
+        mesh.normals = norms;
+        mesh.subMeshCount = 4;
+        for (int i = 0; i < 4; i++) mesh.SetTriangles(groups[i], i, false);
+        mesh.RecalculateBounds();
+        var matVest = GearMat(new Color(uniform.r * 0.62f, uniform.g * 0.62f, uniform.b * 0.68f, 1f), 0.18f);
+        var matSleeve = GearMat(uniform, 0.1f);
+        var matTrouser = GearMat(new Color(uniform.r * 0.78f, uniform.g * 0.78f, uniform.b * 0.8f, 1f), 0.1f);
+        var matBoot = GearMat(new Color(0.055f, 0.055f, 0.06f, 1f), 0.3f);
+        var sr2 = sr.gameObject.AddComponent<SkinnedMeshRenderer>();
+        sr2.sharedMesh = mesh;
+        sr2.bones = sr.bones;
+        sr2.rootBone = sr.rootBone;
+        sr2.sharedMaterials = new Material[] { matVest, matSleeve, matTrouser, matBoot };
+        sr2.updateWhenOffscreen = true;
+        sr2.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
     }
 
     public void SetBase(A a) { if (!dead) baseA = a; }
