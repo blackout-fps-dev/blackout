@@ -28,7 +28,7 @@ public class BuildScript
         PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
         // 26 is the lowest API level Unity 6 accepts (AndroidApiLevel22 members are obsolete errors).
         PlayerSettings.Android.minSdkVersion = (AndroidSdkVersions)26;
-        PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
+        PlayerSettings.Android.targetSdkVersion = (AndroidSdkVersions)33;  // Android 16 devices enforce 16KB page alignment for targetSdk 35+; 33 keeps the IL2CPP libs loadable
         PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { UnityEngine.Rendering.GraphicsDeviceType.OpenGLES3 });
 
         Directory.CreateDirectory("Builds");

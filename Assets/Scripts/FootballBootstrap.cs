@@ -57,19 +57,58 @@ public class FootballBootstrap : MonoBehaviour
         }
     }
 
+    string bootErr = "";
+
     void Awake()
     {
-        Screen.orientation = ScreenOrientation.LandscapeLeft;
-        QualitySettings.shadows = ShadowQuality.All;
-        Application.targetFrameRate = 60;
-        BuildLighting();
-        BuildPitch();
-        BuildGoals();
-        BuildBall();
-        BuildTeams();
-        BuildCamera();
-        BuildUI();
-        Kickoff(0);
+        Application.logMessageReceived += (cond, stack, type) =>
+        {
+            if (type == LogType.Exception || type == LogType.Error)
+                bootErr = (bootErr + "\n" + cond + "\n" + stack).Trim();
+        };
+        try
+        {
+            Screen.orientation = ScreenOrientation.LandscapeLeft;
+            QualitySettings.shadows = ShadowQuality.All;
+            Application.targetFrameRate = 60;
+            BuildLighting();
+            BuildPitch();
+            BuildGoals();
+            BuildBall();
+            BuildTeams();
+            BuildCamera();
+            BuildUI();
+            Kickoff(0);
+        }
+        catch (System.Exception e)
+        {
+            bootErr = "BOOT EXCEPTION: " + e.GetType().Name + ": " + e.Message + "\n" + e.StackTrace;
+        }
+    }
+
+    // On-device diagnostics: anything that goes wrong is printed over the game
+    // so a black screen becomes readable text instead of a mystery.
+    void OnGUI()
+    {
+        if (string.IsNullOrEmpty(bootErr)) return;
+        var st = new GUIStyle(GUI.skin.label);
+        st.fontSize = Mathf.Max(18, Screen.height / 30);
+        st.wordWrap = true;
+        st.normal.textColor = Color.white;
+        var r = new Rect(8, 8, Screen.width - 16, Screen.height - 16);
+        GUI.color = new Color(0.45f, 0f, 0f, 0.88f);
+        GUI.DrawTexture(r, Texture2D.whiteTexture);
+        GUI.color = Color.white;
+        GUI.Label(new Rect(16, 16, r.width - 16, r.height - 16), bootErr, st);
+    }
+
+    static Shader StdShader()
+    {
+        var s = Shader.Find("Standard");
+        if (!s) s = Shader.Find("Universal Render Pipeline/Lit");
+        if (!s) s = Shader.Find("Legacy Shaders/Diffuse");
+        if (!s) s = Shader.Find("Sprites/Default");
+        return s;
     }
 
     // ---------- scene ----------
@@ -144,7 +183,7 @@ public class FootballBootstrap : MonoBehaviour
         p.name = "Pitch";
         p.transform.localScale = new Vector3(2 * PL + 8, 0.2f, 2 * PW + 8);
         p.transform.position = new Vector3(0, -0.1f, 0);
-        var m = new Material(Shader.Find("Standard"));
+        var m = new Material(StdShader());
         m.mainTexture = PitchTexture();
         m.mainTextureScale = new Vector2((2 * PL) / (2 * PL + 8), (2 * PW) / (2 * PW + 8));
         m.mainTextureOffset = new Vector2(4f / (2 * PL + 8), 4f / (2 * PW + 8));
@@ -158,7 +197,7 @@ public class FootballBootstrap : MonoBehaviour
 
     Material Mat(Color c)
     {
-        var m = new Material(Shader.Find("Standard"));
+        var m = new Material(StdShader());
         m.color = c;
         return m;
     }
