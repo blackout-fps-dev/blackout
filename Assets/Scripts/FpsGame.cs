@@ -10,7 +10,7 @@ using UnityEngine;
 //   buttons    : FIRE, JUMP, RELOAD
 public class FpsGame : MonoBehaviour
 {
-    public const string Version = "FPS v4c buildings+4 guns | metro reference prototype | NOT FOR DISTRIBUTION";
+    public const string Version = "FPS v5 two squads+reload | metro reference prototype | NOT FOR DISTRIBUTION";
 
     // ---- player ----
     CharacterController cc;
@@ -28,9 +28,13 @@ public class FpsGame : MonoBehaviour
     bool fireHeld, jumpPressed, reloadPressed;
 
     // ---- enemies ----
-    class Enemy { public Transform t; public float hp; public float cd; public Renderer[] rs; public float flash; public Vector3 home; public bool alert; public float repath, shootCd = 1.5f; public int target = -1; public float gy; public Human h; public CapsuleCollider col; public SphereCollider hcol; public float deadT; public Vector3 lastPos; }
+    class Enemy { public Transform t; public float hp; public float cd; public Renderer[] rs; public float flash; public Vector3 home; public bool alert; public float repath, shootCd = 1.5f; public int target = -1; public float gy; public Human h; public CapsuleCollider col; public SphereCollider hcol; public float deadT; public Vector3 lastPos; public int team; public AudioSource src; public float voiceCd; }
     readonly List<Enemy> enemies = new List<Enemy>();
-    const int EnemyCount = 6;
+    const int TeamPlayer = 0, TeamRival = 1;   // 0 = metro squad (player's side), 1 = street squad
+    const int PerTeam = 4;
+    const int EnemyCount = PerTeam * 2;
+    readonly int[] teamKills = new int[2];
+    AudioClip[] voicePain, voiceShout, voiceDeath;
 
     // ---- fx ----
     class Tracer { public LineRenderer lr; public float life; }
@@ -210,6 +214,7 @@ public class FpsGame : MonoBehaviour
         weapon.SetParent(cam, false);
         weapon.localPosition = new Vector3(0.22f, -0.22f, 0.45f);
         BuildWeaponModel(0);
+        BuildHand();
     }
 
     Transform Part(Transform parent, Vector3 lp, Vector3 size)
@@ -224,18 +229,36 @@ public class FpsGame : MonoBehaviour
     }
 
     // ---------------------------------------------------------------- enemies
-    static readonly Color[] EnemyTint = { new Color(0.55f,0.62f,0.45f), new Color(0.50f,0.52f,0.58f), new Color(0.42f,0.50f,0.72f), new Color(0.75f,0.42f,0.38f), new Color(0.78f,0.68f,0.48f), new Color(0.60f,0.60f,0.62f) };
+    static readonly Color[] MetroTint = { new Color(0.30f,0.38f,0.58f), new Color(0.34f,0.42f,0.62f), new Color(0.26f,0.34f,0.52f), new Color(0.38f,0.44f,0.60f) };
+    static readonly Color[] StreetTint = { new Color(0.62f,0.52f,0.34f), new Color(0.66f,0.50f,0.30f), new Color(0.58f,0.44f,0.30f), new Color(0.70f,0.56f,0.36f) };
+    static readonly List<Vector3> metroSpawns = new List<Vector3>(), streetSpawns = new List<Vector3>();
+    static void SplitSpawns()
+    {
+        if (metroSpawns.Count > 0) return;
+        foreach (var s in MetroMap.Spawns) (s.y < -1f ? metroSpawns : streetSpawns).Add(s);
+        if (metroSpawns.Count == 0) metroSpawns.Add(MetroMap.PlayerStart);
+        if (streetSpawns.Count == 0) streetSpawns.Add(MetroMap.PlayerStart + Vector3.up * 3.2f);
+    }
+    static Vector3 SpawnPoint(int team, int i)
+    {
+        SplitSpawns();
+        var list = team == TeamPlayer ? metroSpawns : streetSpawns;
+        var v = list[i % list.Count];
+        float a = (i * 2.39f) + (team == 0 ? 0.7f : 2.1f);
+        return v + new Vector3(Mathf.Cos(a) * 2.4f, 0f, Mathf.Sin(a) * 2.4f);
+    }
     void SpawnEnemy(int i)
     {
         var e = new Enemy();
+        e.team = i < PerTeam ? TeamPlayer : TeamRival;
         var root = new GameObject("Enemy" + i).transform;
-        e.home = MetroMap.Spawns[i % MetroMap.Spawns.Count];
+        e.home = SpawnPoint(e.team, i);
         root.position = e.home;
         Human hm = null;
         try
         {
             hm = Human.Create(root, Resources.Load<Material>("FpsMats/CharBody"), Resources.Load<Material>("FpsMats/CharEyes"), Resources.Load<Material>("FpsMats/CharBrow"),
-                EnemyTint[i % EnemyTint.Length], Resources.Load<GameObject>("Models/Guns/Pistol_3"));
+                (e.team == TeamPlayer ? MetroTint : StreetTint)[i % 4], Resources.Load<GameObject>(i % 3 == 0 ? "Models/Guns/SubmachineGun_1" : "Models/Guns/AssaultRifle_2"));
         }
         catch (System.Exception ex) { Debug.LogWarning("Human fallback: " + ex.Message); hm = null; }
         if (hm != null && hm.ok)
@@ -261,6 +284,9 @@ public class FpsGame : MonoBehaviour
             head.name = "Head";
         }
         e.t = root; e.hp = 100f; e.gy = e.home.y; e.repath = i * 0.13f; e.lastPos = root.position;
+        e.src = root.gameObject.AddComponent<AudioSource>();
+        e.src.playOnAwake = false; e.src.spatialBlend = 1f; e.src.minDistance = 2.5f; e.src.maxDistance = 65f;
+        e.src.rolloffMode = AudioRolloffMode.Linear; e.src.volume = Mathf.Clamp01(FpsSettings.voice) * 0.85f; e.src.dopplerLevel = 0f;
         foreach (var tr in root.GetComponentsInChildren<Transform>(true)) tr.gameObject.layer = 8;
         e.rs = root.GetComponentsInChildren<Renderer>();
         enemies.Add(e);
@@ -268,7 +294,8 @@ public class FpsGame : MonoBehaviour
 
     void ReviveEnemy(Enemy e)
     {
-        e.hp = 100; e.t.position = e.home; e.alert = false; e.deadT = 0; e.lastPos = e.home;
+        e.hp = 100; e.home = SpawnPoint(e.team, UnityEngine.Random.Range(0, 4)); e.t.position = e.home; e.alert = false; e.deadT = 0; e.lastPos = e.home;
+        e.target = -1; e.shootCd = UnityEngine.Random.Range(0.6f, 1.6f); e.voiceCd = 0f;
         foreach (var r in e.rs) r.enabled = true;
         e.t.gameObject.SetActive(true);
         if (e.h != null) { e.h.Revive(); }
@@ -333,10 +360,60 @@ public class FpsGame : MonoBehaviour
         p.y = e.gy; e.t.position = p;
     }
 
+    int Alive(int team) { int n = 0; foreach (var e in enemies) if (e.team == team && e.t.gameObject.activeSelf && e.hp > 0) n++; return n; }
+
+    void Say(Enemy e, AudioClip[] pool, float vol, float gap)
+    {
+        if (e == null || e.src == null || pool == null || pool.Length == 0) return;
+        if (gap > 0f && Time.time < e.voiceCd) return;
+        e.voiceCd = Time.time + gap + UnityEngine.Random.Range(0f, 1.5f);
+        e.src.pitch = UnityEngine.Random.Range(0.9f, 1.08f);
+        e.src.PlayOneShot(pool[UnityEngine.Random.Range(0, pool.Length)], vol);
+    }
+
+    void PlayAt(Enemy e, AudioClip c, float vol)
+    {
+        if (e == null || e.src == null || c == null) return;
+        e.src.pitch = UnityEngine.Random.Range(0.95f, 1.05f);
+        e.src.PlayOneShot(c, vol);
+    }
+
+    int PickTarget(Enemy e, Vector3 pp, out Vector3 tp, out bool isPlayer)
+    {
+        int best = -1; float bd = 1e9f; tp = e.t.position; isPlayer = false;
+        for (int i = 0; i < enemies.Count; i++)
+        {
+            var o = enemies[i];
+            if (o == e || o.team == e.team) continue;
+            if (!o.t.gameObject.activeSelf || o.hp <= 0) continue;
+            float d = (o.t.position - e.t.position).sqrMagnitude;
+            if (d < bd) { bd = d; best = i; tp = o.t.position; }
+        }
+        if (e.team == TeamRival && !dead)
+        {
+            float dp = (pp - e.t.position).sqrMagnitude;
+            if (dp < bd) { bd = dp; best = -1; tp = pp; isPlayer = true; }
+        }
+        return best;
+    }
+
+    void HitBot(Enemy v, float dmg, Vector3 point, Vector3 dir, Enemy by)
+    {
+        if (v == null || v.hp <= 0) return;
+        v.hp -= dmg; v.flash = 0.08f; v.alert = true;
+        BloodBurst(point, dir, v.hp <= 0);
+        if (v.hp > 0) { if (v.h != null) v.h.Play(Human.A.Hit); Say(v, voicePain, 0.85f, 1.2f); return; }
+        if (by != null) teamKills[by.team]++;
+        if (v.h != null) { v.h.Die(); v.col.enabled = false; v.hcol.enabled = false; } else v.t.gameObject.SetActive(false);
+        Say(v, voiceDeath, 1f, 0f);
+        v.deadT = 0f;
+        feedText.Add((by != null && by.team == TeamPlayer ? "METRO" : "STREET") + " eliminated " + (v.team == TeamPlayer ? "METRO" : "STREET") + " soldier");
+        feedT.Add(4f); if (feedT.Count > 4) { feedT.RemoveAt(0); feedText.RemoveAt(0); }
+    }
+
     void UpdateEnemies(float dt)
     {
         var pp = cc.transform.position;
-        var chest = pp + Vector3.up * 1.2f;
         foreach (var e in enemies)
         {
             if (!e.t.gameObject.activeSelf) continue;
@@ -344,59 +421,66 @@ public class FpsGame : MonoBehaviour
             if (e.hp <= 0)
             {
                 e.deadT += dt;
-                if (e.deadT > 3.5f) e.t.gameObject.SetActive(false);
+                if (e.deadT > 8f) ReviveEnemy(e);
                 continue;
             }
             var ep = e.t.position;
             var eye = ep + Vector3.up * 1.5f;
-            var to = pp - ep; var flat = to; flat.y = 0;
-            float d = to.magnitude;
-            bool los = d < 60f && !Physics.Linecast(eye, chest - to.normalized * 0.4f, NavMask);
-            if (!e.alert && ((los && d < 38f) || (Time.time - lastShotT < 3f && d < 70f))) e.alert = true;
-            if (e.alert && !dead)
+            Vector3 tp; bool isPlayer;
+            int ti = PickTarget(e, pp, out tp, out isPlayer);
+            if (ti < 0 && !isPlayer) continue;
+            var flat = tp - ep; flat.y = 0;
+            float d = Vector3.Distance(ep, tp);
+            bool los = d < 55f && !Physics.Linecast(eye, tp + Vector3.up * 1.15f, NavMask);
+            if (!e.alert && los && d < 45f) { e.alert = true; Say(e, voiceShout, 1f, 4f); }
+            bool move = false; Vector3 goal = tp;
+            if (los && d < 45f)
             {
-                Vector3 goal = Vector3.zero; bool move = false;
-                if (los)
+                e.repath = 0f;
+                if (flat.sqrMagnitude > 0.04f) e.t.rotation = Quaternion.Slerp(e.t.rotation, Quaternion.LookRotation(flat.normalized), dt * 9f);
+                e.shootCd -= dt;
+                if (e.shootCd <= 0f)
                 {
-                    if (d > 8.5f) { goal = pp; move = true; }
-                    e.repath = 0;
-                    var look = flat.normalized; if (look.sqrMagnitude > 0.1f) e.t.rotation = Quaternion.Slerp(e.t.rotation, Quaternion.LookRotation(look), dt * 10f);
-                    e.shootCd -= dt;
-                    if (d < 40f && e.shootCd <= 0f)
+                    e.shootCd = UnityEngine.Random.Range(0.7f, 1.7f);
+                    var aim = tp + Vector3.up * 1.15f + new Vector3(UnityEngine.Random.Range(-0.45f, 0.45f), UnityEngine.Random.Range(-0.35f, 0.35f), UnityEngine.Random.Range(-0.45f, 0.45f));
+                    AddTracer(eye + e.t.forward * 0.7f, aim);
+                    if (e.h != null) e.h.Play(Human.A.Shoot);
+                    PlayAt(e, gunC[UnityEngine.Random.Range(0, 3)], 0.7f);
+                    float hitP = Mathf.Clamp(0.60f - d * 0.010f, 0.12f, 0.5f);
+                    if (UnityEngine.Random.value < hitP)
                     {
-                        e.shootCd = UnityEngine.Random.Range(0.9f, 1.6f);
-                        var tgt = chest + new Vector3(UnityEngine.Random.Range(-0.4f, 0.4f), UnityEngine.Random.Range(-0.5f, 0.4f), UnityEngine.Random.Range(-0.4f, 0.4f));
-                        AddTracer(eye + e.t.forward * 0.6f, tgt);
-                        if (e.h != null) e.h.Play(Human.A.Shoot);
-                        float hitP = Mathf.Clamp(0.55f - d * 0.01f, 0.15f, 0.5f);
-                        if (UnityEngine.Random.value < hitP) Damage(7f);
+                        if (isPlayer) Damage(8f);
+                        else if (ti >= 0) HitBot(enemies[ti], 14f, aim, (aim - eye).normalized, e);
                     }
+                    else Spark(aim);
                 }
-                else
-                {
-                    e.repath -= dt;
-                    if (e.repath <= 0f || e.target < 0 || Vector3.Distance(ep, wp[e.target]) < 1.0f)
-                    {
-                        e.repath = 0.5f;
-                        int goalN = NearestVisible(pp, pp, -1);
-                        int from = goalN >= 0 ? NearestVisible(ep, pp, goalN) : -1;
-                        if (from >= 0 && goalN >= 0) e.target = from == goalN ? goalN : (Vector3.Distance(ep, wp[from]) < 1.2f ? nxt[from, goalN] : from);
-                    }
-                    if (e.target >= 0) { goal = wp[e.target]; move = true; }
-                }
-                if (move)
-                {
-                    var dir = goal - ep; dir.y = 0;
-                    if (dir.sqrMagnitude > 0.04f)
-                    {
-                        dir.Normalize();
-                        if (!Physics.Raycast(ep + Vector3.up * 0.6f, dir, 0.7f, NavMask))
-                            e.t.position += dir * 3.4f * dt;
-                        if (!los) e.t.rotation = Quaternion.Slerp(e.t.rotation, Quaternion.LookRotation(dir), dt * 8f);
-                    }
-                }
-                Ground(e, dt);
+                if (d > 18f) { move = true; goal = tp; }
             }
+            else
+            {
+                e.repath -= dt;
+                if (e.repath <= 0f || e.target < 0 || Vector3.Distance(ep, wp[e.target]) < 1.2f)
+                {
+                    e.repath = 0.7f;
+                    int goalN = NearestVisible(tp, tp, -1);
+                    int from = goalN >= 0 ? NearestVisible(ep, tp, goalN) : -1;
+                    if (from >= 0 && goalN >= 0) e.target = from == goalN ? goalN : (Vector3.Distance(ep, wp[from]) < 1.4f ? nxt[from, goalN] : from);
+                    else e.target = -1;
+                }
+                if (e.target >= 0) { goal = wp[e.target]; move = true; }
+            }
+            if (move)
+            {
+                var dir = goal - ep; dir.y = 0;
+                if (dir.sqrMagnitude > 0.04f)
+                {
+                    dir.Normalize();
+                    if (!Physics.Raycast(ep + Vector3.up * 0.6f, dir, 0.7f, NavMask))
+                        e.t.position += dir * (e.alert ? 3.6f : 2.8f) * dt;
+                    if (!los) e.t.rotation = Quaternion.Slerp(e.t.rotation, UnityEngine.Quaternion.LookRotation(dir), dt * 8f);
+                }
+            }
+            Ground(e, dt);
             if (e.h != null)
             {
                 float sp = (e.t.position - e.lastPos).magnitude / Mathf.Max(dt, 0.0001f); e.lastPos = e.t.position;
@@ -423,6 +507,7 @@ public class FpsGame : MonoBehaviour
         dead = false; health = 100; kills = 0; ammoW[0] = 30; ammoW[1] = 12; ammoW[2] = 32; ammoW[3] = 6; resW[0] = 120; resW[1] = 48; resW[2] = 128; resW[3] = 30; if (curW != 0) { curW = 0; BuildWeaponModel(0); } mag = wpns[0].mag; ammo = ammoW[0]; reserve = resW[0]; reloadT = 0;
         cc.enabled = false; cc.transform.position = MetroMap.PlayerStart; cc.enabled = true;
         yaw = MetroMap.PlayerYaw; pitch = 0; velY = 0;
+        teamKills[0] = 0; teamKills[1] = 0;
         for (int i = 0; i < enemies.Count; i++) ReviveEnemy(enemies[i]);
     }
 
@@ -485,6 +570,7 @@ public class FpsGame : MonoBehaviour
         lc = Resources.Load<AudioClip>("Audio/magin"); if (lc != null) cMagIn = lc;
         lc = Resources.Load<AudioClip>("Audio/charge"); if (lc != null) cCharge = lc;
         lc = Resources.Load<AudioClip>("Audio/empty"); if (lc != null) cEmpty = lc;
+        voicePain = LoadVoice("voice_pain", 3); voiceShout = LoadVoice("voice_shout", 3); voiceDeath = LoadVoice("voice_death", 3);
         cHit = ProcAudio.Hit(); cUi = ProcAudio.Tick(); cTone = ProcAudio.Tone(880f, 0.25f); cPad = ProcAudio.Pad(); cMusicTest = ProcAudio.Tone(220f, 0.6f);
         var bg = Resources.Load<AudioClip>("Audio/bg_music");
         sMusic.clip = bg != null ? bg : cPad; sMusic.Play();
@@ -495,6 +581,12 @@ public class FpsGame : MonoBehaviour
         ApplyVolumes();
     }
     GameObject camGoRef; AudioSource sRun; AudioClip runClip;
+    static AudioClip[] LoadVoice(string name, int n)
+    {
+        var list = new List<AudioClip>();
+        for (int i = 1; i <= n; i++) { var c = Resources.Load<AudioClip>("Audio/" + name + i); if (c != null) list.Add(c); }
+        return list.ToArray();
+    }
 
     void ApplyVolumes()
     {
@@ -663,9 +755,78 @@ public class FpsGame : MonoBehaviour
             Part(weapon, new Vector3(0, 0.045f, 0.02f), new Vector3(0.02f, 0.015f, 0.2f));
             muzzle = new GameObject("Muzzle").transform; muzzle.SetParent(weapon, false); muzzle.localPosition = new Vector3(0, 0.0f, 0.17f);
         }
+        BuildGunExtras();
         muzzleLight = muzzle.gameObject.AddComponent<Light>();
         muzzleLight.type = LightType.Point; muzzleLight.range = 14f; muzzleLight.intensity = 0f;
         muzzleLight.color = new Color(1f, 0.78f, 0.45f); muzzleLight.shadows = LightShadows.None;
+    }
+
+    Transform magObj, chargeObj, hand;
+    Transform PartM(Transform parent, Vector3 lp, Vector3 size, Material m)
+    {
+        var g = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        var col = g.GetComponent<Collider>(); if (col) Destroy(col);
+        g.transform.SetParent(parent, false);
+        g.transform.localPosition = lp; g.transform.localScale = size;
+        var r = g.GetComponent<Renderer>(); r.sharedMaterial = m;
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        return g.transform;
+    }
+
+    void BuildGunExtras()
+    {
+        var mag = new GameObject("Mag").transform; mag.SetParent(weapon, false);
+        mag.localPosition = new Vector3(0f, -0.115f, 0.02f);
+        PartM(mag, new Vector3(0f, 0f, 0f), new Vector3(0.042f, 0.135f, 0.072f), matGun);
+        PartM(mag, new Vector3(0f, -0.078f, 0.004f), new Vector3(0.052f, 0.022f, 0.082f), matDark);
+        magObj = mag;
+        var ch = new GameObject("Charge").transform; ch.SetParent(weapon, false);
+        ch.localPosition = new Vector3(0.045f, 0.03f, 0.06f);
+        PartM(ch, Vector3.zero, new Vector3(0.018f, 0.02f, 0.05f), matDark);
+        chargeObj = ch;
+    }
+
+    void BuildHand()
+    {
+        var h = new GameObject("Hand").transform; h.SetParent(cam, false);
+        h.localPosition = new Vector3(0.2f, -0.5f, 0.45f);
+        var glove = new Material(Shader.Find("Standard")); glove.color = new Color(0.11f, 0.11f, 0.13f);
+        glove.SetFloat("_Glossiness", 0.25f); glove.SetFloat("_Metallic", 0.05f);
+        var fore = PartM(h, new Vector3(0.005f, -0.20f, -0.12f), new Vector3(0.072f, 0.075f, 0.34f), glove);
+        fore.localRotation = Quaternion.Euler(-16f, 0f, 0f);
+        PartM(h, Vector3.zero, new Vector3(0.088f, 0.105f, 0.115f), glove);
+        for (int i = 0; i < 4; i++)
+        {
+            var f = PartM(h, new Vector3(-0.032f + i * 0.022f, 0.075f, 0.028f), new Vector3(0.017f, 0.08f, 0.021f), glove);
+            f.localRotation = Quaternion.Euler(-58f, 0f, 0f);
+        }
+        var th = PartM(h, new Vector3(-0.052f, 0.015f, 0.03f), new Vector3(0.021f, 0.062f, 0.021f), glove);
+        th.localRotation = Quaternion.Euler(-42f, 0f, 34f);
+        hand = h; h.gameObject.SetActive(false);
+    }
+
+    void AnimateReload(float pr, float dt)
+    {
+        Vector3 rest = new Vector3(0f, -0.115f, 0.02f);
+        Vector3 mp = rest; bool magOn = true;
+        if (pr < 0f || pr < 0.12f) mp = rest;
+        else if (pr < 0.30f) { float k = Mathf.InverseLerp(0.12f, 0.30f, pr); mp = rest + new Vector3(0.012f, -0.32f * k, 0.02f * k); }
+        else if (pr < 0.36f) magOn = false;
+        else if (pr < 0.62f) { float k = Mathf.InverseLerp(0.36f, 0.62f, pr); mp = rest + new Vector3(0.022f, -0.36f * (1f - k * k), 0.03f * (1f - k)); }
+        if (magObj != null) { magObj.gameObject.SetActive(magOn); magObj.localPosition = mp; }
+        float pull = 0f;
+        if (pr >= 0.68f && pr < 0.86f) pull = Mathf.Sin(Mathf.InverseLerp(0.68f, 0.86f, pr) * Mathf.PI);
+        if (chargeObj != null) chargeObj.localPosition = new Vector3(0.045f, 0.03f, 0.06f - pull * 0.058f);
+        if (hand == null) return;
+        bool show = pr >= 0.06f && pr < 0.92f;
+        hand.gameObject.SetActive(show);
+        if (!show) return;
+        Vector3 hp;
+        if (pr < 0.62f) hp = weapon.TransformPoint(mp + new Vector3(0.02f, -0.05f, 0.03f));
+        else if (pr < 0.88f) hp = weapon.TransformPoint(new Vector3(0.055f, 0.025f, 0.06f - pull * 0.058f));
+        else hp = weapon.TransformPoint(new Vector3(0.07f, -0.18f, 0.10f));
+        hand.position = Vector3.Lerp(hand.position, hp, Mathf.Clamp01(dt * 26f));
+        hand.rotation = Quaternion.Slerp(hand.rotation, weapon.rotation * Quaternion.Euler(8f, 0f, -20f), Mathf.Clamp01(dt * 16f));
     }
 
     void SwapWeapon()
@@ -809,16 +970,24 @@ public class FpsGame : MonoBehaviour
         pos.x += Mathf.Sin(stridePhase) * 0.010f * bobBlend * (1f - ae);
         pos.y += (-Mathf.Abs(Mathf.Cos(stridePhase)) * 0.012f * bobBlend + Mathf.Sin(breathT * 1.3f) * 0.0015f) * (1f - 0.7f * ae);
         pos.z -= recoil * 0.06f;
-        float rx = sprintT * 22f, ry = -sprintT * 26f;
-        if (reloadT > 0f)
+        float rx = sprintT * 22f, ry = -sprintT * 26f, rz = 0f;
+        float rpr = reloadT > 0f ? 1f - reloadT / reloadTotal : -1f;
+        if (rpr >= 0f)
         {
-            float pr = 1f - reloadT / reloadTotal; float s = Mathf.Sin(pr * Mathf.PI);
-            pos.y -= s * 0.12f; rx += s * 35f; ry += s * 8f;
+            float up = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(rpr / 0.13f));
+            float down = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((rpr - 0.86f) / 0.14f));
+            float tilt = up * (1f - down);
+            pos.y -= tilt * 0.115f; pos.x -= tilt * 0.055f; pos.z -= tilt * 0.015f;
+            rx += tilt * 20f; ry += tilt * 5f; rz += tilt * 30f;
+            float jolt = (rpr > 0.62f && rpr < 0.68f) ? Mathf.Sin(Mathf.InverseLerp(0.62f, 0.68f, rpr) * Mathf.PI) : 0f;
+            rx -= jolt * 5f;
+            camRig.localPosition += new Vector3(Mathf.Sin(rpr * 80f) * tilt * 0.004f, Mathf.Cos(rpr * 64f) * tilt * 0.003f - jolt * 0.01f, 0f);
         }
+        AnimateReload(rpr, dt);
         float tx = Mathf.Clamp(-lookDelta.x * 0.05f, -5f, 5f), ty = Mathf.Clamp(lookDelta.y * 0.05f, -4f, 4f);
         swayX = Mathf.Lerp(swayX, tx, Mathf.Clamp01(dt * 10f)); swayY = Mathf.Lerp(swayY, ty, Mathf.Clamp01(dt * 10f));
         weapon.localPosition = Vector3.Lerp(weapon.localPosition, pos, Mathf.Clamp01(dt * 25f));
-        weapon.localRotation = Quaternion.Euler(rx + swayY * (1f - 0.7f * ae), ry + swayX * (1f - 0.7f * ae), 0);
+        weapon.localRotation = Quaternion.Euler(rx + swayY * (1f - 0.7f * ae), ry + swayX * (1f - 0.7f * ae), rz);
         recoilVis = Mathf.Lerp(recoilVis, 0f, dt * 9f);
         recoil = Mathf.Lerp(recoil, 0f, dt * 12f);
 
@@ -834,9 +1003,9 @@ public class FpsGame : MonoBehaviour
         {
             reloadT -= dt;
             float pr = 1f - reloadT / reloadTotal;
-            if (reloadStage == 0 && pr > 0.15f) { reloadStage = 1; PlayFx(cMagOut, 1.2f); }
-            if (reloadStage == 1 && pr > 0.55f) { reloadStage = 2; PlayFx(cMagIn, 1.2f); }
-            if (reloadStage == 2 && pr > 0.85f) { reloadStage = 3; PlayFx(cCharge, 1.1f); }
+            if (reloadStage == 0 && pr > 0.14f) { reloadStage = 1; PlayFx(cMagOut, 1.2f); }
+            if (reloadStage == 1 && pr > 0.58f) { reloadStage = 2; PlayFx(cMagIn, 1.25f); }
+            if (reloadStage == 2 && pr > 0.80f) { reloadStage = 3; PlayFx(cCharge, 1.15f); }
             if (reloadT <= 0)
             {
                 int need = mag - ammo, take = Mathf.Min(need, reserve);
@@ -917,6 +1086,7 @@ public class FpsGame : MonoBehaviour
         {
             end = hit.point;
             var e = EnemyFrom(hit.collider.transform, enemies);
+            if (e != null && e.team == TeamPlayer) e = null;
             if (e != null && e.hp > 0)
             {
                 bool head = hit.collider.gameObject.name == "Head";
@@ -924,7 +1094,8 @@ public class FpsGame : MonoBehaviour
                 if (e.h != null && e.hp > 0) e.h.Play(Human.A.Hit); hitMarkerT = 0.18f; hitKill = false; PlayFx(cHit, 0.9f); BloodBurst(hit.point, dir, e.hp <= 0);
                 if (e.hp <= 0)
                 {
-                    kills++; hitKill = true; if (e.h != null) { e.h.Die(); e.col.enabled = false; e.hcol.enabled = false; } else e.t.gameObject.SetActive(false); Invoke("RespawnEnemies", 6f);
+                    kills++; hitKill = true; teamKills[TeamPlayer]++; Say(e, voiceDeath, 1f, 0f);
+                    if (e.h != null) { e.h.Die(); e.col.enabled = false; e.hcol.enabled = false; } else e.t.gameObject.SetActive(false);
                     feedText.Add("YOU eliminated " + e.t.name.ToUpper() + (head ? "  (headshot)" : "")); feedT.Add(4f); if (feedT.Count > 4) { feedT.RemoveAt(0); feedText.RemoveAt(0); }
                 }
             }
@@ -1214,6 +1385,15 @@ public class FpsGame : MonoBehaviour
         RBox(new Rect(bx, by, bw, bh), new Color(0, 0, 0, 0.55f), bh / 2);
         RBox(new Rect(bx, by, Mathf.Max(bh, bw * Mathf.Clamp01(health / 100f)), bh), health > 35 ? new Color(0.3f, 0.9f, 0.4f) : new Color(0.95f, 0.3f, 0.25f), bh / 2);
         Txt(new Rect(bx + bw + 8, by - 4, W * 0.1f, bh + 8), Mathf.CeilToInt(health).ToString(), sMid, FS(0.034f), Ink, TextAnchor.MiddleLeft);
+
+        // squad score
+        int a0 = Alive(TeamPlayer), a1 = Alive(TeamRival);
+        float tw = W * 0.32f, tx0 = W * 0.5f - tw * 0.5f, ty0 = H * 0.028f, th0 = H * 0.052f;
+        RBox(new Rect(tx0, ty0, tw, th0), new Color(0f, 0f, 0f, 0.45f), th0 * 0.2f);
+        RBox(new Rect(tx0, ty0, tw * 0.5f, th0), new Color(0.16f, 0.34f, 0.75f, 0.7f), th0 * 0.2f);
+        RBox(new Rect(tx0 + tw * 0.5f, ty0, tw * 0.5f, th0), new Color(0.72f, 0.22f, 0.16f, 0.7f), th0 * 0.2f);
+        Txt(new Rect(tx0, ty0, tw * 0.5f, th0), "METRO " + teamKills[TeamPlayer] + "  " + a0 + "/" + PerTeam, sSmall, FS(0.028f), Color.white, TextAnchor.MiddleCenter);
+        Txt(new Rect(tx0 + tw * 0.5f, ty0, tw * 0.5f, th0), a1 + "/" + PerTeam + "  " + teamKills[TeamRival] + " STREET", sSmall, FS(0.028f), Color.white, TextAnchor.MiddleCenter);
 
         // kill feed
         for (int i = 0; i < feedText.Count; i++)
