@@ -23,7 +23,7 @@ public class FpsGame : MonoBehaviour
     bool dead; float deadT;
 
     // ---- touch ----
-    int moveFinger = -1, lookFinger = -1, fireFinger = -1;
+    int moveFinger = -1, lookFinger = -1;
     Vector2 moveOrigin, moveVec, lookLast;
     bool fireHeld, jumpPressed, reloadPressed;
 
@@ -385,7 +385,7 @@ public class FpsGame : MonoBehaviour
     // ================================================================ state
     enum St { Title, Playing, Paused, Settings, Credits, Map }
     St state = St.Title, settingsFrom = St.Title;
-    int tab = 0; string loadMsg = "";
+    int tab = 0;
 
     // locomotion
     Vector3 hvel; float stamina = 1f, staminaDelay, crouchT, stridePhase, landDip, adsT, adsTarget, rollT, sprintT, bobBlend, airT;
@@ -673,15 +673,15 @@ public class FpsGame : MonoBehaviour
         float chh = Mathf.Lerp(1.8f, 1.15f, crouchT); cc.height = chh; cc.center = new Vector3(0, chh / 2f, 0);
 
         // sprint and stamina
-        float mag = moveVec.magnitude;
-        bool want = moveVec.y > 0.75f && mag > 0.9f && !wantCrouch && adsT < 0.2f && !fireHeld && reloadT <= 0f && !staminaLock;
+        float mvMag = moveVec.magnitude;
+        bool want = moveVec.y > 0.75f && mvMag > 0.9f && !wantCrouch && adsT < 0.2f && !fireHeld && reloadT <= 0f && !staminaLock;
         sprinting = want && stamina > 0.02f;
         if (sprinting) { stamina = Mathf.Max(0f, stamina - dt * 0.22f); staminaDelay = 1f; if (stamina <= 0.02f) staminaLock = true; adsTarget = 0f; }
         else { staminaDelay -= dt; if (staminaDelay <= 0f) stamina = Mathf.Min(1f, stamina + dt * 0.30f); }
         if (staminaLock && stamina > 0.3f) staminaLock = false;
 
         // speed with acceleration
-        float mm = Mathf.Clamp01(mag);
+        float mm = Mathf.Clamp01(mvMag);
         float tgt = mm < 0.55f ? mm / 0.55f * 3.0f : Mathf.Lerp(3.0f, 5.0f, (mm - 0.55f) / 0.45f);
         if (sprinting) tgt = 7.4f;
         if (crouchT > 0.5f) tgt *= 0.5f;
