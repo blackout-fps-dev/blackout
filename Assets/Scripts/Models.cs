@@ -299,14 +299,15 @@ public class Human
         {
             float ny = (verts[i].y - h0) / H, ax = Mathf.Abs(verts[i].x);
             float off;
-            if (ny < 0.085f) off = 0.035f;                       // boots
-            else if (ny < 0.50f) off = 0.026f;                   // trousers
-            else if (ny < 0.82f) off = ax < 0.20f ? 0.055f : 0.022f;  // plate carrier over the chest, sleeves on the arms
-            else off = 0.0f;                                     // head and neck stay skin
+            if (ny >= 0.905f && norms[i].y > -0.15f) off = 0.030f;   // helmet shell over the skull
+            else if (ny < 0.085f) off = 0.035f;                      // boots
+            else if (ny < 0.50f) off = 0.026f;                       // trousers
+            else if (ny < 0.82f) off = ax < 0.20f ? 0.058f : 0.022f; // plate carrier over the chest, sleeves on the arms
+            else off = 0.0f;                                         // face and neck stay skin
             vs[i] = verts[i] + norms[i] * (off * H / 1.8f);
         }
-        var groups = new List<int>[4];
-        for (int i = 0; i < 4; i++) groups[i] = new List<int>();
+        var groups = new List<int>[5];
+        for (int i = 0; i < 5; i++) groups[i] = new List<int>();
         for (int sm = 0; sm < m.subMeshCount; sm++)
         {
             var idx = m.GetTriangles(sm);
@@ -314,8 +315,10 @@ public class Human
             {
                 var c = (verts[idx[i]] + verts[idx[i + 1]] + verts[idx[i + 2]]) / 3f;
                 float ny = (c.y - h0) / H, ax = Mathf.Abs(c.x);
+                var cn = (norms[idx[i]] + norms[idx[i + 1]] + norms[idx[i + 2]]) / 3f;
                 int g;
-                if (ny < 0.085f) g = 3;
+                if (ny >= 0.905f && cn.y > -0.15f) g = 4;
+                else if (ny < 0.085f) g = 3;
                 else if (ny < 0.50f) g = 2;
                 else if (ny < 0.82f) g = ax < 0.20f ? 0 : 1;
                 else continue;
@@ -326,18 +329,19 @@ public class Human
         mesh.name = "Uniform";
         mesh.vertices = vs;
         mesh.normals = norms;
-        mesh.subMeshCount = 4;
-        for (int i = 0; i < 4; i++) mesh.SetTriangles(groups[i], i, false);
+        mesh.subMeshCount = 5;
+        for (int i = 0; i < 5; i++) mesh.SetTriangles(groups[i], i, false);
         mesh.RecalculateBounds();
         var matVest = GearMat(new Color(uniform.r * 0.62f, uniform.g * 0.62f, uniform.b * 0.68f, 1f), 0.18f);
         var matSleeve = GearMat(uniform, 0.1f);
         var matTrouser = GearMat(new Color(uniform.r * 0.78f, uniform.g * 0.78f, uniform.b * 0.8f, 1f), 0.1f);
         var matBoot = GearMat(new Color(0.055f, 0.055f, 0.06f, 1f), 0.3f);
+        var matHelmet = GearMat(new Color(uniform.r * 0.45f, uniform.g * 0.45f, uniform.b * 0.5f, 1f), 0.35f);
         var sr2 = sr.gameObject.AddComponent<SkinnedMeshRenderer>();
         sr2.sharedMesh = mesh;
         sr2.bones = sr.bones;
         sr2.rootBone = sr.rootBone;
-        sr2.sharedMaterials = new Material[] { matVest, matSleeve, matTrouser, matBoot };
+        sr2.sharedMaterials = new Material[] { matVest, matSleeve, matTrouser, matBoot, matHelmet };
         sr2.updateWhenOffscreen = true;
         sr2.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
     }
