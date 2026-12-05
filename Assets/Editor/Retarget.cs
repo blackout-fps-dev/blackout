@@ -24,7 +24,7 @@ public static class Retarget
     };
 
     static readonly string[][] Mix = {
-        new[]{"Hips","Hips"}, new[]{"Spine","Spine"}, new[]{"Chest","Spine1"}, new[]{"UpperChest","Spine2"},
+        new[]{"Hips","Hips"}, new[]{"Spine","Spine"}, new[]{"Chest","Spine1"}, new[]{"UpperChest","Spine1"},
         new[]{"Neck","Neck"}, new[]{"Head","Head"},
         new[]{"LeftShoulder","LeftShoulder"}, new[]{"LeftUpperArm","LeftArm"}, new[]{"LeftLowerArm","LeftForeArm"}, new[]{"LeftHand","LeftHand"},
         new[]{"RightShoulder","RightShoulder"}, new[]{"RightUpperArm","RightArm"}, new[]{"RightLowerArm","RightForeArm"}, new[]{"RightHand","RightHand"},
