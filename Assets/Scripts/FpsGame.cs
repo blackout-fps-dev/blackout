@@ -2110,10 +2110,11 @@ public class FpsGame : MonoBehaviour
         RBox(r, new Color(0.11f, 0.13f, 0.17f, 1f), r.height * 0.22f);
         for (int i = 0; i < n; i++)
         {
-            var cr = new Rect(r.x + i * w + 3, r.y + 3, w - 6, r.height - 6);
+            int col = Loc.Arabic ? n - 1 - i : i;
+            var cr = new Rect(r.x + col * w + 3, r.y + 3, w - 6, r.height - 6);
             bool on = i == sel;
             if (on) RBox(cr, Accent, cr.height * 0.2f);
-            Txt(cr, labels[i], sMid, FS(0.032f), on ? new Color(0.08f, 0.08f, 0.1f) : Ink, TextAnchor.MiddleCenter);
+            Txt(cr, labels[i], sMid, FS(0.032f), on ? new Color(0.99f, 0.99f, 1f) : Ink, TextAnchor.MiddleCenter);
             if (e.type == EventType.MouseDown && cr.Contains(e.mousePosition)) { res = i; e.Use(); PlayUi(); }
         }
         return res;
@@ -2473,7 +2474,10 @@ public class FpsGame : MonoBehaviour
         string[] tn = { "CONTROLS", "VIDEO", "AUDIO", "GAMEPLAY", "ACCESS", "LANGUAGE" };
         float tw = W * 0.112f, th = H * 0.095f;
         for (int i = 0; i < tn.Length; i++)
-            if (ParaBtn(new Rect(pr.xMax - (tn.Length - i) * (tw + 6) - 6, pr.y + 16, tw, th), Loc.L(tn[i]), tab == i, false)) tab = i;
+        {
+            int tc2 = Loc.Arabic ? i : tn.Length - 1 - i;
+            if (ParaBtn(new Rect(pr.xMax - (tc2 + 1) * (tw + 6), pr.y + 16, tw, th), Loc.L(tn[i]), tab == i, false)) tab = i;
+        }
 
         float lx = pr.x + W * 0.03f, cx = pr.x + W * 0.31f, cw = pr.width - W * 0.35f;
         float y0 = pr.y + H * 0.15f, yEnd = pr.yMax - H * 0.125f;
@@ -2589,8 +2593,8 @@ public class FpsGame : MonoBehaviour
                 Txt(new Rect(cx + cw * 0.47f, y, cw * 0.53f, rh * 0.8f), (ptOn ? "measuring... " : "") + "avg " + (ptSum / ptN).ToString("0") + "   lowest " + ptMin.ToString("0"), sSmall, FS(0.022f), ptOn ? Accent : Ink, TextAnchor.MiddleLeft);
             y += rh * 1.14f;
 
-            Txt(new Rect(lx, y, pr.width - W * 0.06f, rh * 2f), FpsSettings.maxHz + " Hz   |   " + Mathf.RoundToInt(avgFps) + " fps   /   low " + Mathf.RoundToInt(lowFps) + "\n" + Loc.T("settings.hint.video")
-                + (holdWarn.Length > 0 ? "\n" + holdWarn : ""), sSmall, FS(0.022f), new Color(1, 1, 1, 0.6f), TextAnchor.UpperLeft);
+            Txt(new Rect(lx, y, pr.width - W * 0.06f, rh * 0.8f), FpsSettings.maxHz + " Hz   |   " + Mathf.RoundToInt(avgFps) + " fps   /   low " + Mathf.RoundToInt(lowFps), sSmall, FS(0.022f), new Color(1, 1, 1, 0.7f), TextAnchor.UpperLeft);
+            Txt(new Rect(lx, y + rh * 0.8f, pr.width - W * 0.06f, rh * 1.6f), Loc.T("settings.hint.video") + (holdWarn.Length > 0 ? "\n" + holdWarn : ""), sSmall, FS(0.022f), new Color(1, 1, 1, 0.55f), TextAnchor.UpperLeft);
         }
         // ---------------------------------------------------------- audio
         else if (tab == 2)
