@@ -113,7 +113,9 @@ public static class FpsSettings
         score += SystemInfo.systemMemorySize >= 6000 ? 2 : SystemInfo.systemMemorySize >= 4000 ? 1 : 0;
         score += SystemInfo.graphicsMemorySize >= 1500 ? 2 : SystemInfo.graphicsMemorySize >= 800 ? 1 : 0;
         score += SystemInfo.maxTextureSize >= 8192 ? 1 : 0;
-        if (score >= 6) return 3;
+        // Ultra stays in the menu but is never picked for the phone: at native resolution with 4x
+        // MSAA and HDR the frame rate is the first thing to go, and frames come first here.
+        if (score >= 6) return 2;
         if (score >= 4) return 2;
         if (score >= 2) return 1;
         return 0;
@@ -162,6 +164,13 @@ public static class FpsSettings
         }
     }
 
+    // The scale the current preset asks for: the ceiling the adaptive scaler may climb back to once
+    // the phone has headroom again. Custom returns the live value, so a manual choice is not fought.
+    public static float TargetScale()
+    {
+        switch (preset) { case 0: return 0.65f; case 1: return 0.85f; case 2: return 0.85f; case 3: return 1f; default: return resScale; }
+    }
+
     public static void Apply()
     {
         QualitySettings.vSyncCount = 0;
@@ -172,9 +181,12 @@ public static class FpsSettings
         switch (shadows)
         {
             case 0: QualitySettings.shadows = ShadowQuality.Disable; break;
-            case 1: QualitySettings.shadows = ShadowQuality.HardOnly; QualitySettings.shadowResolution = ShadowResolution.Medium; QualitySettings.shadowCascades = 2; QualitySettings.shadowDistance = 35f; break;
-            case 2: QualitySettings.shadows = ShadowQuality.All; QualitySettings.shadowResolution = ShadowResolution.High; QualitySettings.shadowCascades = 2; QualitySettings.shadowDistance = 45f; break;
-            default: QualitySettings.shadows = ShadowQuality.All; QualitySettings.shadowResolution = ShadowResolution.VeryHigh; QualitySettings.shadowCascades = 4; QualitySettings.shadowDistance = 60f; break;
+            // Four cascades is four passes over the same soldiers. Two covers the platform and the
+            // street above it and costs half as much, and the distance is what the eye actually
+            // reads, so it stays generous on high.
+            case 1: QualitySettings.shadows = ShadowQuality.HardOnly; QualitySettings.shadowResolution = ShadowResolution.Medium; QualitySettings.shadowCascades = 1; QualitySettings.shadowDistance = 24f; break;
+            case 2: QualitySettings.shadows = ShadowQuality.All; QualitySettings.shadowResolution = ShadowResolution.Medium; QualitySettings.shadowCascades = 2; QualitySettings.shadowDistance = 34f; break;
+            default: QualitySettings.shadows = ShadowQuality.All; QualitySettings.shadowResolution = ShadowResolution.High; QualitySettings.shadowCascades = 2; QualitySettings.shadowDistance = 48f; break;
         }
         ApplyResolution();
         // HDR is what makes the bloom and the tone map read on a wide range instead of clipping at

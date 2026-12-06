@@ -1650,6 +1650,8 @@ public class FpsGame : MonoBehaviour
             rev.reverbPreset = y > -1f ? AudioReverbPreset.Off : (y > -12f ? AudioReverbPreset.Hallway : AudioReverbPreset.Auditorium);
         }
         UpdateFlicker();
+        Adapt(raw);
+        SoldierLod(dt);
         UpdateEnemies(dt);
         UpdateGrenades(dt);
         UpdateDebris(dt);
@@ -1658,6 +1660,74 @@ public class FpsGame : MonoBehaviour
         if (hurtT > 0) hurtT -= dt;
         UpdateGibs(dt);
         for (int fi = 0; fi < MetroMap.Flicker.Count; fi++) { var fl = MetroMap.Flicker[fi]; if (fl != null) fl.intensity = (Mathf.PerlinNoise(Time.time * (6f + fi), fi * 7.3f) > 0.35f) ? 1.1f : 0.15f; }
+    }
+
+    // ------------------------------------------------------- holding the frame rate
+    // The preset is a guess about the phone; this is the measurement. If the last second ran under
+    // the cap, the picture is drawn at fewer pixels, and only when the resolution is already at the
+    // floor does the shadow distance give way. Nothing is switched off, so the look survives and
+    // only the sharpness moves, which is the trade the user asked for: frames first, quality kept.
+    float adaptT, adaptCool, perfLogT;
+    const float AdaptFloor = 0.62f;
+    void Adapt(float dt)
+    {
+        perfLogT += dt;
+        if (perfLogT > 15f)
+        {
+            perfLogT = 0f;
+            Debug.Log("PERF: fps=" + Mathf.RoundToInt(avgFps) + " low=" + Mathf.RoundToInt(lowFps) + " cap=" + FpsSettings.fpsCap +
+                      " preset=" + FpsSettings.preset + " resScale=" + FpsSettings.resScale.ToString("0.00") +
+                      " shadowDistance=" + QualitySettings.shadowDistance + " msaa=" + FpsSettings.msaa);
+        }
+        adaptT += dt; adaptCool -= dt;
+        if (adaptT < 1.5f || adaptCool > 0f || avgFps < 2f) return;
+        adaptT = 0f;
+        float target = Mathf.Max(20f, FpsSettings.fpsCap);
+        if (avgFps < target * 0.90f)
+        {
+            if (FpsSettings.resScale > AdaptFloor + 0.001f)
+            {
+                FpsSettings.resScale = Mathf.Max(AdaptFloor, FpsSettings.resScale - 0.07f);
+                FpsSettings.ApplyResolution(); adaptCool = 2.5f;
+                Debug.Log("PERF: scale down fps=" + Mathf.RoundToInt(avgFps) + "/" + Mathf.RoundToInt(target) + " resScale=" + FpsSettings.resScale.ToString("0.00"));
+            }
+            else if (QualitySettings.shadowDistance > 22f)
+            {
+                QualitySettings.shadowDistance = Mathf.Max(22f, QualitySettings.shadowDistance - 8f); adaptCool = 3f;
+                Debug.Log("PERF: shadow down fps=" + Mathf.RoundToInt(avgFps) + "/" + Mathf.RoundToInt(target) + " shadowDistance=" + QualitySettings.shadowDistance);
+            }
+        }
+        else if (avgFps > target * 0.98f && FpsSettings.resScale < FpsSettings.TargetScale() - 0.001f)
+        {
+            FpsSettings.resScale = Mathf.Min(FpsSettings.TargetScale(), FpsSettings.resScale + 0.04f);
+            FpsSettings.ApplyResolution(); adaptCool = 5f;
+            Debug.Log("PERF: scale up fps=" + Mathf.RoundToInt(avgFps) + "/" + Mathf.RoundToInt(target) + " resScale=" + FpsSettings.resScale.ToString("0.00"));
+        }
+    }
+
+    // What a soldier costs on a phone is not its triangles: it is the shadow pass and the eleven
+    // small kit meshes and the rifle riding on its bones. Both are cut by distance on a slow tick,
+    // so a soldier in front of the player keeps his shadow and one two streets away stops paying.
+    float lodT;
+    void SoldierLod(float dt)
+    {
+        lodT += dt; if (lodT < 0.4f) return; lodT = 0f;
+        var p = cc.transform.position;
+        float sd = QualitySettings.shadowDistance;
+        for (int i = 0; i < enemies.Count; i++)
+        {
+            var e = enemies[i];
+            if (e == null || e.t == null || e.rs == null) continue;
+            float d = (e.t.position - p).magnitude;
+            var sc = d <= sd ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off;
+            bool detail = d <= 45f;
+            for (int r = 0; r < e.rs.Length; r++)
+            {
+                var rr = e.rs[r]; if (rr == null) continue;
+                if (rr.shadowCastingMode != sc) rr.shadowCastingMode = sc;
+                if (!(rr is SkinnedMeshRenderer) && rr.enabled != detail) rr.enabled = detail;
+            }
+        }
     }
 
     void StartReload()

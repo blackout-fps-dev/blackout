@@ -380,7 +380,11 @@ public class Human
             r.sharedMaterials = arr;
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
         }
-        foreach (var s in srs) s.updateWhenOffscreen = true;
+        // Recomputing the bounds from the animated vertices every frame also pins the renderer to
+        // "always visible", so the animator never culls and a soldier behind the player still pays
+        // for its skeleton and its shadow. Off, with the local bounds grown to cover the animation,
+        // keeps the same silhouette and lets both the mesh and the skeleton be culled.
+        foreach (var s in srs) { s.updateWhenOffscreen = false; var lb = s.localBounds; lb.size = lb.size * 1.8f; s.localBounds = lb; }
         h.rs = inst.GetComponentsInChildren<Renderer>();
         h.headBone = useSoldier ? FindLike(inst.transform, "Head") : Find(inst.transform, "Head");
         h.handBone = useSoldier ? FindLike(inst.transform, "RightHand") : Find(inst.transform, "hand_r");
@@ -704,7 +708,7 @@ public class Human
         sr2.bones = sr.bones;
         sr2.rootBone = sr.rootBone;
         sr2.sharedMaterials = new Material[] { matVest, matSleeve, matTrouser, matBoot, matHelmet };
-        sr2.updateWhenOffscreen = true;
+        sr2.updateWhenOffscreen = false; var lb2 = sr2.localBounds; lb2.size = lb2.size * 1.8f; sr2.localBounds = lb2;
         sr2.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
     }
 
