@@ -186,22 +186,40 @@ public class FpsGame : MonoBehaviour
         return m;
     }
 
-    // One flat billboard. It fades and grows over `life` seconds and is gone; nothing is thrown.
-    void SpawnGlow(Vector3 p, float s0, float s1, float life, Color c, bool smoke)
+    // One flat billboard. It fades and grows over `life` seconds and goes back to its pool. A
+    // firefight spawns dozens of these a second, and if each one allocated a GameObject and a
+    // material the collector would run in the middle of the fight, which is exactly when the frame
+    // drops were felt.
+    readonly List<Glow> glowPool = new List<Glow>(), smokePool = new List<Glow>();
+    Glow GlowFor(bool smoke)
     {
+        var pool = smoke ? smokePool : glowPool;
+        for (int i = 0; i < pool.Count; i++) if (pool[i].life <= 0f) return pool[i];
+        if (pool.Count >= 48) return pool[0];
         var go = new GameObject(smoke ? "Smoke" : "Glow");
-        go.transform.position = p;
-        go.transform.rotation = Quaternion.LookRotation(cam != null ? -cam.forward : Vector3.back);
-        go.transform.localScale = Vector3.one * s0;
         var mf = go.AddComponent<MeshFilter>(); mf.sharedMesh = quadMesh;
         var mr = go.AddComponent<MeshRenderer>();
         mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         mr.receiveShadows = false;
         var baseMat = smoke ? matSmoke : matTracer;
         Material m = baseMat != null ? new Material(baseMat) : null;
-        if (m != null) { m.SetTexture("_MainTex", texGlow); m.color = c; }
-        mr.sharedMaterial = m;
-        glows.Add(new Glow { t = go.transform, m = m, life = life, max = life, s0 = s0, s1 = s1, c = c });
+        if (m != null) { m.SetTexture("_MainTex", texGlow); mr.sharedMaterial = m; }
+        go.SetActive(false);
+        var g = new Glow { t = go.transform, m = m, life = 0f };
+        pool.Add(g);
+        return g;
+    }
+    void SpawnGlow(Vector3 p, float s0, float s1, float life, Color c, bool smoke)
+    {
+        var g = GlowFor(smoke);
+        if (g == null || g.t == null) return;
+        g.t.gameObject.SetActive(true);
+        g.t.position = p;
+        g.t.rotation = Quaternion.LookRotation(cam != null ? -cam.forward : Vector3.back);
+        g.t.localScale = Vector3.one * s0;
+        g.life = life; g.max = life; g.s0 = s0; g.s1 = s1; g.c = c;
+        if (g.m != null) g.m.color = c;
+        glows.Add(g);
     }
 
     // Muzzle flash: three crossed quads on the muzzle plus the light, both gone in 45 ms.
@@ -1886,6 +1904,29 @@ public class FpsGame : MonoBehaviour
     readonly List<Transform> holes = new List<Transform>(), bloods = new List<Transform>(); int holeI, bloodI;
     Mesh discMesh, blobMesh;
     class Gib { public Transform t; public Vector3 v; public float life; }
+    readonly List<Gib> gibPool = new List<Gib>();
+    Mesh gibMesh;
+    // Sixteen cubes per hit, each with its own mesh, collider and renderer, is what made the frame
+    // drop in a firefight. The cubes are made once and go back to the pool.
+    Gib GibFor()
+    {
+        for (int i = 0; i < gibPool.Count; i++) if (gibPool[i].life <= 0f) return gibPool[i];
+        if (gibPool.Count >= 64) return gibPool[0];
+        if (gibMesh == null)
+        {
+            var tmp = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            gibMesh = tmp.GetComponent<MeshFilter>().sharedMesh;
+            Destroy(tmp);
+        }
+        var go = new GameObject("Gib");
+        var mf = go.AddComponent<MeshFilter>(); mf.sharedMesh = gibMesh;
+        var mr = go.AddComponent<MeshRenderer>();
+        mr.sharedMaterial = matRed; mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        go.SetActive(false);
+        var g = new Gib { t = go.transform, life = 0f };
+        gibPool.Add(g);
+        return g;
+    }
     readonly List<Gib> gibs = new List<Gib>();
 
     // ---- grenades, breakables and debris
@@ -1965,12 +2006,13 @@ public class FpsGame : MonoBehaviour
         int n = FpsSettings.blood == 1 ? (kill ? 8 : 4) : (kill ? 16 : 7);
         for (int i = 0; i < n; i++)
         {
-            var g = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            var col = g.GetComponent<Collider>(); if (col) Destroy(col);
-            g.GetComponent<Renderer>().sharedMaterial = matRed; g.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            g.transform.position = p; g.transform.localScale = Vector3.one * (0.03f + 0.04f * (float)markRng.NextDouble());
+            var g = GibFor();
+            if (g == null) break;
+            g.t.gameObject.SetActive(true);
+            g.t.position = p; g.t.localScale = Vector3.one * (0.03f + 0.04f * (float)markRng.NextDouble());
             var v = dir * (1.5f + 3f * (float)markRng.NextDouble()) + new Vector3((float)markRng.NextDouble() - 0.5f, 0.2f + (float)markRng.NextDouble(), (float)markRng.NextDouble() - 0.5f) * 2.5f;
-            gibs.Add(new Gib { t = g.transform, v = v, life = 1.6f });
+            g.v = v; g.life = 1.6f;
+            gibs.Add(g);
         }
         // splash on the surface behind the target
         RaycastHit h;
@@ -1987,10 +2029,10 @@ public class FpsGame : MonoBehaviour
             if (Physics.Linecast(g.t.position, np, out h, NavMask, QueryTriggerInteraction.Ignore))
             {
                 AddBlood(h.point, h.normal, 0.05f + 0.07f * (float)markRng.NextDouble());
-                Destroy(g.t.gameObject); gibs.RemoveAt(i); continue;
+                g.life = 0f; g.t.gameObject.SetActive(false); gibs.RemoveAt(i); continue;
             }
             g.t.position = np;
-            if (g.life <= 0) { Destroy(g.t.gameObject); gibs.RemoveAt(i); }
+            if (g.life <= 0) { g.t.gameObject.SetActive(false); gibs.RemoveAt(i); }
         }
     }
 
@@ -2269,17 +2311,30 @@ public class FpsGame : MonoBehaviour
     }
 
     // ---------------------------------------------------------------- fx
-    void AddTracer(Vector3 a, Vector3 b)
+    readonly List<Tracer> tracerPool = new List<Tracer>();
+    LineRenderer TracerFor()
     {
+        for (int i = 0; i < tracerPool.Count; i++) if (tracerPool[i].life <= 0f) return tracerPool[i].lr;
+        if (tracerPool.Count >= 24) return tracerPool[0].lr;
         var go = new GameObject("Tracer");
         var lr = go.AddComponent<LineRenderer>();
-        lr.positionCount = 2; lr.SetPosition(0, a); lr.SetPosition(1, b);
+        lr.positionCount = 2;
         lr.startWidth = 0.018f; lr.endWidth = 0.004f;
         lr.textureMode = LineTextureMode.Stretch;
         lr.numCapVertices = 0;
         lr.sharedMaterial = matTracer != null ? matTracer : matFx;
         lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        tracers.Add(new Tracer { lr = lr, life = 0.045f });
+        go.SetActive(false);
+        tracerPool.Add(new Tracer { lr = lr, life = 0f });
+        return lr;
+    }
+    void AddTracer(Vector3 a, Vector3 b)
+    {
+        var lr = TracerFor();
+        if (lr == null) return;
+        lr.gameObject.SetActive(true);
+        lr.SetPosition(0, a); lr.SetPosition(1, b);
+        for (int i = 0; i < tracerPool.Count; i++) if (tracerPool[i].lr == lr) { tracerPool[i].life = 0.045f; tracers.Add(tracerPool[i]); break; }
     }
 
     void Spark(Vector3 p)
@@ -2292,7 +2347,7 @@ public class FpsGame : MonoBehaviour
         for (int i = tracers.Count - 1; i >= 0; i--)
         {
             tracers[i].life -= dt;
-            if (tracers[i].life <= 0) { Destroy(tracers[i].lr.gameObject); tracers.RemoveAt(i); }
+            if (tracers[i].life <= 0) { tracers[i].lr.gameObject.SetActive(false); tracers.RemoveAt(i); }
         }
         for (int i = glows.Count - 1; i >= 0; i--)
         {
@@ -2305,8 +2360,7 @@ public class FpsGame : MonoBehaviour
             if (g.m != null) { var cc = g.c; cc.a = g.c.a * (1f - k); g.m.color = cc; }
             if (g.life <= 0f)
             {
-                if (g.m != null) Destroy(g.m);
-                Destroy(g.t.gameObject);
+                g.t.gameObject.SetActive(false);
                 glows.RemoveAt(i);
             }
         }
