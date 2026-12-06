@@ -20,6 +20,11 @@ public class FpsGame : MonoBehaviour
     Transform cam, camRig, weapon, muzzle;
     Light muzzleLight; PostFX post;
     float yaw, pitch, velY, recoil, recoilVis, flashT, fireCd, reloadT;
+    // the jump arc lives in one place: how high the jump goes, and how hard gravity pulls.
+    // launch speed is derived from the two, so raising gravity makes the jump snappier without
+    // making it shorter. 1.07 m is the arc we already shipped (6.2 m/s against 18 m/s2).
+    const float JumpHeight = 1.07f;
+    const float Gravity = 18f;
     int ammo = 30, mag = 30, reserve = 120;
     float health = 100f, hurtT, damageCd;
     // which way the last hit came from, for the direction indicator: 0 is straight ahead, +90 is right
@@ -1959,9 +1964,9 @@ public class FpsGame : MonoBehaviour
         {
             if (!wasGrounded && airT > 0.25f && fallSpeed > 6.5f) landDip -= Mathf.Clamp(fallSpeed * 0.012f, 0.04f, 0.16f);
             fallSpeed = 0f; airT = 0f; velY = -2f;
-            if (jumpPressed && crouchT < 0.3f) velY = 6.2f;
+            if (jumpPressed && crouchT < 0.3f) velY = Mathf.Sqrt(2f * JumpHeight * Gravity);
         }
-        else { velY -= 18f * dt; airT += dt; if (-velY > fallSpeed) fallSpeed = -velY; }
+        else { velY -= Gravity * dt; airT += dt; if (-velY > fallSpeed) fallSpeed = -velY; }
         wasGrounded = grounded;
         var vel = hvel; vel.y = velY;
         cc.Move(vel * dt);

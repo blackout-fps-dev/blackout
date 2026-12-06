@@ -96,3 +96,35 @@ upgraded, so this is not something that comes back by waiting. Until a CI path i
 bakes seven UAL1 clips onto its bones (idle, walk, jog, aim, shoot, hit, death) into
 `Assets/Resources/Models/Soldier/Retargeted`. `Models.cs` loads them and blends them with an
 `AnimationMixerPlayable`. Uniform camo, helmet and gear are generated in code (`SoldierMat`, `Pack`).
+
+## Player controller: what it is, and the two rules not to break
+
+The controller is a Unity `CharacterController` moved by hand in `FpsGame.Update()`. It already does
+the four things a tutorial controller does, so nothing here is a rewrite:
+
+- **Move.** `cc.Move(vel * dt)` once a frame. Horizontal velocity is accelerated toward the stick
+  direction (`MoveTowards`, 20 m/s2 grounded, a quarter of that in the air, 26 m/s2 braking) rather
+  than set directly, so starts and stops have weight. Walk tops out at 3.2, run 5.4, sprint 6.9;
+  crouch and aiming multiply by 0.55, walking backwards by 0.75.
+- **Yaw on the body, pitch on the camera.** `cc.transform.rotation = Euler(0, yaw, 0)` - Y only, the
+  body never leans. The camera rig under it carries pitch, clamped to +/-85 degrees.
+- **Gravity with a grounded clamp.** Airborne, `velY` falls at `Gravity`. While grounded, `velY` is
+  held at -2 m/s: the small downward push that keeps the capsule stuck to steps and slopes so
+  `cc.isGrounded` does not flicker on and off as it crosses a seam.
+- **Jump.** A derived launch speed, `sqrt(2 * JumpHeight * Gravity)`, not a hardcoded number. Height
+  and gravity each live in one constant (`JumpHeight = 1.07f`, `Gravity = 18f`) at the top of the
+  class, so the jump can be made to feel heavier or floatier without changing how high it goes.
+  At 18 m/s2 the arc is a 1.07 m apex and 0.69 s in the air.
+
+**Update, not FixedUpdate, and it stays that way.** A `CharacterController` is not a rigidbody;
+`Move()` is not tied to the physics step, so a fixed step buys nothing. What it would cost: camera
+bob, landing dip, breathing sway, strafe roll, weapon sway, recoil and footstep timing are all driven
+from the same frame as the movement, and at a 50 Hz fixed step they judder against the display and
+drift out of sync with the camera. `dt` is clamped to 0.05 s so one long frame after a hitch cannot
+step the capsule through a wall. `LateUpdate` is used for exactly one thing - the foot-ground
+alignment, which has to run after the animation pose has been evaluated.
+
+Do not "refactor the controller" as a unit. The same `Update()` block also does crouch (capsule
+resized 1.8 to 1.15 every frame), sprint stamina, and the whole weapon pose (hip, aim, sprint,
+reload, recoil). All of it shares the same state, and none of it can be checked anywhere except on
+the phone.
