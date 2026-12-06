@@ -49,8 +49,19 @@ public class FpsGame : MonoBehaviour
     // either can be put back without hunting through the file.
     public static readonly bool DayLight = true;
     const bool SoldierVoice = false;
-    const int PerTeam = 4;
-    const int EnemyCount = PerTeam * 2;
+    // how many soldiers a side has. This is the single most expensive thing on a phone, so it is
+    // what the quality preset scales: 3 a side on the lowest, 6 on ultra. Set from FpsSettings.preset
+    // before the squad is spawned.
+    static int PerTeam = 4;
+    static int EnemyCount { get { return PerTeam * 2; } }
+    static int SquadFor(int preset)
+    {
+        if (preset <= 0) return 3;
+        if (preset == 1) return 4;
+        if (preset == 2) return 5;
+        if (preset == 3) return 6;
+        return 4;
+    }
     readonly int[] teamKills = new int[2];
     readonly float[] squadNext = new float[2];
     readonly AIState[] squadOrder = new AIState[2];
@@ -126,6 +137,8 @@ public class FpsGame : MonoBehaviour
         yaw = Level.PlayerYaw;
         BuildAudio();
         SetState(St.Splash);
+        PerTeam = SquadFor(FpsSettings.preset);
+        Debug.Log("SQUAD: preset=" + FpsSettings.preset + " perTeam=" + PerTeam + " total=" + EnemyCount);
         for (int i = 0; i < EnemyCount; i++) SpawnEnemy(i);
         // diagnostic for the phone log: the floor under every spawn point, so a level whose spawn
         // heights do not match its own geometry shows up without having to see the screen
