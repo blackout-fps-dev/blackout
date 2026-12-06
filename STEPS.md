@@ -128,3 +128,23 @@ Do not "refactor the controller" as a unit. The same `Update()` block also does 
 resized 1.8 to 1.15 every frame), sprint stamina, and the whole weapon pose (hip, aim, sprint,
 reload, recoil). All of it shares the same state, and none of it can be checked anywhere except on
 the phone.
+
+## Two feel variants from one commit
+
+He wants to compare the tutorial's movement feel against ours by playing both, not by reading
+numbers. So one commit can produce two APKs that differ only in `Assets/Scripts/FeelConfig.cs`:
+
+- **ours** - gravity 18, the snappy feel every build so far has had.
+- **video** - gravity 9.8, the tutorial's gravity, nothing else overridden.
+
+The workflow writes `FeelConfig.cs` before Unity starts, so both APKs come from the same commit and
+the same code; the only difference is one float. The jump launch speed is derived from `JumpHeight`
+in both, so the jump goes the same 1.07 m either way - what changes is how long he hangs in the air
+(0.69 s at gravity 18, 0.94 s at 9.8) and how heavy the fall feels.
+
+The two variants get different package ids (`com.sostawy.fps` and `com.sostawy.fps.video`) so both
+can be installed at once and he can flip between them without reinstalling. That is the only
+difference outside the float.
+
+The second variant only builds when the head commit message carries `[feel-pair]`, so an ordinary
+push still produces one APK in one run.

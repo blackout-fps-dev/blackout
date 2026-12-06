@@ -204,8 +204,18 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         const string scenePath = "Assets/Scenes/Fps.unity";
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(scenePath, true) };
         PlayerSettings.companyName = "Instinct";
-        PlayerSettings.productName = "BLACKOUT";
-        PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "com.sostawy.fps");
+        // One commit can build two feel variants. They get separate package ids so both can sit on
+        // the phone at once and he can flip between them instead of reinstalling to compare; the
+        // game inside is the same code, only FeelConfig's gravity differs.
+        string appId = "com.sostawy.fps", product = "BLACKOUT";
+        if (FeelConfig.Variant != null && FeelConfig.Variant != "ours")
+        {
+            appId += "." + FeelConfig.Variant;
+            product += " " + FeelConfig.Variant;
+        }
+        PlayerSettings.productName = product;
+        PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, appId);
+        Debug.Log("FEEL: variant " + FeelConfig.Variant + " gravity " + FeelConfig.Gravity + " package " + appId);
         PlayerSettings.bundleVersion = "0.1";
         PlayerSettings.Android.bundleVersionCode = 1;
         PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;

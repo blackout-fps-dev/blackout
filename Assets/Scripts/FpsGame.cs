@@ -24,7 +24,7 @@ public class FpsGame : MonoBehaviour
     // launch speed is derived from the two, so raising gravity makes the jump snappier without
     // making it shorter. 1.07 m is the arc we already shipped (6.2 m/s against 18 m/s2).
     const float JumpHeight = 1.07f;
-    const float Gravity = 18f;
+    const float Gravity = FeelConfig.Gravity;
     int ammo = 30, mag = 30, reserve = 120;
     float health = 100f, hurtT, damageCd;
     // which way the last hit came from, for the direction indicator: 0 is straight ahead, +90 is right
