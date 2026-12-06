@@ -49,6 +49,36 @@ public static class Models
         return a[a.Count / 2];
     }
 
+    // Cross-section of a thin slice at one end of the mesh: the barrel end is thin, the stock end is
+    // thick, which is how the muzzle end is told apart from the butt of the gun.
+    static float EndArea(List<Vector3> vs, int ax, int o1, int o2, float z0, float z1)
+    {
+        float a0 = 1e9f, a1 = -1e9f, b0 = 1e9f, b1 = -1e9f; int n = 0;
+        foreach (var p in vs)
+        {
+            if (p[ax] < z0 || p[ax] > z1) continue;
+            n++;
+            if (p[o1] < a0) a0 = p[o1];
+            if (p[o1] > a1) a1 = p[o1];
+            if (p[o2] < b0) b0 = p[o2];
+            if (p[o2] > b1) b1 = p[o2];
+        }
+        if (n == 0) return 0f;
+        return Mathf.Max(a1 - a0, 0.0001f) * Mathf.Max(b1 - b0, 0.0001f);
+    }
+
+    // Mean of one coordinate across a slice near the end of the mesh: where the barrel actually sits,
+    // which a scope or a front sight post cannot drag off the bore.
+    static float SliceMean(List<Vector3> vs, int ax, int c, float zc, float k)
+    {
+        float s = 0f; int n = 0;
+        foreach (var p in vs) if (Mathf.Abs(p[ax] - zc) <= k) { s += p[c]; n++; }
+        if (n > 0) return s / n;
+        float t = 0f;
+        foreach (var p in vs) t += p[c];
+        return vs.Count > 0 ? t / vs.Count : 0f;
+    }
+
     // Puts the barrel end towards +Z, its top towards +Y, scales it to a length, then slides the
     // whole model so its pistol grip lands on `gripAt` (parent space). The bore, the grip and the
     // handguard are measured from the mesh itself, so the source file's orientation and the

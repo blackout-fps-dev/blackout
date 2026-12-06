@@ -49,6 +49,7 @@ public class FpsGame : MonoBehaviour
     readonly List<Tracer> tracers = new List<Tracer>();
     readonly List<Glow> glows = new List<Glow>();
     Transform flashQuad;
+    Transform handR, handL;
 
     Material matGrey, matDark, matCrate, matRed, matSkin, matGun, matFx, matTracer, matSmoke;
     Texture2D texGlow; Mesh quadMesh;
