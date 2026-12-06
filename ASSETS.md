@@ -37,3 +37,33 @@ the "Replace before release" column is what has to be cleared before publishing.
 - Any asset that is not licensed for commercial use is marked "temporary" in the table and must be
   removed or replaced before release.
 - Attribution text for CC-BY assets ships in the in-game credits screen.
+
+## Sound: the firearm re-cut (2026-12-06)
+
+Source: The Free Firearm Sound Library, https://opengameart.org/content/the-free-firearm-sound-library
+Licence as stated on that page: "Our team holds CC0 NO RIGHTS RESERVED for this library. It may be used
+without royalty or credit, for any application, personal or professional." Recorded by Ben Jaszczak,
+Brian Nelson, Kevin Heras and Matthew Nanney (2013, Kickstarter-funded). The pack ships a metadata
+sheet naming the firearm, the ammunition, the distance and the mic position of every take.
+
+Each clip below is the first shot of the named take, 1.05 s including the tail, 44.1 kHz stereo ogg.
+The near take is for the player's own weapon, the mid take for everyone else's, so a shot carries a
+distance cue instead of one sample played at two volumes.
+
+| File | Take | Firearm | Distance | Licence |
+|---|---|---|---|---|
+| gun_rifle_near | D_32P | AR-15 / M4, 5.56 | near, left/right of shooter | CC0 |
+| gun_rifle_far | D_24P | AR-15 / M4, 5.56 | mid, front of shooter | CC0 |
+| gun_shotgun_near | O_21P | Benelli Nova, 12 gauge pump | near, left/right | CC0 |
+| gun_shotgun_far | O_17P | Benelli Nova, 12 gauge pump | mid, front | CC0 |
+| gun_pistol_near | X_39P | Walther PPQ, 9 mm | near, left/right | CC0 |
+| gun_pistol_far | X_31P | Walther PPQ, 9 mm | mid, front | CC0 |
+| gun_smg_near | G_31P | Carl Gustav M45, 9 mm | near, left/right | CC0 |
+| gun_smg_far | G_20P | Carl Gustav M45, 9 mm | mid, front | CC0 |
+
+The mid takes were peak-limited the same as the near ones, which flattened the natural level
+difference between them. Play the mid takes about 7 dB down when they are wired in, or the distance
+layer is lost.
+
+Still to source, and deliberately not filled with placeholders: footsteps on hard ground and on dirt
+with variation, a distant-battle ambience bed, impact and ricochet, and reload foley per weapon.
