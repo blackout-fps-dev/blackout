@@ -2599,8 +2599,8 @@ public class FpsGame : MonoBehaviour
 
     // ---------------------------------------------------------------- map
     static readonly Color[] MapCol = {
-        new Color(0.22f, 0.26f, 0.34f, 1f),   // house
-        new Color(0.34f, 0.37f, 0.42f, 1f),   // street
+        new Color(0.34f, 0.36f, 0.42f, 1f),   // house block
+        new Color(0.15f, 0.16f, 0.19f, 1f),   // street
         new Color(0.30f, 0.42f, 0.55f, 1f),   // hall / room
         new Color(0.40f, 0.52f, 0.45f, 1f),   // passage / stairs
         new Color(0.25f, 0.20f, 0.18f, 1f),   // tracks
@@ -2613,6 +2613,8 @@ public class FpsGame : MonoBehaviour
             if (m.under != under && !m.both) continue;
             float x0 = (m.x0 - center.x) * s, x1 = (m.x1 - center.x) * s, y0 = -(m.z1 - center.y) * s, y1 = -(m.z0 - center.y) * s;
             Fill(new Rect(x0, y0, x1 - x0, y1 - y0), MapCol[m.kind]);
+            // the blocks get a lit edge, the way a printed map draws building outlines
+            if (m.kind == 0) Fill(new Rect(x0, y0, x1 - x0, Mathf.Max(1f, s * 0.12f)), new Color(0.46f, 0.49f, 0.56f, 1f));
         }
         if (labels)
             foreach (var m in MetroMap.Map)
