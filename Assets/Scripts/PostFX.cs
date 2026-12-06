@@ -7,7 +7,7 @@ public class PostFX : MonoBehaviour
     public bool grade = true;
     public int bloom = 1;                 // 0 off, 1 low, 2 high
     public float exposure = 1f, brightness = 1f;
-    public float contrast = 1.06f, saturation = 1.14f, tint = 0.12f, vignette = 0.55f;
+    public float contrast = 1.12f, saturation = 1.06f, tint = 0.55f, vignette = 0.68f;
 
     Material mat;
     static readonly int Threshold = Shader.PropertyToID("_Threshold");

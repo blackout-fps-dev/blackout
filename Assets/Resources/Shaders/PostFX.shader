@@ -88,7 +88,10 @@ Shader "Hidden/BlackoutPost"
         c = (c - 0.5) * _Contrast + 0.5;
         float lum = dot(c, float3(0.2126, 0.7152, 0.0722));
         c = lerp(lum.xxx, c, _Saturation);
-        c += float3(_Tint * 0.03, 0.0, -_Tint * 0.03);
+        // the grade: push the shadows towards crimson and the highlights very slightly cool, which is
+        // what makes the night read as the same world as the menu art instead of a neutral dark street
+        float luma = dot(c, float3(0.2126, 0.7152, 0.0722));
+        c += float3(_Tint * 0.085, _Tint * 0.010, -_Tint * 0.105) * (1.0 - saturate(luma * 1.6));
         c += _Lift;
         c = saturate(c);
 

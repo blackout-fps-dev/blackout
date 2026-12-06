@@ -78,7 +78,7 @@ public class FpsGame : MonoBehaviour
         matGrey = LoadMat("Grey", new Color(0.55f, 0.56f, 0.58f), 0.1f);
         matDark = LoadMat("Dark", new Color(0.22f, 0.23f, 0.25f), 0.1f);
         matCrate = LoadMat("Crate", new Color(0.62f, 0.47f, 0.30f), 0.05f);
-        matRed = LoadMat("Red", new Color(0.78f, 0.12f, 0.10f), 0.2f);
+        matRed = LoadMat("Red", new Color(0.40f, 0.025f, 0.03f), 0.12f);
         matSkin = LoadMat("Skin", new Color(0.85f, 0.70f, 0.58f), 0.1f);
         matGun = LoadMat("Gun", new Color(0.10f, 0.10f, 0.11f), 0.6f);
         matFx = LoadMat("Fx", new Color(1f, 0.85f, 0.4f), 0f);
@@ -241,12 +241,14 @@ public class FpsGame : MonoBehaviour
         var skyMat = Resources.Load<Material>("FpsMats/Sky");
         if (skyMat != null) { RenderSettings.skybox = skyMat; }
         RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
-        RenderSettings.ambientSkyColor = new Color(0.13f, 0.21f, 0.26f);
-        RenderSettings.ambientEquatorColor = new Color(0.10f, 0.16f, 0.19f);
-        RenderSettings.ambientGroundColor = new Color(0.07f, 0.07f, 0.10f);
+        // The game wears the menu's palette: a near-black night, a cold sky above and a warm red
+        // bounce from the ground, so the shadows carry the same crimson the interface does.
+        RenderSettings.ambientSkyColor = new Color(0.10f, 0.12f, 0.17f);
+        RenderSettings.ambientEquatorColor = new Color(0.10f, 0.08f, 0.09f);
+        RenderSettings.ambientGroundColor = new Color(0.075f, 0.045f, 0.045f);
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.Linear;
-        RenderSettings.fogColor = new Color(0.05f, 0.09f, 0.11f);
+        RenderSettings.fogColor = new Color(0.045f, 0.045f, 0.062f);
         RenderSettings.fogStartDistance = 40f;
         RenderSettings.fogEndDistance = 120f;
         // pixel light count belongs to the quality preset (FpsSettings), which runs before this and
@@ -255,8 +257,8 @@ public class FpsGame : MonoBehaviour
         var sunGo = new GameObject("Moon");
         var sun = sunGo.AddComponent<Light>();
         sun.type = LightType.Directional;
-        sun.color = new Color(0.52f, 0.70f, 0.85f);
-        sun.intensity = 0.55f;
+        sun.color = new Color(0.46f, 0.60f, 0.82f);
+        sun.intensity = 0.46f;
         sun.shadows = LightShadows.Soft;
         sun.shadowStrength = 0.85f;
         sunGo.transform.rotation = Quaternion.Euler(52f, -35f, 0f);
