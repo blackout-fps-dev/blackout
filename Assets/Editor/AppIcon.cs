@@ -36,6 +36,7 @@ public static class AppIcon
             // size is written to a real asset here and the asset is what gets assigned.
             string path = Dir + "/icon_" + sizes[i] + ".png";
             var tex = Scaled(src, sizes[i]);
+            LogAlpha(tex, sizes[i]);
             File.WriteAllBytes(path, tex.EncodeToPNG());
             Object.DestroyImmediate(tex);
             AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
@@ -72,18 +73,47 @@ public static class AppIcon
         ti.SaveAndReimport();
     }
 
+    // The first version of this resized on the GPU with a RenderTexture. On the cloud builder there is
+    // no graphics device, so the blit produced nothing and every launcher icon came out transparent -
+    // packed in the apk, visible nowhere. This is a plain box filter over the pixels: slower, but it
+    // gives the same result on a build server as on a desk with a graphics card.
     static Texture2D Scaled(Texture2D src, int size)
     {
-        var rt = RenderTexture.GetTemporary(size, size, 0, RenderTextureFormat.ARGB32);
-        Graphics.Blit(src, rt);
-        var prev = RenderTexture.active;
-        RenderTexture.active = rt;
+        var sp = src.GetPixels32();
+        int sw = src.width, sh = src.height;
+        var dst = new Color32[size * size];
+        for (int y = 0; y < size; y++)
+        {
+            int y0 = y * sh / size, y1 = Mathf.Max(y0 + 1, (y + 1) * sh / size);
+            for (int x = 0; x < size; x++)
+            {
+                int x0 = x * sw / size, x1 = Mathf.Max(x0 + 1, (x + 1) * sw / size);
+                int r = 0, g = 0, b = 0, a = 0, n = 0;
+                for (int yy = y0; yy < y1; yy++)
+                    for (int xx = x0; xx < x1; xx++)
+                    {
+                        var c = sp[yy * sw + xx];
+                        r += c.r; g += c.g; b += c.b; a += c.a; n++;
+                    }
+                if (n == 0) n = 1;
+                dst[y * size + x] = new Color32((byte)(r / n), (byte)(g / n), (byte)(b / n), (byte)(a / n));
+            }
+        }
         var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
-        tex.ReadPixels(new Rect(0, 0, size, size), 0, 0);
+        tex.SetPixels32(dst);
         tex.Apply();
-        RenderTexture.active = prev;
-        RenderTexture.ReleaseTemporary(rt);
         return tex;
+    }
+
+    // What the generated icon actually contains: a transparent icon is packed without complaint, so
+    // the only way to know is to print the numbers next to it in the build log.
+    static void LogAlpha(Texture2D t, int size)
+    {
+        var px = t.GetPixels32();
+        long sum = 0; int opaque = 0;
+        for (int i = 0; i < px.Length; i++) { sum += px[i].a; if (px[i].a > 200) opaque++; }
+        float avg = px.Length > 0 ? (float)sum / px.Length : 0f;
+        Debug.Log("ICON: " + size + "x" + size + " avg alpha " + avg.ToString("F1") + "/255, opaque pixels " + opaque + "/" + px.Length);
     }
 
 }
