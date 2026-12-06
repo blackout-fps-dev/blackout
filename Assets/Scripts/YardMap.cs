@@ -235,7 +235,9 @@ public static class YardMap
             for (float z = -30f; z <= 30.1f; z += 10f)
             {
                 var p = new Vector3(x, 0.1f, z);
-                if (Physics.CheckSphere(p + Vector3.up * 0.9f, 1.2f, mask, QueryTriggerInteraction.Ignore)) continue;
+                // the probe sits above the floor slab: a sphere that reaches y=0 touches the ground
+                // everywhere and would reject every node on the map
+                if (Physics.CheckSphere(p + Vector3.up * 1.0f, 0.45f, mask, QueryTriggerInteraction.Ignore)) continue;
                 Waypoints.Add(p);
             }
     }

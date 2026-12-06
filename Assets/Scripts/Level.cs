@@ -7,7 +7,7 @@ using UnityEngine;
 // MetroMap now reads this, so switching the map is one constant.
 public static class Level
 {
-    public const bool Yard = false;   // the yard build flips this one line
+    public const bool Yard = true;   // map A, YARD, is the map that plays
 
     public static bool HasUnderground { get { return !Yard; } }
 
