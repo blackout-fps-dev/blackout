@@ -1034,7 +1034,7 @@ public class FpsGame : MonoBehaviour
                       SpawnGlow(mz, 0.9f, 2.4f, 0.20f, new Color(1f, 0.88f, 0.55f, 1f), false);
                       SpawnGlow(mz, 0.5f, 1.4f, 0.32f, new Color(1f, 0.62f, 0.22f, 0.85f), true); }
                     if (e.h != null) e.h.Play(Human.A.Shoot);
-                    PlayGunAt(e, gunC[UnityEngine.Random.Range(0, 3)], 0.7f);
+                    PlayGunAt(e, (Vector3.Distance(e.t.position, cc.transform.position) > 25f ? gunFar : gunC)[UnityEngine.Random.Range(0, 3)], 0.7f);
                     float hitP = Mathf.Clamp(0.60f - d * 0.010f, 0.12f, 0.5f) * (e.st == AIState.Suppress ? 0.6f : 1f);
                     if (e.cls == 1) hitP = Mathf.Clamp(0.85f - d * 0.004f, 0.25f, 0.8f);
                     if (e.cls == 2) hitP *= 0.75f;
@@ -1092,7 +1092,7 @@ public class FpsGame : MonoBehaviour
                     {
                         e.stepAcc = 0f;
                         bool tile = e.t.position.y < -1f;
-                        PlayAt(e, (tile ? stepTile : stepOut)[UnityEngine.Random.Range(0, 3)], sp > 4.5f ? 0.55f : 0.42f);
+                        PlayAt(e, (tile ? stepTile : stepOut)[UnityEngine.Random.Range(0, 6)], sp > 4.5f ? 0.55f : 0.42f);
                     }
                 }
                 e.lastPos = e.t.position;
@@ -1252,8 +1252,8 @@ public class FpsGame : MonoBehaviour
     readonly float[] ft = new float[180]; int ftI; float statT, avgFps = 60f, lowFps = 60f, holdT; string holdWarn = "";
 
     // audio
-    AudioSource sFx, sUi, sMusic, sVoice, sGun; float gunT; AudioClip[] gunC = new AudioClip[3], gunP = new AudioClip[3], gunS = new AudioClip[3]; AudioClip gunSh; AudioClip cMagOut, cMagIn, cCharge, cEmpty, cHit, cUi, cTone, cPad, cMusicTest;
-    AudioClip[] stepTile = new AudioClip[3], stepOut = new AudioClip[3]; AudioReverbFilter rev; float revT;
+    AudioSource sFx, sUi, sMusic, sVoice, sGun; float gunT; AudioClip[] gunC = new AudioClip[3], gunP = new AudioClip[3], gunS = new AudioClip[3], gunFar = new AudioClip[3]; AudioClip gunSh; AudioClip cMagOut, cMagIn, cCharge, cEmpty, cHit, cUi, cTone, cPad, cMusicTest;
+    AudioClip[] stepTile = new AudioClip[6], stepOut = new AudioClip[6]; AudioReverbFilter rev; float revT;
     Light flashlight; readonly List<Light> flickers = new List<Light>(); readonly List<float> flickBase = new List<float>();
 
     void BuildAudio()
@@ -1264,7 +1264,23 @@ public class FpsGame : MonoBehaviour
         // which cannot be done on the shared effects source
         sGun = gameObject.AddComponent<AudioSource>();
         sFx.playOnAwake = sUi.playOnAwake = sVoice.playOnAwake = sGun.playOnAwake = false; sMusic.loop = true;
-        for (int i = 0; i < 3; i++) { gunC[i] = ProcAudio.Gun(i, 1.6f); stepTile[i] = ProcAudio.Step(true, i); stepOut[i] = ProcAudio.Step(false, i); }
+        for (int i = 0; i < 6; i++) { stepTile[i] = ProcAudio.Step(true, i % 3); stepOut[i] = ProcAudio.Step(false, i % 3); }
+        // twelve CC0 single footsteps replace the generated ones where they exist: six on hard ground,
+        // six on dirt, so a stride does not repeat itself inside two seconds
+        for (int i = 0; i < 6; i++)
+        {
+            var h = Resources.Load<AudioClip>("Audio/step_hard" + (i + 1)); if (h != null) stepTile[i] = h;
+            var d = Resources.Load<AudioClip>("Audio/step_dirt" + (i + 1)); if (d != null) stepOut[i] = d;
+        }
+        for (int i = 0; i < 3; i++) gunC[i] = ProcAudio.Gun(i, 1.6f);
+        // the distance layer: the same weapons recorded from far away, played when the shot comes from
+        // across the map instead of from the next container
+        for (int i = 0; i < 3; i++)
+        {
+            string n = i == 0 ? "Audio/gun_rifle_far" : i == 1 ? "Audio/gun_shotgun_far" : "Audio/gun_smg_far";
+            var fc = Resources.Load<AudioClip>(n);
+            gunFar[i] = fc != null ? fc : gunC[i];
+        }
         cMagOut = ProcAudio.MagOut(); cMagIn = ProcAudio.MagIn(); cCharge = ProcAudio.Charge(); cEmpty = ProcAudio.Empty();
         for (int i = 0; i < 3; i++)
         {
@@ -2265,7 +2281,7 @@ public class FpsGame : MonoBehaviour
 
     void Footstep(float hs)
     {
-        bool tile = cc.transform.position.y < -1f; int v = UnityEngine.Random.Range(0, 3);
+        bool tile = cc.transform.position.y < -1f; int v = UnityEngine.Random.Range(0, 6);
         float vol = Mathf.Clamp(0.25f + hs * 0.08f, 0.2f, 0.8f) * (crouchT > 0.5f ? 0.5f : 1f) * FpsSettings.footsteps;
         if (Sfx.I != null) Sfx.I.Step(tile, vol); else PlayFx(tile ? stepTile[v] : stepOut[v], vol);
     }
