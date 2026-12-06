@@ -16,10 +16,21 @@ so v17 is the last APK until the Unity build minutes are restored.
 | 43 | v16 | success | - | viewmodel feel, six-tab options, Arabic/English, AI director |
 | 44 | v17 | success | ae30d85 | soldier retargeted: 7 animation clips baked and present in the APK |
 
+## v18 - the fixes build (2026-12-06 21:11 EET)
+
+Run 47685162023, commit 5298a49, zero compile errors. Contains: the enemy spawn ring (14-18 m, floor
+by downward ray) plus rim markers for hostiles outside the minimap; enemy fire made visible (fat
+tracer, muzzle glow, 2.5 s minimap blip after each enemy shot); the gun material rebuilt at run time
+from the base-colour map only; one fire button instead of two; the objective band and movement stick
+separated; the emergency perf drop under 24 fps; and YARD (map A) as the playing map via
+`Level.Yard`. Nothing in it has been played. The metro is still compiled in: `Level.Yard = false`
+rebuilds on the old map.
+
 ## Delivered APKs
 
 | Version | Link | Bytes | md5 |
 |---|---|---|---|
+| v18 | https://gofile.io/d/euAbtWmh | 102,886,338 | 06890f846cfc6d71bb06138c612bd37e |
 | v17 | https://gofile.io/d/irtgyo5j | 72,727,196 | c5dfd308aa35d1eecd35164aabbfabfa |
 | v16 | https://gofile.io/d/2dfyqaX9 | 72,086,940 | 4c04691cd8cfdc51ac07447fc3f9ad9d |
 | v13 | https://gofile.io/d/meUjFbSK | 72,040,018 | 6308747b72023bbcfd5187ab7adbe282 |
