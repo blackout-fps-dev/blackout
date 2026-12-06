@@ -72,7 +72,7 @@ public class FpsGame : MonoBehaviour
         Screen.orientation = ScreenOrientation.LandscapeLeft;
         Screen.sleepTimeout = SleepTimeout.NeverSleep;
 
-        FpsSettings.Load(); LoadAtt(); FpsSettings.Apply(); Input.multiTouchEnabled = true;
+        FpsSettings.Load(); LoadAtt(); Progress.Load(); FpsSettings.Apply(); Input.multiTouchEnabled = true;
         white = new Texture2D(1, 1); white.SetPixel(0, 0, Color.white); white.Apply();
 
         matGrey = LoadMat("Grey", new Color(0.55f, 0.56f, 0.58f), 0.1f);
@@ -426,7 +426,7 @@ public class FpsGame : MonoBehaviour
         try
         {
             hm = Human.Create(root, Resources.Load<Material>("FpsMats/CharBody"), Resources.Load<Material>("FpsMats/CharEyes"), Resources.Load<Material>("FpsMats/CharBrow"),
-                (e.team == TeamPlayer ? MetroTint : StreetTint)[i % 4],
+                TeamTint(e.team, i),
                 Resources.Load<GameObject>((i % 4) == 2 ? "Models/Guns/Suomi_KP" : (i % 4) == 1 ? "Models/Guns/Shotgun" : "Models/Guns/M4A1"));
         }
         catch (System.Exception ex) { Debug.LogWarning("Human fallback: " + ex.Message); hm = null; }
@@ -820,7 +820,7 @@ public class FpsGame : MonoBehaviour
         health -= a; hurtT = 0.35f; Buzz(30);
         if (FpsSettings.shake > 0) { shakeAmp = Mathf.Max(shakeAmp, FpsSettings.shake == 2 ? 0.55f : 0.3f); shakeT = Mathf.Max(shakeT, 0.16f); }
         if (Sfx.I != null) Sfx.I.Pain(health);
-        if (health <= 0 && !dead) { health = 0; dead = true; deadT = 0; }
+        if (health <= 0 && !dead) { health = 0; dead = true; deadT = 0; Progress.EndRound(kills); }
     }
 
     void Respawn()
@@ -836,7 +836,7 @@ public class FpsGame : MonoBehaviour
     // ================================================================ state
     enum St { Title, Menu, Playing, Paused, Settings, Credits, Map, Loadout }
     St state = St.Title, settingsFrom = St.Title;
-    int tab = 0;
+    int tab = 0, loadoutTab;
 
     // locomotion
     Vector3 hvel; float stamina = 1f, staminaDelay, crouchT, stridePhase, landDip, adsT, adsTarget, rollT, sprintT, bobBlend, airT;
@@ -1224,6 +1224,26 @@ public class FpsGame : MonoBehaviour
 
     Vector3 gripNow = new Vector3(0f, -0.105f, 0.10f), foreNow = new Vector3(0f, -0.06f, 0.34f);
 
+    // Weapon materials are shared with every enemy rifle, so a skin makes a copy instead of
+    // recolouring the asset under them.
+    static Material Tinted(Material src)
+    {
+        var m = new Material(src);
+        var t = Progress.GunTint();
+        m.color = new Color(src.color.r * t.r, src.color.g * t.g, src.color.b * t.b);
+        return m;
+    }
+
+    // The squad wears the skin too. It is blended rather than replaced, so a bright skin still reads
+    // as cloth in the dark station instead of glowing.
+    static Color TeamTint(int team, int i)
+    {
+        var c = (team == TeamPlayer ? MetroTint : StreetTint)[i % 4];
+        if (team != TeamPlayer) return c;
+        var s = Progress.ClothTint();
+        return new Color(Mathf.Lerp(c.r, s.r * 0.55f, 0.6f), Mathf.Lerp(c.g, s.g * 0.55f, 0.6f), Mathf.Lerp(c.b, s.b * 0.55f, 0.6f));
+    }
+
     void BuildWeaponModel(int w)
     {
         for (int i = weapon.childCount - 1; i >= 0; i--) Destroy(weapon.GetChild(i).gameObject);
@@ -1242,6 +1262,7 @@ public class FpsGame : MonoBehaviour
                 var rig = Models.FitGun(kg, weapon, 0.34f, gripNow);
                 gripNow = rig.grip; foreNow = rig.fore; muz = rig.muzzle;
                 var kmat = Resources.Load<Material>("Models/Guns/Knife_Mat");
+                if (kmat != null && !Progress.Plain) kmat = Tinted(kmat);
                 if (kmat != null)
                     foreach (var r in kg.GetComponentsInChildren<Renderer>())
                     {
@@ -1272,6 +1293,7 @@ public class FpsGame : MonoBehaviour
                 var rig = Models.FitGun(g, weapon, GunLen[w], gripNow);
                 gripNow = rig.grip; foreNow = rig.fore; muz = rig.muzzle;
                 var gunMat = Resources.Load<Material>("Models/Guns/" + GunModel[w] + "_Mat");
+                if (gunMat != null && !Progress.Plain) gunMat = Tinted(gunMat);
                 if (gunMat != null)
                     foreach (var r in g.GetComponentsInChildren<Renderer>())
                     {
@@ -1416,7 +1438,10 @@ public class FpsGame : MonoBehaviour
         Vector3 gr = weapon.TransformPoint(gripNow + HandRightAt[curW]);
         handR.position = Vector3.Lerp(handR.position, gr, k);
         handR.rotation = Quaternion.Slerp(handR.rotation, weapon.rotation * Quaternion.Euler(HandRightRot[curW]), k);
-        bool two = TwoHanded[curW] && reloadT <= 0f;
+        // While the magazine is out the reload animation owns the left hand. Hiding it here is what
+        // made the hand disappear in the middle of every reload: this runs after the reload does.
+        if (reloadT > 0f) return;
+        bool two = TwoHanded[curW];
         if (handL != null) handL.gameObject.SetActive(two);
         if (!two) return;
         // the pistol is held in both hands around the grip; every long gun puts the left hand on the
@@ -1424,6 +1449,9 @@ public class FpsGame : MonoBehaviour
         Vector3 lf = curW == 1
             ? weapon.TransformPoint(gripNow + HandLeftAt[1])
             : weapon.TransformPoint(foreNow + HandLeftAt[curW]);
+        // sprinting: the support hand comes off the handguard and rides low with the weapon instead
+        // of staying glued to a gun that is no longer pointing forward
+        if (sprintT > 0.35f) lf = Vector3.Lerp(lf, weapon.TransformPoint(gripNow + new Vector3(-0.03f, -0.17f, 0.10f)), Mathf.Clamp01((sprintT - 0.35f) / 0.65f));
         handL.position = Vector3.Lerp(handL.position, lf, k);
         handL.rotation = Quaternion.Slerp(handL.rotation, weapon.rotation * Quaternion.Euler(-4f, -2f, 10f), k);
     }
@@ -1856,7 +1884,7 @@ public class FpsGame : MonoBehaviour
                 BloodBurst(hit.point, cam.forward, e.hp <= 0);
                 if (e.hp <= 0)
                 {
-                    kills++; hitKill = true; teamKills[TeamPlayer]++; Say(e, voiceDeath, 1f, 0f);
+                    kills++; hitKill = true; teamKills[TeamPlayer]++; Say(e, voiceDeath, 1f, 0f); Progress.AddKill(false);
                     if (Sfx.I != null) { if (kills % 5 == 0) Sfx.I.Streak(); else if (kills % 3 == 0) Sfx.I.Reward(0.5f); }
                     if (e.h != null) { e.h.Die(); e.col.enabled = false; e.hcol.enabled = false; } else e.t.gameObject.SetActive(false);
                     feedText.Add("YOU knifed " + e.t.name.ToUpper()); feedT.Add(4f); if (feedT.Count > 4) { feedT.RemoveAt(0); feedText.RemoveAt(0); }
@@ -1944,7 +1972,7 @@ public class FpsGame : MonoBehaviour
                 if (FpsSettings.blood > 0) { if (e.h != null) Human.Bloody(e.h.visual, 0.34f); else Human.Bloody(e.t, 0.34f); }
                 if (e.hp <= 0)
                 {
-                    kills++; hitKill = true; teamKills[TeamPlayer]++; Say(e, voiceDeath, 1f, 0f);
+                    kills++; hitKill = true; teamKills[TeamPlayer]++; Say(e, voiceDeath, 1f, 0f); Progress.AddKill(false);
                     if (Sfx.I != null) { if (kills % 5 == 0) Sfx.I.Streak(); else if (kills % 3 == 0) Sfx.I.Reward(0.5f); }
                     if (e.h != null) { e.h.Die(); e.col.enabled = false; e.hcol.enabled = false; } else e.t.gameObject.SetActive(false);
                     feedText.Add("YOU eliminated " + e.t.name.ToUpper() + (head ? "  (headshot)" : "")); feedT.Add(4f); if (feedT.Count > 4) { feedT.RemoveAt(0); feedText.RemoveAt(0); }
@@ -2969,6 +2997,42 @@ public class FpsGame : MonoBehaviour
         Txt(new Rect(W * 0.06f, H * 0.2f, W * 0.88f, H * 0.7f), t, sSmall, FS(0.03f), Ink, TextAnchor.UpperLeft);
     }
 
+    // Points, the record behind them, and one card per skin: what it costs, whether it is owned and
+    // whether it is the one being worn. Buying and wearing happen on the same tap.
+    void DrawSkins(Rect pr)
+    {
+        float W = Screen.width, H = Screen.height;
+        Txt(new Rect(pr.x + W * 0.03f, pr.y + H * 0.155f, W * 0.45f, H * 0.065f), "POINTS  " + Progress.points, sBig, FS(0.048f), CRedHot, TextAnchor.MiddleLeft);
+        Txt(new Rect(pr.x + W * 0.03f, pr.y + H * 0.222f, W * 0.85f, H * 0.045f),
+            "eliminations " + Progress.kills + "   headshots " + Progress.headshots + "   lives " + Progress.rounds +
+            "   -   a skin recolours your weapon and your squad's uniform", sSmall, FS(0.024f), new Color(1, 1, 1, 0.55f), TextAnchor.MiddleLeft);
+        int n = Progress.Skins.Length;
+        float gap = W * 0.012f, x0 = pr.x + W * 0.03f, y = pr.y + H * 0.30f;
+        float cw = (pr.width - W * 0.06f - gap * (n - 1)) / n, ch = H * 0.40f;
+        for (int i = 0; i < n; i++)
+        {
+            var card = new Rect(x0 + i * (cw + gap), y, cw, ch);
+            bool owned = Progress.Owned(i), eq = Progress.equipped == i;
+            RBox(card, new Color(0.015f, 0.017f, 0.022f, 0.55f), 10);
+            if (eq) Fill(new Rect(card.x + 10, card.yMax + 6, card.width - 20, Mathf.Max(3f, H * 0.004f)), CRedHot);
+            var sg = Progress.Skins[i].gun; var sc = Progress.Skins[i].cloth;
+            Fill(new Rect(card.x + 12, card.y + 12, card.width - 24, ch * 0.36f), new Color(sg.r, sg.g, sg.b, 1f));
+            Fill(new Rect(card.x + 12, card.y + 12 + ch * 0.36f, card.width - 24, ch * 0.16f), new Color(sc.r, sc.g, sc.b, 1f));
+            Txt(new Rect(card.x + 8, card.y + ch * 0.58f, card.width - 16, H * 0.045f), Progress.Skins[i].name, sMid, FS(0.030f), Ink, TextAnchor.MiddleCenter);
+            string state = eq ? "IN USE" : owned ? "TAP TO WEAR" : (Progress.points >= Progress.Skins[i].cost ? "UNLOCK FOR " + Progress.Skins[i].cost : "NEED " + Progress.Skins[i].cost);
+            Txt(new Rect(card.x + 8, card.y + ch * 0.68f, card.width - 16, H * 0.038f), state, sSmall, FS(0.021f), eq ? CRedHot : new Color(1, 1, 1, 0.6f), TextAnchor.MiddleCenter);
+            if (UiBtn(new Rect(card.x + 10, card.y + ch * 0.78f, card.width - 20, H * 0.075f), eq ? "WEARING" : owned ? "WEAR" : "UNLOCK", null, !eq && (owned || Progress.points >= Progress.Skins[i].cost)))
+            {
+                if (owned) Progress.Equip(i);
+                else if (Progress.Buy(i)) Progress.Equip(i);
+                if (Progress.equipped == i && curW >= 0 && curW < wpns.Length) BuildWeaponModel(curW);
+            }
+        }
+        Txt(new Rect(pr.x + W * 0.03f, pr.yMax - H * 0.075f, pr.width - W * 0.06f, H * 0.05f),
+            "points come from eliminations and headshots, and a life pays again when it ends. nothing is locked except the look.",
+            sSmall, FS(0.022f), new Color(1, 1, 1, 0.45f), TextAnchor.MiddleLeft);
+    }
+
     void DrawLoadout()
     {
         float W = Screen.width, H = Screen.height;
@@ -2976,6 +3040,11 @@ public class FpsGame : MonoBehaviour
         var pr = new Rect(W * 0.05f, H * 0.04f, W * 0.9f, H * 0.92f); RBox(pr, new Color(0.028f, 0.028f, 0.034f, 0.95f), 6); Fill(new Rect(pr.x, pr.y, pr.width, Mathf.Max(2, H * 0.005f)), CRedHot);
         if (UiBtn(new Rect(pr.x + 14, pr.y + 14, H * 0.1f, H * 0.1f), "", "back", false)) { SaveAtt(); SetState(St.Menu); }
         Txt(new Rect(pr.x + H * 0.14f, pr.y + 14, W * 0.5f, H * 0.1f), "LOADOUT", sBig, FS(0.065f), Ink, TextAnchor.MiddleLeft);
+        // two pages: the weapon cards, and the skins the points buy
+        float tbw = W * 0.105f, tbh = H * 0.085f, tbx = pr.xMax - tbw * 2f - 16, tby = pr.y + 16;
+        if (UiBtn(new Rect(tbx, tby, tbw, tbh), "WEAPONS", null, loadoutTab == 0)) loadoutTab = 0;
+        if (UiBtn(new Rect(tbx + tbw + 8, tby, tbw, tbh), "SKINS", null, loadoutTab == 1)) loadoutTab = 1;
+        if (loadoutTab == 1) { DrawSkins(pr); return; }
         Txt(new Rect(pr.x + W * 0.5f, pr.y + 14, pr.width - W * 0.55f, H * 0.1f), "tap an attachment to fit or remove it", sSmall, FS(0.026f), new Color(1, 1, 1, 0.55f), TextAnchor.MiddleRight);
         float lx = pr.x + W * 0.03f, rh = H * 0.082f, y = pr.y + H * 0.15f;
 
