@@ -1,3 +1,4 @@
+using System.IO;
 using UnityEditor;
 using UnityEngine;
 
@@ -11,6 +12,7 @@ using UnityEngine;
 public static class AppIcon
 {
     const string Source = "Assets/Editor/AppIconSource.png";
+    const string Dir = "Assets/AppIcons";
 
     [MenuItem("FPS/Apply launcher icon")]
     public static void Run()
@@ -24,10 +26,40 @@ public static class AppIcon
         if (!src.isReadable) MakeReadable(Source);
 
         int[] sizes = PlayerSettings.GetIconSizesForTargetGroup(BuildTargetGroup.Android);
+        Directory.CreateDirectory(Dir);
         var icons = new Texture2D[sizes.Length];
-        for (int i = 0; i < sizes.Length; i++) icons[i] = Scaled(src, sizes[i]);
+        for (int i = 0; i < sizes.Length; i++)
+        {
+            // The first version of this handed Unity textures that existed only in memory. Player
+            // settings cannot serialise those, so the build that ran afterwards saw no icon at all
+            // and packed the default Unity mark - which is exactly what the apk check found. Every
+            // size is written to a real asset here and the asset is what gets assigned.
+            string path = Dir + "/icon_" + sizes[i] + ".png";
+            var tex = Scaled(src, sizes[i]);
+            File.WriteAllBytes(path, tex.EncodeToPNG());
+            Object.DestroyImmediate(tex);
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+            var ti = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (ti != null)
+            {
+                ti.textureType = TextureImporterType.Default;
+                ti.alphaIsTransparency = true;
+                ti.mipmapEnabled = false;
+                ti.npotScale = TextureImporterNPOTScale.None;
+                ti.textureCompression = TextureImporterCompression.Uncompressed;
+                ti.SaveAndReimport();
+            }
+            icons[i] = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
         PlayerSettings.SetIconsForTargetGroup(BuildTargetGroup.Android, icons);
-        Debug.Log("ICON: launcher icon applied at " + sizes.Length + " sizes (" + string.Join(",", System.Array.ConvertAll(sizes, v => v.ToString())) + ")");
+        AssetDatabase.SaveAssets();
+        // read it straight back: if the settings did not keep the textures, this says so in the log
+        // instead of leaving it to be discovered on the phone
+        var back = PlayerSettings.GetIconsForTargetGroup(BuildTargetGroup.Android);
+        int kept = 0;
+        for (int i = 0; i < back.Length && i < icons.Length; i++) if (back[i] != null && icons[i] != null && back[i].name == icons[i].name) kept++;
+        Debug.Log("ICON: launcher icon applied at " + sizes.Length + " sizes (" + string.Join(",", System.Array.ConvertAll(sizes, v => v.ToString())) +
+                  "), read back " + kept + "/" + icons.Length + " from " + Dir);
     }
 
     static void MakeReadable(string path)

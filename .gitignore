@@ -15,3 +15,6 @@
 .vs/
 .idea/
 .DS_Store
+
+# generated launcher icon sizes
+Assets/AppIcons/
