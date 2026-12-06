@@ -12,11 +12,11 @@ public static class Progress
 
     public static readonly Skin[] Skins = {
         new Skin { name = "STANDARD", cost = 0,     gun = new Color(1.00f, 1.00f, 1.00f), cloth = new Color(1.00f, 1.00f, 1.00f) },
-        new Skin { name = "DESERT",   cost = 1500,  gun = new Color(0.72f, 0.60f, 0.38f), cloth = new Color(0.66f, 0.56f, 0.36f) },
-        new Skin { name = "ARCTIC",   cost = 3000,  gun = new Color(0.86f, 0.90f, 0.94f), cloth = new Color(0.80f, 0.85f, 0.90f) },
-        new Skin { name = "WOODLAND", cost = 5000,  gun = new Color(0.34f, 0.42f, 0.26f), cloth = new Color(0.30f, 0.38f, 0.24f) },
-        new Skin { name = "CRIMSON",  cost = 8000,  gun = new Color(0.62f, 0.12f, 0.14f), cloth = new Color(0.46f, 0.10f, 0.12f) },
-        new Skin { name = "GOLD",     cost = 12000, gun = new Color(0.88f, 0.70f, 0.28f), cloth = new Color(0.60f, 0.48f, 0.20f) } };
+        new Skin { name = "DESERT",   cost = 500,  gun = new Color(0.72f, 0.60f, 0.38f), cloth = new Color(0.66f, 0.56f, 0.36f) },
+        new Skin { name = "ARCTIC",   cost = 1000,  gun = new Color(0.86f, 0.90f, 0.94f), cloth = new Color(0.80f, 0.85f, 0.90f) },
+        new Skin { name = "WOODLAND", cost = 2000,  gun = new Color(0.34f, 0.42f, 0.26f), cloth = new Color(0.30f, 0.38f, 0.24f) },
+        new Skin { name = "CRIMSON",  cost = 3500,  gun = new Color(0.62f, 0.12f, 0.14f), cloth = new Color(0.46f, 0.10f, 0.12f) },
+        new Skin { name = "GOLD",     cost = 5000, gun = new Color(0.88f, 0.70f, 0.28f), cloth = new Color(0.60f, 0.48f, 0.20f) } };
 
     public const int KillPoints = 100, HeadPoints = 50, RoundPerKill = 40;
 
