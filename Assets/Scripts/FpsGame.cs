@@ -19,6 +19,10 @@ public class FpsGame : MonoBehaviour
     float yaw, pitch, velY, recoil, recoilVis, flashT, fireCd, reloadT;
     int ammo = 30, mag = 30, reserve = 120;
     float health = 100f, hurtT, damageCd;
+    // which way the last hit came from, for the direction indicator: 0 is straight ahead, +90 is right
+    float hitDirDeg, hitDirT, regenDelay;
+    // grenade throw: 0 means no throw in progress, otherwise counts down through the wind-up
+    float throwT; const float ThrowDur = 0.62f; Vector3 throwFrom; bool throwPin;
     int kills;
     bool dead; float deadT;
 
@@ -834,7 +838,7 @@ public class FpsGame : MonoBehaviour
                     if (UnityEngine.Random.value < hitP)
                     {
                         float clsDmg = e.cls == 1 ? 32f : e.cls == 2 ? 6f : e.cls == 3 ? 11f : 8f;
-                        if (isPlayer) Damage(clsDmg);
+                        if (isPlayer) Damage(clsDmg, e.t.position);
                         else if (ti >= 0) HitBot(enemies[ti], 14f, aim, (aim - eye).normalized, e);
                     }
                     else Spark(aim);
@@ -906,9 +910,11 @@ public class FpsGame : MonoBehaviour
         catch (Exception) { }
     }
 
-    void Damage(float a)
+    void Damage(float a, Vector3 from)
     {
-        health -= a; hurtT = 0.35f; Buzz(30);
+        health -= a; hurtT = 0.35f; Buzz(30); regenDelay = 5f;
+        Vector3 hd = from - cc.transform.position; hd.y = 0f;
+        if (hd.sqrMagnitude > 0.01f) { hitDirDeg = Mathf.DeltaAngle(yaw, Mathf.Atan2(hd.x, hd.z) * Mathf.Rad2Deg); hitDirT = 1.4f; }
         if (FpsSettings.shake > 0) { shakeAmp = Mathf.Max(shakeAmp, FpsSettings.shake == 2 ? 0.55f : 0.3f); shakeT = Mathf.Max(shakeT, 0.16f); }
         if (Sfx.I != null) Sfx.I.Pain(health);
         if (health <= 0 && !dead)
@@ -921,7 +927,7 @@ public class FpsGame : MonoBehaviour
 
     void Respawn()
     {
-        dead = false; health = 100; kills = 0; grenCount = GrenMax; grenCd = 0f; for (int wi = 0; wi < wpns.Length; wi++) { ammoW[wi] = wpns[wi].mag; resW[wi] = wpns[wi].reserveMax; } if (curW != 0) { curW = 0; BuildWeaponModel(0); } mag = wpns[0].mag; ammo = ammoW[0]; reserve = resW[0]; reloadT = 0;
+        dead = false; health = 100; regenDelay = 0f; hitDirT = 0f; throwT = 0f; kills = 0; grenCount = GrenMax; grenCd = 0f; for (int wi = 0; wi < wpns.Length; wi++) { ammoW[wi] = wpns[wi].mag; resW[wi] = wpns[wi].reserveMax; } if (curW != 0) { curW = 0; BuildWeaponModel(0); } mag = wpns[0].mag; ammo = ammoW[0]; reserve = resW[0]; reloadT = 0;
         cc.enabled = false; cc.transform.position = MetroMap.PlayerStart; cc.enabled = true;
         yaw = MetroMap.PlayerYaw; pitch = 0; velY = 0;
         teamKills[0] = 0; teamKills[1] = 0;
@@ -1051,6 +1057,7 @@ public class FpsGame : MonoBehaviour
         lc = Resources.Load<AudioClip>("Audio/magin"); if (lc != null) cMagIn = lc;
         lc = Resources.Load<AudioClip>("Audio/charge"); if (lc != null) cCharge = lc;
         lc = Resources.Load<AudioClip>("Audio/empty"); if (lc != null) cEmpty = lc;
+        cBeep = ProcAudio.Tone(1180f, 0.10f);   // low-ammo warning, generated so it needs no asset
         voicePain = LoadVoice("voice_pain", 3); voiceShout = LoadVoice("voice_shout", 3); voiceDeath = LoadVoice("voice_death", 3);
         cBoom = LoadVoice("explosion", 3);
         cCallContact = Resources.Load<AudioClip>("Audio/voice_call_contact");
@@ -1555,6 +1562,7 @@ public class FpsGame : MonoBehaviour
         Vector3 gr = weapon.TransformPoint(gripNow + HandRightAt[curW]);
         handR.position = Vector3.Lerp(handR.position, gr, k);
         handR.rotation = Quaternion.Slerp(handR.rotation, weapon.rotation * Quaternion.Euler(HandRightRot[curW]), k);
+        if (throwT > 0f) { ThrowPose(); return; }
         // While the magazine is out the reload animation owns the left hand. Hiding it here is what
         // made the hand disappear in the middle of every reload: this runs after the reload does.
         if (reloadT > 0f) return;
@@ -1895,8 +1903,13 @@ public class FpsGame : MonoBehaviour
         UpdateGrenades(dt);
         UpdateDebris(dt);
         if (grenPressed) ThrowGrenade();
+        UpdateThrow(dt);
         UpdateFx(dt);
         if (hurtT > 0) hurtT -= dt;
+        if (hitDirT > 0) hitDirT -= dt;
+        // health comes back on its own after five seconds without taking a hit, the way CoD does it
+        if (regenDelay > 0f) regenDelay -= dt;
+        else if (!dead && health > 0f && health < 100f) health = Mathf.Min(100f, health + dt * 15f);
         UpdateGibs(dt);
         for (int fi = 0; fi < MetroMap.Flicker.Count; fi++) { var fl = MetroMap.Flicker[fi]; if (fl != null) fl.intensity = (Mathf.PerlinNoise(Time.time * (6f + fi), fi * 7.3f) > 0.35f) ? 1.1f : 0.15f; }
     }
@@ -2027,11 +2040,13 @@ public class FpsGame : MonoBehaviour
         }
     }
 
+    int LowAmmo() { return Mathf.Max(5, Mathf.RoundToInt(wpns[curW].mag * 0.25f)); }
+
     void Shoot()
     {
         if (curW == 4) { MeleeStab(); return; }
         var w = wpns[curW];
-        fireCd = w.cd; ammo--; shotIdx++; recoilIdxT = 0.28f; shotsFired++;
+        fireCd = w.cd; ammo--; if (ammo == LowAmmo()) PlayFx(cBeep, 0.55f); shotIdx++; recoilIdxT = 0.28f; shotsFired++;
         float ae = 1f - 0.35f * adsT;
         float vk = w.kick * Mathf.Lerp(0.8f, 1.3f, Mathf.Clamp01(shotIdx / 10f)) * ae;
         float hk = Pat(curW, shotIdx) * 2.2f * ae + UnityEngine.Random.Range(-0.05f, 0.05f);
@@ -2159,9 +2174,9 @@ public class FpsGame : MonoBehaviour
     // ---- grenades, breakables and debris
     class Gren { public Transform t; public Vector3 v; public float fuse; public int bounces; }
     readonly List<Gren> grenades = new List<Gren>();
-    int grenCount = 2; const int GrenMax = 2; float grenCd; bool grenPressed;
+    int grenCount = 3; const int GrenMax = 3; float grenCd; bool grenPressed;
     float shakeT, shakeAmp;
-    Material matBrick, matGren;
+    Material matBrick, matGren; AudioClip cBeep;
     AudioClip[] cBoom; AudioClip cCallContact, cCallReload, cCallGrenade, cCallFire, cCallDown, cCallMove, cCallCover, cCallKill;
     class Brk { public Transform t; public List<Transform> parts = new List<Transform>(); public int kind, hp; public bool broken; public BoxCollider col; }
     readonly List<Brk> brks = new List<Brk>();
@@ -2328,20 +2343,74 @@ public class FpsGame : MonoBehaviour
     }
 
     // ---------------------------------------------------------------- grenades and explosions
+    // The throw is three beats: the hand pulls back with the grenade, the pin comes out, the arm
+    // swings forward and the grenade leaves the hand at the release frame. It used to spawn in front
+    // of the camera and fly off, which read as the grenade appearing out of nowhere.
     void ThrowGrenade()
     {
-        if (grenCount <= 0 || grenCd > 0f) return;
-        grenCount--; grenCd = 0.9f;
-        var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        go.name = "Grenade";
-        go.transform.localScale = Vector3.one * 0.15f;
-        go.transform.position = cam.position + cam.forward * 0.5f - cam.up * 0.08f;
-        go.GetComponent<Renderer>().sharedMaterial = matGren;
-        PartM(go.transform, new Vector3(0f, 0.62f, 0f), new Vector3(0.45f, 0.32f, 0.45f), matDark);
-        var v = cam.forward * 16.5f + Vector3.up * 2.6f + cc.velocity * 0.5f;
+        if (grenCount <= 0 || grenCd > 0f || throwT > 0f) return;
+        grenCount--; grenCd = 0.9f; throwT = ThrowDur; throwPin = false;
+        throwFrom = handL != null ? handL.localPosition : new Vector3(-0.06f, -0.05f, 0.36f);
+    }
+
+    void UpdateThrow(float dt)
+    {
+        if (throwT <= 0f) return;
+        float before = 1f - throwT / ThrowDur;
+        throwT -= dt;
+        float p = 1f - Mathf.Max(0f, throwT) / ThrowDur;
+        if (!throwPin && p >= 0.30f) { throwPin = true; PlayFx(cMagOut, 0.5f); }
+        if (before < 0.52f && p >= 0.52f) ReleaseGrenade();
+    }
+
+    static float Smooth01(float t) { t = Mathf.Clamp01(t); return t * t * (3f - 2f * t); }
+
+    // the left hand is the free one, so it throws while the right keeps the rifle
+    void ThrowPose()
+    {
+        if (handL == null) return;
+        handL.gameObject.SetActive(true);
+        float p = 1f - Mathf.Max(0f, throwT) / ThrowDur;
+        var wind = new Vector3(0.26f, -0.26f, 0.10f);
+        var rel = new Vector3(0.04f, -0.06f, 0.46f);
+        Vector3 pos;
+        float pitchHand;
+        if (p < 0.32f) { float t = Smooth01(p / 0.32f); pos = Vector3.Lerp(throwFrom, wind, t); pitchHand = Mathf.Lerp(0f, -70f, t); }
+        else if (p < 0.52f) { float t = Smooth01((p - 0.32f) / 0.20f); pos = Vector3.Lerp(wind, rel, t); pitchHand = Mathf.Lerp(-70f, 35f, t); }
+        else { float t = Smooth01((p - 0.52f) / 0.48f); pos = Vector3.Lerp(rel, throwFrom, t); pitchHand = Mathf.Lerp(35f, 0f, t); }
+        handL.localPosition = pos;
+        handL.localRotation = Quaternion.Euler(pitchHand, 0f, 0f);
+    }
+
+    void ReleaseGrenade()
+    {
+        Vector3 from = handL != null ? handL.position : cam.position + cam.forward * 0.45f;
+        var go = new GameObject("Grenade");
+        go.transform.position = from;
+        // a body with a fuse and a lever, not a sphere with a box on it
+        var body = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        Destroy(body.GetComponent<Collider>());
+        body.transform.SetParent(go.transform, false);
+        body.transform.localScale = new Vector3(0.075f, 0.042f, 0.075f);
+        body.GetComponent<Renderer>().sharedMaterial = matGren;
+        body.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        var cap = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        Destroy(cap.GetComponent<Collider>());
+        cap.transform.SetParent(go.transform, false);
+        cap.transform.localPosition = new Vector3(0f, 0.050f, 0f);
+        cap.transform.localScale = new Vector3(0.030f, 0.010f, 0.030f);
+        cap.GetComponent<Renderer>().sharedMaterial = matDark;
+        cap.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        var lev = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        Destroy(lev.GetComponent<Collider>());
+        lev.transform.SetParent(go.transform, false);
+        lev.transform.localPosition = new Vector3(0.012f, 0.028f, -0.030f);
+        lev.transform.localScale = new Vector3(0.008f, 0.062f, 0.014f);
+        lev.GetComponent<Renderer>().sharedMaterial = matDark;
+        lev.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        var v = cam.forward * 16.5f + Vector3.up * 2.9f + cc.velocity * 0.5f;
         grenades.Add(new Gren { t = go.transform, v = v, fuse = 2.9f });
         if (sVoice != null && cCallGrenade != null) { sVoice.pitch = UnityEngine.Random.Range(0.95f, 1.05f); sVoice.PlayOneShot(cCallGrenade, 0.9f); }
-        PlayFx(cMagOut, 0.45f);
     }
 
     void UpdateGrenades(float dt)
@@ -2400,7 +2469,7 @@ public class FpsGame : MonoBehaviour
             if (de < 9f) HitBot(e, Mathf.Lerp(170f, 22f, de / 9f), e.t.position + Vector3.up, (e.t.position - p).normalized, null);
         }
         float dp = Vector3.Distance(p, cc.transform.position + Vector3.up);
-        if (dp < 8f) Damage(Mathf.Lerp(78f, 10f, dp / 8f));
+        if (dp < 8f) Damage(Mathf.Lerp(78f, 10f, dp / 8f), p);
         foreach (var b in brks) if (!b.broken && b.t != null && Vector3.Distance(p, b.t.position) < 8.5f) Shatter(b, p);
         foreach (var col in Physics.OverlapSphere(p, 8.5f, ~0, QueryTriggerInteraction.Ignore))
         {
@@ -2485,7 +2554,7 @@ public class FpsGame : MonoBehaviour
         SpawnPuff(p, 8, new Color(0.2f, 0.19f, 0.18f));
         float d = Vector3.Distance(p, cam.position);
         shakeAmp = Mathf.Clamp01(1.6f - d / 15f) * 3.4f; shakeT = 0.55f;
-        if (d < 9f) Damage(Mathf.Lerp(72f, 8f, d / 9f));
+        if (d < 9f) Damage(Mathf.Lerp(72f, 8f, d / 9f), p);
         car.Rotate(new Vector3(UnityEngine.Random.Range(-7f, 7f), 0f, UnityEngine.Random.Range(7f, 15f)), Space.World);
         car.position += Vector3.up * 0.12f;
         for (int i = 0; i < 9; i++)
@@ -2892,6 +2961,29 @@ public class FpsGame : MonoBehaviour
         if (hurtT > 0 && FpsSettings.vignette) Fill(new Rect(0, 0, W, H), new Color(0.8f, 0, 0, hurtT * 0.6f));
         else if (hurtT > 0) Fill(new Rect(0, 0, W, H), new Color(0.8f, 0, 0, hurtT * 0.25f));
 
+        // blood vignette: a red edge that stays while health is low and pulses faster as it drops
+        if (!dead && health > 0f && health < 40f)
+        {
+            float lowv = Mathf.Clamp01((40f - health) / 40f);
+            float pl = 0.55f + 0.45f * Mathf.Sin(Time.time * (2.2f + lowv * 3.5f));
+            float al = lowv * (0.28f + 0.32f * pl);
+            if (vigTex == null) vigTex = MakeVignette();
+            var o3 = GUI.color; GUI.color = new Color(1f, 0.14f, 0.12f, al);
+            GUI.DrawTexture(new Rect(0, 0, W, H), vigTex); GUI.color = o3;
+        }
+
+        // hit direction: a red bar on the ring around the crosshair, pointing at whoever shot him
+        if (hitDirT > 0f)
+        {
+            float ha = Mathf.Clamp01(hitDirT / 1.4f);
+            var m1 = GUI.matrix;
+            var cen = new Vector2(W * 0.5f, H * 0.5f);
+            GUIUtility.RotateAroundPivot(hitDirDeg, cen);
+            float rad = H * 0.235f, bw = W * 0.085f, bh = H * 0.010f;
+            RBox(new Rect(cen.x - bw * 0.5f, cen.y - rad - bh * 0.5f, bw, bh), new Color(0.95f, 0.14f, 0.11f, 0.9f * ha), bh * 0.5f);
+            GUI.matrix = m1;
+        }
+
         // bottom-right block: ammo and health together, sitting in the strip under the action
         // buttons so the thumb never covers them, which is where BF4 puts the pair
         float ax2 = W * 0.895f;
@@ -2901,7 +2993,9 @@ public class FpsGame : MonoBehaviour
         else
         {
             // the loaded rounds read as one number, the reserve as a thin red line beside it
-            Txt(new Rect(W * 0.735f, H * 0.898f, W * 0.160f, H * 0.078f), ammo.ToString(), sBig, FS(0.068f), ammo <= 5 ? new Color(1f, 0.36f, 0.28f) : CInk, TextAnchor.MiddleRight);
+            float apulse = 0.62f + 0.38f * Mathf.Sin(Time.time * 9f);
+            Color acol = ammo <= LowAmmo() ? new Color(1f, 0.32f, 0.24f, apulse) : CInk;
+            Txt(new Rect(W * 0.735f, H * 0.898f, W * 0.160f, H * 0.078f), ammo.ToString(), sBig, FS(0.068f), acol, TextAnchor.MiddleRight);
             Txt(new Rect(W * 0.900f, H * 0.905f, W * 0.09f, H * 0.050f), "| " + reserve, sMid, FS(0.028f), new Color(CRedHot.r, CRedHot.g, CRedHot.b, 0.9f), TextAnchor.MiddleLeft);
         }
         // health meter on the ammo's left, its number in the label above the bar
