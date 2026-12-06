@@ -998,6 +998,23 @@ public class FpsGame : MonoBehaviour
                     }
                     break;
             }
+            // SQUAD SPACING. Two soldiers handed the same waypoint walk the same line and stack,
+            // which reads as one soldier with four legs. Each keeps 2.2 m from his neighbours, and
+            // the push is strongest when they are closest, so a squad moves as a body instead of a
+            // crowd - and a squad that has to come round a corner spreads instead of queueing.
+            {
+                var sep = Vector3.zero;
+                for (int j = 0; j < enemies.Count; j++)
+                {
+                    if (j == i) continue;
+                    var o = enemies[j];
+                    if (o.hp <= 0f) continue;
+                    var dv = e.t.position - o.t.position; dv.y = 0f;
+                    float dm = dv.magnitude;
+                    if (dm > 0.05f && dm < 2.2f) sep += dv.normalized * ((2.2f - dm) / 2.2f);
+                }
+                if (sep.sqrMagnitude > 0.0001f) goal += sep * 1.6f;
+            }
             if (shootOk)
             {
                 if (flat.sqrMagnitude > 0.04f) e.t.rotation = Quaternion.Slerp(e.t.rotation, Quaternion.LookRotation(flat.normalized), dt * 9f);
