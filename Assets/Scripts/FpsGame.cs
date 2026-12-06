@@ -2634,6 +2634,19 @@ public class FpsGame : MonoBehaviour
         GUIUtility.RotateAroundPivot(-yaw, pc);
         GUI.BeginGroup(new Rect(pc.x, pc.y, 1, 1));   // origin = player position
         var p3 = cc.transform.position; DrawMapLayer(under, new Vector2(p3.x, p3.z), s, false);
+        // Hostiles, live: one small red diamond per living enemy inside the map's radius. They are
+        // drawn in the same rotated frame as the map, so they move with it and cost nothing beyond a
+        // handful of quads - no per-frame allocation, no raycast, no texture.
+        for (int i = 0; i < enemies.Count; i++)
+        {
+            var e = enemies[i];
+            if (e == null || e.hp <= 0f || e.t == null) continue;
+            Vector3 d = e.t.position - p3;
+            float ex = d.x * s, ey = -d.z * s;
+            if (Mathf.Abs(ex) > r.width * 0.5f || Mathf.Abs(ey) > r.height * 0.5f) continue;
+            Fill(new Rect(ex - 4, ey - 4, 8, 8), new Color(1f, 0.28f, 0.22f, 0.95f));
+            Fill(new Rect(ex - 1, ey - 1, 2, 2), new Color(0f, 0f, 0f, 0.85f));
+        }
         GUI.EndGroup();
         GUI.matrix = m;
         // player marker (fixed, always pointing up)
@@ -2672,7 +2685,7 @@ public class FpsGame : MonoBehaviour
             }
             GUI.EndGroup(); GUI.EndGroup();
         }
-        Txt(new Rect(W * 0.03f, H * 0.93f, W * 0.94f, H * 0.05f), "Yellow arrow = you. Hostiles are not shown: this mode keeps them hidden so you have to scout.", sSmall, FS(0.026f), new Color(1, 1, 1, 0.6f), TextAnchor.MiddleLeft);
+        Txt(new Rect(W * 0.03f, H * 0.93f, W * 0.94f, H * 0.05f), "Yellow arrow = you. Red diamonds = hostiles in range. The map turns with you; the arrow always points where you look.", sSmall, FS(0.026f), new Color(1, 1, 1, 0.6f), TextAnchor.MiddleLeft);
     }
 
     // ---------------------------------------------------------------- screens
