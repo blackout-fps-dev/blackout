@@ -36,7 +36,7 @@ public class FpsGame : MonoBehaviour
 
     // ---- enemies ----
     enum AIState { Advance, Cover, Flank, Suppress, Retreat, Grenade }
-    class Enemy { public Transform t; public float hp; public float cd; public Renderer[] rs; public float flash; public Vector3 home; public bool alert; public float repath, shootCd = 1.5f; public int target = -1; public float gy; public float gunT; public float stepAcc; public Human h; public CapsuleCollider col; public SphereCollider hcol; public float deadT; public Vector3 lastPos; public int team; public AudioSource src; public float voiceCd;
+    class Enemy { public float firedAt = -99f; public Transform t; public float hp; public float cd; public Renderer[] rs; public float flash; public Vector3 home; public bool alert; public float repath, shootCd = 1.5f; public int target = -1; public float gy; public float gunT; public float stepAcc; public Human h; public CapsuleCollider col; public SphereCollider hcol; public float deadT; public Vector3 lastPos; public int team; public AudioSource src; public float voiceCd;
         public AIState st; public float stT, think, nadeCd, lastSeen; public Vector3 cover, lastKnown; public int flankSide; public int cls; public float spd = 3.4f; public string role = "RIFLEMAN"; public bool snap; public int navTo = -1; }
     readonly List<Enemy> enemies = new List<Enemy>();
     const int TeamPlayer = 0, TeamRival = 1;   // 0 = metro squad (player's side), 1 = street squad
@@ -847,7 +847,10 @@ public class FpsGame : MonoBehaviour
                     float clsSpread = e.cls == 1 ? 0.12f : e.cls == 2 ? 0.85f : e.cls == 3 ? 0.75f : (e.st == AIState.Suppress ? 0.9f : 0.45f);
                     float spread = clsSpread * Mathf.Lerp(1.3f, 0.75f, aiAggro);
                     var aim = tp + Vector3.up * 1.15f + new Vector3(UnityEngine.Random.Range(-spread, spread), UnityEngine.Random.Range(-0.35f, 0.35f), UnityEngine.Random.Range(-spread, spread));
-                    AddTracer(eye + e.t.forward * 0.7f, aim);
+                    e.firedAt = Time.time;
+                    { var mz = eye + e.t.forward * 0.7f;
+                      AddTracer(mz, aim, 0.07f, 0.16f);
+                      SpawnGlow(mz, 0.35f, 0.9f, 0.10f, new Color(1f, 0.82f, 0.45f, 1f), false); }
                     if (e.h != null) e.h.Play(Human.A.Shoot);
                     PlayGunAt(e, gunC[UnityEngine.Random.Range(0, 3)], 0.7f);
                     float hitP = Mathf.Clamp(0.60f - d * 0.010f, 0.12f, 0.5f) * (e.st == AIState.Suppress ? 0.6f : 1f);
@@ -2645,13 +2648,14 @@ public class FpsGame : MonoBehaviour
         tracerPool.Add(new Tracer { lr = lr, life = 0f });
         return lr;
     }
-    void AddTracer(Vector3 a, Vector3 b)
+    void AddTracer(Vector3 a, Vector3 b, float w = 0.018f, float life = 0.045f)
     {
         var lr = TracerFor();
         if (lr == null) return;
+        lr.startWidth = w; lr.endWidth = w * 0.25f;
         lr.gameObject.SetActive(true);
         lr.SetPosition(0, a); lr.SetPosition(1, b);
-        for (int i = 0; i < tracerPool.Count; i++) if (tracerPool[i].lr == lr) { tracerPool[i].life = 0.045f; tracers.Add(tracerPool[i]); break; }
+        for (int i = 0; i < tracerPool.Count; i++) if (tracerPool[i].lr == lr) { tracerPool[i].life = life; tracers.Add(tracerPool[i]); break; }
     }
 
     void Spark(Vector3 p)
@@ -3175,6 +3179,16 @@ public class FpsGame : MonoBehaviour
             Vector3 d = e.t.position - p3;
             float ex = d.x * s, ey = -d.z * s;
             bool off = Mathf.Abs(ex) > r.width * 0.5f || Mathf.Abs(ey) > r.height * 0.5f;
+            float since = Time.time - e.firedAt;
+            if (since < 2.5f)
+            {
+                // he just fired: a bright blip that stays on the map for a couple of seconds, even outside the 35 m
+                float ax = ex, ay = ey;
+                if (off) { float m2 = Mathf.Max(Mathf.Abs(ex) / (r.width * 0.5f), Mathf.Abs(ey) / (r.height * 0.5f)); ax /= m2; ay /= m2; }
+                float pulse = 1f + 0.5f * Mathf.Sin(Time.time * 18f), q = 14f * pulse, al = 1f - since / 2.5f;
+                Fill(new Rect(ax - q / 2f, ay - q / 2f, q, q), new Color(1f, 0.15f, 0.1f, 0.35f + 0.5f * al));
+                Fill(new Rect(ax - 5, ay - 5, 10, 10), new Color(1f, 0.95f, 0.5f, 1f));
+            }
             if (off)
             {
                 // outside the 35 m the map covers: pin him to the rim, pointing which way to turn
