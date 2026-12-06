@@ -230,7 +230,11 @@ public static class YardMap
 
     static void WaypointGrid()
     {
+        Waypoints.Clear();
         int mask = ~((1 << 8) | (1 << 2));
+        // colliders made a moment ago are not in the physics world until the transforms are synced,
+        // and a grid built against an empty world would put nodes inside the containers
+        Physics.SyncTransforms();
         for (float x = -30f; x <= 30.1f; x += 10f)
             for (float z = -30f; z <= 30.1f; z += 10f)
             {
@@ -240,6 +244,13 @@ public static class YardMap
                 if (Physics.CheckSphere(p + Vector3.up * 1.0f, 0.45f, mask, QueryTriggerInteraction.Ignore)) continue;
                 Waypoints.Add(p);
             }
+        // if the probe rejected everything, fall back to the lane centres rather than leave the
+        // squad with no graph at all: a straight line down an open lane is better than no path
+        if (Waypoints.Count == 0)
+            foreach (float x in new[] { -28f, -14f, 0f, 14f, 28f })
+                foreach (float z in new[] { -20f, -8f, 0f, 8f, 20f })
+                    Waypoints.Add(new Vector3(x, 0.1f, z));
+        Debug.Log("YARD: waypoints=" + Waypoints.Count);
     }
 
     static void MapData()
