@@ -386,7 +386,8 @@ public class Human
         h.handBone = useSoldier ? FindLike(inst.transform, "RightHand") : Find(inst.transform, "hand_r");
         if (h.handBone == null) h.handBone = FindLike(inst.transform, "hand");
         var an = inst.GetComponent<Animator>(); if (an == null) an = inst.AddComponent<Animator>();
-        an.runtimeAnimatorController = null; an.applyRootMotion = false; an.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+        an.runtimeAnimatorController = null; an.applyRootMotion = false; // off-screen soldiers stop evaluating their skeleton: on a phone that is a real frame back
+                an.cullingMode = AnimatorCullingMode.CullCompletely;
         h.graph = PlayableGraph.Create("Human"); h.graph.SetTimeUpdateMode(DirectorUpdateMode.GameTime);
         h.mix = AnimationMixerPlayable.Create(h.graph, useClips.Length);
         h.cp = new AnimationClipPlayable[useClips.Length]; h.tm = new float[useClips.Length]; h.wt = new float[useClips.Length];
