@@ -195,7 +195,14 @@ public class FpsGame : MonoBehaviour
     {
         var pool = smoke ? smokePool : glowPool;
         for (int i = 0; i < pool.Count; i++) if (pool[i].life <= 0f) return pool[i];
-        if (pool.Count >= 48) return pool[0];
+        if (pool.Count >= 48)
+        {
+            // every slot is busy: take the oldest one back, and drop it from the live list so it is
+            // not faded twice
+            var g0 = pool[0];
+            glows.Remove(g0);
+            return g0;
+        }
         var go = new GameObject(smoke ? "Smoke" : "Glow");
         var mf = go.AddComponent<MeshFilter>(); mf.sharedMesh = quadMesh;
         var mr = go.AddComponent<MeshRenderer>();
