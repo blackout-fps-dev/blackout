@@ -10,6 +10,9 @@ using UnityEngine;
 //   buttons    : FIRE, JUMP, RELOAD
 public class FpsGame : MonoBehaviour
 {
+    // Dev overlays are off in a player-facing build: the version banner, the fps counter and the
+    // "this phone holds about N fps" advisory were all drawing over the game. Flip this to see them.
+    public static bool DevHud = false;
     public const string Version = "FPS v6 squads+grenades+destruction | metro reference prototype | NOT FOR DISTRIBUTION";
 
     // ---- player ----
@@ -3039,10 +3042,10 @@ public class FpsGame : MonoBehaviour
         if (FpsSettings.showFps)
         {
             int cap = FpsSettings.fpsCap; bool ok = avgFps >= cap * 0.92f;
-            Txt(new Rect(W * 0.35f, H * 0.950f, W * 0.30f, H * 0.035f), Mathf.RoundToInt(avgFps) + " FPS  |  cap " + cap + "  |  low " + Mathf.RoundToInt(lowFps), sSmall, FS(0.022f), ok ? new Color(0.5f, 1f, 0.55f) : new Color(1f, 0.75f, 0.3f), TextAnchor.MiddleCenter);
-            if (holdWarn.Length > 0) Txt(new Rect(W * 0.2f, H * 0.115f, W * 0.6f, H * 0.04f), holdWarn, sSmall, FS(0.024f), new Color(1f, 0.75f, 0.3f), TextAnchor.MiddleCenter);
+            if (DevHud) Txt(new Rect(W * 0.35f, H * 0.950f, W * 0.30f, H * 0.035f), Mathf.RoundToInt(avgFps) + " FPS  |  cap " + cap + "  |  low " + Mathf.RoundToInt(lowFps), sSmall, FS(0.022f), ok ? new Color(0.5f, 1f, 0.55f) : new Color(1f, 0.75f, 0.3f), TextAnchor.MiddleCenter);
+            if (DevHud && holdWarn.Length > 0) Txt(new Rect(W * 0.2f, H * 0.115f, W * 0.6f, H * 0.04f), holdWarn, sSmall, FS(0.024f), new Color(1f, 0.75f, 0.3f), TextAnchor.MiddleCenter);
         }
-        Txt(new Rect(W * 0.012f, H * 0.008f, W * 0.6f, H * 0.03f), Version, sSmall, FS(0.02f), new Color(1, 1, 1, 0.35f), TextAnchor.MiddleLeft);
+        if (DevHud) Txt(new Rect(W * 0.012f, H * 0.008f, W * 0.6f, H * 0.03f), Version, sSmall, FS(0.02f), new Color(1, 1, 1, 0.35f), TextAnchor.MiddleLeft);
 
         DrawTouchControls();
         if (dead)
@@ -3220,7 +3223,7 @@ public class FpsGame : MonoBehaviour
         Divider(W * 0.5f, H * 0.330f, W * 0.030f, Mathf.Max(2, H * 0.005f), CRedHot);
         Txt(new Rect(0, H * 0.400f, W, H * 0.15f), Loc.T("title.play"), sBig, FS(0.125f), CInk, TextAnchor.MiddleCenter);
         Txt(new Rect(0, H * 0.565f, W, H * 0.06f), Loc.T("start.tap"), sSmall, FS(0.028f), new Color(1f, 1f, 1f, 0.35f + 0.30f * pulse), TextAnchor.MiddleCenter);
-        Txt(new Rect(W * 0.035f, H * 0.93f, W * 0.8f, H * 0.04f), Version + "   |   " + FpsSettings.maxHz + " Hz", sSmall, FS(0.020f), new Color(1f, 1f, 1f, 0.35f), TextAnchor.MiddleLeft);
+        if (DevHud) Txt(new Rect(W * 0.035f, H * 0.93f, W * 0.8f, H * 0.04f), Version + "   |   " + FpsSettings.maxHz + " Hz", sSmall, FS(0.020f), new Color(1f, 1f, 1f, 0.35f), TextAnchor.MiddleLeft);
         var e = Event.current;
         if (e.type == EventType.MouseDown) { PlayUi(); SetState(St.Menu); e.Use(); }
         if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Space)) SetState(St.Menu);
