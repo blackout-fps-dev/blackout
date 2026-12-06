@@ -218,11 +218,38 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
             UnityEngine.Rendering.GraphicsDeviceType.OpenGLES3
         });
 
+        ConfigureSigning();
         AssetDatabase.SaveAssets();
         EnsureVibratePermission();
         // the CC0 soldier ships as an fbx plus four loose texture maps: build its PBR material here
         SoldierMat.Run();
         GunsMat.Run();
+    }
+
+    // One signing key, used by every build, forever. Without this Unity signs each cloud build
+    // with a debug key generated on that machine, so a new build has a different certificate and
+    // Android refuses it over the installed one: "App not installed as package conflicts with an
+    // existing package". The keystore is committed on purpose so the CI can sign with it; it is a
+    // private repo and this is a test key, not a store upload key.
+    const string KeyStoreRel = "ci/android/blackout.keystore";
+    const string KeyStorePass = "Blackout2026BuildKey!";
+    const string KeyAlias = "blackout";
+
+    static void ConfigureSigning()
+    {
+        string path = System.IO.Path.GetFullPath(KeyStoreRel);
+        if (!System.IO.File.Exists(path))
+        {
+            Debug.LogWarning("SIGNING: keystore missing at " + path + ", falling back to the debug key");
+            PlayerSettings.Android.useCustomKeystore = false;
+            return;
+        }
+        PlayerSettings.Android.useCustomKeystore = true;
+        PlayerSettings.Android.keystoreName = path;
+        PlayerSettings.Android.keystorePass = KeyStorePass;
+        PlayerSettings.Android.keyaliasName = KeyAlias;
+        PlayerSettings.Android.keyaliasPass = KeyStorePass;
+        Debug.Log("SIGNING: fixed keystore " + path + " alias " + KeyAlias + " package " + PlayerSettings.GetApplicationIdentifier(BuildTargetGroup.Android));
     }
 
     // Haptics need android.permission.VIBRATE. Unity's default manifest does not carry it, so the
