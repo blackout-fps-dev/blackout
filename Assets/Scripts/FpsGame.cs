@@ -2417,10 +2417,9 @@ public class FpsGame : MonoBehaviour
         if (UiBtn(new Rect(pr.x + 14, pr.y + 14, H * 0.1f, H * 0.1f), "", "back", false)) { FpsSettings.Save(); SetState(settingsFrom); }
         Txt(new Rect(pr.x + H * 0.14f, pr.y + 14, W * 0.4f, H * 0.1f), Loc.T("settings.title"), sBig, FS(0.065f), Ink, TextAnchor.MiddleLeft);
         string[] tn = { "VIDEO", "AUDIO", "CONTROLS", "GAMEPLAY", "ACCESS", "LANGUAGE" };
-        string[] ti = { "graphics", "sound", "controls", "play", "info", "home" };
         float tw = W * 0.112f, th = H * 0.095f;
         for (int i = 0; i < tn.Length; i++)
-            if (UiBtn(new Rect(pr.xMax - (tn.Length - i) * (tw + 6) - 6, pr.y + 16, tw, th), tn[i], ti[i], tab == i)) tab = i;
+            if (ParaBtn(new Rect(pr.xMax - (tn.Length - i) * (tw + 6) - 6, pr.y + 16, tw, th), tn[i], tab == i, false)) tab = i;
 
         float lx = pr.x + W * 0.03f, cx = pr.x + W * 0.30f, cw = pr.width - W * 0.34f, rh = H * 0.082f, y = pr.y + H * 0.15f;
         bool changed = false;
