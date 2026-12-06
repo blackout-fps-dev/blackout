@@ -338,6 +338,9 @@ public class FpsGame : MonoBehaviour
         c.nearClipPlane = 0.05f;
         c.farClipPlane = 150f;
         c.allowMSAA = true;
+        // Wide range colour, driven by the quality preset: without it the bloom clips to white and
+        // the tone map has nothing to roll off.
+        c.allowHDR = FpsSettings.hdrOn;
         camGo.AddComponent<AudioListener>();
         cam = camGo.transform;
         post = camGo.AddComponent<PostFX>();

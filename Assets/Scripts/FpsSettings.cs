@@ -5,6 +5,7 @@ using UnityEngine;
 // Persistent settings, display detection, procedural icons and placeholder audio.
 public static class FpsSettings
 {
+    public static bool hdrOn = true;
     public static int preset = 3;          // 0 low, 1 medium, 2 high, 3 ultra, 4 custom
     public static int fpsCap = 60;
     public static float resScale = 1f;
@@ -176,6 +177,13 @@ public static class FpsSettings
             default: QualitySettings.shadows = ShadowQuality.All; QualitySettings.shadowResolution = ShadowResolution.VeryHigh; QualitySettings.shadowCascades = 4; QualitySettings.shadowDistance = 60f; break;
         }
         ApplyResolution();
+        // HDR is what makes the bloom and the tone map read on a wide range instead of clipping at
+        // white. It is on from the high preset up, and the build says out loud which preset the phone
+        // was given, so the setting is a log line and not a claim.
+        hdrOn = preset >= 2;
+        Debug.Log("PRESET: level=" + preset + " hdr=" + hdrOn + " shadows=" + shadows +
+                  " shadowDistance=" + QualitySettings.shadowDistance + " pixelLights=" +
+                  QualitySettings.pixelLightCount + " msaa=" + msaa + " cap=" + fpsCap);
     }
 
     public static void ApplyResolution()
