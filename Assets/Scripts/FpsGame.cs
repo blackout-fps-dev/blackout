@@ -1133,7 +1133,7 @@ public class FpsGame : MonoBehaviour
     // it is lost. Both numbers are here so they are one edit to change.
     const int LivesMax = 3, WinKills = 25;
     int lives = LivesMax, matchKills;
-    bool matchWon;
+    bool matchWon, deathByFall;
 
     // locomotion
     Vector3 hvel; float stamina = 1f, staminaDelay, crouchT, stridePhase, landDip, adsT, adsTarget, rollT, sprintT, bobBlend, airT;
@@ -1928,6 +1928,13 @@ public class FpsGame : MonoBehaviour
         {
             if (Input.GetKeyDown(KeyCode.Escape)) { if (state == St.Paused) SetState(St.Playing); else SetState(St.Menu); }
             return;
+        // off the map. The port's water and the bridge's gaps are real drops, not invisible walls:
+        // crossing the map's kill height costs a life and puts him back at his spawn.
+        if (state == St.Playing && !dead && cc.transform.position.y < Level.KillY)
+        {
+            Damage(9999f, cc.transform.position);
+            deathByFall = true;
+        }
         }
         if (state != St.Playing) return;
 
