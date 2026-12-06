@@ -153,4 +153,37 @@ public static class Loc
         }
         return sb.ToString();
     }
+
+    // Short interface words and settings labels. English is the key, so a missing entry
+    // simply stays English instead of showing a key name.
+    static readonly Dictionary<string, string> toks = new Dictionary<string, string>
+    {
+        {"OFF","مقفول"},{"ON","شغال"},{"LOW","منخفض"},{"MEDIUM","متوسط"},{"HIGH","عالي"},{"ULTRA","فائق"},
+        {"EASY","سهل"},{"NORMAL","عادي"},{"HARD","صعب"},{"SMALL","صغير"},{"LARGE","كبير"},
+        {"RIGHT HAND","يمين"},{"LEFT HAND","شمال"},{"PERF","أداء"},{"BALANCED","متوازن"},{"BATTERY","بطارية"},
+        {"AUTO","تلقائي"},{"PROTAN","أحمر"},{"DEUTAN","أخضر"},{"TRITAN","أزرق"},{"SAME AS GAME","زي اللعبة"},
+        {"ENGLISH","إنجليزي"},{"ARABIC","عربي"},{"DOT","نقطة"},{"CROSS","صليب"},{"DYNAMIC","متحرك"},{"custom","مخصص"},
+        {"CONTROLS","تحكم"},{"VIDEO","فيديو"},{"AUDIO","صوت"},{"GAMEPLAY","لعب"},{"ACCESS","وصول"},{"LANGUAGE","اللغة"},
+        {"LOOK SENSITIVITY","حساسية النظر"},{"ADS SENSITIVITY","حساسية التصويب"},{"TOUCH SENSITIVITY","حساسية اللمس"},
+        {"INVERT VERTICAL LOOK","عكس المحور الرأسي"},{"BUTTON SIZE","حجم الأزرار"},{"BUTTON SIDE","جهة الأزرار"},
+        {"BUTTON POSITION  X","موضع الأزرار أفقياً"},{"BUTTON POSITION  Y","موضع الأزرار رأسياً"},
+        {"AUTO AIM","تصويب تلقائي"},{"VIBRATION","اهتزاز الجهاز"},
+        {"QUALITY PRESET","جودة الرسم"},{"PERFORMANCE MODE","نمط الأداء"},{"BRIGHTNESS","السطوع"},
+        {"VIEW DISTANCE","مدى الرؤية"},{"SHOW FPS COUNTER","عدّاد الإطارات"},{"FRAME RATE","معدل الإطارات"},
+        {"RESOLUTION SCALE","دقة العرض"},{"SHADOWS","الظلال"},{"ANTI-ALIASING","تنعيم الحواف"},
+        {"VIGNETTE + HIT EFFECTS","تأثير الإصابة"},{"YOUR PHONE","جهازك"},{"PERFORMANCE TEST","اختبار الأداء"},
+        {"MASTER","الصوت العام"},{"EFFECTS","المؤثرات"},{"MUSIC","الموسيقى"},{"VOICE","الأصوات"},{"FOOTSTEPS","الخطوات"},
+        {"DIFFICULTY","الصعوبة"},{"BLOOD","الدم"},{"SCREEN SHAKE","اهتزاز الشاشة"},{"HIT DIRECTION","اتجاه الإصابة"},
+        {"HUD SIZE","حجم الواجهة"},{"MINIMAP SIZE","حجم الخريطة"},{"CROSSHAIR","المؤشر"},
+        {"COLOUR BLIND MODE","وضع عمى الألوان"},{"FONT SIZE","حجم الخط"},{"INTERFACE CONTRAST","تباين الواجهة"},
+        {"SUBTITLES","الترجمة"},{"SUBTITLE LANGUAGE","لغة الترجمة"},{"RESET TO DEFAULTS","إعادة الضبط"},
+        {"RUN 8 SECOND TEST","اختبار ٨ ثوان"}
+    };
+
+    public static string L(string en)
+    {
+        if (!Arabic) return en;
+        string v;
+        return toks.TryGetValue(en, out v) ? Shape(v) : en;
+    }
 }
