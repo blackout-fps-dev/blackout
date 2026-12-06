@@ -254,6 +254,12 @@ public class Human
     public Transform footL, footR, toeL, toeR; public float sole;
     public Renderer[] rs;
     PlayableGraph graph; AnimationMixerPlayable mix; AnimationClipPlayable[] cp; float[] tm, wt;
+    // Locomotion driven by how fast he is actually moving rather than by an on/off state. The
+    // three locomotion clips are Idle, Walk and Jog, and these are the speeds they were authored
+    // at: feeding the measured ground speed in means the feet keep pace with the ground with no
+    // rate fudge on top. Off by default, so nothing changes until a caller turns it on.
+    public bool speedBlend; public float blendSpeed;
+    public const float WalkSpeed = 1.4f, JogSpeed = 3.4f;
     A baseA = A.Idle, one = A.Idle; float oneT; public bool dead; float deadHold;
     public bool ok;
 
@@ -744,10 +750,26 @@ public class Human
         if (!ok) return;
         A target = dead ? A.Death : (oneT > 0 ? one : baseA);
         if (oneT > 0) oneT -= dt;
+        // Speed blend: idle below walking pace, walk up to jog pace, jog above it, and the two
+        // neighbours crossfade across the threshold so there is no pop. Only when the wanted state
+        // is one of the three locomotion clips - aiming, firing, taking a hit and dying keep the
+        // discrete weights they always had.
+        bool loco = speedBlend && !dead && oneT <= 0f && (int)target <= 2;
+        float l0 = 0f, l1 = 0f, l2 = 0f;
+        if (loco)
+        {
+            float s = Mathf.Max(0f, blendSpeed);
+            if (s <= WalkSpeed) { l1 = s / WalkSpeed; l0 = 1f - l1; }
+            else { l2 = Mathf.Clamp01((s - WalkSpeed) / (JogSpeed - WalkSpeed)); l1 = 1f - l2; }
+        }
         int nClips = tm.Length;
         for (int i = 0; i < nClips; i++)
         {
-            float goal = (i == (int)target) ? 1f : 0f;
+            float goal;
+            if (loco && i == 0) goal = l0;
+            else if (loco && i == 1) goal = l1;
+            else if (loco && i == 2) goal = l2;
+            else goal = (i == (int)target) ? 1f : 0f;
             wt[i] = Mathf.MoveTowards(wt[i], goal, dt * (dead ? 8f : 6f));
             if (wt[i] > 0.001f)
             {

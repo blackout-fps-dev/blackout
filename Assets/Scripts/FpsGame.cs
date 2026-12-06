@@ -42,7 +42,7 @@ public class FpsGame : MonoBehaviour
     // ---- enemies ----
     enum AIState { Advance, Cover, Flank, Suppress, Retreat, Grenade }
     class Enemy { public float firedAt = -99f; public float footFix = 0.7f; public Transform t; public float hp; public float cd; public Renderer[] rs; public float flash; public Vector3 home; public bool alert; public float repath, shootCd = 1.5f; public int target = -1; public float gy; public float gunT; public float stepAcc; public Human h; public CapsuleCollider col; public SphereCollider hcol; public float deadT; public Vector3 lastPos; public int team; public AudioSource src; public float voiceCd;
-        public AIState st; public float stT, think, nadeCd, lastSeen; public Vector3 cover, lastKnown; public int flankSide; public int cls; public float spd = 3.4f; public string role = "RIFLEMAN"; public bool snap; public int navTo = -1; }
+        public float cur; public AIState st; public float stT, think, nadeCd, lastSeen; public Vector3 cover, lastKnown; public int flankSide; public int cls; public float spd = 3.4f; public string role = "RIFLEMAN"; public bool snap; public int navTo = -1; }
     readonly List<Enemy> enemies = new List<Enemy>();
     const int TeamPlayer = 0, TeamRival = 1;   // 0 = metro squad (player's side), 1 = street squad
     // He asked for the yard in daylight and for the soldiers to stop talking. Both are one switch so
@@ -516,7 +516,7 @@ public class FpsGame : MonoBehaviour
         catch (System.Exception ex) { Debug.LogWarning("Human fallback: " + ex.Message); hm = null; }
         if (hm != null && hm.ok)
         {
-            e.h = hm;
+            e.h = hm; hm.speedBlend = true;
             e.col = root.gameObject.AddComponent<CapsuleCollider>(); e.col.height = 1.8f; e.col.radius = 0.3f; e.col.center = new Vector3(0, 0.9f, 0);
             var hg = new GameObject("Head"); hg.transform.SetParent(root, false); hg.transform.localPosition = new Vector3(0, 1.68f, 0);
             e.hcol = hg.AddComponent<SphereCollider>(); e.hcol.radius = 0.14f; hm.head = hg.transform;
@@ -1018,6 +1018,10 @@ public class FpsGame : MonoBehaviour
                     else Spark(aim);
                 }
             }
+            // A real ramp in and out of moving, so starts and stops have weight instead of the speed
+            // jumping from zero to full in one frame, and a turn that is slower the faster he is
+            // going, so he leans into a corner rather than pivoting on the spot.
+            float wantSpeed = 0f;
             if (move)
             {
                 var dir = goal - ep; dir.y = 0;
@@ -1025,9 +1029,20 @@ public class FpsGame : MonoBehaviour
                 {
                     dir.Normalize();
                     if (!Physics.Raycast(ep + Vector3.up * 0.6f, dir, 0.7f, NavMask))
-                        e.t.position += dir * (e.alert ? e.spd * 1.1f : e.spd * 0.85f) * dt;
-                    if (!canSee) e.t.rotation = Quaternion.Slerp(e.t.rotation, Quaternion.LookRotation(dir), dt * 8f);
+                        wantSpeed = e.alert ? e.spd * 1.1f : e.spd * 0.85f;
+                    if (!canSee)
+                    {
+                        float turn = e.cur > 2.5f ? 4.5f : 7f;
+                        e.t.rotation = Quaternion.Slerp(e.t.rotation, Quaternion.LookRotation(dir), Mathf.Clamp01(dt * turn));
+                    }
                 }
+            }
+            e.cur = Mathf.MoveTowards(e.cur, wantSpeed, (wantSpeed > e.cur ? 8f : 12f) * dt);
+            if (e.cur > 0.01f)
+            {
+                var dir2 = goal - ep; dir2.y = 0f;
+                if (dir2.sqrMagnitude > 0.04f)
+                    e.t.position += dir2.normalized * e.cur * dt;
             }
             else if (!canSee)
             {
@@ -1053,6 +1068,7 @@ public class FpsGame : MonoBehaviour
                 }
                 e.lastPos = e.t.position;
                 e.src.volume = Mathf.Clamp01(FpsSettings.voice) * 0.85f;   // the slider works mid match
+                e.h.blendSpeed = sp;
                 e.h.SetBase(sp > 0.6f ? Human.A.Run : (shootOk ? Human.A.Aim : Human.A.Idle));
                 if (e.flash > 0) e.flash -= dt;
             }
