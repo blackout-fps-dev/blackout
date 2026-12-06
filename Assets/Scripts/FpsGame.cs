@@ -29,7 +29,7 @@ public class FpsGame : MonoBehaviour
 
     // ---- enemies ----
     enum AIState { Advance, Cover, Flank, Suppress, Retreat, Grenade }
-    class Enemy { public Transform t; public float hp; public float cd; public Renderer[] rs; public float flash; public Vector3 home; public bool alert; public float repath, shootCd = 1.5f; public int target = -1; public float gy; public float gunT; public Human h; public CapsuleCollider col; public SphereCollider hcol; public float deadT; public Vector3 lastPos; public int team; public AudioSource src; public float voiceCd;
+    class Enemy { public Transform t; public float hp; public float cd; public Renderer[] rs; public float flash; public Vector3 home; public bool alert; public float repath, shootCd = 1.5f; public int target = -1; public float gy; public float gunT; public float stepAcc; public Human h; public CapsuleCollider col; public SphereCollider hcol; public float deadT; public Vector3 lastPos; public int team; public AudioSource src; public float voiceCd;
         public AIState st; public float stT, think, nadeCd, lastSeen; public Vector3 cover, lastKnown; public int flankSide; public int cls; public float spd = 3.4f; public string role = "RIFLEMAN"; }
     readonly List<Enemy> enemies = new List<Enemy>();
     const int TeamPlayer = 0, TeamRival = 1;   // 0 = metro squad (player's side), 1 = street squad
@@ -770,7 +770,20 @@ public class FpsGame : MonoBehaviour
             Ground(e, dt);
             if (e.h != null)
             {
-                float sp = (e.t.position - e.lastPos).magnitude / Mathf.Max(dt, 0.0001f); e.lastPos = e.t.position;
+                float sp = (e.t.position - e.lastPos).magnitude / Mathf.Max(dt, 0.0001f);
+                // his boots on the floor: a sound every 1.4 m of travel, played from his own 3D
+                // source, so an enemy coming up behind the player is heard before he is seen
+                if (e.hp > 0f && sp > 0.8f)
+                {
+                    e.stepAcc += (e.t.position - e.lastPos).magnitude;
+                    if (e.stepAcc >= 1.4f)
+                    {
+                        e.stepAcc = 0f;
+                        bool tile = e.t.position.y < -1f;
+                        PlayAt(e, (tile ? stepTile : stepOut)[UnityEngine.Random.Range(0, 3)], sp > 4.5f ? 0.55f : 0.42f);
+                    }
+                }
+                e.lastPos = e.t.position;
                 e.h.SetBase(sp > 0.6f ? Human.A.Run : (e.alert ? Human.A.Aim : Human.A.Idle));
                 if (e.flash > 0) e.flash -= dt;
             }
@@ -1926,7 +1939,8 @@ public class FpsGame : MonoBehaviour
                 e.hp -= head ? 100f : w.dmg; e.flash = 0.08f; e.alert = true;
                 if (Sfx.I != null) Sfx.I.Hit(head ? 1 : 0, e.hp <= 0);
                 dmgNums.Add(new DmgNum { p = hit.point, v = head ? 100f : w.dmg, t = 0.9f, head = head ? 1f : 0f });
-                if (e.h != null && e.hp > 0) e.h.Play(Human.A.Hit); hitMarkerT = 0.18f; hitKill = false; PlayFx(cHit, 0.9f); BloodBurst(hit.point, dir, e.hp <= 0); shotsHit++; Buzz(14);
+                if (e.h != null && e.hp > 0) e.h.Play(Human.A.Hit); hitMarkerT = 0.18f; hitKill = false; PlayFx(cHit, 0.9f); BloodBurst(hit.point, dir, e.hp <= 0); shotsHit++;
+                Buzz(e.hp <= 0 ? 34 : (head ? 20 : 12));
                 if (FpsSettings.blood > 0) { if (e.h != null) Human.Bloody(e.h.visual, 0.34f); else Human.Bloody(e.t, 0.34f); }
                 if (e.hp <= 0)
                 {
