@@ -1374,6 +1374,25 @@ public class FpsGame : MonoBehaviour
 
     // Weapon materials are shared with every enemy rifle, so a skin makes a copy instead of
     // recolouring the asset under them.
+    // The gun material is rebuilt at run time from the base-colour map alone. The packed metal and
+    // normal maps are dropped: a normal map is flat light blue, and if one ends up bound where the
+    // colour map should be, the whole gun reads as a light-blue slab. This cannot do that.
+    static Material SafeGunMat(string name)
+    {
+        var tex = Resources.Load<Texture2D>("Models/Guns/" + name + "_Base_Color");
+        var sh = Shader.Find("Standard");
+        if (sh == null) sh = Shader.Find("Legacy Shaders/Diffuse");
+        if (sh == null) sh = Shader.Find("Sprites/Default");
+        if (sh == null) return Resources.Load<Material>("Models/Guns/" + name + "_Mat");
+        var m = new Material(sh);
+        if (tex != null) { m.SetTexture("_MainTex", tex); m.color = Color.white; }
+        else m.color = new Color(0.16f, 0.17f, 0.19f);
+        if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0.35f);
+        if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.45f);
+        Debug.Log("VIEWMODEL mat " + name + " tex=" + (tex != null) + " shader=" + sh.name);
+        return m;
+    }
+
     static Material Tinted(Material src)
     {
         var m = new Material(src);
@@ -1440,7 +1459,7 @@ public class FpsGame : MonoBehaviour
                 foreach (var c in g.GetComponentsInChildren<Collider>()) Destroy(c);
                 var rig = Models.FitGun(g, weapon, GunLen[w], gripNow);
                 gripNow = rig.grip; foreNow = rig.fore; muz = rig.muzzle;
-                var gunMat = Resources.Load<Material>("Models/Guns/" + GunModel[w] + "_Mat");
+                var gunMat = SafeGunMat(GunModel[w]);
                 if (gunMat != null && !Progress.Plain) gunMat = Tinted(gunMat);
                 if (gunMat != null)
                     foreach (var r in g.GetComponentsInChildren<Renderer>())
@@ -1944,7 +1963,8 @@ public class FpsGame : MonoBehaviour
     // floor does the shadow distance give way. Nothing is switched off, so the look survives and
     // only the sharpness moves, which is the trade the user asked for: frames first, quality kept.
     float adaptT, adaptCool, perfLogT;
-    const float AdaptFloor = 0.62f;
+    const float AdaptFloor = 0.50f;
+    bool emergencyDone;
     void Adapt(float dt)
     {
         perfLogT += dt;
@@ -1959,6 +1979,17 @@ public class FpsGame : MonoBehaviour
         if (adaptT < 1.5f || adaptCool > 0f || avgFps < 2f) return;
         adaptT = 0f;
         float target = Mathf.Max(20f, FpsSettings.fpsCap);
+        // Far under the cap (he saw 6 fps of 60): stepping down a little at a time takes half a minute
+        // of a slideshow. Go straight to the cheap path once: no shadows, no MSAA, no bloom, low scale.
+        if (!emergencyDone && avgFps < Mathf.Min(24f, target * 0.4f))
+        {
+            emergencyDone = true;
+            FpsSettings.shadows = 0; FpsSettings.msaa = 0; FpsSettings.bloom = 0; FpsSettings.preset = 1;
+            FpsSettings.resScale = AdaptFloor;
+            FpsSettings.Apply(); FpsSettings.ApplyResolution(); adaptCool = 4f;
+            Debug.Log("PERF: EMERGENCY fps=" + Mathf.RoundToInt(avgFps) + " -> shadows off, msaa 0, bloom off, scale " + AdaptFloor);
+            return;
+        }
         if (avgFps < target * 0.90f)
         {
             if (FpsSettings.resScale > AdaptFloor + 0.001f)
