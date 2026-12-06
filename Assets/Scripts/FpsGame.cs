@@ -2124,10 +2124,13 @@ public class FpsGame : MonoBehaviour
     bool Slider(Rect r, ref float v, float min, float max, int id, string valText)
     {
         var e = Event.current; bool released = false;
-        float pad = r.height * 0.5f; var tr = new Rect(r.x + pad, r.y + r.height * 0.4f, r.width - r.height * 2.4f, r.height * 0.2f);
-        var hit = new Rect(r.x, r.y, tr.width + pad * 2, r.height);
-        if (e.type == EventType.MouseDown && hit.Contains(e.mousePosition)) { activeSlider = id; e.Use(); }
         bool rt = Loc.Arabic;
+        float pad = r.height * 0.5f, lw = r.height * 1.9f;
+        // the readout sits on the far side of the track: left in arabic, right otherwise
+        var lr = rt ? new Rect(r.x, r.y, lw, r.height) : new Rect(r.xMax - lw, r.y, lw, r.height);
+        var tr = new Rect(rt ? r.x + lw + pad * 0.2f : r.x + pad, r.y + r.height * 0.4f, r.width - lw - pad * 1.4f, r.height * 0.2f);
+        var hit = new Rect(tr.x - pad, r.y, tr.width + pad * 2, r.height);
+        if (e.type == EventType.MouseDown && hit.Contains(e.mousePosition)) { activeSlider = id; e.Use(); }
         if (activeSlider == id && (e.type == EventType.MouseDrag || e.type == EventType.MouseDown))
         {
             float t = Mathf.Clamp01((e.mousePosition.x - tr.x) / tr.width);
@@ -2140,7 +2143,7 @@ public class FpsGame : MonoBehaviour
         RBox(new Rect(rt ? tr.xMax - tr.width * f : tr.x, tr.y, tr.width * f, tr.height), Accent, tr.height / 2);
         float kr = r.height * 0.34f, kx = rt ? tr.xMax - tr.width * f : tr.x + tr.width * f;
         RBox(new Rect(kx - kr, r.y + r.height / 2 - kr, kr * 2, kr * 2), Ink, kr);
-        Txt(new Rect(rt ? r.x : tr.xMax + pad * 1.2f, r.y, r.height * 1.9f, r.height), valText, sMid, FS(0.032f), Ink, TextAnchor.MiddleLeft);
+        Txt(lr, valText, sMid, FS(0.032f), Ink, TextAnchor.MiddleLeft);
         if (released) PlayUi();
         return released;
     }
