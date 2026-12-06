@@ -325,6 +325,8 @@ public static class MapKit
     // a ramp: a sloped slab you can walk up. The character controller already allows 50 degrees.
     public static void Ramp(float x0, float x1, float z0, float z1, float y0, float y1, string key = "Concrete", float thick = 0.35f)
     {
+        // accept the two ends in either order: a ramp written downhill is the same ramp
+        if (z1 < z0) { float t = z0; z0 = z1; z1 = t; t = y0; y0 = y1; y1 = t; }
         float dz = z1 - z0, dy = y1 - y0;
         float len = Mathf.Sqrt(dz * dz + dy * dy);
         float ang = Mathf.Atan2(dy, dz) * Mathf.Rad2Deg;
