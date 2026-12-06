@@ -1,1 +1,8 @@
 OpenGameArt CC0: 'The Free Firearm Sound Library' (AK-47, 1911, Walther PPQ shots), 'Gun Reload Sound Effects' (clip load, single bullet), 'Gun reload sounds' (shotgun cock). All CC0.
+
+Added 2026-12-07, both CC0, licence and source recorded in ASSETS.md:
+  gun_*_near.ogg, gun_*_far.ogg  - "The Free Firearm Sound Library" by Ben Jaszczak, Brian Nelson,
+    Kevin Heras and Matthew Nanney, CC0 (opengameart.org/content/the-free-firearm-sound-library).
+    The near and far recordings are the same weapons at two distances.
+  step_hard1..6.ogg, step_dirt1..6.ogg - "Fantozzi's footsteps, grass/sand/stone", CC0
+    (opengameart.org/content/fantozzis-footsteps-grasssand-stone).
