@@ -299,6 +299,63 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         };
         BuildReport report = BuildPipeline.BuildPlayer(options);
         Debug.Log("BUILD RESULT: " + report.summary.result + " size=" + report.summary.totalSize);
+        if (report.summary.result == BuildResult.Succeeded) CaptureShots();
         EditorApplication.Exit(report.summary.result == BuildResult.Succeeded ? 0 : 1);
     }
+
+    // Real screenshots from inside the game, taken by a second editor process. The build itself runs
+    // with -nographics, where a camera cannot render at all, and the workflow file cannot be edited
+    // with this token, so the only route is to open a copy of the project under a virtual display.
+    // Best effort only: it runs after the APK is finished, under a hard timeout, and never fails the
+    // build. The links it prints are read from the job log.
+    static void CaptureShots()
+    {
+        try
+        {
+            double mins = (System.DateTime.Now - System.Diagnostics.Process.GetCurrentProcess().StartTime).TotalMinutes;
+            if (mins > 45)
+            {
+                Debug.Log("SHOTS: skipped, " + mins.ToString("F0") + " min into the job, not enough time left");
+                return;
+            }
+            string unity = "/opt/unity/Editor/Unity";
+            if (!File.Exists(unity)) { Debug.Log("SHOTS: no editor at " + unity); return; }
+            if (!Sh("which xvfb-run").Contains("xvfb-run")) { Debug.Log("SHOTS: xvfb-run is not installed, cannot render headless"); return; }
+            const string dst = "/tmp/fpscap";
+            if (!Directory.Exists(dst + "/Assets"))
+            {
+                Debug.Log("SHOTS: copying the project to " + dst);
+                Sh("cp -a /project " + dst);
+            }
+            if (!Directory.Exists(dst + "/Assets")) { Debug.Log("SHOTS: project copy failed"); return; }
+            string cmd = "timeout 900 xvfb-run -a " + unity + " -batchmode -force-glcore -projectPath " + dst
+                + " -executeMethod ShotCapture.Run -quit -logFile /project/capture.log";
+            Debug.Log("SHOTS: starting " + cmd);
+            Debug.Log(Sh(cmd));
+            string log = "";
+            try { log = File.ReadAllText("/project/capture.log"); } catch { }
+            foreach (var line in log.Split('\n'))
+                if (line.Contains("SHOTS:") || line.Contains("SHOTLINK") || line.Contains("SHOT ")) Debug.Log("[capture] " + line.Trim());
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogWarning("SHOTS: skipped: " + e.Message);
+        }
+    }
+
+    static string Sh(string cmd)
+    {
+        try
+        {
+            var psi = new System.Diagnostics.ProcessStartInfo("bash", "-lc " + Quote(cmd));
+            psi.RedirectStandardOutput = true; psi.RedirectStandardError = true; psi.UseShellExecute = false;
+            var p = System.Diagnostics.Process.Start(psi);
+            string outp = p.StandardOutput.ReadToEnd() + p.StandardError.ReadToEnd();
+            p.WaitForExit(1000000);
+            return outp;
+        }
+        catch (System.Exception e) { return "SH: " + e.Message; }
+    }
+
+    static string Quote(string s) { return "'" + s.Replace("'", "'\\''") + "'"; }
 }

@@ -97,6 +97,30 @@ public class FpsGame : MonoBehaviour
         BuildAudio();
         SetState(St.Title);
         for (int i = 0; i < EnemyCount; i++) SpawnEnemy(i);
+        Ready = true;
+    }
+
+    // ---- capture hooks: used only by the editor screenshot pass (Assets/Editor/ShotCapture.cs)
+    public static bool Ready;
+    public Transform CapCam { get { return cam; } }
+    public void CapPlay() { StartGame(); }
+    public void CapPose(Vector3 pos, float yawDeg, float pitchDeg, float ads)
+    {
+        if (cc != null) { cc.enabled = false; cc.transform.position = pos; cc.enabled = true; }
+        yaw = yawDeg; pitch = pitchDeg; adsTarget = ads; adsT = ads; recoil = 0f; recoilVis = 0f; drawT = 0f;
+    }
+    public void CapWeapon(int w)
+    {
+        if (w < 0 || w >= wpns.Length || w == curW) return;
+        curW = w; mag = wpns[w].mag; ammo = mag; reserve = resW[w]; drawT = 0f;
+        BuildWeaponModel(w);
+    }
+    public Vector3 CapEnemy(int i) { return (i >= 0 && i < enemies.Count) ? enemies[i].t.position : Vector3.zero; }
+    public Vector3 CapMid()
+    {
+        if (enemies.Count == 0) return Vector3.zero;
+        Vector3 a = enemies[0].t.position, b = enemies[enemies.Count - 1].t.position;
+        return (a + b) * 0.5f;
     }
 
     static Shader FindShader()
