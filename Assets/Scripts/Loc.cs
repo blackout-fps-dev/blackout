@@ -158,7 +158,7 @@ public static class Loc
     // simply stays English instead of showing a key name.
     static readonly Dictionary<string, string> toks = new Dictionary<string, string>
     {
-        {"OFF","مقفول"},{"ON","شغال"},{"LOW","منخفض"},{"MEDIUM","متوسط"},{"HIGH","عالي"},{"ULTRA","فائق"},
+        {"OFF","مطفي"},{"ON","شغال"},{"LOW","منخفض"},{"MEDIUM","متوسط"},{"HIGH","عالي"},{"ULTRA","فائق"},
         {"EASY","سهل"},{"NORMAL","عادي"},{"HARD","صعب"},{"SMALL","صغير"},{"LARGE","كبير"},
         {"RIGHT HAND","يمين"},{"LEFT HAND","شمال"},{"PERF","أداء"},{"BALANCED","متوازن"},{"BATTERY","بطارية"},
         {"AUTO","تلقائي"},{"PROTAN","أحمر"},{"DEUTAN","أخضر"},{"TRITAN","أزرق"},{"SAME AS GAME","زي اللعبة"},
@@ -177,7 +177,7 @@ public static class Loc
         {"HUD SIZE","حجم الواجهة"},{"MINIMAP SIZE","حجم الخريطة"},{"CROSSHAIR","المؤشر"},
         {"COLOUR BLIND MODE","وضع عمى الألوان"},{"FONT SIZE","حجم الخط"},{"INTERFACE CONTRAST","تباين الواجهة"},
         {"SUBTITLES","الترجمة"},{"SUBTITLE LANGUAGE","لغة الترجمة"},{"RESET TO DEFAULTS","إعادة الضبط"},
-        {"RUN 8 SECOND TEST","اختبار ٨ ثوان"},{"measuring...","بيقس..."},{"avg","متوسط"},{"lowest","أقل"}
+        {"RUN 8 SECOND TEST","اختبار ٨ ثوان"},{"BLOOM","توهج الإضاءة"},{"COLOR GRADE","تدريج الألوان"},{"measuring...","بيقس..."},{"avg","متوسط"},{"lowest","أقل"}
     };
 
     public static string L(string en)

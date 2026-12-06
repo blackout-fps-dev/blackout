@@ -25,6 +25,8 @@ public static class FpsSettings
     public static float hudOffX = 0f, hudOffY = 0f;      // -0.06..0.06 of the screen
     public static float viewDist = 120f;                 // metres before the fog closes
     public static float footsteps = 1f;
+    public static int bloom = 1;            // 0 off, 1 low, 2 high
+    public static bool grade = true;        // tonemap + colour grading
     public static int nativeW, nativeH;
     public static readonly List<int> caps = new List<int>();
     static int appliedW = -1, appliedH = -1;
@@ -74,6 +76,7 @@ public static class FpsSettings
         hudLayout = PlayerPrefs.GetInt("hudLayout", 0);
         hudOffX = PlayerPrefs.GetFloat("hudOffX", 0f); hudOffY = PlayerPrefs.GetFloat("hudOffY", 0f);
         viewDist = PlayerPrefs.GetFloat("viewDist", 120f); footsteps = PlayerPrefs.GetFloat("footsteps", 1f);
+        bloom = PlayerPrefs.GetInt("bloom", 1); grade = PlayerPrefs.GetInt("grade", 1) == 1;
         DetectDisplay();
     }
 
@@ -97,6 +100,7 @@ public static class FpsSettings
         PlayerPrefs.SetInt("hudLayout", hudLayout);
         PlayerPrefs.SetFloat("hudOffX", hudOffX); PlayerPrefs.SetFloat("hudOffY", hudOffY);
         PlayerPrefs.SetFloat("viewDist", viewDist); PlayerPrefs.SetFloat("footsteps", footsteps);
+        PlayerPrefs.SetInt("bloom", bloom); PlayerPrefs.SetInt("grade", grade ? 1 : 0);
         PlayerPrefs.Save();
     }
 
@@ -140,7 +144,7 @@ public static class FpsSettings
         colorblind = 0; subtitles = 1; vibration = 1; language = 0; subtitleLang = 0;
         fontScale = 1f; contrast = 1f; adsSens = 1f; touchSens = 1f; fov = 65f; brightness = 1f;
         invertY = false; showHitDir = true; perfMode = 1; sens = 1f; hud = 1f;
-        hudLayout = 0; hudOffX = 0f; hudOffY = 0f; viewDist = 120f; footsteps = 1f;
+        hudLayout = 0; hudOffX = 0f; hudOffY = 0f; viewDist = 120f; footsteps = 1f; bloom = 1; grade = true;
         master = 0.9f; fx = 1f; music = 0.5f; voice = 1f; showFps = true; vignette = true;
         ApplyPreset(2); Apply(); Save();
     }

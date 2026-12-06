@@ -17,8 +17,15 @@ public static class SoldierMat
         // A cloud build starts with an empty Library: the first editor pass runs before the loose
         // texture maps are imported, so an existing material can be a half-built one. Rebuild it
         // unless it already carries the base colour map.
+        // Older builds shipped a material with only the base colour and normal maps, so the metal
+        // and roughness maps were imported and never used. A material is only finished when the
+        // packed metallic-gloss map is on it as well.
         var existing = AssetDatabase.LoadAssetAtPath<Material>(MatPath);
-        if (existing != null && existing.GetTexture("_MainTex") != null) return;
+        if (existing != null && existing.GetTexture("_MainTex") != null && existing.GetTexture("_MetallicGlossMap") != null)
+        {
+            Debug.Log("SOLDIERMAT: material already complete, keeping " + MatPath);
+            return;
+        }
 
         var baseTex = LoadTex(Dir + "/soldier-rigged_basecolor.jpg");
         var normTex = LoadTex(Dir + "/soldier-rigged_normal.jpg");
@@ -53,6 +60,7 @@ public static class SoldierMat
         m.SetFloat("_Glossiness", 1f);
         m.SetFloat("_Metallic", 1f);
         m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.BakedEmissive;
+        Debug.Log("SOLDIERMAT: packing metal/roughness into " + PackedPath + " = " + (packed != null));
         AssetDatabase.CreateAsset(m, MatPath);
         AssetDatabase.SaveAssets();
         Debug.Log("SOLDIERMAT: built " + MatPath);

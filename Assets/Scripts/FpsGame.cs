@@ -15,7 +15,7 @@ public class FpsGame : MonoBehaviour
     // ---- player ----
     CharacterController cc;
     Transform cam, camRig, weapon, muzzle;
-    Light muzzleLight;
+    Light muzzleLight; PostFX post;
     float yaw, pitch, velY, recoil, recoilVis, flashT, fireCd, reloadT;
     int ammo = 30, mag = 30, reserve = 120;
     float health = 100f, hurtT, damageCd;
@@ -217,7 +217,10 @@ public class FpsGame : MonoBehaviour
         c.allowMSAA = true;
         camGo.AddComponent<AudioListener>();
         cam = camGo.transform;
+        post = camGo.AddComponent<PostFX>();
+        Sfx.Ensure(gameObject);
         ApplyViewDist();
+        ApplyPost();
 
         camGoRef = camGo;
         weapon = new GameObject("Weapon").transform;
@@ -648,6 +651,8 @@ public class FpsGame : MonoBehaviour
     void Damage(float a)
     {
         health -= a; hurtT = 0.35f; Buzz(30);
+        if (FpsSettings.shake > 0) { shakeAmp = Mathf.Max(shakeAmp, FpsSettings.shake == 2 ? 0.55f : 0.3f); shakeT = Mathf.Max(shakeT, 0.16f); }
+        if (Sfx.I != null) Sfx.I.Pain(health);
         if (health <= 0 && !dead) { health = 0; dead = true; deadT = 0; }
     }
 
@@ -723,6 +728,8 @@ public class FpsGame : MonoBehaviour
     static readonly float[] GunLen = { 1.00f, 0.40f, 0.82f, 1.08f, 0f, 1.28f, 1.06f }, GunTop = { 0.06f, 0.05f, 0.05f, 0.06f, 0f, 0.055f, 0.07f }, GunZ = { 0.30f, 0.22f, 0.26f, 0.32f, 0f, 0.34f, 0.32f };
     float reloadTotal = 2f; int reloadStage;
     int shotIdx; float recoilIdxT, spreadAdd, spread = 0.5f, hitMarkerT; bool hitKill;
+    class DmgNum { public Vector3 p; public float v, t, head; }
+    readonly List<DmgNum> dmgNums = new List<DmgNum>();
     // AI director: it reads how the player is actually doing (accuracy, health, kills) and moves the
     // whole enemy team between cautious and aggressive instead of running one fixed difficulty.
     float aiAggro = 0.5f, aiDirT, dmgTaken; int shotsFired, shotsHit;
@@ -828,6 +835,20 @@ public class FpsGame : MonoBehaviour
     }
 
     void StartGame() { Respawn(); SetState(St.Playing); }
+
+    // bloom and grading: one switch that the video tab drives
+    void ApplyPost()
+    {
+        if (post == null) return;
+        post.bloom = FpsSettings.bloom;
+        post.grade = FpsSettings.grade;
+        post.brightness = FpsSettings.brightness;
+        post.vignette = FpsSettings.vignette ? 0.55f : 0f;
+        post.contrast = 1.06f; post.saturation = 1.14f; post.tint = 0.12f;
+        var c = cam != null ? cam.GetComponent<Camera>() : null;
+        // HDR costs bandwidth; the two lower presets stay in LDR and keep the cheaper path
+        if (c != null) c.allowHDR = FpsSettings.preset >= 2;
+    }
 
     // draw distance: the fog closes where the camera stops drawing, so nothing pops in
     void ApplyViewDist()
@@ -1223,11 +1244,13 @@ public class FpsGame : MonoBehaviour
 
         if (dead)
         {
+            if (Sfx.I != null) Sfx.I.Vitals(0f, false);
             deadT += dt;
             if (deadT > 2.5f) Respawn();
             return;
         }
 
+        if (Sfx.I != null) { Sfx.I.Vitals(health / 100f, true); Sfx.I.Ambience(); }
         ReadInput();
         if (pausePressed) { SetState(St.Paused); return; }
         if (mapPressed) { SetState(St.Map); return; }
@@ -1381,11 +1404,12 @@ public class FpsGame : MonoBehaviour
             if (trig && fireCd <= 0f)
             {
                 if (ammo > 0) Shoot();
-                else { fireCd = 0.25f; PlayFx(cEmpty, 1f); if (reserve > 0) StartReload(); }
+                else { fireCd = 0.25f; PlayFx(cEmpty, 1f); if (Sfx.I != null) Sfx.I.Dry(); if (reserve > 0) StartReload(); }
             }
         }
         if (flashT > 0) { flashT -= dt; if (flashT <= 0) muzzleLight.intensity = 0f; }
         if (hitMarkerT > 0) hitMarkerT -= dt;
+        for (int i = dmgNums.Count - 1; i >= 0; i--) { dmgNums[i].t -= dt; dmgNums[i].p += Vector3.up * dt * 1.2f; if (dmgNums[i].t <= 0f) dmgNums.RemoveAt(i); }
         for (int i = feedT.Count - 1; i >= 0; i--) { feedT[i] -= dt; if (feedT[i] <= 0) { feedT.RemoveAt(i); feedText.RemoveAt(i); } }
 
         revT -= dt;
@@ -1408,6 +1432,7 @@ public class FpsGame : MonoBehaviour
     void StartReload()
     {
         reloadTotal = wpns[curW].reloadTime; reloadT = reloadTotal; reloadStage = 0; adsTarget = 0f;
+        if (Sfx.I != null) Sfx.I.Reload();
         if (sVoice != null && cCallReload != null) { sVoice.pitch = UnityEngine.Random.Range(0.94f, 1.04f); sVoice.PlayOneShot(cCallReload, 0.85f); }
     }
 
@@ -1415,7 +1440,7 @@ public class FpsGame : MonoBehaviour
     {
         bool tile = cc.transform.position.y < -1f; int v = UnityEngine.Random.Range(0, 3);
         float vol = Mathf.Clamp(0.25f + hs * 0.08f, 0.2f, 0.8f) * (crouchT > 0.5f ? 0.5f : 1f) * FpsSettings.footsteps;
-        PlayFx(tile ? stepTile[v] : stepOut[v], vol);
+        if (Sfx.I != null) Sfx.I.Step(tile, vol); else PlayFx(tile ? stepTile[v] : stepOut[v], vol);
     }
 
     void UpdateFlicker()
@@ -1443,6 +1468,8 @@ public class FpsGame : MonoBehaviour
             if (e != null && e.hp > 0)
             {
                 e.hp -= w.dmg; e.flash = 0.1f; e.alert = true;
+                if (Sfx.I != null) Sfx.I.Hit(2, e.hp <= 0);
+                dmgNums.Add(new DmgNum { p = hit.point, v = w.dmg, t = 0.9f, head = 0f });
                 if (e.h != null && e.hp > 0) e.h.Play(Human.A.Hit);
                 hitMarkerT = 0.2f; hitKill = false;
                 if (FpsSettings.blood > 0) { if (e.h != null) Human.Bloody(e.h.visual, 0.5f); else Human.Bloody(e.t, 0.5f); }
@@ -1450,6 +1477,7 @@ public class FpsGame : MonoBehaviour
                 if (e.hp <= 0)
                 {
                     kills++; hitKill = true; teamKills[TeamPlayer]++; Say(e, voiceDeath, 1f, 0f);
+                    if (Sfx.I != null) { if (kills % 5 == 0) Sfx.I.Streak(); else if (kills % 3 == 0) Sfx.I.Reward(0.5f); }
                     if (e.h != null) { e.h.Die(); e.col.enabled = false; e.hcol.enabled = false; } else e.t.gameObject.SetActive(false);
                     feedText.Add("YOU knifed " + e.t.name.ToUpper()); feedT.Add(4f); if (feedT.Count > 4) { feedT.RemoveAt(0); feedText.RemoveAt(0); }
                 }
@@ -1511,11 +1539,14 @@ public class FpsGame : MonoBehaviour
             {
                 bool head = hit.collider.gameObject.name == "Head";
                 e.hp -= head ? 100f : w.dmg; e.flash = 0.08f; e.alert = true;
+                if (Sfx.I != null) Sfx.I.Hit(head ? 1 : 0, e.hp <= 0);
+                dmgNums.Add(new DmgNum { p = hit.point, v = head ? 100f : w.dmg, t = 0.9f, head = head ? 1f : 0f });
                 if (e.h != null && e.hp > 0) e.h.Play(Human.A.Hit); hitMarkerT = 0.18f; hitKill = false; PlayFx(cHit, 0.9f); BloodBurst(hit.point, dir, e.hp <= 0); shotsHit++; Buzz(14);
                 if (FpsSettings.blood > 0) { if (e.h != null) Human.Bloody(e.h.visual, 0.34f); else Human.Bloody(e.t, 0.34f); }
                 if (e.hp <= 0)
                 {
                     kills++; hitKill = true; teamKills[TeamPlayer]++; Say(e, voiceDeath, 1f, 0f);
+                    if (Sfx.I != null) { if (kills % 5 == 0) Sfx.I.Streak(); else if (kills % 3 == 0) Sfx.I.Reward(0.5f); }
                     if (e.h != null) { e.h.Die(); e.col.enabled = false; e.hcol.enabled = false; } else e.t.gameObject.SetActive(false);
                     feedText.Add("YOU eliminated " + e.t.name.ToUpper() + (head ? "  (headshot)" : "")); feedT.Add(4f); if (feedT.Count > 4) { feedT.RemoveAt(0); feedText.RemoveAt(0); }
                 }
@@ -1775,6 +1806,7 @@ public class FpsGame : MonoBehaviour
         for (int i = 0; i < 8; i++) Spark(p + UnityEngine.Random.insideUnitSphere * 0.7f);
         float d = Vector3.Distance(p, cam.position);
         shakeAmp = Mathf.Clamp01(1.5f - d / 13f) * 3.2f; shakeT = 0.5f;
+        if (Sfx.I != null) Sfx.I.Blast(p, cam.position, d);
         foreach (var e in enemies)
         {
             if (e.hp <= 0 || !e.t.gameObject.activeSelf) continue;
@@ -2203,6 +2235,20 @@ public class FpsGame : MonoBehaviour
             Fill(new Rect(cx - th / 2, cy - g - l, th, l), hm); Fill(new Rect(cx - th / 2, cy + g, th, l), hm);
             GUI.matrix = m;
         }
+        // damage numbers: world position lifted a little so they clear the body
+        var camc = cam != null ? cam.GetComponent<Camera>() : null;
+        if (camc != null)
+            for (int i = 0; i < dmgNums.Count; i++)
+            {
+                var dn = dmgNums[i];
+                Vector3 sp = camc.WorldToScreenPoint(dn.p + Vector3.up * 0.18f);
+                if (sp.z <= 0.2f) continue;
+                float a = Mathf.Clamp01(dn.t / 0.45f);
+                float sc = dn.head > 0.5f ? 0.042f : 0.034f;
+                Color dc = dn.head > 0.5f ? new Color(1f, 0.82f, 0.25f, a) : new Color(1f, 1f, 1f, a * 0.92f);
+                float w2 = W * 0.16f, h2 = H * 0.05f;
+                Txt(new Rect(sp.x - w2 / 2f, H - sp.y - h2 / 2f, w2, h2), Mathf.RoundToInt(dn.v).ToString() + (dn.head > 0.5f ? "!" : ""), sBig, FS(sc), dc, TextAnchor.MiddleCenter);
+            }
         if (hurtT > 0 && FpsSettings.vignette) Fill(new Rect(0, 0, W, H), new Color(0.8f, 0, 0, hurtT * 0.6f));
         else if (hurtT > 0) Fill(new Rect(0, 0, W, H), new Color(0.8f, 0, 0, hurtT * 0.25f));
 
@@ -2490,7 +2536,7 @@ public class FpsGame : MonoBehaviour
 
         float lx = pr.x + W * 0.03f, cx = pr.x + W * 0.31f, cw = pr.width - W * 0.35f;
         float y0 = pr.y + H * 0.15f, yEnd = pr.yMax - H * 0.125f;
-        int need = tab == 0 ? 11 : tab == 1 ? 14 : tab == 2 ? 6 : tab == 3 ? 8 : tab == 4 ? 5 : 3;
+        int need = tab == 0 ? 11 : tab == 1 ? 16 : tab == 2 ? 6 : tab == 3 ? 8 : tab == 4 ? 5 : 3;
         float rh = Mathf.Min(H * 0.082f, (yEnd - y0) / (need * 1.14f));
         float y = y0;
         bool changed = false;
@@ -2542,7 +2588,7 @@ public class FpsGame : MonoBehaviour
         else if (tab == 1)
         {
             Row(lx, y, Loc.L("QUALITY PRESET")); int ps = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { Loc.L("LOW"), Loc.L("MEDIUM"), Loc.L("HIGH"), Loc.L("ULTRA") }, FpsSettings.preset > 3 ? -1 : FpsSettings.preset);
-            if (ps != (FpsSettings.preset > 3 ? -1 : FpsSettings.preset) && ps >= 0) { FpsSettings.ApplyPreset(ps); FpsSettings.Apply(); FpsSettings.ApplyResolution(); changed = true; ResetStats(); }
+            if (ps != (FpsSettings.preset > 3 ? -1 : FpsSettings.preset) && ps >= 0) { FpsSettings.ApplyPreset(ps); FpsSettings.Apply(); FpsSettings.ApplyResolution(); ApplyPost(); changed = true; ResetStats(); }
             if (FpsSettings.preset > 3) Txt(new Rect(cx + cw + 4, y, W * 0.1f, rh * 0.8f), "custom", sSmall, FS(0.024f), Accent, TextAnchor.MiddleLeft);
             y += rh * 1.14f;
 
@@ -2552,8 +2598,14 @@ public class FpsGame : MonoBehaviour
             y += rh * 1.14f;
 
             Row(lx, y, Loc.L("BRIGHTNESS")); float br = FpsSettings.brightness;
-            if (Slider(new Rect(cx, y, cw, rh * 0.8f), ref br, 0.7f, 1.5f, 43, Mathf.RoundToInt(br * 100) + "%")) { changed = true; RenderSettings.ambientIntensity = 0.6f * br; }
+            if (Slider(new Rect(cx, y, cw, rh * 0.8f), ref br, 0.7f, 1.5f, 43, Mathf.RoundToInt(br * 100) + "%")) { changed = true; ApplyPost(); }
             FpsSettings.brightness = br; y += rh * 1.14f;
+
+            Row(lx, y, Loc.L("BLOOM")); int blm = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { Loc.L("OFF"), Loc.L("LOW"), Loc.L("HIGH") }, FpsSettings.bloom);
+            if (blm != FpsSettings.bloom) { FpsSettings.bloom = blm; ApplyPost(); changed = true; } y += rh * 1.14f;
+
+            Row(lx, y, Loc.L("COLOR GRADE")); int grd = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { Loc.L("OFF"), Loc.L("ON") }, FpsSettings.grade ? 1 : 0);
+            if ((grd == 1) != FpsSettings.grade) { FpsSettings.grade = grd == 1; ApplyPost(); changed = true; } y += rh * 1.14f;
 
             Row(lx, y, Loc.L("VIEW DISTANCE")); float vd = FpsSettings.viewDist;
             if (Slider(new Rect(cx, y, cw, rh * 0.8f), ref vd, 60f, 260f, 44, Mathf.RoundToInt(vd) + " m")) { FpsSettings.viewDist = Mathf.Round(vd / 10f) * 10f; ApplyViewDist(); changed = true; }
@@ -2668,7 +2720,7 @@ public class FpsGame : MonoBehaviour
         }
         if (UiBtn(new Rect(pr.xMax - W * 0.30f, pr.yMax - H * 0.11f, W * 0.26f, H * 0.085f), Loc.T("settings.reset"), "restart", false))
         {
-            FpsSettings.ResetAll(); FpsSettings.Apply(); FpsSettings.ApplyResolution(); ApplyViewDist(); ResetStats(); changed = true;
+            FpsSettings.ResetAll(); FpsSettings.Apply(); FpsSettings.ApplyResolution(); ApplyViewDist(); ApplyPost(); ResetStats(); changed = true;
         }
         if (changed) FpsSettings.Save();
     }
