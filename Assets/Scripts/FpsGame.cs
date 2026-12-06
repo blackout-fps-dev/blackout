@@ -2740,16 +2740,46 @@ public class FpsGame : MonoBehaviour
         Txt(new Rect(pr.x + H * 0.14f, pr.y + 14, W * 0.5f, H * 0.1f), "LOADOUT", sBig, FS(0.065f), Ink, TextAnchor.MiddleLeft);
         Txt(new Rect(pr.x + W * 0.5f, pr.y + 14, pr.width - W * 0.55f, H * 0.1f), "tap an attachment to fit or remove it", sSmall, FS(0.026f), new Color(1, 1, 1, 0.55f), TextAnchor.MiddleRight);
         float lx = pr.x + W * 0.03f, rh = H * 0.082f, y = pr.y + H * 0.15f;
-        for (int i = 0; i < wpns.Length; i++)
+
+        // The cards: the real weapon, rendered in a small off-screen studio, sitting inside a glass
+        // panel. The gun is drawn on top of the panel and spills past its top edge, so the glass never
+        // tints it; the selected card alone carries the thin red bar and the glow.
+        if (!LoadoutCards.Ready) LoadoutCards.Build();
+        int nc = wpns.Length;
+        float gap = W * 0.010f;
+        float cw = (pr.width - W * 0.06f - gap * (nc - 1)) / nc;
+        float ch = H * 0.345f;
+        float bth = Mathf.Max(2f, H * 0.0035f);
+        float bl = Mathf.Min(cw, ch) * 0.17f;
+        for (int i = 0; i < nc; i++)
         {
-            var rr = new Rect(lx, y, pr.width - W * 0.06f, rh * 0.76f);
-            RBox(rr, new Color(0.055f, 0.065f, 0.085f, 0.92f), 8);
-            Txt(new Rect(rr.x + 14, rr.y, rr.width * 0.30f, rr.height), (i + 1) + "   " + wpns[i].name, sMid, FS(0.032f), i == 0 ? Accent : Ink, TextAnchor.MiddleLeft);
-            Txt(new Rect(rr.x + rr.width * 0.32f, rr.y, rr.width * 0.66f, rr.height),
-                (i == 4 ? "melee" : "mag " + wpns[i].mag + " / reserve " + wpns[i].reserveMax) + "    dmg " + Mathf.RoundToInt(wpns[i].dmg) + "    recoil " + wpns[i].kick.ToString("0.00") + "    spread " + wpns[i].spreadBase.ToString("0.00"),
-                sSmall, FS(0.026f), new Color(1, 1, 1, 0.62f), TextAnchor.MiddleLeft);
-            y += rh * 0.84f;
+            float cx = lx + i * (cw + gap);
+            bool sel = i == curW;
+            var card = new Rect(cx, y, cw, ch);
+            if (sel)
+            {
+                RBox(new Rect(card.x - 5, card.y - 5, card.width + 10, card.height + 10), new Color(CRedHot.r, CRedHot.g, CRedHot.b, 0.15f), 12);
+                Fill(new Rect(card.x + 12, card.yMax + 7, card.width - 24, Mathf.Max(3f, H * 0.004f)), CRedHot);
+            }
+            RBox(card, new Color(0.015f, 0.017f, 0.022f, 0.42f), 10);
+            var tex = LoadoutCards.Tex(i);
+            if (tex != null)
+            {
+                var keep = GUI.color; GUI.color = Color.white;
+                GUI.DrawTexture(new Rect(card.x + 6, card.y + 6, card.width - 12, ch * 0.60f), tex, ScaleMode.ScaleToFit, true);
+                GUI.color = keep;
+            }
+            var bc = sel ? CRedHot : new Color(CRedHot.r, CRedHot.g, CRedHot.b, 0.40f);
+            Fill(new Rect(card.x, card.y, bl, bth), bc); Fill(new Rect(card.x, card.y, bth, bl), bc);
+            Fill(new Rect(card.xMax - bl, card.y, bl, bth), bc); Fill(new Rect(card.xMax - bth, card.y, bth, bl), bc);
+            Fill(new Rect(card.x, card.yMax - bth, bl, bth), bc); Fill(new Rect(card.x, card.yMax - bl, bth, bl), bc);
+            Fill(new Rect(card.xMax - bl, card.yMax - bth, bl, bth), bc); Fill(new Rect(card.xMax - bth, card.yMax - bl, bth, bl), bc);
+
+            Txt(new Rect(card.x + 12, card.y + ch * 0.615f, card.width - 24, ch * 0.15f), wpns[i].name, sMid, FS(0.030f), sel ? CInk : new Color(1f, 1f, 1f, 0.80f), TextAnchor.MiddleLeft);
+            string line = i == 4 ? Loc.L("MELEE") : "DMG " + Mathf.RoundToInt(wpns[i].dmg) + "   MAG " + wpns[i].mag;
+            Txt(new Rect(card.x + 12, card.y + ch * 0.775f, card.width - 24, ch * 0.14f), line, sSmall, FS(0.021f), new Color(1f, 1f, 1f, 0.52f), TextAnchor.MiddleLeft);
         }
+        y += ch + H * 0.075f;
         y += rh * 0.3f;
         Txt(new Rect(lx, y, pr.width, rh * 0.6f), "ATTACHMENTS  -  they change the numbers above", sMid, FS(0.03f), Accent, TextAnchor.MiddleLeft);
         y += rh * 0.85f;
