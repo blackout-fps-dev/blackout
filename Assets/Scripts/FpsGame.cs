@@ -1448,6 +1448,8 @@ public class FpsGame : MonoBehaviour
         fpsSmooth = avgFps;
         MenuBackdrop.Ensure(transform);
         MenuBackdrop.Show(state != St.Playing);
+        // the weapon cards render once, the first time the loadout is opened
+        if (state == St.Loadout && !LoadoutCards.Ready) LoadoutCards.Build();
 
         if (state == St.Title || state == St.Menu)
         {
@@ -2746,7 +2748,7 @@ public class FpsGame : MonoBehaviour
         // The cards: the real weapon, rendered in a small off-screen studio, sitting inside a glass
         // panel. The gun is drawn on top of the panel and spills past its top edge, so the glass never
         // tints it; the selected card alone carries the thin red bar and the glow.
-        if (!LoadoutCards.Ready) LoadoutCards.Build();
+        // built from Update, not from inside the gui pass: a camera render cannot be issued from here
         int nc = wpns.Length;
         float gap = W * 0.010f;
         float cw = (pr.width - W * 0.06f - gap * (nc - 1)) / nc;
