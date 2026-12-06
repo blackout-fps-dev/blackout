@@ -1126,7 +1126,7 @@ public class FpsGame : MonoBehaviour
 
     // ---------------------------------------------------------------- input
     // ================================================================ state
-    enum St { Splash, Title, Menu, Playing, Paused, Settings, Credits, Map, Loadout, Over }
+    enum St { Splash, Title, Menu, Playing, Paused, Settings, Credits, Map, MapPick, Loadout, Over }
     St state = St.Title, settingsFrom = St.Title;
     int tab = 0, loadoutTab;
     // a match has a beginning and an end now: clear the station and it is won, lose every life and
@@ -3172,6 +3172,7 @@ public class FpsGame : MonoBehaviour
             case St.Settings: DrawSettings(); break;
             case St.Credits: DrawCredits(); break;
             case St.Map: DrawFullMap(); break;
+            case St.MapPick: DrawMapPick(); break;
             case St.Loadout: DrawLoadout(); break;
             case St.Over: DrawOver(); break;
         }
@@ -3570,6 +3571,39 @@ public class FpsGame : MonoBehaviour
         if (ParaBtn(new Rect(x, y + gap * 2f, bw, bh), Loc.T("settings.title"), false, true)) { settingsFrom = St.Paused; SetState(St.Settings); }
         if (ParaBtn(new Rect(x, y + gap * 3f, bw, bh), Loc.T("pause.quit"), false, true)) { Respawn(); SetState(St.Menu); }
         if (ParaBtn(new Rect(W * 0.035f, H * 0.035f, W * 0.105f, H * 0.070f), Loc.T("pause.map"), false, false)) SetState(St.Map);
+        if (ParaBtn(new Rect(W * 0.035f, H * 0.118f, W * 0.105f, H * 0.070f), "MAPS", false, false)) SetState(St.MapPick);
+    }
+
+    // the map list: one button per map that exists, the current one lit. Picking a map reloads the
+    // scene, which is the cleanest way to rebuild a level: everything a match owns is created in
+    // Awake, so a fresh scene is a fresh level with no leftovers from the old one.
+    void DrawMapPick()
+    {
+        float W = Screen.width, H = Screen.height;
+        CrimsonBack(0.82f);
+        if (UiBtn(new Rect(W * 0.03f, H * 0.04f, H * 0.11f, H * 0.11f), "", "back", false)) SetState(St.Menu);
+        Txt(new Rect(0, H * 0.05f, W, H * 0.09f), "SELECT MAP", sBig, FS(0.055f), CInk, TextAnchor.MiddleCenter);
+        Txt(new Rect(0, H * 0.14f, W, H * 0.05f), Level.Count + " maps, all at the street's scale or bigger", sSmall, FS(0.021f), CDim, TextAnchor.MiddleCenter);
+        int n = Level.Count, cols = 3, rows = (n + cols - 1) / cols;
+        float gw = W * 0.90f, gh = H * 0.68f, cw = gw / cols, ch = gh / rows;
+        float x0 = (W - gw) * 0.5f, y0 = H * 0.20f;
+        for (int i = 0; i < n; i++)
+        {
+            int c = i % cols, r = i / cols;
+            var rect = new Rect(x0 + c * cw + cw * 0.03f, y0 + r * ch + ch * 0.06f, cw * 0.94f, ch * 0.62f);
+            if (ParaBtn(rect, Maps.All[i].name, i == Level.Index, false)) PickMap(i);
+            Txt(new Rect(rect.x, rect.y + rect.height * 0.94f, rect.width, ch * 0.3f), Maps.All[i].tagline, sSmall, FS(0.016f), CDim, TextAnchor.MiddleCenter);
+        }
+    }
+
+    void PickMap(int i)
+    {
+        if (i == Level.Index) { SetState(St.Menu); return; }
+        Level.Index = i;
+        // the spawn split is cached in statics, so it has to be emptied: without this the new map
+        // would spawn soldiers where the old one did
+        metroSpawns.Clear(); streetSpawns.Clear();
+        UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);
     }
 
     void DrawCredits()
