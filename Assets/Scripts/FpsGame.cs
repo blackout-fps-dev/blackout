@@ -3080,7 +3080,11 @@ public class FpsGame : MonoBehaviour
         {
             float r; var c = BtnCenter(b, out r);
             bool on = btnFinger[b] >= 0 || (b == (int)Btn.Aim && adsTarget > 0.5f) || (b == (int)Btn.Crouch && crouchToggle) || (b == (int)Btn.Reload && reloadT > 0f);
-            RBox(new Rect(c.x - r, c.y - r, r * 2, r * 2), on ? new Color(Accent.r, Accent.g, Accent.b, 0.55f) : new Color(0.05f, 0.06f, 0.08f, 0.38f), r);
+            // style 2: a filled dark disc with a thin light rim, which is the option he picked
+            float rim = Mathf.Max(2f, r * 0.055f);
+            RBox(new Rect(c.x - r, c.y - r, r * 2, r * 2), on ? new Color(Accent2.r, Accent2.g, Accent2.b, 0.75f) : new Color(1f, 1f, 1f, 0.30f), r);
+            float rin = r - rim;
+            RBox(new Rect(c.x - rin, c.y - rin, rin * 2, rin * 2), on ? new Color(Accent.r, Accent.g, Accent.b, 0.88f) : new Color(0.045f, 0.052f, 0.065f, 0.80f), rin);
             float ir = r * (b == (int)Btn.Fire || b == (int)Btn.FireL ? 1.1f : 1.2f);
             Icon(new Rect(c.x - ir / 2f * 1.0f, c.y - ir / 2f, ir, ir), b == (int)Btn.Map ? "controls" : ic[b], on ? Color.white : new Color(1, 1, 1, 0.85f));
         }
@@ -3399,7 +3403,7 @@ public class FpsGame : MonoBehaviour
 
         float lx = pr.x + W * 0.03f, cx = pr.x + W * 0.31f, cw = pr.width - W * 0.35f;
         float y0 = pr.y + H * 0.15f, yEnd = pr.yMax - H * 0.125f;
-        int need = tab == 0 ? 11 : tab == 1 ? 16 : tab == 2 ? 6 : tab == 3 ? 8 : tab == 4 ? 5 : 3;
+        int need = tab == 0 ? 13 : tab == 1 ? 16 : tab == 2 ? 6 : tab == 3 ? 8 : tab == 4 ? 5 : 3;
         float rh = Mathf.Min(H * 0.082f, (yEnd - y0) / (need * 1.14f));
         float y = y0;
         bool changed = false;
@@ -3407,6 +3411,12 @@ public class FpsGame : MonoBehaviour
         // ---------------------------------------------------------- controls (first: what a phone player changes most)
         if (tab == 0)
         {
+            // CAMERA: the three look-speed sliders are the first thing a phone player changes, and he
+            // could not find them sitting among eleven identical rows, so they get a header and the top
+            Fill(new Rect(lx, y + rh * 0.16f, Mathf.Max(3f, W * 0.005f), rh * 0.66f), Accent);
+            Txt(new Rect(lx + W * 0.016f, y, pr.width * 0.55f, rh), Loc.L("CAMERA"), sMid, FS(0.032f), Accent, TextAnchor.MiddleLeft);
+            y += rh * 0.92f;
+
             Row(lx, y, Loc.L("LOOK SENSITIVITY")); float se = FpsSettings.sens;
             if (Slider(new Rect(cx, y, cw, rh * 0.8f), ref se, 0.3f, 2.5f, 31, se.ToString("0.00") + "x")) changed = true;
             FpsSettings.sens = se; y += rh * 1.14f;

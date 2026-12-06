@@ -252,7 +252,7 @@ public static class Loc
         {"AUTO","تلقائي"},{"PROTAN","أحمر"},{"DEUTAN","أخضر"},{"TRITAN","أزرق"},{"SAME AS GAME","زي اللعبة"},
         {"ENGLISH","إنجليزي"},{"ARABIC","عربي"},{"DOT","نقطة"},{"CROSS","صليب"},{"DYNAMIC","متحرك"},{"custom","مخصص"},
         {"CONTROLS","تحكم"},{"VIDEO","فيديو"},{"AUDIO","صوت"},{"GAMEPLAY","لعب"},{"ACCESS","وصول"},{"LANGUAGE","اللغة"},
-        {"LOOK SENSITIVITY","حساسية النظر"},{"ADS SENSITIVITY","حساسية التصويب"},{"TOUCH SENSITIVITY","حساسية اللمس"},
+        {"CAMERA","الكاميرا"},{"LOOK SENSITIVITY","حساسية النظر"},{"ADS SENSITIVITY","حساسية التصويب"},{"TOUCH SENSITIVITY","حساسية اللمس"},
         {"INVERT VERTICAL LOOK","عكس المحور الرأسي"},{"BUTTON SIZE","حجم الأزرار"},{"BUTTON SIDE","جهة الأزرار"},
         {"BUTTON POSITION  X","موضع الأزرار أفقياً"},{"BUTTON POSITION  Y","موضع الأزرار رأسياً"},
         {"AUTO AIM","تصويب تلقائي"},{"VIBRATION","اهتزاز الجهاز"},
