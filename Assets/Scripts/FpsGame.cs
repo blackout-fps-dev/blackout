@@ -2574,12 +2574,25 @@ public class FpsGame : MonoBehaviour
         if (hurtT > 0 && FpsSettings.vignette) Fill(new Rect(0, 0, W, H), new Color(0.8f, 0, 0, hurtT * 0.6f));
         else if (hurtT > 0) Fill(new Rect(0, 0, W, H), new Color(0.8f, 0, 0, hurtT * 0.25f));
 
-        // health
-        float bw = W * 0.2f, bh = H * 0.028f, bx = W * 0.045f, by = H * 0.045f;
-        Icon(new Rect(bx - H * 0.045f, by - H * 0.01f, H * 0.048f, H * 0.048f), "health", new Color(0.92f, 0.30f, 0.27f));
-        RBox(new Rect(bx, by, bw, bh), new Color(0, 0, 0, 0.55f), bh / 2);
-        RBox(new Rect(bx, by, Mathf.Max(bh, bw * Mathf.Clamp01(health / 100f)), bh), health > 35 ? new Color(0.86f, 0.13f, 0.15f) : new Color(1f, 0.36f, 0.28f), bh / 2);
-        Txt(new Rect(bx + bw + 8, by - 4, W * 0.1f, bh + 8), Mathf.CeilToInt(health).ToString(), sMid, FS(0.034f), Ink, TextAnchor.MiddleLeft);
+        // bottom-right block: ammo and health together, sitting in the strip under the action
+        // buttons so the thumb never covers them, which is where BF4 puts the pair
+        float ax2 = W * 0.895f;
+        Txt(new Rect(W * 0.55f, H * 0.843f, W * 0.30f, H * 0.030f), wpns[curW].name, sSmall, FS(0.024f), new Color(1, 1, 1, 0.7f), TextAnchor.MiddleRight);
+        if (curW == 4) Txt(new Rect(W * 0.55f, H * 0.905f, ax2 - W * 0.55f, H * 0.070f), "KNIFE  -  MELEE", sBig, FS(0.048f), CInk, TextAnchor.MiddleRight);
+        else if (reloadT > 0) Txt(new Rect(W * 0.55f, H * 0.905f, ax2 - W * 0.55f, H * 0.070f), "RELOADING", sBig, FS(0.048f), CRedHot, TextAnchor.MiddleRight);
+        else
+        {
+            // the loaded rounds read as one number, the reserve as a thin red line beside it
+            Txt(new Rect(W * 0.735f, H * 0.898f, W * 0.160f, H * 0.078f), ammo.ToString(), sBig, FS(0.068f), ammo <= 5 ? new Color(1f, 0.36f, 0.28f) : CInk, TextAnchor.MiddleRight);
+            Txt(new Rect(W * 0.900f, H * 0.905f, W * 0.09f, H * 0.050f), "| " + reserve, sMid, FS(0.028f), new Color(CRedHot.r, CRedHot.g, CRedHot.b, 0.9f), TextAnchor.MiddleLeft);
+        }
+        // health meter on the ammo's left, its number in the label above the bar
+        float hbw = W * 0.115f, hbh = H * 0.013f, hbx = W * 0.615f;
+        Txt(new Rect(hbx, H * 0.862f, hbw, H * 0.026f), "HEALTH  " + Mathf.CeilToInt(health), sSmall, FS(0.018f), new Color(1, 1, 1, 0.6f), TextAnchor.MiddleLeft);
+        RBox(new Rect(hbx, H * 0.892f, hbw, hbh), new Color(0, 0, 0, 0.55f), hbh / 2);
+        RBox(new Rect(hbx, H * 0.892f, Mathf.Max(hbh, hbw * Mathf.Clamp01(health / 100f)), hbh), health > 35 ? new Color(0.86f, 0.13f, 0.15f) : new Color(1f, 0.36f, 0.28f), hbh / 2);
+        Icon(new Rect(W * 0.520f, H * 0.882f, H * 0.030f, H * 0.030f), "grenade", grenCount > 0 ? new Color(0.85f, 0.92f, 0.75f) : new Color(1, 1, 1, 0.25f));
+        Txt(new Rect(W * 0.556f, H * 0.877f, W * 0.07f, H * 0.036f), "x" + grenCount, sSmall, FS(0.024f), grenCount > 0 ? Color.white : new Color(1, 1, 1, 0.35f), TextAnchor.MiddleLeft);
 
         // squad score
         int a0 = Alive(TeamPlayer), a1 = Alive(TeamRival);
@@ -2592,39 +2605,29 @@ public class FpsGame : MonoBehaviour
         Txt(new Rect(tx0 + tw * 0.5f + hgap, ty0, tw * 0.5f - hgap, th0 * 0.62f), teamKills[TeamRival] + "  STREET", sBig, FS(0.040f), Color.white, TextAnchor.MiddleCenter);
         Txt(new Rect(tx0 + tw * 0.5f + hgap, ty0 + th0 * 0.58f, tw * 0.5f - hgap, th0 * 0.40f), a1 + " / " + PerTeam + " ALIVE", sSmall, FS(0.019f), new Color(1, 1, 1, 0.75f), TextAnchor.MiddleCenter);
 
-        // kill feed
+        // kill feed, top right and under the pause and map buttons so the text is never behind them
         for (int i = 0; i < feedText.Count; i++)
-            Txt(new Rect(bx, by + bh + H * 0.025f + i * H * 0.04f, W * 0.4f, H * 0.04f), feedText[i], sSmall, FS(0.028f), new Color(1, 1, 1, Mathf.Clamp01(feedT[i])), TextAnchor.MiddleLeft);
+            Txt(new Rect(W * 0.50f, H * 0.135f + i * H * 0.038f, W * 0.475f, H * 0.038f), feedText[i], sSmall, FS(0.026f), new Color(1, 1, 1, Mathf.Clamp01(feedT[i])), TextAnchor.MiddleRight);
 
-        // ammo
-        Txt(new Rect(W * 0.78f, H * 0.14f, W * 0.2f, H * 0.04f), wpns[curW].name, sSmall, FS(0.028f), new Color(1, 1, 1, 0.7f), TextAnchor.MiddleRight);
-        Icon(new Rect(W * 0.68f, H * 0.235f, H * 0.042f, H * 0.042f), "grenade", grenCount > 0 ? new Color(0.85f, 0.92f, 0.75f) : new Color(1, 1, 1, 0.25f));
-        Txt(new Rect(W * 0.72f, H * 0.228f, W * 0.06f, H * 0.05f), "x" + grenCount, sSmall, FS(0.03f), grenCount > 0 ? Color.white : new Color(1, 1, 1, 0.35f), TextAnchor.MiddleLeft);
-        if (curW == 4) Txt(new Rect(W * 0.70f, H * 0.17f, W * 0.28f, H * 0.1f), "KNIFE  -  MELEE", sBig, FS(0.058f), CInk, TextAnchor.MiddleRight);
-        else if (reloadT > 0) Txt(new Rect(W * 0.70f, H * 0.17f, W * 0.28f, H * 0.1f), "RELOADING", sBig, FS(0.058f), CRedHot, TextAnchor.MiddleRight);
-        else
-        {
-            // the loaded rounds read as one number, the reserve as a thin red line beside it
-            Txt(new Rect(W * 0.865f, H * 0.192f, W * 0.10f, H * 0.06f), "| " + reserve, sMid, FS(0.032f), new Color(CRedHot.r, CRedHot.g, CRedHot.b, 0.9f), TextAnchor.MiddleLeft);
-            Txt(new Rect(W * 0.60f, H * 0.165f, W * 0.255f, H * 0.1f), ammo.ToString(), sBig, FS(0.080f), ammo <= 5 ? new Color(1f, 0.36f, 0.28f) : CInk, TextAnchor.MiddleRight);
-        }
+        // stamina, low centre: the left column belongs to the stick and the minimap block
+        if (stamina < 0.999f) { float sw = W * 0.13f; Fill(new Rect(W * 0.30f, H * 0.955f, sw, H * 0.008f), new Color(1, 1, 1, 0.15f)); Fill(new Rect(W * 0.30f, H * 0.955f, sw * stamina, H * 0.008f), staminaLock ? new Color(1, 0.4f, 0.3f) : Accent); }
 
-        // stamina
-        if (stamina < 0.999f) { float sw = W * 0.18f; Fill(new Rect(W * 0.06f, H * 0.93f, sw, H * 0.008f), new Color(1, 1, 1, 0.15f)); Fill(new Rect(W * 0.06f, H * 0.93f, sw * stamina, H * 0.008f), staminaLock ? new Color(1, 0.4f, 0.3f) : Accent); }
-
-        // minimap
-        float ms = H * 0.30f; var mr = new Rect(W * 0.5f - ms / 2 + W * 0.2f, H * 0.012f, ms, ms * 0.62f);
-        mr = new Rect(W * 0.045f, H * 0.17f + feedText.Count * H * 0.04f, ms * 1.1f, ms * 0.7f);
-        DrawMiniMap(mr);
+        // minimap block, bottom left: the objective, the compass and the map, which is how BF4
+        // keeps them, and it leaves the top left free for the match text
+        float mmS = H * 0.22f, mmX = W * 0.025f, mmY = H * 0.985f - mmS;
+        Txt(new Rect(mmX, mmY - H * 0.090f, mmS * 2.6f, H * 0.026f), "OBJECTIVE", sSmall, FS(0.019f), CRedHot, TextAnchor.MiddleLeft);
+        Txt(new Rect(mmX, mmY - H * 0.066f, mmS * 2.6f, H * 0.026f), "clear the station  -  " + kills + " eliminated", sSmall, FS(0.019f), new Color(1, 1, 1, 0.6f), TextAnchor.MiddleLeft);
+        Compass(new Rect(mmX, mmY - H * 0.040f, mmS, H * 0.028f));
+        DrawMiniMap(new Rect(mmX, mmY, mmS, mmS));
 
         // fps overlay
         if (FpsSettings.showFps)
         {
             int cap = FpsSettings.fpsCap; bool ok = avgFps >= cap * 0.92f;
-            Txt(new Rect(W * 0.012f, H * 0.925f, W * 0.3f, H * 0.035f), Mathf.RoundToInt(avgFps) + " FPS  |  cap " + cap + "  |  low " + Mathf.RoundToInt(lowFps), sSmall, FS(0.022f), ok ? new Color(0.5f, 1f, 0.55f) : new Color(1f, 0.75f, 0.3f), TextAnchor.MiddleLeft);
-            if (holdWarn.Length > 0) Txt(new Rect(W * 0.2f, H * 0.04f, W * 0.6f, H * 0.04f), holdWarn, sSmall, FS(0.024f), new Color(1f, 0.75f, 0.3f), TextAnchor.MiddleCenter);
+            Txt(new Rect(W * 0.35f, H * 0.950f, W * 0.30f, H * 0.035f), Mathf.RoundToInt(avgFps) + " FPS  |  cap " + cap + "  |  low " + Mathf.RoundToInt(lowFps), sSmall, FS(0.022f), ok ? new Color(0.5f, 1f, 0.55f) : new Color(1f, 0.75f, 0.3f), TextAnchor.MiddleCenter);
+            if (holdWarn.Length > 0) Txt(new Rect(W * 0.2f, H * 0.115f, W * 0.6f, H * 0.04f), holdWarn, sSmall, FS(0.024f), new Color(1f, 0.75f, 0.3f), TextAnchor.MiddleCenter);
         }
-        Txt(new Rect(W * 0.01f, H * 0.965f, W * 0.6f, H * 0.03f), Version, sSmall, FS(0.02f), new Color(1, 1, 1, 0.35f), TextAnchor.MiddleLeft);
+        Txt(new Rect(W * 0.012f, H * 0.008f, W * 0.6f, H * 0.03f), Version, sSmall, FS(0.02f), new Color(1, 1, 1, 0.35f), TextAnchor.MiddleLeft);
 
         DrawTouchControls();
         if (dead)
@@ -2650,8 +2653,9 @@ public class FpsGame : MonoBehaviour
     {
         float H = Screen.height;
         // floating stick
-        float R = H * 0.11f;
-        Vector2 o = moveFinger >= 0 ? moveOrigin : new Vector2(FpsSettings.hudLayout == 1 ? Screen.width * 0.87f : Screen.width * 0.13f, H * 0.72f);
+        float R = H * 0.10f;
+        // the resting stick sits above the minimap block, clear of the objective line
+        Vector2 o = moveFinger >= 0 ? moveOrigin : new Vector2(FpsSettings.hudLayout == 1 ? Screen.width * 0.87f : Screen.width * 0.115f, H * 0.58f);
         RBox(new Rect(o.x - R, o.y - R, R * 2, R * 2), new Color(1, 1, 1, moveFinger >= 0 ? 0.13f : 0.07f), R);
         Vector2 k = o + new Vector2(moveVec.x, -moveVec.y) * R; float kr = R * 0.42f;
         RBox(new Rect(k.x - kr, k.y - kr, kr * 2, kr * 2), new Color(1, 1, 1, moveFinger >= 0 ? 0.5f : 0.22f), kr);
@@ -2695,6 +2699,24 @@ public class FpsGame : MonoBehaviour
             }
     }
 
+    // A compass strip over the minimap: the letters ride with the yaw, so north is where it is.
+    void Compass(Rect r)
+    {
+        RBox(r, new Color(0, 0, 0, 0.42f), r.height * 0.2f);
+        float span = 120f;
+        string[] names = { "N", "E", "S", "W" };
+        for (int deg = 0; deg < 360; deg += 15)
+        {
+            float dd = Mathf.DeltaAngle(yaw, deg);
+            if (Mathf.Abs(dd) > span * 0.5f) continue;
+            float x = r.x + r.width * 0.5f + (dd / span) * r.width;
+            bool card = deg % 90 == 0;
+            Fill(new Rect(x, r.yMax - r.height * (card ? 0.34f : 0.20f), Mathf.Max(1f, r.width * 0.004f), r.height * (card ? 0.32f : 0.18f)), new Color(1, 1, 1, card ? 0.55f : 0.3f));
+            if (card) Txt(new Rect(x - r.width * 0.09f, r.y, r.width * 0.18f, r.height * 0.72f), names[deg / 90], sSmall, FS(0.019f), new Color(1, 1, 1, 0.9f), TextAnchor.MiddleCenter);
+        }
+        Fill(new Rect(r.x + r.width * 0.5f - Mathf.Max(1f, r.width * 0.003f), r.y, Mathf.Max(2f, r.width * 0.006f), r.height), Accent);
+    }
+
     void DrawMiniMap(Rect r)
     {
         bool under = cc.transform.position.y < -1.2f;
@@ -2724,7 +2746,7 @@ public class FpsGame : MonoBehaviour
         // player marker (fixed, always pointing up)
         Icon(new Rect(pc.x - r.height * 0.08f, pc.y - r.height * 0.08f, r.height * 0.16f, r.height * 0.16f), "arrow", Accent);
         GUI.EndGroup();
-        Txt(new Rect(r.x, r.yMax + 2, r.width, FS(0.03f)), under ? "UNDERGROUND" : "STREET", sSmall, FS(0.022f), new Color(1, 1, 1, 0.55f), TextAnchor.MiddleLeft);
+        Txt(new Rect(r.x + 6, r.y + 2, r.width - 12, FS(0.03f)), under ? "UNDERGROUND" : "STREET", sSmall, FS(0.020f), new Color(1, 1, 1, 0.55f), TextAnchor.MiddleLeft);
     }
 
     void DrawFullMap()
