@@ -2765,31 +2765,42 @@ public class FpsGame : MonoBehaviour
         float bl = Mathf.Min(cw, ch) * 0.17f;
         for (int i = 0; i < nc; i++)
         {
-            float cx = lx + i * (cw + gap);
             bool sel = i == curW;
-            var card = new Rect(cx, y, cw, ch);
+            // The selected card grows five percent and its weapon is drawn big, spilling past the top
+            // edge; the rest keep the weapon inside their picture plate, so seven cards in a row never
+            // overlap each other.
+            float cw2 = sel ? cw * 1.05f : cw;
+            float ch2 = sel ? ch * 1.05f : ch;
+            float cx2 = lx + i * (cw + gap) - (cw2 - cw) * 0.5f;
+            float cy2 = y - (ch2 - ch) * 0.5f;
+            var card = new Rect(cx2, cy2, cw2, ch2);
+
             if (sel)
             {
-                RBox(new Rect(card.x - 5, card.y - 5, card.width + 10, card.height + 10), new Color(CRedHot.r, CRedHot.g, CRedHot.b, 0.15f), 12);
+                RBox(new Rect(card.x - 6, card.y - 6, card.width + 12, card.height + 12), new Color(CRedHot.r, CRedHot.g, CRedHot.b, 0.16f), 13);
                 Fill(new Rect(card.x + 12, card.yMax + 7, card.width - 24, Mathf.Max(3f, H * 0.004f)), CRedHot);
             }
             RBox(card, new Color(0.015f, 0.017f, 0.022f, 0.42f), 10);
+            if (!sel) RBox(new Rect(card.x + 10, card.y + 10, card.width - 20, card.height * 0.60f), new Color(0.012f, 0.012f, 0.018f, 0.85f), 10);
+
             var tex = LoadoutCards.Tex(i);
             if (tex != null)
             {
                 var keep = GUI.color; GUI.color = Color.white;
-                GUI.DrawTexture(new Rect(card.x + 6, card.y + 6, card.width - 12, ch * 0.60f), tex, ScaleMode.ScaleToFit, true);
+                if (sel) GUI.DrawTexture(new Rect(card.x - card.width * 0.06f, card.y - card.height * 0.20f, card.width * 1.12f, card.height * 0.72f), tex, ScaleMode.ScaleToFit, true);
+                else GUI.DrawTexture(new Rect(card.x + 12, card.y + 14, card.width - 24, card.height * 0.52f), tex, ScaleMode.ScaleToFit, true);
                 GUI.color = keep;
             }
+
             var bc = sel ? CRedHot : new Color(CRedHot.r, CRedHot.g, CRedHot.b, 0.40f);
             Fill(new Rect(card.x, card.y, bl, bth), bc); Fill(new Rect(card.x, card.y, bth, bl), bc);
             Fill(new Rect(card.xMax - bl, card.y, bl, bth), bc); Fill(new Rect(card.xMax - bth, card.y, bth, bl), bc);
             Fill(new Rect(card.x, card.yMax - bth, bl, bth), bc); Fill(new Rect(card.x, card.yMax - bl, bth, bl), bc);
             Fill(new Rect(card.xMax - bl, card.yMax - bth, bl, bth), bc); Fill(new Rect(card.xMax - bth, card.yMax - bl, bth, bl), bc);
 
-            Txt(new Rect(card.x + 12, card.y + ch * 0.615f, card.width - 24, ch * 0.15f), wpns[i].name, sMid, FS(0.030f), sel ? CInk : new Color(1f, 1f, 1f, 0.80f), TextAnchor.MiddleLeft);
+            Txt(new Rect(card.x + 12, card.y + card.height * 0.615f, card.width - 24, card.height * 0.15f), wpns[i].name, sMid, FS(0.030f), sel ? CInk : new Color(1f, 1f, 1f, 0.80f), TextAnchor.MiddleLeft);
             string line = i == 4 ? Loc.L("MELEE") : "DMG " + Mathf.RoundToInt(wpns[i].dmg) + "   MAG " + wpns[i].mag;
-            Txt(new Rect(card.x + 12, card.y + ch * 0.775f, card.width - 24, ch * 0.14f), line, sSmall, FS(0.021f), new Color(1f, 1f, 1f, 0.52f), TextAnchor.MiddleLeft);
+            Txt(new Rect(card.x + 12, card.y + card.height * 0.775f, card.width - 24, card.height * 0.14f), line, sSmall, FS(0.021f), new Color(1f, 1f, 1f, 0.52f), TextAnchor.MiddleLeft);
         }
         y += ch + H * 0.075f;
         y += rh * 0.3f;
