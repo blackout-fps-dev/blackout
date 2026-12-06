@@ -1,28 +1,34 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// Which map a match is played on. The metro (two levels: concourse and platform, plus the street
-// above) is still in the build and still the code path it always was; the yard is the one he picked
-// after asking for a better map, and it is one level of 72 x 72 m. Everything that used to read
-// MetroMap now reads this, so switching the map is one constant.
+// Which map a match is played on. Every map lives in Maps.All with the same eight members, so
+// switching a map is one index and adding a map is one entry there. Index 1 (YARD) is the default
+// because it is the map he picked and the one that has been played most.
 public static class Level
 {
-    public const bool Yard = true;   // map A, YARD, is the map that plays
+    public static int Index = 1;
 
-    public static bool HasUnderground { get { return !Yard; } }
+    public static int Count { get { return Maps.Count; } }
+    public static string Name { get { return Maps.Name(Index); } }
+    static Maps.Info Cur { get { return Maps.All[Mathf.Clamp(Index, 0, Maps.Count - 1)]; } }
 
-    public static Vector3 PlayerStart { get { return Yard ? YardMap.PlayerStart : MetroMap.PlayerStart; } }
-    public static float PlayerYaw { get { return Yard ? YardMap.PlayerYaw : MetroMap.PlayerYaw; } }
-    public static List<Vector3> Spawns { get { return Yard ? YardMap.Spawns : MetroMap.Spawns; } }
-    public static List<Vector3> Waypoints { get { return Yard ? YardMap.Waypoints : MetroMap.Waypoints; } }
-    public static List<MapRect> Map { get { return Yard ? YardMap.Map : MetroMap.Map; } }
-    public static List<Light> Flicker { get { return Yard ? YardMap.Flicker : MetroMap.Flicker; } }
-    public static Bounds Walkable { get { return Yard ? YardMap.Walkable : MetroMap.Walkable; } }
+    public static bool HasUnderground { get { return Cur.underground; } }
+
+    // below this the player has left the map: the port's water and the bridge's gaps are real drops
+    public static float KillY { get { return Cur.killY; } }
+
+    public static Vector3 PlayerStart { get { return Cur.start(); } }
+    public static float PlayerYaw { get { return Cur.yaw(); } }
+    public static List<Vector3> Spawns { get { return Cur.spawns(); } }
+    public static List<Vector3> Waypoints { get { return Cur.waypoints(); } }
+    public static List<MapRect> Map { get { return Cur.map(); } }
+    public static List<Light> Flicker { get { return Cur.flicker(); } }
+    public static Bounds Walkable { get { return Cur.walkable(); } }
 
     public static GameObject Build()
     {
-        var go = Yard ? YardMap.Build() : MetroMap.Build();
-        Debug.Log("LEVEL: " + (Yard ? "yard 72x72, one level" : "metro, two levels") + " spawns=" + Spawns.Count + " waypoints=" + Waypoints.Count);
+        var go = Cur.build();
+        Debug.Log("LEVEL: " + Name + " (" + (Index + 1) + " of " + Maps.Count + ") spawns=" + Spawns.Count + " waypoints=" + Waypoints.Count + " killY=" + KillY);
         return go;
     }
 }

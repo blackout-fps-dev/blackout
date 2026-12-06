@@ -1,0 +1,389 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+// MAP KIT - the shared box of parts every map after the yard is built from.
+//
+// The yard and the metro each carry their own private copy of the batching code. This is the same
+// idea in one place, so eleven maps do not mean eleven copies: boxes are batched into one mesh per
+// material per 16 m cell, colliders are separate static GameObjects, and the whole map lands in a
+// couple of dozen draw calls.
+//
+// Everything a map needs to hand back to Level lives on this class while the map is being built:
+// Map (the flat rectangles the minimap and the AI use), Spawns, Waypoints and Flicker.
+public static class MapKit
+{
+    public static List<MapRect> Map = new List<MapRect>();
+    public static List<Vector3> Spawns = new List<Vector3>();
+    public static List<Vector3> Waypoints = new List<Vector3>();
+    public static List<Light> Flicker = new List<Light>();
+
+    class MD { public List<Vector3> v = new List<Vector3>(), n = new List<Vector3>(); public List<Vector2> uv = new List<Vector2>(); public List<int> t = new List<int>(); public Material m; }
+    static Dictionary<string, MD> md;
+    static Transform root;
+    static Dictionary<string, Material> mats;
+    static Dictionary<string, float> tile;
+    static string tagName = "MAP";
+
+    // ---------------------------------------------------------------- lifecycle
+    public static void Begin(string name)
+    {
+        tagName = name;
+        md = new Dictionary<string, MD>();
+        mats = new Dictionary<string, Material>();
+        tile = new Dictionary<string, float> {
+            {"Concrete", 4f}, {"Concrete2", 4f}, {"Asphalt", 5f}, {"Brick", 3f}, {"Metal", 2f},
+            {"Wood", 2f}, {"Dark", 4f}, {"Lamp", 4f}, {"Glass", 4f}, {"Plaster", 4f}, {"Roof", 4f}
+        };
+        Map.Clear(); Spawns.Clear(); Waypoints.Clear(); Flicker.Clear();
+        var go = new GameObject(name + "Level");
+        root = go.transform;
+    }
+
+    public static GameObject End()
+    {
+        Flush();
+        var go = root.gameObject;
+        Debug.Log("LEVEL " + tagName + ": spawns=" + Spawns.Count + " waypoints=" + Waypoints.Count + " rects=" + Map.Count);
+        return go;
+    }
+
+    public static Transform Root { get { return root; } }
+
+    // ---------------------------------------------------------------- materials
+    static Material M(string key)
+    {
+        Material m;
+        if (mats.TryGetValue(key, out m)) return m;
+        int hh = key.IndexOf('#');
+        if (hh > 0)
+        {
+            m = new Material(M(key.Substring(0, hh)));
+            Color tc;
+            if (ColorUtility.TryParseHtmlString(key.Substring(hh), out tc))
+            {
+                m.color = tc;
+                if (key.StartsWith("Lamp") && m.HasProperty("_EmissionColor")) m.SetColor("_EmissionColor", tc * 2.0f);
+            }
+            mats[key] = m; return m;
+        }
+        m = Resources.Load<Material>("FpsMats/" + key);
+        if (m == null) m = Resources.Load<Material>("FpsMats/Grey");
+        if (m == null) { var sh = Shader.Find("Standard"); if (sh == null) sh = Shader.Find("Sprites/Default"); m = new Material(sh); m.color = Color.gray; }
+        mats[key] = m;
+        return m;
+    }
+
+    static float Tile(string key) { int hh = key.IndexOf('#'); if (hh > 0) key = key.Substring(0, hh); float t; return tile.TryGetValue(key, out t) ? t : 3f; }
+
+    // ---------------------------------------------------------------- batching
+    static void Quad(MD d, Vector3 a, Vector3 b, Vector3 c, Vector3 e, Vector3 nrm, Vector2 ua, Vector2 ub, Vector2 uc, Vector2 ue)
+    {
+        int i = d.v.Count;
+        d.v.Add(a); d.v.Add(b); d.v.Add(c); d.v.Add(e);
+        d.n.Add(nrm); d.n.Add(nrm); d.n.Add(nrm); d.n.Add(nrm);
+        d.uv.Add(ua); d.uv.Add(ub); d.uv.Add(uc); d.uv.Add(ue);
+        d.t.Add(i); d.t.Add(i + 1); d.t.Add(i + 2); d.t.Add(i); d.t.Add(i + 2); d.t.Add(i + 3);
+    }
+
+    public static void Box(Vector3 c, Vector3 s, string key, Quaternion q, bool collide = true, bool render = true)
+    {
+        if (s.x <= 0.001f || s.y <= 0.001f || s.z <= 0.001f) return;
+        if (collide)
+        {
+            var g = new GameObject("c");
+            g.transform.SetParent(root, false);
+            g.transform.position = c; g.transform.rotation = q;
+            g.AddComponent<BoxCollider>().size = s;
+            g.isStatic = true;
+        }
+        if (!render) return;
+        var mat = M(key);
+        int cx = Mathf.FloorToInt(c.x / 16f), cz = Mathf.FloorToInt(c.z / 16f);
+        string k = key + "|" + cx + "|" + cz;
+        MD d;
+        if (!md.TryGetValue(k, out d)) { d = new MD { m = mat }; md[k] = d; }
+        float tl = Tile(key);
+        Vector3 h = s * 0.5f;
+        System.Func<float, float, float, Vector3> P = (x, y, z) => c + q * new Vector3(x * h.x, y * h.y, z * h.z);
+        System.Func<float, float, Vector2> U = (a, b) => new Vector2(a / tl, b / tl);
+        Vector3 cc = c;
+        Quad(d, P(1, -1, -1), P(1, 1, -1), P(1, 1, 1), P(1, -1, 1), q * Vector3.right,
+            U(cc.z - h.z, cc.y - h.y), U(cc.z - h.z, cc.y + h.y), U(cc.z + h.z, cc.y + h.y), U(cc.z + h.z, cc.y - h.y));
+        Quad(d, P(-1, -1, 1), P(-1, 1, 1), P(-1, 1, -1), P(-1, -1, -1), q * Vector3.left,
+            U(cc.z + h.z, cc.y - h.y), U(cc.z + h.z, cc.y + h.y), U(cc.z - h.z, cc.y + h.y), U(cc.z - h.z, cc.y - h.y));
+        Quad(d, P(-1, 1, -1), P(-1, 1, 1), P(1, 1, 1), P(1, 1, -1), q * Vector3.up,
+            U(cc.x - h.x, cc.z - h.z), U(cc.x - h.x, cc.z + h.z), U(cc.x + h.x, cc.z + h.z), U(cc.x + h.x, cc.z - h.z));
+        Quad(d, P(-1, -1, 1), P(-1, -1, -1), P(1, -1, -1), P(1, -1, 1), q * Vector3.down,
+            U(cc.x - h.x, cc.z + h.z), U(cc.x - h.x, cc.z - h.z), U(cc.x + h.x, cc.z - h.z), U(cc.x + h.x, cc.z + h.z));
+        Quad(d, P(1, -1, 1), P(1, 1, 1), P(-1, 1, 1), P(-1, -1, 1), q * Vector3.forward,
+            U(cc.x + h.x, cc.y - h.y), U(cc.x + h.x, cc.y + h.y), U(cc.x - h.x, cc.y + h.y), U(cc.x - h.x, cc.y - h.y));
+        Quad(d, P(-1, -1, -1), P(-1, 1, -1), P(1, 1, -1), P(1, -1, -1), q * Vector3.back,
+            U(cc.x - h.x, cc.y - h.y), U(cc.x - h.x, cc.y + h.y), U(cc.x + h.x, cc.y + h.y), U(cc.x + h.x, cc.y - h.y));
+    }
+
+    public static void B(float x0, float x1, float y0, float y1, float z0, float z1, string key, bool collide = true, bool render = true)
+    {
+        Box(new Vector3((x0 + x1) / 2f, (y0 + y1) / 2f, (z0 + z1) / 2f), new Vector3(Mathf.Abs(x1 - x0), Mathf.Abs(y1 - y0), Mathf.Abs(z1 - z0)), key, Quaternion.identity, collide, render);
+    }
+
+    static void Flush()
+    {
+        foreach (var kv in md)
+        {
+            var d = kv.Value;
+            if (d.v.Count == 0) continue;
+            var mesh = new Mesh();
+            mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+            mesh.SetVertices(d.v); mesh.SetNormals(d.n); mesh.SetUVs(0, d.uv); mesh.SetTriangles(d.t, 0);
+            mesh.RecalculateBounds();
+            var g = new GameObject(tagName.Substring(0, 1) + "_" + kv.Key);
+            g.transform.SetParent(root, false);
+            g.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var r = g.AddComponent<MeshRenderer>();
+            r.sharedMaterial = d.m;
+            g.isStatic = true;
+        }
+        md.Clear();
+    }
+
+    // ---------------------------------------------------------------- data
+    public static void MR(float x0, float x1, float z0, float z1, int kind, string label = null)
+    { Map.Add(new MapRect { x0 = x0, x1 = x1, z0 = z0, z1 = z1, kind = kind, under = false, label = label, both = false }); }
+
+    // A navigation grid for the squad. Every map calls this after its colliders exist: step is the
+    // probe spacing, and it has to match the map. Ten metres is right in the open; interiors need
+    // four or the nodes land in walls and the squad stands still.
+    public static void Grid(float x0, float x1, float z0, float z1, float step = 10f, float y = 0.1f)
+    {
+        Waypoints.Clear();
+        int mask = ~((1 << 8) | (1 << 2));
+        Physics.SyncTransforms();
+        for (float x = x0; x <= x1 + 0.01f; x += step)
+            for (float z = z0; z <= z1 + 0.01f; z += step)
+            {
+                var p = new Vector3(x, y, z);
+                if (Physics.CheckSphere(p + Vector3.up * 1.0f, 0.45f, mask, QueryTriggerInteraction.Ignore)) continue;
+                Waypoints.Add(p);
+            }
+        if (Waypoints.Count == 0)
+        {
+            Debug.Log("GRID: probe rejected every node, using the open fallback");
+            for (float x = x0 + step; x < x1; x += step * 2f)
+                for (float z = z0 + step; z < z1; z += step * 2f)
+                    Waypoints.Add(new Vector3(x, y, z));
+        }
+    }
+
+    // ---------------------------------------------------------------- ground and walls
+    public static void Slab(float x0, float x1, float z0, float z1, string key, float top = 0f, float thick = 0.4f)
+    { B(x0, x1, top - thick, top, z0, z1, key); }
+
+    public static void Wall(float x0, float x1, float z0, float z1, float h, string key = "Brick", float y0 = 0f)
+    { B(x0, x1, y0, y0 + h, z0, z1, key); }
+
+    // a building mass with a window band per floor and a parapet: the edge of a street or a plaza
+    public static void Building(float x0, float x1, float z0, float z1, float h, string key = "Plaster#6E6A63", float floorH = 3.4f)
+    {
+        B(x0, x1, 0f, h, z0, z1, key);
+        for (float y = floorH * 0.45f; y < h - 1.2f; y += floorH)
+        {
+            B(x0 + 0.1f, x1 - 0.1f, y, y + 1.25f, z0 - 0.06f, z0, "Glass#22303C", false);
+            B(x0 + 0.1f, x1 - 0.1f, y, y + 1.25f, z1, z1 + 0.06f, "Glass#22303C", false);
+            B(x0 - 0.06f, x0, y, y + 1.25f, z0 + 0.1f, z1 - 0.1f, "Glass#22303C", false);
+            B(x1, x1 + 0.06f, y, y + 1.25f, z0 + 0.1f, z1 - 0.1f, "Glass#22303C", false);
+        }
+        B(x0 - 0.15f, x1 + 0.15f, h, h + 0.7f, z0 - 0.15f, z1 + 0.15f, "Concrete");
+    }
+
+    // ---------------------------------------------------------------- kit pieces
+    public static void Container(float x, float z, float yawDeg, string key = "Metal#2E6B3F", float y = 0f)
+    {
+        var q = Quaternion.Euler(0f, yawDeg, 0f);
+        Box(new Vector3(x, y + 1.3f, z), new Vector3(6.0f, 2.6f, 2.44f), key, q);
+        for (int i = -2; i <= 2; i++)
+        {
+            var off = q * new Vector3(i * 1.15f, 0f, 0f);
+            Box(new Vector3(x, y + 1.3f, z) + off + q * new Vector3(0f, 0f, 1.23f), new Vector3(0.10f, 2.5f, 0.06f), "Dark", q, false);
+            Box(new Vector3(x, y + 1.3f, z) + off - q * new Vector3(0f, 0f, 1.23f), new Vector3(0.10f, 2.5f, 0.06f), "Dark", q, false);
+        }
+    }
+
+    // a stacked pair: tall cover you cannot shoot over and cannot climb
+    public static void ContainerStack(float x, float z, float yawDeg, string key = "Metal#8C3A2E")
+    { Container(x, z, yawDeg, key, 0f); Container(x, z, yawDeg, "Metal#4A4436", 2.6f); }
+
+    public static void Barrier(float x0, float x1, float z0, float z1)
+    {
+        B(x0, x1, 0f, 0.95f, z0, z1, "Concrete");
+        B(x0 + 0.1f, x1 - 0.1f, 0.95f, 1.05f, z0 + 0.08f, z1 - 0.08f, "Concrete", false);
+    }
+
+    public static void Crate(float x, float z, float s = 0.9f, float y = 0f)
+    {
+        B(x - s, x + s, y, y + s * 1.2f, z - s, z + s, "Wood");
+        B(x - s - 0.02f, x + s + 0.02f, y + s * 1.2f, y + s * 1.22f, z - s - 0.02f, z + s + 0.02f, "Dark", false);
+    }
+
+    public static void Pallet(float x, float z)
+    {
+        B(x - 0.8f, x + 0.8f, 0f, 0.16f, z - 0.6f, z + 0.6f, "Wood");
+        B(x - 0.8f, x + 0.8f, 0.16f, 0.32f, z - 0.6f, z + 0.6f, "Wood");
+    }
+
+    public static void Barrels(float x, float z, int n = 5, bool alongX = true)
+    {
+        for (int i = 0; i < n; i++)
+        {
+            float ox = alongX ? i * 1.1f : 0f, oz = alongX ? 0f : i * 1.1f;
+            B(x + ox - 0.4f, x + ox + 0.4f, 0f, 0.92f, z + oz - 0.4f, z + oz + 0.4f, "Metal#8C6A2E");
+        }
+    }
+
+    // a parked car: 4.4 x 1.8 m, waist-high cover you can shoot over
+    public static void Car(float x, float z, float yawDeg, string key = "Plaster#7A2E22")
+    {
+        var q = Quaternion.Euler(0f, yawDeg, 0f);
+        Box(new Vector3(x, 0.62f, z), new Vector3(4.4f, 0.8f, 1.8f), key, q);
+        Box(new Vector3(x - 0.15f, 1.28f, z), new Vector3(2.2f, 0.62f, 1.62f), key, q);
+        Box(new Vector3(x - 0.15f, 1.28f, z), new Vector3(2.1f, 0.5f, 1.66f), "Glass#1A2228", q, false);
+        foreach (float wx in new[] { -1.45f, 1.45f })
+            foreach (float wz in new[] { -0.85f, 0.85f })
+            {
+                var w = q * new Vector3(wx, 0f, wz);
+                Box(new Vector3(x, 0.33f, z) + w, new Vector3(0.62f, 0.66f, 0.24f), "Dark", q, false);
+            }
+        var f = q * new Vector3(2.2f, 0f, 0f);
+        Box(new Vector3(x, 0.72f, z) + f, new Vector3(0.06f, 0.22f, 1.3f), "Lamp#FFF2C0", q, false);
+    }
+
+    public static void Truck(float x, float z, float yawDeg = 0f, string key = "Plaster#7A2E22")
+    {
+        var q = Quaternion.Euler(0f, yawDeg, 0f);
+        Box(new Vector3(x, 1.1f, z), new Vector3(4.8f, 1.0f, 2.4f), key, q);
+        Box(new Vector3(x, 2.05f, z) + q * new Vector3(-1.4f, 0f, 0f), new Vector3(2.0f, 0.9f, 2.2f), key, q);
+        Box(new Vector3(x, 2.05f, z) + q * new Vector3(-1.4f, 0f, 0f), new Vector3(1.9f, 0.7f, 2.26f), "Glass#1A2228", q, false);
+        Box(new Vector3(x, 1.75f, z) + q * new Vector3(1.4f, 0f, 0f), new Vector3(2.0f, 0.3f, 2.3f), "Dark", q, false);
+        foreach (float wx in new[] { -1.6f, 1.6f })
+            foreach (float wz in new[] { -1.15f, 1.15f })
+                Box(new Vector3(x, 0.45f, z) + q * new Vector3(wx, 0f, wz), new Vector3(0.9f, 0.9f, 0.3f), "Dark", q, false);
+    }
+
+    // warehouse racking: uprights plus three shelf levels, an aisle either side
+    public static void Rack(float x0, float x1, float z0, float z1, float h = 4.6f)
+    {
+        B(x0, x1, 0f, h, z0, z0 + 0.14f, "Metal#3A4A5C");
+        B(x0, x1, 0f, h, z1 - 0.14f, z1, "Metal#3A4A5C");
+        for (float y = 1.1f; y < h; y += 1.5f) B(x0, x1, y, y + 0.12f, z0, z1, "Metal#3A4A5C");
+        for (float x = x0 + 1.5f; x < x1; x += 2.6f)
+        {
+            B(x - 0.07f, x + 0.07f, 0f, h, z0, z0 + 0.14f, "Metal#2D3A40", false);
+            B(x - 0.07f, x + 0.07f, 0f, h, z1 - 0.14f, z1, "Metal#2D3A40", false);
+        }
+        for (float x = x0 + 0.4f; x < x1 - 0.6f; x += 2.4f)
+            B(x, x + 1.6f, 1.22f, 2.2f, z0 + 0.2f, z1 - 0.2f, "Wood", false);
+    }
+
+    public static void Column(float x, float z, float h, float r = 0.45f, string key = "Concrete")
+    {
+        B(x - r, x + r, 0f, h, z - r, z + r, key);
+        B(x - r - 0.1f, x + r + 0.1f, 0f, 0.25f, z - r - 0.1f, z + r + 0.1f, key, false);
+    }
+
+    // a daylight lamp post: silhouette only, no light, because a phone pays for every point light
+    public static void Lamp(float x, float z, float h = 6.2f)
+    {
+        B(x - 0.15f, x + 0.15f, 0f, 0.5f, z - 0.15f, z + 0.15f, "Plaster#2D3A40");
+        B(x - 0.08f, x + 0.08f, 0.5f, h, z - 0.08f, z + 0.08f, "Plaster#2D3A40");
+        B(x - 0.5f, x + 0.5f, h - 0.1f, h + 0.05f, z - 0.05f, z + 0.05f, "Plaster#2D3A40", false);
+        B(x - 0.45f, x + 0.45f, h - 0.22f, h - 0.1f, z - 0.22f, z + 0.22f, "Lamp#FFB45A", false);
+    }
+
+    public static void Fence(float x0, float x1, float z, float h = 2.3f)
+    {
+        for (float x = x0; x <= x1 + 0.01f; x += 6f)
+            B(x - 0.08f, x + 0.08f, 0f, h, z - 0.1f, z + 0.1f, "Metal");
+        if (x1 > x0) B(x0, x1, 0.35f, h - 0.1f, z - 0.05f, z + 0.05f, "Glass", false);
+    }
+
+    // a ramp: a sloped slab you can walk up. The character controller already allows 50 degrees.
+    public static void Ramp(float x0, float x1, float z0, float z1, float y0, float y1, string key = "Concrete", float thick = 0.35f)
+    {
+        float dz = z1 - z0, dy = y1 - y0;
+        float len = Mathf.Sqrt(dz * dz + dy * dy);
+        float ang = Mathf.Atan2(dy, dz) * Mathf.Rad2Deg;
+        var c = new Vector3((x0 + x1) / 2f, (y0 + y1) / 2f - thick * 0.5f, (z0 + z1) / 2f);
+        Box(c, new Vector3(Mathf.Abs(x1 - x0), thick, len), key, Quaternion.Euler(-ang, 0f, 0f));
+    }
+
+    // stairs: n solid steps, each one under the step limit of the controller
+    public static void Stairs(float x0, float x1, float z0, float z1, float y0, float y1, int n = 14, string key = "Concrete")
+    {
+        float dz = (z1 - z0) / n, dy = (y1 - y0) / n;
+        for (int i = 0; i < n; i++)
+            B(x0, x1, y0, y0 + dy * (i + 1), z0 + dz * i, z0 + dz * (i + 1), key);
+    }
+
+    // a gantry crane spanning a quay: two legs, a beam, a trolley and a hook. The beam is high enough
+    // to walk under, so the crane is a sightline break and a silhouette, not a wall.
+    public static void Crane(float x, float z, float span, float yawDeg = 0f, float h = 14f)
+    {
+        var q = Quaternion.Euler(0f, yawDeg, 0f);
+        foreach (float s in new[] { -1f, 1f })
+        {
+            var leg = q * new Vector3(0f, 0f, s * span * 0.5f);
+            for (int k = -1; k <= 1; k += 2)
+            {
+                var f = q * new Vector3(k * 2.2f, 0f, 0f);
+                Box(new Vector3(x, h * 0.5f, z) + leg + f, new Vector3(0.5f, h, 0.5f), "Metal#D08A2E", q);
+            }
+            Box(new Vector3(x, h * 0.55f, z) + leg, new Vector3(4.6f, 0.4f, 0.4f), "Metal#D08A2E", q, false);
+        }
+        Box(new Vector3(x, h + 0.5f, z), new Vector3(1.6f, 1.0f, span + 4f), "Metal#D08A2E", q, false);
+        Box(new Vector3(x, h - 0.3f, z), new Vector3(2.4f, 0.8f, 3.2f), "Metal#3A4A5C", q, false);
+        Box(new Vector3(x, h - 6f, z), new Vector3(0.16f, 11f, 0.16f), "Dark", q, false);
+        Box(new Vector3(x, h - 11.6f, z), new Vector3(1.0f, 0.7f, 1.0f), "Metal#3A4A5C", q, false);
+    }
+
+    // a moored hull along the quay: one long box with a bow taper, a deck lip and a superstructure
+    public static void ShipHull(float x0, float x1, float z0, float z1, float deckY = 3.2f)
+    {
+        B(x0, x1, -1.6f, deckY, z0, z1, "Metal#2E3A44");
+        B(x0, x1, deckY, deckY + 0.5f, z0 - 0.3f, z1 + 0.3f, "Metal#8C3A2E", false);
+        // bow: three steps in, so the end reads as a point from the quay
+        float w = z1 - z0;
+        for (int i = 0; i < 3; i++)
+            B(x1 - 2f * (i + 1), x1 - 2f * i, -1.6f, deckY, z0 + w * 0.12f * i, z1 - w * 0.12f * i, "Metal#2E3A44", i == 0);
+        // superstructure aft, and a funnel
+        float sx = x0 + 14f;
+        B(sx - 7f, sx + 7f, deckY, deckY + 11f, z0 + 1.5f, z1 - 1.5f, "Plaster#D8DCE0");
+        for (float y = deckY + 3f; y < deckY + 10f; y += 2.6f)
+            B(sx - 7.1f, sx + 7.1f, y, y + 1.1f, z0 + 1.6f, z1 - 1.6f, "Glass#1A2228", false);
+        B(sx - 2f, sx + 2f, deckY + 11f, deckY + 15f, z0 + 4f, z1 - 4f, "Metal#8C3A2E");
+        B(sx - 1.6f, sx + 1.6f, deckY + 15f, deckY + 15.4f, z0 + 4.4f, z1 - 4.4f, "Dark", false);
+    }
+
+    public static void Bollard(float x, float z)
+    {
+        B(x - 0.28f, x + 0.28f, 0f, 0.85f, z - 0.28f, z + 0.28f, "Metal#3A4A5C");
+        B(x - 0.42f, x + 0.42f, 0.85f, 1.0f, z - 0.42f, z + 0.42f, "Metal#3A4A5C", false);
+    }
+
+    // the water itself: a flat emissive-dark slab with a slow-moving tint, no collision
+    public static void Water(float x0, float x1, float z0, float z1, float y = -2.6f)
+    {
+        B(x0, x1, y - 0.1f, y, z0, z1, "Lamp#16333F", false, true);
+    }
+
+    // ---------------------------------------------------------------- lighting
+    public static Light Point(Vector3 p, float range, float intensity, Color c)
+    {
+        var g = new GameObject("L");
+        g.transform.SetParent(root, false);
+        g.transform.position = p;
+        var l = g.AddComponent<Light>();
+        l.type = LightType.Point; l.range = range; l.intensity = intensity; l.color = c; l.shadows = LightShadows.None;
+        return l;
+    }
+
+    public static void Spawn(float x, float z, float y = 0.1f) { Spawns.Add(new Vector3(x, y, z)); }
+}
