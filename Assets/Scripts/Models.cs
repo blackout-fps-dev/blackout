@@ -249,6 +249,9 @@ public class Human
     public bool soldierMode; Vector3 visualBase; Quaternion visualBaseRot;
 
     public Transform root, visual, headBone, handBone; public GameObject gun; public Transform head;
+    // Foot reference for grounding. The renderer bounds cannot be used for this: localBounds are grown
+    // 1.8x downwards for animation culling, so their min.y sits far below his soles.
+    public Transform footL, footR, toeL, toeR; public float sole;
     public Renderer[] rs;
     PlayableGraph graph; AnimationMixerPlayable mix; AnimationClipPlayable[] cp; float[] tm, wt;
     A baseA = A.Idle, one = A.Idle; float oneT; public bool dead; float deadHold;
@@ -344,6 +347,23 @@ public class Human
             var b2 = srs[0].bounds; foreach (var s in srs) b2.Encapsulate(s.bounds);
             h.visual.localPosition = new Vector3(0, parent.position.y - b2.min.y, 0);
         }
+        // the bones that tell us where his soles are, and how far the lowest of them sits above the
+        // sole in this bind pose. Measured once, here, before the local bounds are inflated.
+        h.footL = FindLike(inst.transform, "LeftFoot"); if (h.footL == null) h.footL = Find(inst.transform, "foot_l");
+        h.footR = FindLike(inst.transform, "RightFoot"); if (h.footR == null) h.footR = Find(inst.transform, "foot_r");
+        h.toeL = FindLike(inst.transform, "LeftToeBase"); if (h.toeL == null) h.toeL = Find(inst.transform, "ball_l");
+        h.toeR = FindLike(inst.transform, "RightToeBase"); if (h.toeR == null) h.toeR = Find(inst.transform, "ball_r");
+        if (srs.Length > 0 && h.footL != null && h.footR != null)
+        {
+            float mMin = float.MaxValue;
+            foreach (var s in srs) if (s.bounds.size.y > 0.01f) mMin = Mathf.Min(mMin, s.bounds.min.y);
+            float fLow = Mathf.Min(h.footL.position.y, h.footR.position.y);
+            if (h.toeL != null) fLow = Mathf.Min(fLow, h.toeL.position.y);
+            if (h.toeR != null) fLow = Mathf.Min(fLow, h.toeR.position.y);
+            if (mMin < float.MaxValue) h.sole = fLow - mMin;
+        }
+        Debug.Log("FEETBONES " + parent.name + " footL=" + (h.footL != null) + " footR=" + (h.footR != null) +
+                  " toeL=" + (h.toeL != null) + " sole=" + h.sole.ToString("0.000"));
         AnimationClip[] useClips = clips;
         if (useSoldier)
         {

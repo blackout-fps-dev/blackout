@@ -102,6 +102,19 @@ public class FpsGame : MonoBehaviour
 
         BuildLighting();
         Level.Build();
+        // does the yard actually have a floor collider everywhere a soldier can stand? A miss here is a
+        // hole in the level, and it is the one thing that would leave a soldier with no floor to find.
+        Physics.SyncTransforms();
+        {
+            int miss = 0, wpn = 0;
+            foreach (var w in Level.Waypoints)
+            {
+                wpn++;
+                RaycastHit hh;
+                if (!Physics.Raycast(w + Vector3.up * 3f, Vector3.down, out hh, 10f, ~0, QueryTriggerInteraction.Ignore)) miss++;
+            }
+            Debug.Log("YARD collider audit: " + wpn + " waypoints, " + miss + " with no floor under them");
+        }
         BuildNav();
         BuildBreakables();
         BuildPlayer();
@@ -485,6 +498,7 @@ public class FpsGame : MonoBehaviour
         var e = new Enemy();
         e.team = i < PerTeam ? TeamPlayer : TeamRival;
         var root = new GameObject("Enemy" + i).transform;
+        charRoots.Add(root);
         e.home = SpawnPoint(e.team, i);
         root.position = e.home;
         Human hm = null;
@@ -516,6 +530,11 @@ public class FpsGame : MonoBehaviour
             head.transform.localScale = Vector3.one * 0.38f;
             head.GetComponent<Renderer>().sharedMaterial = matSkin;
             head.name = "Head";
+        }
+        {
+            float gy; string what; bool ok = GroundY(root.position, out gy, out what);
+            Debug.Log("GROUNDSPAWN " + root.name + " team=" + e.team + " spawnY=" + root.position.y.ToString("0.000") +
+                      " floor=" + (ok ? gy.ToString("0.000") : "MISS") + " on=" + what);
         }
         e.cls = i % 4;
         switch (e.cls)
@@ -639,60 +658,126 @@ public class FpsGame : MonoBehaviour
     }
 
     static readonly RaycastHit[] gbuf = new RaycastHit[32];
-    // The visual is placed by measuring its bounds once, before it has ever animated. A pose whose
-    // feet hang lower than the bind pose leaves him drawn from the ankles down inside the floor, which
-    // is what he saw on the yard. This measures the drawn mesh again once the animation is running and
-    // lifts the visual so its lowest drawn point sits on the root, which is already snapped to ground.
-    void SettleFeet(Enemy e)
+    static readonly System.Collections.Generic.HashSet<Transform> charRoots = new System.Collections.Generic.HashSet<Transform>();
+    static bool IsChar(Collider c)
     {
-        if (e == null || e.h == null || e.h.visual == null || e.t == null) return;
-        var srs = e.h.visual.GetComponentsInChildren<Renderer>();
-        if (srs == null || srs.Length == 0) return;
-        float minY = float.MaxValue;
-        foreach (var r in srs) if (r != null && r.enabled && r.bounds.size.y > 0.001f) minY = Mathf.Min(minY, r.bounds.min.y);
-        if (minY == float.MaxValue) return;
-        float lift = e.t.position.y - minY;
-        if (Mathf.Abs(lift) < 0.01f) { Debug.Log("FEET " + e.t.name + " ok"); return; }
-        var lp = e.h.visual.localPosition;
-        e.h.visual.localPosition = new Vector3(lp.x, lp.y + lift, lp.z);
-        Debug.Log("FEET " + e.t.name + " lift=" + lift.ToString("0.00") + " rootY=" + e.t.position.y.ToString("0.00"));
+        if (c == null) return false;
+        var t = c.transform;
+        while (t != null) { if (charRoots.Contains(t)) return true; t = t.parent; }
+        return false;
+    }
+
+    // The floor under a soldier, measured against the level's own colliders. Two things were wrong
+    // before: the ray started inside his own capsule and could also stop on another soldier, and the
+    // placement used the renderer bounds, whose local bounds are grown 1.8x downwards for animation
+    // culling, so their lowest point sits well under his soles. That is why some soldiers floated and
+    // others were half buried: the error was per character, not one global offset.
+    bool GroundY(Vector3 p, out float y, out string what)
+    {
+        y = p.y; what = "none";
+        int n = Physics.RaycastNonAlloc(p + Vector3.up * 3.0f, Vector3.down, gbuf, 12f, NavMask, QueryTriggerInteraction.Ignore);
+        float best = float.MinValue; bool any = false;
+        for (int i = 0; i < n; i++)
+        {
+            var h = gbuf[i];
+            if (h.point.y > p.y + 2.2f) continue;      // a roof, or the level above him
+            if (IsChar(h.collider)) continue;          // never stand on another soldier
+            if (!any || h.point.y > best) { best = h.point.y; any = true; what = h.collider.name; }
+        }
+        if (!any) return false;
+        y = best; return true;
     }
 
     void Ground(Enemy e, float dt)
     {
-        if (e.footFix > 0f) { e.footFix -= dt; if (e.footFix <= 0f) SettleFeet(e); }
         var p = e.t.position;
-        float gy = e.gy; bool found = false;
-        RaycastHit h;
-        if (Physics.Raycast(p + Vector3.up * 1.2f, Vector3.down, out h, 3.5f, NavMask, QueryTriggerInteraction.Ignore))
+        float gy; string what;
+        if (GroundY(p, out gy, out what))
         {
-            gy = h.point.y; found = true;
-        }
-        else
-        {
-            // nothing within reach of his boots: he is over a stairwell, a hole, a trench or the
-            // other level of a two floor map. Look down from well above him and take the highest
-            // surface that is not a ceiling, so a stale height can never leave him floating or
-            // standing inside the floor.
-            int n = Physics.RaycastNonAlloc(p + Vector3.up * 12f, Vector3.down, gbuf, 40f, NavMask, QueryTriggerInteraction.Ignore);
-            float best = 0f; bool any = false;
-            for (int i = 0; i < n; i++)
-            {
-                float y = gbuf[i].point.y;
-                if (y > p.y + 3.5f) continue;              // a ceiling or the level above him
-                if (!any || y > best) { best = y; any = true; }
-            }
-            if (any) { gy = best; found = true; }
-        }
-        if (found)
-        {
-            // a spawn, a respawn or a jump between levels is snapped, never eased, so he is never
-            // drawn halfway into the ground while the height catches up
+            // a spawn, a respawn or a step between levels is snapped, never eased, so he is never drawn
+            // halfway into the floor while the height catches up
             if (e.snap || Mathf.Abs(gy - e.gy) > 1.2f) { e.gy = gy; e.snap = false; }
             else e.gy = Mathf.Lerp(e.gy, gy, Mathf.Clamp01(dt * 14f));
         }
         else if (e.snap) { e.gy = p.y; e.snap = false; }
         p.y = e.gy; e.t.position = p;
+    }
+
+    // Runs after the animation has evaluated, which is the only place this can be right: the clip moves
+    // the skeleton, so the soles have to be measured from the bones of the current pose, not from a
+    // measurement taken once at spawn.
+    void FeetAlign(Enemy e, float dt)
+    {
+        if (e == null || e.h == null || e.h.visual == null || e.h.footL == null || e.h.footR == null) return;
+        float low = Mathf.Min(e.h.footL.position.y, e.h.footR.position.y);
+        if (e.h.toeL != null) low = Mathf.Min(low, e.h.toeL.position.y);
+        if (e.h.toeR != null) low = Mathf.Min(low, e.h.toeR.position.y);
+        float d = (e.t.position.y + e.h.sole) - low;
+        if (Mathf.Abs(d) < 0.002f) return;
+        // a spawn or a level change lands at once; afterwards it tracks the pose, which is what keeps a
+        // planted foot on the floor through the run cycle instead of hovering with the clip
+        float k = Mathf.Abs(d) > 0.25f ? 1f : Mathf.Clamp01(dt * 25f);
+        var lp = e.h.visual.localPosition;
+        lp.y += d * k;
+        e.h.visual.localPosition = lp;
+    }
+
+    // A temporary readout for this one build: the measured floor under every soldier against his own
+    // Y and his lowest foot, on screen for the first fifteen seconds of a match so it can be
+    // screenshotted without a PC, a cable or a log reader. It removes itself; nothing else depends on it.
+    float groundDbgT, groundDbgRefresh; string[] groundDbg = new string[10]; int groundDbgN;
+    void UpdateGroundDbg(float dt)
+    {
+        if (groundDbgT <= 0f) return;
+        groundDbgT -= dt;
+        groundDbgRefresh -= dt;
+        if (groundDbgRefresh > 0f) return;
+        groundDbgRefresh = 0.5f;
+        groundDbgN = 0;
+        for (int i = 0; i < enemies.Count && groundDbgN < groundDbg.Length; i++)
+        {
+            var e = enemies[i];
+            if (e == null || e.t == null || e.h == null) continue;
+            float gy; string what; bool ok = GroundY(e.t.position, out gy, out what);
+            float fy = e.h.footL != null ? e.h.footL.position.y : e.t.position.y;
+            if (e.h.footR != null) fy = Mathf.Min(fy, e.h.footR.position.y);
+            groundDbg[groundDbgN++] = e.t.name + " floor " + (ok ? gy.ToString("0.00") : "MISS") +
+                "  root " + e.t.position.y.ToString("0.00") + "  foot " + fy.ToString("0.00");
+        }
+    }
+
+    float groundLogT;
+    void LateUpdate()
+    {
+        if (state != St.Playing || enemies == null || enemies.Count == 0) return;
+        float dt = Time.deltaTime;
+        for (int i = 0; i < enemies.Count; i++)
+        {
+            var e = enemies[i];
+            if (e == null || e.t == null || e.h == null || e.hp <= 0f) continue;
+            FeetAlign(e, dt);
+        }
+        UpdateGroundDbg(dt);
+        // numbers that can be checked without playing: the measured floor under each soldier against his
+        // own Y, five seconds in and every ten after that
+        groundLogT += dt;
+        if (groundLogT > 5f)
+        {
+            groundLogT = 0f;
+            for (int i = 0; i < enemies.Count; i++)
+            {
+                var e = enemies[i];
+                if (e == null || e.t == null || e.h == null) continue;
+                float gy; string what; bool ok = GroundY(e.t.position, out gy, out what);
+                float fy = e.h.footL != null ? e.h.footL.position.y : e.t.position.y;
+                if (e.h.footR != null) fy = Mathf.Min(fy, e.h.footR.position.y);
+                if (e.h.toeL != null) fy = Mathf.Min(fy, e.h.toeL.position.y);
+                if (e.h.toeR != null) fy = Mathf.Min(fy, e.h.toeR.position.y);
+                Debug.Log("GROUND " + e.t.name + " team=" + e.team + " floor=" + (ok ? gy.ToString("0.000") : "MISS") +
+                          " root=" + e.t.position.y.ToString("0.000") + " lowestFoot=" + fy.ToString("0.000") +
+                          " sole=" + e.h.sole.ToString("0.000") + " on=" + what);
+            }
+        }
     }
 
     int Alive(int team) { int n = 0; foreach (var e in enemies) if (e.team == team && e.t.gameObject.activeSelf && e.hp > 0) n++; return n; }
@@ -1218,7 +1303,7 @@ public class FpsGame : MonoBehaviour
         if (weapon != null) weapon.gameObject.SetActive(s != St.Splash && s != St.Title && s != St.Menu);
     }
 
-    void StartGame() { lives = LivesMax; matchKills = 0; matchWon = false; Respawn(); SetState(St.Playing); }
+    void StartGame() { lives = LivesMax; matchKills = 0; matchWon = false; Respawn(); SetState(St.Playing); groundDbgT = 15f; groundDbgRefresh = 0f; }
 
     // bloom and grading: one switch that the video tab drives
     void ApplyPost()
@@ -3186,6 +3271,14 @@ public class FpsGame : MonoBehaviour
         Txt(new Rect(mmX, mmY - H * 0.088f, mmS * 2.6f, H * 0.026f), Loc.F("hud.clear", matchKills, WinKills, lives), sSmall, FS(0.019f), new Color(1, 1, 1, 0.6f), TextAnchor.MiddleLeft);
         Compass(new Rect(mmX, mmY - H * 0.040f, mmS, H * 0.028f));
         DrawMiniMap(new Rect(mmX, mmY, mmS, mmS));
+
+        // temporary ground readout, first fifteen seconds of a match only
+        if (groundDbgT > 0f && groundDbgN > 0)
+        {
+            for (int i = 0; i < groundDbgN; i++)
+                Txt(new Rect(W * 0.02f, H * 0.20f + i * H * 0.022f, W * 0.6f, H * 0.022f), groundDbg[i], sSmall, FS(0.016f), new Color(1f, 0.95f, 0.4f, 0.85f), TextAnchor.MiddleLeft);
+            Txt(new Rect(W * 0.02f, H * 0.20f - H * 0.024f, W * 0.6f, H * 0.022f), "GROUND CHECK (temporary, 15 s)", sSmall, FS(0.016f), new Color(1f, 0.6f, 0.3f, 0.9f), TextAnchor.MiddleLeft);
+        }
 
         // fps overlay
         if (FpsSettings.showFps)
