@@ -222,6 +222,7 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
             UnityEngine.Rendering.GraphicsDeviceType.OpenGLES3
         });
 
+        ApplySplash();
         ConfigureSigning();
         AppIcon.Run();
         AssetDatabase.SaveAssets();
@@ -229,6 +230,45 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         // the CC0 soldier ships as an fbx plus four loose texture maps: build its PBR material here
         SoldierMat.Run();
         GunsMat.Run();
+    }
+
+    // The app opens on a black window while Unity starts and loads the first scene. That window is
+    // the engine, not the game, and on a phone it is seconds long - he reads it as the game being
+    // broken and has said so twice. The Unity splash is the one thing drawn during that time, so it
+    // is the one place a logo can be on screen before the game itself draws: put our mark and our
+    // background on it instead of leaving a black frame with Unity's.
+    static void ApplySplash()
+    {
+        try
+        {
+            PlayerSettings.SplashScreen.show = true;
+            PlayerSettings.SplashScreen.backgroundColor = new Color(0.018f, 0.020f, 0.026f);
+            var logo = SplashLogo();
+            if (logo == null) { Debug.LogWarning("SPLASH: no logo sprite, the Unity mark stays on our background"); return; }
+            try { PlayerSettings.SplashScreen.showUnityLogo = false; } catch (System.Exception e) { Debug.LogWarning("SPLASH: cannot hide the Unity mark: " + e.Message); }
+            PlayerSettings.SplashScreen.logos = new[] { PlayerSettings.SplashScreenLogo.Create(3f, logo) };
+            Debug.Log("SPLASH: background set, our logo on the splash, unityLogo=" + PlayerSettings.SplashScreen.showUnityLogo);
+        }
+        catch (System.Exception e) { Debug.LogWarning("SPLASH: " + e.Message); }
+    }
+
+    // The logo has to be a real sprite asset: PlayerSettings cannot serialise one built in memory,
+    // which is the trap the launcher icon fell into. The helmet from the icon source is the mark.
+    static Sprite SplashLogo()
+    {
+        const string src = "Assets/Editor/AppIconSource.png", dst = "Assets/AppIcons/splash_logo.png";
+        if (!File.Exists(src)) return null;
+        Directory.CreateDirectory("Assets/AppIcons");
+        if (!File.Exists(dst)) { File.Copy(src, dst, true); AssetDatabase.ImportAsset(dst); }
+        var ti = AssetImporter.GetAtPath(dst) as TextureImporter;
+        if (ti != null && (ti.textureType != TextureImporterType.Sprite || !ti.alphaIsTransparency))
+        {
+            ti.textureType = TextureImporterType.Sprite;
+            ti.spriteImportMode = SpriteImportMode.Single;
+            ti.alphaIsTransparency = true;
+            ti.SaveAndReimport();
+        }
+        return AssetDatabase.LoadAssetAtPath<Sprite>(dst);
     }
 
     // One signing key, used by every build, forever. Without this Unity signs each cloud build
