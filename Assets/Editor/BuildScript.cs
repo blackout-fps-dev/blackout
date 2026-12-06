@@ -64,6 +64,7 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         try { Retarget.Run(); } catch (System.Exception e) { Debug.LogWarning("RETARGET: " + e.Message); }
         if (!File.Exists("Assets/Scenes/Fps.unity") || !File.Exists("Assets/Resources/FpsMats/Fx.mat") || !File.Exists("Assets/Resources/FpsMats/Concrete.mat") || !File.Exists("Assets/Resources/FpsMats/Sky.mat")) MakeAssets();
         ApplySettings();
+        try { GunRigLog.Run(); } catch (System.Exception e) { Debug.LogWarning("MUZZLE: probe failed: " + e.Message); }
     }
 
     static void MakeAssets()

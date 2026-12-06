@@ -43,11 +43,15 @@ public class FpsGame : MonoBehaviour
 
     // ---- fx ----
     class Tracer { public LineRenderer lr; public float life; }
+    // A flat billboard carrying the radial glow texture: muzzle flash, impact spark, smoke.
+    // Nothing round ever flies through the air, so a shot cannot fill the screen with spheres.
+    class Glow { public Transform t; public Material m; public float life, max, s0, s1; public Color c; }
     readonly List<Tracer> tracers = new List<Tracer>();
-    readonly List<GameObject> sparks = new List<GameObject>();
-    readonly List<float> sparkLife = new List<float>();
+    readonly List<Glow> glows = new List<Glow>();
+    Transform flashQuad;
 
-    Material matGrey, matDark, matCrate, matRed, matSkin, matGun, matFx;
+    Material matGrey, matDark, matCrate, matRed, matSkin, matGun, matFx, matTracer, matSmoke;
+    Texture2D texGlow; Mesh quadMesh;
     Texture2D white;
     string error;
     float fpsSmooth = 60f;
@@ -79,6 +83,10 @@ public class FpsGame : MonoBehaviour
         matFx = LoadMat("Fx", new Color(1f, 0.85f, 0.4f), 0f);
         matBrick = LoadMat("BrickDebris", new Color(0.52f, 0.26f, 0.19f), 0.05f);
         matGren = LoadMat("Grenade", new Color(0.20f, 0.26f, 0.17f), 0.35f);
+        texGlow = GlowTexture();
+        quadMesh = Quad();
+        matTracer = FxMat("Shaders/Fx", new Color(1f, 0.86f, 0.52f, 0.95f), true);
+        matSmoke = FxMat("Shaders/Smoke", new Color(0.52f, 0.50f, 0.47f, 0.55f), false);
 
         BuildLighting();
         MetroMap.Build();
@@ -111,6 +119,95 @@ public class FpsGame : MonoBehaviour
             if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", gloss);
         }
         return m;
+    }
+
+    // A soft white dot on black, used by every flash, spark and smoke quad.
+    Texture2D GlowTexture()
+    {
+        int n = 64; var t = new Texture2D(n, n, TextureFormat.RGBA32, false);
+        t.wrapMode = TextureWrapMode.Clamp; t.filterMode = FilterMode.Bilinear;
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                float dx = (x + 0.5f) / n * 2f - 1f, dy = (y + 0.5f) / n * 2f - 1f;
+                float d = Mathf.Sqrt(dx * dx + dy * dy);
+                float a = Mathf.Clamp01(1f - d); a *= a;
+                t.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+            }
+        t.Apply();
+        return t;
+    }
+
+    Mesh Quad()
+    {
+        var m = new Mesh(); m.name = "Quad";
+        m.vertices = new[] { new Vector3(-0.5f, -0.5f, 0f), new Vector3(0.5f, -0.5f, 0f), new Vector3(0.5f, 0.5f, 0f), new Vector3(-0.5f, 0.5f, 0f) };
+        m.uv = new[] { new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(0f, 1f) };
+        m.triangles = new[] { 0, 2, 1, 0, 3, 2 };
+        m.RecalculateBounds();
+        return m;
+    }
+
+    Material FxMat(string path, Color c, bool additive)
+    {
+        var sh = Resources.Load<Shader>(path);
+        if (sh == null) sh = Shader.Find(additive ? "Hidden/BlackoutFx" : "Hidden/BlackoutSmoke");
+        if (sh == null) sh = Shader.Find("Sprites/Default");
+        if (sh == null) return null;
+        var m = new Material(sh);
+        m.SetTexture("_MainTex", texGlow);
+        m.color = c;
+        m.renderQueue = 3100;
+        return m;
+    }
+
+    // One flat billboard. It fades and grows over `life` seconds and is gone; nothing is thrown.
+    void SpawnGlow(Vector3 p, float s0, float s1, float life, Color c, bool smoke)
+    {
+        var go = new GameObject(smoke ? "Smoke" : "Glow");
+        go.transform.position = p;
+        go.transform.rotation = Quaternion.LookRotation(cam != null ? -cam.forward : Vector3.back);
+        go.transform.localScale = Vector3.one * s0;
+        var mf = go.AddComponent<MeshFilter>(); mf.sharedMesh = quadMesh;
+        var mr = go.AddComponent<MeshRenderer>();
+        mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        mr.receiveShadows = false;
+        var baseMat = smoke ? matSmoke : matTracer;
+        Material m = baseMat != null ? new Material(baseMat) : null;
+        if (m != null) { m.SetTexture("_MainTex", texGlow); m.color = c; }
+        mr.sharedMaterial = m;
+        glows.Add(new Glow { t = go.transform, m = m, life = life, max = life, s0 = s0, s1 = s1, c = c });
+    }
+
+    // Muzzle flash: three crossed quads on the muzzle plus the light, both gone in 45 ms.
+    void BuildFlash()
+    {
+        var holder = new GameObject("Flash").transform; holder.SetParent(muzzle, false);
+        holder.localPosition = new Vector3(0f, 0f, 0.02f);
+        for (int i = 0; i < 3; i++)
+        {
+            var q = new GameObject("FlashQuad").transform; q.SetParent(holder, false);
+            q.localRotation = Quaternion.Euler(0f, 0f, i * 30f);
+            q.localScale = new Vector3(0.17f, 0.17f, 1f);
+            var mf = q.gameObject.AddComponent<MeshFilter>(); mf.sharedMesh = quadMesh;
+            var mr = q.gameObject.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = matTracer;
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+        flashQuad = holder;
+        holder.gameObject.SetActive(false);
+    }
+
+    void MuzzleFlash()
+    {
+        if (muzzleLight != null) muzzleLight.intensity = 7f;
+        flashT = 0.045f;
+        if (flashQuad != null)
+        {
+            flashQuad.gameObject.SetActive(true);
+            flashQuad.localRotation = Quaternion.Euler(0f, 0f, UnityEngine.Random.Range(0f, 360f));
+            flashQuad.localScale = Vector3.one * UnityEngine.Random.Range(0.85f, 1.25f);
+        }
     }
 
     void BuildLighting()
@@ -228,7 +325,8 @@ public class FpsGame : MonoBehaviour
         weapon.localPosition = new Vector3(0.22f, -0.22f, 0.45f);
         ApplyAttachments();
         BuildWeaponModel(0);
-        BuildHand();
+        handR = MakeGlove("HandR", false);
+        handL = MakeGlove("HandL", true);
     }
 
     Transform Part(Transform parent, Vector3 lp, Vector3 size)
@@ -724,8 +822,8 @@ public class FpsGame : MonoBehaviour
         if (mag > wpns[curW].mag) mag = wpns[curW].mag;
     }
     int curW = 0; readonly int[] ammoW = { 30, 12, 32, 6, 1, 5, 75 }; readonly int[] resW = { 120, 48, 128, 30, 0, 30, 225 };
-    static readonly string[] GunModel = { "M4A1", "Makarov", "Suomi_KP", "Shotgun", "", "Sniper", "Grease_Gun" };
-    static readonly float[] GunLen = { 1.00f, 0.40f, 0.82f, 1.08f, 0f, 1.28f, 1.06f }, GunTop = { 0.06f, 0.05f, 0.05f, 0.06f, 0f, 0.055f, 0.07f }, GunZ = { 0.30f, 0.22f, 0.26f, 0.32f, 0f, 0.34f, 0.32f };
+    public static readonly string[] GunModel = { "M4A1", "Makarov", "Suomi_KP", "Shotgun", "", "Sniper", "Grease_Gun" };
+    public static readonly float[] GunLen = { 1.00f, 0.40f, 0.82f, 1.08f, 0f, 1.28f, 1.06f };
     float reloadTotal = 2f; int reloadStage;
     int shotIdx; float recoilIdxT, spreadAdd, spread = 0.5f, hitMarkerT; bool hitKill;
     class DmgNum { public Vector3 p; public float v, t, head; }
@@ -983,9 +1081,29 @@ public class FpsGame : MonoBehaviour
     }
 
     // ================================================================ weapon models
+    // The right hand's anchor in weapon space. Every gun model is slid until its own pistol grip
+    // lands here, so the gun is held at the grip instead of being centred on its bounding box.
+    public static readonly Vector3[] GunGripAt = {
+        new Vector3(0f, -0.105f, 0.10f),   // M4A1
+        new Vector3(0f, -0.100f, 0.13f),   // Makarov
+        new Vector3(0f, -0.100f, 0.12f),   // Suomi
+        new Vector3(0f, -0.105f, 0.10f),   // Shotgun
+        new Vector3(0f, -0.090f, 0.03f),   // knife handle
+        new Vector3(0f, -0.105f, 0.10f),   // Sniper
+        new Vector3(0f, -0.105f, 0.10f)    // Grease gun
+    };
+    static readonly bool[] TwoHanded = { true, true, true, true, false, true, true };
+
+    Vector3 gripNow = new Vector3(0f, -0.105f, 0.10f), foreNow = new Vector3(0f, -0.06f, 0.34f);
+
     void BuildWeaponModel(int w)
     {
         for (int i = weapon.childCount - 1; i >= 0; i--) Destroy(weapon.GetChild(i).gameObject);
+        magObj = null; chargeObj = null;
+        gripNow = GunGripAt[w];
+        foreNow = gripNow + new Vector3(0f, 0.035f, 0.30f);
+        Vector3 muz = gripNow + new Vector3(0f, 0.10f, 0.50f);
+        bool real = false;
         if (w == 4)
         {
             var kpf = Resources.Load<GameObject>("Models/Guns/Knife");
@@ -993,7 +1111,8 @@ public class FpsGame : MonoBehaviour
             {
                 var kg = Instantiate(kpf); kg.name = "GunModel";
                 foreach (var c in kg.GetComponentsInChildren<Collider>()) Destroy(c);
-                var kmp = Models.FitGun(kg, weapon, 0.34f, -0.01f, 0.30f);
+                var rig = Models.FitGun(kg, weapon, 0.34f, gripNow);
+                gripNow = rig.grip; foreNow = rig.fore; muz = rig.muzzle;
                 var kmat = Resources.Load<Material>("Models/Guns/Knife_Mat");
                 if (kmat != null)
                     foreach (var r in kg.GetComponentsInChildren<Renderer>())
@@ -1002,67 +1121,70 @@ public class FpsGame : MonoBehaviour
                         for (int i = 0; i < karr.Length; i++) karr[i] = kmat;
                         r.sharedMaterials = karr;
                     }
-                muzzle = new GameObject("Muzzle").transform; muzzle.SetParent(weapon, false); muzzle.localPosition = kmp;
-                muzzleLight = muzzle.gameObject.AddComponent<Light>();
-                muzzleLight.type = LightType.Point; muzzleLight.range = 3f; muzzleLight.intensity = 0f;
-                muzzleLight.color = Color.white; muzzleLight.shadows = LightShadows.None;
-                return;
+                real = true;
             }
-            var bl = Part(weapon, new Vector3(0f, 0.005f, 0.17f), new Vector3(0.026f, 0.075f, 0.30f));
-            bl.localRotation = Quaternion.Euler(0, 0, 0);
-            Part(weapon, new Vector3(0f, 0.038f, 0.30f), new Vector3(0.020f, 0.028f, 0.10f));
-            Part(weapon, new Vector3(0f, -0.055f, 0.10f), new Vector3(0.030f, 0.020f, 0.16f));
-            Part(weapon, new Vector3(0f, 0f, -0.03f), new Vector3(0.052f, 0.085f, 0.022f));
-            Part(weapon, new Vector3(0f, -0.005f, -0.13f), new Vector3(0.036f, 0.052f, 0.17f));
-            muzzle = new GameObject("Muzzle").transform; muzzle.SetParent(weapon, false); muzzle.localPosition = new Vector3(0f, 0.02f, 0.36f);
-            muzzleLight = muzzle.gameObject.AddComponent<Light>();
-            muzzleLight.type = LightType.Point; muzzleLight.range = 6f; muzzleLight.intensity = 0f;
-            muzzleLight.color = new Color(1f, 0.8f, 0.6f); muzzleLight.shadows = LightShadows.None;
-            return;
-        }
-        var pf = Resources.Load<GameObject>("Models/Guns/" + GunModel[w]);
-        if (pf != null)
-        {
-            var g = Instantiate(pf); g.name = "GunModel";
-            foreach (var c in g.GetComponentsInChildren<Collider>()) Destroy(c);
-            var mp = Models.FitGun(g, weapon, GunLen[w], GunTop[w], GunZ[w]);
-            var gunMat = Resources.Load<Material>("Models/Guns/" + GunModel[w] + "_Mat");
-            if (gunMat != null)
-                foreach (var r in g.GetComponentsInChildren<Renderer>())
-                {
-                    var arr = new Material[Mathf.Max(1, r.sharedMaterials.Length)];
-                    for (int i = 0; i < arr.Length; i++) arr[i] = gunMat;
-                    r.sharedMaterials = arr;
-                }
-            // The Makarov pack ships the spare magazine as a separate child that sits beside the
-            // pistol once the model is assembled; keep it out of the held weapon.
-            if (GunModel[w] == "Makarov")
-                foreach (var r in g.GetComponentsInChildren<Renderer>())
-                    if (r.gameObject.name.ToLower().Contains("magazine")) r.enabled = false;
-            muzzle = new GameObject("Muzzle").transform; muzzle.SetParent(weapon, false); muzzle.localPosition = mp;
-        }
-        else if (w == 0)
-        {
-            Part(weapon, new Vector3(0, 0, 0), new Vector3(0.07f, 0.11f, 0.5f));
-            Part(weapon, new Vector3(0, -0.10f, -0.12f), new Vector3(0.06f, 0.16f, 0.09f)).localRotation = Quaternion.Euler(12, 0, 0);
-            Part(weapon, new Vector3(0, -0.05f, 0.30f), new Vector3(0.03f, 0.03f, 0.22f));
-            Part(weapon, new Vector3(0, 0.07f, 0.05f), new Vector3(0.03f, 0.04f, 0.2f));
-            muzzle = new GameObject("Muzzle").transform; muzzle.SetParent(weapon, false); muzzle.localPosition = new Vector3(0, -0.05f, 0.45f);
+            else
+            {
+                var bl = Part(weapon, new Vector3(0f, 0.005f, 0.17f), new Vector3(0.026f, 0.075f, 0.30f));
+                bl.localRotation = Quaternion.Euler(0, 0, 0);
+                Part(weapon, new Vector3(0f, 0.038f, 0.30f), new Vector3(0.020f, 0.028f, 0.10f));
+                Part(weapon, new Vector3(0f, -0.055f, 0.10f), new Vector3(0.030f, 0.020f, 0.16f));
+                Part(weapon, new Vector3(0f, 0f, -0.03f), new Vector3(0.052f, 0.085f, 0.022f));
+                Part(weapon, new Vector3(0f, -0.005f, -0.13f), new Vector3(0.036f, 0.052f, 0.17f));
+                muz = new Vector3(0f, 0.02f, 0.36f);
+            }
         }
         else
         {
-            Part(weapon, new Vector3(0, 0, 0.02f), new Vector3(0.05f, 0.07f, 0.26f));
-            Part(weapon, new Vector3(0, -0.09f, -0.06f), new Vector3(0.045f, 0.12f, 0.06f)).localRotation = Quaternion.Euler(14, 0, 0);
-            Part(weapon, new Vector3(0, 0.045f, 0.02f), new Vector3(0.02f, 0.015f, 0.2f));
-            muzzle = new GameObject("Muzzle").transform; muzzle.SetParent(weapon, false); muzzle.localPosition = new Vector3(0, 0.0f, 0.17f);
+            var pf = Resources.Load<GameObject>("Models/Guns/" + GunModel[w]);
+            if (pf != null)
+            {
+                var g = Instantiate(pf); g.name = "GunModel";
+                foreach (var c in g.GetComponentsInChildren<Collider>()) Destroy(c);
+                var rig = Models.FitGun(g, weapon, GunLen[w], gripNow);
+                gripNow = rig.grip; foreNow = rig.fore; muz = rig.muzzle;
+                var gunMat = Resources.Load<Material>("Models/Guns/" + GunModel[w] + "_Mat");
+                if (gunMat != null)
+                    foreach (var r in g.GetComponentsInChildren<Renderer>())
+                    {
+                        var arr = new Material[Mathf.Max(1, r.sharedMaterials.Length)];
+                        for (int i = 0; i < arr.Length; i++) arr[i] = gunMat;
+                        r.sharedMaterials = arr;
+                    }
+                // The Makarov pack ships the spare magazine as a separate child that sits beside the
+                // pistol once the model is assembled; keep it out of the held weapon.
+                if (GunModel[w] == "Makarov")
+                    foreach (var r in g.GetComponentsInChildren<Renderer>())
+                        if (r.gameObject.name.ToLower().Contains("magazine")) r.enabled = false;
+                real = true;
+            }
+            else if (w == 0)
+            {
+                Part(weapon, new Vector3(0, 0, 0), new Vector3(0.07f, 0.11f, 0.5f));
+                Part(weapon, new Vector3(0, -0.10f, -0.12f), new Vector3(0.06f, 0.16f, 0.09f)).localRotation = Quaternion.Euler(12, 0, 0);
+                Part(weapon, new Vector3(0, -0.05f, 0.30f), new Vector3(0.03f, 0.03f, 0.22f));
+                Part(weapon, new Vector3(0, 0.07f, 0.05f), new Vector3(0.03f, 0.04f, 0.2f));
+                muz = new Vector3(0, -0.05f, 0.45f);
+            }
+            else
+            {
+                Part(weapon, new Vector3(0, 0, 0.02f), new Vector3(0.05f, 0.07f, 0.26f));
+                Part(weapon, new Vector3(0, -0.09f, -0.06f), new Vector3(0.045f, 0.12f, 0.06f)).localRotation = Quaternion.Euler(14, 0, 0);
+                Part(weapon, new Vector3(0, 0.045f, 0.02f), new Vector3(0.02f, 0.015f, 0.2f));
+                muz = new Vector3(0, 0.0f, 0.17f);
+            }
         }
-        BuildGunExtras();
+        muzzle = new GameObject("Muzzle").transform; muzzle.SetParent(weapon, false); muzzle.localPosition = muz;
         muzzleLight = muzzle.gameObject.AddComponent<Light>();
-        muzzleLight.type = LightType.Point; muzzleLight.range = 14f; muzzleLight.intensity = 0f;
+        muzzleLight.type = LightType.Point;
+        muzzleLight.range = w == 4 ? 3f : 9f;
+        muzzleLight.intensity = 0f;
         muzzleLight.color = new Color(1f, 0.78f, 0.45f); muzzleLight.shadows = LightShadows.None;
+        BuildGunExtras(real);
+        BuildFlash();
     }
 
-    Transform magObj, chargeObj, hand;
+    Transform magObj, chargeObj;
     // viewmodel feel: the gun trails the camera, gets drawn on swap, ejects brass, and the left
     // hand stays on the handguard instead of floating
     float lagYaw, lagPitch, prevYaw, prevPitch, drawT, idleT;
@@ -1107,17 +1229,59 @@ public class FpsGame : MonoBehaviour
             s.t.Rotate(new Vector3(s.spin, s.spin * 0.6f, 0f) * dt, Space.Self);
         }
     }
+    // ---- hands
+    // Smooth primitives (a sphere palm, capsule fingers and forearm), not boxes, placed on points
+    // measured from the gun model itself: the right hand on the pistol grip, the left on the
+    // handguard. That is what makes the gun read as held instead of floating in front of the eye.
+    Transform MakeGlove(string name, bool mirror)
+    {
+        float s = mirror ? -1f : 1f;
+        var h = new GameObject(name).transform; h.SetParent(cam, false);
+        var glove = new Material(Shader.Find("Standard")); glove.color = new Color(0.10f, 0.10f, 0.12f);
+        glove.SetFloat("_Glossiness", 0.34f); glove.SetFloat("_Metallic", 0.04f);
+        Smooth(h, Vector3.zero, new Vector3(0.082f, 0.104f, 0.092f), glove, PrimitiveType.Sphere);
+        for (int i = 0; i < 4; i++)
+        {
+            var f = Smooth(h, new Vector3(s * -0.030f, 0.050f - i * 0.030f, 0.006f), new Vector3(0.026f, 0.060f, 0.026f), glove, PrimitiveType.Capsule);
+            f.localRotation = Quaternion.Euler(0f, 0f, s * 74f);
+        }
+        var th = Smooth(h, new Vector3(s * 0.030f, 0.052f, -0.012f), new Vector3(0.028f, 0.050f, 0.028f), glove, PrimitiveType.Capsule);
+        th.localRotation = Quaternion.Euler(14f, 0f, s * -58f);
+        var arm = Smooth(h, new Vector3(s * 0.010f, -0.135f, -0.130f), new Vector3(0.076f, 0.150f, 0.076f), glove, PrimitiveType.Capsule);
+        arm.localRotation = Quaternion.Euler(-26f, 0f, s * 5f);
+        h.gameObject.SetActive(false);
+        return h;
+    }
+
+    Transform Smooth(Transform parent, Vector3 lp, Vector3 sc, Material m, PrimitiveType t)
+    {
+        var g = GameObject.CreatePrimitive(t);
+        var c = g.GetComponent<Collider>(); if (c) Destroy(c);
+        g.transform.SetParent(parent, false);
+        g.transform.localPosition = lp; g.transform.localScale = sc;
+        var r = g.GetComponent<Renderer>(); r.sharedMaterial = m;
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        return g.transform;
+    }
+
     void HandHold(float dt, float ae)
     {
-        if (hand == null) return;
-        if (reloadT > 0f) return;
-        hand.gameObject.SetActive(true);
-        Vector3 hold = curW == 4 ? new Vector3(0.02f, -0.03f, 0.02f) : new Vector3(0f, -0.015f, 0.185f);
-        Vector3 hp = weapon.TransformPoint(hold);
-        hand.position = Vector3.Lerp(hand.position, hp, Mathf.Clamp01(dt * 18f));
-        Quaternion hr = weapon.rotation * Quaternion.Euler(6f, 0f, -24f);
-        hand.rotation = Quaternion.Slerp(hand.rotation, hr, Mathf.Clamp01(dt * 14f));
+        if (handR == null) return;
+        float k = Mathf.Clamp01(dt * 22f);
+        handR.gameObject.SetActive(true);
+        Vector3 gr = weapon.TransformPoint(gripNow + new Vector3(0.040f, 0.006f, 0.004f));
+        handR.position = Vector3.Lerp(handR.position, gr, k);
+        handR.rotation = Quaternion.Slerp(handR.rotation, weapon.rotation * Quaternion.Euler(2f, 0f, -10f), k);
+        bool two = TwoHanded[curW] && reloadT <= 0f;
+        if (handL != null) handL.gameObject.SetActive(two);
+        if (!two) return;
+        Vector3 lf = curW == 1
+            ? weapon.TransformPoint(gripNow + new Vector3(-0.052f, -0.040f, 0.020f))
+            : weapon.TransformPoint(foreNow + new Vector3(-0.030f, -0.012f, 0f));
+        handL.position = Vector3.Lerp(handL.position, lf, k);
+        handL.rotation = Quaternion.Slerp(handL.rotation, weapon.rotation * Quaternion.Euler(-4f, 0f, 12f), k);
     }
+
     Transform PartM(Transform parent, Vector3 lp, Vector3 size, Material m)
     {
         var g = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -1129,8 +1293,11 @@ public class FpsGame : MonoBehaviour
         return g.transform;
     }
 
-    void BuildGunExtras()
+    void BuildGunExtras(bool real)
     {
+        // A real model already carries its own magazine and charging handle. A box bolted onto it
+        // reads as a cube, so the two animated parts only exist on the fallback box guns.
+        if (real) return;
         var mag = new GameObject("Mag").transform; mag.SetParent(weapon, false);
         mag.localPosition = new Vector3(0f, -0.115f, 0.02f);
         PartM(mag, new Vector3(0f, 0f, 0f), new Vector3(0.042f, 0.135f, 0.072f), matGun);
@@ -1142,30 +1309,11 @@ public class FpsGame : MonoBehaviour
         chargeObj = ch;
     }
 
-    void BuildHand()
-    {
-        var h = new GameObject("Hand").transform; h.SetParent(cam, false);
-        h.localPosition = new Vector3(0.2f, -0.5f, 0.45f);
-        var glove = new Material(Shader.Find("Standard")); glove.color = new Color(0.11f, 0.11f, 0.13f);
-        glove.SetFloat("_Glossiness", 0.25f); glove.SetFloat("_Metallic", 0.05f);
-        var fore = PartM(h, new Vector3(0.005f, -0.20f, -0.12f), new Vector3(0.072f, 0.075f, 0.34f), glove);
-        fore.localRotation = Quaternion.Euler(-16f, 0f, 0f);
-        PartM(h, Vector3.zero, new Vector3(0.088f, 0.105f, 0.115f), glove);
-        for (int i = 0; i < 4; i++)
-        {
-            var f = PartM(h, new Vector3(-0.032f + i * 0.022f, 0.075f, 0.028f), new Vector3(0.017f, 0.08f, 0.021f), glove);
-            f.localRotation = Quaternion.Euler(-58f, 0f, 0f);
-        }
-        var th = PartM(h, new Vector3(-0.052f, 0.015f, 0.03f), new Vector3(0.021f, 0.062f, 0.021f), glove);
-        th.localRotation = Quaternion.Euler(-42f, 0f, 34f);
-        hand = h; h.gameObject.SetActive(false);
-    }
-
     void AnimateReload(float pr, float dt)
     {
-        Vector3 rest = new Vector3(0f, -0.115f, 0.02f);
+        Vector3 rest = gripNow + new Vector3(0f, -0.055f, 0.005f);
         Vector3 mp = rest; bool magOn = true;
-        if (pr < 0f || pr < 0.12f) mp = rest;
+        if (pr < 0.12f) mp = rest;
         else if (pr < 0.30f) { float k = Mathf.InverseLerp(0.12f, 0.30f, pr); mp = rest + new Vector3(0.012f, -0.32f * k, 0.02f * k); }
         else if (pr < 0.36f) magOn = false;
         else if (pr < 0.62f) { float k = Mathf.InverseLerp(0.36f, 0.62f, pr); mp = rest + new Vector3(0.022f, -0.36f * (1f - k * k), 0.03f * (1f - k)); }
@@ -1173,16 +1321,16 @@ public class FpsGame : MonoBehaviour
         float pull = 0f;
         if (pr >= 0.68f && pr < 0.86f) pull = Mathf.Sin(Mathf.InverseLerp(0.68f, 0.86f, pr) * Mathf.PI);
         if (chargeObj != null) chargeObj.localPosition = new Vector3(0.045f, 0.03f, 0.06f - pull * 0.058f);
-        if (hand == null) return;
+        if (handL == null) return;
         bool show = pr >= 0.06f && pr < 0.92f;
-        hand.gameObject.SetActive(show);
+        handL.gameObject.SetActive(show);
         if (!show) return;
         Vector3 hp;
-        if (pr < 0.62f) hp = weapon.TransformPoint(mp + new Vector3(0.02f, -0.05f, 0.03f));
-        else if (pr < 0.88f) hp = weapon.TransformPoint(new Vector3(0.055f, 0.025f, 0.06f - pull * 0.058f));
-        else hp = weapon.TransformPoint(new Vector3(0.07f, -0.18f, 0.10f));
-        hand.position = Vector3.Lerp(hand.position, hp, Mathf.Clamp01(dt * 26f));
-        hand.rotation = Quaternion.Slerp(hand.rotation, weapon.rotation * Quaternion.Euler(8f, 0f, -20f), Mathf.Clamp01(dt * 16f));
+        if (pr < 0.62f) hp = weapon.TransformPoint(mp + new Vector3(0.02f, -0.03f, 0.03f));
+        else if (pr < 0.88f) hp = weapon.TransformPoint(gripNow + new Vector3(0.055f, 0.09f, 0.02f - pull * 0.058f));
+        else hp = weapon.TransformPoint(gripNow + new Vector3(-0.02f, -0.14f, 0.06f));
+        handL.position = Vector3.Lerp(handL.position, hp, Mathf.Clamp01(dt * 26f));
+        handL.rotation = Quaternion.Slerp(handL.rotation, weapon.rotation * Quaternion.Euler(8f, 0f, 14f), Mathf.Clamp01(dt * 16f));
     }
 
     void SwapWeapon()
@@ -1369,6 +1517,18 @@ public class FpsGame : MonoBehaviour
             float w2 = Mathf.Sin((idleT - 9f) * 1.1f);
             rz += w2 * 7f; ry += w2 * 4f; pos.y += w2 * 0.006f;
         }
+        // keep the viewmodel out of the wall: with something solid closer than the barrel, pull the
+        // gun back and tilt it up instead of letting it poke through the geometry
+        RaycastHit wpHit;
+        if (Physics.Raycast(new Ray(cam.position, cam.forward), out wpHit, 0.95f, ~0, QueryTriggerInteraction.Ignore)
+            && EnemyFrom(wpHit.collider.transform, enemies) == null)
+        {
+            float need = Mathf.Clamp01((0.95f - wpHit.distance) / 0.95f);
+            pos.z -= need * 0.26f;
+            pos.y += need * 0.05f;
+            rx += need * 30f;
+            rz += need * 10f;
+        }
         weapon.localPosition = Vector3.Lerp(weapon.localPosition, pos, Mathf.Clamp01(dt * 25f));
         weapon.localRotation = Quaternion.Euler(rx + swayY * (1f - 0.7f * ae), ry + swayX * (1f - 0.7f * ae), rz);
         HandHold(dt, ae);
@@ -1407,7 +1567,7 @@ public class FpsGame : MonoBehaviour
                 else { fireCd = 0.25f; PlayFx(cEmpty, 1f); if (Sfx.I != null) Sfx.I.Dry(); if (reserve > 0) StartReload(); }
             }
         }
-        if (flashT > 0) { flashT -= dt; if (flashT <= 0) muzzleLight.intensity = 0f; }
+        if (flashT > 0) { flashT -= dt; if (flashT <= 0) { muzzleLight.intensity = 0f; if (flashQuad != null) flashQuad.gameObject.SetActive(false); } }
         if (hitMarkerT > 0) hitMarkerT -= dt;
         for (int i = dmgNums.Count - 1; i >= 0; i--) { dmgNums[i].t -= dt; dmgNums[i].p += Vector3.up * dt * 1.2f; if (dmgNums[i].t <= 0f) dmgNums.RemoveAt(i); }
         for (int i = feedT.Count - 1; i >= 0; i--) { feedT[i] -= dt; if (feedT[i] <= 0) { feedT.RemoveAt(i); feedText.RemoveAt(i); } }
@@ -1496,11 +1656,11 @@ public class FpsGame : MonoBehaviour
         float hk = Pat(curW, shotIdx) * 2.2f * ae + UnityEngine.Random.Range(-0.05f, 0.05f);
         idleT = 0f;
         pitch -= vk; yaw += hk; recoilVis += vk * 1.2f; recoil = 1f; spreadAdd += 0.22f;
-        muzzleLight.intensity = 6f; flashT = 0.05f;
+        MuzzleFlash();
         if (curW != 4)
         {
-            EjectShell(muzzle.position - cam.forward * 0.30f + cam.right * 0.05f + cam.up * 0.04f, cam.forward);
-            if (muzzle != null) SpawnPuff(muzzle.position + cam.forward * 0.06f, 1, new Color(0.62f, 0.62f, 0.66f));
+            // brass leaves the ejection port behind the barrel, never the muzzle
+            EjectShell(muzzle.position - cam.forward * 0.34f + cam.right * 0.03f + cam.up * 0.03f, cam.forward);
         }
         float gv = (curW == 1 ? 0.85f : 1f) * (attSup ? 0.5f : 1f);
         if (curW == 3) PlayFx(gunSh, gv);
@@ -1522,17 +1682,32 @@ public class FpsGame : MonoBehaviour
             }
             if (found) aimFwd = Vector3.Slerp(aimFwd, bestDir, FpsSettings.autoAim >= 2 ? 0.8f : 0.55f).normalized;
         }
+        // Hitscan. The eye finds where the crosshair points, the shot itself leaves the barrel and
+        // lands on that point in the same frame: damage and the impact mark are applied on the hit.
+        float aimDist = 120f;
+        RaycastHit camHit;
+        if (Physics.Raycast(new Ray(cam.position, aimFwd), out camHit, 120f, ~0, QueryTriggerInteraction.Ignore))
+            aimDist = Mathf.Max(camHit.distance, 1f);
         int pellets = curW == 3 ? 8 : 1;
         for (int pel = 0; pel < pellets; pel++)
         {
             Vector2 r = UnityEngine.Random.insideUnitCircle * Mathf.Tan((curW == 3 ? 3.4f : spread) * Mathf.Deg2Rad);
-        Vector3 dir = (aimFwd + cam.right * r.x + cam.up * r.y).normalized;
-        var ray = new Ray(cam.position, dir);
-        Vector3 end = ray.origin + dir * 90f;
-        RaycastHit hit;
-        if (Physics.Raycast(ray, out hit, 90f, ~0, QueryTriggerInteraction.Ignore))
-        {
-            end = hit.point;
+            Vector3 dir = (aimFwd + cam.right * r.x + cam.up * r.y).normalized;
+            Vector3 aimPoint = cam.position + dir * aimDist;
+            Vector3 origin = muzzle != null ? muzzle.position : cam.position;
+            Vector3 mdir = (aimPoint - origin).normalized;
+            RaycastHit hit;
+            bool got = Physics.Raycast(new Ray(origin, mdir), out hit, 120f, ~0, QueryTriggerInteraction.Ignore);
+            // barrel pressed into a wall: the muzzle ray would hit the wall beside the player, so
+            // fall back to the eye for that shot
+            if (got && hit.distance < 0.5f && origin != cam.position)
+            {
+                origin = cam.position; mdir = dir;
+                got = Physics.Raycast(new Ray(origin, mdir), out hit, 120f, ~0, QueryTriggerInteraction.Ignore);
+            }
+            Vector3 end = got ? hit.point : origin + mdir * 120f;
+            if (got)
+            {
             var e = EnemyFrom(hit.collider.transform, enemies);
             if (e != null && e.team == TeamPlayer) e = null;
             if (e != null && e.hp > 0)
@@ -1555,11 +1730,12 @@ public class FpsGame : MonoBehaviour
             if (e == null)
             {
                 var bk = BrkFrom(hit.collider.transform);
-                if (bk != null && !bk.broken) { bk.hp--; SpawnPuff(hit.point, 1, new Color(0.5f, 0.46f, 0.42f)); if (bk.hp <= 0) Shatter(bk, hit.point); }
+                if (bk != null && !bk.broken) { bk.hp--; if (bk.hp <= 0) Shatter(bk, hit.point); }
             }
             Spark(hit.point + hit.normal * 0.02f);
-        }
-        AddTracer(muzzle.position, end);
+            if (e == null) SpawnPuff(hit.point, 1, new Color(0.50f, 0.46f, 0.42f));
+            }
+            AddTracer(origin, end);
         }
         lastShotT = Time.time;
     }
@@ -1840,21 +2016,16 @@ public class FpsGame : MonoBehaviour
         Destroy(fb.gameObject);
     }
 
+    // Dust and smoke: flat billboards that fade out in a fraction of a second. The old version
+    // spawned metre-wide spheres at the muzzle, and that is what filled half the screen on every shot.
     void SpawnPuff(Vector3 p, int n, Color c)
     {
-        var sh = FindShader();
+        bool big = n > 3;
         for (int i = 0; i < n; i++)
         {
-            var g = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            Destroy(g.GetComponent<Collider>());
-            g.transform.position = p + UnityEngine.Random.insideUnitSphere * 0.6f;
-            float s0 = UnityEngine.Random.Range(0.45f, 1.0f);
-            g.transform.localScale = Vector3.one * s0;
-            var m = new Material(sh); m.color = c;
-            if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0f);
-            var rr = g.GetComponent<Renderer>(); rr.sharedMaterial = m;
-            rr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            puffs.Add(new Puff { t = g.transform, life = 1.7f, max = 1.7f, s0 = Vector3.one * s0, v = new Vector3(UnityEngine.Random.Range(-0.45f, 0.45f), UnityEngine.Random.Range(0.7f, 1.7f), UnityEngine.Random.Range(-0.45f, 0.45f)) });
+            Vector3 o = p + UnityEngine.Random.insideUnitSphere * (big ? 0.55f : 0.05f);
+            var cc = c; cc.a = big ? 0.55f : 0.40f;
+            SpawnGlow(o, big ? 0.45f : 0.09f, big ? 1.5f : 0.22f, big ? 1.1f : 0.30f, cc, true);
         }
     }
 
@@ -1962,20 +2133,17 @@ public class FpsGame : MonoBehaviour
         var go = new GameObject("Tracer");
         var lr = go.AddComponent<LineRenderer>();
         lr.positionCount = 2; lr.SetPosition(0, a); lr.SetPosition(1, b);
-        lr.startWidth = 0.02f; lr.endWidth = 0.005f;
-        lr.sharedMaterial = matFx;
+        lr.startWidth = 0.018f; lr.endWidth = 0.004f;
+        lr.textureMode = LineTextureMode.Stretch;
+        lr.numCapVertices = 0;
+        lr.sharedMaterial = matTracer != null ? matTracer : matFx;
         lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        tracers.Add(new Tracer { lr = lr, life = 0.05f });
+        tracers.Add(new Tracer { lr = lr, life = 0.045f });
     }
 
     void Spark(Vector3 p)
     {
-        var g = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        var c = g.GetComponent<Collider>(); if (c) Destroy(c);
-        g.transform.position = p; g.transform.localScale = Vector3.one * 0.12f;
-        var r = g.GetComponent<Renderer>(); r.sharedMaterial = matFx;
-        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        sparks.Add(g); sparkLife.Add(0.12f);
+        SpawnGlow(p, 0.06f, 0.16f, 0.085f, new Color(1f, 0.86f, 0.5f, 0.95f), false);
     }
 
     void UpdateFx(float dt)
@@ -1985,10 +2153,21 @@ public class FpsGame : MonoBehaviour
             tracers[i].life -= dt;
             if (tracers[i].life <= 0) { Destroy(tracers[i].lr.gameObject); tracers.RemoveAt(i); }
         }
-        for (int i = sparks.Count - 1; i >= 0; i--)
+        for (int i = glows.Count - 1; i >= 0; i--)
         {
-            sparkLife[i] -= dt;
-            if (sparkLife[i] <= 0) { Destroy(sparks[i]); sparks.RemoveAt(i); sparkLife.RemoveAt(i); }
+            var g = glows[i];
+            if (g.t == null) { glows.RemoveAt(i); continue; }
+            g.life -= dt;
+            float k = 1f - Mathf.Clamp01(g.life / Mathf.Max(g.max, 0.001f));
+            g.t.localScale = Vector3.one * Mathf.Lerp(g.s0, g.s1, k);
+            if (cam != null) g.t.rotation = Quaternion.LookRotation(-cam.forward);
+            if (g.m != null) { var cc = g.c; cc.a = g.c.a * (1f - k); g.m.color = cc; }
+            if (g.life <= 0f)
+            {
+                if (g.m != null) Destroy(g.m);
+                Destroy(g.t.gameObject);
+                glows.RemoveAt(i);
+            }
         }
     }
 

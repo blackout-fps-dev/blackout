@@ -30,35 +30,30 @@ public static class Models
         return b;
     }
 
-    // Puts the barrel end towards +Z, its top towards +Y, scales to a length, centres it,
-    // and returns the muzzle point (in parent space). Works from the mesh itself, so the
-    // orientation of the source file does not matter.
-    static float EndArea(List<Vector3> vs, int ax, int o1, int o2, float a0, float a1)
+    // Where the gun's bore, pistol grip and handguard sit once the model is in place, all in
+    // parent space. The muzzle is measured from the barrel itself, not from the bounding box.
+    public struct GunRig
     {
-        float mn1 = 1e9f, mx1 = -1e9f, mn2 = 1e9f, mx2 = -1e9f; int n = 0;
-        foreach (var p in vs)
-        {
-            float a = p[ax]; if (a < a0 || a > a1) continue;
-            if (p[o1] < mn1) mn1 = p[o1]; if (p[o1] > mx1) mx1 = p[o1];
-            if (p[o2] < mn2) mn2 = p[o2]; if (p[o2] > mx2) mx2 = p[o2];
-            n++;
-        }
-        if (n == 0) return 0f;
-        return Mathf.Max(mx1 - mn1, 0.0001f) * Mathf.Max(mx2 - mn2, 0.0001f);
+        public Vector3 muzzle, grip, fore;
+        public float length;
+        public int axis;
+        public float dir;
     }
 
-    static float SliceMean(List<Vector3> vs, int ax, int o, float edge, float k)
+    static float Median(List<Vector3> vs, int c)
     {
-        float sum = 0f; int n = 0;
-        foreach (var p in vs)
-        {
-            if (Mathf.Abs(p[ax] - edge) > k) continue;
-            sum += p[o]; n++;
-        }
-        return n > 0 ? sum / n : 0f;
+        if (vs.Count == 0) return 0f;
+        var a = new List<float>(vs.Count);
+        foreach (var p in vs) a.Add(p[c]);
+        a.Sort();
+        return a[a.Count / 2];
     }
 
-    public static Vector3 FitGun(GameObject inst, Transform parent, float length, float topY, float zCenter)
+    // Puts the barrel end towards +Z, its top towards +Y, scales it to a length, then slides the
+    // whole model so its pistol grip lands on `gripAt` (parent space). The bore, the grip and the
+    // handguard are measured from the mesh itself, so the source file's orientation and the
+    // bounding box of a magazine or a stock cannot move them.
+    public static GunRig FitGun(GameObject inst, Transform parent, float length, Vector3 gripAt)
     {
         var t = inst.transform; t.SetParent(parent, false);
         t.localPosition = Vector3.zero; t.localRotation = Quaternion.identity; t.localScale = Vector3.one;
@@ -84,11 +79,48 @@ public static class Models
         // inverse: the model barrel axis has to land on +Z, not the model +Z on the barrel axis
         t.localRotation = Quaternion.Inverse(Quaternion.LookRotation(fwd, upv));
         t.localScale = Vector3.one * (length / len);
-        var b2 = BoundsOf(Verts(t, parent));
-        t.localPosition += new Vector3(-b2.center.x, topY - b2.max.y, zCenter - b2.center.z);
-        var b3 = BoundsOf(Verts(t, parent));
+        var v2 = Verts(t, parent);
+        var b2 = BoundsOf(v2);
+        float L = Mathf.Max(b2.size.z, 0.0001f);
+
+        // The bore: the front 6% of the gun. The median, not the mean, so a front sight post or a
+        // sling loop cannot drag the muzzle off the barrel.
+        var front = new List<Vector3>();
+        foreach (var p in v2) if (p.z >= b2.max.z - L * 0.06f) front.Add(p);
+        Vector3 bore = b2.center; bore.z = b2.max.z;
+        if (front.Count > 2) { bore.x = Median(front, 0); bore.y = Median(front, 1); }
+
+        // The pistol grip: the lowest part of the rear third. Every gun in the set holds there,
+        // and a rifle magazine sits further forward, so it cannot win this measurement.
+        var rear = new List<Vector3>();
+        float rz = b2.min.z + L * 0.34f;
+        foreach (var p in v2) if (p.z <= rz) rear.Add(p);
+        if (rear.Count == 0) rear = v2;
+        float rmin = 1e9f; foreach (var p in rear) if (p.y < rmin) rmin = p.y;
+        Vector3 grip = Vector3.zero; int gn = 0;
+        foreach (var p in rear) if (p.y <= rmin + b2.size.y * 0.10f) { grip += p; gn++; }
+        grip = gn > 0 ? grip / gn : b2.center;
+
+        // The handguard: the lowest part of the middle of the gun, where the left hand goes.
+        var midv = new List<Vector3>();
+        float f0 = b2.min.z + L * 0.42f, f1 = b2.min.z + L * 0.78f;
+        foreach (var p in v2) if (p.z >= f0 && p.z <= f1) midv.Add(p);
+        Vector3 fore = grip + new Vector3(0f, 0f, L * 0.34f);
+        if (midv.Count > 2)
+        {
+            float fmin = 1e9f; foreach (var p in midv) if (p.y < fmin) fmin = p.y;
+            Vector3 acc = Vector3.zero; int fn = 0;
+            foreach (var p in midv) if (p.y <= fmin + b2.size.y * 0.16f) { acc += p; fn++; }
+            if (fn > 0) fore = acc / fn;
+        }
+
+        Vector3 shift = gripAt - grip;
+        t.localPosition += shift;
         foreach (var r in inst.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        return new Vector3(0, b3.center.y + b3.size.y * 0.15f, b3.max.z);
+        var rig = new GunRig();
+        rig.muzzle = bore + shift; rig.grip = grip + shift; rig.fore = fore + shift;
+        rig.length = L; rig.axis = ax; rig.dir = dir;
+        return rig;
     }
 
     // Cars: headlights decide which way is front.
@@ -310,7 +342,7 @@ public class Human
         {
             var holder = new GameObject("GunHolder").transform; holder.SetParent(parent, false);
             var g = UnityEngine.Object.Instantiate(gunPrefab); g.name = "EnemyGun";
-            Models.FitGun(g, holder, 0.30f, 0.05f, 0f);
+            Models.FitGun(g, holder, 0.30f, new Vector3(0f, 0.02f, 0.04f));
             // the PBR weapon packs ship without materials, so pull the one the editor built for it
             var gm = Resources.Load<Material>("Models/Guns/" + gunPrefab.name + "_Mat");
             if (gm != null)
