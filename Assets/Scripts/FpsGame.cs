@@ -642,7 +642,7 @@ public class FpsGame : MonoBehaviour
 
     // ---------------------------------------------------------------- input
     // ================================================================ state
-    enum St { Title, Playing, Paused, Settings, Credits, Map, Loadout }
+    enum St { Title, Menu, Playing, Paused, Settings, Credits, Map, Loadout }
     St state = St.Title, settingsFrom = St.Title;
     int tab = 0;
 
@@ -802,9 +802,9 @@ public class FpsGame : MonoBehaviour
     {
         state = s;
         if (s != St.Playing && sRun != null) sRun.volume = 0f;
-        Time.timeScale = (s == St.Playing || s == St.Title) ? 1f : 0f;
+        Time.timeScale = (s == St.Playing || s == St.Title || s == St.Menu) ? 1f : 0f;
         if (s == St.Playing) { fireHeld = false; for (int i = 0; i < NBtn; i++) btnFinger[i] = -1; moveFinger = lookFinger = -1; moveVec = Vector2.zero; holdT = 0; }
-        if (weapon != null) weapon.gameObject.SetActive(s != St.Title);
+        if (weapon != null) weapon.gameObject.SetActive(s != St.Title && s != St.Menu);
     }
 
     void StartGame() { Respawn(); SetState(St.Playing); }
@@ -1173,7 +1173,7 @@ public class FpsGame : MonoBehaviour
         FrameStats(raw);
         fpsSmooth = avgFps;
 
-        if (state == St.Title)
+        if (state == St.Title || state == St.Menu)
         {
             yaw += raw * 5f; pitch = 6f;
             cc.transform.rotation = Quaternion.Euler(0, yaw, 0);
@@ -1912,6 +1912,101 @@ public class FpsGame : MonoBehaviour
     static readonly Color Accent2 = new Color(1f, 0.30f, 0.22f);
     static readonly Color Panel = new Color(0.045f, 0.045f, 0.05f, 0.95f);
     static readonly Color Ink = new Color(0.92f, 0.95f, 1f, 1f);
+    // ---------------------------------------------------------------- crimson look
+    // The approved menu art: near-black glass, one red accent, slanted buttons, small centred type.
+    // Everything below is drawn from primitives so it scales to any phone instead of stretching a picture.
+    static readonly Color CRed = new Color(0.78f, 0.09f, 0.12f);
+    static readonly Color CRedHot = new Color(0.96f, 0.18f, 0.16f);
+    static readonly Color CInk = new Color(0.94f, 0.95f, 0.97f);
+    static readonly Color CDim = new Color(1f, 1f, 1f, 0.52f);
+    static readonly Color CSlab = new Color(0.035f, 0.035f, 0.042f, 0.88f);
+
+    static Matrix4x4 ShearAround(float k, Vector2 c)
+    {
+        var sh = Matrix4x4.identity; sh.m01 = k;
+        return Matrix4x4.TRS(new Vector3(c.x, c.y, 0), Quaternion.identity, Vector3.one) * sh *
+               Matrix4x4.TRS(new Vector3(-c.x, -c.y, 0), Quaternion.identity, Vector3.one);
+    }
+
+    void ParaFill(Rect r, float k, Color c)
+    {
+        if (k == 0f) { Fill(r, c); return; }
+        var m = GUI.matrix;
+        GUI.matrix = ShearAround(k, r.center) * GUI.matrix;
+        Fill(r, c);
+        GUI.matrix = m;
+    }
+
+    void Divider(float cx, float y, float w, float th, Color c) { Fill(new Rect(cx - w * 0.5f, y, w, th), c); }
+
+    void Logo(float x, float y, float h)
+    {
+        ParaFill(new Rect(x, y + h * 0.10f, h * 0.42f, h * 0.42f), 0.55f, CRedHot);
+        Txt(new Rect(x + h * 0.62f, y, h * 7f, h * 0.55f), "BLACKOUT", sBig, Mathf.RoundToInt(h * 0.40f), CInk, TextAnchor.MiddleLeft);
+    }
+
+    // dimmed game view + the red edge slashes of the approved art
+    void CrimsonBack(float dim)
+    {
+        float W = Screen.width, H = Screen.height;
+        Dim(dim);
+        Fill(new Rect(0, 0, W, H), new Color(0.01f, 0.01f, 0.015f, 0.30f));
+        var m = GUI.matrix;
+        GUIUtility.RotateAroundPivot(-17f, new Vector2(0, H * 0.5f));
+        Fill(new Rect(-W * 0.06f, -H * 0.3f, W * 0.15f, H * 1.6f), new Color(CRed.r, CRed.g, CRed.b, 0.15f));
+        Fill(new Rect(-W * 0.015f, -H * 0.3f, Mathf.Max(2, W * 0.0025f), H * 1.6f), new Color(CRedHot.r, CRedHot.g, CRedHot.b, 0.5f));
+        GUI.matrix = m;
+        GUIUtility.RotateAroundPivot(17f, new Vector2(W, H * 0.5f));
+        Fill(new Rect(W * 0.91f, -H * 0.3f, W * 0.15f, H * 1.6f), new Color(CRed.r, CRed.g, CRed.b, 0.13f));
+        Fill(new Rect(W * 0.985f, -H * 0.3f, Mathf.Max(2, W * 0.0025f), H * 1.6f), new Color(CRedHot.r, CRedHot.g, CRedHot.b, 0.45f));
+        GUI.matrix = m;
+    }
+
+    bool ParaBtn(Rect r, string label, bool primary, bool chevron)
+    {
+        var e = Event.current; int id = 3000 + (int)(r.x * 7 + r.y * 13);
+        bool inside = r.Contains(e.mousePosition), click = false;
+        if (e.type == EventType.MouseDown && inside) { pressId = id; e.Use(); }
+        if (e.type == EventType.MouseUp) { if (pressId == id && inside) { click = true; e.Use(); } if (pressId == id) pressId = 0; }
+        bool down = pressId == id;
+        bool hot = inside && !primary;
+        const float k = 0.30f;
+        Color edge = primary ? new Color(CRedHot.r, CRedHot.g, CRedHot.b, 0.95f)
+                   : hot ? new Color(CRedHot.r, CRedHot.g, CRedHot.b, 0.80f)
+                   : new Color(1f, 1f, 1f, 0.15f);
+        Color body = primary ? new Color(CRed.r, CRed.g, CRed.b, down ? 0.75f : 0.92f)
+                   : hot ? new Color(CRed.r * 0.30f, 0.015f, 0.02f, 0.94f)
+                   : (down ? new Color(0.10f, 0.10f, 0.12f, 0.95f) : CSlab);
+        ParaFill(r, k, edge);
+        float b = Mathf.Max(1.5f, r.height * 0.045f);
+        ParaFill(new Rect(r.x + b, r.y + b, r.width - 2f * b, r.height - 2f * b), k, body);
+        if (hot) ParaFill(new Rect(r.x + b * 1.6f, r.y + r.height * 0.16f, Mathf.Max(2, r.width * 0.018f), r.height * 0.68f), 0f, CRedHot);
+        Color tc = primary ? new Color(0.06f, 0.02f, 0.03f) : (hot ? new Color(1f, 0.92f, 0.92f) : CInk);
+        Txt(new Rect(r.x, r.y, r.width - (chevron ? r.height * 0.6f : 0f), r.height), label, sMid, FS(primary ? 0.046f : 0.036f), tc, TextAnchor.MiddleCenter);
+        if (chevron)
+        {
+            float cs = r.height * 0.22f, cx0 = r.xMax - r.height * 0.55f, cy0 = r.center.y;
+            var mm = GUI.matrix;
+            GUIUtility.RotateAroundPivot(45f, new Vector2(cx0, cy0));
+            Fill(new Rect(cx0 - cs * 0.5f, cy0 - cs * 0.5f, cs, cs), hot ? CRedHot : new Color(1f, 1f, 1f, 0.55f));
+            GUI.matrix = mm;
+        }
+        if (click) PlayUi();
+        return click;
+    }
+
+    void PlayerCard(float x, float y, float w, float h)
+    {
+        RBox(new Rect(x, y, w, h), new Color(0.03f, 0.03f, 0.035f, 0.88f), 3);
+        Fill(new Rect(x, y, Mathf.Max(2, h * 0.045f), h), CRedHot);
+        float a = h * 0.66f;
+        RBox(new Rect(x + h * 0.28f, y + h * 0.17f, a, a), new Color(0.13f, 0.13f, 0.15f, 1f), 3);
+        var av = new Color(0.62f, 0.63f, 0.66f, 0.9f);
+        RBox(new Rect(x + h * 0.28f + a * 0.34f, y + h * 0.17f + a * 0.16f, a * 0.32f, a * 0.30f), av, a * 0.16f);
+        RBox(new Rect(x + h * 0.28f + a * 0.18f, y + h * 0.17f + a * 0.52f, a * 0.64f, a * 0.34f), av, a * 0.12f);
+        Txt(new Rect(x + h * 1.15f, y + h * 0.10f, w - h * 1.25f, h * 0.46f), "SOSTA", sMid, FS(0.028f), CInk, TextAnchor.MiddleLeft);
+        Txt(new Rect(x + h * 1.15f, y + h * 0.52f, w - h * 1.25f, h * 0.38f), Loc.T("menu.kills") + " " + kills, sSmall, FS(0.020f), CDim, TextAnchor.MiddleLeft);
+    }
     Texture2D vigTex;
     int pressId; int activeSlider;
 
@@ -2001,17 +2096,18 @@ public class FpsGame : MonoBehaviour
         if (cc == null)
         {
             Fill(new Rect(0, 0, W, H), new Color(0.03f, 0.04f, 0.06f));
-            Txt(new Rect(W * 0.06f, H * 0.36f, W * 0.8f, H * 0.14f), "STATION ZERO", sBig, FS(0.12f), Ink, TextAnchor.MiddleLeft);
+            Txt(new Rect(W * 0.06f, H * 0.36f, W * 0.8f, H * 0.14f), "BLACKOUT", sBig, FS(0.12f), CInk, TextAnchor.MiddleLeft);
             float p = (Time.realtimeSinceStartup * 0.6f) % 1f;
             Fill(new Rect(W * 0.06f, H * 0.56f, W * 0.4f, H * 0.012f), new Color(1, 1, 1, 0.12f));
             Fill(new Rect(W * 0.06f + W * 0.4f * p * 0.8f, H * 0.56f, W * 0.08f, H * 0.012f), Accent);
-            Txt(new Rect(W * 0.06f, H * 0.59f, W * 0.5f, H * 0.06f), "LOADING THE STATION...", sSmall, FS(0.032f), new Color(1, 1, 1, 0.6f), TextAnchor.MiddleLeft);
+            Txt(new Rect(W * 0.06f, H * 0.59f, W * 0.5f, H * 0.06f), "PREPARING THE MATCH...", sSmall, FS(0.032f), new Color(1, 1, 1, 0.6f), TextAnchor.MiddleLeft);
             return;
         }
         if (state == St.Playing || state == St.Paused) DrawHud();
         switch (state)
         {
             case St.Title: DrawTitle(); break;
+            case St.Menu: DrawMenu(); break;
             case St.Paused: DrawPause(); break;
             case St.Settings: DrawSettings(); break;
             case St.Credits: DrawCredits(); break;
@@ -2219,39 +2315,54 @@ public class FpsGame : MonoBehaviour
     void DrawTitle()
     {
         float W = Screen.width, H = Screen.height;
-        Fill(new Rect(0, 0, W * 0.5f, H), new Color(0.01f, 0.02f, 0.04f, 0.62f));
-        Fill(new Rect(W * 0.5f, 0, W * 0.1f, H), new Color(0.01f, 0.02f, 0.04f, 0.25f));
-        Slash(new Rect(W * 0.06f, H * 0.115f, W * 0.006f, H * 0.17f), -9f);
-        Slash(new Rect(W * 0.072f, H * 0.115f, W * 0.004f, H * 0.17f), -9f);
-        Txt(new Rect(W * 0.085f, H * 0.12f, W * 0.5f, H * 0.16f), "STATION ZERO", sBig, FS(0.12f), Ink, TextAnchor.MiddleLeft);
-        Txt(new Rect(W * 0.06f, H * 0.27f, W * 0.5f, H * 0.05f), Loc.T("title.sub"), sSmall, FS(0.026f), Accent, TextAnchor.MiddleLeft);
-        float bw = W * 0.30f, bh = H * 0.12f, x = W * 0.06f, y = H * 0.40f;
-        if (UiBtn(new Rect(x, y, bw, bh), Loc.T("title.play"), "play", true)) StartGame();
-        if (UiBtn(new Rect(x, y + bh * 1.2f, bw, bh), Loc.T("title.loadout"), "controls", false)) SetState(St.Loadout);
-        if (UiBtn(new Rect(x, y + bh * 2.4f, bw, bh), Loc.T("title.settings"), "gear", false)) { settingsFrom = St.Title; SetState(St.Settings); }
-        if (UiBtn(new Rect(x, y + bh * 3.6f, bw, bh), Loc.T("title.credits"), "info", false)) SetState(St.Credits);
-        Txt(new Rect(W * 0.06f, H * 0.93f, W * 0.8f, H * 0.04f), Version + "   |   display max " + FpsSettings.maxHz + " Hz", sSmall, FS(0.022f), new Color(1, 1, 1, 0.45f), TextAnchor.MiddleLeft);
+        CrimsonBack(0.62f);
+        Logo(W * 0.035f, H * 0.055f, H * 0.14f);
+        float pulse = 0.5f + 0.5f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 1.5f));
+        Txt(new Rect(0, H * 0.395f, W, H * 0.15f), Loc.T("title.play"), sBig, FS(0.125f), CInk, TextAnchor.MiddleCenter);
+        Divider(W * 0.5f, H * 0.352f, W * 0.032f, Mathf.Max(2, H * 0.005f), CRedHot);
+        Txt(new Rect(0, H * 0.565f, W, H * 0.06f), Loc.T("start.tap"), sSmall, FS(0.028f), new Color(1f, 1f, 1f, 0.35f + 0.30f * pulse), TextAnchor.MiddleCenter);
+        Txt(new Rect(W * 0.035f, H * 0.93f, W * 0.8f, H * 0.04f), Version + "   |   " + FpsSettings.maxHz + " Hz", sSmall, FS(0.020f), new Color(1f, 1f, 1f, 0.35f), TextAnchor.MiddleLeft);
+        var e = Event.current;
+        if (e.type == EventType.MouseDown) { PlayUi(); SetState(St.Menu); e.Use(); }
+        if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Space)) SetState(St.Menu);
     }
 
+    void DrawMenu()
+    {
+        float W = Screen.width, H = Screen.height;
+        CrimsonBack(0.56f);
+        Logo(W * 0.035f, H * 0.055f, H * 0.13f);
+        Txt(new Rect(0, H * 0.105f, W, H * 0.085f), Loc.T("menu.title"), sBig, FS(0.052f), CInk, TextAnchor.MiddleCenter);
+        Txt(new Rect(0, H * 0.188f, W, H * 0.045f), Loc.T("menu.sub"), sSmall, FS(0.022f), CDim, TextAnchor.MiddleCenter);
+        float bw = W * 0.265f, bh = H * 0.070f, gap = bh * 1.26f, x = W * 0.5f - bw * 0.5f, y = H * 0.262f;
+        if (ParaBtn(new Rect(x, y, bw, bh), Loc.T("menu.quickplay"), false, false)) StartGame();
+        if (ParaBtn(new Rect(x, y + gap, bw, bh), Loc.T("menu.map"), false, false)) SetState(St.Map);
+        if (ParaBtn(new Rect(x, y + gap * 2f, bw, bh), Loc.T("menu.loadout"), false, false)) SetState(St.Loadout);
+        if (ParaBtn(new Rect(x, y + gap * 3f, bw, bh), Loc.T("menu.settings"), false, false)) { settingsFrom = St.Menu; SetState(St.Settings); }
+        if (ParaBtn(new Rect(x, y + gap * 4f, bw, bh), Loc.T("menu.about"), false, false)) SetState(St.Credits);
+        if (ParaBtn(new Rect(x, y + gap * 5.15f, bw, bh * 1.08f), Loc.T("menu.play"), true, false)) StartGame();
+        PlayerCard(W - W * 0.255f, H * 0.855f, W * 0.225f, H * 0.095f);
+    }
     void DrawPause()
     {
         float W = Screen.width, H = Screen.height;
-        Dim(0.7f);
-        var pr = new Rect(W * 0.33f, H * 0.12f, W * 0.34f, H * 0.76f); RBox(pr, Panel, 18);
-        Txt(new Rect(pr.x + 20, pr.y + 10, pr.width, H * 0.12f), "PAUSED", sBig, FS(0.075f), Ink, TextAnchor.MiddleLeft);
-        float bw = pr.width - 40, bh = H * 0.1f, x = pr.x + 20, y = pr.y + H * 0.14f;
-        if (UiBtn(new Rect(x, y, bw, bh), Loc.T("pause.resume"), "play", true)) SetState(St.Playing);
-        if (UiBtn(new Rect(x, y + bh * 1.2f, bw, bh), Loc.T("pause.map"), "controls", false)) SetState(St.Map);
-        if (UiBtn(new Rect(x, y + bh * 2.4f, bw, bh), "SETTINGS", "gear", false)) { settingsFrom = St.Paused; SetState(St.Settings); }
-        if (UiBtn(new Rect(x, y + bh * 3.6f, bw, bh), Loc.T("pause.restart"), "restart", false)) StartGame();
-        if (UiBtn(new Rect(x, y + bh * 4.8f, bw, bh), Loc.T("pause.menu"), "home", false)) { Respawn(); SetState(St.Title); }
+        CrimsonBack(0.74f);
+        Txt(new Rect(0, H * 0.095f, W, H * 0.10f), Loc.T("pause.title"), sBig, FS(0.062f), CInk, TextAnchor.MiddleCenter);
+        Txt(new Rect(0, H * 0.195f, W, H * 0.05f), Loc.T("pause.sub"), sSmall, FS(0.021f), CDim, TextAnchor.MiddleCenter);
+        Divider(W * 0.5f, H * 0.272f, W * 0.026f, Mathf.Max(2, H * 0.005f), CRedHot);
+        float bw = W * 0.30f, bh = H * 0.076f, gap = bh * 1.22f, x = W * 0.5f - bw * 0.5f, y = H * 0.315f;
+        if (ParaBtn(new Rect(x, y, bw, bh), Loc.T("pause.resume"), true, true)) SetState(St.Playing);
+        if (ParaBtn(new Rect(x, y + gap, bw, bh), Loc.T("pause.restart"), false, true)) StartGame();
+        if (ParaBtn(new Rect(x, y + gap * 2f, bw, bh), Loc.T("settings.title"), false, true)) { settingsFrom = St.Paused; SetState(St.Settings); }
+        if (ParaBtn(new Rect(x, y + gap * 3f, bw, bh), Loc.T("pause.quit"), false, true)) { Respawn(); SetState(St.Menu); }
+        if (ParaBtn(new Rect(W * 0.035f, H * 0.035f, W * 0.105f, H * 0.070f), Loc.T("pause.map"), false, false)) SetState(St.Map);
     }
 
     void DrawCredits()
     {
         float W = Screen.width, H = Screen.height;
         Dim(0.93f);
-        if (UiBtn(new Rect(W * 0.03f, H * 0.04f, H * 0.11f, H * 0.11f), "", "back", false)) SetState(St.Title);
+        if (UiBtn(new Rect(W * 0.03f, H * 0.04f, H * 0.11f, H * 0.11f), "", "back", false)) SetState(St.Menu);
         Txt(new Rect(W * 0.03f + H * 0.14f, H * 0.04f, W * 0.5f, H * 0.11f), "CREDITS", sBig, FS(0.075f), Ink, TextAnchor.MiddleLeft);
         string t = "Textures: ambientCG (CC0): Tiles138, Tiles074, Concrete034, Concrete047A, Concrete031, PaintedPlaster017,\nPlaster003, Bricks105, Asphalt031, DiamondPlate009.  https://ambientcg.com\nNight sky: Poly Haven HDRI 'Moonless Golf' (CC0).  https://polyhaven.com\n\n" +
                    "Models (CC0, by Quaternius): Universal Base Characters, Universal Animation Library, Ultimate Gun Pack, Realistic Car Pack, Downtown City MegaKit (buildings).  https://quaternius.com\n\nGun and reload sounds: OpenGameArt CC0 (Free Firearm Sound Library and reload packs).\nAudio: background music and sprint sound are the user's own recordings.\n\nPlanned, not yet in this build: AK model by adeniky (CGTrader, free licence, credit required),\nPoly Haven CC0 props, CC0 audio.\n\n" +
@@ -2263,8 +2374,8 @@ public class FpsGame : MonoBehaviour
     {
         float W = Screen.width, H = Screen.height;
         Dim(0.86f);
-        var pr = new Rect(W * 0.05f, H * 0.04f, W * 0.9f, H * 0.92f); RBox(pr, Panel, 18);
-        if (UiBtn(new Rect(pr.x + 14, pr.y + 14, H * 0.1f, H * 0.1f), "", "back", false)) { SaveAtt(); SetState(St.Title); }
+        var pr = new Rect(W * 0.05f, H * 0.04f, W * 0.9f, H * 0.92f); RBox(pr, new Color(0.028f, 0.028f, 0.034f, 0.95f), 6); Fill(new Rect(pr.x, pr.y, pr.width, Mathf.Max(2, H * 0.005f)), CRedHot);
+        if (UiBtn(new Rect(pr.x + 14, pr.y + 14, H * 0.1f, H * 0.1f), "", "back", false)) { SaveAtt(); SetState(St.Menu); }
         Txt(new Rect(pr.x + H * 0.14f, pr.y + 14, W * 0.5f, H * 0.1f), "LOADOUT", sBig, FS(0.065f), Ink, TextAnchor.MiddleLeft);
         Txt(new Rect(pr.x + W * 0.5f, pr.y + 14, pr.width - W * 0.55f, H * 0.1f), "tap an attachment to fit or remove it", sSmall, FS(0.026f), new Color(1, 1, 1, 0.55f), TextAnchor.MiddleRight);
         float lx = pr.x + W * 0.03f, rh = H * 0.082f, y = pr.y + H * 0.15f;
@@ -2299,7 +2410,7 @@ public class FpsGame : MonoBehaviour
     {
         float W = Screen.width, H = Screen.height;
         Dim(settingsFrom == St.Title ? 0.82f : 0.9f);
-        var pr = new Rect(W * 0.05f, H * 0.04f, W * 0.9f, H * 0.92f); RBox(pr, Panel, 18);
+        var pr = new Rect(W * 0.05f, H * 0.04f, W * 0.9f, H * 0.92f); RBox(pr, new Color(0.028f, 0.028f, 0.034f, 0.95f), 6); Fill(new Rect(pr.x, pr.y, pr.width, Mathf.Max(2, H * 0.005f)), CRedHot);
         if (UiBtn(new Rect(pr.x + 14, pr.y + 14, H * 0.1f, H * 0.1f), "", "back", false)) { FpsSettings.Save(); SetState(settingsFrom); }
         Txt(new Rect(pr.x + H * 0.14f, pr.y + 14, W * 0.4f, H * 0.1f), Loc.T("settings.title"), sBig, FS(0.065f), Ink, TextAnchor.MiddleLeft);
         string[] tn = { "VIDEO", "AUDIO", "CONTROLS", "GAMEPLAY", "ACCESS", "LANGUAGE" };

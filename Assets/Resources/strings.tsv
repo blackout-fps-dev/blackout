@@ -15,3 +15,16 @@ hud.knife	KNIFE  -  MELEE	سكينة - اشتباك قريب
 hud.reloading	RELOADING	بيذخّر
 map.title	MAP	الخريطة
 credits.title	CREDITS	الحقوق
+start.tap	TAP TO START	اضغط للبدء
+menu.title	MAIN MENU	القائمة الرئيسية
+menu.sub	ONE WAR... NO LIMITS	معركة واحدة ... عالم بلا حدود
+menu.quickplay	QUICK PLAY	لعب سريع
+menu.map	SELECT MAP	اختيار الخريطة
+menu.loadout	LOADOUT	العتاد
+menu.settings	SETTINGS	الإعدادات
+menu.about	ABOUT THE GAME	عن اللعبة
+menu.play	PLAY	العب
+menu.kills	ELIMINATIONS	إسقاطات
+pause.title	PAUSED	إيقاف مؤقت
+pause.sub	The match is paused. Continue playing or change your settings.	تم إيقاف اللعبة مؤقتًا. يمكنك متابعة اللعب أو تعديل الإعدادات.
+pause.quit	LEAVE MATCH	الخروج من الجولة
