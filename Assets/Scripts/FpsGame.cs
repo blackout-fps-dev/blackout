@@ -1134,6 +1134,8 @@ public class FpsGame : MonoBehaviour
     const int LivesMax = 3, WinKills = 25;
     int lives = LivesMax, matchKills;
     bool matchWon, deathByFall;
+    // campaign: the mission's own progress, reset with the match
+    float objT; int objWaves;
 
     // locomotion
     Vector3 hvel; float stamina = 1f, staminaDelay, crouchT, stridePhase, landDip, adsT, adsTarget, rollT, sprintT, bobBlend, airT;
@@ -1324,7 +1326,7 @@ public class FpsGame : MonoBehaviour
         if (weapon != null) weapon.gameObject.SetActive(s != St.Splash && s != St.Title && s != St.Menu);
     }
 
-    void StartGame() { lives = LivesMax; matchKills = 0; matchWon = false; Respawn(); SetState(St.Playing); groundDbgT = 15f; groundDbgRefresh = 0f; }
+    void StartGame() { lives = LivesMax; matchKills = 0; matchWon = false; objT = 0f; objWaves = 0; Respawn(); SetState(St.Playing); groundDbgT = 15f; groundDbgRefresh = 0f; }
 
     // bloom and grading: one switch that the video tab drives
     void ApplyPost()
@@ -1930,6 +1932,7 @@ public class FpsGame : MonoBehaviour
             return;
         // off the map. The port's water and the bridge's gaps are real drops, not invisible walls:
         // crossing the map's kill height costs a life and puts him back at his spawn.
+        if (state == St.Playing && !dead) MissionTick(dt);
         if (state == St.Playing && !dead && cc.transform.position.y < Level.KillY)
         {
             Damage(9999f, cc.transform.position);
@@ -2272,7 +2275,7 @@ public class FpsGame : MonoBehaviour
                 if (e.hp <= 0)
                 {
                     kills++; matchKills++; hitKill = true; teamKills[TeamPlayer]++; Say(e, voiceDeath, 1f, 0f); Progress.AddKill(false);
-                    if (matchKills >= WinKills) { matchWon = true; SetState(St.Over); }
+                    if (Mission.Cur.kind == Scenario.Assault && matchKills >= Mission.Cur.kills) { matchWon = true; SetState(St.Over); }
                     if (Sfx.I != null) { if (kills % 5 == 0) Sfx.I.Streak(); else if (kills % 3 == 0) Sfx.I.Reward(0.5f); }
                     if (e.h != null) { e.h.Die(); e.col.enabled = false; e.hcol.enabled = false; } else e.t.gameObject.SetActive(false);
                     feedText.Add(Loc.F("hud.knifekill", Loc.Raw("role." + e.cls))); feedT.Add(4f); if (feedT.Count > 4) { feedT.RemoveAt(0); feedText.RemoveAt(0); }
@@ -2363,7 +2366,7 @@ public class FpsGame : MonoBehaviour
                 if (e.hp <= 0)
                 {
                     kills++; matchKills++; hitKill = true; teamKills[TeamPlayer]++; Say(e, voiceDeath, 1f, 0f); Progress.AddKill(false);
-                    if (matchKills >= WinKills) { matchWon = true; SetState(St.Over); }
+                    if (Mission.Cur.kind == Scenario.Assault && matchKills >= Mission.Cur.kills) { matchWon = true; SetState(St.Over); }
                     if (Sfx.I != null) { if (kills % 5 == 0) Sfx.I.Streak(); else if (kills % 3 == 0) Sfx.I.Reward(0.5f); }
                     if (e.h != null) { e.h.Die(); e.col.enabled = false; e.hcol.enabled = false; } else e.t.gameObject.SetActive(false);
                     feedText.Add(Loc.F(head ? "hud.kill.head" : "hud.kill", Loc.Raw("role." + e.cls))); feedT.Add(4f); if (feedT.Count > 4) { feedT.RemoveAt(0); feedText.RemoveAt(0); }
@@ -2842,6 +2845,37 @@ public class FpsGame : MonoBehaviour
         }
     }
 
+    // ---------------------------------------------------------------- campaign
+    // One tick per frame while playing. Assault is handled where the kill is scored; the other three
+    // shapes are checked here.
+    void MissionTick(float dt)
+    {
+        var m = Mission.Cur;
+        if (m.kind == Scenario.Hold)
+        {
+            float d = Vector2.Distance(new Vector2(cc.transform.position.x, cc.transform.position.z), new Vector2(m.point.x, m.point.z));
+            objT = d <= m.radius ? objT + dt : 0f;
+            if (objT >= m.holdSeconds) Win();
+        }
+        else if (m.kind == Scenario.Defend)
+        {
+            int alive = 0;
+            for (int i = 0; i < enemies.Count; i++) if (enemies[i].hp > 0) alive++;
+            if (alive == 0)
+            {
+                objWaves++;
+                if (objWaves >= m.waves) { Win(); return; }
+                for (int i = 0; i < enemies.Count; i++) if (enemies[i].hp <= 0) ReviveEnemy(enemies[i]);
+            }
+        }
+        else if (m.kind == Scenario.Extract)
+        {
+            if (cc.transform.position.x >= m.exitX) Win();
+        }
+    }
+
+    void Win() { if (state != St.Playing) return; matchWon = true; SetState(St.Over); }
+
     void RespawnEnemies()
     {
         foreach (var e in enemies)
@@ -3186,7 +3220,7 @@ public class FpsGame : MonoBehaviour
         Txt(new Rect(0, H * 0.20f, W, H * 0.11f), Loc.T(matchWon ? "match.win" : "match.lose"), sBig, FS(0.075f), matchWon ? CInk : CRedHot, TextAnchor.MiddleCenter);
         Txt(new Rect(0, H * 0.315f, W, H * 0.05f), Loc.T(matchWon ? "match.win.sub" : "match.lose.sub"), sSmall, FS(0.023f), CDim, TextAnchor.MiddleCenter);
         Divider(W * 0.5f, H * 0.395f, W * 0.026f, Mathf.Max(2, H * 0.005f), CRedHot);
-        Txt(new Rect(0, H * 0.43f, W, H * 0.045f), Loc.F("hud.clear", matchKills, WinKills, lives), sSmall, FS(0.024f), CDim, TextAnchor.MiddleCenter);
+        Txt(new Rect(0, H * 0.43f, W, H * 0.045f), Mission.Line(matchKills, objT, objWaves, lives), sSmall, FS(0.024f), CDim, TextAnchor.MiddleCenter);
         Txt(new Rect(0, H * 0.49f, W, H * 0.045f), Loc.F("hud.points", Progress.points), sMid, FS(0.028f), CInk, TextAnchor.MiddleCenter);
         float bw = W * 0.34f, bh = H * 0.082f, gap = bh * 1.24f, x = W * 0.5f - bw * 0.5f, y = H * 0.60f;
         if (ParaBtn(new Rect(x, y, bw, bh), Loc.T("match.again"), true, true)) StartGame();
@@ -3297,7 +3331,7 @@ public class FpsGame : MonoBehaviour
         // keeps them, and it leaves the top left free for the match text
         float mmS = H * 0.22f, mmX = W * 0.025f, mmY = H * 0.985f - mmS;
         Txt(new Rect(mmX, mmY - H * 0.112f, mmS * 2.6f, H * 0.026f), Loc.T("hud.objective"), sSmall, FS(0.019f), CRedHot, TextAnchor.MiddleLeft);
-        Txt(new Rect(mmX, mmY - H * 0.088f, mmS * 2.6f, H * 0.026f), Loc.F("hud.clear", matchKills, WinKills, lives), sSmall, FS(0.019f), new Color(1, 1, 1, 0.6f), TextAnchor.MiddleLeft);
+        Txt(new Rect(mmX, mmY - H * 0.088f, mmS * 2.6f, H * 0.026f), Mission.Line(matchKills, objT, objWaves, lives), sSmall, FS(0.019f), new Color(1, 1, 1, 0.6f), TextAnchor.MiddleLeft);
         Compass(new Rect(mmX, mmY - H * 0.040f, mmS, H * 0.028f));
         DrawMiniMap(new Rect(mmX, mmY, mmS, mmS));
 
