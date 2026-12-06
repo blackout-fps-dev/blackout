@@ -2900,6 +2900,17 @@ public class FpsGame : MonoBehaviour
     }
     Texture2D vigTex;
     int pressId; int activeSlider;
+    // height of one settings row, set while the settings panel draws. The video tab is the densest
+    // screen in the game (16 rows), so its rows are the shortest and a fixed label size overflows
+    // into the row below, which is what he saw as text squashed onto itself. Anything drawn in a row
+    // asks RowFont() instead of a fixed size.
+    float uiRowH;
+    int RowFont()
+    {
+        int sz = FS(0.032f);
+        if (uiRowH > 0f) sz = Mathf.Min(sz, Mathf.RoundToInt(uiRowH * 0.58f));
+        return Mathf.Max(10, sz);
+    }
 
     void Styles()
     {
@@ -2960,7 +2971,7 @@ public class FpsGame : MonoBehaviour
             var cr = new Rect(r.x + col * w + 3, r.y + 3, w - 6, r.height - 6);
             bool on = i == sel;
             if (on) RBox(cr, Accent, cr.height * 0.2f);
-            Txt(cr, labels[i], sMid, FS(0.032f), on ? new Color(0.99f, 0.99f, 1f) : Ink, TextAnchor.MiddleCenter);
+            Txt(cr, labels[i], sMid, RowFont(), on ? new Color(0.99f, 0.99f, 1f) : Ink, TextAnchor.MiddleCenter);
             if (e.type == EventType.MouseDown && cr.Contains(ToUi(e.mousePosition))) { res = i; e.Use(); PlayUi(); }
         }
         return res;
@@ -2989,7 +3000,7 @@ public class FpsGame : MonoBehaviour
         RBox(new Rect(rt ? tr.xMax - tr.width * f : tr.x, tr.y, tr.width * f, tr.height), Accent, tr.height / 2);
         float kr = r.height * 0.34f, kx = rt ? tr.xMax - tr.width * f : tr.x + tr.width * f;
         RBox(new Rect(kx - kr, r.y + r.height / 2 - kr, kr * 2, kr * 2), Ink, kr);
-        Txt(lr, valText, sMid, FS(0.032f), Ink, TextAnchor.MiddleLeft);
+        Txt(lr, valText, sMid, RowFont(), Ink, TextAnchor.MiddleLeft);
         if (released) PlayUi();
         return released;
     }
@@ -3018,6 +3029,7 @@ public class FpsGame : MonoBehaviour
     void OnGUI()
     {
         Styles();
+        uiRowH = 0f;
         UpdateSafeArea();
         GUI.matrix = Matrix4x4.TRS(new Vector3(guiOff.x, guiOff.y, 0f), Quaternion.identity, new Vector3(guiSc, guiSc, 1f));
         float W = Screen.width, H = Screen.height;
@@ -3566,6 +3578,7 @@ public class FpsGame : MonoBehaviour
         float y0 = pr.y + H * 0.15f, yEnd = pr.yMax - H * 0.125f;
         int need = tab == 0 ? 13 : tab == 1 ? 16 : tab == 2 ? 6 : tab == 3 ? 8 : tab == 4 ? 5 : 3;
         float rh = Mathf.Min(H * 0.082f, (yEnd - y0) / (need * (Loc.Arabic ? 1.26f : 1.14f)));
+        uiRowH = rh;
         float y = y0;
         bool changed = false;
 
@@ -3777,5 +3790,5 @@ public class FpsGame : MonoBehaviour
         if (sSmall != null) sSmall.font = f;
     }
 
-    void Row(float x, float y, string label) { Txt(new Rect(x, y, Screen.width * (Loc.Arabic ? 0.305f : 0.26f), Screen.height * 0.066f), label, sMid, FS(0.032f), Ink, TextAnchor.MiddleLeft); }
+    void Row(float x, float y, string label) { Txt(new Rect(x, y, Screen.width * (Loc.Arabic ? 0.305f : 0.26f), Screen.height * 0.066f), label, sMid, RowFont(), Ink, TextAnchor.MiddleLeft); }
 }
