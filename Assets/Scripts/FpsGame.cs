@@ -36,10 +36,14 @@ public class FpsGame : MonoBehaviour
 
     // ---- enemies ----
     enum AIState { Advance, Cover, Flank, Suppress, Retreat, Grenade }
-    class Enemy { public float firedAt = -99f; public Transform t; public float hp; public float cd; public Renderer[] rs; public float flash; public Vector3 home; public bool alert; public float repath, shootCd = 1.5f; public int target = -1; public float gy; public float gunT; public float stepAcc; public Human h; public CapsuleCollider col; public SphereCollider hcol; public float deadT; public Vector3 lastPos; public int team; public AudioSource src; public float voiceCd;
+    class Enemy { public float firedAt = -99f; public float footFix = 0.7f; public Transform t; public float hp; public float cd; public Renderer[] rs; public float flash; public Vector3 home; public bool alert; public float repath, shootCd = 1.5f; public int target = -1; public float gy; public float gunT; public float stepAcc; public Human h; public CapsuleCollider col; public SphereCollider hcol; public float deadT; public Vector3 lastPos; public int team; public AudioSource src; public float voiceCd;
         public AIState st; public float stT, think, nadeCd, lastSeen; public Vector3 cover, lastKnown; public int flankSide; public int cls; public float spd = 3.4f; public string role = "RIFLEMAN"; public bool snap; public int navTo = -1; }
     readonly List<Enemy> enemies = new List<Enemy>();
     const int TeamPlayer = 0, TeamRival = 1;   // 0 = metro squad (player's side), 1 = street squad
+    // He asked for the yard in daylight and for the soldiers to stop talking. Both are one switch so
+    // either can be put back without hunting through the file.
+    public static readonly bool DayLight = true;
+    const bool SoldierVoice = false;
     const int PerTeam = 4;
     const int EnemyCount = PerTeam * 2;
     readonly int[] teamKills = new int[2];
@@ -277,31 +281,52 @@ public class FpsGame : MonoBehaviour
 
     void BuildLighting()
     {
-        // night: dark blue ambient with a lift so enemies stay visible, moon, warm lamps from the level
-        var skyMat = Resources.Load<Material>("FpsMats/Sky");
-        if (skyMat != null) { RenderSettings.skybox = skyMat; }
         RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
-        // The game wears the menu's palette: a near-black night, a cold sky above and a warm red
-        // bounce from the ground, so the shadows carry the same crimson the interface does.
-        RenderSettings.ambientSkyColor = new Color(0.10f, 0.12f, 0.17f);
-        RenderSettings.ambientEquatorColor = new Color(0.10f, 0.08f, 0.09f);
-        RenderSettings.ambientGroundColor = new Color(0.075f, 0.045f, 0.045f);
-        RenderSettings.fog = true;
-        RenderSettings.fogMode = FogMode.Linear;
-        RenderSettings.fogColor = new Color(0.045f, 0.045f, 0.062f);
-        RenderSettings.fogStartDistance = 40f;
-        RenderSettings.fogEndDistance = 120f;
-        // pixel light count belongs to the quality preset (FpsSettings), which runs before this and
-        // would otherwise be overwritten here, pinning every phone to eight lights.
-
-        var sunGo = new GameObject("Moon");
+        var sunGo = new GameObject(DayLight ? "Sun" : "Moon");
         var sun = sunGo.AddComponent<Light>();
         sun.type = LightType.Directional;
-        sun.color = new Color(0.46f, 0.60f, 0.82f);
-        sun.intensity = 0.46f;
+        if (DayLight)
+        {
+            // Daylight, at his request: he could not pick the squad out of the yard at night and said
+            // the light might be the reason. Bright sky ambient, one warm sun, light haze instead of
+            // black fog. It is also the cheaper path: the yard's lamp lights are off in daylight, so
+            // the phone shades with one directional light and the ambient only.
+            RenderSettings.skybox = null;
+            RenderSettings.ambientSkyColor = new Color(0.58f, 0.66f, 0.78f);
+            RenderSettings.ambientEquatorColor = new Color(0.52f, 0.52f, 0.50f);
+            RenderSettings.ambientGroundColor = new Color(0.30f, 0.28f, 0.24f);
+            RenderSettings.fogColor = new Color(0.68f, 0.74f, 0.82f);
+            RenderSettings.fogStartDistance = 95f;
+            RenderSettings.fogEndDistance = 210f;
+            QualitySettings.shadowCascades = 1;
+            QualitySettings.pixelLightCount = 2;
+            sun.color = new Color(1f, 0.96f, 0.88f);
+            sun.intensity = 1.12f;
+            sun.shadowStrength = 0.72f;
+            sunGo.transform.rotation = Quaternion.Euler(58f, 32f, 0f);
+        }
+        else
+        {
+            var skyMat = Resources.Load<Material>("FpsMats/Sky");
+            if (skyMat != null) { RenderSettings.skybox = skyMat; }
+            // The game wears the menu's palette: a near-black night, a cold sky above and a warm red
+            // bounce from the ground, so the shadows carry the same crimson the interface does.
+            RenderSettings.ambientSkyColor = new Color(0.10f, 0.12f, 0.17f);
+            RenderSettings.ambientEquatorColor = new Color(0.10f, 0.08f, 0.09f);
+            RenderSettings.ambientGroundColor = new Color(0.075f, 0.045f, 0.045f);
+            RenderSettings.fogColor = new Color(0.045f, 0.045f, 0.062f);
+            RenderSettings.fogStartDistance = 40f;
+            RenderSettings.fogEndDistance = 120f;
+            sun.color = new Color(0.46f, 0.60f, 0.82f);
+            sun.intensity = 0.46f;
+            sun.shadowStrength = 0.85f;
+            sunGo.transform.rotation = Quaternion.Euler(52f, -35f, 0f);
+        }
+        RenderSettings.fog = true;
+        RenderSettings.fogMode = FogMode.Linear;
         sun.shadows = LightShadows.Soft;
-        sun.shadowStrength = 0.85f;
-        sunGo.transform.rotation = Quaternion.Euler(52f, -35f, 0f);
+        // pixel light count belongs to the quality preset (FpsSettings), which runs before this and
+        // would otherwise be overwritten here, pinning every phone to eight lights.
     }
 
     GameObject Box(string n, Vector3 pos, Vector3 size, Material m, bool collide = true)
@@ -375,7 +400,7 @@ public class FpsGame : MonoBehaviour
         camGo.transform.SetParent(camRig, false);
         var c = camGo.AddComponent<Camera>();
         c.clearFlags = RenderSettings.skybox != null ? CameraClearFlags.Skybox : CameraClearFlags.SolidColor;
-        c.backgroundColor = new Color(0.03f, 0.04f, 0.08f);
+        c.backgroundColor = DayLight ? new Color(0.66f, 0.73f, 0.82f) : new Color(0.03f, 0.04f, 0.08f);
         c.fieldOfView = 65f;
         c.nearClipPlane = 0.05f;
         c.farClipPlane = 150f;
@@ -430,7 +455,15 @@ public class FpsGame : MonoBehaviour
         for (int k = 0; k < 4; k++)
         {
             float ka = k * Mathf.PI * 0.5f + 0.55f;
+            // walk the ring until the spot is clear: a spawn inside the bus or a container drew the
+            // soldier from the waist up out of a wall, which reads the same as sunk in the ground
             var cand = ps + new Vector3(Mathf.Cos(ka) * 16f, 0f, Mathf.Sin(ka) * 16f);
+            for (int t2 = 0; t2 < 10; t2++)
+            {
+                var c2 = ps + new Vector3(Mathf.Cos(ka + t2 * 0.628f) * 16f, 0f, Mathf.Sin(ka + t2 * 0.628f) * 16f);
+                cand = c2;
+                if (!Physics.CheckSphere(c2 + Vector3.up * 0.95f, 0.55f, ~0, QueryTriggerInteraction.Ignore)) break;
+            }
             RaycastHit fh;
             if (Physics.Raycast(cand + Vector3.up * 4f, Vector3.down, out fh, 14f, ~0, QueryTriggerInteraction.Ignore)) cand.y = fh.point.y;
             else cand.y = ps.y;
@@ -606,8 +639,28 @@ public class FpsGame : MonoBehaviour
     }
 
     static readonly RaycastHit[] gbuf = new RaycastHit[32];
+    // The visual is placed by measuring its bounds once, before it has ever animated. A pose whose
+    // feet hang lower than the bind pose leaves him drawn from the ankles down inside the floor, which
+    // is what he saw on the yard. This measures the drawn mesh again once the animation is running and
+    // lifts the visual so its lowest drawn point sits on the root, which is already snapped to ground.
+    void SettleFeet(Enemy e)
+    {
+        if (e == null || e.h == null || e.h.visual == null || e.t == null) return;
+        var srs = e.h.visual.GetComponentsInChildren<Renderer>();
+        if (srs == null || srs.Length == 0) return;
+        float minY = float.MaxValue;
+        foreach (var r in srs) if (r != null && r.enabled && r.bounds.size.y > 0.001f) minY = Mathf.Min(minY, r.bounds.min.y);
+        if (minY == float.MaxValue) return;
+        float lift = e.t.position.y - minY;
+        if (Mathf.Abs(lift) < 0.01f) { Debug.Log("FEET " + e.t.name + " ok"); return; }
+        var lp = e.h.visual.localPosition;
+        e.h.visual.localPosition = new Vector3(lp.x, lp.y + lift, lp.z);
+        Debug.Log("FEET " + e.t.name + " lift=" + lift.ToString("0.00") + " rootY=" + e.t.position.y.ToString("0.00"));
+    }
+
     void Ground(Enemy e, float dt)
     {
+        if (e.footFix > 0f) { e.footFix -= dt; if (e.footFix <= 0f) SettleFeet(e); }
         var p = e.t.position;
         float gy = e.gy; bool found = false;
         RaycastHit h;
@@ -646,6 +699,9 @@ public class FpsGame : MonoBehaviour
 
     void Say(Enemy e, AudioClip[] pool, float vol, float gap)
     {
+        // He asked for the man's voice out of the fight. Weapon, footstep and explosion audio is
+        // untouched; every vocal line goes through Say, so this one switch removes all of it.
+        if (!SoldierVoice) return;
         if (e == null || e.src == null || pool == null || pool.Length == 0) return;
         if (gap > 0f && Time.time < e.voiceCd) return;
         e.voiceCd = Time.time + gap + UnityEngine.Random.Range(0f, 1.5f);
@@ -655,6 +711,7 @@ public class FpsGame : MonoBehaviour
 
     void Say(Enemy e, AudioClip c, float vol, float gap)
     {
+        if (!SoldierVoice) return;
         if (e == null || e.src == null || c == null) return;
         if (gap > 0f && Time.time < e.voiceCd) return;
         e.voiceCd = Time.time + gap + UnityEngine.Random.Range(0f, 1.5f);
@@ -851,8 +908,12 @@ public class FpsGame : MonoBehaviour
                     var aim = tp + Vector3.up * 1.15f + new Vector3(UnityEngine.Random.Range(-spread, spread), UnityEngine.Random.Range(-0.35f, 0.35f), UnityEngine.Random.Range(-spread, spread));
                     e.firedAt = Time.time;
                     { var mz = eye + e.t.forward * 0.7f;
-                      AddTracer(mz, aim, 0.07f, 0.16f);
-                      SpawnGlow(mz, 0.35f, 0.9f, 0.10f, new Color(1f, 0.82f, 0.45f, 1f), false); }
+                      // he said the fire still was not obvious, so an enemy round is now a thick,
+                      // long-held streak plus a flash big enough to read across the yard, and a puff
+                      // of smoke behind it so the eye finds the source even at the edge of the frame
+                      AddTracer(mz, aim, 0.085f, 0.34f);
+                      SpawnGlow(mz, 0.9f, 2.4f, 0.20f, new Color(1f, 0.88f, 0.55f, 1f), false);
+                      SpawnGlow(mz, 0.5f, 1.4f, 0.32f, new Color(1f, 0.62f, 0.22f, 0.85f), true); }
                     if (e.h != null) e.h.Play(Human.A.Shoot);
                     PlayGunAt(e, gunC[UnityEngine.Random.Range(0, 3)], 0.7f);
                     float hitP = Mathf.Clamp(0.60f - d * 0.010f, 0.12f, 0.5f) * (e.st == AIState.Suppress ? 0.6f : 1f);
@@ -939,7 +1000,7 @@ public class FpsGame : MonoBehaviour
         Vector3 hd = from - cc.transform.position; hd.y = 0f;
         if (hd.sqrMagnitude > 0.01f) { hitDirDeg = Mathf.DeltaAngle(yaw, Mathf.Atan2(hd.x, hd.z) * Mathf.Rad2Deg); hitDirT = 1.4f; }
         if (FpsSettings.shake > 0) { shakeAmp = Mathf.Max(shakeAmp, FpsSettings.shake == 2 ? 0.55f : 0.3f); shakeT = Mathf.Max(shakeT, 0.16f); }
-        if (Sfx.I != null) Sfx.I.Pain(health);
+        if (Sfx.I != null && SoldierVoice) Sfx.I.Pain(health);   // the player's own pain grunt too
         if (health <= 0 && !dead)
         {
             health = 0; dead = true; deadT = 0; Progress.EndRound(kills);
@@ -1164,10 +1225,12 @@ public class FpsGame : MonoBehaviour
     {
         if (post == null) return;
         post.bloom = FpsSettings.bloom;
-        post.grade = FpsSettings.grade;
+        // the night grade is what tints the whole frame crimson; in daylight it is off and the colour
+        // is left alone, which is both what he asked for and one full-screen pass cheaper
+        post.grade = DayLight ? false : FpsSettings.grade;
         post.brightness = FpsSettings.brightness;
         post.vignette = FpsSettings.vignette ? 0.55f : 0f;
-        post.contrast = 1.06f; post.saturation = 1.14f; post.tint = 0.12f;
+        post.contrast = 1.06f; post.saturation = DayLight ? 1.06f : 1.14f; post.tint = DayLight ? 0.03f : 0.12f;
         var c = cam != null ? cam.GetComponent<Camera>() : null;
         // HDR costs bandwidth; the two lower presets stay in LDR and keep the cheaper path
         if (c != null) c.allowHDR = FpsSettings.preset >= 2;
@@ -1573,8 +1636,13 @@ public class FpsGame : MonoBehaviour
     {
         float s = mirror ? -1f : 1f;
         var h = new GameObject(name).transform; h.SetParent(cam, false);
-        var glove = new Material(Shader.Find("Standard")); glove.color = new Color(0.10f, 0.10f, 0.12f);
-        glove.SetFloat("_Glossiness", 0.34f); glove.SetFloat("_Metallic", 0.04f);
+        // A near-black glove on a dark gun read as no hand at all, and he asked for the hand to be
+        // visible on the grip: tan leather, with a sleeve behind it so an arm comes in from the frame
+        // edge the way it does in every shooter.
+        var glove = new Material(Shader.Find("Standard")); glove.color = new Color(0.36f, 0.30f, 0.23f);
+        glove.SetFloat("_Glossiness", 0.28f); glove.SetFloat("_Metallic", 0.02f);
+        var sleeveMat = new Material(Shader.Find("Standard")); sleeveMat.color = new Color(0.17f, 0.19f, 0.16f);
+        sleeveMat.SetFloat("_Glossiness", 0.12f); sleeveMat.SetFloat("_Metallic", 0.0f);
         Smooth(h, Vector3.zero, new Vector3(0.080f, 0.104f, 0.076f), glove, PrimitiveType.Sphere);
         for (int i = 0; i < 4; i++)
         {
@@ -1583,8 +1651,11 @@ public class FpsGame : MonoBehaviour
         }
         var th = Smooth(h, new Vector3(s * 0.030f, 0.052f, -0.012f), new Vector3(0.028f, 0.050f, 0.028f), glove, PrimitiveType.Capsule);
         th.localRotation = Quaternion.Euler(14f, 0f, s * -58f);
-        var arm = Smooth(h, new Vector3(s * 0.010f, -0.135f, -0.130f), new Vector3(0.076f, 0.150f, 0.076f), glove, PrimitiveType.Capsule);
+        var arm = Smooth(h, new Vector3(s * 0.010f, -0.135f, -0.130f), new Vector3(0.086f, 0.150f, 0.086f), glove, PrimitiveType.Capsule);
         arm.localRotation = Quaternion.Euler(-26f, 0f, s * 5f);
+        var sleeve = Smooth(h, new Vector3(s * 0.014f, -0.230f, -0.235f), new Vector3(0.105f, 0.240f, 0.105f), sleeveMat, PrimitiveType.Capsule);
+        sleeve.localRotation = Quaternion.Euler(-30f, 0f, s * 4f);
+        h.localScale = Vector3.one * 1.18f;
         h.gameObject.SetActive(false);
         return h;
     }
@@ -2838,6 +2909,16 @@ public class FpsGame : MonoBehaviour
         sMid = new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft };
         sSmall = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleLeft };
         sBig.normal.textColor = sMid.normal.textColor = sSmall.normal.textColor = Color.white;
+        // Arabic at these sizes wrapped inside its own row and drew over the line below, which is what
+        // he described as text squashed onto itself on the settings panel. One line, clipped, never
+        // wrapped, and no synthetic bold: a fake bold smears the joins at phone sizes.
+        foreach (var st2 in new[] { sBig, sMid, sSmall })
+        {
+            st2.wordWrap = false;
+            st2.clipping = TextClipping.Clip;
+            st2.richText = false;
+            if (Loc.Arabic) st2.fontStyle = FontStyle.Normal;
+        }
     }
 
     void Fill(Rect r, Color c) { var o = GUI.color; GUI.color = c; GUI.DrawTexture(r, white); GUI.color = o; }
@@ -2847,7 +2928,9 @@ public class FpsGame : MonoBehaviour
     {
         st.fontSize = size; st.alignment = a; var o = st.normal.textColor; st.normal.textColor = c; GUI.Label(r, s, st); st.normal.textColor = o;
     }
-    int FS(float f) { return Mathf.Max(10, Mathf.RoundToInt(Screen.height * f)); }
+    // arabic reads larger than latin at the same pixel size, so it gets a slightly smaller cut of the
+    // same row instead of crowding the control beside it
+    int FS(float f) { return Mathf.Max(10, Mathf.RoundToInt(Screen.height * f * (Loc.Arabic ? 0.90f : 1f))); }
 
     bool UiBtn(Rect r, string label, string icon, bool accent)
     {
@@ -3215,14 +3298,15 @@ public class FpsGame : MonoBehaviour
             float ex = d.x * s, ey = -d.z * s;
             bool off = Mathf.Abs(ex) > r.width * 0.5f || Mathf.Abs(ey) > r.height * 0.5f;
             float since = Time.time - e.firedAt;
-            if (since < 2.5f)
+            if (since < 4f)
             {
-                // he just fired: a bright blip that stays on the map for a couple of seconds, even outside the 35 m
+                // he just fired: a blip that stays on the map for four seconds, even outside the 35 m,
+                // with a ring that pulses so it is obvious rather than a dot among dots
                 float ax = ex, ay = ey;
                 if (off) { float m2 = Mathf.Max(Mathf.Abs(ex) / (r.width * 0.5f), Mathf.Abs(ey) / (r.height * 0.5f)); ax /= m2; ay /= m2; }
-                float pulse = 1f + 0.5f * Mathf.Sin(Time.time * 18f), q = 14f * pulse, al = 1f - since / 2.5f;
-                Fill(new Rect(ax - q / 2f, ay - q / 2f, q, q), new Color(1f, 0.15f, 0.1f, 0.35f + 0.5f * al));
-                Fill(new Rect(ax - 5, ay - 5, 10, 10), new Color(1f, 0.95f, 0.5f, 1f));
+                float pulse = 1f + 0.5f * Mathf.Sin(Time.time * 16f), q = 26f * pulse, al = 1f - since / 4f;
+                Fill(new Rect(ax - q / 2f, ay - q / 2f, q, q), new Color(1f, 0.15f, 0.1f, 0.30f + 0.45f * al));
+                Fill(new Rect(ax - 7, ay - 7, 14, 14), new Color(1f, 0.95f, 0.4f, 1f));
             }
             if (off)
             {
@@ -3481,7 +3565,7 @@ public class FpsGame : MonoBehaviour
         float lx = pr.x + W * 0.03f, cx = pr.x + W * 0.31f, cw = pr.width - W * 0.35f;
         float y0 = pr.y + H * 0.15f, yEnd = pr.yMax - H * 0.125f;
         int need = tab == 0 ? 13 : tab == 1 ? 16 : tab == 2 ? 6 : tab == 3 ? 8 : tab == 4 ? 5 : 3;
-        float rh = Mathf.Min(H * 0.082f, (yEnd - y0) / (need * 1.14f));
+        float rh = Mathf.Min(H * 0.082f, (yEnd - y0) / (need * (Loc.Arabic ? 1.26f : 1.14f)));
         float y = y0;
         bool changed = false;
 
@@ -3693,5 +3777,5 @@ public class FpsGame : MonoBehaviour
         if (sSmall != null) sSmall.font = f;
     }
 
-    void Row(float x, float y, string label) { Txt(new Rect(x, y, Screen.width * 0.26f, Screen.height * 0.066f), label, sMid, FS(0.032f), Ink, TextAnchor.MiddleLeft); }
+    void Row(float x, float y, string label) { Txt(new Rect(x, y, Screen.width * (Loc.Arabic ? 0.305f : 0.26f), Screen.height * 0.066f), label, sMid, FS(0.032f), Ink, TextAnchor.MiddleLeft); }
 }
