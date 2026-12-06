@@ -34,3 +34,50 @@ settings.hint.audio	Music and effects are separate, so the soundtrack can stay l
 settings.hint.gameplay	Difficulty sets enemy reaction time and accuracy. Blood can be turned off entirely.	الصعوبة بتحدد سرعة رد فعل الأعداء ودقتهم. الدم ينفع تقفله خالص.
 settings.hint.access	Colour blind mode recolours team markers, hit markers and the minimap dots.	وضع عمى الألوان بيغيّر ألوان علامات الفريق وإشارات الإصابة ونقط الخريطة.
 settings.hint.lang	All interface text lives in one strings file inside the game, so more languages can be added without rebuilding. Arabic runs right to left with its own font.	كل نصوص الواجهة في ملف واحد جوه اللعبة، فأي لغة تانية تتنضاف من غير بناء جديد. العربي بيتكتب من اليمين للشمال بخط مخصوص.
+hud.health	HEALTH  {0}	الصحة  {0}
+hud.metro	METRO  {0}	المترو  {0}
+hud.street	STREET  {0}	الشارع  {0}
+hud.objective	OBJECTIVE	المهمة
+hud.clear	clear the station  -  {0} / {1} eliminated   lives {2}	أمّن المحطة  -  {0} / {1} إسقاط   جولات {2}
+hud.died	YOU DIED	مت
+hud.preparing	PREPARING THE MATCH...	بيتجهّز الماتش...
+hud.feedkill	{0} eliminated {1} soldier	{0} أسقط جندي {1}
+hud.points	POINTS  {0}	النقاط  {0}
+hud.lives	LIVES {0}	الجولات {0}
+map.hint	Yellow arrow = you. Red diamonds = hostiles in range. The map turns with you; the arrow always points where you look.	السهم الأصفر = انت. المعينات الحمرا = أعداء في المدى. الخريطة بتلف معاك، والسهم دايماً على اتجاه نظرك.
+map.objective	OBJECTIVE: clear the station. Eliminated: {0} / {1}   lives {2}	المهمة: أمّن المحطة. الإسقاطات: {0} / {1}   جولات {2}
+loadout.hint	tap an attachment to fit or remove it	اضغط على أي قطعة تركّبها أو تشيلها
+loadout.attach	ATTACHMENTS  -  they change the numbers above	القطع  -  بتغيّر الأرقام اللي فوق
+credits.stats	eliminations {0}   headshots {1}   lives {2}   -   a skin recolours your weapon and your squad's uniform	إسقاطات {0}   إصابات رأس {1}   جولات {2}   -   الاسكين بيلوّن سلاحك ولبس الفريق
+credits.note	points come from eliminations and headshots, and a life pays again when it ends. nothing is locked except the look.	النقاط من الإسقاطات وإصابات الرأس، والجولة بتدفع تاني لما تخلص. مفيش حاجة مقفولة غير الشكل.
+match.win	STATION CLEARED	المحطة اتحررت
+match.lose	OUT OF LIVES	خلصت الجولات
+match.win.sub	the station is clear. every hostile is down.	المحطة بقت أمان. كل الأعداء واقعين.
+match.lose.sub	you are out of lives. the station is lost.	خلصت جولاتك. المحطة ضاعت.
+match.again	PLAY AGAIN	العب تاني
+match.quit	MAIN MENU	القائمة الرئيسية
+skin.inuse	IN USE	مستخدمة
+skin.tap	TAP TO WEAR	اضغط للاستخدام
+skin.unlockfor	UNLOCK FOR {0}	افتح بـ {0}
+skin.need	NEED {0}	محتاج {0}
+skin.wear	WEAR	استخدم
+skin.unlock	UNLOCK	افتح
+skin.n0	STANDARD	قياسي
+skin.n1	DESERT	صحراوي
+skin.n2	ARCTIC	قطبي
+skin.n3	WOODLAND	غابات
+skin.n4	CRIMSON	قرمزي
+skin.n5	GOLD	ذهبي
+map.underground	UNDERGROUND	تحت الأرض
+map.street	STREET	الشارع
+map.underground.full	UNDERGROUND STATION	محطة تحت الأرض
+map.street.full	STREET LEVEL	مستوى الشارع
+menu.weapons	WEAPONS	الأسلحة
+menu.skins	SKINS	الاسكينات
+hud.kill	YOU eliminated {0}	انت أسقطت {0}
+hud.kill.head	YOU eliminated {0}  (headshot)	انت أسقطت {0}  (إصابة رأس)
+hud.knifekill	YOU knifed {0}	انت طعنت {0}
+role.0	RIFLEMAN	بندقجي
+role.1	SNIPER	قناص
+role.2	HEAVY	ثقيل
+role.3	BREACHER	اقتحام

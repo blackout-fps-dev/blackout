@@ -34,15 +34,46 @@ public static class Loc
             if (ar.TryGetValue(k, out v) && v.Length > 0) na++; else miss.Add(k);
         }
         Debug.Log("LocCheck: " + en.Count + " keys, arabic=" + na + ", missing arabic=" + (miss.Count == 0 ? "none" : string.Join(",", miss.ToArray())));
+        // the interface font has to carry arabic glyphs or the phone draws empty boxes; say which
+        // it is in the log instead of leaving it to be discovered on the screen
+        var f = Resources.Load<Font>("Fonts/Tajawal-Regular");
+        Debug.Log("LocFont: " + (f == null ? "MISSING" : (f.HasCharacter('\u0645') && f.HasCharacter('\u062D') && f.HasCharacter('\u064A') ? "arabic glyphs present" : "ARABIC GLYPHS MISSING")));
     }
 
-    public static string T(string key)
+    // the unshaped text for a key: the arabic line, else the english one, else the key itself
+    public static string Raw(string key)
     {
         Load();
         string v;
-        if (Arabic) { if (ar.TryGetValue(key, out v) && v.Length > 0) return Shape(v); }
+        if (Arabic) { if (ar.TryGetValue(key, out v) && v.Length > 0) return v; }
         if (en.TryGetValue(key, out v) && v.Length > 0) return v;
         return key;
+    }
+
+    // Shaping costs a pass over the string, a list and a builder, and the interface asks for the same
+    // labels every frame. The result of shaping a given input never changes, so it is cached: after
+    // the first frame the HUD draws arabic text without allocating anything at all.
+    static readonly Dictionary<string, string> shaped = new Dictionary<string, string>(256);
+
+    public static string ShapeCached(string s)
+    {
+        if (string.IsNullOrEmpty(s) || !Arabic) return s;
+        string v;
+        if (shaped.TryGetValue(s, out v)) return v;
+        if (shaped.Count > 512) shaped.Clear();   // a score counter can make a new string every kill
+        v = Shape(s);
+        shaped[s] = v;
+        return v;
+    }
+
+    public static string T(string key) { return ShapeCached(Raw(key)); }
+
+    // a label with numbers in it, shaped as one line so the digits keep their place in the sentence
+    public static string F(string key, params object[] args)
+    {
+        string v = Raw(key);
+        for (int i = 0; i < args.Length; i++) v = v.Replace("{" + i + "}", args[i] == null ? "" : args[i].ToString());
+        return ShapeCached(v);
     }
 
     // ---------------------------------------------------------------- Arabic shaping
@@ -241,6 +272,6 @@ public static class Loc
     {
         if (!Arabic) return en;
         string v;
-        return toks.TryGetValue(en, out v) ? Shape(v) : en;
+        return toks.TryGetValue(en, out v) ? ShapeCached(v) : en;
     }
 }

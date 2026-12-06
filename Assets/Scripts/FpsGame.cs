@@ -676,7 +676,7 @@ public class FpsGame : MonoBehaviour
         if (by != null) Say(by, cCallKill, 1f, 3f);
         foreach (var ally in enemies) if (ally != v && ally.team == v.team && ally.hp > 0 && Vector3.Distance(ally.t.position, v.t.position) < 22f) { Say(ally, cCallDown, 0.9f, 4f); break; }
         v.deadT = 0f;
-        feedText.Add((by != null && by.team == TeamPlayer ? "METRO" : "STREET") + " eliminated " + (v.team == TeamPlayer ? "METRO" : "STREET") + " soldier");
+        feedText.Add(Loc.F("hud.feedkill", Loc.Raw(by != null && by.team == TeamPlayer ? "hud.metro" : "hud.street"), Loc.Raw(v.team == TeamPlayer ? "hud.metro" : "hud.street")));
         feedT.Add(4f); if (feedT.Count > 4) { feedT.RemoveAt(0); feedText.RemoveAt(0); }
     }
 
@@ -874,6 +874,7 @@ public class FpsGame : MonoBehaviour
                     }
                 }
                 e.lastPos = e.t.position;
+                e.src.volume = Mathf.Clamp01(FpsSettings.voice) * 0.85f;   // the slider works mid match
                 e.h.SetBase(sp > 0.6f ? Human.A.Run : (shootOk ? Human.A.Aim : Human.A.Idle));
                 if (e.flash > 0) e.flash -= dt;
             }
@@ -910,7 +911,12 @@ public class FpsGame : MonoBehaviour
         health -= a; hurtT = 0.35f; Buzz(30);
         if (FpsSettings.shake > 0) { shakeAmp = Mathf.Max(shakeAmp, FpsSettings.shake == 2 ? 0.55f : 0.3f); shakeT = Mathf.Max(shakeT, 0.16f); }
         if (Sfx.I != null) Sfx.I.Pain(health);
-        if (health <= 0 && !dead) { health = 0; dead = true; deadT = 0; Progress.EndRound(kills); }
+        if (health <= 0 && !dead)
+        {
+            health = 0; dead = true; deadT = 0; Progress.EndRound(kills);
+            lives--;
+            if (lives <= 0) { matchWon = false; SetState(St.Over); }
+        }
     }
 
     void Respawn()
@@ -924,9 +930,14 @@ public class FpsGame : MonoBehaviour
 
     // ---------------------------------------------------------------- input
     // ================================================================ state
-    enum St { Title, Menu, Playing, Paused, Settings, Credits, Map, Loadout }
+    enum St { Title, Menu, Playing, Paused, Settings, Credits, Map, Loadout, Over }
     St state = St.Title, settingsFrom = St.Title;
     int tab = 0, loadoutTab;
+    // a match has a beginning and an end now: clear the station and it is won, lose every life and
+    // it is lost. Both numbers are here so they are one edit to change.
+    const int LivesMax = 3, WinKills = 25;
+    int lives = LivesMax, matchKills;
+    bool matchWon;
 
     // locomotion
     Vector3 hvel; float stamina = 1f, staminaDelay, crouchT, stridePhase, landDip, adsT, adsTarget, rollT, sprintT, bobBlend, airT;
@@ -1116,7 +1127,7 @@ public class FpsGame : MonoBehaviour
         if (weapon != null) weapon.gameObject.SetActive(s != St.Title && s != St.Menu);
     }
 
-    void StartGame() { Respawn(); SetState(St.Playing); }
+    void StartGame() { lives = LivesMax; matchKills = 0; matchWon = false; Respawn(); SetState(St.Playing); }
 
     // bloom and grading: one switch that the video tab drives
     void ApplyPost()
@@ -1198,7 +1209,7 @@ public class FpsGame : MonoBehaviour
         for (int i = 0; i < Input.touchCount; i++)
         {
             var t = Input.GetTouch(i);
-            Vector2 p = new Vector2(t.position.x, H - t.position.y);
+            Vector2 p = ToUi(new Vector2(t.position.x, H - t.position.y));
             if (t.phase == TouchPhase.Began)
             {
                 int b = HitBtn(p);
@@ -1246,6 +1257,9 @@ public class FpsGame : MonoBehaviour
         }
         fireHeld = btnFinger[(int)Btn.Fire] >= 0 || btnFinger[(int)Btn.FireL] >= 0;
 
+        // the back button is read before the touch branch: a thumb resting on the stick must not
+        // swallow it, or the phone quits the match when the player meant to pause
+        if (Input.GetKeyDown(KeyCode.Escape)) pausePressed = true;
         if (Input.touchCount == 0)
         {
             float h = Input.GetAxisRaw("Horizontal"), v = Input.GetAxisRaw("Vertical");
@@ -1254,7 +1268,6 @@ public class FpsGame : MonoBehaviour
             fireHeld = Input.GetMouseButton(0);
             if (Input.GetKeyDown(KeyCode.Space)) jumpPressed = true;
             if (Input.GetKeyDown(KeyCode.R)) reloadPressed = true;
-            if (Input.GetKeyDown(KeyCode.Escape)) pausePressed = true;
             if (Input.GetKeyDown(KeyCode.M)) mapPressed = true;
             if (Input.GetKeyDown(KeyCode.C)) crouchToggle = !crouchToggle;
             if (Input.GetKeyDown(KeyCode.Q)) swapPressed = true;
@@ -1636,9 +1649,17 @@ public class FpsGame : MonoBehaviour
         }
     }
 
+    void OnApplicationPause(bool paused)
+    {
+        if (!paused) return;
+        Progress.Flush();
+        if (state == St.Playing) SetState(St.Paused);
+    }
+
     void Update()
     {
         if (error != null || cc == null) return;
+        Progress.Tick();
         float raw = Time.unscaledDeltaTime;
         float dt = Mathf.Min(Time.deltaTime, 0.05f);
         FrameStats(raw);
@@ -1654,6 +1675,13 @@ public class FpsGame : MonoBehaviour
             cc.transform.rotation = Quaternion.Euler(0, yaw, 0);
             camRig.localRotation = Quaternion.Euler(pitch, 0, 0);
             UpdateFlicker();
+            return;
+        }
+        // back on the pause or result screen is the way out of it, and leaving the app pauses the
+        // match and writes the points down instead of letting the phone decide
+        if (state == St.Paused || state == St.Over)
+        {
+            if (Input.GetKeyDown(KeyCode.Escape)) { if (state == St.Paused) SetState(St.Playing); else SetState(St.Menu); }
             return;
         }
         if (state != St.Playing) return;
@@ -1974,10 +2002,11 @@ public class FpsGame : MonoBehaviour
                 BloodBurst(hit.point, cam.forward, e.hp <= 0);
                 if (e.hp <= 0)
                 {
-                    kills++; hitKill = true; teamKills[TeamPlayer]++; Say(e, voiceDeath, 1f, 0f); Progress.AddKill(false);
+                    kills++; matchKills++; hitKill = true; teamKills[TeamPlayer]++; Say(e, voiceDeath, 1f, 0f); Progress.AddKill(false);
+                    if (matchKills >= WinKills) { matchWon = true; SetState(St.Over); }
                     if (Sfx.I != null) { if (kills % 5 == 0) Sfx.I.Streak(); else if (kills % 3 == 0) Sfx.I.Reward(0.5f); }
                     if (e.h != null) { e.h.Die(); e.col.enabled = false; e.hcol.enabled = false; } else e.t.gameObject.SetActive(false);
-                    feedText.Add("YOU knifed " + e.t.name.ToUpper()); feedT.Add(4f); if (feedT.Count > 4) { feedT.RemoveAt(0); feedText.RemoveAt(0); }
+                    feedText.Add(Loc.F("hud.knifekill", Loc.Raw("role." + e.cls))); feedT.Add(4f); if (feedT.Count > 4) { feedT.RemoveAt(0); feedText.RemoveAt(0); }
                 }
             }
             else { AddHole(hit.point, hit.normal); SpawnPuff(hit.point, 1, new Color(0.5f, 0.46f, 0.42f)); }
@@ -2062,10 +2091,11 @@ public class FpsGame : MonoBehaviour
                 if (FpsSettings.blood > 0) { if (e.h != null) Human.Bloody(e.h.visual, 0.34f); else Human.Bloody(e.t, 0.34f); }
                 if (e.hp <= 0)
                 {
-                    kills++; hitKill = true; teamKills[TeamPlayer]++; Say(e, voiceDeath, 1f, 0f); Progress.AddKill(false);
+                    kills++; matchKills++; hitKill = true; teamKills[TeamPlayer]++; Say(e, voiceDeath, 1f, 0f); Progress.AddKill(false);
+                    if (matchKills >= WinKills) { matchWon = true; SetState(St.Over); }
                     if (Sfx.I != null) { if (kills % 5 == 0) Sfx.I.Streak(); else if (kills % 3 == 0) Sfx.I.Reward(0.5f); }
                     if (e.h != null) { e.h.Die(); e.col.enabled = false; e.hcol.enabled = false; } else e.t.gameObject.SetActive(false);
-                    feedText.Add("YOU eliminated " + e.t.name.ToUpper() + (head ? "  (headshot)" : "")); feedT.Add(4f); if (feedT.Count > 4) { feedT.RemoveAt(0); feedText.RemoveAt(0); }
+                    feedText.Add(Loc.F(head ? "hud.kill.head" : "hud.kill", Loc.Raw("role." + e.cls))); feedT.Add(4f); if (feedT.Count > 4) { feedT.RemoveAt(0); feedText.RemoveAt(0); }
                 }
             }
             if (e == null) AddHole(hit.point, hit.normal);
@@ -2610,7 +2640,7 @@ public class FpsGame : MonoBehaviour
     bool ParaBtn(Rect r, string label, bool primary, bool chevron)
     {
         var e = Event.current; int id = 3000 + (int)(r.x * 7 + r.y * 13);
-        bool inside = r.Contains(e.mousePosition), click = false;
+        bool inside = r.Contains(ToUi(e.mousePosition)), click = false;
         if (e.type == EventType.MouseDown && inside) { pressId = id; e.Use(); }
         if (e.type == EventType.MouseUp) { if (pressId == id && inside) { click = true; e.Use(); } if (pressId == id) pressId = 0; }
         bool down = pressId == id;
@@ -2680,7 +2710,7 @@ public class FpsGame : MonoBehaviour
     bool UiBtn(Rect r, string label, string icon, bool accent)
     {
         var e = Event.current; int id = 1000 + (int)(r.x * 7 + r.y * 13);
-        bool inside = r.Contains(e.mousePosition), click = false;
+        bool inside = r.Contains(ToUi(e.mousePosition)), click = false;
         if (e.type == EventType.MouseDown && inside) { pressId = id; e.Use(); }
         if (e.type == EventType.MouseUp) { if (pressId == id && inside) { click = true; e.Use(); } if (pressId == id) pressId = 0; }
         bool down = pressId == id;
@@ -2706,7 +2736,7 @@ public class FpsGame : MonoBehaviour
             bool on = i == sel;
             if (on) RBox(cr, Accent, cr.height * 0.2f);
             Txt(cr, labels[i], sMid, FS(0.032f), on ? new Color(0.99f, 0.99f, 1f) : Ink, TextAnchor.MiddleCenter);
-            if (e.type == EventType.MouseDown && cr.Contains(e.mousePosition)) { res = i; e.Use(); PlayUi(); }
+            if (e.type == EventType.MouseDown && cr.Contains(ToUi(e.mousePosition))) { res = i; e.Use(); PlayUi(); }
         }
         return res;
     }
@@ -2721,10 +2751,10 @@ public class FpsGame : MonoBehaviour
         var lr = rt ? new Rect(r.x, r.y, lw, r.height) : new Rect(r.xMax - lw, r.y, lw, r.height);
         var tr = new Rect(rt ? r.x + lw + pad * 0.2f : r.x + pad, r.y + r.height * 0.4f, r.width - lw - pad * 1.4f, r.height * 0.2f);
         var hit = new Rect(tr.x - pad, r.y, tr.width + pad * 2, r.height);
-        if (e.type == EventType.MouseDown && hit.Contains(e.mousePosition)) { activeSlider = id; e.Use(); }
+        if (e.type == EventType.MouseDown && hit.Contains(ToUi(e.mousePosition))) { activeSlider = id; e.Use(); }
         if (activeSlider == id && (e.type == EventType.MouseDrag || e.type == EventType.MouseDown))
         {
-            float t = Mathf.Clamp01((e.mousePosition.x - tr.x) / tr.width);
+            float t = Mathf.Clamp01((ToUi(e.mousePosition).x - tr.x) / tr.width);
             v = Mathf.Lerp(min, max, rt ? 1f - t : t); e.Use();
         }
         if (e.type == EventType.MouseUp && activeSlider == id) { activeSlider = 0; released = true; e.Use(); }
@@ -2741,9 +2771,30 @@ public class FpsGame : MonoBehaviour
 
     void Dim(float a) { Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(0.01f, 0.02f, 0.04f, a)); }
 
+    // The edge of the screen is not the edge of what can be seen: a punch hole camera at the top and
+    // a gesture bar at the bottom sit over the corners the interface uses. Every rectangle in the
+    // interface is written in full screen coordinates and drawn through one scale and offset, and
+    // touch positions go through the same transform, so a button is always where it looks.
+    float guiSc = 1f; Vector2 guiOff = Vector2.zero;
+
+    void UpdateSafeArea()
+    {
+        var sa = Screen.safeArea;
+        float W = Mathf.Max(1f, Screen.width), H = Mathf.Max(1f, Screen.height);
+        float sw = sa.width > 1f ? Mathf.Min(sa.width, W) : W, sh = sa.height > 1f ? Mathf.Min(sa.height, H) : H;
+        guiSc = Mathf.Clamp(Mathf.Min(sw / W, sh / H), 0.6f, 1f);
+        float x0 = sa.width > 1f ? Mathf.Clamp(sa.x, 0f, W - sw) : 0f;
+        float y0 = sa.height > 1f ? Mathf.Clamp(H - (sa.y + sh), 0f, H - sh) : 0f;
+        guiOff = new Vector2(x0 + (sw - W * guiSc) * 0.5f, y0 + (sh - H * guiSc) * 0.5f);
+    }
+
+    Vector2 ToUi(Vector2 p) { return new Vector2((p.x - guiOff.x) / guiSc, (p.y - guiOff.y) / guiSc); }
+
     void OnGUI()
     {
         Styles();
+        UpdateSafeArea();
+        GUI.matrix = Matrix4x4.TRS(new Vector3(guiOff.x, guiOff.y, 0f), Quaternion.identity, new Vector3(guiSc, guiSc, 1f));
         float W = Screen.width, H = Screen.height;
         if (error != null)
         {
@@ -2758,7 +2809,7 @@ public class FpsGame : MonoBehaviour
             float p = (Time.realtimeSinceStartup * 0.6f) % 1f;
             Fill(new Rect(W * 0.06f, H * 0.56f, W * 0.4f, H * 0.012f), new Color(1, 1, 1, 0.12f));
             Fill(new Rect(W * 0.06f + W * 0.4f * p * 0.8f, H * 0.56f, W * 0.08f, H * 0.012f), Accent);
-            Txt(new Rect(W * 0.06f, H * 0.59f, W * 0.5f, H * 0.06f), "PREPARING THE MATCH...", sSmall, FS(0.032f), new Color(1, 1, 1, 0.6f), TextAnchor.MiddleLeft);
+            Txt(new Rect(W * 0.06f, H * 0.59f, W * 0.5f, H * 0.06f), Loc.T("hud.preparing"), sSmall, FS(0.032f), new Color(1, 1, 1, 0.6f), TextAnchor.MiddleLeft);
             return;
         }
         if (state == St.Playing || state == St.Paused) DrawHud();
@@ -2771,7 +2822,23 @@ public class FpsGame : MonoBehaviour
             case St.Credits: DrawCredits(); break;
             case St.Map: DrawFullMap(); break;
             case St.Loadout: DrawLoadout(); break;
+            case St.Over: DrawOver(); break;
         }
+    }
+
+    // the end of a match: what happened, the two numbers that decided it, and the way out
+    void DrawOver()
+    {
+        float W = Screen.width, H = Screen.height;
+        CrimsonBack(0.80f);
+        Txt(new Rect(0, H * 0.20f, W, H * 0.11f), Loc.T(matchWon ? "match.win" : "match.lose"), sBig, FS(0.075f), matchWon ? CInk : CRedHot, TextAnchor.MiddleCenter);
+        Txt(new Rect(0, H * 0.315f, W, H * 0.05f), Loc.T(matchWon ? "match.win.sub" : "match.lose.sub"), sSmall, FS(0.023f), CDim, TextAnchor.MiddleCenter);
+        Divider(W * 0.5f, H * 0.395f, W * 0.026f, Mathf.Max(2, H * 0.005f), CRedHot);
+        Txt(new Rect(0, H * 0.43f, W, H * 0.045f), Loc.F("hud.clear", matchKills, WinKills, lives), sSmall, FS(0.024f), CDim, TextAnchor.MiddleCenter);
+        Txt(new Rect(0, H * 0.49f, W, H * 0.045f), Loc.F("hud.points", Progress.points), sMid, FS(0.028f), CInk, TextAnchor.MiddleCenter);
+        float bw = W * 0.34f, bh = H * 0.082f, gap = bh * 1.24f, x = W * 0.5f - bw * 0.5f, y = H * 0.60f;
+        if (ParaBtn(new Rect(x, y, bw, bh), Loc.T("match.again"), true, true)) StartGame();
+        if (ParaBtn(new Rect(x, y + gap, bw, bh), Loc.T("match.quit"), false, true)) { Respawn(); SetState(St.Menu); }
     }
 
     // ---------------------------------------------------------------- HUD
@@ -2815,8 +2882,8 @@ public class FpsGame : MonoBehaviour
         // buttons so the thumb never covers them, which is where BF4 puts the pair
         float ax2 = W * 0.895f;
         Txt(new Rect(W * 0.55f, H * 0.843f, W * 0.30f, H * 0.030f), wpns[curW].name, sSmall, FS(0.024f), new Color(1, 1, 1, 0.7f), TextAnchor.MiddleRight);
-        if (curW == 4) Txt(new Rect(W * 0.55f, H * 0.905f, ax2 - W * 0.55f, H * 0.070f), "KNIFE  -  MELEE", sBig, FS(0.048f), CInk, TextAnchor.MiddleRight);
-        else if (reloadT > 0) Txt(new Rect(W * 0.55f, H * 0.905f, ax2 - W * 0.55f, H * 0.070f), "RELOADING", sBig, FS(0.048f), CRedHot, TextAnchor.MiddleRight);
+        if (curW == 4) Txt(new Rect(W * 0.55f, H * 0.905f, ax2 - W * 0.55f, H * 0.070f), Loc.T("hud.knife"), sBig, FS(0.048f), CInk, TextAnchor.MiddleRight);
+        else if (reloadT > 0) Txt(new Rect(W * 0.55f, H * 0.905f, ax2 - W * 0.55f, H * 0.070f), Loc.T("hud.reloading"), sBig, FS(0.048f), CRedHot, TextAnchor.MiddleRight);
         else
         {
             // the loaded rounds read as one number, the reserve as a thin red line beside it
@@ -2825,7 +2892,7 @@ public class FpsGame : MonoBehaviour
         }
         // health meter on the ammo's left, its number in the label above the bar
         float hbw = W * 0.115f, hbh = H * 0.013f, hbx = W * 0.615f;
-        Txt(new Rect(hbx, H * 0.862f, hbw, H * 0.026f), "HEALTH  " + Mathf.CeilToInt(health), sSmall, FS(0.018f), new Color(1, 1, 1, 0.6f), TextAnchor.MiddleLeft);
+        Txt(new Rect(hbx, H * 0.862f, hbw, H * 0.026f), Loc.F("hud.health", Mathf.CeilToInt(health)), sSmall, FS(0.018f), new Color(1, 1, 1, 0.6f), TextAnchor.MiddleLeft);
         RBox(new Rect(hbx, H * 0.892f, hbw, hbh), new Color(0, 0, 0, 0.55f), hbh / 2);
         RBox(new Rect(hbx, H * 0.892f, Mathf.Max(hbh, hbw * Mathf.Clamp01(health / 100f)), hbh), health > 35 ? new Color(0.86f, 0.13f, 0.15f) : new Color(1f, 0.36f, 0.28f), hbh / 2);
         Icon(new Rect(W * 0.520f, H * 0.882f, H * 0.030f, H * 0.030f), "grenade", grenCount > 0 ? new Color(0.85f, 0.92f, 0.75f) : new Color(1, 1, 1, 0.25f));
@@ -2837,9 +2904,9 @@ public class FpsGame : MonoBehaviour
         RBox(new Rect(tx0, ty0, tw * 0.5f - hgap, th0), new Color(0.09f, 0.015f, 0.02f, 0.74f), th0 * 0.16f);
         Fill(new Rect(tx0 + 10, ty0 + th0 - Mathf.Max(2f, H * 0.0035f), tw * 0.5f - hgap - 20, Mathf.Max(2f, H * 0.0035f)), CRedHot);
         RBox(new Rect(tx0 + tw * 0.5f + hgap, ty0, tw * 0.5f - hgap, th0), new Color(0.015f, 0.017f, 0.022f, 0.74f), th0 * 0.16f);
-        Txt(new Rect(tx0, ty0, tw * 0.5f - hgap, th0 * 0.62f), "METRO  " + teamKills[TeamPlayer], sBig, FS(0.040f), Color.white, TextAnchor.MiddleCenter);
+        Txt(new Rect(tx0, ty0, tw * 0.5f - hgap, th0 * 0.62f), Loc.F("hud.metro", teamKills[TeamPlayer]), sBig, FS(0.040f), Color.white, TextAnchor.MiddleCenter);
         Txt(new Rect(tx0, ty0 + th0 * 0.58f, tw * 0.5f - hgap, th0 * 0.40f), a0 + " / " + PerTeam + " ALIVE", sSmall, FS(0.019f), new Color(1, 1, 1, 0.75f), TextAnchor.MiddleCenter);
-        Txt(new Rect(tx0 + tw * 0.5f + hgap, ty0, tw * 0.5f - hgap, th0 * 0.62f), teamKills[TeamRival] + "  STREET", sBig, FS(0.040f), Color.white, TextAnchor.MiddleCenter);
+        Txt(new Rect(tx0 + tw * 0.5f + hgap, ty0, tw * 0.5f - hgap, th0 * 0.62f), Loc.F("hud.street", teamKills[TeamRival]), sBig, FS(0.040f), Color.white, TextAnchor.MiddleCenter);
         Txt(new Rect(tx0 + tw * 0.5f + hgap, ty0 + th0 * 0.58f, tw * 0.5f - hgap, th0 * 0.40f), a1 + " / " + PerTeam + " ALIVE", sSmall, FS(0.019f), new Color(1, 1, 1, 0.75f), TextAnchor.MiddleCenter);
 
         // kill feed, top right and under the pause and map buttons so the text is never behind them
@@ -2852,8 +2919,8 @@ public class FpsGame : MonoBehaviour
         // minimap block, bottom left: the objective, the compass and the map, which is how BF4
         // keeps them, and it leaves the top left free for the match text
         float mmS = H * 0.22f, mmX = W * 0.025f, mmY = H * 0.985f - mmS;
-        Txt(new Rect(mmX, mmY - H * 0.090f, mmS * 2.6f, H * 0.026f), "OBJECTIVE", sSmall, FS(0.019f), CRedHot, TextAnchor.MiddleLeft);
-        Txt(new Rect(mmX, mmY - H * 0.066f, mmS * 2.6f, H * 0.026f), "clear the station  -  " + kills + " eliminated", sSmall, FS(0.019f), new Color(1, 1, 1, 0.6f), TextAnchor.MiddleLeft);
+        Txt(new Rect(mmX, mmY - H * 0.090f, mmS * 2.6f, H * 0.026f), Loc.T("hud.objective"), sSmall, FS(0.019f), CRedHot, TextAnchor.MiddleLeft);
+        Txt(new Rect(mmX, mmY - H * 0.066f, mmS * 2.6f, H * 0.026f), Loc.F("hud.clear", matchKills, WinKills, lives), sSmall, FS(0.019f), new Color(1, 1, 1, 0.6f), TextAnchor.MiddleLeft);
         Compass(new Rect(mmX, mmY - H * 0.040f, mmS, H * 0.028f));
         DrawMiniMap(new Rect(mmX, mmY, mmS, mmS));
 
@@ -2870,7 +2937,7 @@ public class FpsGame : MonoBehaviour
         if (dead)
         {
             Dim(0.6f);
-            Txt(new Rect(0, H * 0.4f, W, H * 0.2f), "YOU DIED", sBig, FS(0.12f), new Color(1, 0.35f, 0.3f), TextAnchor.MiddleCenter);
+            Txt(new Rect(0, H * 0.4f, W, H * 0.2f), Loc.T("hud.died"), sBig, FS(0.12f), new Color(1, 0.35f, 0.3f), TextAnchor.MiddleCenter);
         }
     }
 
@@ -2983,7 +3050,7 @@ public class FpsGame : MonoBehaviour
         // player marker (fixed, always pointing up)
         Icon(new Rect(pc.x - r.height * 0.08f, pc.y - r.height * 0.08f, r.height * 0.16f, r.height * 0.16f), "arrow", Accent);
         GUI.EndGroup();
-        Txt(new Rect(r.x + 6, r.y + 2, r.width - 12, FS(0.03f)), under ? "UNDERGROUND" : "STREET", sSmall, FS(0.020f), new Color(1, 1, 1, 0.55f), TextAnchor.MiddleLeft);
+        Txt(new Rect(r.x + 6, r.y + 2, r.width - 12, FS(0.03f)), under ? Loc.T("map.underground") : Loc.T("map.street"), sSmall, FS(0.020f), new Color(1, 1, 1, 0.55f), TextAnchor.MiddleLeft);
     }
 
     void DrawFullMap()
@@ -2991,15 +3058,15 @@ public class FpsGame : MonoBehaviour
         float W = Screen.width, H = Screen.height;
         Dim(0.88f);
         if (UiBtn(new Rect(W * 0.03f, H * 0.04f, H * 0.11f, H * 0.11f), "", "back", false)) SetState(St.Playing);
-        Txt(new Rect(W * 0.03f + H * 0.14f, H * 0.04f, W * 0.5f, H * 0.11f), "MAP", sBig, FS(0.075f), Ink, TextAnchor.MiddleLeft);
-        Txt(new Rect(W * 0.3f, H * 0.04f, W * 0.67f, H * 0.11f), "OBJECTIVE: clear the station. Eliminated: " + kills, sMid, FS(0.036f), Accent, TextAnchor.MiddleRight);
+        Txt(new Rect(W * 0.03f + H * 0.14f, H * 0.04f, W * 0.5f, H * 0.11f), Loc.T("map.title"), sBig, FS(0.075f), Ink, TextAnchor.MiddleLeft);
+        Txt(new Rect(W * 0.3f, H * 0.04f, W * 0.67f, H * 0.11f), Loc.F("map.objective", matchKills, WinKills, lives), sMid, FS(0.036f), Accent, TextAnchor.MiddleRight);
         var pp = cc.transform.position; bool under = pp.y < -1.2f;
         float ph = H * 0.74f, pw = W * 0.455f, top = H * 0.18f;
         for (int i = 0; i < 2; i++)
         {
             bool u = i == 1; var rr = new Rect(W * 0.03f + i * (pw + W * 0.03f), top, pw, ph);
             RBox(rr, new Color(0.03f, 0.04f, 0.06f, 1f), 12);
-            Txt(new Rect(rr.x + 10, rr.y + 4, pw, FS(0.04f)), u ? "UNDERGROUND STATION" : "STREET LEVEL", sMid, FS(0.03f), new Color(1, 1, 1, 0.7f), TextAnchor.MiddleLeft);
+            Txt(new Rect(rr.x + 10, rr.y + 4, pw, FS(0.04f)), u ? Loc.T("map.underground.full") : Loc.T("map.street.full"), sMid, FS(0.03f), new Color(1, 1, 1, 0.7f), TextAnchor.MiddleLeft);
             Vector2 c = u ? new Vector2(0, -22) : new Vector2(0, 5);
             float zr = u ? 82f : 150f, xr = u ? 96f : 142f;
             float s = Mathf.Min((ph - FS(0.06f)) / zr, pw / xr);
@@ -3016,7 +3083,7 @@ public class FpsGame : MonoBehaviour
             }
             GUI.EndGroup(); GUI.EndGroup();
         }
-        Txt(new Rect(W * 0.03f, H * 0.93f, W * 0.94f, H * 0.05f), "Yellow arrow = you. Red diamonds = hostiles in range. The map turns with you; the arrow always points where you look.", sSmall, FS(0.026f), new Color(1, 1, 1, 0.6f), TextAnchor.MiddleLeft);
+        Txt(new Rect(W * 0.03f, H * 0.93f, W * 0.94f, H * 0.05f), Loc.T("map.hint"), sSmall, FS(0.026f), new Color(1, 1, 1, 0.6f), TextAnchor.MiddleLeft);
     }
 
     // ---------------------------------------------------------------- screens
@@ -3080,7 +3147,7 @@ public class FpsGame : MonoBehaviour
         float W = Screen.width, H = Screen.height;
         Dim(0.93f);
         if (UiBtn(new Rect(W * 0.03f, H * 0.04f, H * 0.11f, H * 0.11f), "", "back", false)) SetState(St.Menu);
-        Txt(new Rect(W * 0.03f + H * 0.14f, H * 0.04f, W * 0.5f, H * 0.11f), "CREDITS", sBig, FS(0.075f), Ink, TextAnchor.MiddleLeft);
+        Txt(new Rect(W * 0.03f + H * 0.14f, H * 0.04f, W * 0.5f, H * 0.11f), Loc.T("credits.title"), sBig, FS(0.075f), Ink, TextAnchor.MiddleLeft);
         string t = "Textures: ambientCG (CC0): Tiles138, Tiles074, Concrete034, Concrete047A, Concrete031, PaintedPlaster017,\nPlaster003, Bricks105, Asphalt031, DiamondPlate009.  https://ambientcg.com\nNight sky: Poly Haven HDRI 'Moonless Golf' (CC0).  https://polyhaven.com\n\n" +
                    "Models (CC0, by Quaternius): Universal Base Characters, Universal Animation Library, Ultimate Gun Pack, Realistic Car Pack, Downtown City MegaKit (buildings).  https://quaternius.com\n\nGun and reload sounds: OpenGameArt CC0 (Free Firearm Sound Library and reload packs).\nAudio: background music and sprint sound are the user's own recordings.\n\nPlanned, not yet in this build: AK model by adeniky (CGTrader, free licence, credit required),\nPoly Haven CC0 props, CC0 audio.\n\n" +
                    "Audio in this build is generated in code as a placeholder.\nLevel layout: reference prototype, to be replaced with an original design before any release.\n\nMade with Unity.";
@@ -3092,10 +3159,9 @@ public class FpsGame : MonoBehaviour
     void DrawSkins(Rect pr)
     {
         float W = Screen.width, H = Screen.height;
-        Txt(new Rect(pr.x + W * 0.03f, pr.y + H * 0.155f, W * 0.45f, H * 0.065f), "POINTS  " + Progress.points, sBig, FS(0.048f), CRedHot, TextAnchor.MiddleLeft);
+        Txt(new Rect(pr.x + W * 0.03f, pr.y + H * 0.155f, W * 0.45f, H * 0.065f), Loc.F("hud.points", Progress.points), sBig, FS(0.048f), CRedHot, TextAnchor.MiddleLeft);
         Txt(new Rect(pr.x + W * 0.03f, pr.y + H * 0.222f, W * 0.85f, H * 0.045f),
-            "eliminations " + Progress.kills + "   headshots " + Progress.headshots + "   lives " + Progress.rounds +
-            "   -   a skin recolours your weapon and your squad's uniform", sSmall, FS(0.024f), new Color(1, 1, 1, 0.55f), TextAnchor.MiddleLeft);
+            Loc.F("credits.stats", Progress.kills, Progress.headshots, Progress.rounds), sSmall, FS(0.024f), new Color(1, 1, 1, 0.55f), TextAnchor.MiddleLeft);
         int n = Progress.Skins.Length;
         float gap = W * 0.012f, x0 = pr.x + W * 0.03f, y = pr.y + H * 0.30f;
         float cw = (pr.width - W * 0.06f - gap * (n - 1)) / n, ch = H * 0.40f;
@@ -3108,10 +3174,10 @@ public class FpsGame : MonoBehaviour
             var sg = Progress.Skins[i].gun; var sc = Progress.Skins[i].cloth;
             Fill(new Rect(card.x + 12, card.y + 12, card.width - 24, ch * 0.36f), new Color(sg.r, sg.g, sg.b, 1f));
             Fill(new Rect(card.x + 12, card.y + 12 + ch * 0.36f, card.width - 24, ch * 0.16f), new Color(sc.r, sc.g, sc.b, 1f));
-            Txt(new Rect(card.x + 8, card.y + ch * 0.58f, card.width - 16, H * 0.045f), Progress.Skins[i].name, sMid, FS(0.030f), Ink, TextAnchor.MiddleCenter);
-            string state = eq ? "IN USE" : owned ? "TAP TO WEAR" : (Progress.points >= Progress.Skins[i].cost ? "UNLOCK FOR " + Progress.Skins[i].cost : "NEED " + Progress.Skins[i].cost);
+            Txt(new Rect(card.x + 8, card.y + ch * 0.58f, card.width - 16, H * 0.045f), Loc.T("skin.n" + i), sMid, FS(0.030f), Ink, TextAnchor.MiddleCenter);
+            string state = eq ? Loc.T("skin.inuse") : owned ? Loc.T("skin.tap") : (Progress.points >= Progress.Skins[i].cost ? Loc.F("skin.unlockfor", Progress.Skins[i].cost) : Loc.F("skin.need", Progress.Skins[i].cost));
             Txt(new Rect(card.x + 8, card.y + ch * 0.68f, card.width - 16, H * 0.038f), state, sSmall, FS(0.021f), eq ? CRedHot : new Color(1, 1, 1, 0.6f), TextAnchor.MiddleCenter);
-            if (UiBtn(new Rect(card.x + 10, card.y + ch * 0.78f, card.width - 20, H * 0.075f), eq ? "WEARING" : owned ? "WEAR" : "UNLOCK", null, !eq && (owned || Progress.points >= Progress.Skins[i].cost)))
+            if (UiBtn(new Rect(card.x + 10, card.y + ch * 0.78f, card.width - 20, H * 0.075f), eq ? Loc.T("skin.inuse") : owned ? Loc.T("skin.wear") : Loc.T("skin.unlock"), null, !eq && (owned || Progress.points >= Progress.Skins[i].cost)))
             {
                 if (owned) Progress.Equip(i);
                 else if (Progress.Buy(i)) Progress.Equip(i);
@@ -3119,7 +3185,7 @@ public class FpsGame : MonoBehaviour
             }
         }
         Txt(new Rect(pr.x + W * 0.03f, pr.yMax - H * 0.075f, pr.width - W * 0.06f, H * 0.05f),
-            "points come from eliminations and headshots, and a life pays again when it ends. nothing is locked except the look.",
+            Loc.T("credits.note"),
             sSmall, FS(0.022f), new Color(1, 1, 1, 0.45f), TextAnchor.MiddleLeft);
     }
 
@@ -3129,13 +3195,13 @@ public class FpsGame : MonoBehaviour
         Dim(0.86f);
         var pr = new Rect(W * 0.05f, H * 0.04f, W * 0.9f, H * 0.92f); RBox(pr, new Color(0.028f, 0.028f, 0.034f, 0.95f), 6); Fill(new Rect(pr.x, pr.y, pr.width, Mathf.Max(2, H * 0.005f)), CRedHot);
         if (UiBtn(new Rect(pr.x + 14, pr.y + 14, H * 0.1f, H * 0.1f), "", "back", false)) { SaveAtt(); SetState(St.Menu); }
-        Txt(new Rect(pr.x + H * 0.14f, pr.y + 14, W * 0.5f, H * 0.1f), "LOADOUT", sBig, FS(0.065f), Ink, TextAnchor.MiddleLeft);
+        Txt(new Rect(pr.x + H * 0.14f, pr.y + 14, W * 0.5f, H * 0.1f), Loc.T("menu.loadout"), sBig, FS(0.065f), Ink, TextAnchor.MiddleLeft);
         // two pages: the weapon cards, and the skins the points buy
         float tbw = W * 0.105f, tbh = H * 0.085f, tbx = pr.xMax - tbw * 2f - 16, tby = pr.y + 16;
-        if (UiBtn(new Rect(tbx, tby, tbw, tbh), "WEAPONS", null, loadoutTab == 0)) loadoutTab = 0;
-        if (UiBtn(new Rect(tbx + tbw + 8, tby, tbw, tbh), "SKINS", null, loadoutTab == 1)) loadoutTab = 1;
+        if (UiBtn(new Rect(tbx, tby, tbw, tbh), Loc.T("menu.weapons"), null, loadoutTab == 0)) loadoutTab = 0;
+        if (UiBtn(new Rect(tbx + tbw + 8, tby, tbw, tbh), Loc.T("menu.skins"), null, loadoutTab == 1)) loadoutTab = 1;
         if (loadoutTab == 1) { DrawSkins(pr); return; }
-        Txt(new Rect(pr.x + W * 0.5f, pr.y + 14, pr.width - W * 0.55f, H * 0.1f), "tap an attachment to fit or remove it", sSmall, FS(0.026f), new Color(1, 1, 1, 0.55f), TextAnchor.MiddleRight);
+        Txt(new Rect(pr.x + W * 0.5f, pr.y + 14, pr.width - W * 0.55f, H * 0.1f), Loc.T("loadout.hint"), sSmall, FS(0.026f), new Color(1, 1, 1, 0.55f), TextAnchor.MiddleRight);
         float lx = pr.x + W * 0.03f, rh = H * 0.082f, y = pr.y + H * 0.15f;
 
         // The cards: the real weapon, rendered in a small off-screen studio, sitting inside a glass
@@ -3189,7 +3255,7 @@ public class FpsGame : MonoBehaviour
         }
         y += ch + H * 0.075f;
         y += rh * 0.3f;
-        Txt(new Rect(lx, y, pr.width, rh * 0.6f), "ATTACHMENTS  -  they change the numbers above", sMid, FS(0.03f), Accent, TextAnchor.MiddleLeft);
+        Txt(new Rect(lx, y, pr.width, rh * 0.6f), Loc.T("loadout.attach"), sMid, FS(0.03f), Accent, TextAnchor.MiddleLeft);
         y += rh * 0.85f;
         string[] an = { "SCOPE   tighter aim zoom", "EXTENDED MAG   +50% rounds", "SUPPRESSOR   quieter, tighter spread", "GRIP   less recoil" };
         bool[] av = { attScope, attMag, attSup, attGrip };
@@ -3275,7 +3341,7 @@ public class FpsGame : MonoBehaviour
         {
             Row(lx, y, Loc.L("QUALITY PRESET")); int ps = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { Loc.L("LOW"), Loc.L("MEDIUM"), Loc.L("HIGH"), Loc.L("ULTRA") }, FpsSettings.preset > 3 ? -1 : FpsSettings.preset);
             if (ps != (FpsSettings.preset > 3 ? -1 : FpsSettings.preset) && ps >= 0) { FpsSettings.ApplyPreset(ps); FpsSettings.Apply(); FpsSettings.ApplyResolution(); ApplyPost(); changed = true; ResetStats(); }
-            if (FpsSettings.preset > 3) Txt(new Rect(cx + cw + 4, y, W * 0.1f, rh * 0.8f), "custom", sSmall, FS(0.024f), Accent, TextAnchor.MiddleLeft);
+            if (FpsSettings.preset > 3) Txt(new Rect(cx + cw + 4, y, W * 0.1f, rh * 0.8f), Loc.L("custom"), sSmall, FS(0.024f), Accent, TextAnchor.MiddleLeft);
             y += rh * 1.14f;
 
             Row(lx, y, Loc.L("PERFORMANCE MODE"));

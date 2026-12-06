@@ -32,6 +32,25 @@ public static class Progress
         if (!Owned(equipped)) equipped = 0;
     }
 
+    // Points are marked dirty instead of written on every kill: a synchronous write to storage in
+    // the middle of a firefight is a hitch on a phone. Tick() writes them a few seconds later, and
+    // leaving the app, pausing or the end of a match writes them immediately.
+    static bool dirty; static float lastSave;
+
+    public static void Mark() { dirty = true; }
+
+    public static void Flush()
+    {
+        if (!dirty) return;
+        dirty = false; lastSave = Time.unscaledTime;
+        Save();
+    }
+
+    public static void Tick()
+    {
+        if (dirty && Time.unscaledTime - lastSave > 4f) Flush();
+    }
+
     public static void Save()
     {
         PlayerPrefs.SetInt("xp_points", points);
@@ -55,7 +74,7 @@ public static class Progress
         if (points < Skins[i].cost) return false;
         points -= Skins[i].cost;
         PlayerPrefs.SetInt("skin_own_" + i, 1);
-        Save();
+        Mark();
         return true;
     }
 
@@ -63,7 +82,7 @@ public static class Progress
     {
         if (!Owned(i)) return;
         equipped = i;
-        Save();
+        Mark();
     }
 
     public static void AddKill(bool head)
@@ -71,7 +90,7 @@ public static class Progress
         kills++;
         if (head) headshots++;
         points += KillPoints + (head ? HeadPoints : 0);
-        Save();
+        Mark();
     }
 
     // a life that ends still pays for the kills in it, so a good round is never worth nothing
@@ -79,7 +98,7 @@ public static class Progress
     {
         rounds++;
         if (roundKills > 0) points += roundKills * RoundPerKill;
-        Save();
+        Mark();
     }
 
     public static Color GunTint() { return Skins[Mathf.Clamp(equipped, 0, Skins.Length - 1)].gun; }
