@@ -421,6 +421,21 @@ public class FpsGame : MonoBehaviour
         foreach (var s in MetroMap.Spawns) (s.y < -1f ? metroSpawns : streetSpawns).Add(s);
         if (metroSpawns.Count == 0) metroSpawns.Add(MetroMap.PlayerStart);
         if (streetSpawns.Count == 0) streetSpawns.Add(MetroMap.PlayerStart + Vector3.up * 3.2f);
+        // The authored spawn points are 46 to 120 m from where he starts, and the minimap only covers
+        // 35 m, so the first thing a match showed him was an empty street and voices with nothing to
+        // shoot at. These four points sit 14 to 18 m out on his own level, on the floor found by a
+        // downward ray, so the squad is inside the minimap from the first second.
+        var ps = MetroMap.PlayerStart;
+        var mine = ps.y < -1f ? metroSpawns : streetSpawns;
+        for (int k = 0; k < 4; k++)
+        {
+            float ka = k * Mathf.PI * 0.5f + 0.55f;
+            var cand = ps + new Vector3(Mathf.Cos(ka) * 16f, 0f, Mathf.Sin(ka) * 16f);
+            RaycastHit fh;
+            if (Physics.Raycast(cand + Vector3.up * 4f, Vector3.down, out fh, 14f, ~0, QueryTriggerInteraction.Ignore)) cand.y = fh.point.y;
+            else cand.y = ps.y;
+            mine.Insert(0, cand);
+        }
     }
     static Vector3 SpawnPoint(int team, int i)
     {
@@ -3159,7 +3174,15 @@ public class FpsGame : MonoBehaviour
             if (e == null || e.hp <= 0f || e.t == null) continue;
             Vector3 d = e.t.position - p3;
             float ex = d.x * s, ey = -d.z * s;
-            if (Mathf.Abs(ex) > r.width * 0.5f || Mathf.Abs(ey) > r.height * 0.5f) continue;
+            bool off = Mathf.Abs(ex) > r.width * 0.5f || Mathf.Abs(ey) > r.height * 0.5f;
+            if (off)
+            {
+                // outside the 35 m the map covers: pin him to the rim, pointing which way to turn
+                float mm = Mathf.Max(Mathf.Abs(ex) / (r.width * 0.5f), Mathf.Abs(ey) / (r.height * 0.5f));
+                ex /= mm; ey /= mm;
+                Fill(new Rect(ex - 3, ey - 3, 6, 6), new Color(1f, 0.30f, 0.24f, 0.55f));
+                continue;
+            }
             Fill(new Rect(ex - 4, ey - 4, 8, 8), new Color(1f, 0.28f, 0.22f, 0.95f));
             Fill(new Rect(ex - 1, ey - 1, 2, 2), new Color(0f, 0f, 0f, 0.85f));
         }
