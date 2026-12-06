@@ -79,6 +79,31 @@ public static class Models
         return vs.Count > 0 ? t / vs.Count : 0f;
     }
 
+    // How far the bore climbs across the front of the gun, in degrees. Slices of the front 45% are
+    // measured at their median height and a line is fitted through them, which the silhouette of a
+    // stock or a scope cannot bend.
+    static float BorePitch(List<Vector3> vs, Bounds b)
+    {
+        float z0 = b.min.z + b.size.z * 0.55f, z1 = b.max.z;
+        float step = (z1 - z0) / 8f;
+        if (step < 1e-6f) return 0f;
+        float sz = 0f, sy = 0f, szz = 0f, szy = 0f; int n = 0;
+        for (int i = 0; i < 8; i++)
+        {
+            float a = z0 + step * i, c = a + step;
+            var ys = new List<float>();
+            foreach (var p in vs) if (p.z >= a && p.z <= c) ys.Add(p.y);
+            if (ys.Count < 5) continue;
+            ys.Sort();
+            float med = ys[ys.Count / 2], zc = (a + c) * 0.5f;
+            n++; sz += zc; sy += med; szz += zc * zc; szy += zc * med;
+        }
+        if (n < 3) return 0f;
+        float den = n * szz - sz * sz;
+        if (Mathf.Abs(den) < 1e-6f) return 0f;
+        return Mathf.Atan((n * szy - sz * sy) / den) * Mathf.Rad2Deg;
+    }
+
     // Puts the barrel end towards +Z, its top towards +Y, scales it to a length, then slides the
     // whole model so its pistol grip lands on `gripAt` (parent space). The bore, the grip and the
     // handguard are measured from the mesh itself, so the source file's orientation and the
@@ -113,6 +138,18 @@ public static class Models
         var b2 = BoundsOf(v2);
         float L = Mathf.Max(b2.size.z, 0.0001f);
 
+        // The asset itself can be pitched. The sniper ships with its bore about sixteen degrees off
+        // its own bounding box, so aligning the box leaves the gun pointing at the sky. The bore is
+        // measured across the front of the gun and that line is turned level.
+        float pitch = BorePitch(v2, b2);
+        if (Mathf.Abs(pitch) > 0.25f && Mathf.Abs(pitch) < 30f)
+        {
+            t.localRotation = t.localRotation * Quaternion.Euler(-pitch, 0f, 0f);
+            v2 = Verts(t, parent);
+            b2 = BoundsOf(v2);
+            L = Mathf.Max(b2.size.z, 0.0001f);
+        }
+
         // The bore: the front 6% of the gun. The median, not the mean, so a front sight post or a
         // sling loop cannot drag the muzzle off the barrel.
         var front = new List<Vector3>();
@@ -120,29 +157,22 @@ public static class Models
         Vector3 bore = b2.center; bore.z = b2.max.z;
         if (front.Count > 2) { bore.x = Median(front, 0); bore.y = Median(front, 1); }
 
-        // The pistol grip: the lowest part of the rear third. Every gun in the set holds there,
-        // and a rifle magazine sits further forward, so it cannot win this measurement.
+        // The pistol grip sits between the butt and the magazine, so the search runs over that band
+        // only: the butt of a sniper stock hangs lower than its grip, and a rifle magazine hangs
+        // lower than both, and neither of them is where the hand goes.
         var rear = new List<Vector3>();
-        float rz = b2.min.z + L * 0.34f;
-        foreach (var p in v2) if (p.z <= rz) rear.Add(p);
+        float rz0 = b2.min.z + L * 0.12f, rz1 = b2.min.z + L * 0.36f;
+        foreach (var p in v2) if (p.z >= rz0 && p.z <= rz1) rear.Add(p);
+        if (rear.Count < 3) foreach (var p in v2) if (p.z <= b2.min.z + L * 0.34f) rear.Add(p);
         if (rear.Count == 0) rear = v2;
         float rmin = 1e9f; foreach (var p in rear) if (p.y < rmin) rmin = p.y;
         Vector3 grip = Vector3.zero; int gn = 0;
-        foreach (var p in rear) if (p.y <= rmin + b2.size.y * 0.10f) { grip += p; gn++; }
+        foreach (var p in rear) if (p.y <= rmin + b2.size.y * 0.12f) { grip += p; gn++; }
         grip = gn > 0 ? grip / gn : b2.center;
 
-        // The handguard: the lowest part of the middle of the gun, where the left hand goes.
-        var midv = new List<Vector3>();
-        float f0 = b2.min.z + L * 0.42f, f1 = b2.min.z + L * 0.78f;
-        foreach (var p in v2) if (p.z >= f0 && p.z <= f1) midv.Add(p);
-        Vector3 fore = grip + new Vector3(0f, 0f, L * 0.34f);
-        if (midv.Count > 2)
-        {
-            float fmin = 1e9f; foreach (var p in midv) if (p.y < fmin) fmin = p.y;
-            Vector3 acc = Vector3.zero; int fn = 0;
-            foreach (var p in midv) if (p.y <= fmin + b2.size.y * 0.16f) { acc += p; fn++; }
-            if (fn > 0) fore = acc / fn;
-        }
+        // The support hand goes on the forend, a third of the gun ahead of the grip and halfway up
+        // towards the bore, which keeps it off the magazine on every weapon.
+        Vector3 fore = grip + new Vector3(0f, (bore.y - grip.y) * 0.5f, L * 0.34f);
 
         Vector3 shift = gripAt - grip;
         t.localPosition += shift;
