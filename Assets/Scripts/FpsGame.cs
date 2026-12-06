@@ -29,7 +29,7 @@ public class FpsGame : MonoBehaviour
 
     // ---- enemies ----
     enum AIState { Advance, Cover, Flank, Suppress, Retreat, Grenade }
-    class Enemy { public Transform t; public float hp; public float cd; public Renderer[] rs; public float flash; public Vector3 home; public bool alert; public float repath, shootCd = 1.5f; public int target = -1; public float gy; public Human h; public CapsuleCollider col; public SphereCollider hcol; public float deadT; public Vector3 lastPos; public int team; public AudioSource src; public float voiceCd;
+    class Enemy { public Transform t; public float hp; public float cd; public Renderer[] rs; public float flash; public Vector3 home; public bool alert; public float repath, shootCd = 1.5f; public int target = -1; public float gy; public float gunT; public Human h; public CapsuleCollider col; public SphereCollider hcol; public float deadT; public Vector3 lastPos; public int team; public AudioSource src; public float voiceCd;
         public AIState st; public float stT, think, nadeCd, lastSeen; public Vector3 cover, lastKnown; public int flankSide; public int cls; public float spd = 3.4f; public string role = "RIFLEMAN"; }
     readonly List<Enemy> enemies = new List<Enemy>();
     const int TeamPlayer = 0, TeamRival = 1;   // 0 = metro squad (player's side), 1 = street squad
@@ -49,7 +49,7 @@ public class FpsGame : MonoBehaviour
     readonly List<Tracer> tracers = new List<Tracer>();
     readonly List<Glow> glows = new List<Glow>();
     Transform flashQuad;
-    Transform handR, handL;
+    Transform handR, handL; Light vmLight;
 
     Material matGrey, matDark, matCrate, matRed, matSkin, matGun, matFx, matTracer, matSmoke;
     Texture2D texGlow; Mesh quadMesh;
@@ -736,7 +736,7 @@ public class FpsGame : MonoBehaviour
                     var aim = tp + Vector3.up * 1.15f + new Vector3(UnityEngine.Random.Range(-spread, spread), UnityEngine.Random.Range(-0.35f, 0.35f), UnityEngine.Random.Range(-spread, spread));
                     AddTracer(eye + e.t.forward * 0.7f, aim);
                     if (e.h != null) e.h.Play(Human.A.Shoot);
-                    PlayAt(e, gunC[UnityEngine.Random.Range(0, 3)], 0.7f);
+                    PlayGunAt(e, gunC[UnityEngine.Random.Range(0, 3)], 0.7f);
                     float hitP = Mathf.Clamp(0.60f - d * 0.010f, 0.12f, 0.5f) * (e.st == AIState.Suppress ? 0.6f : 1f);
                     if (e.cls == 1) hitP = Mathf.Clamp(0.85f - d * 0.004f, 0.25f, 0.8f);
                     if (e.cls == 2) hitP *= 0.75f;
@@ -904,7 +904,7 @@ public class FpsGame : MonoBehaviour
     readonly float[] ft = new float[180]; int ftI; float statT, avgFps = 60f, lowFps = 60f, holdT; string holdWarn = "";
 
     // audio
-    AudioSource sFx, sUi, sMusic, sVoice; AudioClip[] gunC = new AudioClip[3], gunP = new AudioClip[3], gunS = new AudioClip[3]; AudioClip gunSh; AudioClip cMagOut, cMagIn, cCharge, cEmpty, cHit, cUi, cTone, cPad, cMusicTest;
+    AudioSource sFx, sUi, sMusic, sVoice, sGun; float gunT; AudioClip[] gunC = new AudioClip[3], gunP = new AudioClip[3], gunS = new AudioClip[3]; AudioClip gunSh; AudioClip cMagOut, cMagIn, cCharge, cEmpty, cHit, cUi, cTone, cPad, cMusicTest;
     AudioClip[] stepTile = new AudioClip[3], stepOut = new AudioClip[3]; AudioReverbFilter rev; float revT;
     Light flashlight; readonly List<Light> flickers = new List<Light>(); readonly List<float> flickBase = new List<float>();
 
@@ -912,7 +912,10 @@ public class FpsGame : MonoBehaviour
     {
         sFx = gameObject.AddComponent<AudioSource>(); sUi = gameObject.AddComponent<AudioSource>();
         sMusic = gameObject.AddComponent<AudioSource>(); sVoice = gameObject.AddComponent<AudioSource>();
-        sFx.playOnAwake = sUi.playOnAwake = sVoice.playOnAwake = false; sMusic.loop = true;
+        // the weapon gets its own source: a new shot has to be able to cut the tail of the last one,
+        // which cannot be done on the shared effects source
+        sGun = gameObject.AddComponent<AudioSource>();
+        sFx.playOnAwake = sUi.playOnAwake = sVoice.playOnAwake = sGun.playOnAwake = false; sMusic.loop = true;
         for (int i = 0; i < 3; i++) { gunC[i] = ProcAudio.Gun(i, 1.6f); stepTile[i] = ProcAudio.Step(true, i); stepOut[i] = ProcAudio.Step(false, i); }
         cMagOut = ProcAudio.MagOut(); cMagIn = ProcAudio.MagIn(); cCharge = ProcAudio.Charge(); cEmpty = ProcAudio.Empty();
         for (int i = 0; i < 3; i++)
@@ -958,9 +961,31 @@ public class FpsGame : MonoBehaviour
     {
         AudioListener.volume = FpsSettings.master;
         if (sFx == null) return;
-        sFx.volume = FpsSettings.fx; sUi.volume = FpsSettings.fx; sMusic.volume = FpsSettings.music * (sMusic.clip == cPad ? 0.5f : 0.45f); sVoice.volume = FpsSettings.voice;
+        sFx.volume = FpsSettings.fx; sUi.volume = FpsSettings.fx; if (sGun != null) sGun.volume = FpsSettings.fx; sMusic.volume = FpsSettings.music * (sMusic.clip == cPad ? 0.5f : 0.45f); sVoice.volume = FpsSettings.voice;
     }
     void PlayFx(AudioClip c, float v = 1f) { if (sFx != null && c != null) sFx.PlayOneShot(c, v); }
+    // One shot is one sound. The rifle clips are 1.5 s long and the rifle fires eleven times a
+    // second, so the old path stacked sixteen copies of the same tail on one source: that is the
+    // repeating, swimming sound that was reported. A new shot now cuts the tail of the last one
+    // when they are close, and the pitch moves a little so no two shots are identical.
+    void PlayGun(AudioClip c, float v)
+    {
+        if (sGun == null || c == null) return;
+        float now = Time.time;
+        if (sGun.isPlaying && now - gunT < 0.26f) sGun.Stop();
+        sGun.pitch = UnityEngine.Random.Range(0.955f, 1.045f);
+        sGun.PlayOneShot(c, Mathf.Clamp01(v));
+        gunT = now;
+    }
+    void PlayGunAt(Enemy e, AudioClip c, float vol)
+    {
+        if (e == null || e.src == null || c == null) return;
+        float now = Time.time;
+        if (e.src.isPlaying && now - e.gunT < 0.26f) e.src.Stop();
+        e.src.pitch = UnityEngine.Random.Range(0.95f, 1.05f);
+        e.src.PlayOneShot(c, vol);
+        e.gunT = now;
+    }
     void PlayUi() { if (sUi != null) sUi.PlayOneShot(cUi, 0.8f); }
     void PlayTest(int i)
     {
@@ -1258,6 +1283,22 @@ public class FpsGame : MonoBehaviour
             }
         }
         muzzle = new GameObject("Muzzle").transform; muzzle.SetParent(weapon, false); muzzle.localPosition = muz;
+        // the weapon sits in the darkest corner of the frame, and in a night street it read as a
+        // black shape. A short-range fill light rides with the gun: it lifts the metal without
+        // touching the level, because its range ends before the wall in front of the player.
+        if (vmLight == null)
+        {
+            var vl = new GameObject("VmLight");
+            vl.transform.SetParent(weapon, false);
+            vl.transform.localPosition = new Vector3(0.05f, 0.10f, 0.22f);
+            vmLight = vl.AddComponent<Light>();
+            vmLight.type = LightType.Point;
+            vmLight.range = 1.0f;
+            vmLight.intensity = 1.15f;
+            vmLight.color = new Color(1f, 0.96f, 0.90f);
+            vmLight.shadows = LightShadows.None;
+            Debug.Log("VIEWMODEL: fill light on the weapon");
+        }
         muzzleLight = muzzle.gameObject.AddComponent<Light>();
         muzzleLight.type = LightType.Point;
         muzzleLight.range = w == 4 ? 3f : 9f;
@@ -1822,10 +1863,13 @@ public class FpsGame : MonoBehaviour
             EjectShell(muzzle.position - cam.forward * 0.34f + cam.right * 0.03f + cam.up * 0.03f, cam.forward);
         }
         float gv = (curW == 1 ? 0.85f : 1f) * (attSup ? 0.5f : 1f);
-        if (curW == 3) PlayFx(gunSh, gv);
-        else if (curW == 5) PlayFx(gunSh, gv * 1.15f);
-        else if (curW == 6) PlayFx(gunC[UnityEngine.Random.Range(0, 3)], gv * 0.95f);
-        else PlayFx((curW == 0 ? gunC : curW == 1 ? gunP : gunS)[UnityEngine.Random.Range(0, 3)], gv);
+        if (curW == 3) PlayGun(gunSh, gv);
+        else if (curW == 5) PlayGun(gunSh, gv * 1.15f);
+        else if (curW == 6) PlayGun(gunC[UnityEngine.Random.Range(0, 3)], gv * 0.95f);
+        else PlayGun((curW == 0 ? gunC : curW == 1 ? gunP : gunS)[UnityEngine.Random.Range(0, 3)], gv);
+        // smoke leaves the muzzle after the flash: a small puff that grows, fades and comes from the
+        // pool, so a burst leaves a haze over the barrel instead of a new object per bullet
+        if (muzzle != null) SpawnGlow(muzzle.position + cam.forward * 0.18f, 0.04f, 0.15f, 0.70f, new Color(0.72f, 0.73f, 0.76f, 0.15f), true);
 
         // aim assist: bends the shot toward a target already close to the crosshair, never past it
         Vector3 aimFwd = cam.forward;
