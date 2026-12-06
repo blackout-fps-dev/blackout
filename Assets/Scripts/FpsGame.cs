@@ -249,7 +249,8 @@ public class FpsGame : MonoBehaviour
         RenderSettings.fogColor = new Color(0.05f, 0.09f, 0.11f);
         RenderSettings.fogStartDistance = 40f;
         RenderSettings.fogEndDistance = 120f;
-        QualitySettings.pixelLightCount = 8;
+        // pixel light count belongs to the quality preset (FpsSettings), which runs before this and
+        // would otherwise be overwritten here, pinning every phone to eight lights.
 
         var sunGo = new GameObject("Moon");
         var sun = sunGo.AddComponent<Light>();
@@ -1404,6 +1405,8 @@ public class FpsGame : MonoBehaviour
         float dt = Mathf.Min(Time.deltaTime, 0.05f);
         FrameStats(raw);
         fpsSmooth = avgFps;
+        MenuBackdrop.Ensure(transform);
+        MenuBackdrop.Show(state != St.Playing);
 
         if (state == St.Title || state == St.Menu)
         {
@@ -2239,7 +2242,9 @@ public class FpsGame : MonoBehaviour
     void CrimsonBack(float dim)
     {
         float W = Screen.width, H = Screen.height;
-        Dim(dim);
+        // Moving art behind the glass: the intro clip, blurred by being drawn from a small texture.
+        // It only plays in the menus, so the match itself pays nothing for it.
+        if (!MenuBackdrop.Draw(new Rect(0, 0, W, H), dim)) Dim(dim);
         Fill(new Rect(0, 0, W, H), new Color(0.01f, 0.01f, 0.015f, 0.30f));
         var m = GUI.matrix;
         GUIUtility.RotateAroundPivot(-17f, new Vector2(0, H * 0.5f));

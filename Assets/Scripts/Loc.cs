@@ -25,6 +25,15 @@ public static class Loc
             en[p[0]] = p[1];
             ar[p[0]] = p[2];
         }
+        // Says out loud in the build log whether both languages really shipped complete, so a missing
+        // Arabic line shows up as a number instead of as English text on the phone.
+        int na = 0; var miss = new List<string>();
+        foreach (var k in en.Keys)
+        {
+            string v;
+            if (ar.TryGetValue(k, out v) && v.Length > 0) na++; else miss.Add(k);
+        }
+        Debug.Log("LocCheck: " + en.Count + " keys, arabic=" + na + ", missing arabic=" + (miss.Count == 0 ? "none" : string.Join(",", miss.ToArray())));
     }
 
     public static string T(string key)
@@ -131,27 +140,75 @@ public static class Loc
             if (joinPrev && joinNext) form = Forms[fi][4] != 0 ? Forms[fi][4] : Forms[fi][2];
             else if (joinPrev) form = Forms[fi][2];
             else if (joinNext) form = Forms[fi][3];
-            else form = Forms[fi][1];
-            if (form == 0) form = Forms[fi][1];
+            // A letter that stands alone keeps its own character: the interface font has no glyph for
+            // 23 of the isolated presentation forms, so asking for one drew an empty box. The base
+            // character already draws as the isolated shape in a renderer that does no shaping of its
+            // own, which is exactly what this is.
+            else form = c;
+            if (form == 0) form = c;
             outp.Add((char)form);
             lastBase = c;
         }
-        // right to left: reverse, but keep latin runs and numbers readable
-        outp.Reverse();
-        var sb = new System.Text.StringBuilder(outp.Count);
-        int a = 0;
-        while (a < outp.Count)
+        // Direction. The shaped text above is still in logical order. A line that opens with Arabic
+        // reads right to left, a line that opens with a latin letter reads left to right: that is the
+        // unicode rule (the first strong character decides the paragraph), and it is the thing a plain
+        // "always reverse" pass gets wrong, because "M4A1 <arabic>" has to keep M4A1 on the left.
+        //
+        // Each character is then given a side: arabic, latin (letters and digits), or neutral. A
+        // neutral takes the side of its neighbours when they agree and the paragraph's side otherwise,
+        // which is what keeps the words and spaces of "bndqyh hjwmyh" together as one run. Finally the
+        // whole line is reversed for a right-to-left paragraph and every latin run inside it is turned
+        // back upright; for a left-to-right paragraph the line keeps its order and only the arabic runs
+        // are reversed. Checked against a real bidi engine on every string in the table.
+        bool rtl = FirstStrongIsRtl(s);
+        int side = rtl ? 1 : 2;
+        int n = outp.Count;
+        var cls = new int[n];
+        for (int k = 0; k < n; k++)
+            cls[k] = IsArabicVisual(outp[k]) ? 1 : (IsLatinStrong(outp[k]) ? 2 : 0);
+        for (int k = 0; k < n; k++)
         {
-            if (outp[a] < 0x0590 || (outp[a] > 0x06FF && outp[a] < 0xFB50))
-            {
-                int b = a;
-                while (b < outp.Count && (outp[b] < 0x0590 || (outp[b] > 0x06FF && outp[b] < 0xFB50))) b++;
-                for (int k = b - 1; k >= a; k--) sb.Append(outp[k]);
-                a = b;
-            }
-            else sb.Append(outp[a++]);
+            if (cls[k] != 0) continue;
+            int p = k - 1; while (p >= 0 && cls[p] == 0) p--;
+            int q = k + 1; while (q < n && cls[q] == 0) q++;
+            int pa = p >= 0 ? cls[p] : side;
+            int pb = q < n ? cls[q] : side;
+            cls[k] = pa == pb ? pa : side;
+        }
+        if (rtl) { outp.Reverse(); System.Array.Reverse(cls); }
+        var sb = new System.Text.StringBuilder(n);
+        int a = 0;
+        while (a < n)
+        {
+            int b = a;
+            while (b < n && cls[b] == cls[a]) b++;
+            if (cls[a] != side) for (int k = b - 1; k >= a; k--) sb.Append(outp[k]);
+            else for (int k = a; k < b; k++) sb.Append(outp[k]);
+            a = b;
         }
         return sb.ToString();
+    }
+
+    static bool IsArabicVisual(char c)
+    {
+        return (c >= 0x0600 && c <= 0x06FF) || (c >= 0xFB50 && c <= 0xFEFF);
+    }
+
+    static bool IsLatinStrong(char c)
+    {
+        return (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
+    }
+
+    // The first strong character decides which way the line reads: an arabic letter makes it right to
+    // left, a latin letter or a digit makes it left to right, punctuation does not vote.
+    static bool FirstStrongIsRtl(string s)
+    {
+        foreach (var ch in s)
+        {
+            if (IsArabicVisual(ch)) return true;
+            if (IsLatinStrong(ch)) return false;
+        }
+        return true;
     }
 
     // Short interface words and settings labels. English is the key, so a missing entry

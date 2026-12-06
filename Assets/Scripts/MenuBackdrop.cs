@@ -1,0 +1,82 @@
+using UnityEngine;
+using UnityEngine.Video;
+
+// The intro clip plays behind every menu, exactly as the approved art asks: moving picture instead
+// of a still, with a blur over it.
+//
+// The blur is free. The clip is rendered into a 320x180 texture and that texture is stretched over
+// the whole screen, so the graphics card's own bilinear filter does the blurring and there is no
+// full-screen gaussian anywhere in the frame. On top of that a plain dark wash keeps the menu text
+// readable, and the whole thing stops the moment a match starts, which is what keeps the frame rate
+// in the game untouched.
+public class MenuBackdrop : MonoBehaviour
+{
+    const string ClipPath = "intro";
+    const int RTW = 320, RTH = 180;
+
+    static MenuBackdrop inst;
+    VideoPlayer vp;
+    RenderTexture rt;
+    bool ready;
+    bool wantOn;
+
+    public static void Ensure(Transform parent)
+    {
+        if (inst != null) return;
+        var go = new GameObject("MenuBackdrop");
+        if (parent != null) go.transform.SetParent(parent, false);
+        inst = go.AddComponent<MenuBackdrop>();
+    }
+
+    void Awake()
+    {
+        inst = this;
+        var clip = Resources.Load<VideoClip>(ClipPath);
+        if (clip == null)
+        {
+            Debug.LogWarning("MENUBG: no intro clip in Resources, the menus fall back to the dimmed game view");
+            enabled = false;
+            return;
+        }
+        rt = new RenderTexture(RTW, RTH, 0, RenderTextureFormat.RGB565);
+        rt.filterMode = FilterMode.Bilinear;
+        rt.wrapMode = TextureWrapMode.Clamp;
+        rt.Create();
+
+        vp = gameObject.AddComponent<VideoPlayer>();
+        vp.playOnAwake = false;
+        vp.isLooping = true;
+        vp.waitForFirstFrame = false;
+        vp.skipOnDrop = true;
+        vp.renderMode = VideoRenderMode.RenderTexture;
+        vp.targetTexture = rt;
+        vp.audioOutputMode = VideoAudioOutputMode.None;
+        vp.clip = clip;
+        vp.Play();
+        ready = true;
+        Debug.Log("MENUBG: intro behind the menus at " + RTW + "x" + RTH + " stretched to the screen, the stretch is the blur, " + clip.length.ToString("F1") + "s loop");
+    }
+
+    // Called every frame from the game loop: playback only runs while a menu is on screen.
+    public static void Show(bool on)
+    {
+        if (inst == null || inst.vp == null || !inst.ready) return;
+        if (on == inst.wantOn) return;
+        inst.wantOn = on;
+        if (on) inst.vp.Play(); else inst.vp.Pause();
+    }
+
+    // Draws the clip and a dark wash over it. Returns false when there is no clip, so the caller can
+    // fall back to what it did before.
+    public static bool Draw(Rect r, float dim)
+    {
+        if (inst == null || !inst.ready || inst.rt == null) return false;
+        var o = GUI.color;
+        GUI.color = Color.white;
+        GUI.DrawTexture(r, inst.rt, ScaleMode.StretchToFill, false);
+        GUI.color = new Color(0f, 0f, 0f, Mathf.Clamp01(0.42f + dim * 0.50f));
+        GUI.DrawTexture(r, Texture2D.whiteTexture, ScaleMode.StretchToFill, false);
+        GUI.color = o;
+        return true;
+    }
+}

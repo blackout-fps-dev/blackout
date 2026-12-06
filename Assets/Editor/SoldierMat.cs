@@ -68,11 +68,21 @@ public static class SoldierMat
 
     // The asset database only knows a texture after it has been imported; on the first editor pass
     // in a fresh checkout the maps are still pending, so import them here and load again.
+    // Unity's working directory is not the project root while the editor is still starting, so a
+    // relative File.Exists check says the map is missing and the soldier falls back to generated
+    // camo. Resolve against the project folder instead.
+    static string Abs(string path)
+    {
+        if (Path.IsPathRooted(path)) return path;
+        var root = Directory.GetParent(Application.dataPath).FullName;
+        return Path.Combine(root, path);
+    }
+
     static Texture2D LoadTex(string path)
     {
         var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
         if (tex != null) return tex;
-        if (!File.Exists(path)) return null;
+        if (!File.Exists(Abs(path))) return null;
         AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);
         return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
     }

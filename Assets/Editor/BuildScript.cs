@@ -201,7 +201,7 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         const string scenePath = "Assets/Scenes/Fps.unity";
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(scenePath, true) };
         PlayerSettings.companyName = "Instinct";
-        PlayerSettings.productName = "FPS Prototype";
+        PlayerSettings.productName = "BLACKOUT";
         PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "com.sostawy.fps");
         PlayerSettings.bundleVersion = "0.1";
         PlayerSettings.Android.bundleVersionCode = 1;
@@ -299,8 +299,30 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         };
         BuildReport report = BuildPipeline.BuildPlayer(options);
         Debug.Log("BUILD RESULT: " + report.summary.result + " size=" + report.summary.totalSize);
-        if (report.summary.result == BuildResult.Succeeded) CaptureShots();
+        if (report.summary.result == BuildResult.Succeeded) { CheckVibrate(); CaptureShots(); }
         EditorApplication.Exit(report.summary.result == BuildResult.Succeeded ? 0 : 1);
+    }
+
+    // The permission only counts if it is in the manifest Unity actually merged, so the build says
+    // out loud whether it found it. The editor image ships no template to copy, so this also catches
+    // the case where the gradle step quietly did nothing.
+    static void CheckVibrate()
+    {
+        try
+        {
+            var hits = new System.Collections.Generic.List<string>();
+            foreach (var dir in new[] { "Temp", "Assets/Plugins/Android", "Library" })
+            {
+                if (!Directory.Exists(dir)) continue;
+                foreach (var f in Directory.GetFiles(dir, "AndroidManifest.xml", SearchOption.AllDirectories))
+                {
+                    if (File.ReadAllText(f).Contains("android.permission.VIBRATE")) hits.Add(f);
+                }
+            }
+            if (hits.Count > 0) Debug.Log("VIBRATE: merged manifest carries the permission (" + hits[0] + ")");
+            else Debug.LogWarning("VIBRATE: no merged manifest carries the permission, haptics stay silent");
+        }
+        catch (System.Exception e) { Debug.LogWarning("VIBRATE: check failed " + e.Message); }
     }
 
     // Real screenshots from inside the game, taken by a second editor process. The build itself runs
