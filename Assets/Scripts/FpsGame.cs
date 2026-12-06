@@ -30,7 +30,7 @@ public class FpsGame : MonoBehaviour
     // ---- enemies ----
     enum AIState { Advance, Cover, Flank, Suppress, Retreat, Grenade }
     class Enemy { public Transform t; public float hp; public float cd; public Renderer[] rs; public float flash; public Vector3 home; public bool alert; public float repath, shootCd = 1.5f; public int target = -1; public float gy; public float gunT; public float stepAcc; public Human h; public CapsuleCollider col; public SphereCollider hcol; public float deadT; public Vector3 lastPos; public int team; public AudioSource src; public float voiceCd;
-        public AIState st; public float stT, think, nadeCd, lastSeen; public Vector3 cover, lastKnown; public int flankSide; public int cls; public float spd = 3.4f; public string role = "RIFLEMAN"; }
+        public AIState st; public float stT, think, nadeCd, lastSeen; public Vector3 cover, lastKnown; public int flankSide; public int cls; public float spd = 3.4f; public string role = "RIFLEMAN"; public bool snap; public int navTo = -1; }
     readonly List<Enemy> enemies = new List<Enemy>();
     const int TeamPlayer = 0, TeamRival = 1;   // 0 = metro squad (player's side), 1 = street squad
     const int PerTeam = 4;
@@ -98,6 +98,14 @@ public class FpsGame : MonoBehaviour
         BuildAudio();
         SetState(St.Title);
         for (int i = 0; i < EnemyCount; i++) SpawnEnemy(i);
+        // diagnostic for the phone log: the floor under every spawn point, so a level whose spawn
+        // heights do not match its own geometry shows up without having to see the screen
+        foreach (var se in enemies)
+        {
+            RaycastHit sh;
+            bool sok = Physics.Raycast(se.home + Vector3.up * 1.2f, Vector3.down, out sh, 3.5f, NavMask, QueryTriggerInteraction.Ignore);
+            Debug.Log("SPAWN " + se.t.name + " team=" + se.team + " y=" + se.home.y.ToString("0.00") + " floor=" + (sok ? sh.point.y.ToString("0.00") : "none"));
+        }
         Ready = true;
     }
 
@@ -460,7 +468,7 @@ public class FpsGame : MonoBehaviour
             case 2: e.role = "HEAVY"; e.hp = 165f; e.spd = 2.6f; break;
             default: e.role = "BREACHER"; e.hp = 95f; e.spd = 4.5f; break;
         }
-        e.t = root; e.gy = e.home.y; e.repath = i * 0.13f; e.lastPos = root.position;
+        e.t = root; e.gy = e.home.y; e.snap = true; e.repath = i * 0.13f; e.lastPos = root.position;
         e.src = root.gameObject.AddComponent<AudioSource>();
         e.src.playOnAwake = false; e.src.spatialBlend = 1f; e.src.minDistance = 2.5f; e.src.maxDistance = 65f;
         e.src.rolloffMode = AudioRolloffMode.Linear; e.src.volume = Mathf.Clamp01(FpsSettings.voice) * 0.85f; e.src.dopplerLevel = 0f;
@@ -472,6 +480,9 @@ public class FpsGame : MonoBehaviour
     void ReviveEnemy(Enemy e)
     {
         e.hp = 100; e.home = SpawnPoint(e.team, UnityEngine.Random.Range(0, 4)); e.t.position = e.home; e.alert = false; e.deadT = 0; e.lastPos = e.home;
+        // a respawn moves him to another level: take the new floor height with him instead of
+        // keeping the one he died on, which is how a soldier ends up buried in the ground
+        e.gy = e.home.y; e.snap = true; e.navTo = -1; e.stepAcc = 0f;
         e.st = AIState.Advance; e.stT = 0f; e.think = 0f; e.nadeCd = UnityEngine.Random.Range(6f, 16f); e.lastSeen = 99f; e.cover = Vector3.zero; e.lastKnown = e.home; e.flankSide = UnityEngine.Random.value < 0.5f ? -1 : 1;
         e.target = -1; e.shootCd = UnityEngine.Random.Range(0.6f, 1.6f); e.voiceCd = 0f;
         foreach (var r in e.rs) r.enabled = true;
@@ -530,6 +541,27 @@ public class FpsGame : MonoBehaviour
         return best;
     }
 
+    int NearestNode(Vector3 p)
+    {
+        if (wp == null || wp.Count == 0) return -1;
+        int best = -1; float bd = 1e9f;
+        for (int i = 0; i < wp.Count; i++) { float d = (wp[i] - p).sqrMagnitude; if (d < bd) { bd = d; best = i; } }
+        return best;
+    }
+
+    // the first waypoint to walk to on the way to "to", or -1 when the graph has no route
+    int PathStep(Vector3 from, Vector3 to)
+    {
+        if (wp == null || pd == null || wp.Count == 0) return -1;
+        int gi = NearestNode(to);
+        if (gi < 0) return -1;
+        int si = NearestVisible(from, to, gi);
+        if (si < 0 || si == gi) return -1;
+        if (pd[si, gi] > 1e8f) return -1;
+        int s = nxt[si, gi];
+        return (s >= 0 && s < wp.Count) ? s : -1;
+    }
+
     Vector3 FindCover(Vector3 from, Vector3 threat, float range)
     {
         Vector3 best = from; float bestScore = -1e9f;
@@ -549,11 +581,40 @@ public class FpsGame : MonoBehaviour
         return best;
     }
 
+    static readonly RaycastHit[] gbuf = new RaycastHit[32];
     void Ground(Enemy e, float dt)
     {
-        RaycastHit h;
         var p = e.t.position;
-        if (Physics.Raycast(p + Vector3.up * 1.2f, Vector3.down, out h, 3.5f, NavMask)) e.gy = Mathf.Lerp(e.gy, h.point.y, Mathf.Clamp01(dt * 14f));
+        float gy = e.gy; bool found = false;
+        RaycastHit h;
+        if (Physics.Raycast(p + Vector3.up * 1.2f, Vector3.down, out h, 3.5f, NavMask, QueryTriggerInteraction.Ignore))
+        {
+            gy = h.point.y; found = true;
+        }
+        else
+        {
+            // nothing within reach of his boots: he is over a stairwell, a hole, a trench or the
+            // other level of a two floor map. Look down from well above him and take the highest
+            // surface that is not a ceiling, so a stale height can never leave him floating or
+            // standing inside the floor.
+            int n = Physics.RaycastNonAlloc(p + Vector3.up * 12f, Vector3.down, gbuf, 40f, NavMask, QueryTriggerInteraction.Ignore);
+            float best = 0f; bool any = false;
+            for (int i = 0; i < n; i++)
+            {
+                float y = gbuf[i].point.y;
+                if (y > p.y + 3.5f) continue;              // a ceiling or the level above him
+                if (!any || y > best) { best = y; any = true; }
+            }
+            if (any) { gy = best; found = true; }
+        }
+        if (found)
+        {
+            // a spawn, a respawn or a jump between levels is snapped, never eased, so he is never
+            // drawn halfway into the ground while the height catches up
+            if (e.snap || Mathf.Abs(gy - e.gy) > 1.2f) { e.gy = gy; e.snap = false; }
+            else e.gy = Mathf.Lerp(e.gy, gy, Mathf.Clamp01(dt * 14f));
+        }
+        else if (e.snap) { e.gy = p.y; e.snap = false; }
         p.y = e.gy; e.t.position = p;
     }
 
@@ -625,6 +686,9 @@ public class FpsGame : MonoBehaviour
         foreach (var e in enemies)
         {
             if (!e.t.gameObject.activeSelf) continue;
+            // every soldier is put on the floor of the level he is actually standing on before
+            // anything else in the frame reads his height
+            Ground(e, dt);
             if (e.h != null) e.h.Tick(dt);
             if (e.hp <= 0)
             {
@@ -652,6 +716,7 @@ public class FpsGame : MonoBehaviour
             }
             bool canSee = los && d < 45f;
             if (canSee) { e.lastSeen = 0f; e.lastKnown = tp; } else e.lastSeen += dt;
+            if (e.alert && e.lastSeen > 6f) e.alert = false;   // lost him: stop holding an aim pose at empty air
             UpdateDirector(dt);
             e.stT += dt; e.think -= dt; e.nadeCd -= dt;
             if (Time.time > squadNext[e.team])
@@ -728,6 +793,25 @@ public class FpsGame : MonoBehaviour
                     break;
                 default:
                     goal = e.lastKnown; move = Vector3.Distance(ep, e.lastKnown) > 2.5f;
+                    if (move)
+                    {
+                        // walk the map's waypoint graph instead of straight into a wall: the metro
+                        // has two floors and the stairs are the only way between them, so a soldier
+                        // without a path just piles up against the concourse wall forever
+                        e.repath -= dt;
+                        if (e.repath <= 0f || e.navTo < 0 || wp == null || e.navTo >= wp.Count)
+                        {
+                            e.repath = UnityEngine.Random.Range(0.6f, 1.1f);
+                            e.navTo = PathStep(ep, e.lastKnown);
+                        }
+                        if (e.navTo >= 0 && wp != null && e.navTo < wp.Count)
+                        {
+                            var node = wp[e.navTo];
+                            goal = node;
+                            if (Vector3.Distance(node, e.lastKnown) < 1.6f) e.navTo = -1;
+                            else if (new Vector2(ep.x - node.x, ep.z - node.z).magnitude < 1.2f) e.repath = 0f;
+                        }
+                    }
                     break;
             }
             if (shootOk)
@@ -767,7 +851,13 @@ public class FpsGame : MonoBehaviour
                     if (!canSee) e.t.rotation = Quaternion.Slerp(e.t.rotation, Quaternion.LookRotation(dir), dt * 8f);
                 }
             }
-            Ground(e, dt);
+            else if (!canSee)
+            {
+                // standing with nothing to shoot: cover where the enemy was last seen instead of
+                // freezing on whatever direction he last aimed at
+                var look = e.lastKnown - ep; look.y = 0f;
+                if (look.sqrMagnitude > 1f) e.t.rotation = Quaternion.Slerp(e.t.rotation, Quaternion.LookRotation(look.normalized), dt * 2.5f);
+            }
             if (e.h != null)
             {
                 float sp = (e.t.position - e.lastPos).magnitude / Mathf.Max(dt, 0.0001f);
@@ -784,7 +874,7 @@ public class FpsGame : MonoBehaviour
                     }
                 }
                 e.lastPos = e.t.position;
-                e.h.SetBase(sp > 0.6f ? Human.A.Run : (e.alert ? Human.A.Aim : Human.A.Idle));
+                e.h.SetBase(sp > 0.6f ? Human.A.Run : (shootOk ? Human.A.Aim : Human.A.Idle));
                 if (e.flash > 0) e.flash -= dt;
             }
             else if (e.flash > 0)
