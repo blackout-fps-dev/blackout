@@ -1953,11 +1953,11 @@ public class FpsGame : MonoBehaviour
         Fill(new Rect(0, 0, W, H), new Color(0.01f, 0.01f, 0.015f, 0.30f));
         var m = GUI.matrix;
         GUIUtility.RotateAroundPivot(-17f, new Vector2(0, H * 0.5f));
-        Fill(new Rect(-W * 0.06f, -H * 0.3f, W * 0.15f, H * 1.6f), new Color(CRed.r, CRed.g, CRed.b, 0.15f));
+        Fill(new Rect(-W * 0.05f, -H * 0.3f, W * 0.09f, H * 1.6f), new Color(CRed.r, CRed.g, CRed.b, 0.10f));
         Fill(new Rect(-W * 0.015f, -H * 0.3f, Mathf.Max(2, W * 0.0025f), H * 1.6f), new Color(CRedHot.r, CRedHot.g, CRedHot.b, 0.5f));
         GUI.matrix = m;
         GUIUtility.RotateAroundPivot(17f, new Vector2(W, H * 0.5f));
-        Fill(new Rect(W * 0.91f, -H * 0.3f, W * 0.15f, H * 1.6f), new Color(CRed.r, CRed.g, CRed.b, 0.13f));
+        Fill(new Rect(W * 0.96f, -H * 0.3f, W * 0.09f, H * 1.6f), new Color(CRed.r, CRed.g, CRed.b, 0.09f));
         Fill(new Rect(W * 0.985f, -H * 0.3f, Mathf.Max(2, W * 0.0025f), H * 1.6f), new Color(CRedHot.r, CRedHot.g, CRedHot.b, 0.45f));
         GUI.matrix = m;
     }
@@ -1985,10 +1985,13 @@ public class FpsGame : MonoBehaviour
         Txt(new Rect(r.x, r.y, r.width - (chevron ? r.height * 0.6f : 0f), r.height), label, sMid, FS(primary ? 0.046f : 0.036f), tc, TextAnchor.MiddleCenter);
         if (chevron)
         {
-            float cs = r.height * 0.22f, cx0 = r.xMax - r.height * 0.55f, cy0 = r.center.y;
+            float ch = r.height * 0.44f, cx0 = r.xMax - r.height * 0.62f, cy0 = r.center.y;
             var mm = GUI.matrix;
+            GUIUtility.RotateAroundPivot(-45f, new Vector2(cx0, cy0));
+            Fill(new Rect(cx0, cy0 - ch * 0.5f, Mathf.Max(2, ch * 0.16f), ch), hot ? CRedHot : new Color(1f, 1f, 1f, 0.6f));
+            GUI.matrix = mm;
             GUIUtility.RotateAroundPivot(45f, new Vector2(cx0, cy0));
-            Fill(new Rect(cx0 - cs * 0.5f, cy0 - cs * 0.5f, cs, cs), hot ? CRedHot : new Color(1f, 1f, 1f, 0.55f));
+            Fill(new Rect(cx0, cy0 - ch * 0.5f, Mathf.Max(2, ch * 0.16f), ch), hot ? CRedHot : new Color(1f, 1f, 1f, 0.6f));
             GUI.matrix = mm;
         }
         if (click) PlayUi();
@@ -2318,8 +2321,8 @@ public class FpsGame : MonoBehaviour
         CrimsonBack(0.62f);
         Logo(W * 0.035f, H * 0.055f, H * 0.14f);
         float pulse = 0.5f + 0.5f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 1.5f));
-        Txt(new Rect(0, H * 0.395f, W, H * 0.15f), Loc.T("title.play"), sBig, FS(0.125f), CInk, TextAnchor.MiddleCenter);
-        Divider(W * 0.5f, H * 0.352f, W * 0.032f, Mathf.Max(2, H * 0.005f), CRedHot);
+        Divider(W * 0.5f, H * 0.330f, W * 0.030f, Mathf.Max(2, H * 0.005f), CRedHot);
+        Txt(new Rect(0, H * 0.400f, W, H * 0.15f), Loc.T("title.play"), sBig, FS(0.125f), CInk, TextAnchor.MiddleCenter);
         Txt(new Rect(0, H * 0.565f, W, H * 0.06f), Loc.T("start.tap"), sSmall, FS(0.028f), new Color(1f, 1f, 1f, 0.35f + 0.30f * pulse), TextAnchor.MiddleCenter);
         Txt(new Rect(W * 0.035f, H * 0.93f, W * 0.8f, H * 0.04f), Version + "   |   " + FpsSettings.maxHz + " Hz", sSmall, FS(0.020f), new Color(1f, 1f, 1f, 0.35f), TextAnchor.MiddleLeft);
         var e = Event.current;
