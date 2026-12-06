@@ -1123,6 +1123,40 @@ public class FpsGame : MonoBehaviour
     };
     static readonly bool[] TwoHanded = { true, true, true, true, false, true, true };
 
+    // Where each hand actually closes on each weapon, in weapon space, added to the grip point that
+    // FitGun measured from the model. The right hand sits on the grip axis (no sideways shove, which
+    // is what made the gun look glued to the palm), the left on the handguard: the measured fore
+    // point for the long guns, wrapped under the right hand for the pistol, and nowhere for the
+    // knife, which is held in one hand.
+    static readonly Vector3[] HandRightAt = {
+        new Vector3(0.000f, -0.012f, 0.020f),   // M4A1
+        new Vector3(0.000f, -0.014f, 0.018f),   // Makarov
+        new Vector3(0.000f, -0.012f, 0.016f),   // Suomi
+        new Vector3(0.000f, -0.012f, 0.022f),   // Shotgun
+        new Vector3(0.000f, -0.016f, 0.014f),   // Knife
+        new Vector3(0.000f, -0.012f, 0.022f),   // Sniper
+        new Vector3(0.000f, -0.012f, 0.018f)    // Grease gun
+    };
+    static readonly Vector3[] HandRightRot = {
+        new Vector3(4f, -6f, -6f),    // M4A1
+        new Vector3(6f, -4f, -4f),    // Makarov
+        new Vector3(4f, -6f, -6f),    // Suomi
+        new Vector3(2f, -6f, -8f),    // Shotgun
+        new Vector3(10f, -14f, -12f), // Knife
+        new Vector3(4f, -6f, -6f),    // Sniper
+        new Vector3(4f, -6f, -6f)     // Grease gun
+    };
+    // left hand offset from the measured handguard point, and the pistol's two-handed wrap
+    static readonly Vector3[] HandLeftAt = {
+        new Vector3(-0.012f, -0.010f, 0.000f),   // M4A1
+        new Vector3(-0.048f, -0.044f, 0.020f),   // Makarov
+        new Vector3(-0.012f, -0.008f, 0.000f),   // Suomi
+        new Vector3(-0.012f, -0.010f, 0.000f),   // Shotgun
+        new Vector3(0f, 0f, 0f),                 // Knife
+        new Vector3(-0.012f, -0.010f, 0.000f),   // Sniper
+        new Vector3(-0.012f, -0.010f, 0.000f)    // Grease gun
+    };
+
     Vector3 gripNow = new Vector3(0f, -0.105f, 0.10f), foreNow = new Vector3(0f, -0.06f, 0.34f);
 
     void BuildWeaponModel(int w)
@@ -1298,17 +1332,19 @@ public class FpsGame : MonoBehaviour
         if (handR == null) return;
         float k = Mathf.Clamp01(dt * 22f);
         handR.gameObject.SetActive(true);
-        Vector3 gr = weapon.TransformPoint(gripNow + new Vector3(0.040f, 0.006f, 0.004f));
+        Vector3 gr = weapon.TransformPoint(gripNow + HandRightAt[curW]);
         handR.position = Vector3.Lerp(handR.position, gr, k);
-        handR.rotation = Quaternion.Slerp(handR.rotation, weapon.rotation * Quaternion.Euler(2f, 0f, -10f), k);
+        handR.rotation = Quaternion.Slerp(handR.rotation, weapon.rotation * Quaternion.Euler(HandRightRot[curW]), k);
         bool two = TwoHanded[curW] && reloadT <= 0f;
         if (handL != null) handL.gameObject.SetActive(two);
         if (!two) return;
+        // the pistol is held in both hands around the grip; every long gun puts the left hand on the
+        // handguard point that FitGun measured from the model itself
         Vector3 lf = curW == 1
-            ? weapon.TransformPoint(gripNow + new Vector3(-0.052f, -0.040f, 0.020f))
-            : weapon.TransformPoint(foreNow + new Vector3(-0.030f, -0.012f, 0f));
+            ? weapon.TransformPoint(gripNow + HandLeftAt[1])
+            : weapon.TransformPoint(foreNow + HandLeftAt[curW]);
         handL.position = Vector3.Lerp(handL.position, lf, k);
-        handL.rotation = Quaternion.Slerp(handL.rotation, weapon.rotation * Quaternion.Euler(-4f, 0f, 12f), k);
+        handL.rotation = Quaternion.Slerp(handL.rotation, weapon.rotation * Quaternion.Euler(-4f, -2f, 10f), k);
     }
 
     Transform PartM(Transform parent, Vector3 lp, Vector3 size, Material m)
