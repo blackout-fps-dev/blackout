@@ -97,11 +97,11 @@ public class FpsGame : MonoBehaviour
         matSmoke = FxMat("Shaders/Smoke", new Color(0.52f, 0.50f, 0.47f, 0.55f), false);
 
         BuildLighting();
-        MetroMap.Build();
+        Level.Build();
         BuildNav();
         BuildBreakables();
         BuildPlayer();
-        yaw = MetroMap.PlayerYaw;
+        yaw = Level.PlayerYaw;
         BuildAudio();
         SetState(St.Title);
         for (int i = 0; i < EnemyCount; i++) SpawnEnemy(i);
@@ -361,7 +361,7 @@ public class FpsGame : MonoBehaviour
     void BuildPlayer()
     {
         var go = new GameObject("Player");
-        go.transform.position = MetroMap.PlayerStart;
+        go.transform.position = Level.PlayerStart;
         cc = go.AddComponent<CharacterController>();
         cc.height = 1.8f; cc.radius = 0.35f; cc.center = new Vector3(0, 0.9f, 0);
         cc.stepOffset = 0.45f; cc.slopeLimit = 50f; cc.skinWidth = 0.05f;
@@ -418,14 +418,14 @@ public class FpsGame : MonoBehaviour
     static void SplitSpawns()
     {
         if (metroSpawns.Count > 0) return;
-        foreach (var s in MetroMap.Spawns) (s.y < -1f ? metroSpawns : streetSpawns).Add(s);
-        if (metroSpawns.Count == 0) metroSpawns.Add(MetroMap.PlayerStart);
-        if (streetSpawns.Count == 0) streetSpawns.Add(MetroMap.PlayerStart + Vector3.up * 3.2f);
+        foreach (var s in Level.Spawns) (s.y < -1f ? metroSpawns : streetSpawns).Add(s);
+        if (metroSpawns.Count == 0) metroSpawns.Add(Level.PlayerStart);
+        if (streetSpawns.Count == 0) streetSpawns.Add(Level.PlayerStart + Vector3.up * 3.2f);
         // The authored spawn points are 46 to 120 m from where he starts, and the minimap only covers
         // 35 m, so the first thing a match showed him was an empty street and voices with nothing to
         // shoot at. These four points sit 14 to 18 m out on his own level, on the floor found by a
         // downward ray, so the squad is inside the minimap from the first second.
-        var ps = MetroMap.PlayerStart;
+        var ps = Level.PlayerStart;
         var mine = ps.y < -1f ? metroSpawns : streetSpawns;
         for (int k = 0; k < 4; k++)
         {
@@ -435,6 +435,8 @@ public class FpsGame : MonoBehaviour
             if (Physics.Raycast(cand + Vector3.up * 4f, Vector3.down, out fh, 14f, ~0, QueryTriggerInteraction.Ignore)) cand.y = fh.point.y;
             else cand.y = ps.y;
             mine.Insert(0, cand);
+            // one level: both squads start in the ring, or the player's own team would stand on him
+            if (ps.y >= -1f && !Level.HasUnderground) metroSpawns.Insert(0, cand);
         }
     }
     static Vector3 SpawnPoint(int team, int i)
@@ -529,7 +531,7 @@ public class FpsGame : MonoBehaviour
 
     void BuildNav()
     {
-        wp = MetroMap.Waypoints;
+        wp = Level.Waypoints;
         int n = wp.Count;
         adj = new List<int>[n]; for (int i = 0; i < n; i++) adj[i] = new List<int>();
         pd = new float[n, n]; nxt = new int[n, n];
@@ -949,8 +951,8 @@ public class FpsGame : MonoBehaviour
     void Respawn()
     {
         dead = false; health = 100; regenDelay = 0f; hitDirT = 0f; throwT = 0f; kills = 0; grenCount = GrenMax; grenCd = 0f; for (int wi = 0; wi < wpns.Length; wi++) { ammoW[wi] = wpns[wi].mag; resW[wi] = wpns[wi].reserveMax; } if (curW != 0) { curW = 0; BuildWeaponModel(0); } mag = wpns[0].mag; ammo = ammoW[0]; reserve = resW[0]; reloadT = 0;
-        cc.enabled = false; cc.transform.position = MetroMap.PlayerStart; cc.enabled = true;
-        yaw = MetroMap.PlayerYaw; pitch = 0; velY = 0;
+        cc.enabled = false; cc.transform.position = Level.PlayerStart; cc.enabled = true;
+        yaw = Level.PlayerYaw; pitch = 0; velY = 0;
         teamKills[0] = 0; teamKills[1] = 0;
         for (int i = 0; i < enemies.Count; i++) ReviveEnemy(enemies[i]);
     }
@@ -1218,6 +1220,7 @@ public class FpsGame : MonoBehaviour
         int best = -1; float bd = 1e9f;
         for (int b = 0; b < NBtn; b++)
         {
+            if ((Btn)b == Btn.FireL) continue;
             float r; var c = BtnCenter(b, out r);
             float d = (p - c).magnitude;
             if (d <= r * 1.25f && d < bd) { bd = d; best = b; }
@@ -1954,7 +1957,7 @@ public class FpsGame : MonoBehaviour
         if (regenDelay > 0f) regenDelay -= dt;
         else if (!dead && health > 0f && health < 100f) health = Mathf.Min(100f, health + dt * 15f);
         UpdateGibs(dt);
-        for (int fi = 0; fi < MetroMap.Flicker.Count; fi++) { var fl = MetroMap.Flicker[fi]; if (fl != null) fl.intensity = (Mathf.PerlinNoise(Time.time * (6f + fi), fi * 7.3f) > 0.35f) ? 1.1f : 0.15f; }
+        for (int fi = 0; fi < Level.Flicker.Count; fi++) { var fl = Level.Flicker[fi]; if (fl != null) fl.intensity = (Mathf.PerlinNoise(Time.time * (6f + fi), fi * 7.3f) > 0.35f) ? 1.1f : 0.15f; }
     }
 
     // ------------------------------------------------------- holding the frame rate
@@ -2336,7 +2339,7 @@ public class FpsGame : MonoBehaviour
     // ---------------------------------------------------------------- breakables
     void BuildBreakables()
     {
-        var w = MetroMap.Waypoints;
+        var w = Level.Waypoints;
         if (w == null || w.Count == 0) return;
         int step = Mathf.Max(1, w.Count / 34), made = 0;
         for (int i = 0; i < w.Count && made < 30; i += step)
@@ -2344,7 +2347,7 @@ public class FpsGame : MonoBehaviour
             var baseP = w[i];
             RaycastHit h;
             if (!Physics.Raycast(baseP + Vector3.up * 3.5f, Vector3.down, out h, 9f, ~0, QueryTriggerInteraction.Ignore)) continue;
-            if (Vector3.Distance(h.point, MetroMap.PlayerStart) < 7f) continue;
+            if (Vector3.Distance(h.point, Level.PlayerStart) < 7f) continue;
             var off = new Vector3(Mathf.Cos(i * 1.7f), 0f, Mathf.Sin(i * 1.7f)) * 1.7f;
             var pos = h.point + off;
             if (Physics.CheckBox(pos + Vector3.up * 1.0f, new Vector3(0.55f, 1.0f, 0.55f), Quaternion.identity, ~0, QueryTriggerInteraction.Ignore)) continue;
@@ -3083,8 +3086,8 @@ public class FpsGame : MonoBehaviour
         // minimap block, bottom left: the objective, the compass and the map, which is how BF4
         // keeps them, and it leaves the top left free for the match text
         float mmS = H * 0.22f, mmX = W * 0.025f, mmY = H * 0.985f - mmS;
-        Txt(new Rect(mmX, mmY - H * 0.090f, mmS * 2.6f, H * 0.026f), Loc.T("hud.objective"), sSmall, FS(0.019f), CRedHot, TextAnchor.MiddleLeft);
-        Txt(new Rect(mmX, mmY - H * 0.066f, mmS * 2.6f, H * 0.026f), Loc.F("hud.clear", matchKills, WinKills, lives), sSmall, FS(0.019f), new Color(1, 1, 1, 0.6f), TextAnchor.MiddleLeft);
+        Txt(new Rect(mmX, mmY - H * 0.112f, mmS * 2.6f, H * 0.026f), Loc.T("hud.objective"), sSmall, FS(0.019f), CRedHot, TextAnchor.MiddleLeft);
+        Txt(new Rect(mmX, mmY - H * 0.088f, mmS * 2.6f, H * 0.026f), Loc.F("hud.clear", matchKills, WinKills, lives), sSmall, FS(0.019f), new Color(1, 1, 1, 0.6f), TextAnchor.MiddleLeft);
         Compass(new Rect(mmX, mmY - H * 0.040f, mmS, H * 0.028f));
         DrawMiniMap(new Rect(mmX, mmY, mmS, mmS));
 
@@ -3123,7 +3126,7 @@ public class FpsGame : MonoBehaviour
         // floating stick
         float R = H * 0.10f;
         // the resting stick sits above the minimap block, clear of the objective line
-        Vector2 o = moveFinger >= 0 ? moveOrigin : new Vector2(FpsSettings.hudLayout == 1 ? Screen.width * 0.87f : Screen.width * 0.115f, H * 0.58f);
+        Vector2 o = moveFinger >= 0 ? moveOrigin : new Vector2(FpsSettings.hudLayout == 1 ? Screen.width * 0.87f : Screen.width * 0.115f, H * 0.545f);
         RBox(new Rect(o.x - R, o.y - R, R * 2, R * 2), new Color(1, 1, 1, moveFinger >= 0 ? 0.13f : 0.07f), R);
         Vector2 k = o + new Vector2(moveVec.x, -moveVec.y) * R; float kr = R * 0.42f;
         RBox(new Rect(k.x - kr, k.y - kr, kr * 2, kr * 2), new Color(1, 1, 1, moveFinger >= 0 ? 0.5f : 0.22f), kr);
@@ -3131,6 +3134,7 @@ public class FpsGame : MonoBehaviour
         string[] ic = { "fire", "aim", "jump", "crouch", "reload", "swap", "pause", "fire", "info", "grenade" };
         for (int b = 0; b < NBtn; b++)
         {
+            if ((Btn)b == Btn.FireL) continue;   // one fire button, not a second disc in the middle of the play area
             float r; var c = BtnCenter(b, out r);
             bool on = btnFinger[b] >= 0 || (b == (int)Btn.Aim && adsTarget > 0.5f) || (b == (int)Btn.Crouch && crouchToggle) || (b == (int)Btn.Reload && reloadT > 0f);
             // style 2: a filled dark disc with a thin light rim, which is the option he picked
@@ -3154,7 +3158,7 @@ public class FpsGame : MonoBehaviour
 
     void DrawMapLayer(bool under, Vector2 center, float s, bool labels)
     {
-        foreach (var m in MetroMap.Map)
+        foreach (var m in Level.Map)
         {
             if (m.under != under && !m.both) continue;
             float x0 = (m.x0 - center.x) * s, x1 = (m.x1 - center.x) * s, y0 = -(m.z1 - center.y) * s, y1 = -(m.z0 - center.y) * s;
@@ -3163,7 +3167,7 @@ public class FpsGame : MonoBehaviour
             if (m.kind == 0) Fill(new Rect(x0, y0, x1 - x0, Mathf.Max(1f, s * 0.12f)), new Color(0.46f, 0.49f, 0.56f, 1f));
         }
         if (labels)
-            foreach (var m in MetroMap.Map)
+            foreach (var m in Level.Map)
             {
                 if (m.label == null || (m.under != under && !m.both)) continue;
                 float x0 = (m.x0 - center.x) * s, x1 = (m.x1 - center.x) * s, y0 = -(m.z1 - center.y) * s, y1 = -(m.z0 - center.y) * s;
@@ -3236,7 +3240,7 @@ public class FpsGame : MonoBehaviour
         // player marker (fixed, always pointing up)
         Icon(new Rect(pc.x - r.height * 0.08f, pc.y - r.height * 0.08f, r.height * 0.16f, r.height * 0.16f), "arrow", Accent);
         GUI.EndGroup();
-        Txt(new Rect(r.x + 6, r.y + 2, r.width - 12, FS(0.03f)), under ? Loc.T("map.underground") : Loc.T("map.street"), sSmall, FS(0.020f), new Color(1, 1, 1, 0.55f), TextAnchor.MiddleLeft);
+        Txt(new Rect(r.x + 6, r.y + 2, r.width - 12, FS(0.03f)), !Level.HasUnderground ? "YARD" : under ? Loc.T("map.underground") : Loc.T("map.street"), sSmall, FS(0.020f), new Color(1, 1, 1, 0.55f), TextAnchor.MiddleLeft);
     }
 
     void DrawFullMap()
@@ -3247,14 +3251,16 @@ public class FpsGame : MonoBehaviour
         Txt(new Rect(W * 0.03f + H * 0.14f, H * 0.04f, W * 0.5f, H * 0.11f), Loc.T("map.title"), sBig, FS(0.075f), Ink, TextAnchor.MiddleLeft);
         Txt(new Rect(W * 0.3f, H * 0.04f, W * 0.67f, H * 0.11f), Loc.F("map.objective", matchKills, WinKills, lives), sMid, FS(0.036f), Accent, TextAnchor.MiddleRight);
         var pp = cc.transform.position; bool under = pp.y < -1.2f;
-        float ph = H * 0.74f, pw = W * 0.455f, top = H * 0.18f;
-        for (int i = 0; i < 2; i++)
+        int panels = Level.HasUnderground ? 2 : 1;
+        float ph = H * 0.74f, pw = Level.HasUnderground ? W * 0.455f : W * 0.70f, top = H * 0.18f;
+        float px0 = Level.HasUnderground ? W * 0.03f : (W - pw) * 0.5f;
+        for (int i = 0; i < panels; i++)
         {
-            bool u = i == 1; var rr = new Rect(W * 0.03f + i * (pw + W * 0.03f), top, pw, ph);
+            bool u = i == 1; var rr = new Rect(px0 + i * (pw + W * 0.03f), top, pw, ph);
             RBox(rr, new Color(0.03f, 0.04f, 0.06f, 1f), 12);
-            Txt(new Rect(rr.x + 10, rr.y + 4, pw, FS(0.04f)), u ? Loc.T("map.underground.full") : Loc.T("map.street.full"), sMid, FS(0.03f), new Color(1, 1, 1, 0.7f), TextAnchor.MiddleLeft);
-            Vector2 c = u ? new Vector2(0, -22) : new Vector2(0, 5);
-            float zr = u ? 82f : 150f, xr = u ? 96f : 142f;
+            Txt(new Rect(rr.x + 10, rr.y + 4, pw, FS(0.04f)), !Level.HasUnderground ? "YARD" : u ? Loc.T("map.underground.full") : Loc.T("map.street.full"), sMid, FS(0.03f), new Color(1, 1, 1, 0.7f), TextAnchor.MiddleLeft);
+            Vector2 c = !Level.HasUnderground ? new Vector2(0, 0) : u ? new Vector2(0, -22) : new Vector2(0, 5);
+            float zr = !Level.HasUnderground ? 78f : u ? 82f : 150f, xr = !Level.HasUnderground ? 78f : u ? 96f : 142f;
             float s = Mathf.Min((ph - FS(0.06f)) / zr, pw / xr);
             GUI.BeginGroup(rr);
             var g0 = new Rect(rr.width / 2f, rr.height / 2f + FS(0.02f), 1, 1);
