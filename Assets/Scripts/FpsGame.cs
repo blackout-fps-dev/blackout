@@ -107,7 +107,7 @@ public class FpsGame : MonoBehaviour
         BuildPlayer();
         yaw = Level.PlayerYaw;
         BuildAudio();
-        SetState(St.Title);
+        SetState(St.Splash);
         for (int i = 0; i < EnemyCount; i++) SpawnEnemy(i);
         // diagnostic for the phone log: the floor under every spawn point, so a level whose spawn
         // heights do not match its own geometry shows up without having to see the screen
@@ -1020,7 +1020,7 @@ public class FpsGame : MonoBehaviour
 
     // ---------------------------------------------------------------- input
     // ================================================================ state
-    enum St { Title, Menu, Playing, Paused, Settings, Credits, Map, Loadout, Over }
+    enum St { Splash, Title, Menu, Playing, Paused, Settings, Credits, Map, Loadout, Over }
     St state = St.Title, settingsFrom = St.Title;
     int tab = 0, loadoutTab;
     // a match has a beginning and an end now: clear the station and it is won, lose every life and
@@ -1213,9 +1213,9 @@ public class FpsGame : MonoBehaviour
     {
         state = s;
         if (s != St.Playing && sRun != null) sRun.volume = 0f;
-        Time.timeScale = (s == St.Playing || s == St.Title || s == St.Menu) ? 1f : 0f;
+        Time.timeScale = (s == St.Playing || s == St.Splash || s == St.Title || s == St.Menu) ? 1f : 0f;
         if (s == St.Playing) { fireHeld = false; for (int i = 0; i < NBtn; i++) btnFinger[i] = -1; moveFinger = lookFinger = -1; moveVec = Vector2.zero; holdT = 0; }
-        if (weapon != null) weapon.gameObject.SetActive(s != St.Title && s != St.Menu);
+        if (weapon != null) weapon.gameObject.SetActive(s != St.Splash && s != St.Title && s != St.Menu);
     }
 
     void StartGame() { lives = LivesMax; matchKills = 0; matchWon = false; Respawn(); SetState(St.Playing); }
@@ -3052,6 +3052,7 @@ public class FpsGame : MonoBehaviour
         if (state == St.Playing || state == St.Paused) DrawHud();
         switch (state)
         {
+            case St.Splash: DrawSplash(); break;
             case St.Title: DrawTitle(); break;
             case St.Menu: DrawMenu(); break;
             case St.Paused: DrawPause(); break;
@@ -3384,6 +3385,23 @@ public class FpsGame : MonoBehaviour
         GUI.matrix = m;
     }
 
+    // The boot flow he picked: this logo splash for a second and a half, then one TAP TO START
+    // screen, then the menu. No intro video in the path; intro.webm stays in the project untouched.
+    float splashT0 = -1f;
+    void DrawSplash()
+    {
+        float W = Screen.width, H = Screen.height;
+        if (splashT0 < 0f) splashT0 = Time.unscaledTime;
+        Fill(new Rect(0, 0, W, H), new Color(0.018f, 0.020f, 0.026f, 1f));
+        float h = H * 0.17f;
+        Logo(W * 0.5f - h * 2.35f, H * 0.42f, h);
+        float k = Mathf.Clamp01((Time.unscaledTime - splashT0) / 1.5f);
+        float bw = W * 0.46f, bx = W * 0.5f - bw * 0.5f, by = H * 0.625f, bh = Mathf.Max(4f, H * 0.006f);
+        RBox(new Rect(bx, by, bw, bh), new Color(1f, 1f, 1f, 0.12f), bh * 0.5f);
+        RBox(new Rect(bx, by, bw * k, bh), CRedHot, bh * 0.5f);
+        if (Time.unscaledTime - splashT0 >= 1.5f) SetState(St.Title);
+    }
+
     void DrawTitle()
     {
         float W = Screen.width, H = Screen.height;
@@ -3391,8 +3409,9 @@ public class FpsGame : MonoBehaviour
         Logo(W * 0.035f, H * 0.055f, H * 0.14f);
         float pulse = 0.5f + 0.5f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 1.5f));
         Divider(W * 0.5f, H * 0.330f, W * 0.030f, Mathf.Max(2, H * 0.005f), CRedHot);
-        Txt(new Rect(0, H * 0.400f, W, H * 0.15f), Loc.T("title.play"), sBig, FS(0.125f), CInk, TextAnchor.MiddleCenter);
-        Txt(new Rect(0, H * 0.565f, W, H * 0.06f), Loc.T("start.tap"), sSmall, FS(0.028f), new Color(1f, 1f, 1f, 0.35f + 0.30f * pulse), TextAnchor.MiddleCenter);
+        // one action on this screen: the wordmark is already above it, so the old second PLAY line is
+        // gone and there is nothing here but the way forward
+        Txt(new Rect(0, H * 0.430f, W, H * 0.13f), Loc.T("start.tap"), sBig, FS(0.072f), new Color(1f, 1f, 1f, 0.55f + 0.45f * pulse), TextAnchor.MiddleCenter);
         if (DevHud) Txt(new Rect(W * 0.035f, H * 0.93f, W * 0.8f, H * 0.04f), Version + "   |   " + FpsSettings.maxHz + " Hz", sSmall, FS(0.020f), new Color(1f, 1f, 1f, 0.35f), TextAnchor.MiddleLeft);
         var e = Event.current;
         if (e.type == EventType.MouseDown) { PlayUi(); SetState(St.Menu); e.Use(); }
@@ -3407,12 +3426,12 @@ public class FpsGame : MonoBehaviour
         Txt(new Rect(0, H * 0.105f, W, H * 0.085f), Loc.T("menu.title"), sBig, FS(0.052f), CInk, TextAnchor.MiddleCenter);
         Txt(new Rect(0, H * 0.188f, W, H * 0.045f), Loc.T("menu.sub"), sSmall, FS(0.022f), CDim, TextAnchor.MiddleCenter);
         float bw = W * 0.265f, bh = H * 0.070f, gap = bh * 1.26f, x = W * 0.5f - bw * 0.5f, y = H * 0.262f;
-        if (ParaBtn(new Rect(x, y, bw, bh), Loc.T("menu.quickplay"), false, false)) StartGame();
-        if (ParaBtn(new Rect(x, y + gap, bw, bh), Loc.T("menu.map"), false, false)) SetState(St.Map);
-        if (ParaBtn(new Rect(x, y + gap * 2f, bw, bh), Loc.T("menu.loadout"), false, false)) SetState(St.Loadout);
-        if (ParaBtn(new Rect(x, y + gap * 3f, bw, bh), Loc.T("menu.settings"), false, false)) { settingsFrom = St.Menu; SetState(St.Settings); }
-        if (ParaBtn(new Rect(x, y + gap * 4f, bw, bh), Loc.T("menu.about"), false, false)) SetState(St.Credits);
-        if (ParaBtn(new Rect(x, y + gap * 5.15f, bw, bh * 1.08f), Loc.T("menu.play"), true, false)) StartGame();
+        // One PLAY, at the top, in the accent colour: quickplay did exactly the same thing and read as
+        // a second way in. The map lives on the pause screen, where a player actually wants it.
+        if (ParaBtn(new Rect(x, y, bw, bh * 1.14f), Loc.T("menu.play"), true, false)) StartGame();
+        if (ParaBtn(new Rect(x, y + gap * 1.30f, bw, bh), Loc.T("menu.loadout"), false, false)) SetState(St.Loadout);
+        if (ParaBtn(new Rect(x, y + gap * 2.30f, bw, bh), Loc.T("menu.settings"), false, false)) { settingsFrom = St.Menu; SetState(St.Settings); }
+        if (ParaBtn(new Rect(x, y + gap * 3.30f, bw, bh), Loc.T("menu.about"), false, false)) SetState(St.Credits);
         PlayerCard(W - W * 0.255f, H * 0.855f, W * 0.225f, H * 0.095f);
     }
     void DrawPause()
