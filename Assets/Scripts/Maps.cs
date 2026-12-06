@@ -253,6 +253,209 @@ public static class PortMap
     }
 }
 
+
+// ============================================================ MAP 4  WAREHOUSE
+// One big shed: 120 x 60 m, five racking rows making six aisles, a cross aisle in the middle, a
+// catwalk along the west end and a loading door at each end. Long straight lanes, close cover.
+public static class WarehouseMap
+{
+    public static Vector3 PlayerStart = new Vector3(-54f, 0.1f, 0f);
+    public static float PlayerYaw = 90f;
+    public static Bounds Walkable = new Bounds(Vector3.zero, new Vector3(128f, 24f, 68f));
+    public static List<MapRect> Map { get { return MapKit.Map; } }
+    public static List<Vector3> Spawns { get { return MapKit.Spawns; } }
+    public static List<Vector3> Waypoints { get { return MapKit.Waypoints; } }
+    public static List<Light> Flicker { get { return MapKit.Flicker; } }
+
+    const float HX = 60f, HZ = 30f, HH = 9f;
+
+    public static GameObject Build()
+    {
+        MapKit.Begin("WAREHOUSE");
+        MapKit.Slab(-HX, HX, -HZ, HZ, "Concrete2");
+        // the shell: four walls, a roof, and a door gap at each end
+        MapKit.B(-HX, HX, 0f, HH, HZ, HZ + 0.6f, "Metal#3A4A5C");
+        MapKit.B(-HX, HX, 0f, HH, -HZ - 0.6f, -HZ, "Metal#3A4A5C");
+        MapKit.B(-HX - 0.6f, -HX, 0f, HH, -HZ, -8f, "Metal#3A4A5C");
+        MapKit.B(-HX - 0.6f, -HX, 0f, HH, 8f, HZ, "Metal#3A4A5C");
+        MapKit.B(-HX - 0.6f, -HX, 7f, HH, -8f, 8f, "Metal#3A4A5C");
+        MapKit.B(HX, HX + 0.6f, 0f, HH, -HZ, -8f, "Metal#3A4A5C");
+        MapKit.B(HX, HX + 0.6f, 0f, HH, 8f, HZ, "Metal#3A4A5C");
+        MapKit.B(HX, HX + 0.6f, 7f, HH, -8f, 8f, "Metal#3A4A5C");
+        MapKit.B(-HX, HX, HH, HH + 0.5f, -HZ - 0.6f, HZ + 0.6f, "Roof");
+        // skylight strips in the roof, so the shed is not a black box
+        for (float z = -24f; z <= 24f; z += 12f) MapKit.B(-HX + 4f, HX - 4f, HH + 0.5f, HH + 0.56f, z, z + 2.5f, "Lamp#CFE0E8", false);
+        // five racking rows along the length, six aisles between them
+        foreach (float z in new[] { -25f, -15f, -5f, 5f, 15f, 25f })
+        {
+            if (z > 20f || z < -20f) { MapKit.Rack(-HX + 8f, -6f, z - 1.3f, z + 1.3f, 4.6f); MapKit.Rack(6f, HX - 8f, z - 1.3f, z + 1.3f, 4.6f); }
+            else MapKit.Rack(-HX + 8f, HX - 8f, z - 1.3f, z + 1.3f, 4.6f);
+        }
+        // the cross aisle in the middle stays clear: that is where the fight happens
+        for (int i = 0; i < 10; i++)
+        {
+            float x = -48f + i * 10.6f;
+            MapKit.Pallet(x, -10.4f); MapKit.Crate(x + 2f, -10.2f, 0.65f);
+            MapKit.Pallet(x, 10.4f); MapKit.Crate(x + 2f, 10.2f, 0.6f);
+        }
+        MapKit.Barrels(-52f, -12f, 4); MapKit.Barrels(50f, 12f, 4, false);
+        // the catwalk: a raised walkway along the west end, reached by stairs, looking down the aisles
+        MapKit.B(-HX, -HX + 6f, 4.6f, 4.9f, -HZ, HZ, "Metal#3A4A5C");
+        MapKit.B(-HX, -HX + 0.3f, 4.9f, 6f, -HZ, HZ, "Metal#3A4A5C", false);
+        MapKit.Stairs(-HX + 2f, -HX + 5f, -HZ + 4f, -HZ + 12f, 0f, 4.6f, 12, "Metal#3A4A5C");
+        MapKit.Stairs(-HX + 2f, -HX + 5f, HZ - 12f, HZ - 4f, 0f, 4.6f, 12, "Metal#3A4A5C");
+        // a forklift and two trucks at the doors: cover where the entrances are
+        MapKit.B(40f, 44f, 0f, 2.2f, 4f, 7f, "Metal#D08A2E");
+        MapKit.B(40.2f, 43.8f, 2.2f, 2.5f, 4.2f, 6.8f, "Dark", false);
+        MapKit.Truck(-20f, -24f, 90f, "Plaster#2E4A6B");
+        MapKit.Truck(24f, 24f, 90f, "Plaster#7A2E22");
+        MapKit.Grid(-HX + 3f, HX - 3f, -HZ + 3f, HZ - 3f, 7f);
+        MapKit.GridAdd(-HX + 0.5f, -HX + 5.5f, -HZ + 2f, HZ - 2f, 6f, 5f);
+        MapKit.MR(-HX, HX, -HZ, HZ, 1, "SHED");
+        MapKit.MR(-HX, HX, HZ, HZ + 0.6f, 0, "WALL");
+        MapKit.MR(-HX, HX, -HZ - 0.6f, -HZ, 0, "WALL");
+        MapKit.Spawn(-HX + 10f, -20f); MapKit.Spawn(-HX + 10f, 20f); MapKit.Spawn(-20f, -12f);
+        MapKit.Spawn(0f, 12f); MapKit.Spawn(24f, -12f); MapKit.Spawn(HX - 10f, 18f);
+        return MapKit.End();
+    }
+}
+
+// ============================================================ MAP 5  MARKET ALLEY
+// A zigzag: 140 x 80 m, buildings down both sides, one long wall splitting the space into two
+// alleys joined at alternate ends. Short sightlines, stalls as cover, a well at the crossing.
+public static class MarketMap
+{
+    public static Vector3 PlayerStart = new Vector3(-62f, 0.1f, -24f);
+    public static float PlayerYaw = 90f;
+    public static Bounds Walkable = new Bounds(Vector3.zero, new Vector3(148f, 26f, 88f));
+    public static List<MapRect> Map { get { return MapKit.Map; } }
+    public static List<Vector3> Spawns { get { return MapKit.Spawns; } }
+    public static List<Vector3> Waypoints { get { return MapKit.Waypoints; } }
+    public static List<Light> Flicker { get { return MapKit.Flicker; } }
+
+    const float HX = 70f, HZ = 40f;
+
+    public static GameObject Build()
+    {
+        MapKit.Begin("MARKET");
+        MapKit.Slab(-HX, HX, -HZ, HZ, "Concrete");
+        for (float z = -HZ; z < HZ; z += 8f) MapKit.B(-HX, HX, 0f, 0.02f, z, z + 4f, "Concrete2", false);
+        // buildings down both long sides: the edges of the market
+        for (float x = -HX; x < HX; x += 20f)
+        {
+            MapKit.Building(x + 0.5f, x + 19f, HZ - 8f, HZ, 13f + ((int)(x + HX) % 3) * 4f, "Plaster#8A7E6E");
+            MapKit.Building(x + 0.5f, x + 19f, -HZ, -HZ + 8f, 12f + ((int)(x + HX) % 2) * 6f, "Brick#6B4A3A");
+        }
+        // the splitting wall, with a 14 m gap at alternate ends so the map zigzags
+        MapKit.Wall(-HX, -8f, -1.6f, 1.6f, 5.5f, "Brick#5E4A3E");
+        MapKit.Wall(8f, HX, -1.6f, 1.6f, 5.5f, "Brick#5E4A3E");
+        MapKit.B(-HX, -8f, 5.5f, 6.1f, -1.8f, 1.8f, "Roof", false);
+        MapKit.B(8f, HX, 5.5f, 6.1f, -1.8f, 1.8f, "Roof", false);
+        // the well at the crossing: the one round piece, and the map's centre
+        for (int i = 0; i < 12; i++)
+        {
+            float a = i * Mathf.PI * 2f / 12f;
+            MapKit.Box(new Vector3(Mathf.Cos(a) * 3.4f, 0.4f, Mathf.Sin(a) * 3.4f), new Vector3(1.9f, 0.8f, 1.0f), "Concrete", Quaternion.Euler(0f, -a * Mathf.Rad2Deg, 0f));
+        }
+        // stalls: a counter with an awning, in rows down both alleys
+        for (int i = 0; i < 9; i++)
+        {
+            float x = -60f + i * 13f;
+            foreach (float s in new[] { -1f, 1f })
+            {
+                float z = s * (12f + (i % 2) * 5f);
+                MapKit.B(x - 2.4f, x + 2.4f, 0f, 1.05f, z - 1.2f, z + 1.2f, "Wood");
+                MapKit.B(x - 2.2f, x + 2.2f, 1.05f, 1.15f, z - 1.0f, z + 1.0f, "Brick#4A3B2E", false);
+                foreach (float px in new[] { x - 2.2f, x + 2.2f })
+                    MapKit.B(px - 0.08f, px + 0.08f, 1.15f, 2.9f, z - 0.08f, z + 0.08f, "Metal");
+                MapKit.B(x - 2.6f, x + 2.6f, 2.9f, 3.05f, z - 1.5f, z + 1.5f, (i % 3 == 0) ? "Metal#8C3A2E" : (i % 3 == 1 ? "Metal#2E6B3F" : "Metal#2E4A6B"), false);
+                if (i % 2 == 0) MapKit.Crate(x + 3.4f, z + 2.2f, 0.55f);
+            }
+        }
+        // hanging cables across the alleys and lamp posts: the market's ceiling
+        for (float x = -56f; x <= 56f; x += 14f)
+        {
+            MapKit.B(x - 0.05f, x + 0.05f, 6.2f, 6.3f, -HZ + 8f, HZ - 8f, "Dark", false);
+            MapKit.Lamp(x, -6f, 6f);
+        }
+        MapKit.Barrels(-64f, 6f, 4, false); MapKit.Barrels(62f, -6f, 4, false);
+        MapKit.Grid(-HX + 3f, HX - 3f, -HZ + 9f, HZ - 9f, 8f);
+        MapKit.MR(-HX, HX, -HZ + 8f, HZ - 8f, 1, "MARKET");
+        MapKit.MR(-HX, HX, HZ - 8f, HZ, 0, "BUILDINGS");
+        MapKit.MR(-HX, HX, -HZ, -HZ + 8f, 0, "BUILDINGS");
+        MapKit.Spawn(-64f, 22f); MapKit.Spawn(-40f, -22f); MapKit.Spawn(-16f, 24f);
+        MapKit.Spawn(12f, -24f); MapKit.Spawn(40f, 22f); MapKit.Spawn(64f, -20f);
+        return MapKit.End();
+    }
+}
+
+// ============================================================ MAP 6  PARKING GARAGE
+// A column grid with cars in the bays, 110 x 70 m, and a ramp up to a partial upper deck. Ground
+// floor is open and fast; the deck is high ground over the middle of the map.
+public static class GarageMap
+{
+    public static Vector3 PlayerStart = new Vector3(-50f, 0.1f, 0f);
+    public static float PlayerYaw = 90f;
+    public static Bounds Walkable = new Bounds(Vector3.zero, new Vector3(118f, 30f, 78f));
+    public static List<MapRect> Map { get { return MapKit.Map; } }
+    public static List<Vector3> Spawns { get { return MapKit.Spawns; } }
+    public static List<Vector3> Waypoints { get { return MapKit.Waypoints; } }
+    public static List<Light> Flicker { get { return MapKit.Flicker; } }
+
+    const float HX = 55f, HZ = 35f, DECK = 4.2f;
+
+    public static GameObject Build()
+    {
+        MapKit.Begin("GARAGE");
+        MapKit.Slab(-HX, HX, -HZ, HZ, "Concrete2");
+        // perimeter: a low wall you can shoot over, not a building
+        MapKit.B(-HX, HX, 0f, 1.1f, HZ - 0.4f, HZ, "Concrete");
+        MapKit.B(-HX, HX, 0f, 1.1f, -HZ, -HZ + 0.4f, "Concrete");
+        MapKit.B(-HX, -HX + 0.4f, 0f, 1.1f, -HZ, HZ, "Concrete");
+        MapKit.B(HX - 0.4f, HX, 0f, 1.1f, -HZ, HZ, "Concrete");
+        // the column grid: 12 m bays, the shape you read a garage by
+        for (float x = -48f; x <= 48f; x += 12f)
+            for (float z = -30f; z <= 30f; z += 12f)
+                MapKit.Column(x, z, 3.9f, 0.4f);
+        // parked cars in the bays, most bays filled, gaps you can run through
+        for (int i = 0; i < 9; i++)
+        {
+            float x = -48f + i * 12f;
+            foreach (float s in new[] { -1f, 1f })
+                for (int k = 0; k < 2; k++)
+                {
+                    if ((i + k + (s > 0 ? 1 : 0)) % 3 == 0) continue;
+                    MapKit.Car(x, s * (24f - k * 6f), 90f, k == 0 ? "Plaster#2E4A6B" : "Plaster#7A2E22");
+                }
+        }
+        // the upper deck over the north half, with a parapet and the ramp up to it
+        MapKit.B(-HX, HX, DECK - 0.35f, DECK, -HZ, 6f, "Concrete2");
+        // the parapet along the deck edge stops either side of the ramp, or it would wall the ramp off
+        MapKit.B(-HX, -12f, DECK, DECK + 1.1f, 5.6f, 6f, "Concrete");
+        MapKit.B(12f, HX, DECK, DECK + 1.1f, 5.6f, 6f, "Concrete");
+        MapKit.B(-HX, -HX + 0.4f, DECK, DECK + 1.1f, -HZ, 6f, "Concrete");
+        MapKit.B(HX - 0.4f, HX, DECK, DECK + 1.1f, -HZ, 6f, "Concrete");
+        MapKit.Ramp(-12f, 12f, 20f, 6f, 0f, DECK, "Concrete2");
+        MapKit.B(-12.6f, -12f, 0f, DECK + 1.1f, 6f, 20f, "Concrete");
+        MapKit.B(12f, 12.6f, 0f, DECK + 1.1f, 6f, 20f, "Concrete");
+        MapKit.Stairs(-HX + 4f, -HX + 9f, -HZ + 6f, -HZ + 15f, 0f, DECK, 14, "Concrete");
+        // on the deck: a few cars and columns, so the high ground has cover of its own
+        for (float x = -40f; x <= 40f; x += 16f) { MapKit.Car(x, -18f, 90f, "Plaster#3A3A3A"); MapKit.Column(x + 8f, -6f, DECK + 3.4f, 0.4f); }
+        // the stairwell block and the lift core: the only full-height mass on the floor
+        MapKit.B(30f, 40f, 0f, DECK + 3.4f, -34f, -26f, "Concrete");
+        MapKit.B(44f, 50f, 0f, DECK + 3.4f, -34f, -28f, "Concrete");
+        // road markings and ceiling lamps
+        for (float x = -50f; x < 50f; x += 6f) MapKit.B(x, x + 3f, 0.02f, 0.03f, -0.1f, 0.1f, "Lamp", false);
+        MapKit.Grid(-HX + 4f, HX - 4f, -HZ + 4f, HZ - 4f, 9f);
+        MapKit.GridAdd(-HX + 6f, HX - 6f, -HZ + 3f, 3f, 9f, DECK + 0.1f);
+        MapKit.MR(-HX, HX, -HZ, HZ, 1, "GARAGE");
+        MapKit.MR(-HX, HX, -HZ, 6f, 1, "UPPER DECK");
+        MapKit.Spawn(-46f, -26f); MapKit.Spawn(-30f, 26f); MapKit.Spawn(-6f, -26f);
+        MapKit.Spawn(18f, 26f); MapKit.Spawn(40f, -22f); MapKit.Spawn(50f, 14f);
+        return MapKit.End();
+    }
+}
+
 // ============================================================ the map list
 // One entry per map that exists and builds. Level reads this, and the map select screen is this list
 // in order, so adding a map is one entry here and one class above.
@@ -296,6 +499,15 @@ public static class Maps
         I("PORT", "quay, container alleys, cranes, a ship", PortMap.Build,
           () => PortMap.PlayerStart, () => PortMap.PlayerYaw, () => PortMap.Spawns, () => PortMap.Waypoints,
           () => PortMap.Map, () => PortMap.Flicker, () => PortMap.Walkable, -2f),
+        I("WAREHOUSE", "one shed, six aisles, a catwalk", WarehouseMap.Build,
+          () => WarehouseMap.PlayerStart, () => WarehouseMap.PlayerYaw, () => WarehouseMap.Spawns, () => WarehouseMap.Waypoints,
+          () => WarehouseMap.Map, () => WarehouseMap.Flicker, () => WarehouseMap.Walkable, -2f),
+        I("MARKET", "zigzag alleys, stalls, a well", MarketMap.Build,
+          () => MarketMap.PlayerStart, () => MarketMap.PlayerYaw, () => MarketMap.Spawns, () => MarketMap.Waypoints,
+          () => MarketMap.Map, () => MarketMap.Flicker, () => MarketMap.Walkable, -2f),
+        I("GARAGE", "column grid, cars, a ramp to the deck", GarageMap.Build,
+          () => GarageMap.PlayerStart, () => GarageMap.PlayerYaw, () => GarageMap.Spawns, () => GarageMap.Waypoints,
+          () => GarageMap.Map, () => GarageMap.Flicker, () => GarageMap.Walkable, -2f),
     };
 
     public static int Count { get { return All.Length; } }

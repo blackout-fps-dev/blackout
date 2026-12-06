@@ -174,6 +174,23 @@ public static class MapKit
         }
     }
 
+    // add nodes at another height without clearing the ones already there: a ramp up to a deck needs
+    // the squad on both levels
+    public static void GridAdd(float x0, float x1, float z0, float z1, float step, float y)
+    {
+        int mask = ~((1 << 8) | (1 << 2));
+        Physics.SyncTransforms();
+        int before = Waypoints.Count;
+        for (float x = x0; x <= x1 + 0.01f; x += step)
+            for (float z = z0; z <= z1 + 0.01f; z += step)
+            {
+                var p = new Vector3(x, y, z);
+                if (Physics.CheckSphere(p + Vector3.up * 1.0f, 0.45f, mask, QueryTriggerInteraction.Ignore)) continue;
+                Waypoints.Add(p);
+            }
+        Debug.Log("GRIDADD y=" + y + " nodes=" + (Waypoints.Count - before));
+    }
+
     // ---------------------------------------------------------------- ground and walls
     public static void Slab(float x0, float x1, float z0, float z1, string key, float top = 0f, float thick = 0.4f)
     { B(x0, x1, top - thick, top, z0, z1, key); }
