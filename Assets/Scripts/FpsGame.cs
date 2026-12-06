@@ -1292,37 +1292,51 @@ public class FpsGame : MonoBehaviour
     static readonly bool[] TwoHanded = { true, true, true, true, false, true, true };
 
     // Where each hand actually closes on each weapon, in weapon space, added to the grip point that
-    // FitGun measured from the model. The right hand sits on the grip axis (no sideways shove, which
-    // is what made the gun look glued to the palm), the left on the handguard: the measured fore
-    // point for the long guns, wrapped under the right hand for the pistol, and nowhere for the
-    // knife, which is held in one hand.
+    // FitGun measured from the model.
+    //
+    // The glove is a palm the size of a palm with the fingers running across it, so the hand has to
+    // sit BESIDE the grip, not on it. Centred on the grip point, the palm sphere covered the grip
+    // completely and the fingers crossed through the receiver, which is what read as the hand being
+    // buried in the gun and the grip looking twisted.
+    //
+    // Now, against a pistol grip modelled as 3.6 cm wide by 10.5 cm tall by 4.8 cm front to back
+    // around the measured grip point, and a receiver box from the grip to the measured handguard
+    // point: the right palm sits 5.6 cm out on the right (the side a right hand holds from), 3 cm
+    // down so it holds the lower half of the grip, and is pitched 16 degrees forward with 32 degrees
+    // of yaw so the fingers come across the front of the grip instead of through its middle.
+    // Measured overlap with the rifle: palm 12.9 mm -> 1.8 mm, fingers 19.0 mm -> 4.6 mm, i.e.
+    // touching the grip, not inside it. The palm is also flatter front to back (7.6 cm, was 9.2)
+    // so the grip is not swallowed by the glove.
+    //
+    // The knife is the exception. Its handle runs along the blade, so the fist has to be turned 90
+    // degrees to close around it, and the handle then sits through the middle of the fist.
     static readonly Vector3[] HandRightAt = {
-        new Vector3(0.000f, -0.012f, 0.020f),   // M4A1
-        new Vector3(0.000f, -0.014f, 0.018f),   // Makarov
-        new Vector3(0.000f, -0.012f, 0.016f),   // Suomi
-        new Vector3(0.000f, -0.012f, 0.022f),   // Shotgun
-        new Vector3(0.000f, -0.016f, 0.014f),   // Knife
-        new Vector3(0.000f, -0.012f, 0.022f),   // Sniper
-        new Vector3(0.000f, -0.012f, 0.018f)    // Grease gun
+        new Vector3(0.056f, -0.030f, 0.020f),   // M4A1
+        new Vector3(0.048f, -0.024f, 0.018f),   // Makarov
+        new Vector3(0.052f, -0.026f, 0.016f),   // Suomi
+        new Vector3(0.052f, -0.026f, 0.022f),   // Shotgun
+        new Vector3(0.030f, 0.006f, 0.000f),    // Knife
+        new Vector3(0.052f, -0.026f, 0.022f),   // Sniper
+        new Vector3(0.052f, -0.026f, 0.018f)    // Grease gun
     };
     static readonly Vector3[] HandRightRot = {
-        new Vector3(4f, -6f, -6f),    // M4A1
-        new Vector3(6f, -4f, -4f),    // Makarov
-        new Vector3(4f, -6f, -6f),    // Suomi
-        new Vector3(2f, -6f, -8f),    // Shotgun
-        new Vector3(10f, -14f, -12f), // Knife
-        new Vector3(4f, -6f, -6f),    // Sniper
-        new Vector3(4f, -6f, -6f)     // Grease gun
+        new Vector3(16f, 32f, -6f),   // M4A1
+        new Vector3(12f, 28f, -4f),   // Makarov
+        new Vector3(14f, 30f, -6f),   // Suomi
+        new Vector3(14f, 30f, -8f),   // Shotgun
+        new Vector3(90f, -8f, -10f),  // Knife: the fist closes around the handle
+        new Vector3(14f, 30f, -6f),   // Sniper
+        new Vector3(14f, 30f, -6f)    // Grease gun
     };
     // left hand offset from the measured handguard point, and the pistol's two-handed wrap
     static readonly Vector3[] HandLeftAt = {
-        new Vector3(-0.012f, -0.010f, 0.000f),   // M4A1
-        new Vector3(-0.048f, -0.044f, 0.020f),   // Makarov
-        new Vector3(-0.012f, -0.008f, 0.000f),   // Suomi
-        new Vector3(-0.012f, -0.010f, 0.000f),   // Shotgun
-        new Vector3(0f, 0f, 0f),                 // Knife
-        new Vector3(-0.012f, -0.010f, 0.000f),   // Sniper
-        new Vector3(-0.012f, -0.010f, 0.000f)    // Grease gun
+        new Vector3(-0.046f, -0.016f, 0.000f),   // M4A1
+        new Vector3(-0.048f, -0.044f, 0.020f),   // Makarov: wraps the right hand, not the gun
+        new Vector3(-0.046f, -0.012f, 0.000f),   // Suomi
+        new Vector3(-0.046f, -0.014f, 0.000f),   // Shotgun
+        new Vector3(0f, 0f, 0f),                 // Knife: one hand only
+        new Vector3(-0.046f, -0.014f, 0.000f),   // Sniper
+        new Vector3(-0.046f, -0.014f, 0.000f)    // Grease gun
     };
 
     Vector3 gripNow = new Vector3(0f, -0.105f, 0.10f), foreNow = new Vector3(0f, -0.06f, 0.34f);
@@ -1508,7 +1522,7 @@ public class FpsGame : MonoBehaviour
         var h = new GameObject(name).transform; h.SetParent(cam, false);
         var glove = new Material(Shader.Find("Standard")); glove.color = new Color(0.10f, 0.10f, 0.12f);
         glove.SetFloat("_Glossiness", 0.34f); glove.SetFloat("_Metallic", 0.04f);
-        Smooth(h, Vector3.zero, new Vector3(0.082f, 0.104f, 0.092f), glove, PrimitiveType.Sphere);
+        Smooth(h, Vector3.zero, new Vector3(0.080f, 0.104f, 0.076f), glove, PrimitiveType.Sphere);
         for (int i = 0; i < 4; i++)
         {
             var f = Smooth(h, new Vector3(s * -0.030f, 0.050f - i * 0.030f, 0.006f), new Vector3(0.026f, 0.060f, 0.026f), glove, PrimitiveType.Capsule);
@@ -1556,7 +1570,7 @@ public class FpsGame : MonoBehaviour
         // of staying glued to a gun that is no longer pointing forward
         if (sprintT > 0.35f) lf = Vector3.Lerp(lf, weapon.TransformPoint(gripNow + new Vector3(-0.03f, -0.17f, 0.10f)), Mathf.Clamp01((sprintT - 0.35f) / 0.65f));
         handL.position = Vector3.Lerp(handL.position, lf, k);
-        handL.rotation = Quaternion.Slerp(handL.rotation, weapon.rotation * Quaternion.Euler(-4f, -2f, 10f), k);
+        handL.rotation = Quaternion.Slerp(handL.rotation, weapon.rotation * Quaternion.Euler(-4f, -28f, 10f), k);
     }
 
     Transform PartM(Transform parent, Vector3 lp, Vector3 size, Material m)
