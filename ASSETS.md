@@ -67,3 +67,22 @@ layer is lost.
 
 Still to source, and deliberately not filled with placeholders: footsteps on hard ground and on dirt
 with variation, a distant-battle ambience bed, impact and ricochet, and reload foley per weapon.
+
+## Sound: footsteps (2026-12-06)
+
+Source: Fantozzi's Footsteps (Grass/Sand & Stone), https://opengameart.org/content/fantozzis-footsteps-grasssand-stone
+Licence as stated on that page: CC0, and the page records that the steps were themselves taken from
+a CC0 freesound pack by the same author. No attribution required.
+
+Twelve single steps, six per surface, alternating left and right feet, 0.42 s, mono, 44.1 kHz ogg,
+loudness matched to the same RMS so a random pick does not jump in volume.
+
+| Files | Surface | Use |
+|---|---|---|
+| step_hard1..6 | stone | concrete, asphalt, the yard and the street |
+| step_dirt1..6 | sand | dirt and grass |
+
+The game currently loads three per surface (`stepTile` and `stepMetal` in Sfx.cs). Wiring these means
+six per surface and a rename; that is a small change in Sfx.cs, not a redesign.
+
+Still to source: a distant-battle ambience bed, impact and ricochet, and reload foley per weapon.
