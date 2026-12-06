@@ -217,6 +217,7 @@ public class FpsGame : MonoBehaviour
         c.allowMSAA = true;
         camGo.AddComponent<AudioListener>();
         cam = camGo.transform;
+        ApplyViewDist();
 
         camGoRef = camGo;
         weapon = new GameObject("Weapon").transform;
@@ -809,25 +810,43 @@ public class FpsGame : MonoBehaviour
 
     void StartGame() { Respawn(); SetState(St.Playing); }
 
+    // draw distance: the fog closes where the camera stops drawing, so nothing pops in
+    void ApplyViewDist()
+    {
+        RenderSettings.fogEndDistance = FpsSettings.viewDist;
+        RenderSettings.fogStartDistance = FpsSettings.viewDist * 0.35f;
+        var c = cam != null ? cam.GetComponent<Camera>() : null;
+        if (c != null) c.farClipPlane = FpsSettings.viewDist * 1.25f;
+    }
+
     void ResetStats() { holdT = 0; holdWarn = ""; }
 
     // ================================================================ touch layout
     Vector2 BtnCenter(int b, out float r)
     {
         float W = Screen.width, H = Screen.height, s = FpsSettings.hud;
+        Vector2 c;
         switch ((Btn)b)
         {
-            case Btn.Fire: r = 0.095f * H * s; return new Vector2(0.84f * W, 0.60f * H);
-            case Btn.Aim: r = 0.065f * H * s; return new Vector2(0.72f * W, 0.46f * H);
-            case Btn.Jump: r = 0.07f * H * s; return new Vector2(0.94f * W, 0.80f * H);
-            case Btn.Crouch: r = 0.06f * H * s; return new Vector2(0.69f * W, 0.80f * H);
-            case Btn.Reload: r = 0.06f * H * s; return new Vector2(0.94f * W, 0.40f * H);
-            case Btn.Swap: r = 0.055f * H * s; return new Vector2(0.81f * W, 0.32f * H);
-            case Btn.Gren: r = 0.055f * H * s; return new Vector2(0.70f * W, 0.63f * H);
-            case Btn.Pause: r = 0.05f * H; return new Vector2(0.97f * W - 0.05f * H, 0.07f * H);
-            case Btn.Map: r = 0.05f * H; return new Vector2(0.97f * W - 0.17f * H, 0.07f * H);
-            default: r = 0.065f * H * s; return new Vector2(0.37f * W, 0.52f * H);   // FireL
+            case Btn.Fire: r = 0.095f * H * s; c = new Vector2(0.84f * W, 0.60f * H); break;
+            case Btn.Aim: r = 0.065f * H * s; c = new Vector2(0.72f * W, 0.46f * H); break;
+            case Btn.Jump: r = 0.07f * H * s; c = new Vector2(0.94f * W, 0.80f * H); break;
+            case Btn.Crouch: r = 0.06f * H * s; c = new Vector2(0.69f * W, 0.80f * H); break;
+            case Btn.Reload: r = 0.06f * H * s; c = new Vector2(0.94f * W, 0.40f * H); break;
+            case Btn.Swap: r = 0.055f * H * s; c = new Vector2(0.81f * W, 0.32f * H); break;
+            case Btn.Gren: r = 0.055f * H * s; c = new Vector2(0.70f * W, 0.63f * H); break;
+            case Btn.Pause: r = 0.05f * H; c = new Vector2(0.97f * W - 0.05f * H, 0.07f * H); break;
+            case Btn.Map: r = 0.05f * H; c = new Vector2(0.97f * W - 0.17f * H, 0.07f * H); break;
+            default: r = 0.065f * H * s; c = new Vector2(0.37f * W, 0.52f * H); break;   // FireL
         }
+        // left handed players get the whole action cluster mirrored, and everyone can nudge it
+        if (b != (int)Btn.Pause && b != (int)Btn.Map)
+        {
+            if (FpsSettings.hudLayout == 1) c.x = W - c.x;
+            c.x += FpsSettings.hudOffX * W;
+            c.y += FpsSettings.hudOffY * H;
+        }
+        return c;
     }
 
     int HitBtn(Vector2 p)
@@ -876,7 +895,7 @@ public class FpsGame : MonoBehaviour
                         case Btn.Gren: grenPressed = true; break;
                     }
                 }
-                else if (p.x < W * 0.42f && p.y > H * 0.15f && moveFinger == -1) { moveFinger = t.fingerId; moveOrigin = p; moveVec = Vector2.zero; }
+                else if ((FpsSettings.hudLayout == 1 ? p.x > W * 0.58f : p.x < W * 0.42f) && p.y > H * 0.15f && moveFinger == -1) { moveFinger = t.fingerId; moveOrigin = p; moveVec = Vector2.zero; }
                 else if (p.x >= W * 0.42f && lookFinger == -1) { lookFinger = t.fingerId; lookLast = p; }
             }
             else if (t.phase == TouchPhase.Moved || t.phase == TouchPhase.Stationary)
@@ -1376,7 +1395,7 @@ public class FpsGame : MonoBehaviour
     void Footstep(float hs)
     {
         bool tile = cc.transform.position.y < -1f; int v = UnityEngine.Random.Range(0, 3);
-        float vol = Mathf.Clamp(0.25f + hs * 0.08f, 0.2f, 0.8f) * (crouchT > 0.5f ? 0.5f : 1f);
+        float vol = Mathf.Clamp(0.25f + hs * 0.08f, 0.2f, 0.8f) * (crouchT > 0.5f ? 0.5f : 1f) * FpsSettings.footsteps;
         PlayFx(tile ? stepTile[v] : stepOut[v], vol);
     }
 
@@ -2211,7 +2230,7 @@ public class FpsGame : MonoBehaviour
         float H = Screen.height;
         // floating stick
         float R = H * 0.11f;
-        Vector2 o = moveFinger >= 0 ? moveOrigin : new Vector2(Screen.width * 0.13f, H * 0.72f);
+        Vector2 o = moveFinger >= 0 ? moveOrigin : new Vector2(FpsSettings.hudLayout == 1 ? Screen.width * 0.87f : Screen.width * 0.13f, H * 0.72f);
         RBox(new Rect(o.x - R, o.y - R, R * 2, R * 2), new Color(1, 1, 1, moveFinger >= 0 ? 0.13f : 0.07f), R);
         Vector2 k = o + new Vector2(moveVec.x, -moveVec.y) * R; float kr = R * 0.42f;
         RBox(new Rect(k.x - kr, k.y - kr, kr * 2, kr * 2), new Color(1, 1, 1, moveFinger >= 0 ? 0.5f : 0.22f), kr);
@@ -2416,21 +2435,113 @@ public class FpsGame : MonoBehaviour
         var pr = new Rect(W * 0.05f, H * 0.04f, W * 0.9f, H * 0.92f); RBox(pr, new Color(0.028f, 0.028f, 0.034f, 0.95f), 6); Fill(new Rect(pr.x, pr.y, pr.width, Mathf.Max(2, H * 0.005f)), CRedHot);
         if (UiBtn(new Rect(pr.x + 14, pr.y + 14, H * 0.1f, H * 0.1f), "", "back", false)) { FpsSettings.Save(); SetState(settingsFrom); }
         Txt(new Rect(pr.x + H * 0.14f, pr.y + 14, W * 0.4f, H * 0.1f), Loc.T("settings.title"), sBig, FS(0.065f), Ink, TextAnchor.MiddleLeft);
-        string[] tn = { "VIDEO", "AUDIO", "CONTROLS", "GAMEPLAY", "ACCESS", "LANGUAGE" };
+        string[] tn = { "CONTROLS", "VIDEO", "AUDIO", "GAMEPLAY", "ACCESS", "LANGUAGE" };
         float tw = W * 0.112f, th = H * 0.095f;
         for (int i = 0; i < tn.Length; i++)
             if (ParaBtn(new Rect(pr.xMax - (tn.Length - i) * (tw + 6) - 6, pr.y + 16, tw, th), tn[i], tab == i, false)) tab = i;
 
-        float lx = pr.x + W * 0.03f, cx = pr.x + W * 0.30f, cw = pr.width - W * 0.34f, rh = H * 0.082f, y = pr.y + H * 0.15f;
+        float lx = pr.x + W * 0.03f, cx = pr.x + W * 0.31f, cw = pr.width - W * 0.35f;
+        float y0 = pr.y + H * 0.15f, yEnd = pr.yMax - H * 0.125f;
+        int need = tab == 0 ? 11 : tab == 1 ? 14 : tab == 2 ? 6 : tab == 3 ? 8 : tab == 4 ? 5 : 3;
+        float rh = Mathf.Min(H * 0.082f, (yEnd - y0) / (need * 1.14f));
+        float y = y0;
         bool changed = false;
+
+        // ---------------------------------------------------------- controls (first: what a phone player changes most)
         if (tab == 0)
         {
+            Row(lx, y, "LOOK SENSITIVITY"); float se = FpsSettings.sens;
+            if (Slider(new Rect(cx, y, cw, rh * 0.8f), ref se, 0.3f, 2.5f, 31, se.ToString("0.00") + "x")) changed = true;
+            FpsSettings.sens = se; y += rh * 1.14f;
+
+            Row(lx, y, "ADS SENSITIVITY"); float ad = FpsSettings.adsSens;
+            if (Slider(new Rect(cx, y, cw, rh * 0.8f), ref ad, 0.3f, 2f, 33, ad.ToString("0.00") + "x")) changed = true;
+            FpsSettings.adsSens = ad; y += rh * 1.14f;
+
+            Row(lx, y, "TOUCH SENSITIVITY"); float tc = FpsSettings.touchSens;
+            if (Slider(new Rect(cx, y, cw, rh * 0.8f), ref tc, 0.3f, 2f, 34, tc.ToString("0.00") + "x")) changed = true;
+            FpsSettings.touchSens = tc; y += rh * 1.14f;
+
+            Row(lx, y, "INVERT VERTICAL LOOK"); int iv = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { "OFF", "ON" }, FpsSettings.invertY ? 1 : 0);
+            if ((iv == 1) != FpsSettings.invertY) { FpsSettings.invertY = iv == 1; changed = true; }
+            y += rh * 1.14f;
+
+            Row(lx, y, "BUTTON SIZE"); float hs = FpsSettings.hud;
+            if (Slider(new Rect(cx, y, cw, rh * 0.8f), ref hs, 0.7f, 1.4f, 32, Mathf.RoundToInt(hs * 100) + "%")) changed = true;
+            FpsSettings.hud = hs; y += rh * 1.14f;
+
+            Row(lx, y, "BUTTON SIDE"); int hl = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { "RIGHT HAND", "LEFT HAND" }, FpsSettings.hudLayout);
+            if (hl != FpsSettings.hudLayout) { FpsSettings.hudLayout = hl; changed = true; }
+            y += rh * 1.14f;
+
+            Row(lx, y, "BUTTON POSITION  X"); float ox = FpsSettings.hudOffX;
+            if (Slider(new Rect(cx, y, cw, rh * 0.8f), ref ox, -0.08f, 0.08f, 35, (ox >= 0f ? "+" : "") + Mathf.RoundToInt(ox * 100f) + "%")) changed = true;
+            FpsSettings.hudOffX = ox; y += rh * 1.14f;
+
+            Row(lx, y, "BUTTON POSITION  Y"); float oy = FpsSettings.hudOffY;
+            if (Slider(new Rect(cx, y, cw, rh * 0.8f), ref oy, -0.08f, 0.08f, 36, (oy >= 0f ? "+" : "") + Mathf.RoundToInt(oy * 100f) + "%")) changed = true;
+            FpsSettings.hudOffY = oy; y += rh * 1.14f;
+
+            Row(lx, y, "AUTO AIM"); int aa = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { "OFF", "LOW", "HIGH" }, FpsSettings.autoAim);
+            if (aa != FpsSettings.autoAim) { FpsSettings.autoAim = aa; changed = true; } y += rh * 1.14f;
+
+            Row(lx, y, "VIBRATION"); int vb = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { "OFF", "ON" }, FpsSettings.vibration);
+            if (vb != FpsSettings.vibration) { FpsSettings.vibration = vb; changed = true; } y += rh * 1.14f;
+
+            Txt(new Rect(lx, y, pr.width - W * 0.06f, rh), "Left floating stick, right side drags to look (firing still lets you aim). Push the stick fully forward to sprint.", sSmall, FS(0.023f), new Color(1, 1, 1, 0.6f), TextAnchor.UpperLeft);
+        }
+        // ---------------------------------------------------------- video
+        else if (tab == 1)
+        {
+            Row(lx, y, "QUALITY PRESET"); int ps = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { "LOW", "MEDIUM", "HIGH", "ULTRA" }, FpsSettings.preset > 3 ? -1 : FpsSettings.preset);
+            if (ps != (FpsSettings.preset > 3 ? -1 : FpsSettings.preset) && ps >= 0) { FpsSettings.ApplyPreset(ps); FpsSettings.Apply(); FpsSettings.ApplyResolution(); changed = true; ResetStats(); }
+            if (FpsSettings.preset > 3) Txt(new Rect(cx + cw + 4, y, W * 0.1f, rh * 0.8f), "custom", sSmall, FS(0.024f), Accent, TextAnchor.MiddleLeft);
+            y += rh * 1.14f;
+
             Row(lx, y, "PERFORMANCE MODE");
             int pm = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { "PERF", "BALANCED", "BATTERY", "AUTO" }, FpsSettings.perfMode);
             if (pm != FpsSettings.perfMode && pm >= 0) { FpsSettings.perfMode = pm; FpsSettings.ApplyPerfMode(); FpsSettings.Apply(); FpsSettings.ApplyResolution(); changed = true; ResetStats(); }
-            y += rh;
-            Row(lx, y, "YOUR PHONE"); Txt(new Rect(cx, y, cw, rh * 0.8f), FpsSettings.DeviceLine() + "   -> preset " + new[] { "LOW", "MEDIUM", "HIGH", "ULTRA" }[FpsSettings.AutoPreset()], sSmall, FS(0.024f), new Color(1, 1, 1, 0.6f), TextAnchor.MiddleLeft);
-            y += rh;
+            y += rh * 1.14f;
+
+            Row(lx, y, "BRIGHTNESS"); float br = FpsSettings.brightness;
+            if (Slider(new Rect(cx, y, cw, rh * 0.8f), ref br, 0.7f, 1.5f, 43, Mathf.RoundToInt(br * 100) + "%")) { changed = true; RenderSettings.ambientIntensity = 0.6f * br; }
+            FpsSettings.brightness = br; y += rh * 1.14f;
+
+            Row(lx, y, "VIEW DISTANCE"); float vd = FpsSettings.viewDist;
+            if (Slider(new Rect(cx, y, cw, rh * 0.8f), ref vd, 60f, 260f, 44, Mathf.RoundToInt(vd) + " m")) { FpsSettings.viewDist = Mathf.Round(vd / 10f) * 10f; ApplyViewDist(); changed = true; }
+            y += rh * 1.14f;
+
+            Row(lx, y, "SHOW FPS COUNTER"); int sf = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { "OFF", "ON" }, FpsSettings.showFps ? 1 : 0);
+            if ((sf == 1) != FpsSettings.showFps) { FpsSettings.showFps = sf == 1; changed = true; }
+            y += rh * 1.14f;
+
+            Row(lx, y, "FRAME RATE"); var capL = new List<string>(); foreach (int c in FpsSettings.caps) capL.Add(c + " FPS");
+            int ci = Mathf.Max(0, FpsSettings.caps.IndexOf(FpsSettings.fpsCap)); int cn = Seg(new Rect(cx, y, cw, rh * 0.8f), capL.ToArray(), ci);
+            if (cn != ci) { FpsSettings.fpsCap = FpsSettings.caps[cn]; FpsSettings.Apply(); changed = true; ResetStats(); }
+            y += rh * 1.14f;
+
+            Row(lx, y, "RESOLUTION SCALE"); float rs = FpsSettings.resScale * 100f;
+            bool rel = Slider(new Rect(cx, y, cw, rh * 0.8f), ref rs, 50f, 100f, 11, Mathf.RoundToInt(rs) + "%");
+            if (Mathf.Abs(rs / 100f - FpsSettings.resScale) > 0.001f) { FpsSettings.resScale = Mathf.Round(rs) / 100f; FpsSettings.preset = 4; changed = true; }
+            if (rel) { FpsSettings.ApplyResolution(); ResetStats(); }
+            y += rh * 1.14f;
+
+            Row(lx, y, "SHADOWS"); int sh = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { "OFF", "LOW", "MEDIUM", "HIGH" }, FpsSettings.shadows);
+            if (sh != FpsSettings.shadows) { FpsSettings.shadows = sh; FpsSettings.preset = 4; FpsSettings.Apply(); changed = true; ResetStats(); }
+            y += rh * 1.14f;
+
+            Row(lx, y, "ANTI-ALIASING"); int[] mv = { 0, 2, 4 }; int mi = FpsSettings.msaa == 4 ? 2 : (FpsSettings.msaa == 2 ? 1 : 0);
+            int mn = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { "OFF", "2x MSAA", "4x MSAA" }, mi);
+            if (mn != mi) { FpsSettings.msaa = mv[mn]; FpsSettings.preset = 4; FpsSettings.Apply(); changed = true; ResetStats(); }
+            y += rh * 1.14f;
+
+            Row(lx, y, "VIGNETTE + HIT EFFECTS"); int vg = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { "OFF", "ON" }, FpsSettings.vignette ? 1 : 0);
+            if ((vg == 1) != FpsSettings.vignette) { FpsSettings.vignette = vg == 1; FpsSettings.preset = 4; changed = true; }
+            y += rh * 1.14f;
+
+            Row(lx, y, "YOUR PHONE"); Txt(new Rect(cx, y, cw, rh * 0.8f), FpsSettings.DeviceLine() + "  ->  " + new[] { "LOW", "MEDIUM", "HIGH", "ULTRA" }[FpsSettings.AutoPreset()], sSmall, FS(0.022f), new Color(1, 1, 1, 0.6f), TextAnchor.MiddleLeft);
+            y += rh * 1.14f;
+
             Row(lx, y, "PERFORMANCE TEST");
             if (!ptOn && UiBtn(new Rect(cx, y, cw * 0.45f, rh * 0.8f), "RUN 8 SECOND TEST", "play", false)) { ptOn = true; ptT = 8f; ptSum = 0f; ptN = 0; ptMin = 999f; }
             if (ptOn)
@@ -2440,121 +2551,76 @@ public class FpsGame : MonoBehaviour
                 if (ptT <= 0f) ptOn = false;
             }
             if (ptN > 0)
-                Txt(new Rect(cx + cw * 0.47f, y, cw * 0.53f, rh * 0.8f), (ptOn ? "measuring... " : "") + "avg " + (ptSum / ptN).ToString("0") + "   lowest " + ptMin.ToString("0"), sSmall, FS(0.024f), ptOn ? Accent : Ink, TextAnchor.MiddleLeft);
-            y += rh;
-            Row(lx, y, "QUALITY PRESET"); int ps = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { "LOW", "MEDIUM", "HIGH", "ULTRA" }, FpsSettings.preset > 3 ? -1 : FpsSettings.preset);
-            if (ps != (FpsSettings.preset > 3 ? -1 : FpsSettings.preset) && ps >= 0) { FpsSettings.ApplyPreset(ps); FpsSettings.Apply(); changed = true; ResetStats(); }
-            if (FpsSettings.preset > 3) Txt(new Rect(cx + cw + 4, y, W * 0.1f, rh * 0.8f), "custom", sSmall, FS(0.024f), Accent, TextAnchor.MiddleLeft);
-            y += rh;
-            Row(lx, y, "RESOLUTION SCALE"); float rs = FpsSettings.resScale * 100f;
-            bool rel = Slider(new Rect(cx, y, cw, rh * 0.8f), ref rs, 50f, 100f, 11, Mathf.RoundToInt(rs) + "%");
-            if (Mathf.Abs(rs / 100f - FpsSettings.resScale) > 0.001f) { FpsSettings.resScale = Mathf.Round(rs) / 100f; FpsSettings.preset = 4; changed = true; }
-            if (rel) { FpsSettings.ApplyResolution(); ResetStats(); }
-            y += rh;
-            Row(lx, y, "SHADOWS"); int sh = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { "OFF", "LOW", "MEDIUM", "HIGH" }, FpsSettings.shadows);
-            if (sh != FpsSettings.shadows) { FpsSettings.shadows = sh; FpsSettings.preset = 4; FpsSettings.Apply(); changed = true; ResetStats(); }
-            y += rh;
-            Row(lx, y, "ANTI-ALIASING"); int[] mv = { 0, 2, 4 }; int mi = FpsSettings.msaa == 4 ? 2 : (FpsSettings.msaa == 2 ? 1 : 0);
-            int mn = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { "OFF", "2x MSAA", "4x MSAA" }, mi);
-            if (mn != mi) { FpsSettings.msaa = mv[mn]; FpsSettings.preset = 4; FpsSettings.Apply(); changed = true; ResetStats(); }
-            y += rh;
-            Row(lx, y, "VIGNETTE + HIT EFFECTS"); int vg = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { "OFF", "ON" }, FpsSettings.vignette ? 1 : 0);
-            if ((vg == 1) != FpsSettings.vignette) { FpsSettings.vignette = vg == 1; FpsSettings.preset = 4; changed = true; }
-            y += rh;
-            Row(lx, y, "FRAME RATE"); var capL = new List<string>(); foreach (int c in FpsSettings.caps) capL.Add(c + " FPS");
-            int ci = Mathf.Max(0, FpsSettings.caps.IndexOf(FpsSettings.fpsCap)); int cn = Seg(new Rect(cx, y, cw, rh * 0.8f), capL.ToArray(), ci);
-            if (cn != ci) { FpsSettings.fpsCap = FpsSettings.caps[cn]; FpsSettings.Apply(); changed = true; ResetStats(); }
-            y += rh;
-            Row(lx, y, "SHOW FPS"); int sf = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { "OFF", "ON" }, FpsSettings.showFps ? 1 : 0);
-            if ((sf == 1) != FpsSettings.showFps) { FpsSettings.showFps = sf == 1; changed = true; }
-            y += rh;
-            string info = "Display max " + FpsSettings.maxHz + " Hz (only rates the screen can show are offered).  Measured now: " + Mathf.RoundToInt(avgFps) + " fps, low " + Mathf.RoundToInt(lowFps) + ".";
-            Txt(new Rect(lx, y, pr.width - W * 0.06f, rh), info + (holdWarn.Length > 0 ? "\n" + holdWarn : "\nChoosing a higher frame rate never lowers the resolution by itself. Change the scale above if it stutters."), sSmall, FS(0.024f), new Color(1, 1, 1, 0.65f), TextAnchor.UpperLeft);
+                Txt(new Rect(cx + cw * 0.47f, y, cw * 0.53f, rh * 0.8f), (ptOn ? "measuring... " : "") + "avg " + (ptSum / ptN).ToString("0") + "   lowest " + ptMin.ToString("0"), sSmall, FS(0.022f), ptOn ? Accent : Ink, TextAnchor.MiddleLeft);
+            y += rh * 1.14f;
+
+            Txt(new Rect(lx, y, pr.width - W * 0.06f, rh), "Display max " + FpsSettings.maxHz + " Hz; only rates the screen can show are offered.  Now: " + Mathf.RoundToInt(avgFps) + " fps, low " + Mathf.RoundToInt(lowFps) + "."
+                + (holdWarn.Length > 0 ? "\n" + holdWarn : ""), sSmall, FS(0.022f), new Color(1, 1, 1, 0.6f), TextAnchor.UpperLeft);
         }
-        else if (tab == 1)
-        {
-            string[] nm = { "MASTER", "EFFECTS", "MUSIC", "VOICE" };
-            for (int i = 0; i < 4; i++)
-            {
-                float v = i == 0 ? FpsSettings.master : i == 1 ? FpsSettings.fx : i == 2 ? FpsSettings.music : FpsSettings.voice;
-                Row(lx, y, nm[i]);
-                bool rel = Slider(new Rect(cx, y, cw - H * 0.12f, rh * 0.8f), ref v, 0f, 1f, 21 + i, Mathf.RoundToInt(v * 100) + "%");
-                if (i == 0) FpsSettings.master = v; else if (i == 1) FpsSettings.fx = v; else if (i == 2) FpsSettings.music = v; else FpsSettings.voice = v;
-                ApplyVolumes();
-                if (rel) { PlayTest(i); changed = true; }
-                if (UiBtn(new Rect(cx + cw - H * 0.1f, y, H * 0.1f, rh * 0.8f), "", "sound", false)) PlayTest(i);
-                y += rh * 1.15f;
-            }
-            Txt(new Rect(lx, y, pr.width - W * 0.06f, rh * 1.5f), "Tap the speaker or release a slider to hear a test sound. Sound effects in this build are generated placeholders; real recordings come in a later build.", sSmall, FS(0.024f), new Color(1, 1, 1, 0.6f), TextAnchor.UpperLeft);
-        }
+        // ---------------------------------------------------------- audio
         else if (tab == 2)
         {
-            Row(lx, y, "LOOK SENSITIVITY"); float se = FpsSettings.sens;
-            if (Slider(new Rect(cx, y, cw, rh * 0.8f), ref se, 0.3f, 2.5f, 31, se.ToString("0.00") + "x")) changed = true;
-            FpsSettings.sens = se; y += rh * 1.15f;
-            Row(lx, y, "BUTTON SIZE"); float hs = FpsSettings.hud;
-            if (Slider(new Rect(cx, y, cw, rh * 0.8f), ref hs, 0.7f, 1.4f, 32, Mathf.RoundToInt(hs * 100) + "%")) changed = true;
-            FpsSettings.hud = hs; y += rh * 1.15f;
-            Row(lx, y, "ADS SENSITIVITY"); float ad = FpsSettings.adsSens;
-            if (Slider(new Rect(cx, y, cw, rh * 0.8f), ref ad, 0.3f, 2f, 33, ad.ToString("0.00") + "x")) changed = true;
-            FpsSettings.adsSens = ad; y += rh * 1.15f;
-            Row(lx, y, "TOUCH SENSITIVITY"); float tc = FpsSettings.touchSens;
-            if (Slider(new Rect(cx, y, cw, rh * 0.8f), ref tc, 0.3f, 2f, 34, tc.ToString("0.00") + "x")) changed = true;
-            FpsSettings.touchSens = tc; y += rh * 1.15f;
-            Row(lx, y, "INVERT VERTICAL LOOK"); int iv = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { "OFF", "ON" }, FpsSettings.invertY ? 1 : 0);
-            if ((iv == 1) != FpsSettings.invertY) { FpsSettings.invertY = iv == 1; changed = true; }
-            y += rh * 1.15f;
-            Row(lx, y, "VIBRATION"); int vb = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { "OFF", "ON" }, FpsSettings.vibration);
-            if (vb != FpsSettings.vibration) { FpsSettings.vibration = vb; changed = true; }
-            y += rh * 1.15f;
-            Txt(new Rect(lx, y, pr.width - W * 0.06f, rh * 3f), "Layout: left floating stick, right drag to look (the fire buttons also let you look while firing), aim = toggle, crouch = toggle.\nPush the stick all the way forward to sprint. Dragging the buttons around comes in a later build.", sSmall, FS(0.026f), new Color(1, 1, 1, 0.7f), TextAnchor.UpperLeft);
+            string[] nm = { "MASTER", "EFFECTS", "MUSIC", "VOICE", "FOOTSTEPS" };
+            for (int i = 0; i < 5; i++)
+            {
+                float v = i == 0 ? FpsSettings.master : i == 1 ? FpsSettings.fx : i == 2 ? FpsSettings.music : i == 3 ? FpsSettings.voice : FpsSettings.footsteps;
+                Row(lx, y, nm[i]);
+                bool rel = Slider(new Rect(cx, y, cw - H * 0.12f, rh * 0.8f), ref v, 0f, 1f, 21 + i, Mathf.RoundToInt(v * 100) + "%");
+                if (i == 0) FpsSettings.master = v; else if (i == 1) FpsSettings.fx = v; else if (i == 2) FpsSettings.music = v;
+                else if (i == 3) FpsSettings.voice = v; else FpsSettings.footsteps = v;
+                ApplyVolumes();
+                if (rel) { PlayTest(i > 3 ? 1 : i); changed = true; }
+                if (UiBtn(new Rect(cx + cw - H * 0.1f, y, H * 0.1f, rh * 0.8f), "", "sound", false)) PlayTest(i > 3 ? 1 : i);
+                y += rh * 1.14f;
+            }
+            Txt(new Rect(lx, y, pr.width - W * 0.06f, rh * 2f), "Music and effects are separate buses, so a player can keep the soundtrack low and still hear footsteps and gunfire. Sound in this build is generated placeholder audio.", sSmall, FS(0.023f), new Color(1, 1, 1, 0.6f), TextAnchor.UpperLeft);
         }
+        // ---------------------------------------------------------- gameplay
         else if (tab == 3)
         {
             Row(lx, y, "DIFFICULTY"); int df = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { "EASY", "NORMAL", "HARD" }, FpsSettings.difficulty);
-            if (df != FpsSettings.difficulty) { FpsSettings.difficulty = df; changed = true; } y += rh * 1.15f;
-            Row(lx, y, "AUTO AIM"); int aa = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { "OFF", "LOW", "HIGH" }, FpsSettings.autoAim);
-            if (aa != FpsSettings.autoAim) { FpsSettings.autoAim = aa; changed = true; } y += rh * 1.15f;
-            Row(lx, y, "SCREEN SHAKE"); int sk = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { "OFF", "LOW", "HIGH" }, FpsSettings.shake);
-            if (sk != FpsSettings.shake) { FpsSettings.shake = sk; changed = true; } y += rh * 1.15f;
+            if (df != FpsSettings.difficulty) { FpsSettings.difficulty = df; changed = true; } y += rh * 1.14f;
             Row(lx, y, "BLOOD"); int bl = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { "OFF", "LOW", "HIGH" }, FpsSettings.blood);
-            if (bl != FpsSettings.blood) { FpsSettings.blood = bl; changed = true; } y += rh * 1.15f;
+            if (bl != FpsSettings.blood) { FpsSettings.blood = bl; changed = true; } y += rh * 1.14f;
+            Row(lx, y, "SCREEN SHAKE"); int sk = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { "OFF", "LOW", "HIGH" }, FpsSettings.shake);
+            if (sk != FpsSettings.shake) { FpsSettings.shake = sk; changed = true; } y += rh * 1.14f;
             Row(lx, y, "HIT DIRECTION"); int hd = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { "OFF", "ON" }, FpsSettings.showHitDir ? 1 : 0);
-            if ((hd == 1) != FpsSettings.showHitDir) { FpsSettings.showHitDir = hd == 1; changed = true; } y += rh * 1.15f;
+            if ((hd == 1) != FpsSettings.showHitDir) { FpsSettings.showHitDir = hd == 1; changed = true; } y += rh * 1.14f;
             Row(lx, y, "HUD SIZE"); int hz = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { "SMALL", "MEDIUM", "LARGE" }, FpsSettings.hudSize);
-            if (hz != FpsSettings.hudSize) { FpsSettings.hudSize = hz; changed = true; } y += rh * 1.15f;
+            if (hz != FpsSettings.hudSize) { FpsSettings.hudSize = hz; changed = true; } y += rh * 1.14f;
             Row(lx, y, "MINIMAP SIZE"); int mm = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { "SMALL", "MEDIUM", "LARGE" }, FpsSettings.minimap);
-            if (mm != FpsSettings.minimap) { FpsSettings.minimap = mm; changed = true; } y += rh * 1.15f;
+            if (mm != FpsSettings.minimap) { FpsSettings.minimap = mm; changed = true; } y += rh * 1.14f;
             Row(lx, y, "CROSSHAIR"); int cr = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { "DOT", "CROSS", "DYNAMIC" }, FpsSettings.crosshair);
-            if (cr != FpsSettings.crosshair) { FpsSettings.crosshair = cr; changed = true; } y += rh * 1.15f;
+            if (cr != FpsSettings.crosshair) { FpsSettings.crosshair = cr; changed = true; } y += rh * 1.14f;
+            Txt(new Rect(lx, y, pr.width - W * 0.06f, rh), "Difficulty sets enemy reaction time and accuracy. Blood can be turned off entirely.", sSmall, FS(0.023f), new Color(1, 1, 1, 0.6f), TextAnchor.UpperLeft);
         }
+        // ---------------------------------------------------------- access
         else if (tab == 4)
         {
             Row(lx, y, "COLOUR BLIND MODE"); int cb = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { "OFF", "PROTAN", "DEUTAN", "TRITAN" }, FpsSettings.colorblind);
-            if (cb != FpsSettings.colorblind) { FpsSettings.colorblind = cb; changed = true; } y += rh * 1.15f;
+            if (cb != FpsSettings.colorblind) { FpsSettings.colorblind = cb; changed = true; } y += rh * 1.14f;
             Row(lx, y, "FONT SIZE"); float fs2 = FpsSettings.fontScale;
             if (Slider(new Rect(cx, y, cw, rh * 0.8f), ref fs2, 0.8f, 1.5f, 41, Mathf.RoundToInt(fs2 * 100) + "%")) changed = true;
-            FpsSettings.fontScale = fs2; y += rh * 1.15f;
+            FpsSettings.fontScale = fs2; y += rh * 1.14f;
             Row(lx, y, "INTERFACE CONTRAST"); float ct2 = FpsSettings.contrast;
             if (Slider(new Rect(cx, y, cw, rh * 0.8f), ref ct2, 0.7f, 1.4f, 42, Mathf.RoundToInt(ct2 * 100) + "%")) changed = true;
-            FpsSettings.contrast = ct2; y += rh * 1.15f;
+            FpsSettings.contrast = ct2; y += rh * 1.14f;
             Row(lx, y, "SUBTITLES"); int sb = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { "OFF", "ON" }, FpsSettings.subtitles);
-            if (sb != FpsSettings.subtitles) { FpsSettings.subtitles = sb; changed = true; } y += rh * 1.15f;
-            Row(lx, y, "BRIGHTNESS"); float br = FpsSettings.brightness;
-            if (Slider(new Rect(cx, y, cw, rh * 0.8f), ref br, 0.7f, 1.4f, 43, Mathf.RoundToInt(br * 100) + "%")) { changed = true; RenderSettings.ambientIntensity = 0.6f * br; }
-            FpsSettings.brightness = br; y += rh * 1.15f;
+            if (sb != FpsSettings.subtitles) { FpsSettings.subtitles = sb; changed = true; } y += rh * 1.14f;
+            Txt(new Rect(lx, y, pr.width - W * 0.06f, rh), "Colour blind mode recolours team markers, hit markers and the minimap dots.", sSmall, FS(0.023f), new Color(1, 1, 1, 0.6f), TextAnchor.UpperLeft);
         }
+        // ---------------------------------------------------------- language
         else if (tab == 5)
         {
             Row(lx, y, "LANGUAGE"); int lg = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { "ENGLISH", "ARABIC" }, FpsSettings.language);
-            if (lg != FpsSettings.language) { FpsSettings.language = lg; changed = true; ApplyFont(); } y += rh * 1.15f;
+            if (lg != FpsSettings.language) { FpsSettings.language = lg; changed = true; ApplyFont(); } y += rh * 1.14f;
             Row(lx, y, "SUBTITLE LANGUAGE"); int sl = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { "SAME AS GAME", "ENGLISH", "ARABIC" }, FpsSettings.subtitleLang);
-            if (sl != FpsSettings.subtitleLang) { FpsSettings.subtitleLang = sl; changed = true; } y += rh * 1.15f;
-            Txt(new Rect(lx, y, pr.width - W * 0.06f, rh * 3f), "All interface text lives in one strings file inside the game, so more languages can be added without rebuilding. Arabic runs right to left with its own font.", sSmall, FS(0.026f), new Color(1, 1, 1, 0.65f), TextAnchor.UpperLeft);
+            if (sl != FpsSettings.subtitleLang) { FpsSettings.subtitleLang = sl; changed = true; } y += rh * 1.14f;
+            Txt(new Rect(lx, y, pr.width - W * 0.06f, rh * 2f), "All interface text lives in one strings file inside the game, so more languages can be added without rebuilding. Arabic runs right to left with its own font.", sSmall, FS(0.023f), new Color(1, 1, 1, 0.6f), TextAnchor.UpperLeft);
         }
         if (UiBtn(new Rect(pr.xMax - W * 0.30f, pr.yMax - H * 0.11f, W * 0.26f, H * 0.085f), "RESET TO DEFAULTS", "restart", false))
         {
-            FpsSettings.ResetAll(); FpsSettings.Apply(); FpsSettings.ApplyResolution(); ResetStats(); changed = true;
+            FpsSettings.ResetAll(); FpsSettings.Apply(); FpsSettings.ApplyResolution(); ApplyViewDist(); ResetStats(); changed = true;
         }
         if (changed) FpsSettings.Save();
     }

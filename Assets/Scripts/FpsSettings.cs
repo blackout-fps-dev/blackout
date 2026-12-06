@@ -20,6 +20,11 @@ public static class FpsSettings
     public static int colorblind = 0, subtitles = 1, vibration = 1, language = 0, subtitleLang = 0;
     public static float fontScale = 1f, contrast = 1f, adsSens = 1f, touchSens = 1f, fov = 65f, brightness = 1f;
     public static bool invertY = false, showHitDir = true;
+    // touch layout, draw distance and the footstep bus
+    public static int hudLayout = 0;                     // 0 right handed, 1 left handed
+    public static float hudOffX = 0f, hudOffY = 0f;      // -0.06..0.06 of the screen
+    public static float viewDist = 120f;                 // metres before the fog closes
+    public static float footsteps = 1f;
     public static int nativeW, nativeH;
     public static readonly List<int> caps = new List<int>();
     static int appliedW = -1, appliedH = -1;
@@ -66,6 +71,9 @@ public static class FpsSettings
         adsSens = PlayerPrefs.GetFloat("adsSens", 1f); touchSens = PlayerPrefs.GetFloat("touchSens", 1f);
         fov = PlayerPrefs.GetFloat("fov", 65f); brightness = PlayerPrefs.GetFloat("brightness", 1f);
         invertY = PlayerPrefs.GetInt("invertY", 0) == 1; showHitDir = PlayerPrefs.GetInt("showHitDir", 1) == 1;
+        hudLayout = PlayerPrefs.GetInt("hudLayout", 0);
+        hudOffX = PlayerPrefs.GetFloat("hudOffX", 0f); hudOffY = PlayerPrefs.GetFloat("hudOffY", 0f);
+        viewDist = PlayerPrefs.GetFloat("viewDist", 120f); footsteps = PlayerPrefs.GetFloat("footsteps", 1f);
         DetectDisplay();
     }
 
@@ -86,6 +94,9 @@ public static class FpsSettings
         PlayerPrefs.SetFloat("adsSens", adsSens); PlayerPrefs.SetFloat("touchSens", touchSens);
         PlayerPrefs.SetFloat("fov", fov); PlayerPrefs.SetFloat("brightness", brightness);
         PlayerPrefs.SetInt("invertY", invertY ? 1 : 0); PlayerPrefs.SetInt("showHitDir", showHitDir ? 1 : 0);
+        PlayerPrefs.SetInt("hudLayout", hudLayout);
+        PlayerPrefs.SetFloat("hudOffX", hudOffX); PlayerPrefs.SetFloat("hudOffY", hudOffY);
+        PlayerPrefs.SetFloat("viewDist", viewDist); PlayerPrefs.SetFloat("footsteps", footsteps);
         PlayerPrefs.Save();
     }
 
@@ -129,6 +140,7 @@ public static class FpsSettings
         colorblind = 0; subtitles = 1; vibration = 1; language = 0; subtitleLang = 0;
         fontScale = 1f; contrast = 1f; adsSens = 1f; touchSens = 1f; fov = 65f; brightness = 1f;
         invertY = false; showHitDir = true; perfMode = 1; sens = 1f; hud = 1f;
+        hudLayout = 0; hudOffX = 0f; hudOffY = 0f; viewDist = 120f; footsteps = 1f;
         master = 0.9f; fx = 1f; music = 0.5f; voice = 1f; showFps = true; vignette = true;
         ApplyPreset(2); Apply(); Save();
     }
