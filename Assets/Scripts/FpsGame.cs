@@ -3235,7 +3235,14 @@ public class FpsGame : MonoBehaviour
             if ((vg == 1) != FpsSettings.vignette) { FpsSettings.vignette = vg == 1; FpsSettings.preset = 4; changed = true; }
             y += rh * 1.14f;
 
-            Row(lx, y, Loc.L("YOUR PHONE")); Txt(new Rect(cx, y, cw, rh * 0.8f), FpsSettings.DeviceLine() + "  ->  " + new[] { Loc.L("LOW"), Loc.L("MEDIUM"), Loc.L("HIGH"), Loc.L("ULTRA") }[FpsSettings.AutoPreset()], sSmall, FS(0.022f), new Color(1, 1, 1, 0.6f), TextAnchor.MiddleLeft);
+            // the device, what the game decided for it, and what it actually measured - the last part
+            // is the one worth a screenshot, because it is the only number that comes from his phone
+            Row(lx, y, Loc.L("YOUR PHONE")); Txt(new Rect(cx, y, cw, rh * 0.8f),
+                FpsSettings.DeviceLine() + "  ->  " + new[] { Loc.L("LOW"), Loc.L("MEDIUM"), Loc.L("HIGH"), Loc.L("ULTRA") }[FpsSettings.AutoPreset()] +
+                "\nMEASURED  " + Mathf.RoundToInt(avgFps) + " fps  |  low " + Mathf.RoundToInt(lowFps) +
+                "  |  scale " + Mathf.RoundToInt(FpsSettings.resScale * 100f) + "%  |  preset " + FpsSettings.preset +
+                "  |  shadows " + QualitySettings.shadowDistance + " m",
+                sSmall, FS(0.022f), new Color(1, 1, 1, 0.6f), TextAnchor.MiddleLeft);
             y += rh * 1.14f;
 
             Row(lx, y, Loc.L("PERFORMANCE TEST"));
