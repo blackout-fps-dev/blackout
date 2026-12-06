@@ -1168,13 +1168,16 @@ public class FpsGame : MonoBehaviour
         Vector2 c;
         switch ((Btn)b)
         {
-            case Btn.Fire: r = 0.095f * H * s; c = new Vector2(0.84f * W, 0.60f * H); break;
-            case Btn.Aim: r = 0.065f * H * s; c = new Vector2(0.72f * W, 0.46f * H); break;
-            case Btn.Jump: r = 0.07f * H * s; c = new Vector2(0.94f * W, 0.80f * H); break;
-            case Btn.Crouch: r = 0.06f * H * s; c = new Vector2(0.69f * W, 0.80f * H); break;
-            case Btn.Reload: r = 0.06f * H * s; c = new Vector2(0.94f * W, 0.40f * H); break;
-            case Btn.Swap: r = 0.055f * H * s; c = new Vector2(0.81f * W, 0.32f * H); break;
-            case Btn.Gren: r = 0.055f * H * s; c = new Vector2(0.70f * W, 0.63f * H); break;
+            // the action cluster is pulled in towards the thumb: the whole set now sits inside one
+            // thumb arc around the fire button instead of reaching from 0.32 to 0.80 of the screen
+            // height, which is what made it feel spread out and slow to reach
+            case Btn.Fire: r = 0.102f * H * s; c = new Vector2(0.854f * W, 0.648f * H); break;
+            case Btn.Aim: r = 0.061f * H * s; c = new Vector2(0.758f * W, 0.556f * H); break;
+            case Btn.Jump: r = 0.054f * H * s; c = new Vector2(0.945f * W, 0.639f * H); break;
+            case Btn.Crouch: r = 0.056f * H * s; c = new Vector2(0.762f * W, 0.769f * H); break;
+            case Btn.Reload: r = 0.050f * H * s; c = new Vector2(0.921f * W, 0.505f * H); break;
+            case Btn.Swap: r = 0.044f * H * s; c = new Vector2(0.815f * W, 0.481f * H); break;
+            case Btn.Gren: r = 0.050f * H * s; c = new Vector2(0.683f * W, 0.648f * H); break;
             case Btn.Pause: r = 0.05f * H; c = new Vector2(0.97f * W - 0.05f * H, 0.07f * H); break;
             case Btn.Map: r = 0.05f * H; c = new Vector2(0.97f * W - 0.17f * H, 0.07f * H); break;
             default: r = 0.065f * H * s; c = new Vector2(0.37f * W, 0.52f * H); break;   // FireL
