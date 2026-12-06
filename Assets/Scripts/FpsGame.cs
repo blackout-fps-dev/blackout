@@ -3394,7 +3394,9 @@ public class FpsGame : MonoBehaviour
         if (splashT0 < 0f) splashT0 = Time.unscaledTime;
         Fill(new Rect(0, 0, W, H), new Color(0.018f, 0.020f, 0.026f, 1f));
         float h = H * 0.17f;
-        Logo(W * 0.5f - h * 2.35f, H * 0.42f, h);
+        // Logo() draws the mark plus the wordmark to its right, so the pair is centred by offsetting
+        // roughly half of that whole width, not half of the mark
+        Logo(W * 0.5f - h * 1.45f, H * 0.42f, h);
         float k = Mathf.Clamp01((Time.unscaledTime - splashT0) / 1.5f);
         float bw = W * 0.46f, bx = W * 0.5f - bw * 0.5f, by = H * 0.625f, bh = Mathf.Max(4f, H * 0.006f);
         RBox(new Rect(bx, by, bw, bh), new Color(1f, 1f, 1f, 0.12f), bh * 0.5f);
