@@ -2506,16 +2506,17 @@ public class FpsGame : MonoBehaviour
 
         // health
         float bw = W * 0.2f, bh = H * 0.028f, bx = W * 0.045f, by = H * 0.045f;
-        Icon(new Rect(bx - H * 0.045f, by - H * 0.01f, H * 0.048f, H * 0.048f), "health", new Color(0.35f, 0.95f, 0.45f));
+        Icon(new Rect(bx - H * 0.045f, by - H * 0.01f, H * 0.048f, H * 0.048f), "health", new Color(0.92f, 0.30f, 0.27f));
         RBox(new Rect(bx, by, bw, bh), new Color(0, 0, 0, 0.55f), bh / 2);
-        RBox(new Rect(bx, by, Mathf.Max(bh, bw * Mathf.Clamp01(health / 100f)), bh), health > 35 ? new Color(0.3f, 0.9f, 0.4f) : new Color(0.95f, 0.3f, 0.25f), bh / 2);
+        RBox(new Rect(bx, by, Mathf.Max(bh, bw * Mathf.Clamp01(health / 100f)), bh), health > 35 ? new Color(0.86f, 0.13f, 0.15f) : new Color(1f, 0.36f, 0.28f), bh / 2);
         Txt(new Rect(bx + bw + 8, by - 4, W * 0.1f, bh + 8), Mathf.CeilToInt(health).ToString(), sMid, FS(0.034f), Ink, TextAnchor.MiddleLeft);
 
         // squad score
         int a0 = Alive(TeamPlayer), a1 = Alive(TeamRival);
         float tw = W * 0.40f, tx0 = W * 0.5f - tw * 0.5f, ty0 = H * 0.030f, th0 = H * 0.075f, hgap = W * 0.004f;
-        RBox(new Rect(tx0, ty0, tw * 0.5f - hgap, th0), new Color(0.12f, 0.26f, 0.55f, 0.62f), th0 * 0.16f);
-        RBox(new Rect(tx0 + tw * 0.5f + hgap, ty0, tw * 0.5f - hgap, th0), new Color(0.55f, 0.18f, 0.13f, 0.62f), th0 * 0.16f);
+        RBox(new Rect(tx0, ty0, tw * 0.5f - hgap, th0), new Color(0.09f, 0.015f, 0.02f, 0.74f), th0 * 0.16f);
+        Fill(new Rect(tx0 + 10, ty0 + th0 - Mathf.Max(2f, H * 0.0035f), tw * 0.5f - hgap - 20, Mathf.Max(2f, H * 0.0035f)), CRedHot);
+        RBox(new Rect(tx0 + tw * 0.5f + hgap, ty0, tw * 0.5f - hgap, th0), new Color(0.015f, 0.017f, 0.022f, 0.74f), th0 * 0.16f);
         Txt(new Rect(tx0, ty0, tw * 0.5f - hgap, th0 * 0.62f), "METRO  " + teamKills[TeamPlayer], sBig, FS(0.040f), Color.white, TextAnchor.MiddleCenter);
         Txt(new Rect(tx0, ty0 + th0 * 0.58f, tw * 0.5f - hgap, th0 * 0.40f), a0 + " / " + PerTeam + " ALIVE", sSmall, FS(0.019f), new Color(1, 1, 1, 0.75f), TextAnchor.MiddleCenter);
         Txt(new Rect(tx0 + tw * 0.5f + hgap, ty0, tw * 0.5f - hgap, th0 * 0.62f), teamKills[TeamRival] + "  STREET", sBig, FS(0.040f), Color.white, TextAnchor.MiddleCenter);
@@ -2529,7 +2530,14 @@ public class FpsGame : MonoBehaviour
         Txt(new Rect(W * 0.78f, H * 0.14f, W * 0.2f, H * 0.04f), wpns[curW].name, sSmall, FS(0.028f), new Color(1, 1, 1, 0.7f), TextAnchor.MiddleRight);
         Icon(new Rect(W * 0.68f, H * 0.235f, H * 0.042f, H * 0.042f), "grenade", grenCount > 0 ? new Color(0.85f, 0.92f, 0.75f) : new Color(1, 1, 1, 0.25f));
         Txt(new Rect(W * 0.72f, H * 0.228f, W * 0.06f, H * 0.05f), "x" + grenCount, sSmall, FS(0.03f), grenCount > 0 ? Color.white : new Color(1, 1, 1, 0.35f), TextAnchor.MiddleLeft);
-        Txt(new Rect(W * 0.70f, H * 0.17f, W * 0.28f, H * 0.1f), curW == 4 ? "KNIFE  -  MELEE" : reloadT > 0 ? "RELOADING" : ammo + " | " + reserve, sBig, FS(0.075f), ammo <= 5 && reloadT <= 0 ? new Color(1, 0.4f, 0.3f) : Ink, TextAnchor.MiddleRight);
+        if (curW == 4) Txt(new Rect(W * 0.70f, H * 0.17f, W * 0.28f, H * 0.1f), "KNIFE  -  MELEE", sBig, FS(0.058f), CInk, TextAnchor.MiddleRight);
+        else if (reloadT > 0) Txt(new Rect(W * 0.70f, H * 0.17f, W * 0.28f, H * 0.1f), "RELOADING", sBig, FS(0.058f), CRedHot, TextAnchor.MiddleRight);
+        else
+        {
+            // the loaded rounds read as one number, the reserve as a thin red line beside it
+            Txt(new Rect(W * 0.865f, H * 0.192f, W * 0.10f, H * 0.06f), "| " + reserve, sMid, FS(0.032f), new Color(CRedHot.r, CRedHot.g, CRedHot.b, 0.9f), TextAnchor.MiddleLeft);
+            Txt(new Rect(W * 0.60f, H * 0.165f, W * 0.255f, H * 0.1f), ammo.ToString(), sBig, FS(0.080f), ammo <= 5 ? new Color(1f, 0.36f, 0.28f) : CInk, TextAnchor.MiddleRight);
+        }
 
         // stamina
         if (stamina < 0.999f) { float sw = W * 0.18f; Fill(new Rect(W * 0.06f, H * 0.93f, sw, H * 0.008f), new Color(1, 1, 1, 0.15f)); Fill(new Rect(W * 0.06f, H * 0.93f, sw * stamina, H * 0.008f), staminaLock ? new Color(1, 0.4f, 0.3f) : Accent); }
