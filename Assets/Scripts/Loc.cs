@@ -156,32 +156,32 @@ public static class Loc
         //
         // Each character is then given a side: arabic, latin (letters and digits), or neutral. A
         // neutral takes the side of its neighbours when they agree and the paragraph's side otherwise,
-        // which is what keeps the words and spaces of "bndqyh hjwmyh" together as one run. Finally the
-        // whole line is reversed for a right-to-left paragraph and every latin run inside it is turned
-        // back upright; for a left-to-right paragraph the line keeps its order and only the arabic runs
-        // are reversed. Checked against a real bidi engine on every string in the table.
+        // which keeps the words and spaces of an arabic phrase together as one run. Finally the whole
+        // line is reversed for a right-to-left paragraph and every latin run inside it is turned back
+        // upright; for a left-to-right paragraph the line keeps its order and only the arabic runs are
+        // reversed. Checked against a real bidi engine on every string in the table.
         bool rtl = FirstStrongIsRtl(s);
         int side = rtl ? 1 : 2;
-        int n = outp.Count;
-        var cls = new int[n];
-        for (int k = 0; k < n; k++)
+        int total = outp.Count;
+        var cls = new int[total];
+        for (int k = 0; k < total; k++)
             cls[k] = IsArabicVisual(outp[k]) ? 1 : (IsLatinStrong(outp[k]) ? 2 : 0);
-        for (int k = 0; k < n; k++)
+        for (int k = 0; k < total; k++)
         {
             if (cls[k] != 0) continue;
             int p = k - 1; while (p >= 0 && cls[p] == 0) p--;
-            int q = k + 1; while (q < n && cls[q] == 0) q++;
+            int q = k + 1; while (q < total && cls[q] == 0) q++;
             int pa = p >= 0 ? cls[p] : side;
-            int pb = q < n ? cls[q] : side;
+            int pb = q < total ? cls[q] : side;
             cls[k] = pa == pb ? pa : side;
         }
         if (rtl) { outp.Reverse(); System.Array.Reverse(cls); }
-        var sb = new System.Text.StringBuilder(n);
+        var sb = new System.Text.StringBuilder(total);
         int a = 0;
-        while (a < n)
+        while (a < total)
         {
             int b = a;
-            while (b < n && cls[b] == cls[a]) b++;
+            while (b < total && cls[b] == cls[a]) b++;
             if (cls[a] != side) for (int k = b - 1; k >= a; k--) sb.Append(outp[k]);
             else for (int k = a; k < b; k++) sb.Append(outp[k]);
             a = b;
