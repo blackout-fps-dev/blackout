@@ -189,10 +189,11 @@ public static class Retarget
     static void Do()
     {
         if (Done()) return;
-        foreach (var ap in AssetDatabase.GetAllAssetPaths())
-            if (ap.Contains("Models/Soldier")) Debug.Log("RETRACHPATH " + ap + " type=" + AssetDatabase.GetMainAssetTypeAtPath(ap));
-        // A fresh cloud build starts with an empty Library: the model is registered in the asset
-        // database but not imported yet, so force one import before asking for its importer.
+        // A fresh cloud build starts with an empty Library: both fbx files are registered in the
+        // asset database but not imported yet, so force one import before loading either of them.
+        // Without this the source clip file loads as null and the whole bake is skipped.
+        if (!File.Exists(SrcPath)) { Debug.LogWarning("RETARGET: source clip fbx missing on disk: " + SrcPath); return; }
+        AssetDatabase.ImportAsset(SrcPath, ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);
         AssetDatabase.ImportAsset(DstPath, ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);
         // The soldier is a plain FBX with a Mixamo skeleton: import it as a generic rig so the raw
         // bone transforms are exposed and our baked clips bind to them directly.
@@ -213,7 +214,12 @@ public static class Retarget
         }
         var srcPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(SrcPath);
         var dstPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(DstPath);
-        if (srcPrefab == null) { Debug.LogWarning("RETARGET: source fbx not found"); return; }
+        if (srcPrefab == null)
+        {
+            AssetDatabase.ImportAsset(SrcPath, ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);
+            srcPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(SrcPath);
+        }
+        if (srcPrefab == null) { Debug.LogWarning("RETARGET: source fbx not found even after import: " + SrcPath); return; }
         if (dstPrefab == null) { Debug.LogWarning("RETARGET: soldier glb not imported"); return; }
 
         var clips = new Dictionary<string, AnimationClip>();

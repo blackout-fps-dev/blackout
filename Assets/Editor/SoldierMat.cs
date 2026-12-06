@@ -14,15 +14,19 @@ public static class SoldierMat
     [MenuItem("FPS/Build soldier PBR material")]
     public static void Run()
     {
-        if (AssetDatabase.LoadAssetAtPath<Material>(MatPath) != null) return;
+        // A cloud build starts with an empty Library: the first editor pass runs before the loose
+        // texture maps are imported, so an existing material can be a half-built one. Rebuild it
+        // unless it already carries the base colour map.
+        var existing = AssetDatabase.LoadAssetAtPath<Material>(MatPath);
+        if (existing != null && existing.GetTexture("_MainTex") != null) return;
 
-        var baseTex = AssetDatabase.LoadAssetAtPath<Texture2D>(Dir + "/soldier-rigged_basecolor.jpg");
-        var normTex = AssetDatabase.LoadAssetAtPath<Texture2D>(Dir + "/soldier-rigged_normal.jpg");
-        var metTex = AssetDatabase.LoadAssetAtPath<Texture2D>(Dir + "/soldier-rigged_metallic-roughness_metallic.jpg");
-        var rouTex = AssetDatabase.LoadAssetAtPath<Texture2D>(Dir + "/soldier-rigged_metallic-roughness_roughness.jpg");
+        var baseTex = LoadTex(Dir + "/soldier-rigged_basecolor.jpg");
+        var normTex = LoadTex(Dir + "/soldier-rigged_normal.jpg");
+        var metTex = LoadTex(Dir + "/soldier-rigged_metallic-roughness_metallic.jpg");
+        var rouTex = LoadTex(Dir + "/soldier-rigged_metallic-roughness_roughness.jpg");
         if (baseTex == null)
         {
-            Debug.LogWarning("SOLDIERMAT: basecolor map missing, keeping the generated camo");
+            Debug.LogWarning("SOLDIERMAT: basecolor map missing on disk, keeping the generated camo");
             return;
         }
         SetNormal(normTex);
@@ -52,6 +56,17 @@ public static class SoldierMat
         AssetDatabase.CreateAsset(m, MatPath);
         AssetDatabase.SaveAssets();
         Debug.Log("SOLDIERMAT: built " + MatPath);
+    }
+
+    // The asset database only knows a texture after it has been imported; on the first editor pass
+    // in a fresh checkout the maps are still pending, so import them here and load again.
+    static Texture2D LoadTex(string path)
+    {
+        var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        if (tex != null) return tex;
+        if (!File.Exists(path)) return null;
+        AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);
+        return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
     }
 
     static void SetNormal(Texture2D tex)
