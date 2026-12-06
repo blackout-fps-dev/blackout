@@ -1,0 +1,57 @@
+name: Android build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [fps]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: unityci/editor:ubuntu-6000.3.30f1-android-4
+      options: --user root --shm-size=2g
+    timeout-minutes: 90
+    steps:
+      - name: Free disk space
+        run: |
+          df -h / || true
+          rm -rf /usr/share/dotnet /opt/ghc /opt/hostedtoolcache 2>/dev/null || true
+          df -h / || true
+
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+
+      - name: Activate Unity Personal licence
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          LC=/opt/unity/Editor/Data/Resources/Licensing/Client/Unity.Licensing.Client
+          ls -la "$(dirname "$LC")" || true
+          ok=0
+          for i in 1 2 3; do
+            echo "=== activation attempt $i ==="
+            out=$("$LC" --activate-all --include-personal --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD" 2>&1) || true
+            echo "$out"
+            if echo "$out" | grep -qiE 'success|activated|entitlement'; then ok=1; break; fi
+            sleep 10
+          done
+          echo "activation ok=$ok"
+          ls -la "$HOME/.local/share/unity3d/Unity/" 2>/dev/null || true
+          test "$ok" = "1" || { echo "ACTIVATION FAILED - stopping"; exit 1; }
+
+      - name: Build the APK
+        run: |
+          /opt/unity/Editor/Unity -batchmode -nographics -projectPath . \
+            -executeMethod BuildScript.BuildAndroid -buildTarget Android \
+            -quit -logFile -
+
+      - name: Upload the APK
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fps-apk
+          path: Builds/FpsPrototype.apk
+          if-no-files-found: warn
