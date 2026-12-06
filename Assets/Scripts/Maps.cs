@@ -456,6 +456,293 @@ public static class GarageMap
     }
 }
 
+
+// ============================================================ MAP 7  ROOFTOP
+// A roof deck: 110 x 80 m at one height, parapet round the edge, AC units and ducts as cover, a
+// stairwell penthouse, and two open light wells in the deck. The wells are real drops - there is no
+// floor under them and the kill height is what catches you.
+public static class RooftopMap
+{
+    public static Vector3 PlayerStart = new Vector3(-46f, 0.1f, 0f);
+    public static float PlayerYaw = 90f;
+    public static Bounds Walkable = new Bounds(Vector3.zero, new Vector3(118f, 26f, 88f));
+    public static List<MapRect> Map { get { return MapKit.Map; } }
+    public static List<Vector3> Spawns { get { return MapKit.Spawns; } }
+    public static List<Vector3> Waypoints { get { return MapKit.Waypoints; } }
+    public static List<Light> Flicker { get { return MapKit.Flicker; } }
+
+    const float HX = 55f, HZ = 40f;
+
+    public static GameObject Build()
+    {
+        MapKit.Begin("ROOFTOP");
+        // the deck, built as four slabs so the two light wells are holes rather than painted squares
+        MapKit.Slab(-HX, -8f, -HZ, HZ, "Concrete2");
+        MapKit.Slab(8f, HX, -HZ, HZ, "Concrete2");
+        MapKit.Slab(-8f, 8f, -HZ, -10f, "Concrete2");
+        MapKit.Slab(-8f, 8f, 10f, HZ, "Concrete2");
+        // the void under the wells: nothing to stand on, and the drop below reads as a drop
+        MapKit.Water(-8f, 8f, -10f, 10f, -40f);
+        // parapet: 1.2 m all the way round, so you can crouch behind the edge but not fall off it
+        MapKit.B(-HX, HX, 0f, 1.2f, HZ - 0.35f, HZ, "Concrete");
+        MapKit.B(-HX, HX, 0f, 1.2f, -HZ, -HZ + 0.35f, "Concrete");
+        MapKit.B(-HX, -HX + 0.35f, 0f, 1.2f, -HZ, HZ, "Concrete");
+        MapKit.B(HX - 0.35f, HX, 0f, 1.2f, -HZ, HZ, "Concrete");
+        // a lip round each well, so the hole reads before you reach it
+        foreach (float s2 in new[] { -1f, 1f })
+        {
+            MapKit.B(s2 * 8f - 0.3f, s2 * 8f + 0.3f, 0f, 0.5f, -10f, 10f, "Concrete");
+            MapKit.B(-8f, 8f, 0f, 0.5f, s2 * 10f - 0.3f, s2 * 10f + 0.3f, "Concrete");
+        }
+        // the stairwell penthouse: a room you can go into, with one door
+        MapKit.B(30f, 46f, 0f, 3.4f, -HZ + 6f, -HZ + 20f, "Plaster#8A7E6E");
+        MapKit.B(30f, 46f, 3.4f, 3.7f, -HZ + 5.6f, -HZ + 20.4f, "Roof");
+        MapKit.B(37f, 40f, 0f, 2.4f, -HZ + 20f, -HZ + 20.4f, "Dark", false);
+        // AC units and ducts: the cover. Low boxes you can shoot over and tall ones you cannot.
+        for (int i = 0; i < 7; i++)
+        {
+            float x = -44f + i * 14f;
+            MapKit.B(x - 2.4f, x + 2.4f, 0f, 1.5f, -24f, -20f, "Metal#B8BCC0");
+            MapKit.B(x - 2f, x + 2f, 1.5f, 1.6f, -23.6f, -20.4f, "Dark", false);
+            MapKit.B(x - 1.2f, x + 1.2f, 0f, 2.6f, 22f, 26f, "Metal#8A9098");
+            MapKit.B(x - 1.6f, x + 1.6f, 2.6f, 2.8f, 21.6f, 26.4f, "Dark", false);
+        }
+        // ducting runs: long low boxes that break a sightline without blocking a lane
+        foreach (float z in new[] { -14f, 14f })
+            MapKit.B(-HX + 6f, HX - 6f, 0f, 0.9f, z - 0.6f, z + 0.6f, "Metal#8A9098");
+        // a water tank at the west end and skylights in the deck
+        MapKit.B(-50f, -44f, 0f, 3.2f, 30f, 36f, "Metal#3A4A5C");
+        for (int i = 0; i < 5; i++) MapKit.B(-40f + i * 16f, -36f + i * 16f, 0f, 0.2f, 4f, 8f, "Glass#22303C", false);
+        MapKit.Grid(-HX + 3f, -10f, -HZ + 3f, HZ - 3f, 10f);
+        MapKit.GridAdd(10f, HX - 3f, -HZ + 3f, HZ - 3f, 10f, 0.1f);
+        MapKit.GridAdd(-7f, 7f, -HZ + 3f, -12f, 10f, 0.1f);
+        MapKit.GridAdd(-7f, 7f, 12f, HZ - 3f, 10f, 0.1f);
+        MapKit.MR(-HX, HX, -HZ, HZ, 1, "ROOF");
+        MapKit.MR(-8f, 8f, -10f, 10f, 2, "LIGHT WELL");
+        MapKit.Spawn(-50f, -30f); MapKit.Spawn(-20f, 30f); MapKit.Spawn(20f, -30f);
+        MapKit.Spawn(50f, 24f); MapKit.Spawn(0f, 34f); MapKit.Spawn(34f, 0f);
+        return MapKit.End();
+    }
+}
+
+// ============================================================ MAP 8  DEPOT YARD
+// The container yard: 110 x 80 m, containers in rows with 8 m alleys, a gate at one end, a kiosk,
+// two trucks and a reach stacker. Open ground between the rows, close quarters inside them.
+public static class DepotMap
+{
+    public static Vector3 PlayerStart = new Vector3(-50f, 0.1f, 0f);
+    public static float PlayerYaw = 90f;
+    public static Bounds Walkable = new Bounds(Vector3.zero, new Vector3(118f, 26f, 88f));
+    public static List<MapRect> Map { get { return MapKit.Map; } }
+    public static List<Vector3> Spawns { get { return MapKit.Spawns; } }
+    public static List<Vector3> Waypoints { get { return MapKit.Waypoints; } }
+    public static List<Light> Flicker { get { return MapKit.Flicker; } }
+
+    const float HX = 55f, HZ = 40f;
+
+    public static GameObject Build()
+    {
+        MapKit.Begin("DEPOT");
+        MapKit.Slab(-HX, HX, -HZ, HZ, "Asphalt");
+        // the perimeter: a fence on three sides and a wall with the gate on the west
+        MapKit.Fence(-HX, HX, HZ - 0.4f, 2.4f);
+        MapKit.Fence(-HX, HX, -HZ + 0.4f, 2.4f);
+        MapKit.Fence(HX - 0.4f, HX, 0f, 2.4f);
+        MapKit.B(-HX, -HX + 0.6f, 0f, 2.6f, -HZ, -8f, "Brick");
+        MapKit.B(-HX, -HX + 0.6f, 0f, 2.6f, 8f, HZ, "Brick");
+        // the gate: a header beam over the opening and a post either side
+        MapKit.B(-HX, -HX + 0.6f, 2.6f, 4.2f, -8f, 8f, "Metal#D08A2E", false);
+        MapKit.B(-HX + 0.2f, -HX + 0.9f, 0f, 2.6f, -8.4f, -7.8f, "Metal#3A4A5C");
+        MapKit.B(-HX + 0.2f, -HX + 0.9f, 0f, 2.6f, 7.8f, 8.4f, "Metal#3A4A5C");
+        // four rows of containers, stacked where the row and column say so
+        for (int r = 0; r < 4; r++)
+        {
+            float z = -26f + r * 16f;
+            for (int c = 0; c < 7; c++)
+            {
+                float x = -42f + c * 14f;
+                if (r == 1 && c == 3) continue;                 // one hole in the rows, so there is a way through
+                if ((r + c) % 3 == 0) MapKit.ContainerStack(x, z, 0f, (r + c) % 2 == 0 ? "Metal#2E6B3F" : "Metal#8C3A2E");
+                else MapKit.Container(x, z, 0f, (r + c) % 2 == 0 ? "Metal#8C3A2E" : "Metal#2E6B3F");
+            }
+        }
+        // the kiosk: a small room by the gate, one door
+        MapKit.B(-46f, -40f, 0f, 2.9f, -34f, -28f, "Plaster#CFE0D6");
+        MapKit.B(-46.4f, -39.6f, 2.9f, 3.2f, -34.4f, -27.6f, "Roof");
+        MapKit.B(-43f, -41f, 0f, 2.2f, -28f, -27.6f, "Dark", false);
+        // trucks and a reach stacker: hard cover with a shape you read across the yard
+        MapKit.Truck(-20f, 6f, 90f, "Plaster#2E4A6B");
+        MapKit.Truck(24f, -10f, 0f, "Plaster#7A2E22");
+        MapKit.B(36f, 40f, 0f, 3.4f, 24f, 28f, "Metal#D08A2E");
+        MapKit.B(36.4f, 39.6f, 3.4f, 4.1f, 24.4f, 27.6f, "Glass#1A2228", false);
+        // clutter: pallets, barrels, tyres
+        for (int i = 0; i < 10; i++) { MapKit.Pallet(-44f + i * 9f, 32f); MapKit.Crate(-43f + i * 9f, -33f, 0.6f); }
+        MapKit.Barrels(46f, 34f, 5); MapKit.Barrels(-4f, -36f, 4, false);
+        // floodlights on the fence line
+        foreach (float x in new[] { -40f, -10f, 20f, 48f }) MapKit.Lamp(x, HZ - 1.6f, 7.5f);
+        MapKit.Grid(-HX + 4f, HX - 4f, -HZ + 4f, HZ - 4f, 10f);
+        MapKit.MR(-HX, HX, -HZ, HZ, 1, "DEPOT");
+        MapKit.Spawn(-46f, -20f); MapKit.Spawn(-24f, 30f); MapKit.Spawn(0f, -30f);
+        MapKit.Spawn(26f, 30f); MapKit.Spawn(46f, -30f); MapKit.Spawn(48f, 6f);
+        return MapKit.End();
+    }
+}
+
+// ============================================================ MAP 9  APARTMENT BLOCK
+// Rooms and corridors at game scale: 100 x 70 m, rooms 9 to 14 m, corridors 6 m, doorways 3 m. A
+// real flat is 4 m across and the squad's navigation grid would put every node inside a wall, so the
+// rooms are bigger than a real flat on purpose. It still reads as rooms, corridors and a stairwell.
+public static class ApartmentMap
+{
+    public static Vector3 PlayerStart = new Vector3(-44f, 0.1f, 0f);
+    public static float PlayerYaw = 90f;
+    public static Bounds Walkable = new Bounds(Vector3.zero, new Vector3(108f, 26f, 78f));
+    public static List<MapRect> Map { get { return MapKit.Map; } }
+    public static List<Vector3> Spawns { get { return MapKit.Spawns; } }
+    public static List<Vector3> Waypoints { get { return MapKit.Waypoints; } }
+    public static List<Light> Flicker { get { return MapKit.Flicker; } }
+
+    const float HX = 50f, HZ = 35f;
+
+    // a wall with a doorway in the middle: two boxes and a gap, so every room has one way in
+    static void DoorWallX(float x0, float x1, float z, float door = 3f, float h = 3.2f)
+    {
+        float m = (x0 + x1) * 0.5f;
+        MapKit.B(x0, m - door * 0.5f, 0f, h, z - 0.35f, z + 0.35f, "Plaster#B8AFA2");
+        MapKit.B(m + door * 0.5f, x1, 0f, h, z - 0.35f, z + 0.35f, "Plaster#B8AFA2");
+        MapKit.B(m - door * 0.5f, m + door * 0.5f, 2.4f, h, z - 0.35f, z + 0.35f, "Plaster#B8AFA2", false);
+    }
+
+    public static GameObject Build()
+    {
+        MapKit.Begin("APARTMENT");
+        MapKit.Slab(-HX, HX, -HZ, HZ, "Wood");
+        // outer shell
+        MapKit.B(-HX, HX, 0f, 3.6f, HZ - 0.5f, HZ, "Brick");
+        MapKit.B(-HX, HX, 0f, 3.6f, -HZ, -HZ + 0.5f, "Brick");
+        MapKit.B(-HX, -HX + 0.5f, 0f, 3.6f, -HZ, HZ, "Brick");
+        MapKit.B(HX - 0.5f, HX, 0f, 3.6f, -HZ, HZ, "Brick");
+        MapKit.B(-HX, HX, 3.6f, 3.9f, -HZ, HZ, "Roof");
+        // the spine corridor, 6 m wide: the main route through the block
+        MapKit.Wall(-HX, -6f, -3.5f, -3f, 3.2f, "Plaster#B8AFA2");
+        MapKit.Wall(-HX, -6f, 3f, 3.5f, 3.2f, "Plaster#B8AFA2");
+        MapKit.Wall(6f, HX, -3.5f, -3f, 3.2f, "Plaster#B8AFA2");
+        MapKit.Wall(6f, HX, 3f, 3.5f, 3.2f, "Plaster#B8AFA2");
+        // rooms: three on each side of each corridor half, each with one doorway
+        foreach (float side in new[] { -1f, 1f })
+            for (int i = 0; i < 3; i++)
+            {
+                float x0 = -HX + 1f + i * 15f, x1 = x0 + 14f;
+                if (side < 0)
+                {
+                    DoorWallX(x0, x1, -12f);
+                    DoorWallX(x0, x1, -24f);
+                    MapKit.B(x0, x0 + 0.7f, 0f, 3.2f, -HZ, -12f, "Plaster#B8AFA2");
+                }
+                else
+                {
+                    DoorWallX(x0, x1, 12f);
+                    DoorWallX(x0, x1, 24f);
+                    MapKit.B(x0, x0 + 0.7f, 0f, 3.2f, 12f, HZ, "Plaster#B8AFA2");
+                }
+                // furniture: a bed-sized block and a table, cover in every room
+                MapKit.B(x0 + 1.5f, x0 + 4.5f, 0f, 0.6f, side * 15f, side * 17f, "Wood");
+                MapKit.B(x0 + 8f, x0 + 10f, 0f, 0.8f, side * 20f, side * 21.5f, "Wood");
+            }
+        // the stairwell at the east end: a walled landing and a flight of stairs
+        MapKit.B(38f, 44f, 0f, 3.2f, -HZ + 2f, -3.5f, "Plaster#B8AFA2");
+        MapKit.Stairs(40f, 43f, -6f, 2f, 0f, 3.2f, 10, "Concrete");
+        MapKit.B(44f, HX - 1f, 0f, 3.2f, -HZ + 2f, -12f, "Plaster#B8AFA2");
+        // furniture barricades in the corridor: the middle of the map is the fight
+        MapKit.B(-2f, 4f, 0f, 1.1f, -2.4f, 2.4f, "Wood");
+        MapKit.B(-14f, -10f, 0f, 1.0f, -2f, 2f, "Wood");
+        MapKit.B(12f, 16f, 0f, 1.0f, -2f, 2f, "Wood");
+        MapKit.Grid(-HX + 2f, HX - 2f, -HZ + 2f, HZ - 2f, 4f);
+        MapKit.MR(-HX, HX, -3.5f, 3.5f, 1, "CORRIDOR");
+        MapKit.MR(-HX, HX, -HZ, -3.5f, 1, "ROOMS");
+        MapKit.MR(-HX, HX, 3.5f, HZ, 1, "ROOMS");
+        MapKit.Spawn(-44f, 20f); MapKit.Spawn(-30f, -18f); MapKit.Spawn(-12f, 22f);
+        MapKit.Spawn(6f, -20f); MapKit.Spawn(24f, 18f); MapKit.Spawn(44f, -26f);
+        return MapKit.End();
+    }
+}
+
+// ============================================================ MAP 10  HIGHWAY BRIDGE
+// The long one: 200 x 24 m of elevated deck, four spans with real gaps between them, barriers along
+// both edges, cable pylons. Long-range fights down the deck, and gaps you have to go round.
+public static class BridgeMap
+{
+    public static Vector3 PlayerStart = new Vector3(-94f, 0.1f, 0f);
+    public static float PlayerYaw = 90f;
+    public static Bounds Walkable = new Bounds(Vector3.zero, new Vector3(210f, 40f, 34f));
+    public static List<MapRect> Map { get { return MapKit.Map; } }
+    public static List<Vector3> Spawns { get { return MapKit.Spawns; } }
+    public static List<Vector3> Waypoints { get { return MapKit.Waypoints; } }
+    public static List<Light> Flicker { get { return MapKit.Flicker; } }
+
+    const float HZ = 12f;
+
+    public static GameObject Build()
+    {
+        MapKit.Begin("BRIDGE");
+        // four spans: three gaps of 12 m between them
+        float[][] spans = { new[] { -100f, -52f }, new[] { -40f, -2f }, new[] { 10f, 58f }, new[] { 70f, 100f } };
+        for (int i = 0; i < spans.Length; i++)
+        {
+            float x0 = spans[i][0], x1 = spans[i][1];
+            MapKit.B(x0, x1, -1.2f, 0f, -HZ, HZ, "Concrete2");
+            // barriers along both edges, waist high, with a rail above them
+            MapKit.B(x0, x1, 0f, 1.0f, HZ - 0.5f, HZ, "Concrete");
+            MapKit.B(x0, x1, 0f, 1.0f, -HZ, -HZ + 0.5f, "Concrete");
+            MapKit.B(x0, x1, 1.0f, 1.15f, HZ - 0.2f, HZ - 0.1f, "Metal", false);
+            MapKit.B(x0, x1, 1.0f, 1.15f, -HZ + 0.1f, -HZ + 0.2f, "Metal", false);
+            // lane markings
+            for (float x = x0; x < x1 - 4f; x += 8f) MapKit.B(x, x + 4f, 0.02f, 0.03f, -0.1f, 0.1f, "Lamp", false);
+            // the piers under each span: the bridge has a body, not just a deck
+            for (float x = x0 + 6f; x < x1 - 4f; x += 16f)
+            {
+                MapKit.B(x - 1.4f, x + 1.4f, -22f, -1.2f, -3f, 3f, "Concrete");
+                MapKit.B(x - 2.6f, x + 2.6f, -22f, -20.8f, -5f, 5f, "Concrete");
+            }
+        }
+        // the gaps: nothing at all, and the drop below
+        MapKit.Water(-60f, 80f, -HZ, HZ, -26f);
+        // cable pylons over the two middle spans, with the stays running down to the deck
+        foreach (float px in new[] { -30f, 40f })
+        {
+            foreach (float s in new[] { -1f, 1f })
+                MapKit.B(px - 0.5f, px + 0.5f, 0f, 22f, s * HZ - 0.6f, s * HZ - 0.1f, "Concrete");
+            MapKit.B(px - 1.2f, px + 1.2f, 21f, 22.4f, -HZ + 0.6f, HZ - 0.6f, "Concrete", false);
+            for (int c = -3; c <= 3; c++)
+                MapKit.B(px - 0.06f, px + 0.06f, 1.15f, 21f, c * 3.2f - 0.06f, c * 3.2f + 0.06f, "Dark", false);
+        }
+        // cover on the deck: a burnt-out car on each span, barriers staggered so no lane is straight
+        MapKit.Car(-80f, 3f, 90f, "Plaster#3A3A3A");
+        MapKit.Car(-20f, -3f, 90f, "Plaster#5E4A3A");
+        MapKit.Car(30f, 3f, 90f, "Plaster#2E4A6B");
+        MapKit.Car(86f, -3f, 90f, "Plaster#3A3A3A");
+        for (int i = 0; i < 10; i++)
+        {
+            float x = -90f + i * 19f;
+            MapKit.Barrier(x, x + 3.4f, 2.4f, 3.2f);
+            MapKit.Barrier(x + 6f, x + 9.4f, -3.2f, -2.4f);
+        }
+        MapKit.Barrels(52f, 8f, 4);
+        // the squad only gets nodes where there is deck under them: one grid per span
+        MapKit.Grid(-98f, -54f, -HZ + 2f, HZ - 2f, 10f);
+        MapKit.GridAdd(-38f, -4f, -HZ + 2f, HZ - 2f, 10f, 0.1f);
+        MapKit.GridAdd(12f, 56f, -HZ + 2f, HZ - 2f, 10f, 0.1f);
+        MapKit.GridAdd(72f, 98f, -HZ + 2f, HZ - 2f, 10f, 0.1f);
+        MapKit.MR(-100f, 100f, -HZ, HZ, 1, "DECK");
+        MapKit.MR(-52f, -40f, -HZ, HZ, 2, "GAP");
+        MapKit.MR(-2f, 10f, -HZ, HZ, 2, "GAP");
+        MapKit.MR(58f, 70f, -HZ, HZ, 2, "GAP");
+        MapKit.Spawn(-88f, 6f); MapKit.Spawn(-70f, -6f); MapKit.Spawn(-30f, 6f);
+        MapKit.Spawn(0f, -6f); MapKit.Spawn(40f, 6f); MapKit.Spawn(90f, -6f);
+        return MapKit.End();
+    }
+}
+
 // ============================================================ the map list
 // One entry per map that exists and builds. Level reads this, and the map select screen is this list
 // in order, so adding a map is one entry here and one class above.
@@ -508,6 +795,18 @@ public static class Maps
         I("GARAGE", "column grid, cars, a ramp to the deck", GarageMap.Build,
           () => GarageMap.PlayerStart, () => GarageMap.PlayerYaw, () => GarageMap.Spawns, () => GarageMap.Waypoints,
           () => GarageMap.Map, () => GarageMap.Flicker, () => GarageMap.Walkable, -2f),
+        I("ROOFTOP", "a roof deck, AC units, two open wells", RooftopMap.Build,
+          () => RooftopMap.PlayerStart, () => RooftopMap.PlayerYaw, () => RooftopMap.Spawns, () => RooftopMap.Waypoints,
+          () => RooftopMap.Map, () => RooftopMap.Flicker, () => RooftopMap.Walkable, -2f),
+        I("DEPOT", "container rows, a gate, a kiosk", DepotMap.Build,
+          () => DepotMap.PlayerStart, () => DepotMap.PlayerYaw, () => DepotMap.Spawns, () => DepotMap.Waypoints,
+          () => DepotMap.Map, () => DepotMap.Flicker, () => DepotMap.Walkable, -2f),
+        I("APARTMENT", "rooms, corridors, a stairwell", ApartmentMap.Build,
+          () => ApartmentMap.PlayerStart, () => ApartmentMap.PlayerYaw, () => ApartmentMap.Spawns, () => ApartmentMap.Waypoints,
+          () => ApartmentMap.Map, () => ApartmentMap.Flicker, () => ApartmentMap.Walkable, -2f),
+        I("BRIDGE", "200 m of deck with gaps you can fall in", BridgeMap.Build,
+          () => BridgeMap.PlayerStart, () => BridgeMap.PlayerYaw, () => BridgeMap.Spawns, () => BridgeMap.Waypoints,
+          () => BridgeMap.Map, () => BridgeMap.Flicker, () => BridgeMap.Walkable, -2f),
     };
 
     public static int Count { get { return All.Length; } }
