@@ -16,6 +16,32 @@ so v17 is the last APK until the Unity build minutes are restored.
 | 43 | v16 | success | - | viewmodel feel, six-tab options, Arabic/English, AI director |
 | 44 | v17 | success | ae30d85 | soldier retargeted: 7 animation clips baked and present in the APK |
 
+## v19 - the grounding build (2026-12-06, commit 6bb13ea)
+
+Cause of "some soldiers float, some are half under the ground" (reported after v18, introduced in v18):
+v18 placed each soldier by measuring his renderer bounds and lifting the lowest point of those bounds
+onto the ground. Two facts make that wrong:
+- Human.Create grows every skinned renderer's localBounds by 1.8x downwards, on purpose, so the
+  animator can cull soldiers that are off screen. The lowest point of those bounds sits about half a
+  metre below his soles.
+- The held weapon is part of the same bounds, and each class carries a different gun, so the error
+  was a different size on every soldier: long gun hanging low = floats, short gun = sinks.
+Two smaller faults found in the same pass: the ground ray started at 1.2 m, inside the soldier's own
+capsule, and it could stop on a squadmate's collider.
+
+**Invariant for anyone touching this later: never place a character on the ground using renderer
+bounds.** Grounding is measured from the foot and toe bones, after the animation has evaluated, in
+LateUpdate (FpsGame.FeetAlign), against the ankle-to-sole distance measured once per character at
+creation (Human.sole, logged as FEETBONES). The floor is a downward ray from 3 m above the head that
+skips any collider belonging to a character (FpsGame.GroundY), so a soldier can never stand on
+himself or on a squadmate. If that ray misses, the log says MISS rather than keeping an old height.
+
+v19 also logs, for verification without a PC: GROUNDSPAWN at spawn, GROUND every 10 s (floor, root,
+lowest foot, sole, the collider he is standing on), and "YARD collider audit" at level build, which
+counts navigation points with no floor under them. A temporary on-screen GROUND CHECK readout shows
+the same numbers for the first 15 seconds of a match so it can be screenshotted; it is removed in the
+build after this one.
+
 ## v18 - the fixes build (2026-12-06 21:11 EET)
 
 Run 47685162023, commit 5298a49, zero compile errors. Contains: the enemy spawn ring (14-18 m, floor
