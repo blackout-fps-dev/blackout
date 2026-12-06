@@ -2127,14 +2127,20 @@ public class FpsGame : MonoBehaviour
         float pad = r.height * 0.5f; var tr = new Rect(r.x + pad, r.y + r.height * 0.4f, r.width - r.height * 2.4f, r.height * 0.2f);
         var hit = new Rect(r.x, r.y, tr.width + pad * 2, r.height);
         if (e.type == EventType.MouseDown && hit.Contains(e.mousePosition)) { activeSlider = id; e.Use(); }
+        bool rt = Loc.Arabic;
         if (activeSlider == id && (e.type == EventType.MouseDrag || e.type == EventType.MouseDown))
-        { v = Mathf.Lerp(min, max, Mathf.Clamp01((e.mousePosition.x - tr.x) / tr.width)); e.Use(); }
+        {
+            float t = Mathf.Clamp01((e.mousePosition.x - tr.x) / tr.width);
+            v = Mathf.Lerp(min, max, rt ? 1f - t : t); e.Use();
+        }
         if (e.type == EventType.MouseUp && activeSlider == id) { activeSlider = 0; released = true; e.Use(); }
         float f = Mathf.InverseLerp(min, max, v);
         RBox(tr, new Color(0.18f, 0.21f, 0.26f, 1f), tr.height / 2);
-        RBox(new Rect(tr.x, tr.y, tr.width * f, tr.height), Accent, tr.height / 2);
-        float kr = r.height * 0.34f; RBox(new Rect(tr.x + tr.width * f - kr, r.y + r.height / 2 - kr, kr * 2, kr * 2), Ink, kr);
-        Txt(new Rect(tr.xMax + pad * 1.2f, r.y, r.height * 1.9f, r.height), valText, sMid, FS(0.032f), Ink, TextAnchor.MiddleLeft);
+        // arabic fills from the right, the same direction the tabs and options read
+        RBox(new Rect(rt ? tr.xMax - tr.width * f : tr.x, tr.y, tr.width * f, tr.height), Accent, tr.height / 2);
+        float kr = r.height * 0.34f, kx = rt ? tr.xMax - tr.width * f : tr.x + tr.width * f;
+        RBox(new Rect(kx - kr, r.y + r.height / 2 - kr, kr * 2, kr * 2), Ink, kr);
+        Txt(new Rect(rt ? r.x : tr.xMax + pad * 1.2f, r.y, r.height * 1.9f, r.height), valText, sMid, FS(0.032f), Ink, TextAnchor.MiddleLeft);
         if (released) PlayUi();
         return released;
     }
@@ -2527,7 +2533,7 @@ public class FpsGame : MonoBehaviour
             Row(lx, y, Loc.L("VIBRATION")); int vb = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { Loc.L("OFF"), Loc.L("ON") }, FpsSettings.vibration);
             if (vb != FpsSettings.vibration) { FpsSettings.vibration = vb; changed = true; } y += rh * 1.14f;
 
-            Txt(new Rect(lx, y, pr.width - W * 0.06f, rh), Loc.T("settings.hint.controls"), sSmall, FS(0.023f), new Color(1, 1, 1, 0.6f), TextAnchor.UpperLeft);
+            Txt(new Rect(lx, y, pr.width - W * 0.06f, rh), Loc.T("settings.hint.controls"), sSmall, FS(0.026f), new Color(1, 1, 1, 0.6f), TextAnchor.UpperLeft);
         }
         // ---------------------------------------------------------- video
         else if (tab == 1)
@@ -2582,7 +2588,7 @@ public class FpsGame : MonoBehaviour
             y += rh * 1.14f;
 
             Row(lx, y, Loc.L("PERFORMANCE TEST"));
-            if (!ptOn && UiBtn(new Rect(cx, y, cw * 0.45f, rh * 0.8f), "RUN 8 SECOND TEST", "play", false)) { ptOn = true; ptT = 8f; ptSum = 0f; ptN = 0; ptMin = 999f; }
+            if (!ptOn && UiBtn(new Rect(cx, y, cw * 0.45f, rh * 0.8f), Loc.L("RUN 8 SECOND TEST"), "play", false)) { ptOn = true; ptT = 8f; ptSum = 0f; ptN = 0; ptMin = 999f; }
             if (ptOn)
             {
                 float inst = 1f / Mathf.Max(1e-4f, Time.unscaledDeltaTime);
@@ -2590,11 +2596,11 @@ public class FpsGame : MonoBehaviour
                 if (ptT <= 0f) ptOn = false;
             }
             if (ptN > 0)
-                Txt(new Rect(cx + cw * 0.47f, y, cw * 0.53f, rh * 0.8f), (ptOn ? "measuring... " : "") + "avg " + (ptSum / ptN).ToString("0") + "   lowest " + ptMin.ToString("0"), sSmall, FS(0.022f), ptOn ? Accent : Ink, TextAnchor.MiddleLeft);
+                Txt(new Rect(cx + cw * 0.47f, y, cw * 0.53f, rh * 0.8f), (ptOn ? Loc.L("measuring...") + " " : "") + Loc.L("avg") + " " + (ptSum / ptN).ToString("0") + "   " + Loc.L("lowest") + " " + ptMin.ToString("0"), sSmall, FS(0.022f), ptOn ? Accent : Ink, TextAnchor.MiddleLeft);
             y += rh * 1.14f;
 
-            Txt(new Rect(lx, y, pr.width - W * 0.06f, rh * 0.8f), FpsSettings.maxHz + " Hz   |   " + Mathf.RoundToInt(avgFps) + " fps   /   low " + Mathf.RoundToInt(lowFps), sSmall, FS(0.022f), new Color(1, 1, 1, 0.7f), TextAnchor.UpperLeft);
-            Txt(new Rect(lx, y + rh * 0.8f, pr.width - W * 0.06f, rh * 1.6f), Loc.T("settings.hint.video") + (holdWarn.Length > 0 ? "\n" + holdWarn : ""), sSmall, FS(0.022f), new Color(1, 1, 1, 0.55f), TextAnchor.UpperLeft);
+            Txt(new Rect(lx, y, pr.width - W * 0.06f, rh * 0.8f), FpsSettings.maxHz + " Hz   |   " + Mathf.RoundToInt(avgFps) + " fps   /   low " + Mathf.RoundToInt(lowFps), sSmall, FS(0.026f), new Color(1, 1, 1, 0.7f), TextAnchor.UpperLeft);
+            Txt(new Rect(lx, y + rh * 0.8f, pr.width - W * 0.06f, rh * 1.6f), Loc.T("settings.hint.video") + (holdWarn.Length > 0 ? "\n" + holdWarn : ""), sSmall, FS(0.026f), new Color(1, 1, 1, 0.6f), TextAnchor.UpperLeft);
         }
         // ---------------------------------------------------------- audio
         else if (tab == 2)
@@ -2612,7 +2618,7 @@ public class FpsGame : MonoBehaviour
                 if (UiBtn(new Rect(cx + cw - H * 0.1f, y, H * 0.1f, rh * 0.8f), "", "sound", false)) PlayTest(i > 3 ? 1 : i);
                 y += rh * 1.14f;
             }
-            Txt(new Rect(lx, y, pr.width - W * 0.06f, rh * 2f), Loc.T("settings.hint.audio"), sSmall, FS(0.023f), new Color(1, 1, 1, 0.6f), TextAnchor.UpperLeft);
+            Txt(new Rect(lx, y, pr.width - W * 0.06f, rh * 2f), Loc.T("settings.hint.audio"), sSmall, FS(0.026f), new Color(1, 1, 1, 0.6f), TextAnchor.UpperLeft);
         }
         // ---------------------------------------------------------- gameplay
         else if (tab == 3)
@@ -2631,7 +2637,7 @@ public class FpsGame : MonoBehaviour
             if (mm != FpsSettings.minimap) { FpsSettings.minimap = mm; changed = true; } y += rh * 1.14f;
             Row(lx, y, Loc.L("CROSSHAIR")); int cr = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { Loc.L("DOT"), Loc.L("CROSS"), Loc.L("DYNAMIC") }, FpsSettings.crosshair);
             if (cr != FpsSettings.crosshair) { FpsSettings.crosshair = cr; changed = true; } y += rh * 1.14f;
-            Txt(new Rect(lx, y, pr.width - W * 0.06f, rh), Loc.T("settings.hint.gameplay"), sSmall, FS(0.023f), new Color(1, 1, 1, 0.6f), TextAnchor.UpperLeft);
+            Txt(new Rect(lx, y, pr.width - W * 0.06f, rh), Loc.T("settings.hint.gameplay"), sSmall, FS(0.026f), new Color(1, 1, 1, 0.6f), TextAnchor.UpperLeft);
         }
         // ---------------------------------------------------------- access
         else if (tab == 4)
@@ -2646,7 +2652,7 @@ public class FpsGame : MonoBehaviour
             FpsSettings.contrast = ct2; y += rh * 1.14f;
             Row(lx, y, Loc.L("SUBTITLES")); int sb = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { Loc.L("OFF"), Loc.L("ON") }, FpsSettings.subtitles);
             if (sb != FpsSettings.subtitles) { FpsSettings.subtitles = sb; changed = true; } y += rh * 1.14f;
-            Txt(new Rect(lx, y, pr.width - W * 0.06f, rh), Loc.T("settings.hint.access"), sSmall, FS(0.023f), new Color(1, 1, 1, 0.6f), TextAnchor.UpperLeft);
+            Txt(new Rect(lx, y, pr.width - W * 0.06f, rh), Loc.T("settings.hint.access"), sSmall, FS(0.026f), new Color(1, 1, 1, 0.6f), TextAnchor.UpperLeft);
         }
         // ---------------------------------------------------------- language
         else if (tab == 5)
@@ -2655,7 +2661,7 @@ public class FpsGame : MonoBehaviour
             if (lg != FpsSettings.language) { FpsSettings.language = lg; changed = true; ApplyFont(); } y += rh * 1.14f;
             Row(lx, y, Loc.L("SUBTITLE LANGUAGE")); int sl = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { Loc.L("SAME AS GAME"), Loc.L("ENGLISH"), Loc.L("ARABIC") }, FpsSettings.subtitleLang);
             if (sl != FpsSettings.subtitleLang) { FpsSettings.subtitleLang = sl; changed = true; } y += rh * 1.14f;
-            Txt(new Rect(lx, y, pr.width - W * 0.06f, rh * 2f), Loc.T("settings.hint.lang"), sSmall, FS(0.023f), new Color(1, 1, 1, 0.6f), TextAnchor.UpperLeft);
+            Txt(new Rect(lx, y, pr.width - W * 0.06f, rh * 2f), Loc.T("settings.hint.lang"), sSmall, FS(0.026f), new Color(1, 1, 1, 0.6f), TextAnchor.UpperLeft);
         }
         if (UiBtn(new Rect(pr.xMax - W * 0.30f, pr.yMax - H * 0.11f, W * 0.26f, H * 0.085f), Loc.T("settings.reset"), "restart", false))
         {

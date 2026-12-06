@@ -219,9 +219,42 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         });
 
         AssetDatabase.SaveAssets();
+        EnsureVibratePermission();
         // the CC0 soldier ships as an fbx plus four loose texture maps: build its PBR material here
         SoldierMat.Run();
         GunsMat.Run();
+    }
+
+    // Haptics need android.permission.VIBRATE. Unity's default manifest does not carry it, so the
+    // editor's own template is copied in and the one line added; everything else stays byte for byte.
+    static void EnsureVibratePermission()
+    {
+        try
+        {
+            string root = System.IO.Path.GetDirectoryName(EditorApplication.applicationPath);
+            string[] cands =
+            {
+                root + "/Data/PlaybackEngines/AndroidPlayer/Apk/AndroidManifest.xml",
+                root + "/PlaybackEngines/AndroidPlayer/Apk/AndroidManifest.xml",
+                EditorApplication.applicationContentsPath + "/PlaybackEngines/AndroidPlayer/Apk/AndroidManifest.xml"
+            };
+            string tpl = null;
+            foreach (var c in cands) if (System.IO.File.Exists(c)) { tpl = c; break; }
+            if (tpl == null) { Debug.LogWarning("VIBRATE: Unity manifest template not found, permission not added"); return; }
+            string xml = System.IO.File.ReadAllText(tpl);
+            if (!xml.Contains("android.permission.VIBRATE"))
+            {
+                int close = xml.LastIndexOf("</manifest>");
+                if (close < 0) { Debug.LogWarning("VIBRATE: template has no closing manifest tag"); return; }
+                xml = xml.Insert(close, "  <uses-permission android:name=\"android.permission.VIBRATE\" />\n");
+            }
+            xml = xml.Replace("package=\"com.unity3d.player\"", "package=\"com.sostawy.fps\"");
+            Directory.CreateDirectory("Assets/Plugins/Android");
+            System.IO.File.WriteAllText("Assets/Plugins/Android/AndroidManifest.xml", xml);
+            AssetDatabase.Refresh();
+            Debug.Log("VIBRATE: manifest written from " + tpl);
+        }
+        catch (System.Exception e) { Debug.LogWarning("VIBRATE: " + e.Message); }
     }
 
     public static void BuildAndroid()

@@ -28,8 +28,8 @@ menu.kills	ELIMINATIONS	إسقاطات
 pause.title	PAUSED	إيقاف مؤقت
 pause.sub	The match is paused. Continue playing or change your settings.	تم إيقاف اللعبة مؤقتًا. يمكنك متابعة اللعب أو تعديل الإعدادات.
 pause.quit	LEAVE MATCH	الخروج من الجولة
-settings.hint.controls	Left floating stick, right side drags to look (firing still lets you aim). Push the stick fully forward to sprint.	العصا العائمة على الشمال، والسحب على اليمين للنظر (والتصويب شغال وانت بتضرب). زقّ العصا لآخرها عشان تجري.
-settings.hint.video	Only rates the screen can really show are offered. Lower the resolution scale if it stutters.	المعدلات المعروضة هي اللي الشاشة تقدر تعرضها فعلاً. لو حسّيت بتقطيع وطّي دقة العرض.
+settings.hint.controls	Left floating stick, right side drags to look (firing still lets you aim). Push the stick fully forward to sprint.	العصا العائمة على الشمال، والسحب على اليمين للنظر (والتصويب شغال وانت بتضرب). زق العصا لآخرها عشان تجري.
+settings.hint.video	Only rates the screen can really show are offered. Lower the resolution scale if it stutters.	المعدلات المعروضة هي اللي الشاشة تقدر تعرضها فعلاً. لو حسيت بتقطيع، وطّي دقة العرض.
 settings.hint.audio	Music and effects are separate, so the soundtrack can stay low while footsteps and gunfire stay clear. Audio in this build is generated placeholder sound.	الموسيقى والمؤثرات منفصلين، تقدر توطّي الموسيقى وتفضل سامع الخطوات والضرب. الأصوات في البناء ده مؤقتة ومولّدة.
 settings.hint.gameplay	Difficulty sets enemy reaction time and accuracy. Blood can be turned off entirely.	الصعوبة بتحدد سرعة رد فعل الأعداء ودقتهم. الدم ينفع تقفله خالص.
 settings.hint.access	Colour blind mode recolours team markers, hit markers and the minimap dots.	وضع عمى الألوان بيغيّر ألوان علامات الفريق وإشارات الإصابة ونقط الخريطة.
