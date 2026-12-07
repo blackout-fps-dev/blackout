@@ -458,7 +458,7 @@ public static class ShotCapture
                 Debug.Log("SHOTS: car boom " + boomed);
             }
 
-            game.CapInput(true, forward, ads, fire);
+            game.CapInput(true, forward, ads ? 1f : 0f, fire);
             game.CapLook(yawNow, t >= 11.0f ? -7f : 0f);
             yield return null;
             try
