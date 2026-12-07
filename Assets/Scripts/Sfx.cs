@@ -9,6 +9,8 @@ public class Sfx : MonoBehaviour
     AudioSource a, b, c;   // a: one shots, b: heartbeat loop, c: ear ring
     AudioClip hitBody, hitHead, hitKill, hitKnife, pain, gasp, pickup, reward, streak, reloadC, emptyC, distant;
     AudioClip[] stepTile, stepMetal;
+    AudioClip[] grenBounce, grenBoom, ric;
+    AudioClip grenThrow, impactHard, gibs, jumpC, fallC, distantFire;
     AudioClip heart, ring;
     float heartT, ambT, ringT;
     int lastTile = -1, lastMetal = -1;
@@ -33,6 +35,10 @@ public class Sfx : MonoBehaviour
         reloadC = L("reload"); emptyC = L("empty"); distant = L("distant");
         stepTile = new AudioClip[3]; stepMetal = new AudioClip[3];
         for (int i = 0; i < 3; i++) { stepTile[i] = L("step_tile" + (i + 1)); stepMetal[i] = L("step_metal" + (i + 1)); }
+        grenBounce = new AudioClip[2]; grenBoom = new AudioClip[2]; ric = new AudioClip[2];
+        for (int i = 0; i < 2; i++) { grenBounce[i] = L("gren_bounce" + (i + 1)); grenBoom[i] = L("gren_boom" + (i + 1)); ric[i] = L("ric" + (i + 1)); }
+        grenThrow = L("gren_throw"); impactHard = L("impact_hard"); gibs = L("gibs");
+        jumpC = L("jump1"); fallC = L("fall1"); distantFire = L("distant_fire");
         heart = Heartbeat(); ring = Ring();
         b.clip = heart; b.volume = 0f; b.Play();
     }
@@ -60,6 +66,17 @@ public class Sfx : MonoBehaviour
     public void Pickup() { Shot(pickup, 0.7f, Random.Range(0.97f, 1.04f)); }
     public void Reload() { Shot(reloadC, 0.6f, 1f); }
     public void Dry() { Shot(emptyC, 0.6f, 1f); }
+    static AudioClip Pick(AudioClip[] a) { return a == null || a.Length == 0 ? null : a[Random.Range(0, a.Length)]; }
+
+    public void GrenadeThrow() { Shot(grenThrow, 0.6f, Random.Range(0.96f, 1.04f)); }
+    public void GrenadeBounce() { Shot(Pick(grenBounce), 0.45f, Random.Range(0.9f, 1.12f)); }
+    public void GrenadeBoom() { Shot(Pick(grenBoom), 1.0f, Random.Range(0.94f, 1.06f)); }
+    public void Ricochet() { Shot(Pick(ric), 0.32f, Random.Range(0.9f, 1.12f)); }
+    public void ImpactHard() { Shot(impactHard, 0.34f, Random.Range(0.92f, 1.08f)); }
+    public void Gibs() { Shot(gibs, 0.6f, Random.Range(0.95f, 1.05f)); }
+    public void Jump() { Shot(jumpC, 0.45f, Random.Range(0.96f, 1.05f)); }
+    public void Land() { Shot(fallC, 0.5f, Random.Range(0.94f, 1.06f)); }
+
     public void Pain(float health) { Shot(health < 30f ? gasp : pain, 0.75f, Random.Range(0.93f, 1.06f)); }
 
     public void Step(bool metal, float v)
@@ -98,6 +115,7 @@ public class Sfx : MonoBehaviour
     // far away firefight so the street never sounds empty
     public void Ambience()
     {
+        if (distantFire != null) distant = distantFire;
         if (distant == null || a == null) return;
         ambT -= Time.deltaTime;
         if (ambT > 0f) return;

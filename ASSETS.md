@@ -15,6 +15,8 @@ the "Replace before release" column is what has to be cleared before publishing.
 | SWAT Operator soldier model | the soldier the player fights alongside and against | CGTrader, author jeandiz | free licence, commercial use with attribution; assembled from CC-BY parts (bobeer, VassKacsoHunor, Simon Coenen, Bzovius, Albin, Shedmon, h1ggs) | no, attribution required |
 | Free Firearm Sound Library + reload packs | gunshots, reload mechanics | opengameart.org | CC0 | no |
 | Explosion, pain, death and shout recordings | combat audio | opengameart.org | CC0 | no |
+| Warfork free soundpacks, `cc0` folder (grenade throw/bounce/boom, ricochet, impact, jump, land, gibs, distant fire) | grenade and impact audio, movement | github.com/TeamForbiddenLLC/warfork-free-soundpacks | CC0 1.0 | no |
+| "War Theme" (Spring Spring), "The Final Battle" (skrjablin), "Epic March Loop" (Eldritch Grim) | the music rotation, alongside the owner's own track | opengameart.org | CC0 1.0 | no |
 | Night sky HDR | skybox | Poly Haven | CC0 | no |
 | Menu music and sprint recording | audio | recorded by the user | owned by the user | no |
 | Voice callouts | squad callouts | generated TTS for this project | generated for the user | no |

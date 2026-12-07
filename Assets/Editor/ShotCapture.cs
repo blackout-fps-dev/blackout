@@ -96,7 +96,7 @@ public static class ShotCapture
         return e.GetType().Name + ": " + e.Message + " @ " + st.Trim();
     }
 
-    class Shot { public string name; public Vector3 pos; public float yaw, pitch, ads; public int weapon = -1, lookEnemy = -1; public bool lookMid, fire, noView; }
+    class Shot { public string name; public Vector3 pos; public float yaw, pitch, ads; public int weapon = -1, lookEnemy = -1; public bool lookMid, fire, noView; public float follow; }
 
     static IEnumerator Sequence()
     {
@@ -153,7 +153,7 @@ public static class ShotCapture
         if (e0 != Vector3.zero)
         {
             Vector3 c47 = e0 + new Vector3(1.15f, 0f, 1.25f); c47.y = e0.y + 1.30f;
-            shots.Add(new Shot { name = "46_soldier_close", pos = c47, ads = 0f, lookEnemy = 0, noView = true });
+            shots.Add(new Shot { name = "46_soldier_close", pos = c47, ads = 0f, lookEnemy = 0, noView = true, follow = 1.75f });
         }
         // a frame named for the enemy has to contain one: stand five metres off a live soldier at
         // his own height and look at his chest. If there is no soldier to frame, say so in the log
@@ -205,6 +205,9 @@ public static class ShotCapture
             err = PrepShot(s, ref wait);
             if (err != null) { Debug.LogWarning("SHOTS: prep " + s.name + " failed " + err); continue; }
             foreach (var f in Frames(wait)) yield return null;
+            // the game puts the weapon back in the hands every frame it draws, so the rifle has to be
+            // taken out of the picture again right before the frame is rendered
+            if (s.noView) { try { game.CapView(false); } catch { } }
             err = SafeShot(s.name);
             if (err != null) Debug.LogWarning("SHOTS: shot " + s.name + " failed " + err);
         }
@@ -220,13 +223,14 @@ public static class ShotCapture
             var pair = new List<Shot>();
             pair.Add(new Shot { name = "4" + (enhOn ? "8" : "7") + "_enh_" + tag + "_street", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 0 });
             if (e0 != Vector3.zero)
-                pair.Add(new Shot { name = "4" + (enhOn ? "a" : "9") + "_enh_" + tag + "_soldier", pos = enhSoldier, ads = 0f, lookEnemy = 0, noView = true });
+                pair.Add(new Shot { name = "4" + (enhOn ? "a" : "9") + "_enh_" + tag + "_soldier", pos = enhSoldier, ads = 0f, lookEnemy = 0, noView = true, follow = 2.6f });
             foreach (var s2 in pair)
             {
                 int w2 = 10;
                 err = PrepShot(s2, ref w2);
                 if (err != null) { Debug.LogWarning("SHOTS: prep " + s2.name + " failed " + err); continue; }
                 foreach (var f in Frames(w2)) yield return null;
+                if (s2.noView) { try { game.CapView(false); } catch { } }
                 float t0f = Time.realtimeSinceStartup;
                 foreach (var f in Frames(60)) yield return null;
                 float ms = (Time.realtimeSinceStartup - t0f) * 1000f / 60f;
@@ -284,6 +288,33 @@ public static class ShotCapture
         }
         else Debug.Log("SHOTS: the arms rig did not load, no arm frames");
 
+        // grenade: the throw, then the frame that has to show the flash, the fireball, the shockwave
+        // ring and the shrapnel at the same time. Waited out in seconds, not frames, because the
+        // capture editor does not run at 60 fps.
+        {
+            int wg = 6;
+            var gs = new Shot { name = "50_grenade_throw", pos = st, yaw = yaw0, pitch = -4f, ads = 0f, weapon = 0 };
+            err = PrepShot(gs, ref wg);
+            if (err != null) Debug.LogWarning("SHOTS: prep 50_grenade_throw failed " + err);
+            else
+            {
+                foreach (var f in Frames(wg)) yield return null;
+                try { game.CapGrenade(); } catch (System.Exception e) { Debug.LogWarning("SHOTS: grenade " + One(e)); }
+                foreach (var f in Frames(12)) yield return null;
+                err = SafeShot("50_grenade_throw");
+                if (err != null) Debug.LogWarning("SHOTS: shot 50_grenade_throw failed " + err);
+                float tg = Time.time + 2.95f;
+                while (Time.time < tg) yield return null;
+                err = SafeShot("51_grenade_blast");
+                if (err != null) Debug.LogWarning("SHOTS: shot 51_grenade_blast failed " + err);
+                float tg2 = Time.time + 0.55f;
+                while (Time.time < tg2) yield return null;
+                err = SafeShot("52_grenade_smoke");
+                if (err != null) Debug.LogWarning("SHOTS: shot 52_grenade_smoke failed " + err);
+                Debug.Log("GRENADE: blast frames taken at the fuse");
+            }
+        }
+
         // ---- continuous pass: a short clip of the game playing, driven by scripted input, so the
         // motion (walk, bob, ADS, recoil) can be judged rather than guessed from stills
         try { game.CapView(true); } catch { }
@@ -326,6 +357,21 @@ public static class ShotCapture
             // an enemy keeps walking while the shots are taken, so aim at where it is now
             if (s.lookEnemy >= 0) { yaw = YawTo(s.pos + Vector3.up * 1.62f, game.CapEnemy(s.lookEnemy) + Vector3.up * 1.05f); pitch = -6f; }
             else if (s.lookMid) { yaw = YawTo(s.pos + Vector3.up * 1.62f, game.CapMid() + Vector3.up * 1.0f); pitch = -4f; }
+            // a portrait taken from a fixed point frames wherever the soldier was when the list was
+            // built, and he walks away in the meantime: stand him up again at the moment of the shot
+            // and aim at the chest with a computed pitch instead of a guessed one
+            if (s.follow > 0f && s.lookEnemy >= 0)
+            {
+                Vector3 en = game.CapEnemy(s.lookEnemy);
+                if (en != Vector3.zero)
+                {
+                    Vector3 dir = new Vector3(0.72f, 0f, 0.69f).normalized;
+                    s.pos = en + dir * s.follow; s.pos.y = en.y + 1.35f;
+                    float dd = Mathf.Max(0.6f, Vector3.Distance(s.pos, en));
+                    yaw = YawTo(s.pos, en);
+                    pitch = Mathf.Atan2((en.y + 1.15f) - s.pos.y, dd) * Mathf.Rad2Deg;
+                }
+            }
             game.CapPose(s.pos, yaw, pitch, s.ads);
             // a frame taken while the weapon is firing, so the hands can be judged with the recoil on
             game.CapInput(s.fire, false, s.ads, s.fire);

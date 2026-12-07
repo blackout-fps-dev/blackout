@@ -1491,6 +1491,7 @@ public class FpsGame : MonoBehaviour
     readonly float[] ft = new float[180]; int ftI; float statT, avgFps = 60f, lowFps = 60f, holdT; string holdWarn = "";
 
     // audio
+    readonly List<AudioClip> music = new List<AudioClip>(); int musicI;
     AudioSource sFx, sUi, sMusic, sVoice, sGun; float gunT; AudioClip[] gunC = new AudioClip[3], gunP = new AudioClip[3], gunS = new AudioClip[3], gunFar = new AudioClip[3]; AudioClip gunSh; AudioClip cMagOut, cMagIn, cCharge, cEmpty, cHit, cUi, cTone, cPad, cMusicTest;
     AudioClip[] stepTile = new AudioClip[6], stepOut = new AudioClip[6]; AudioReverbFilter rev; float revT;
     Light flashlight; readonly List<Light> flickers = new List<Light>(); readonly List<float> flickBase = new List<float>();
@@ -1545,8 +1546,20 @@ public class FpsGame : MonoBehaviour
         cCallCover = Resources.Load<AudioClip>("Audio/voice_call_cover");
         cCallKill = Resources.Load<AudioClip>("Audio/voice_call_kill");
         cHit = ProcAudio.Hit(); cUi = ProcAudio.Tick(); cTone = ProcAudio.Tone(880f, 0.25f); cPad = ProcAudio.Pad(); cMusicTest = ProcAudio.Tone(220f, 0.6f);
+        // the user's own recording stays in the rotation, behind the two longer CC0 war themes
         var bg = Resources.Load<AudioClip>("Audio/bg_music");
-        sMusic.clip = bg != null ? bg : cPad; sMusic.Play();
+        var mu1 = Resources.Load<AudioClip>("Audio/music_war");
+        var mu2 = Resources.Load<AudioClip>("Audio/music_final");
+        var mu3 = Resources.Load<AudioClip>("Audio/music_march");
+        music.Clear();
+        if (mu1 != null) music.Add(mu1);
+        if (mu2 != null) music.Add(mu2);
+        if (mu3 != null) music.Add(mu3);
+        if (bg != null) music.Add(bg);
+        if (music.Count == 0) music.Add(cPad);
+        musicI = 0; sMusic.loop = music.Count == 1; sMusic.clip = music[0]; sMusic.Play();
+        StartCoroutine(MusicLoop());
+        Vfx.Init(cam, matTracer, matSmoke, matDark);
         runClip = Resources.Load<AudioClip>("Audio/run_loop");
         sRun = gameObject.AddComponent<AudioSource>(); sRun.playOnAwake = false; sRun.loop = true; sRun.clip = runClip; sRun.volume = 0f;
         if (runClip != null) sRun.Play();
@@ -1568,6 +1581,20 @@ public class FpsGame : MonoBehaviour
         sFx.volume = FpsSettings.fx; sUi.volume = FpsSettings.fx; if (sGun != null) sGun.volume = FpsSettings.fx; sMusic.volume = FpsSettings.music * (sMusic.clip == cPad ? 0.5f : 0.45f); sVoice.volume = FpsSettings.voice;
     }
     void PlayFx(AudioClip c, float v = 1f) { if (sFx != null && c != null) sFx.PlayOneShot(c, v); }
+    // one track after another, so the fight never runs out of music
+    System.Collections.IEnumerator MusicLoop()
+    {
+        while (true)
+        {
+            if (music.Count > 1 && sMusic != null && !sMusic.isPlaying)
+            {
+                musicI = (musicI + 1) % music.Count;
+                sMusic.clip = music[musicI];
+                sMusic.Play();
+            }
+            yield return new WaitForSeconds(0.75f);
+        }
+    }
     // One shot is one sound. The rifle clips are 1.5 s long and the rifle fires eleven times a
     // second, so the old path stacked sixteen copies of the same tail on one source: that is the
     // repeating, swimming sound that was reported. A new shot now cuts the tail of the last one
@@ -2519,9 +2546,9 @@ public class FpsGame : MonoBehaviour
         // vertical, jump and landing
         if (grounded)
         {
-            if (!wasGrounded && airT > 0.25f && fallSpeed > 6.5f) landDip -= Mathf.Clamp(fallSpeed * 0.012f, 0.04f, 0.16f);
+            if (!wasGrounded && airT > 0.25f && fallSpeed > 6.5f) { landDip -= Mathf.Clamp(fallSpeed * 0.012f, 0.04f, 0.16f); if (Sfx.I != null) Sfx.I.Land(); }
             fallSpeed = 0f; airT = 0f; velY = -2f;
-            if (jumpPressed && crouchT < 0.3f) velY = Mathf.Sqrt(2f * JumpHeight * Gravity);
+            if (jumpPressed && crouchT < 0.3f) { velY = Mathf.Sqrt(2f * JumpHeight * Gravity); if (Sfx.I != null) Sfx.I.Jump(); }
         }
         else { velY -= Gravity * dt; airT += dt; if (-velY > fallSpeed) fallSpeed = -velY; }
         wasGrounded = grounded;
@@ -2812,7 +2839,7 @@ public class FpsGame : MonoBehaviour
                     feedText.Add(Loc.F("hud.knifekill", Loc.Raw("role." + e.cls))); feedT.Add(4f); if (feedT.Count > 4) { feedT.RemoveAt(0); feedText.RemoveAt(0); }
                 }
             }
-            else { AddHole(hit.point, hit.normal); SpawnPuff(hit.point, 1, new Color(0.5f, 0.46f, 0.42f)); }
+            else { AddHole(hit.point, hit.normal); SpawnPuff(hit.point, 1, new Color(0.5f, 0.46f, 0.42f)); HitFx(hit); }
         }
     }
 
@@ -2911,6 +2938,7 @@ public class FpsGame : MonoBehaviour
             }
             Spark(hit.point + hit.normal * 0.02f);
             if (e == null) SpawnPuff(hit.point, 1, new Color(0.50f, 0.46f, 0.42f));
+            if (e == null) HitFx(hit);
             }
             AddTracer(origin, end);
         }
@@ -2983,6 +3011,35 @@ public class FpsGame : MonoBehaviour
         g.AddComponent<MeshFilter>().sharedMesh = m;
         var r = g.AddComponent<MeshRenderer>(); r.sharedMaterial = mat; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false;
         return g.transform;
+    }
+
+    // 0 concrete, 1 metal, 2 wood, 3 dirt: the surface decides the sparks, the dust colour and the sound.
+    int SurfaceOf(RaycastHit h)
+    {
+        var t = h.collider != null ? h.collider.transform : null;
+        string n = t != null ? t.name : "";
+        if (n.StartsWith("Car")) return 1;
+        var r = h.collider != null ? h.collider.GetComponent<Renderer>() : null;
+        var m = r != null ? r.sharedMaterial : null;
+        if (m != null)
+        {
+            if (m == matCrate) return 2;
+            if (m == matDark || m == matGun || m == matGren) return 1;
+        }
+        if (n.Contains("Crate") || n.Contains("Wood") || n.Contains("Plank")) return 2;
+        if (n.Contains("Dirt") || n.Contains("Sand") || n.Contains("Ground")) return 3;
+        return 0;
+    }
+
+    void HitFx(RaycastHit h)
+    {
+        int s = SurfaceOf(h);
+        if (Vfx.Ready) Vfx.Impact(h.point, h.normal, s);
+        if (Sfx.I != null)
+        {
+            if (s == 0 || s == 1) Sfx.I.ImpactHard();
+            if (s == 1 && UnityEngine.Random.value < 0.4f) Sfx.I.Ricochet();
+        }
     }
 
     void AddHole(Vector3 p, Vector3 n)
@@ -3186,6 +3243,7 @@ public class FpsGame : MonoBehaviour
         lev.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         var v = cam.forward * 16.5f + Vector3.up * 2.9f + cc.velocity * 0.5f;
         grenades.Add(new Gren { t = go.transform, v = v, fuse = 2.9f });
+        if (Sfx.I != null) Sfx.I.GrenadeThrow();
         if (sVoice != null && cCallGrenade != null) { sVoice.pitch = UnityEngine.Random.Range(0.95f, 1.05f); sVoice.PlayOneShot(cCallGrenade, 0.9f); }
     }
 
@@ -3205,7 +3263,7 @@ public class FpsGame : MonoBehaviour
                 g.t.position = h.point + h.normal * 0.075f;
                 g.v = Vector3.Reflect(g.v, h.normal) * 0.36f;
                 g.v *= 0.85f;
-                if (g.bounces++ < 3) { PlayFx(cHit, 0.3f); Spark(h.point + h.normal * 0.05f); }
+                if (g.bounces++ < 3) { PlayFx(cHit, 0.3f); Spark(h.point + h.normal * 0.05f); if (Sfx.I != null) Sfx.I.GrenadeBounce(); }
             }
             else g.t.position += g.v * dt;
             g.t.Rotate(new Vector3(260f, 180f, 340f) * dt, Space.Self);
@@ -3220,7 +3278,9 @@ public class FpsGame : MonoBehaviour
 
     void Explode(Vector3 p)
     {
-        if (cBoom != null && cBoom.Length > 0) PlayFx(cBoom[UnityEngine.Random.Range(0, cBoom.Length)], 1.35f);
+        if (Sfx.I != null) Sfx.I.GrenadeBoom(); else if (cBoom != null && cBoom.Length > 0) PlayFx(cBoom[UnityEngine.Random.Range(0, cBoom.Length)], 1.35f);
+        if (Sfx.I != null) Sfx.I.Gibs();
+        if (Vfx.Ready) Vfx.Explosion(p, new Vector3(p.x, p.y - 0.15f, p.z));
         var lg = new GameObject("BoomLight");
         lg.transform.position = p + Vector3.up * 0.6f;
         var li = lg.AddComponent<Light>();
@@ -4242,7 +4302,7 @@ public class FpsGame : MonoBehaviour
         if (UiBtn(new Rect(W * 0.03f, H * 0.04f, H * 0.11f, H * 0.11f), "", "back", false)) SetState(St.Menu);
         Txt(new Rect(W * 0.03f + H * 0.14f, H * 0.04f, W * 0.5f, H * 0.11f), Loc.T("credits.title"), sBig, FS(0.075f), Ink, TextAnchor.MiddleLeft);
         string t = "Textures: ambientCG (CC0): Tiles138, Tiles074, Concrete034, Concrete047A, Concrete031, PaintedPlaster017,\nPlaster003, Bricks105, Asphalt031, DiamondPlate009.  https://ambientcg.com\nNight sky: Poly Haven HDRI 'Moonless Golf' (CC0).  https://polyhaven.com\n\n" +
-                   "Models (CC0, by Quaternius): Universal Base Characters, Universal Animation Library, Ultimate Gun Pack, Realistic Car Pack, Downtown City MegaKit (buildings).  https://quaternius.com\n\nGun and reload sounds: OpenGameArt CC0 (Free Firearm Sound Library and reload packs).\nAudio: background music and sprint sound are the user's own recordings.\n\nPlanned, not yet in this build: AK model by adeniky (CGTrader, free licence, credit required),\nPoly Haven CC0 props, CC0 audio.\n\n" +
+                   "Models (CC0, by Quaternius): Universal Base Characters, Universal Animation Library, Ultimate Gun Pack, Realistic Car Pack, Downtown City MegaKit (buildings).  https://quaternius.com\n\nGun and reload sounds: OpenGameArt CC0 (Free Firearm Sound Library and reload packs).\nGrenade, ricochet, impact and movement sounds: Warfork free soundpacks, CC0, Team Forbidden LLC.\nMusic: 'War Theme' by Spring Spring, 'The Final Battle' by skrjablin, 'Epic March Loop' by Eldritch Grim, all CC0 from OpenGameArt.\nBackground music and sprint sound: the owner's own recordings.\n\nPlanned, not yet in this build: AK model by adeniky (CGTrader, free licence, credit required),\nPoly Haven CC0 props, CC0 audio.\n\n" +
                    "Audio in this build is generated in code as a placeholder.\nLevel layout: reference prototype, to be replaced with an original design before any release.\n\nMade with Unity.";
         Txt(new Rect(W * 0.06f, H * 0.2f, W * 0.88f, H * 0.7f), t, sSmall, FS(0.03f), Ink, TextAnchor.UpperLeft);
     }

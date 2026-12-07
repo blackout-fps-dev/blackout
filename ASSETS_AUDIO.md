@@ -44,3 +44,33 @@ The four SFX Kit files were converted from 24-bit 48 kHz WAV to Ogg Vorbis with 
 
 `Assets/Resources/Audio` holds the earlier weapon, explosion, voice and music files. Their credits are in
 `Assets/Resources/Audio/CREDITS_AUDIO.txt`.
+
+## Added 2026-12-07: grenade, impact and movement sounds
+
+Same library as the rest of the Sfx folder: Warfork free soundpacks, `cc0` folder,
+Caine / MaxCarnage / Team Forbidden LLC, CC0 1.0,
+https://github.com/TeamForbiddenLLC/warfork-free-soundpacks
+
+| In game | Original file | Used for |
+| --- | --- | --- |
+| `gren_throw.ogg` | `sounds/weapons/grenlaunch_strong.ogg` | the pin and the throw |
+| `gren_bounce1-2.ogg` | `sounds/weapons/gren_strong_bounce1-2.ogg` | grenade hitting the ground |
+| `gren_boom1-2.ogg` | `sounds/weapons/gren_strong_explosion1-2.ogg` | the grenade going off |
+| `ric1-2.ogg` | `sounds/weapons/ric1-2.ogg` | bullet ricochet off metal |
+| `impact_hard.ogg` | `sounds/items/shell_hit.ogg` | bullet striking concrete or metal |
+| `distant_fire.ogg` | `sounds/weapons/machinegun_fire.ogg` | distant firefight ambience (replaces `distant.ogg`) |
+| `jump1.ogg` | `sounds/players/male/jump_1.ogg` | jumping |
+| `fall1.ogg` | `sounds/players/padpork/fall_0.ogg` | landing hard |
+| `gibs.ogg` | `sounds/misc/gibs_explosion.wav` (converted) | a body caught in a blast |
+
+## Added 2026-12-07: music
+
+| In game | Track | Author | Length | Licence | Source |
+| --- | --- | --- | --- | --- | --- |
+| `music_war.ogg` | War Theme | Spring Spring | 283 s | CC0 1.0 | https://opengameart.org/content/war-theme |
+| `music_final.ogg` | The Final Battle | skrjablin | 146 s | CC0 1.0 | https://opengameart.org/content/the-final-battle |
+| `music_march.ogg` | Epic March Loop | Eldritch Grim | 44 s | CC0 1.0 | https://opengameart.org/content/epic-march-loop |
+| `bg_music.ogg` | the owner's own recording | the owner | 22 s | owned by the user | sent by the owner |
+
+The four tracks play in rotation, in that order, and loop back to the first. `bg_music.ogg`
+stays in the rotation rather than being replaced.
