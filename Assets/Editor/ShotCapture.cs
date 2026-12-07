@@ -212,6 +212,27 @@ public static class ShotCapture
             if (err != null) Debug.LogWarning("SHOTS: shot " + s.name + " failed " + err);
         }
 
+        // weapon pose probe: the same camera and four candidate poses, hip and aiming, so the rifle
+        // lying across the screen at the hip and the black block in the aiming pose are chosen from
+        // frames instead of guessed
+        for (int v = 0; v < 4; v++)
+        {
+            try { game.CapWeaponPose(v); } catch (System.Exception e) { Debug.LogWarning("SHOTS: weapon pose " + One(e)); }
+            var wp = new List<Shot>();
+            wp.Add(new Shot { name = "60_wpose_v" + v + "_hip", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 0 });
+            wp.Add(new Shot { name = "61_wpose_v" + v + "_ads", pos = st, yaw = yaw0, pitch = 0f, ads = 1f, weapon = 0 });
+            foreach (var s3 in wp)
+            {
+                int w3 = 8;
+                err = PrepShot(s3, ref w3);
+                if (err != null) { Debug.LogWarning("SHOTS: prep " + s3.name + " failed " + err); continue; }
+                foreach (var f in Frames(w3)) yield return null;
+                err = SafeShot(s3.name);
+                if (err != null) Debug.LogWarning("SHOTS: shot " + s3.name + " failed " + err);
+            }
+        }
+        try { game.CapWeaponPose(-1); } catch { }
+
         // ---- the graphics pass: the same camera and the same frame twice, enhancement off then on,
         // with the frame time of each, so "better looking" and "cheaper" are both measured numbers
         Vector3 enhSoldier = e0 + new Vector3(2.4f, 0f, 2.4f);
