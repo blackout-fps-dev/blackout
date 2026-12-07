@@ -216,8 +216,8 @@ public static class PortMap
                 float x = -56f + c * 19f;
                 if (r == 3 && c >= 4) continue;                     // leave the east corner open
                 bool tall = ((r + c) % 3 == 0);
-                if (tall) MapKit.ContainerStack(x, stackZ[r], 0f, (r + c) % 2 == 0 ? "Metal#2E6B3F" : "Metal#8C3A2E");
-                else MapKit.Container(x, stackZ[r], 0f, (r + c) % 2 == 0 ? "Metal#2E6B3F" : "Metal#8C3A2E");
+                if (tall) MapKit.ContainerStackModel(x, stackZ[r], 0f);
+                else MapKit.ContainerModel(x, stackZ[r], 0f);
             }
         // three gantry cranes spanning the quay: silhouettes overhead and sightline breaks
         foreach (float cx in new[] { -40f, 0f, 40f }) MapKit.Crane(cx, 4f, 26f, 90f, 15f);
@@ -771,6 +771,9 @@ public static class Maps
 
     public static readonly Info[] All = new Info[]
     {
+        I("PORT", "quay, container alleys, cranes, a ship", PortMap.Build,
+          () => PortMap.PlayerStart, () => PortMap.PlayerYaw, () => PortMap.Spawns, () => PortMap.Waypoints,
+          () => PortMap.Map, () => PortMap.Flicker, () => PortMap.Walkable, -2f),
         I("STREET", "the corridor from the video", StreetMap.Build,
           () => StreetMap.PlayerStart, () => StreetMap.PlayerYaw, () => StreetMap.Spawns, () => StreetMap.Waypoints,
           () => StreetMap.Map, () => StreetMap.Flicker, () => StreetMap.Walkable, -2f),
@@ -783,9 +786,6 @@ public static class Maps
         I("SQUARE", "open plaza, fountain in the middle", SquareMap.Build,
           () => SquareMap.PlayerStart, () => SquareMap.PlayerYaw, () => SquareMap.Spawns, () => SquareMap.Waypoints,
           () => SquareMap.Map, () => SquareMap.Flicker, () => SquareMap.Walkable, -2f),
-        I("PORT", "quay, container alleys, cranes, a ship", PortMap.Build,
-          () => PortMap.PlayerStart, () => PortMap.PlayerYaw, () => PortMap.Spawns, () => PortMap.Waypoints,
-          () => PortMap.Map, () => PortMap.Flicker, () => PortMap.Walkable, -2f),
         I("WAREHOUSE", "one shed, six aisles, a catwalk", WarehouseMap.Build,
           () => WarehouseMap.PlayerStart, () => WarehouseMap.PlayerYaw, () => WarehouseMap.Spawns, () => WarehouseMap.Waypoints,
           () => WarehouseMap.Map, () => WarehouseMap.Flicker, () => WarehouseMap.Walkable, -2f),

@@ -30,11 +30,11 @@ public static class Mission
     // one per map, in the same order as Maps.All
     public static readonly Def[] All = new Def[]
     {
+        D("CONTAINER SWEEP","clear the quay",          Scenario.Assault, kills: 24),
         D("THE CORDON",     "clear the street",        Scenario.Assault, kills: 20),
         D("HOLD THE YARD",  "hold the middle",         Scenario.Hold, holdSeconds: 60f, radius: 9f),
         D("CLEAR THE STATION","clear both levels",     Scenario.Assault, kills: 22),
         D("TAKE THE FOUNTAIN","hold the centre",       Scenario.Hold, holdSeconds: 75f, radius: 10f),
-        D("CONTAINER SWEEP","clear the quay",          Scenario.Assault, kills: 24),
         D("CLEAR THE AISLES","hold out, four waves",   Scenario.Defend, waves: 4),
         D("NIGHT MARKET",   "clear the alleys",        Scenario.Assault, kills: 24),
         D("HOLD THE RAMP",  "hold out, three waves",   Scenario.Defend, waves: 3),

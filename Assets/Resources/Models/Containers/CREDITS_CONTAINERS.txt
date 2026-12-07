@@ -1,0 +1,7 @@
+Shipping containers: 20 ft and 40 ft ISO containers by tevy (tevy.dev)
+https://tevy.dev/models/shipping-container-20ft
+https://tevy.dev/models/shipping-container-40ft
+Licence: CC0 1.0 Universal (public domain dedication). Verified on the model pages 2026-12-07.
+Corrugated steel with faded paint, dust, grime and rust, corner castings and locking bars, no text or codes.
+Doors are separate nodes (container_20_door_L/R) so a door can be animated later.
+About 11k triangles each, three embedded textures.

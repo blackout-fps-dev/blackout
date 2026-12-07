@@ -229,6 +229,26 @@ public static class MapKit
     public static void ContainerStack(float x, float z, float yawDeg, string key = "Metal#8C3A2E")
     { Container(x, z, yawDeg, key, 0f); Container(x, z, yawDeg, "Metal#4A4436", 2.6f); }
 
+    // The quay's containers are real CC0 models now (tevy, 20 ft and 40 ft). The collision box stays
+    // exactly the box the map has always used, so the AI, the minimap and the cover all read the same
+    // thing they read before; only what you see changed. Falls back to the old box and ribs if the
+    // model is not there, so a missing import costs a plain container, not a hole in the map.
+    public static void ContainerModel(float x, float z, float yawDeg, float y = 0f, bool forty = false)
+    {
+        var q = Quaternion.Euler(0f, yawDeg, 0f);
+        var pf = Resources.Load<GameObject>(forty ? "Models/Containers/container_40" : "Models/Containers/container_20");
+        if (pf == null) { Container(x, z, yawDeg, "Metal#2E6B3F", y); return; }
+        float len = forty ? 12.19f : 6.0f;
+        Box(new Vector3(x, y + 1.3f, z), new Vector3(len, 2.6f, 2.44f), "Metal#2E6B3F", q, true, false);
+        // the model runs along its own Z with the origin at the base centre, the map's container runs
+        // along X, so it takes a quarter turn to sit in the same footprint
+        var go = Object.Instantiate(pf, new Vector3(x, y, z), q * Quaternion.Euler(0f, 90f, 0f), root);
+        go.name = "Container";
+    }
+
+    public static void ContainerStackModel(float x, float z, float yawDeg)
+    { ContainerModel(x, z, yawDeg, 0f); ContainerModel(x, z, yawDeg, 2.6f); }
+
     public static void Barrier(float x0, float x1, float z0, float z1)
     {
         B(x0, x1, 0f, 0.95f, z0, z1, "Concrete");

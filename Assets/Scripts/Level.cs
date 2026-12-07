@@ -6,7 +6,7 @@ using UnityEngine;
 // because it is the map he picked and the one that has been played most.
 public static class Level
 {
-    public static int Index = 1;
+    public static int Index = 0;   // the port is the map the game opens on
 
     public static int Count { get { return Maps.Count; } }
     public static string Name { get { return Maps.Name(Index); } }
