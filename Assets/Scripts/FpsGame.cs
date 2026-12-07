@@ -1991,16 +1991,26 @@ public class FpsGame : MonoBehaviour
                 Debug.Log("ARMS: the rig is missing arm bones, keeping the primitive gloves");
                 Destroy(inst); armRoot = null; return;
             }
-            // the authored grip pose: fingers curled on a weapon, sampled once
+            // the authored grip pose: fingers curled on a weapon, sampled once. The takes live inside
+            // the model file, and asking Resources for the folder came back with none of them, so the
+            // arms sat in bind pose with the hands nowhere near the weapon: the floating rifle he
+            // called out. Ask for the model's own sub-assets as well as the folder.
             var allClips = Resources.LoadAll<AnimationClip>("Models/Arms");
+            if (allClips == null || allClips.Length == 0)
+                allClips = Resources.LoadAll<AnimationClip>("Models/Arms/arms_rig");
             AnimationClip grip = null;
             foreach (var c in allClips) if (c.name.ToLower().Contains("finger_gun_idle")) { grip = c; break; }
             if (grip == null) foreach (var c in allClips) if (c.name.ToLower().Contains("grab")) { grip = c; break; }
-            if (grip != null)
+            if (grip == null)
             {
-                try { grip.SampleAnimation(inst, 0f); armHandAuthored = true; }
-                catch (Exception e) { Debug.LogWarning("ARMS: grip pose: " + e.Message); }
+                // no pose to put the hands on the weapon means the model is a pair of spread arms in
+                // the middle of the screen. The primitive gloves are ugly and they are hands, so take
+                // them over a rifle with nothing holding it.
+                Debug.Log("ARMS: no authored grip pose in " + allClips.Length + " clips, falling back to the primitive gloves");
+                Destroy(inst); armRoot = null; return;
             }
+            try { grip.SampleAnimation(inst, 0f); armHandAuthored = true; }
+            catch (Exception e) { Debug.LogWarning("ARMS: grip pose: " + e.Message); }
             var tex = Resources.Load<Texture2D>("Models/Arms/arms_01");
             var sh = Shader.Find("Standard"); if (sh == null) sh = Shader.Find("Legacy Shaders/Diffuse");
             if (sh == null) sh = Shader.Find("Sprites/Default");
