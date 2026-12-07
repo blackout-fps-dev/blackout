@@ -158,6 +158,7 @@ public class FpsGame : MonoBehaviour
         BuildPlayer();
         yaw = Level.PlayerYaw;
         BuildAudio();
+        ApplyRedLights();
         SetState(St.Splash);
         PerTeam = SquadFor(FpsSettings.preset);
         Debug.Log("SQUAD: preset=" + FpsSettings.preset + " perTeam=" + PerTeam + " total=" + EnemyCount);
@@ -395,6 +396,25 @@ public class FpsGame : MonoBehaviour
         }
     }
 
+
+    // The lamps the maps build, and the viewmodel fill light, lean the same way as the sky. The colour
+    // moves toward red while the green and blue channels come down, so a lamp keeps its brightness and
+    // its shape instead of turning into a red dot that lights nothing.
+    void ApplyRedLights()
+    {
+        var lights = Object.FindObjectsByType<Light>(FindObjectsSortMode.None);
+        int n = 0;
+        for (int i = 0; i < lights.Length; i++)
+        {
+            var l = lights[i];
+            if (l == null || l.type == LightType.Directional) continue;
+            var c = l.color;
+            l.color = new Color(Mathf.Lerp(c.r, 1f, 0.30f), c.g * 0.74f, c.b * 0.68f);
+            n++;
+        }
+        Debug.Log("LIGHT: red rig applied, " + n + " point lights tinted");
+    }
+
     void BuildLighting()
     {
         RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
@@ -408,16 +428,19 @@ public class FpsGame : MonoBehaviour
             // black fog. It is also the cheaper path: the yard's lamp lights are off in daylight, so
             // the phone shades with one directional light and the ambient only.
             RenderSettings.skybox = null;
-            RenderSettings.ambientSkyColor = new Color(0.58f, 0.66f, 0.78f);
-            RenderSettings.ambientEquatorColor = new Color(0.52f, 0.52f, 0.50f);
-            RenderSettings.ambientGroundColor = new Color(0.30f, 0.28f, 0.24f);
-            RenderSettings.fogColor = new Color(0.68f, 0.74f, 0.82f);
+            // red-leaning rig, at his request: the sky ambient, the ground bounce and the haze all sit
+            // toward crimson, and the sun is warmed to match. Kept bright on purpose - a red that is
+            // dark is a red that eats the squad silhouettes, which is the complaint this must not make
+            RenderSettings.ambientSkyColor = new Color(0.66f, 0.47f, 0.45f);
+            RenderSettings.ambientEquatorColor = new Color(0.57f, 0.40f, 0.38f);
+            RenderSettings.ambientGroundColor = new Color(0.35f, 0.22f, 0.20f);
+            RenderSettings.fogColor = new Color(0.74f, 0.57f, 0.55f);
             RenderSettings.fogStartDistance = 95f;
             RenderSettings.fogEndDistance = 210f;
             QualitySettings.shadowCascades = 1;
             QualitySettings.pixelLightCount = 2;
-            sun.color = new Color(1f, 0.96f, 0.88f);
-            sun.intensity = 1.12f;
+            sun.color = new Color(1f, 0.80f, 0.72f);
+            sun.intensity = 1.16f;
             sun.shadowStrength = 0.72f;
             sunGo.transform.rotation = Quaternion.Euler(58f, 32f, 0f);
         }
@@ -427,14 +450,14 @@ public class FpsGame : MonoBehaviour
             if (skyMat != null) { RenderSettings.skybox = skyMat; }
             // The game wears the menu's palette: a near-black night, a cold sky above and a warm red
             // bounce from the ground, so the shadows carry the same crimson the interface does.
-            RenderSettings.ambientSkyColor = new Color(0.10f, 0.12f, 0.17f);
-            RenderSettings.ambientEquatorColor = new Color(0.10f, 0.08f, 0.09f);
-            RenderSettings.ambientGroundColor = new Color(0.075f, 0.045f, 0.045f);
-            RenderSettings.fogColor = new Color(0.045f, 0.045f, 0.062f);
+            RenderSettings.ambientSkyColor = new Color(0.15f, 0.105f, 0.125f);
+            RenderSettings.ambientEquatorColor = new Color(0.14f, 0.08f, 0.085f);
+            RenderSettings.ambientGroundColor = new Color(0.10f, 0.052f, 0.05f);
+            RenderSettings.fogColor = new Color(0.075f, 0.038f, 0.042f);
             RenderSettings.fogStartDistance = 40f;
             RenderSettings.fogEndDistance = 120f;
-            sun.color = new Color(0.46f, 0.60f, 0.82f);
-            sun.intensity = 0.46f;
+            sun.color = new Color(0.64f, 0.44f, 0.42f);
+            sun.intensity = 0.54f;
             sun.shadowStrength = 0.85f;
             sunGo.transform.rotation = Quaternion.Euler(52f, -35f, 0f);
         }
