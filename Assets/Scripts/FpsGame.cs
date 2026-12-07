@@ -2765,7 +2765,10 @@ public class FpsGame : MonoBehaviour
         // gun back and tilt it up instead of letting it poke through the geometry
         RaycastHit wpHit;
         if (Physics.Raycast(new Ray(cam.position, cam.forward), out wpHit, 0.95f, ~0, QueryTriggerInteraction.Ignore)
-            && EnemyFrom(wpHit.collider.transform, enemies) == null)
+            && EnemyFrom(wpHit.collider.transform, enemies) == null
+            // aiming points the barrel straight down the camera axis, so this ray was hitting the gun
+            // itself and shoving the whole viewmodel into the player's eye. The viewmodel is not a wall.
+            && !wpHit.collider.transform.IsChildOf(weapon))
         {
             float need = Mathf.Clamp01((0.95f - wpHit.distance) / 0.95f);
             pos.z -= need * 0.26f;
