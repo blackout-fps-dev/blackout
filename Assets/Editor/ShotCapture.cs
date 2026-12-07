@@ -121,6 +121,12 @@ public static class ShotCapture
         Debug.Log("SHOTS: ready after " + n + " frames, game=" + (game != null));
         if (game == null) yield break;
 
+        // the front end's own screens, taken before anything enters a match. They are the part of
+        // this build that was asked for tonight, and they cost a minute ahead of the long pass.
+        yield return FrontendShots.Run(game);
+        game.CapFront(1);
+        foreach (var f in Frames(6)) yield return null;
+
         foreach (var f in Frames(40)) yield return null;
         string err = TryPlay();
         if (err != null) { Debug.LogWarning("SHOTS: start game failed " + err); yield break; }
