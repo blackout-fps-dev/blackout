@@ -89,6 +89,9 @@ public class FpsGame : MonoBehaviour
     // capture only: shifts the whole viewmodel (weapon and the hands riding on it) so one build can
     // photograph seven placements and he picks the frame instead of us guessing at it
     Vector3 vmBias = Vector3.zero;
+    // the viewmodel diagnostic: the ADS hand was clipped and sometimes missing, and both come down to
+    // how close the rig gets to the camera. This prints the number instead of arguing about it.
+    Camera camComp; float vmDiagT;
     readonly List<Transform> fingersR = new List<Transform>(), fingersL = new List<Transform>();
     readonly List<Quaternion> fingerRestR = new List<Quaternion>(), fingerRestL = new List<Quaternion>();
     bool armsReady;
@@ -640,6 +643,7 @@ public class FpsGame : MonoBehaviour
         camGo.tag = "MainCamera";
         camGo.transform.SetParent(camRig, false);
         var c = camGo.AddComponent<Camera>();
+        camComp = c;
         c.clearFlags = RenderSettings.skybox != null ? CameraClearFlags.Skybox : CameraClearFlags.SolidColor;
         c.backgroundColor = DayLight ? new Color(0.66f, 0.73f, 0.82f) : new Color(0.03f, 0.04f, 0.08f);
         c.fieldOfView = 65f;
@@ -2347,6 +2351,34 @@ public class FpsGame : MonoBehaviour
         Debug.Log("ARMSRAW mode " + mode + " pos " + armRoot.position.ToString("F3"));
     }
 
+    // Prints the closest point of the whole viewmodel to the camera next to the near clip plane, plus
+    // whether anything of it is actually on screen. A pose that clips or disappears says so here.
+    void LogViewmodel(float ae)
+    {
+        if (camComp == null || armRoot == null || weapon == null) return;
+        float nearest = float.MaxValue; bool visible = false; int n = 0;
+        Transform[] sets = { armRoot, weapon };
+        foreach (var set in sets)
+        {
+            if (set == null) continue;
+            foreach (var r in set.GetComponentsInChildren<Renderer>())
+            {
+                if (r == null) continue;
+                n++;
+                var b = r.bounds;
+                float d = Vector3.Distance(camComp.transform.position, b.ClosestPoint(camComp.transform.position));
+                if (d < nearest) nearest = d;
+                if (r.enabled && r.isVisible) visible = true;
+            }
+        }
+        if (n == 0) { Debug.Log("VM: no renderers on the viewmodel"); return; }
+        float near = camComp.nearClipPlane;
+        Debug.Log("VM: aim=" + ae.ToString("F2") + " nearest=" + nearest.ToString("F3")
+            + " near=" + near.ToString("F3") + (nearest < near + 0.02f ? " CLIP" : " ok")
+            + " visible=" + visible + " renderers=" + n
+            + " wpn=" + weapon.localPosition.ToString("F3"));
+    }
+
     void PoseArms(float dt)
     {
         if (armRoot == null) return;
@@ -2461,6 +2493,8 @@ public class FpsGame : MonoBehaviour
 
     void HandHold(float dt, float ae)
     {
+        vmDiagT += dt;
+        if (vmDiagT > 0.4f) { vmDiagT = 0f; LogViewmodel(ae); }
         if (armsReady) { PoseArms(dt); return; }
         if (handR == null) return;
         float k = Mathf.Clamp01(dt * 22f);
