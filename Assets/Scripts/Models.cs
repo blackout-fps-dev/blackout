@@ -243,6 +243,14 @@ public class Human
 {
     public enum A { Idle, Walk, Run, Aim, Shoot, Hit, Death }
     static readonly string[] clipNames = { "Pistol_Idle_Loop", "Walk_Loop", "Jog_Fwd_Loop", "Pistol_Aim_Neutral", "Pistol_Shoot", "Hit_Chest", "Death01" };
+    // Capture only: which of the seven clips the build actually found, as a mask like 1110000.
+    public static string CapClips()
+    {
+        if (soldierClips == null) return "none";
+        var s = new System.Text.StringBuilder();
+        for (int i = 0; i < soldierClips.Length; i++) s.Append(soldierClips[i] != null ? '1' : '0');
+        return s.ToString();
+    }
     static readonly bool[] looped = { true, true, true, true, false, false, false };
     static AnimationClip[] clips; static GameObject proto; static bool loaded;
     static GameObject protoSoldier; static AnimationClip[] soldierClips; static bool soldierTried;

@@ -1,0 +1,7 @@
+PSX First Person Arms - rigged first person arms with a full finger rig
+Source: https://drillimpact.itch.io/psx-first-person-arms-free
+Author: Drillimpact
+Licence: CC0, as declared on the asset page ("Low-Poly First Person Arms Rig in PS1/PS2 Graphics Style (CC0)").
+The downloaded zip contains no licence file of its own; the CC0 declaration is on the page only. Recorded here so that is not lost.
+Files kept: arms_rig.fbx (rig + 18 takes incl. finger_gun_idle, the authored grip pose), arms_01.png (albedo), arms_gloves_01.png (gloved variant).
+Rig: shoulder / upper_arm / forearm / hand per side, three joints for index, middle, ring, pinky and thumb, plus handIK/elbowIK helpers.

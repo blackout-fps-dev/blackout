@@ -389,7 +389,7 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         try
         {
             double mins = (System.DateTime.Now - System.Diagnostics.Process.GetCurrentProcess().StartTime).TotalMinutes;
-            if (mins > 45)
+            if (mins > 100)
             {
                 Debug.Log("SHOTS: skipped, " + mins.ToString("F0") + " min into the job, not enough time left");
                 return;
@@ -404,14 +404,22 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
                 Sh("cp -a /project " + dst);
             }
             if (!Directory.Exists(dst + "/Assets")) { Debug.Log("SHOTS: project copy failed"); return; }
-            string cmd = "timeout 900 xvfb-run -a " + unity + " -batchmode -force-glcore -projectPath " + dst
+            string cmd = "timeout 1800 xvfb-run -a " + unity + " -batchmode -force-glcore -projectPath " + dst
                 + " -executeMethod ShotCapture.Run -quit -logFile /project/capture.log";
             Debug.Log("SHOTS: starting " + cmd);
             Debug.Log(Sh(cmd));
             string log = "";
             try { log = File.ReadAllText("/project/capture.log"); } catch { }
             foreach (var line in log.Split('\n'))
-                if (line.Contains("SHOTS:") || line.Contains("SHOTLINK") || line.Contains("SHOT ")) Debug.Log("[capture] " + line.Trim());
+                if (line.Contains("SHOTS:") || line.Contains("SHOTLINK") || line.Contains("SHOT ") || line.Contains("SHOTB64 ")
+                    || line.Contains("ARMS:") || line.Contains("SOLDIER") || line.Contains("ANIMCHECK") || line.Contains("VIEWMODEL:")
+                    || line.Contains("FEETBONES") || line.Contains("GROUNDSPAWN")) Debug.Log("[capture] " + line.Trim());
+            // when nothing above matched, the editor died before it could say anything: the tail of
+            // its own log is the only thing that explains why
+            var all = log.Split('\n');
+            int from = Mathf.Max(0, all.Length - 60);
+            Debug.Log("SHOTS: capture.log tail, " + all.Length + " lines");
+            for (int i = from; i < all.Length; i++) Debug.Log("[tail] " + all[i].Trim());
         }
         catch (System.Exception e)
         {

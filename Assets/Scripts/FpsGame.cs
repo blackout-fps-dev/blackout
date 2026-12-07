@@ -81,6 +81,25 @@ public class FpsGame : MonoBehaviour
     Transform flashQuad;
     Transform handR, handL; Light vmLight;
 
+    // ---- first person arms
+    // CC0 WRAD arms: a real rigged pair of arms with finger bones, posed every frame by a two bone
+    // IK so the hands sit ON the weapon instead of being primitives parked beside it. The primitive
+    // gloves below stay in the file as the fallback if the model is ever missing from the build.
+    Transform armRoot, armClavR, armBicepR, armForeR, armWristR, armClavL, armBicepL, armForeL, armWristL;
+    readonly List<Transform> fingersR = new List<Transform>(), fingersL = new List<Transform>();
+    readonly List<Quaternion> fingerRestR = new List<Quaternion>(), fingerRestL = new List<Quaternion>();
+    bool armsReady;
+    // tunables: where each shoulder sits in camera space, where each elbow is pushed, how big the
+    // arms are, how hard the fingers curl and which way the palm faces on each hand
+    Vector3 armBicepCamR = new Vector3(0.13f, -0.22f, 0.06f), armBicepCamL = new Vector3(-0.11f, -0.24f, 0.28f);
+    Vector3 armPoleCamR = new Vector3(0.46f, -0.62f, -0.24f), armPoleCamL = new Vector3(-0.46f, -0.58f, -0.20f);
+    Vector3 armWristOffR = new Vector3(0.015f, -0.010f, -0.045f), armWristOffL = new Vector3(-0.010f, -0.020f, -0.035f);
+    Vector3 armHandEulR = Vector3.zero, armHandEulL = Vector3.zero;
+    float armScale = 1f, armCurl = 1f, armCurlSignR = 1f, armCurlSignL = -1f;
+    bool armHandAuthored;
+    Vector3 armBaseScale = Vector3.one;
+    int armCurlAxis;
+
     Material matGrey, matDark, matCrate, matRed, matSkin, matGun, matFx, matTracer, matSmoke;
     Texture2D texGlow; Mesh quadMesh;
     Texture2D white;
@@ -170,6 +189,24 @@ public class FpsGame : MonoBehaviour
         BuildWeaponModel(w);
     }
     public Vector3 CapEnemy(int i) { return (i >= 0 && i < enemies.Count) ? enemies[i].t.position : Vector3.zero; }
+    // Capture only: is the soldier's playable graph actually moving the skeleton? The pose number is
+    // a sum of every bone's local euler, so two samples a few frames apart either differ or they do
+    // not, and the clip mask says which of the seven clips the build actually found.
+    public float CapAnimPose()
+    {
+        if (enemies.Count == 0 || enemies[0].h == null) return -1f;
+        var b = enemies[0].h.visual.GetComponentsInChildren<Transform>();
+        float s = 0f;
+        for (int i = 0; i < b.Length; i++) { var e = b[i].localEulerAngles; s += e.x + e.y * 1.3f + e.z * 1.7f; }
+        return s;
+    }
+    public string CapAnimInfo()
+    {
+        if (enemies.Count == 0) return "no enemies";
+        var h = enemies[0].h;
+        if (h == null) return "enemy without a Human";
+        return "soldier=" + h.soldierMode + " ok=" + h.ok + " clips=" + Human.CapClips();
+    }
     public Vector3 CapMid()
     {
         if (enemies.Count == 0) return Vector3.zero;
@@ -464,8 +501,8 @@ public class FpsGame : MonoBehaviour
         weapon.localPosition = new Vector3(0.22f, -0.22f, 0.45f);
         ApplyAttachments();
         BuildWeaponModel(0);
-        handR = MakeGlove("HandR", false);
-        handL = MakeGlove("HandL", true);
+        BuildArms();
+        if (!armsReady) { handR = MakeGlove("HandR", false); handL = MakeGlove("HandL", true); }
     }
 
     Transform Part(Transform parent, Vector3 lp, Vector3 size)
@@ -1836,8 +1873,226 @@ public class FpsGame : MonoBehaviour
         return g.transform;
     }
 
+    // ================================================================ first person arms
+    // The arms model is a rigged pair of first person arms in Assets/Resources/Models/Arms. It ships
+    // with an authored grip pose (finger_gun_idle), so the hand and the fingers are not guessed:
+    // that clip is sampled once at startup, and the arm chain is then solved with a two bone IK so
+    // the wrist sits on the weapon's measured grip and handguard. The elbow is pushed toward a pole
+    // point below the frame, which is what keeps it out of the camera when he turns and aims.
+    //
+    // Bone names go through a candidate list because the rig can be swapped: this one uses
+    // upper_arm / forearm / hand, the fallback naming is bicep / forearm / wrist.
+    static readonly string[][] ArmChainR = {
+        new[] { "shoulder.R", "shoulder.r", "clavicle_r", "clavicle.R" },
+        new[] { "upper_arm.R", "bicep.r", "upperarm_r", "upperarm.R" },
+        new[] { "forearm.R", "forearm.r", "lowerarm_r", "lowerarm.R" },
+        new[] { "hand.R", "wrist.r", "hand_r", "hand.R" }
+    };
+    static readonly string[][] ArmChainL = {
+        new[] { "shoulder.L", "shoulder.l", "clavicle_l", "clavicle.L" },
+        new[] { "upper_arm.L", "bicep.l", "upperarm_l", "upperarm.L" },
+        new[] { "forearm.L", "forearm.l", "lowerarm_l", "lowerarm.L" },
+        new[] { "hand.L", "wrist.l", "hand_l", "hand.L" }
+    };
+
+    void BuildArms()
+    {
+        try
+        {
+            var pf = Resources.Load<GameObject>("Models/Arms/arms_rig");
+            if (pf == null) { Debug.Log("ARMS: no arms model in Resources, keeping the primitive gloves"); return; }
+            var inst = Instantiate(pf); inst.name = "Arms";
+            armRoot = inst.transform; armRoot.SetParent(cam, false);
+            armBaseScale = armRoot.localScale;
+            // an imported model can carry its own Animator, which would fight the pose set by hand
+            foreach (var an0 in inst.GetComponentsInChildren<Animator>()) an0.enabled = false;
+            armClavR = FindBoneAny(armRoot, ArmChainR[0]); armBicepR = FindBoneAny(armRoot, ArmChainR[1]);
+            armForeR = FindBoneAny(armRoot, ArmChainR[2]); armWristR = FindBoneAny(armRoot, ArmChainR[3]);
+            armClavL = FindBoneAny(armRoot, ArmChainL[0]); armBicepL = FindBoneAny(armRoot, ArmChainL[1]);
+            armForeL = FindBoneAny(armRoot, ArmChainL[2]); armWristL = FindBoneAny(armRoot, ArmChainL[3]);
+            if (armClavR == null || armBicepR == null || armForeR == null || armWristR == null
+                || armClavL == null || armBicepL == null || armForeL == null || armWristL == null)
+            {
+                Debug.Log("ARMS: the rig is missing arm bones, keeping the primitive gloves");
+                Destroy(inst); armRoot = null; return;
+            }
+            // the authored grip pose: fingers curled on a weapon, sampled once
+            var allClips = Resources.LoadAll<AnimationClip>("Models/Arms");
+            AnimationClip grip = null;
+            foreach (var c in allClips) if (c.name.ToLower().Contains("finger_gun_idle")) { grip = c; break; }
+            if (grip == null) foreach (var c in allClips) if (c.name.ToLower().Contains("grab")) { grip = c; break; }
+            if (grip != null)
+            {
+                try { grip.SampleAnimation(inst, 0f); armHandAuthored = true; }
+                catch (Exception e) { Debug.LogWarning("ARMS: grip pose: " + e.Message); }
+            }
+            var tex = Resources.Load<Texture2D>("Models/Arms/arms_01");
+            var sh = Shader.Find("Standard"); if (sh == null) sh = Shader.Find("Legacy Shaders/Diffuse");
+            if (sh == null) sh = Shader.Find("Sprites/Default");
+            var m = new Material(sh);
+            if (tex != null) { m.SetTexture("_MainTex", tex); m.color = Color.white; }
+            else m.color = new Color(0.80f, 0.66f, 0.55f);
+            m.SetFloat("_Glossiness", 0.20f); m.SetFloat("_Metallic", 0.0f);
+            foreach (var r in inst.GetComponentsInChildren<Renderer>())
+            {
+                r.sharedMaterial = m;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+            // the rest pose has the arms spread, so once they are posed the skinned bounds are no
+            // longer where the mesh is: keep it drawn even when the game thinks it is off screen
+            foreach (var smr in inst.GetComponentsInChildren<SkinnedMeshRenderer>()) smr.updateWhenOffscreen = true;
+            CollectFingers(armWristR, fingersR, fingerRestR);
+            CollectFingers(armWristL, fingersL, fingerRestL);
+            if (!armHandAuthored) CurlFingers();
+            armsReady = true;
+            float rawReach = Vector3.Distance(armBicepR.position, armForeR.position) + Vector3.Distance(armForeR.position, armWristR.position);
+            Debug.Log("ARMS: rig up, " + allClips.Length + " clips, grip pose " + (grip != null ? grip.name : "none") + ", fingers "
+                + fingersR.Count + " right / " + fingersL.Count + " left, reach " + (rawReach * armScale).ToString("F3") + " m");
+        }
+        catch (Exception e) { Debug.LogWarning("ARMS: " + e.Message); armsReady = false; armRoot = null; }
+    }
+
+    static Transform FindBone(Transform t, string name)
+    {
+        if (t.name == name) return t;
+        for (int i = 0; i < t.childCount; i++)
+        {
+            var r = FindBone(t.GetChild(i), name);
+            if (r != null) return r;
+        }
+        return null;
+    }
+
+    static Transform FindBoneAny(Transform t, string[] names)
+    {
+        foreach (var n in names) { var r = FindBone(t, n); if (r != null) return r; }
+        return null;
+    }
+
+    // every finger bone hangs off the hand, three joints per finger
+    static void CollectFingers(Transform wrist, List<Transform> outList, List<Quaternion> rest)
+    {
+        outList.Clear(); rest.Clear();
+        var stack = new List<Transform>();
+        for (int i = 0; i < wrist.childCount; i++) stack.Add(wrist.GetChild(i));
+        while (stack.Count > 0)
+        {
+            var t = stack[stack.Count - 1]; stack.RemoveAt(stack.Count - 1);
+            string n = t.name;
+            if (!(n.StartsWith("finger_") || n.StartsWith("f_") || n.StartsWith("thumb"))) continue;
+            outList.Add(t); rest.Add(t.localRotation);
+            for (int i = 0; i < t.childCount; i++) stack.Add(t.GetChild(i));
+        }
+    }
+
+    void CurlFingers()
+    {
+        for (int i = 0; i < fingersR.Count; i++) CurlOne(fingersR[i], fingerRestR[i], armCurlSignR);
+        for (int i = 0; i < fingersL.Count; i++) CurlOne(fingersL[i], fingerRestL[i], armCurlSignL);
+    }
+
+    // Fallback only, for a rig without an authored grip pose: the fingers close from the rest pose
+    // joint by joint, the first joint taking the most, which is what makes a fist read as gripping.
+    void CurlOne(Transform b, Quaternion rest, float sign)
+    {
+        string n = b.name;
+        float a;
+        bool thumb = n.ToLower().Contains("thumb");
+        bool first = n.Contains("1") || n.Contains(".01");
+        bool second = n.Contains("2") || n.Contains(".02");
+        if (thumb) a = first ? 16f : (second ? 30f : 22f);
+        else a = first ? 52f : (second ? 66f : 38f);
+        a *= armCurl * sign;
+        b.localRotation = armCurlAxis == 0 ? rest * Quaternion.Euler(a, 0f, 0f) : rest * Quaternion.Euler(0f, 0f, a);
+    }
+
+    void PoseArms(float dt)
+    {
+        if (armRoot == null) return;
+        armRoot.localScale = armBaseScale * armScale;
+        armRoot.position = cam.position;
+        armRoot.rotation = cam.rotation;
+        AimBone(armClavR, armBicepR, cam.TransformPoint(armBicepCamR));
+        AimBone(armClavL, armBicepL, cam.TransformPoint(armBicepCamL));
+        Vector3 tR = weapon.TransformPoint(gripNow + armWristOffR);
+        Quaternion hR = weapon.rotation * Quaternion.LookRotation(Vector3.left, Vector3.forward) * Quaternion.Euler(armHandEulR);
+        Quaternion hL = weapon.rotation * Quaternion.LookRotation(Vector3.up, Vector3.right) * Quaternion.Euler(armHandEulL);
+        SolveArm(armBicepR, armForeR, armWristR, tR, cam.TransformPoint(armPoleCamR), hR, !armHandAuthored);
+        if (TwoHanded[curW])
+        {
+            // the pistol is held in both hands on the grip; every long gun puts the left hand on the
+            // handguard point measured from the model itself
+            Vector3 tL = curW == 1
+                ? weapon.TransformPoint(gripNow + armWristOffL + new Vector3(-0.030f, -0.030f, 0.020f))
+                : weapon.TransformPoint(foreNow + armWristOffL);
+            SolveArm(armBicepL, armForeL, armWristL, tL, cam.TransformPoint(armPoleCamL), hL, !armHandAuthored);
+        }
+        else
+        {
+            // knife: one hand only, so the support arm is aimed down out of the frame instead of
+            // being left standing in the middle of the view
+            SolveArm(armBicepL, armForeL, armWristL, cam.TransformPoint(new Vector3(-0.34f, -0.62f, 0.10f)), cam.TransformPoint(armPoleCamL), cam.rotation, false);
+        }
+    }
+
+    static void AimBone(Transform bone, Transform child, Vector3 target)
+    {
+        Vector3 cur = child.position - bone.position;
+        Vector3 want = target - bone.position;
+        if (cur.sqrMagnitude < 1e-8f || want.sqrMagnitude < 1e-8f) return;
+        bone.rotation = Quaternion.FromToRotation(cur, want) * bone.rotation;
+    }
+
+    // two bone IK: the elbow angle comes from the law of cosines, the elbow is pushed toward the
+    // pole point, then each bone is aimed in turn so the wrist lands on the target
+    static void SolveArm(Transform upper, Transform lower, Transform hand, Vector3 target, Vector3 pole, Quaternion handRot, bool setHand)
+    {
+        Vector3 S = upper.position;
+        float L1 = Vector3.Distance(upper.position, lower.position);
+        float L2 = Vector3.Distance(lower.position, hand.position);
+        if (L1 < 1e-5f || L2 < 1e-5f) return;
+        Vector3 toT = target - S;
+        float d = Mathf.Clamp(toT.magnitude, Mathf.Abs(L1 - L2) + 1e-4f, L1 + L2 - 1e-4f);
+        Vector3 dir = toT.sqrMagnitude > 1e-8f ? toT.normalized : upper.forward;
+        float cos = Mathf.Clamp((L1 * L1 + d * d - L2 * L2) / (2f * L1 * d), -1f, 1f);
+        float sin = Mathf.Sqrt(Mathf.Max(0f, 1f - cos * cos));
+        Vector3 pv = pole - S;
+        pv -= dir * Vector3.Dot(pv, dir);
+        if (pv.sqrMagnitude < 1e-6f) pv = Vector3.Cross(dir, Vector3.right);
+        pv.Normalize();
+        Vector3 elbow = S + dir * (L1 * cos) + pv * (L1 * sin);
+        AimBone(upper, lower, elbow);
+        AimBone(lower, hand, S + dir * d);
+        // with an authored grip pose the wrist angle comes from that pose; overriding it here is
+        // only for a rig without one
+        if (setHand) hand.rotation = handRot;
+    }
+
+    // Capture only: one hand pose per call, so a single render pass can compare them side by side.
+    public void CapArms(int v)
+    {
+        armHandEulR = Vector3.zero; armHandEulL = Vector3.zero;
+        armCurl = 1f; armCurlAxis = 0; armCurlSignR = 1f; armCurlSignL = -1f;
+        armScale = 1f;
+        switch (v)
+        {
+            case 1: armBicepCamR = new Vector3(0.13f, -0.26f, 0.10f); break;
+            case 2: armBicepCamL = new Vector3(-0.10f, -0.26f, 0.34f); break;
+            case 3: armBicepCamR = new Vector3(0.16f, -0.30f, 0.06f); armBicepCamL = new Vector3(-0.12f, -0.28f, 0.30f); break;
+            case 4: armScale = 1.15f; break;
+            case 5: armScale = 0.9f; break;
+            case 6: armPoleCamR = new Vector3(0.55f, -0.75f, -0.30f); armPoleCamL = new Vector3(-0.55f, -0.70f, -0.26f); break;
+            case 7: armHandEulR = new Vector3(0f, 90f, 0f); armHandEulL = new Vector3(0f, 90f, 0f); break;
+            case 8: armHandEulR = new Vector3(0f, -90f, 0f); armHandEulL = new Vector3(0f, -90f, 0f); break;
+            case 9: armHandEulR = new Vector3(90f, 0f, 0f); armHandEulL = new Vector3(90f, 0f, 0f); break;
+        }
+        CurlFingers();
+    }
+    public bool CapArmsReady { get { return armsReady; } }
+
     void HandHold(float dt, float ae)
     {
+        if (armsReady) { PoseArms(dt); return; }
         if (handR == null) return;
         float k = Mathf.Clamp01(dt * 22f);
         handR.gameObject.SetActive(true);

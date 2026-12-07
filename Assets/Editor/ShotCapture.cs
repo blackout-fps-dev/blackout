@@ -38,6 +38,12 @@ public static class ShotCapture
             Pump(40);
             game.CapPlay();
             Pump(40);
+            // is the soldier's animation actually running? two pose samples a few frames apart
+            float p0 = game.CapAnimPose();
+            Pump(40);
+            float p1 = game.CapAnimPose();
+            Debug.Log("ANIMCHECK " + game.CapAnimInfo() + " poseA=" + p0.ToString("F2") + " poseB=" + p1.ToString("F2")
+                + " delta=" + Mathf.Abs(p1 - p0).ToString("F2"));
 
             Vector3 st = MetroMap.PlayerStart;
             float yaw0 = MetroMap.PlayerYaw;
@@ -73,6 +79,27 @@ public static class ShotCapture
                 Pump(6);
                 ShotPng(s.name);
             }
+            // first person arms: one frame per candidate hand pose, so a single run answers the
+            // question "which way round does the palm go" instead of costing a build per guess
+            if (game.CapArmsReady)
+            {
+                game.CapWeapon(0);
+                for (int v = 0; v < 6; v++)
+                {
+                    game.CapArms(v);
+                    game.CapPose(st, yaw0, 0f, 0f);
+                    Pump(8);
+                    ShotPng("20_arms_v" + v);
+                }
+                game.CapArms(0);
+                game.CapPose(st, yaw0, 0f, 0f); Pump(8); ShotPng("30_arms_hip");
+                game.CapPose(st, yaw0, 0f, 1f); Pump(8); ShotPng("31_arms_ads");
+                game.CapPose(st, yaw0, -38f, 0f); Pump(8); ShotPng("32_arms_down");
+                game.CapPose(st, yaw0 + 70f, 0f, 0f); Pump(8); ShotPng("33_arms_turn");
+                game.CapPose(st, yaw0, 0f, 0.4f); Pump(8); ShotPng("34_arms_mid");
+            }
+            else Debug.Log("SHOTS: the arms rig did not load, no arm frames");
+
             Debug.Log("SHOTS: done, " + links.Count + " uploaded");
             foreach (var l in links) Debug.Log("SHOTLINK " + l);
         }
@@ -114,9 +141,16 @@ public static class ShotCapture
             cam.targetTexture = null;
             RenderTexture.active = null;
             byte[] png = tex.EncodeToPNG();
-            File.WriteAllBytes("Shots/" + name + ".png", png);
+            try { File.WriteAllBytes("Shots/" + name + ".png", png); } catch { }
             Debug.Log("SHOT " + name + " " + png.Length + " bytes");
-            Upload(name, png);
+            // the whole frame and the corner of it that holds the weapon: a hand is a small part of
+            // a 1280 wide frame, and the crop is what actually shows the fingers
+            bool armShot = name.Length > 0 && (name[0] == '0' || name[0] == '2' || name[0] == '3');
+            if (armShot)
+            {
+                Emit(name, Scale(tex, 640, 360), 76);
+                Emit(name + "_hand", Crop(tex, 0.30f, 0f, 1f, 0.66f), 84);
+            }
         }
         catch (System.Exception e)
         {
@@ -131,28 +165,54 @@ public static class ShotCapture
         }
     }
 
-    static void Upload(string name, byte[] png)
+    // The job log is the one channel that needs no public upload and no extra token scope, so each
+    // frame leaves as chunked base64 in a JPEG. The chunks are numbered so they can be rejoined.
+    static void Emit(string name, Texture2D t, int quality)
     {
         try
         {
-            string srv = "store1";
-            try
+            byte[] jpg = t.EncodeToJPG(quality);
+            string b = System.Convert.ToBase64String(jpg);
+            const int step = 900;
+            int parts = (b.Length + step - 1) / step;
+            for (int i = 0; i < parts; i++)
             {
-                string servers = Get("https://api.gofile.io/servers");
-                string s = Pick(servers, "\"name\":\"");
-                if (!string.IsNullOrEmpty(s)) srv = s;
+                int len = Mathf.Min(step, b.Length - i * step);
+                Debug.Log("SHOTB64 " + name + " " + (i + 1) + "/" + parts + " " + b.Substring(i * step, len));
             }
-            catch (System.Exception e) { Debug.LogWarning("SHOTS: server list failed: " + e.Message); }
-            string body = PostFile("https://" + srv + ".gofile.io/contents/uploadfile", "file", name + ".png", png, "image/png");
-            string page = Pick(body, "\"downloadPage\":\"");
-            if (string.IsNullOrEmpty(page)) { Debug.LogWarning("SHOTLINK " + name + " upload response: " + (body.Length > 200 ? body.Substring(0, 200) : body)); return; }
-            links.Add(name + " " + page);
-            Debug.Log("SHOTLINK " + name + " " + page);
+            Debug.Log("SHOTJPG " + name + " " + jpg.Length + " bytes " + t.width + "x" + t.height);
         }
-        catch (System.Exception e)
+        catch (System.Exception e) { Debug.LogWarning("SHOTB64 " + name + " failed: " + e.Message); }
+        finally { Object.DestroyImmediate(t); }
+    }
+
+    static Texture2D Scale(Texture2D src, int w, int h)
+    {
+        var dst = new Texture2D(w, h, TextureFormat.RGB24, false);
+        for (int y = 0; y < h; y++)
         {
-            Debug.LogWarning("SHOTLINK " + name + " failed: " + e.Message);
+            int sy = Mathf.Clamp(y * src.height / h, 0, src.height - 1);
+            for (int x = 0; x < w; x++)
+            {
+                int sx = Mathf.Clamp(x * src.width / w, 0, src.width - 1);
+                dst.SetPixel(x, y, src.GetPixel(sx, sy));
+            }
         }
+        dst.Apply();
+        return dst;
+    }
+
+    static Texture2D Crop(Texture2D src, float x0, float y0, float x1, float y1)
+    {
+        int ax = Mathf.Clamp(Mathf.RoundToInt(src.width * x0), 0, src.width - 1);
+        int ay = Mathf.Clamp(Mathf.RoundToInt(src.height * y0), 0, src.height - 1);
+        int bx = Mathf.Clamp(Mathf.RoundToInt(src.width * x1), ax + 1, src.width);
+        int by = Mathf.Clamp(Mathf.RoundToInt(src.height * y1), ay + 1, src.height);
+        int w = bx - ax, h = by - ay;
+        var dst = new Texture2D(w, h, TextureFormat.RGB24, false);
+        dst.SetPixels(src.GetPixels(ax, ay, w, h));
+        dst.Apply();
+        return dst;
     }
 
     static string Pick(string json, string key)
