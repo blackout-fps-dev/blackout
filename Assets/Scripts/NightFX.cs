@@ -29,7 +29,6 @@ public static class NightFX
         if (layer.subpixelMorphologicalAntialiasing == null)
             layer.subpixelMorphologicalAntialiasing = new SubpixelMorphologicalAntialiasing();
         layer.subpixelMorphologicalAntialiasing.quality = SubpixelMorphologicalAntialiasing.Quality.High;
-        layer.dithering = true;
         layer.stopNaNPropagation = false;
         // a script-created layer has no resource asset of its own, so it is loaded from Resources where
         // the build step copies the one that ships with the package
@@ -66,7 +65,7 @@ public static class NightFX
         bloom.threshold.Override(1f);
         bloom.softKnee.Override(0.6f);
         bloom.diffusion.Override(7.5f);
-        bloom.anamorphic.Override(0f);
+        bloom.anamorphicRatio.Override(0f);
         bloom.color.Override(new Color(1f, 0.97f, 0.92f));
         bloom.dirtIntensity.Override(0f);
 
@@ -81,16 +80,13 @@ public static class NightFX
         // ---- Cold night grade
         var cg = p.AddSettings<ColorGrading>();
         cg.enabled.Override(true);
-        cg.gradingMode.Override(GradingMode.HighDefinition);
         cg.tonemapper.Override(Tonemapper.ACES);
-        cg.postexposure.Override(0f);
+        cg.postExposure.Override(0f);
         cg.contrast.Override(8f);
         cg.saturation.Override(-10f);
         cg.temperature.Override(-12f);
         cg.tint.Override(4f);
         cg.colorFilter.Override(new Color(0.92f, 0.97f, 1.06f));
-        cg.lift.Override(new Vector4(0.98f, 1f, 1.05f, 0f));
-        cg.gain.Override(new Vector4(1.04f, 1f, 0.96f, 0f));
 
         // ---- Very light grain
         var grain = p.AddSettings<Grain>();
