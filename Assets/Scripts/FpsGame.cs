@@ -97,6 +97,11 @@ public class FpsGame : MonoBehaviour
     Vector3 armHandEulR = Vector3.zero, armHandEulL = Vector3.zero;
     float armScale = 1f, armCurl = 1f, armCurlSignR = 1f, armCurlSignL = -1f;
     bool armRaw;
+    // the CC0 template arms: a finished first person viewmodel with its own idle animation, parked in
+    // front of the camera at a fixed offset instead of being solved with IK every frame
+    bool armsAnim;
+    Vector3 armAnimPos = new Vector3(0.02f, -0.18f, 0.42f), armAnimEul = Vector3.zero;
+    float armAnimScale = 1f;
     bool armHandAuthored;
     Vector3 armBaseScale = Vector3.one;
     int armCurlAxis;
@@ -2122,6 +2127,27 @@ public class FpsGame : MonoBehaviour
 
     void BuildArms()
     {
+        // The CC0 template arms come first: they are a modelled, skinned pair of hands with an authored
+        // AssaultRifle_Idle animation, so the grip is drawn rather than solved. The clips are wired as an
+        // Animator state, which is the part that kept failing when we asked Resources for them.
+        var tplPf = Resources.Load<GameObject>("Models/ArmsTpl/Arms");
+        if (tplPf != null)
+        {
+            var tinst = Instantiate(tplPf); tinst.name = "ArmsTpl";
+            armRoot = tinst.transform; armRoot.SetParent(cam, false);
+            armBaseScale = armRoot.localScale;
+            var ac = Resources.Load<RuntimeAnimatorController>("Models/ArmsTpl/ArmsIdle");
+            var an = tinst.GetComponentInChildren<Animator>();
+            if (an == null) an = tinst.AddComponent<Animator>();
+            if (ac != null) { an.runtimeAnimatorController = ac; an.applyRootMotion = false; }
+            foreach (var smr0 in tinst.GetComponentsInChildren<SkinnedMeshRenderer>()) smr0.updateWhenOffscreen = true;
+            armsAnim = true; armsReady = true;
+            armAnimPos = new Vector3(0.02f, -0.18f, 0.42f); armAnimEul = Vector3.zero; armAnimScale = 1f;
+            Debug.Log("ARMS: template arms up, controller " + (ac != null ? ac.name : "none") + ", animator " + (an != null)
+                + ", skinned meshes " + tinst.GetComponentsInChildren<SkinnedMeshRenderer>().Length
+                + ", renderers " + tinst.GetComponentsInChildren<Renderer>().Length);
+            return;
+        }
         try
         {
             // the free candidate rig comes first: it is CC0, it has a full finger rig and it is a
@@ -2295,6 +2321,13 @@ public class FpsGame : MonoBehaviour
     void PoseArms(float dt)
     {
         if (armRoot == null) return;
+        if (armsAnim)
+        {
+            armRoot.localScale = armBaseScale * armAnimScale;
+            armRoot.localPosition = armAnimPos;
+            armRoot.localRotation = Quaternion.Euler(armAnimEul);
+            return;
+        }
         if (armRaw) return;
         armRoot.localScale = armBaseScale * armScale;
         armRoot.position = cam.position;
@@ -2376,6 +2409,22 @@ public class FpsGame : MonoBehaviour
         CurlFingers();
     }
     public bool CapArmsReady { get { return armsReady; } }
+
+    // capture only: one placement for the template arms per call, so a single render pass shows which
+    // offset actually puts the hands on the weapon
+    public void CapArmsAnim(int v)
+    {
+        armAnimPos = new Vector3(0.02f, -0.18f, 0.42f); armAnimEul = Vector3.zero; armAnimScale = 1f;
+        switch (v)
+        {
+            case 1: armAnimPos = new Vector3(0.06f, -0.22f, 0.50f); break;
+            case 2: armAnimPos = new Vector3(-0.02f, -0.16f, 0.36f); break;
+            case 3: armAnimEul = new Vector3(0f, -12f, 0f); break;
+            case 4: armAnimScale = 1.25f; break;
+            case 5: armAnimScale = 0.8f; break;
+            case 6: armAnimEul = new Vector3(-8f, 0f, 0f); armAnimPos = new Vector3(0.02f, -0.20f, 0.46f); break;
+        }
+    }
 
     void HandHold(float dt, float ae)
     {

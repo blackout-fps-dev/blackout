@@ -268,6 +268,28 @@ public static class ShotCapture
         try { arms = game.CapArmsReady; } catch { }
         if (arms)
         {
+            // template arms: one placement per frame, so a single pass shows which offset actually
+            // puts the hands on the weapon instead of costing a build per guess
+            for (int t = 0; t < 7; t++)
+            {
+                try { game.CapArmsAnim(t); } catch { }
+                err = PrepArms(0, st, yaw0, 0f, 0f, 0f);
+                if (err != null) { Debug.LogWarning("SHOTS: armsa prep failed " + err); break; }
+                foreach (var f in Frames(8)) yield return null;
+                err = SafeShot("28_armsa" + t);
+                if (err != null) Debug.LogWarning("SHOTS: armsa " + t + " failed " + err);
+            }
+            int[] adsV = { 0, 1, 6 };
+            for (int i = 0; i < adsV.Length; i++)
+            {
+                try { game.CapArmsAnim(adsV[i]); } catch { }
+                err = PrepArms(0, st, yaw0, 0f, 0f, 1f);
+                if (err != null) { Debug.LogWarning("SHOTS: armsa ads prep failed " + err); break; }
+                foreach (var f in Frames(8)) yield return null;
+                err = SafeShot("29_armsaads" + i);
+                if (err != null) Debug.LogWarning("SHOTS: armsa ads " + i + " failed " + err);
+            }
+            try { game.CapArmsAnim(0); } catch { }
             // raw probes first: the model parked in front of the camera with no pose and no IK, so the
             // render shows whether the mesh draws at all and what its bind pose actually looks like
             for (int rm = 0; rm < 2; rm++)

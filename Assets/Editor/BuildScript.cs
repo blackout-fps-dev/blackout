@@ -69,6 +69,42 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         // loading it here puts the same line in the build log where it can be read
         try { Loc.Load(); } catch (System.Exception e) { Debug.LogWarning("LocCheck: " + e.Message); }
         try { ExtractArmsClips(); } catch (System.Exception e) { Debug.LogWarning("ARMCLIPS: " + e.Message); }
+        try { BuildTemplateArmsAnimator(); } catch (System.Exception e) { Debug.LogWarning("TPLARMS: " + e.Message); }
+    }
+
+    // The template arms are a finished viewmodel, but their animation only plays if the clip is wired as
+    // an Animator state. Build that controller here, from the clips the fbx itself carries, so the player
+    // build has a real animation instead of a bind pose.
+    public static void BuildTemplateArmsAnimator()
+    {
+        const string fbx = "Assets/Resources/Models/ArmsTpl/Arms.fbx";
+        const string dir = "Assets/Resources/Models/ArmsTpl";
+        const string path = dir + "/ArmsIdle.controller";
+        if (!File.Exists(fbx)) { Debug.Log("TPLARMS: no " + fbx); return; }
+        AnimationClip idle = null, shoot = null, reload = null;
+        foreach (var o in AssetDatabase.LoadAllAssetsAtPath(fbx))
+        {
+            var c = o as AnimationClip;
+            if (c == null) continue;
+            Debug.Log("TPLARMS: clip " + c.name);
+            string n = c.name.ToLower();
+            if (idle == null && n.Contains("assaultrifle_idle")) idle = c;
+            else if (shoot == null && n.Contains("assaultrifle_shoot")) shoot = c;
+            else if (reload == null && n.Contains("assaultrifle_reload")) reload = c;
+        }
+        if (idle == null) { Debug.Log("TPLARMS: no assault rifle idle clip in the fbx"); return; }
+        var existing = AssetDatabase.LoadAssetAtPath<UnityEditor.Animations.AnimatorController>(path);
+        if (existing != null)
+        {
+            Debug.Log("TPLARMS: controller already there, idle " + idle.name);
+            return;
+        }
+        var ac = UnityEditor.Animations.AnimatorController.CreateAnimatorControllerAtPath(path);
+        ac.AddMotion(idle);
+        if (shoot != null) ac.AddMotion(shoot);
+        if (reload != null) ac.AddMotion(reload);
+        AssetDatabase.SaveAssets();
+        Debug.Log("TPLARMS: controller written with idle " + idle.name);
     }
 
     // The PSX arms model carries its takes (finger_gun_idle, grab.L/R ...) inside the fbx, and

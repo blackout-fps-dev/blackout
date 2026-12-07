@@ -1,0 +1,7 @@
+First person arms: Arms.fbx from "Unity First Person Shooter" template by BigAndCrispy / ItsPogle
+https://github.com/BigAndCrispy/Unity-First-Person-Shooter
+Licence: CC0 1.0 Universal (public domain dedication) - commercial use and modification allowed,
+no attribution required. Verified from the LICENSE file in that repository on 2026-12-07.
+Contains: rigged arms mesh with full finger bones (Wrist.L/R, Index1-4, Middle1-3, ...) and the
+animation takes AssaultRifle_Idle, AssaultRifle_Shoot, AssaultRifle_Reload, Pistol_Idle,
+Pistol_Shoot, Pistol_Reload, MagazineAction, Fists_Idle.
