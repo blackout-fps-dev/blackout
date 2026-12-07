@@ -22,7 +22,13 @@ public static class NightFX
         if (layer == null) layer = camGo.AddComponent<PostProcessLayer>();
         layer.volumeTrigger = cam.transform;
         layer.volumeLayer = ~0;                     // no custom layer needed, so nothing to set up in TagManager
-        layer.antialiasingMode = PostProcessLayer.Antialiasing.FastApproximateAntialiasing; // FXAA, cheapest on a phone
+        // SMAA instead of FXAA: it costs more but it is the single biggest edge win on a phone screen,
+        // and the jaggies are what makes this look cheap. The sub-object is created here because a
+        // layer added from script does not come with one.
+        layer.antialiasingMode = PostProcessLayer.Antialiasing.SubpixelMorphologicalAntialiasing;
+        if (layer.subpixelMorphologicalAntialiasing == null)
+            layer.subpixelMorphologicalAntialiasing = new SubpixelMorphologicalAntialiasing();
+        layer.subpixelMorphologicalAntialiasing.quality = SubpixelMorphologicalAntialiasing.Quality.High;
         layer.dithering = true;
         layer.stopNaNPropagation = false;
         // a script-created layer has no resource asset of its own, so it is loaded from Resources where
