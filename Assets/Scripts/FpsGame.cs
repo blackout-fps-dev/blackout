@@ -1699,6 +1699,10 @@ public class FpsGame : MonoBehaviour
 
     // frame stats
     readonly float[] ft = new float[180]; int ftI; float statT, avgFps = 60f, lowFps = 60f, holdT; string holdWarn = "";
+    // a real five second window for the on-screen counter: the ring above is three seconds at 60 and
+    // six at 30, and he is going to read this number off his own phone
+    readonly Queue<float> fps5Q = new Queue<float>(); float fps5T, fps5 = 60f;
+    public static bool showFps = true;
 
     // audio
     readonly List<AudioClip> music = new List<AudioClip>(); int musicI;
@@ -2731,6 +2735,12 @@ public class FpsGame : MonoBehaviour
     {
         ft[ftI] = raw; ftI = (ftI + 1) % ft.Length;
         statT += raw;
+        if (raw > 0f && raw < 0.5f)
+        {
+            fps5Q.Enqueue(raw); fps5T += raw;
+            while (fps5T > 5f && fps5Q.Count > 1) fps5T -= fps5Q.Dequeue();
+            if (fps5T > 0.2f) fps5 = fps5Q.Count / fps5T;
+        }
         if (statT >= 0.5f)
         {
             statT = 0;
@@ -4096,6 +4106,22 @@ public class FpsGame : MonoBehaviour
 
     Vector2 ToUi(Vector2 p) { return new Vector2((p.x - guiOff.x) / guiSc, (p.y - guiOff.y) / guiSc); }
 
+    // The only honest way to know how this runs is on the phone it runs on, so the build carries its
+    // own counter instead of anyone quoting a number from a desktop.
+    void DrawFpsCounter()
+    {
+        float W = Screen.width, H = Screen.height;
+        float w = W * 0.30f, h = H * 0.052f;
+        var box = new Rect(W - w - W * 0.012f, H * 0.010f, w, h);
+        Fill(new Rect(box.x - W * 0.006f, box.y - H * 0.004f, box.width + W * 0.012f, box.height + H * 0.008f),
+            new Color(0f, 0f, 0f, 0.42f));
+        string s = Mathf.RoundToInt(avgFps) + " FPS   5s " + Mathf.RoundToInt(fps5);
+        Color c = fps5 >= 45f ? new Color(0.72f, 1f, 0.72f, 0.95f)
+                : fps5 >= 28f ? new Color(1f, 0.92f, 0.55f, 0.95f)
+                : new Color(1f, 0.55f, 0.5f, 0.95f);
+        Txt(box, s, sSmall, FS(0.026f), c, TextAnchor.MiddleRight);
+    }
+
     void OnGUI()
     {
         Styles();
@@ -4119,6 +4145,7 @@ public class FpsGame : MonoBehaviour
             Txt(new Rect(W * 0.06f, H * 0.59f, W * 0.5f, H * 0.06f), Loc.T("hud.preparing"), sSmall, FS(0.032f), new Color(1, 1, 1, 0.6f), TextAnchor.MiddleLeft);
             return;
         }
+        if (showFps) DrawFpsCounter();
         if (state == St.Playing || state == St.Paused) DrawHud();
         switch (state)
         {
