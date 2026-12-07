@@ -56,11 +56,14 @@ public class FpsGame : MonoBehaviour
     static int EnemyCount { get { return PerTeam * 2; } }
     static int SquadFor(int preset)
     {
-        if (preset <= 0) return 3;
-        if (preset == 1) return 4;
-        if (preset == 2) return 5;
-        if (preset == 3) return 6;
-        return 4;
+        // he asked for more enemies and more teams, so the default is twelve soldiers on the field:
+        // six a side. The setting still moves it, down to eight total for a slow phone and up to
+        // fourteen for a fast one.
+        if (preset <= 0) return 4;
+        if (preset == 1) return 5;
+        if (preset == 2) return 6;
+        if (preset == 3) return 7;
+        return 6;
     }
     readonly int[] teamKills = new int[2];
     readonly float[] squadNext = new float[2];
