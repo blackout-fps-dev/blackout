@@ -93,6 +93,7 @@ public class FpsGame : MonoBehaviour
     // how close the rig gets to the camera. This prints the number instead of arguing about it.
     Camera camComp; float vmDiagT;
     HandsRig handsRig;
+    Renderer[] wpnRend; bool modelRifleOn;
     int handsGripOverride = -1;
     readonly List<Transform> fingersR = new List<Transform>(), fingersL = new List<Transform>();
     readonly List<Quaternion> fingerRestR = new List<Quaternion>(), fingerRestL = new List<Quaternion>();
@@ -2522,6 +2523,25 @@ public class FpsGame : MonoBehaviour
             if (handsGripOverride < 0)
                 handsRig.SetGrip(curW == 4 ? HandsRig.Grip.Knife : (curW == 1 ? HandsRig.Grip.Pistol : HandsRig.Grip.Rifle));
             handsRig.SetAim(ae);
+            // the rifle grip uses the model's own rifle, so the game's rifle mesh leaves the frame: one
+            // AK in front of the hands, never two. The flash and the tracer then leave from the model's
+            // own muzzle bone instead of a point guessed from the old rifle.
+            bool useModelRifle = curW == 0 && handsRig.RifleShown;
+            if (wpnRend == null || wpnRend.Length == 0 || wpnRend[0] == null)
+            {
+                wpnRend = weapon != null ? weapon.GetComponentsInChildren<Renderer>(true) : null;
+                modelRifleOn = !useModelRifle;
+            }
+            if (useModelRifle != modelRifleOn)
+            {
+                modelRifleOn = useModelRifle;
+                if (wpnRend != null) for (int i = 0; i < wpnRend.Length; i++) if (wpnRend[i] != null) wpnRend[i].enabled = !useModelRifle;
+            }
+            if (useModelRifle && handsRig.MuzzlePoint != null && muzzle != null)
+            {
+                muzzle.position = handsRig.MuzzlePoint.position;
+                muzzle.rotation = handsRig.MuzzlePoint.rotation;
+            }
             return;
         }
         if (armsReady) { PoseArms(dt); return; }
