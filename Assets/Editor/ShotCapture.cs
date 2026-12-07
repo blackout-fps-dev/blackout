@@ -370,6 +370,53 @@ public static class ShotCapture
             }
         }
 
+        // ---- enemy pass: the two things he called out. Boots on the road, close enough to see the
+        // gap between sole and tarmac, and a soldier who has actually noticed the player standing in
+        // front of him with nothing in between.
+        string erep = "";
+        try { erep = game.CapEnemyReport(); } catch { }
+        if (!string.IsNullOrEmpty(erep)) Debug.Log("ENEMYREPORT\n" + erep);
+        int rival = -1;
+        try { rival = game.CapRival(); } catch { }
+        if (rival >= 0 && game.CapFaceEnemy(rival, 3.2f))
+        {
+            foreach (var f in Frames(20)) yield return null;
+            Vector3 ep2 = game.CapEnemy(rival);
+            Vector3 cp2 = game.CapPlayerPos + Vector3.up * 1.62f;
+            float dxz = Mathf.Max(0.6f, Vector2.Distance(new Vector2(cp2.x, cp2.z), new Vector2(ep2.x, ep2.z)));
+            // boots: the camera low and the pitch on his soles, so the ground under them is in frame
+            game.CapLook(game.CapYaw, Mathf.Atan2((ep2.y + 0.05f) - cp2.y, dxz) * Mathf.Rad2Deg);
+            foreach (var f in Frames(4)) yield return null;
+            err = SafeShot("50_enemy_feet");
+            if (err != null) Debug.LogWarning("SHOTS: 50 failed " + err);
+            // the same pose a third of a second later: if these two frames match, he is sliding
+            foreach (var f in Frames(10)) yield return null;
+            err = SafeShot("51_enemy_feet_later");
+            if (err != null) Debug.LogWarning("SHOTS: 51 failed " + err);
+            // and at a man's eye height, so his size against the wall behind him is readable
+            game.CapLook(game.CapYaw, Mathf.Atan2((ep2.y + 1.05f) - cp2.y, dxz) * Mathf.Rad2Deg);
+            foreach (var f in Frames(3)) yield return null;
+            err = SafeShot("52_enemy_body");
+            if (err != null) Debug.LogWarning("SHOTS: 52 failed " + err);
+        }
+        // perception: stand 11 m in front of a live soldier with nothing between, wait three seconds,
+        // then say in the log whether he noticed, whether the squad went on alert and whether anyone
+        // put a round into the player
+        if (rival >= 0 && game.CapFaceEnemy(rival, 11f))
+        {
+            foreach (var f in Frames(95)) yield return null;
+            string pc = "";
+            try { pc = game.CapPerception(); } catch { }
+            Debug.Log("PERCEPTIONCHECK " + pc);
+            Vector3 ep3 = game.CapEnemy(rival);
+            Vector3 cp3 = game.CapPlayerPos + Vector3.up * 1.62f;
+            float d3 = Mathf.Max(0.6f, Vector2.Distance(new Vector2(cp3.x, cp3.z), new Vector2(ep3.x, ep3.z)));
+            game.CapLook(game.CapYaw, Mathf.Atan2((ep3.y + 1.1f) - cp3.y, d3) * Mathf.Rad2Deg);
+            foreach (var f in Frames(3)) yield return null;
+            err = SafeShot("53_perception");
+            if (err != null) Debug.LogWarning("SHOTS: 53 failed " + err);
+        }
+
         // ---- continuous pass: a short clip of the game playing, driven by scripted input, so the
         // motion (walk, bob, ADS, recoil) can be judged rather than guessed from stills
         try { game.CapView(true); } catch { }

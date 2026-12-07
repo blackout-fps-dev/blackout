@@ -42,7 +42,11 @@ public class FpsGame : MonoBehaviour
     // ---- enemies ----
     enum AIState { Advance, Cover, Flank, Suppress, Retreat, Grenade }
     class Enemy { public float firedAt = -99f; public float footFix = 0.7f; public Transform t; public float hp; public float cd; public Renderer[] rs; public float flash; public Vector3 home; public bool alert; public float repath, shootCd = 1.5f; public int target = -1; public float gy; public float gunT; public float stepAcc; public Human h; public CapsuleCollider col; public SphereCollider hcol; public float deadT; public Vector3 lastPos; public int team; public AudioSource src; public float voiceCd;
-        public float cur; public AIState st; public float stT, think, nadeCd, lastSeen; public Vector3 cover, lastKnown; public int flankSide; public int cls; public float spd = 3.4f; public string role = "RIFLEMAN"; public bool snap; public int navTo = -1; }
+        public float cur; public AIState st; public float stT, think, nadeCd, lastSeen; public Vector3 cover, lastKnown; public int flankSide; public int cls; public float spd = 3.4f; public string role = "RIFLEMAN"; public bool snap; public int navTo = -1;
+        // perception: how sure he is that somebody is out there, where the last sound came from and
+        // how loud it was. aware is the one number the rest of the AI reads: 0 is nothing at all, 1
+        // is looking straight at you. hips and baseVisY are for putting the model on the floor.
+        public float aware; public Vector3 hearPos; public float hearT = -99f, hearLoud; public Transform hips; public float baseVisY; }
     readonly List<Enemy> enemies = new List<Enemy>();
     const int TeamPlayer = 0, TeamRival = 1;   // 0 = metro squad (player's side), 1 = street squad
     // He asked for the yard in daylight and for the soldiers to stop talking. Both are one switch so
@@ -337,6 +341,63 @@ public class FpsGame : MonoBehaviour
         var h = enemies[0].h;
         if (h == null) return "enemy without a Human";
         return "soldier=" + h.soldierMode + " ok=" + h.ok + " clips=" + Human.CapClips();
+    }
+    // Capture only: the numbers behind "he is sunk" and "he cannot see me", as text in the build
+    // log, so a build answers the question instead of a guess.
+    public string CapEnemyReport()
+    {
+        var sb = new System.Text.StringBuilder();
+        for (int i = 0; i < enemies.Count; i++)
+        {
+            var e = enemies[i];
+            if (e == null || e.t == null) continue;
+            float gy; string what; bool ok = GroundY(e.t.position, out gy, out what);
+            float low = 999f;
+            if (e.h != null)
+            {
+                if (e.h.footL != null) low = e.h.footL.position.y;
+                if (e.h.footR != null) low = Mathf.Min(low, e.h.footR.position.y);
+            }
+            sb.Append("E" + i + " team" + e.team + " rootY " + e.t.position.y.ToString("0.00") +
+                      " floor " + (ok ? gy.ToString("0.00") : "MISS") + " foot " + low.ToString("0.00") +
+                      " scale " + (e.h != null && e.h.visual != null ? e.h.visual.lossyScale.y.ToString("0.00") : "-") +
+                      " aware " + e.aware.ToString("0.00") + " alert " + (e.alert ? 1 : 0) + " st " + e.st +
+                      " hp " + e.hp.ToString("0") + "\n");
+        }
+        return sb.ToString();
+    }
+    public string CapPerception()
+    {
+        int seen = 0, alert = 0, fired = 0;
+        for (int i = 0; i < enemies.Count; i++)
+        {
+            var e = enemies[i];
+            if (e == null || e.hp <= 0f) continue;
+            if (e.lastSeen < 0.25f) seen++;
+            if (e.alert) alert++;
+            if (Time.time - e.firedAt < 3f) fired++;
+        }
+        return "PERCEPTION seen=" + seen + " alert=" + alert + " fired3s=" + fired + " playerHealth=" + health.ToString("0") + " dead=" + dead;
+    }
+    public int CapRival()
+    {
+        for (int i = 0; i < enemies.Count; i++) if (enemies[i] != null && enemies[i].team == TeamRival && enemies[i].hp > 0f) return i;
+        return -1;
+    }
+    // stand the player in front of soldier i, looking at him, so a frame can show whether the boots
+    // are on the road and whether the soldier noticed
+    public bool CapFaceEnemy(int i, float dist)
+    {
+        if (cc == null || i < 0 || i >= enemies.Count) return false;
+        var e = enemies[i]; if (e == null || e.t == null) return false;
+        var f = e.t.forward; f.y = 0f;
+        if (f.sqrMagnitude < 0.01f) f = Vector3.forward;
+        f.Normalize();
+        var p = e.t.position + f * dist;
+        float gy; string what;
+        if (GroundY(p, out gy, out what)) p.y = gy;
+        CapPose(p, Mathf.Atan2(-f.x, -f.z) * Mathf.Rad2Deg, -6f, 0f);
+        return true;
     }
     public Vector3 CapMid()
     {
@@ -778,6 +839,9 @@ public class FpsGame : MonoBehaviour
         e.src.rolloffMode = AudioRolloffMode.Linear; e.src.volume = Mathf.Clamp01(FpsSettings.voice) * 0.85f; e.src.dopplerLevel = 0f;
         foreach (var tr in root.GetComponentsInChildren<Transform>(true)) tr.gameObject.layer = 8;
         e.rs = root.GetComponentsInChildren<Renderer>();
+        // his hips and his own two numbers for where his feet are, measured from the rig itself
+        e.hips = DeepBone(root, "pelvis"); if (e.hips == null) e.hips = DeepBone(root, "Hips");
+        FitEnemyModel(e);
         enemies.Add(e);
     }
 
@@ -789,6 +853,7 @@ public class FpsGame : MonoBehaviour
         e.gy = e.home.y; e.snap = true; e.navTo = -1; e.stepAcc = 0f;
         e.st = AIState.Advance; e.stT = 0f; e.think = 0f; e.nadeCd = UnityEngine.Random.Range(6f, 16f); e.lastSeen = 99f; e.cover = Vector3.zero; e.lastKnown = e.home; e.flankSide = UnityEngine.Random.value < 0.5f ? -1 : 1;
         e.target = -1; e.shootCd = UnityEngine.Random.Range(0.6f, 1.6f); e.voiceCd = 0f;
+        e.aware = 0f; e.hearT = -99f; e.hearLoud = 0f;
         foreach (var r in e.rs) r.enabled = true;
         e.t.gameObject.SetActive(true);
         if (e.h != null) { e.h.Revive(); }
@@ -950,6 +1015,119 @@ public class FpsGame : MonoBehaviour
         e.h.visual.localPosition = lp;
     }
 
+    // ---------------------------------------------------------------- perception
+    // A soldier's eyes: a cone in front of him, a range that widens once he is already looking, and
+    // a ray for the line. The ray is cast at the target and stopped by whatever stands in front of
+    // it, but a hit on the target himself counts as seeing him - the old check cast to a point
+    // inside the player's own capsule, so his capsule was always the first thing the ray met and no
+    // enemy in the game could ever see the player at all.
+    bool Sees(Enemy e, Vector3 eye, Vector3 aim, Transform target, float range, float halfAngleDeg)
+    {
+        var d = aim - eye;
+        float len = d.magnitude;
+        if (len > range || len < 0.05f) return false;
+        var flat = aim - e.t.position; flat.y = 0f;
+        if (flat.sqrMagnitude > 0.09f && Vector3.Dot(e.t.forward, flat.normalized) < Mathf.Cos(halfAngleDeg * Mathf.Deg2Rad)) return false;
+        RaycastHit hit;
+        if (!Physics.Raycast(eye, d / len, out hit, len, NavMask, QueryTriggerInteraction.Ignore)) return true;
+        return target != null && RootOf(hit.collider) == target;
+    }
+
+    static Transform RootOf(Collider c)
+    {
+        if (c == null) return null;
+        var t = c.transform;
+        while (t.parent != null) t = t.parent;
+        return t;
+    }
+
+    static Transform DeepBone(Transform t, string token)
+    {
+        if (t.name.ToLower().Contains(token.ToLower())) return t;
+        for (int i = 0; i < t.childCount; i++) { var r = DeepBone(t.GetChild(i), token); if (r != null) return r; }
+        return null;
+    }
+
+    // The soldier is a sourced FBX: its pivot, its scale and the bounds the importer reports are its
+    // own business, and those bounds are grown 1.8x downwards for animation culling, so measuring the
+    // mesh put some soldiers a leg deep in the road and left others hovering above it. Measure the rig
+    // instead - the span from his own sole bones to his head bone, and where those soles actually sit -
+    // which is the same two numbers for any model anyone drops in later.
+    void FitEnemyModel(Enemy e)
+    {
+        var h = e.h;
+        if (h == null || h.visual == null) return;
+        if (h.footL == null || h.footR == null || h.headBone == null) { Debug.Log("FIT " + e.t.name + " no bones"); return; }
+        float span = h.headBone.position.y - Mathf.Min(h.footL.position.y, h.footR.position.y);
+        if (span > 0.2f)
+        {
+            float k = 1.62f / span;
+            if (k > 0.25f && k < 4f) h.visual.localScale = h.visual.localScale * k;
+        }
+        float low = Mathf.Min(h.footL.position.y, h.footR.position.y);
+        h.visual.localPosition = h.visual.localPosition + Vector3.up * ((e.t.position.y + h.sole) - low);
+        e.baseVisY = h.visual.localPosition.y;
+        Debug.Log("FIT " + e.t.name + " span " + span.ToString("0.000") + " scale " + h.visual.localScale.y.ToString("0.000") +
+                  " visY " + h.visual.localPosition.y.ToString("0.000") + " foot " + low.ToString("0.000") + " root " + e.t.position.y.ToString("0.000"));
+    }
+
+    // ---------------------------------------------------------------- hearing
+    // He does not need to see you to know where you are. A rifle shot, a boot on the road and a
+    // grenade going off all put a point in his head and raise how sure he is that somebody is there.
+    void HearNoise(Vector3 p, float radius, float gain)
+    {
+        for (int i = 0; i < enemies.Count; i++)
+        {
+            var e = enemies[i];
+            if (e == null || e.t == null || e.hp <= 0f) continue;
+            float d = Vector3.Distance(e.t.position, p);
+            if (d > radius) continue;
+            float k = 1f - Mathf.Clamp01(d / radius);
+            e.hearPos = p; e.hearT = Time.time; e.hearLoud = Mathf.Max(e.hearLoud, k * gain);
+            if (e.lastSeen > 1.2f) e.lastKnown = p;
+            e.aware = Mathf.Max(e.aware, 0.22f + 0.55f * k * gain);
+        }
+    }
+
+    Vector3 stepFrom; float stepT;
+    // Read from the player's own state rather than hooked into the weapon: the game already stamps
+    // the frame a round left his barrel, and his speed says whether his boots are making noise.
+    void HearPlayer(float dt, Vector3 pp)
+    {
+        if (Time.time - lastShotT < 0.06f) HearNoise(pp, 48f, 1f);
+        var a = new Vector3(pp.x, 0f, pp.z); var b = new Vector3(stepFrom.x, 0f, stepFrom.z);
+        float moved = Vector3.Distance(a, b);
+        stepT += dt;
+        if (moved > 1.6f)
+        {
+            float sp = moved / Mathf.Max(stepT, 0.0001f);
+            stepFrom = pp; stepT = 0f;
+            if (sp > 2.6f && crouchT < 0.5f) HearNoise(pp, 15f, 0.5f);
+        }
+        else if (stepT > 1f) { stepFrom = pp; stepT = 0f; }
+    }
+
+    // A body that has been shot lies on the road, not through it. The death pose turns the model
+    // around the pivot between his boots, which is right for standing and wrong for lying down, so
+    // half of him ended up under the tarmac. This measures the lowest bone of the pose each frame
+    // after the animation has run and rests it on the floor.
+    void GroundDead(Enemy e, float dt)
+    {
+        var h = e.h;
+        if (h == null || h.visual == null) return;
+        float low = float.MaxValue;
+        if (h.headBone != null) low = Mathf.Min(low, h.headBone.position.y);
+        if (e.hips != null) low = Mathf.Min(low, e.hips.position.y);
+        if (h.footL != null) low = Mathf.Min(low, h.footL.position.y);
+        if (h.footR != null) low = Mathf.Min(low, h.footR.position.y);
+        if (low > 1e6f) return;
+        float gy; string what;
+        if (!GroundY(e.t.position, out gy, out what)) return;
+        float d = (gy + 0.12f) - low;
+        if (Mathf.Abs(d) < 0.01f) return;
+        h.visual.localPosition = h.visual.localPosition + Vector3.up * d;
+    }
+
     // A temporary readout for this one build: the measured floor under every soldier against his own
     // Y and his lowest foot, on screen for the first fifteen seconds of a match so it can be
     // screenshotted without a PC, a cable or a log reader. It removes itself; nothing else depends on it.
@@ -984,7 +1162,8 @@ public class FpsGame : MonoBehaviour
         for (int i = 0; i < enemies.Count; i++)
         {
             var e = enemies[i];
-            if (e == null || e.t == null || e.h == null || e.hp <= 0f) continue;
+            if (e == null || e.t == null || e.h == null) continue;
+            if (e.hp <= 0f) { GroundDead(e, dt); continue; }
             FeetAlign(e, dt);
         }
         if (state != St.Playing) return;
@@ -1092,7 +1271,10 @@ public class FpsGame : MonoBehaviour
         if (e.team == TeamRival && !dead)
         {
             float dp = (pp - e.t.position).sqrMagnitude;
-            if (dp < bd) { bd = dp; best = -1; tp = pp; isPlayer = true; }
+            // the player is the one who came here to shoot them, so a rival squad engages him even
+            // when a soldier of the other squad happens to stand a little closer. A man who walks
+            // past the rifle pointed at him to shoot at somebody else is the "stupid" he named.
+            if (dp < bd * 2.25f) { bd = dp; best = -1; tp = pp; isPlayer = true; }
         }
         return best;
     }
@@ -1116,6 +1298,7 @@ public class FpsGame : MonoBehaviour
     void UpdateEnemies(float dt)
     {
         var pp = cc.transform.position;
+        HearPlayer(dt, pp);
         foreach (var e in enemies)
         {
             if (!e.t.gameObject.activeSelf) continue;
@@ -1136,9 +1319,27 @@ public class FpsGame : MonoBehaviour
             if (ti < 0 && !isPlayer) continue;
             var flat = tp - ep; flat.y = 0;
             float d = Vector3.Distance(ep, tp);
-            bool los = d < 55f && !Physics.Linecast(eye, tp + Vector3.up * 1.15f, NavMask);
-            if (!e.alert && los && d < 45f) { e.alert = true; Say(e, voiceShout, 0.85f, 3f); Say(e, cCallContact, 1f, 0f); }
-            else if (e.alert && los && UnityEngine.Random.value < dt * 0.06f) Say(e, UnityEngine.Random.value < 0.5f ? cCallCover : cCallMove, 0.85f, 9f);
+            // ---- perception: a cone in front of him, a ray that is allowed to land on the target,
+            // and ears. What comes out is one number, aware, and everything below reads that instead
+            // of a raw line-of-sight flag.
+            var tgt = isPlayer ? cc.transform : (ti >= 0 ? enemies[ti].t : null);
+            bool canSee = Sees(e, eye, tp + Vector3.up * 1.15f, tgt, e.alert ? 62f : 48f, e.alert ? 78f : 52f);
+            if (canSee)
+            {
+                bool first = !e.alert;
+                e.lastSeen = 0f; e.lastKnown = tp;
+                e.aware = Mathf.Min(1f, e.aware + dt * 2.8f);
+                if (first) { Say(e, voiceShout, 0.85f, 3f); Say(e, cCallContact, 1f, 0f); }
+            }
+            else
+            {
+                e.lastSeen += dt;
+                e.aware = Mathf.Max(0f, e.aware - dt * (e.lastSeen > 8f ? 0.4f : 0.07f));
+            }
+            // a sound close by puts him on alert with nothing in sight at all
+            if (Time.time - e.hearT < 2.5f) e.aware = Mathf.Max(e.aware, 0.22f + 0.55f * e.hearLoud);
+            e.alert = e.aware > 0.45f;
+            if (e.alert && canSee && UnityEngine.Random.value < dt * 0.06f) Say(e, UnityEngine.Random.value < 0.5f ? cCallCover : cCallMove, 0.85f, 9f);
             // ---------------- squad AI: cover, advance, flank, suppress, retreat, grenade
             int mates = 0, foes = 0; float mateNear = 999f;
             foreach (var o in enemies)
@@ -1147,9 +1348,6 @@ public class FpsGame : MonoBehaviour
                 if (o.team == e.team) { mates++; mateNear = Mathf.Min(mateNear, Vector3.Distance(o.t.position, ep)); }
                 else foes++;
             }
-            bool canSee = los && d < 45f;
-            if (canSee) { e.lastSeen = 0f; e.lastKnown = tp; } else e.lastSeen += dt;
-            if (e.alert && e.lastSeen > 6f) e.alert = false;   // lost him: stop holding an aim pose at empty air
             UpdateDirector(dt);
             e.stT += dt; e.think -= dt; e.nadeCd -= dt;
             if (Time.time > squadNext[e.team])
@@ -1284,6 +1482,8 @@ public class FpsGame : MonoBehaviour
                       SpawnGlow(mz, 0.5f, 1.4f, 0.32f, new Color(1f, 0.62f, 0.22f, 0.85f), true); }
                     if (e.h != null) e.h.Play(Human.A.Shoot);
                     PlayGunAt(e, (Vector3.Distance(e.t.position, cc.transform.position) > 25f ? gunFar : gunC)[UnityEngine.Random.Range(0, 3)], 0.7f);
+                    // a firefight is loud: the rest of his squad comes to look, and so does the other one
+                    HearNoise(e.t.position, 34f, 0.75f);
                     float hitP = Mathf.Clamp(0.60f - d * 0.010f, 0.12f, 0.5f) * (e.st == AIState.Suppress ? 0.6f : 1f);
                     if (e.cls == 1) hitP = Mathf.Clamp(0.85f - d * 0.004f, 0.25f, 0.8f);
                     if (e.cls == 2) hitP *= 0.75f;
@@ -3391,6 +3591,8 @@ public class FpsGame : MonoBehaviour
 
     void Explode(Vector3 p)
     {
+        // a grenade is heard across the yard, whichever side threw it
+        HearNoise(p, 55f, 1.3f);
         if (Sfx.I != null) Sfx.I.GrenadeBoom(); else if (cBoom != null && cBoom.Length > 0) PlayFx(cBoom[UnityEngine.Random.Range(0, cBoom.Length)], 1.35f);
         if (Sfx.I != null) Sfx.I.Gibs();
         if (Vfx.Ready) Vfx.Explosion(p, new Vector3(p.x, p.y - 0.15f, p.z));
