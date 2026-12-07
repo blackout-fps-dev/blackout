@@ -270,7 +270,7 @@ public static class ShotCapture
         {
             // template arms: one placement per frame, so a single pass shows which offset actually
             // puts the hands on the weapon instead of costing a build per guess
-            for (int t = 0; t < 7; t++)
+            for (int t = 0; t < 9; t++)
             {
                 try { game.CapArmsAnim(t); } catch { }
                 err = PrepArms(0, st, yaw0, 0f, 0f, 0f);

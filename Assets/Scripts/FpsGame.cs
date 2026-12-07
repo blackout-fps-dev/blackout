@@ -2140,7 +2140,12 @@ public class FpsGame : MonoBehaviour
             var an = tinst.GetComponentInChildren<Animator>();
             if (an == null) an = tinst.AddComponent<Animator>();
             if (ac != null) { an.runtimeAnimatorController = ac; an.applyRootMotion = false; }
-            foreach (var smr0 in tinst.GetComponentsInChildren<SkinnedMeshRenderer>()) smr0.updateWhenOffscreen = true;
+            foreach (var smr0 in tinst.GetComponentsInChildren<SkinnedMeshRenderer>())
+            {
+                smr0.updateWhenOffscreen = true;
+                Debug.Log("ARMS: template mesh " + smr0.name + " bounds size " + smr0.bounds.size.ToString("F3")
+                    + " center " + smr0.bounds.center.ToString("F3") + " bones " + (smr0.bones == null ? 0 : smr0.bones.Length));
+            }
             armsAnim = true; armsReady = true;
             armAnimPos = new Vector3(0.02f, -0.18f, 0.42f); armAnimEul = Vector3.zero; armAnimScale = 1f;
             Debug.Log("ARMS: template arms up, controller " + (ac != null ? ac.name : "none") + ", animator " + (an != null)
@@ -2423,6 +2428,9 @@ public class FpsGame : MonoBehaviour
             case 4: armAnimScale = 1.25f; break;
             case 5: armAnimScale = 0.8f; break;
             case 6: armAnimEul = new Vector3(-8f, 0f, 0f); armAnimPos = new Vector3(0.02f, -0.20f, 0.46f); break;
+            // the model may be authored in centimetres or in metres; these two settle which
+            case 7: armAnimScale = 0.01f; break;
+            case 8: armAnimScale = 100f; break;
         }
     }
 
