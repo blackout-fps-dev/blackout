@@ -10,9 +10,12 @@ using UnityEngine;
 // the player build: it is a second editor process, started by BuildScript.CaptureShots, with a
 // virtual display and software OpenGL.
 //
-// It is driven by EditorApplication.update, not by a loop. A blocking loop on the main thread stops
-// the editor from ticking, so play mode never actually enters and the game never boots - which is
-// exactly what the first attempt at this did.
+// Two things this has to survive, both learned the hard way:
+//  - it is driven by EditorApplication.update, not by a loop. A blocking loop on the main thread
+//    stops the editor from ticking, play mode never enters, and the game never boots.
+//  - entering play mode reloads the script domain, which wipes every static field here. SessionState
+//    survives that, so the sequence picks itself back up, and the game reference is looked up again
+//    instead of trusted.
 [InitializeOnLoad]
 public static class ShotCapture
 {
@@ -22,12 +25,11 @@ public static class ShotCapture
     static IEnumerator seq;
     static double t0;
 
-    // after a domain reload the static fields are gone; SessionState survives it, so the sequence
-    // can be picked back up instead of the editor sitting there doing nothing
     static ShotCapture()
     {
         if (SessionState.GetBool(ACTIVE, false))
         {
+            t0 = EditorApplication.timeSinceStartup;
             if (seq == null) seq = Sequence();
             EditorApplication.update += Tick;
         }
@@ -38,7 +40,6 @@ public static class ShotCapture
         try
         {
             Directory.CreateDirectory("Shots");
-            // play mode without a domain reload keeps the references above alive and skips a rebuild
             EditorSettings.enterPlayModeOptionsEnabled = true;
             EditorSettings.enterPlayModeOptions = EnterPlayModeOptions.DisableDomainReload;
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -53,7 +54,7 @@ public static class ShotCapture
         }
         catch (System.Exception e)
         {
-            Debug.LogWarning("SHOTS: failed: " + e);
+            Debug.LogWarning("SHOTS: failed " + One(e));
             Finish(1);
         }
     }
@@ -68,7 +69,7 @@ public static class ShotCapture
         }
         catch (System.Exception e)
         {
-            Debug.LogWarning("SHOTS: failed: " + e);
+            Debug.LogWarning("SHOTS: failed " + One(e));
             Finish(1);
         }
     }
@@ -84,6 +85,14 @@ public static class ShotCapture
     static IEnumerable<int> Frames(int n)
     {
         for (int i = 0; i < n; i++) yield return i;
+    }
+
+    static string One(System.Exception e)
+    {
+        string st = e.StackTrace ?? "";
+        int nl = st.IndexOf('\n');
+        if (nl > 0) st = st.Substring(0, nl);
+        return e.GetType().Name + ": " + e.Message + " @ " + st.Trim();
     }
 
     class Shot { public string name; public Vector3 pos; public float yaw, pitch, ads; public int weapon = -1, lookEnemy = -1; public bool lookMid; }
@@ -105,17 +114,22 @@ public static class ShotCapture
             if (n > 6000) { Debug.LogWarning("SHOTS: the game never finished booting, frames=" + Time.frameCount); yield break; }
             yield return null;
         }
-        Debug.Log("SHOTS: ready after " + n + " frames");
+        // a domain reload on the way into play mode empties the static above; the game object itself
+        // is still in the scene, so ask the scene for it rather than trusting the field
+        if (game == null) game = Object.FindFirstObjectByType<FpsGame>();
+        Debug.Log("SHOTS: ready after " + n + " frames, game=" + (game != null));
+        if (game == null) yield break;
 
         foreach (var f in Frames(40)) yield return null;
-        game.CapPlay();
+        string err = TryPlay();
+        if (err != null) { Debug.LogWarning("SHOTS: start game failed " + err); yield break; }
         foreach (var f in Frames(40)) yield return null;
 
         // is the soldier's animation actually running? two pose samples a few frames apart
-        float p0 = game.CapAnimPose();
+        float p0 = SafePose();
         foreach (var f in Frames(40)) yield return null;
-        float p1 = game.CapAnimPose();
-        Debug.Log("ANIMCHECK " + game.CapAnimInfo() + " poseA=" + p0.ToString("F2") + " poseB=" + p1.ToString("F2")
+        float p1 = SafePose();
+        Debug.Log("ANIMCHECK " + SafeAnimInfo() + " poseA=" + p0.ToString("F2") + " poseB=" + p1.ToString("F2")
             + " delta=" + Mathf.Abs(p1 - p0).ToString("F2"));
 
         Vector3 st = MetroMap.PlayerStart;
@@ -143,50 +157,111 @@ public static class ShotCapture
 
         foreach (var s in shots)
         {
-            if (s.weapon >= 0) { game.CapWeapon(s.weapon); foreach (var f in Frames(20)) yield return null; }
+            int wait = 6;
+            err = PrepShot(s, ref wait);
+            if (err != null) { Debug.LogWarning("SHOTS: prep " + s.name + " failed " + err); continue; }
+            foreach (var f in Frames(wait)) yield return null;
+            err = SafeShot(s.name);
+            if (err != null) Debug.LogWarning("SHOTS: shot " + s.name + " failed " + err);
+        }
+
+        // first person arms: one frame per candidate hand pose, so a single run answers the question
+        // "which way round does the palm go" instead of costing a build per guess
+        bool arms = false;
+        try { arms = game.CapArmsReady; } catch { }
+        if (arms)
+        {
+            string[] armNames = { "30_arms_hip", "31_arms_ads", "32_arms_down", "33_arms_turn", "34_arms_mid" };
+            float[] armPitch = { 0f, 0f, -38f, 0f, 0f };
+            float[] armYawAdd = { 0f, 0f, 0f, 70f, 0f };
+            float[] armAds = { 0f, 1f, 0f, 0f, 0.4f };
+            game.CapWeapon(0);
+            for (int v = 0; v < 6; v++)
+            {
+                err = PrepArms(v, st, yaw0, 0f, 0f, 0f);
+                if (err != null) { Debug.LogWarning("SHOTS: arms v" + v + " failed " + err); continue; }
+                foreach (var f in Frames(8)) yield return null;
+                err = SafeShot("20_arms_v" + v);
+                if (err != null) Debug.LogWarning("SHOTS: shot v" + v + " failed " + err);
+            }
+            err = PrepArms(0, st, yaw0, 0f, 0f, 0f);
+            for (int i = 0; i < armNames.Length && err == null; i++)
+            {
+                err = PrepArms(0, st, yaw0, armPitch[i], armYawAdd[i], armAds[i]);
+                if (err != null) { Debug.LogWarning("SHOTS: " + armNames[i] + " failed " + err); break; }
+                foreach (var f in Frames(8)) yield return null;
+                err = SafeShot(armNames[i]);
+                if (err != null) Debug.LogWarning("SHOTS: shot " + armNames[i] + " failed " + err);
+            }
+            // the hold has to survive every weapon, not just the rifle
+            for (int w = 0; w < FpsGame.GunModel.Length; w++)
+            {
+                string wn = (w == 4 ? "knife" : FpsGame.GunModel[w]);
+                err = PrepHold(w, st, yaw0, 0f);
+                if (err != null) { Debug.LogWarning("SHOTS: hold " + wn + " failed " + err); continue; }
+                foreach (var f in Frames(12)) yield return null;
+                err = SafeShot("4" + w + "_hold_" + wn);
+                if (err != null) Debug.LogWarning("SHOTS: shot hold " + wn + " failed " + err);
+                err = PrepHold(w, st, yaw0, 1f);
+                if (err != null) continue;
+                foreach (var f in Frames(8)) yield return null;
+                err = SafeShot("4" + w + "_holdads_" + wn);
+                if (err != null) Debug.LogWarning("SHOTS: shot holdads " + wn + " failed " + err);
+            }
+            try { game.CapWeapon(0); } catch { }
+        }
+        else Debug.Log("SHOTS: the arms rig did not load, no arm frames");
+
+        Debug.Log("SHOTS: done");
+    }
+
+    static string TryPlay()
+    {
+        try { game.CapPlay(); return null; }
+        catch (System.Exception e) { return One(e); }
+    }
+
+    static float SafePose()
+    {
+        try { return game.CapAnimPose(); } catch { return -1f; }
+    }
+
+    static string SafeAnimInfo()
+    {
+        try { return game.CapAnimInfo(); } catch (System.Exception e) { return "no anim info: " + One(e); }
+    }
+
+    static string SafeShot(string name)
+    {
+        try { ShotPng(name); return null; }
+        catch (System.Exception e) { return One(e); }
+    }
+
+    static string PrepShot(Shot s, ref int wait)
+    {
+        try
+        {
+            if (s.weapon >= 0) { game.CapWeapon(s.weapon); wait = 20; }
             float yaw = s.yaw, pitch = s.pitch;
             // an enemy keeps walking while the shots are taken, so aim at where it is now
             if (s.lookEnemy >= 0) { yaw = YawTo(s.pos + Vector3.up * 1.62f, game.CapEnemy(s.lookEnemy) + Vector3.up * 1.05f); pitch = -6f; }
             else if (s.lookMid) { yaw = YawTo(s.pos + Vector3.up * 1.62f, game.CapMid() + Vector3.up * 1.0f); pitch = -4f; }
             game.CapPose(s.pos, yaw, pitch, s.ads);
-            foreach (var f in Frames(6)) yield return null;
-            ShotPng(s.name);
+            return null;
         }
+        catch (System.Exception e) { return One(e); }
+    }
 
-        // first person arms: one frame per candidate hand pose, so a single run answers the question
-        // "which way round does the palm go" instead of costing a build per guess
-        if (game.CapArmsReady)
-        {
-            game.CapWeapon(0);
-            for (int v = 0; v < 6; v++)
-            {
-                game.CapArms(v);
-                game.CapPose(st, yaw0, 0f, 0f);
-                foreach (var f in Frames(8)) yield return null;
-                ShotPng("20_arms_v" + v);
-            }
-            game.CapArms(0);
-            game.CapPose(st, yaw0, 0f, 0f); foreach (var f in Frames(8)) yield return null; ShotPng("30_arms_hip");
-            game.CapPose(st, yaw0, 0f, 1f); foreach (var f in Frames(8)) yield return null; ShotPng("31_arms_ads");
-            game.CapPose(st, yaw0, -38f, 0f); foreach (var f in Frames(8)) yield return null; ShotPng("32_arms_down");
-            game.CapPose(st, yaw0 + 70f, 0f, 0f); foreach (var f in Frames(8)) yield return null; ShotPng("33_arms_turn");
-            game.CapPose(st, yaw0, 0f, 0.4f); foreach (var f in Frames(8)) yield return null; ShotPng("34_arms_mid");
-            // the hold has to survive every weapon, not just the rifle
-            for (int w = 0; w < FpsGame.GunModel.Length; w++)
-            {
-                game.CapWeapon(w);
-                game.CapPose(st, yaw0, 0f, 0f);
-                foreach (var f in Frames(10)) yield return null;
-                ShotPng("4" + w + "_hold_" + (w == 4 ? "knife" : FpsGame.GunModel[w]));
-                game.CapPose(st, yaw0, 0f, 1f);
-                foreach (var f in Frames(8)) yield return null;
-                ShotPng("4" + w + "_holdads_" + (w == 4 ? "knife" : FpsGame.GunModel[w]));
-            }
-            game.CapWeapon(0);
-        }
-        else Debug.Log("SHOTS: the arms rig did not load, no arm frames");
+    static string PrepArms(int v, Vector3 pos, float yaw, float pitch, float yawAdd, float ads)
+    {
+        try { game.CapArms(v); game.CapPose(pos, yaw + yawAdd, pitch, ads); return null; }
+        catch (System.Exception e) { return One(e); }
+    }
 
-        Debug.Log("SHOTS: done, " + links.Count + " uploaded");
+    static string PrepHold(int w, Vector3 pos, float yaw, float ads)
+    {
+        try { game.CapWeapon(w); game.CapPose(pos, yaw, 0f, ads); return null; }
+        catch (System.Exception e) { return One(e); }
     }
 
     static float YawTo(Vector3 from, Vector3 to)
@@ -194,8 +269,6 @@ public static class ShotCapture
         Vector3 d = to - from;
         return Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
     }
-
-    static readonly List<string> links = new List<string>();
 
     static void ShotPng(string name)
     {
@@ -223,10 +296,6 @@ public static class ShotCapture
                 Emit(name, Scale(tex, 640, 360), 76);
                 Emit(name + "_hand", Crop(tex, 0.30f, 0f, 1f, 0.66f), 84);
             }
-        }
-        catch (System.Exception e)
-        {
-            Debug.LogWarning("SHOT " + name + " failed: " + e.Message);
         }
         finally
         {
