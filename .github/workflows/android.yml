@@ -2,11 +2,10 @@ name: Android build
 
 on:
   workflow_dispatch:
-  push:
-    branches: [fps]
 
+# its own concurrency group: a push here must never cancel the main game's build
 concurrency:
-  group: android-build
+  group: hayy-build
   cancel-in-progress: true
 
 jobs:
@@ -58,36 +57,14 @@ jobs:
               if [ "$ok" != "1" ]; then echo "ACTIVATION FAILED - stopping"; exit 1; fi
               df -h / || true
               /opt/unity/Editor/Unity -batchmode -nographics -projectPath /project \
-                -executeMethod BuildScript.BuildAndroid -buildTarget Android \
+                -executeMethod HayyBuild.BuildAndroid -buildTarget Android \
                 -quit -logFile -
             '
-
-      - name: Encode the capture clip
-        if: always()
-        run: |
-          # the runner image does not carry ffmpeg, and a clip that silently fails to encode is a
-          # clip that does not exist
-          if ! command -v ffmpeg >/dev/null 2>&1; then sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; fi
-          if [ -d Builds/vidframes ]; then
-            echo "frames: $(ls Builds/vidframes | wc -l)"
-            ffmpeg -y -framerate 30 -i Builds/vidframes/f%04d.jpg -c:v libx264 -pix_fmt yuv420p -crf 23 -movflags +faststart Builds/capture.mp4 || echo "ffmpeg failed"
-            ls -l Builds/capture.mp4 || true
-          else
-            echo "no video frames, no clip"
-          fi
-
-      - name: Upload the capture clip
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: fps-capture-video
-          path: Builds/capture.mp4
-          if-no-files-found: warn
 
       - name: Upload the APK
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: fps-apk
-          path: Builds/FpsPrototype.apk
+          name: hayy-apk
+          path: Builds/HayyPrototype.apk
           if-no-files-found: warn
