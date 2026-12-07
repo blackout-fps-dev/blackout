@@ -86,6 +86,9 @@ public class FpsGame : MonoBehaviour
     // IK so the hands sit ON the weapon instead of being primitives parked beside it. The primitive
     // gloves below stay in the file as the fallback if the model is ever missing from the build.
     Transform armRoot, armClavR, armBicepR, armForeR, armWristR, armClavL, armBicepL, armForeL, armWristL;
+    // capture only: shifts the whole viewmodel (weapon and the hands riding on it) so one build can
+    // photograph seven placements and he picks the frame instead of us guessing at it
+    Vector3 vmBias = Vector3.zero;
     readonly List<Transform> fingersR = new List<Transform>(), fingersL = new List<Transform>();
     readonly List<Quaternion> fingerRestR = new List<Quaternion>(), fingerRestL = new List<Quaternion>();
     bool armsReady;
@@ -2134,7 +2137,8 @@ public class FpsGame : MonoBehaviour
         if (tplPf != null)
         {
             var tinst = Instantiate(tplPf); tinst.name = "ArmsTpl";
-            armRoot = tinst.transform; armRoot.SetParent(cam, false);
+            // the weapon is the anchor: the hands ride on it, so moving the weapon moves the hands
+            armRoot = tinst.transform; armRoot.SetParent(weapon, false);
             armBaseScale = armRoot.localScale;
             var ac = Resources.Load<RuntimeAnimatorController>("Models/ArmsTpl/ArmsIdle");
             var an = tinst.GetComponentInChildren<Animator>();
@@ -2145,9 +2149,29 @@ public class FpsGame : MonoBehaviour
                 smr0.updateWhenOffscreen = true;
                 Debug.Log("ARMS: template mesh " + smr0.name + " bounds size " + smr0.bounds.size.ToString("F3")
                     + " center " + smr0.bounds.center.ToString("F3") + " bones " + (smr0.bones == null ? 0 : smr0.bones.Length));
+                var mats = smr0.sharedMaterials;
+                for (int mi = 0; mi < mats.Length; mi++)
+                {
+                    var m0 = mats[mi];
+                    Debug.Log("ARMS: material " + mi + " " + (m0 == null ? "null"
+                        : m0.name + " shader " + (m0.shader != null ? m0.shader.name : "null")
+                          + " tex " + (m0.mainTexture != null ? m0.mainTexture.name : "NONE")));
+                }
+                // the white block is a material that came through without its texture, not a lighting
+                // problem: give those slots a hand colour so the arm reads as a hand in any light
+                if (mats.Length > 0 && (mats[0] == null || mats[0].mainTexture == null))
+                {
+                    var fix = new Material(Shader.Find("Standard"));
+                    fix.color = new Color(0.78f, 0.60f, 0.47f);
+                    fix.SetFloat("_Glossiness", 0.15f);
+                    for (int mi = 0; mi < mats.Length; mi++) mats[mi] = fix;
+                    smr0.sharedMaterials = mats;
+                    Debug.Log("ARMS: material replaced with a hand colour on " + smr0.name);
+                }
             }
             armsAnim = true; armsReady = true;
-            armAnimPos = new Vector3(0.02f, -0.18f, 0.42f); armAnimEul = Vector3.zero; armAnimScale = 1f;
+            // the same place on screen as before, now expressed relative to the weapon instead of the camera
+            armAnimPos = new Vector3(-0.20f, 0.04f, -0.03f); armAnimEul = Vector3.zero; armAnimScale = 1f;
             Debug.Log("ARMS: template arms up, controller " + (ac != null ? ac.name : "none") + ", animator " + (an != null)
                 + ", skinned meshes " + tinst.GetComponentsInChildren<SkinnedMeshRenderer>().Length
                 + ", renderers " + tinst.GetComponentsInChildren<Renderer>().Length);
@@ -2419,19 +2443,20 @@ public class FpsGame : MonoBehaviour
     // offset actually puts the hands on the weapon
     public void CapArmsAnim(int v)
     {
-        armAnimPos = new Vector3(0.02f, -0.18f, 0.42f); armAnimEul = Vector3.zero; armAnimScale = 1f;
+        armAnimPos = new Vector3(-0.20f, 0.04f, -0.03f); armAnimEul = Vector3.zero; armAnimScale = 1f;
+        vmBias = Vector3.zero;
         switch (v)
         {
-            case 1: armAnimPos = new Vector3(0.06f, -0.22f, 0.50f); break;
-            case 2: armAnimPos = new Vector3(-0.02f, -0.16f, 0.36f); break;
-            case 3: armAnimEul = new Vector3(0f, -12f, 0f); break;
-            case 4: armAnimScale = 1.25f; break;
-            case 5: armAnimScale = 0.8f; break;
-            case 6: armAnimEul = new Vector3(-8f, 0f, 0f); armAnimPos = new Vector3(0.02f, -0.20f, 0.46f); break;
-            // the model may be authored in centimetres or in metres; these two settle which
-            case 7: armAnimScale = 0.01f; break;
-            case 8: armAnimScale = 100f; break;
+            case 1: vmBias = new Vector3(0.04f, 0f, 0f); break;    // further right
+            case 2: vmBias = new Vector3(-0.04f, 0f, 0f); break;   // further left
+            case 3: vmBias = new Vector3(0f, 0.04f, 0f); break;    // higher
+            case 4: vmBias = new Vector3(0f, -0.04f, 0f); break;   // lower
+            case 5: vmBias = new Vector3(0f, 0f, -0.12f); break;   // closer to the eye
+            case 6: vmBias = new Vector3(0f, 0f, 0.10f); break;    // further from the eye
+            case 7: vmBias = new Vector3(0.03f, -0.03f, -0.06f); break; // right, low and close
+            case 8: vmBias = new Vector3(-0.03f, 0.02f, 0.06f); break;  // left, high and far
         }
+        Debug.Log("ARMSANIM variant " + v + " viewmodel bias " + vmBias.ToString("F3"));
     }
 
     void HandHold(float dt, float ae)
@@ -2748,7 +2773,7 @@ public class FpsGame : MonoBehaviour
             rx += need * 30f;
             rz += need * 10f;
         }
-        weapon.localPosition = Vector3.Lerp(weapon.localPosition, pos, Mathf.Clamp01(dt * 25f));
+        weapon.localPosition = Vector3.Lerp(weapon.localPosition, pos + vmBias, Mathf.Clamp01(dt * 25f));
         weapon.localRotation = Quaternion.Euler(rx + swayY * (1f - 0.7f * ae), ry + swayX * (1f - 0.7f * ae), rz);
         HandHold(dt, ae);
         UpdateShells(dt);
