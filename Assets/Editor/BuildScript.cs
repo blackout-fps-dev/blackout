@@ -64,6 +64,13 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         try { Retarget.Run(); } catch (System.Exception e) { Debug.LogWarning("RETARGET: " + e.Message); }
         if (!File.Exists("Assets/Scenes/Fps.unity") || !File.Exists("Assets/Resources/FpsMats/Fx.mat") || !File.Exists("Assets/Resources/FpsMats/Concrete.mat") || !File.Exists("Assets/Resources/FpsMats/Sky.mat")) MakeAssets();
         ApplySettings();
+        // the night look from the BLACKOUT graphics pack: low ambient, a single directional light and
+        // exponential fog. Guarded, because a graphics pass must never be able to fail the build.
+        try { BlackoutNightSetup.SetupNight(); Debug.Log("GFX: night lighting applied"); }
+        catch (System.Exception e) { Debug.LogWarning("GFX: night setup failed: " + e.Message); }
+#if UNITY_POST_PROCESSING_STACK_V2
+        try { BlackoutPostFXSetup.Run(); } catch (System.Exception e) { Debug.LogWarning("GFX: postfx resources: " + e.Message); }
+#endif
         try { GunRigLog.Run(); } catch (System.Exception e) { Debug.LogWarning("MUZZLE: probe failed: " + e.Message); }
         // the strings table is loaded at runtime, so its completeness check only ever ran on the phone;
         // loading it here puts the same line in the build log where it can be read
