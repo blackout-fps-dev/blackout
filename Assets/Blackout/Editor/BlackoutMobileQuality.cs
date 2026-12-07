@@ -26,7 +26,6 @@ public static class BlackoutMobileQuality
         QualitySettings.shadowProjection = ShadowProjection.StableFit;
         QualitySettings.antiAliasing = 0;                          // FXAA comes from the PostFX layer
         QualitySettings.anisotropicFiltering = AnisotropicFiltering.Enable;
-        QualitySettings.textureQuality = tier == 0 ? 1 : 0;        // 1 = half resolution
         QualitySettings.vSyncCount = 0;
         QualitySettings.skinWeights = SkinWeights.TwoBones;
         QualitySettings.softParticles = false;
