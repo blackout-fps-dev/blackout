@@ -97,3 +97,13 @@ Machine-readable per-file detail for the Sfx folder and the music is in ASSETS_A
   heartbeat, ear-ring after a blast            Assets/Scripts/Sfx.cs
   gunshots, magazines, charge handle, UI tones, pads   Assets/Scripts/FpsSettings.cs (ProcAudio)
   explosion, impact and debris geometry        Assets/Scripts/Vfx.cs (meshes and textures made at runtime)
+
+Weapon sounds, added 2026-12-07 (CC0, commercial use, no credit required):
+  rifle1/2/3.ogg  <- AK-47, AR-15, SKS recordings
+  pistol1/2/3.ogg <- 1911, Walther PPQ recordings
+  smg1/2/3.ogg    <- SMG M45 recording (one take, used for all three slots)
+  shotgun1.ogg    <- Benelli Nova recording
+  Sfx/reload.ogg  <- rifle reload take
+  Sfx/empty.ogg   <- dry fire click
+Source files were 44.1 kHz 16 bit stereo WAV; converted to mono Vorbis here so the 3D gun sources
+pan properly and the APK does not carry ten megabytes of PCM.
