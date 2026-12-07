@@ -95,7 +95,7 @@ public static class ShotCapture
         return e.GetType().Name + ": " + e.Message + " @ " + st.Trim();
     }
 
-    class Shot { public string name; public Vector3 pos; public float yaw, pitch, ads; public int weapon = -1, lookEnemy = -1; public bool lookMid; }
+    class Shot { public string name; public Vector3 pos; public float yaw, pitch, ads; public int weapon = -1, lookEnemy = -1; public bool lookMid, fire; }
 
     static IEnumerator Sequence()
     {
@@ -185,6 +185,9 @@ public static class ShotCapture
         }
         shots.Add(new Shot { name = "06_viewmodel", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 0 });
         shots.Add(new Shot { name = "07_viewmodel_ads", pos = st, yaw = yaw0, pitch = 0f, ads = 1f, weapon = 0 });
+        // his complaint is a floating rifle, so one frame has to catch the hands with the weapon
+        // actually going off rather than sitting still
+        shots.Add(new Shot { name = "09_viewmodel_fire", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 0, fire = true });
         for (int w = 0; w < FpsGame.GunModel.Length; w++)
             shots.Add(new Shot { name = "08_weapon_" + w + "_" + (w == 4 ? "knife" : FpsGame.GunModel[w]), pos = st, yaw = yaw0, pitch = 0f, ads = 0.35f, weapon = w });
 
@@ -285,6 +288,8 @@ public static class ShotCapture
             if (s.lookEnemy >= 0) { yaw = YawTo(s.pos + Vector3.up * 1.62f, game.CapEnemy(s.lookEnemy) + Vector3.up * 1.05f); pitch = -6f; }
             else if (s.lookMid) { yaw = YawTo(s.pos + Vector3.up * 1.62f, game.CapMid() + Vector3.up * 1.0f); pitch = -4f; }
             game.CapPose(s.pos, yaw, pitch, s.ads);
+            // a frame taken while the weapon is firing, so the hands can be judged with the recoil on
+            game.CapInput(s.fire, false, s.ads, s.fire);
             return null;
         }
         catch (System.Exception e) { return One(e); }
