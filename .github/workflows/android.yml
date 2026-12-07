@@ -62,6 +62,25 @@ jobs:
                 -quit -logFile -
             '
 
+      - name: Encode the capture clip
+        if: always()
+        run: |
+          if [ -d Builds/vidframes ]; then
+            echo "frames: $(ls Builds/vidframes | wc -l)"
+            ffmpeg -y -framerate 30 -i Builds/vidframes/f%04d.jpg -c:v libx264 -pix_fmt yuv420p -crf 23 -movflags +faststart Builds/capture.mp4 || echo "ffmpeg failed"
+            ls -l Builds/capture.mp4 || true
+          else
+            echo "no video frames, no clip"
+          fi
+
+      - name: Upload the capture clip
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fps-capture-video
+          path: Builds/capture.mp4
+          if-no-files-found: warn
+
       - name: Upload the APK
         if: always()
         uses: actions/upload-artifact@v4

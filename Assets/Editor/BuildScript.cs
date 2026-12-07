@@ -410,6 +410,22 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
                 + " -executeMethod ShotCapture.Run -logFile /project/capture.log";
             Debug.Log("SHOTS: starting " + cmd);
             Debug.Log(Sh(cmd));
+            // the capture process writes its frames inside the project copy, so the clip frames have
+            // to be brought back out where the workflow can encode them
+            try
+            {
+                const string srcVid = "/tmp/fpscap/Shots/vid";
+                if (Directory.Exists(srcVid))
+                {
+                    Directory.CreateDirectory("Builds/vidframes");
+                    var files = Directory.GetFiles(srcVid, "*.jpg");
+                    System.Array.Sort(files);
+                    foreach (var f in files) File.Copy(f, "Builds/vidframes/" + Path.GetFileName(f), true);
+                    Debug.Log("SHOTS: copied " + files.Length + " video frames to Builds/vidframes");
+                }
+                else Debug.Log("SHOTS: no video frames were written");
+            }
+            catch (System.Exception e) { Debug.LogWarning("SHOTS: video frame copy failed " + e.Message); }
             string log = "";
             try { log = File.ReadAllText("/project/capture.log"); } catch { }
             foreach (var line in log.Split('\n'))

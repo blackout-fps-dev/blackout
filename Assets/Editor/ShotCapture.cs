@@ -150,6 +150,23 @@ public static class ShotCapture
             Vector3 cp = mid + new Vector3(0f, 0f, 7f);
             shots.Add(new Shot { name = "05_enemies", pos = cp, ads = 0f, lookMid = true });
         }
+        // his oldest complaint is soldiers sunk into the floor or sliding, so these are framed low
+        // and level enough that the boots and the ground they stand on are both in the picture
+        Vector3 eb = game.CapEnemy(0);
+        if (eb != Vector3.zero)
+        {
+            Vector3 dir = new Vector3(0.6f, 0f, 0.8f).normalized;
+            Vector3 c6 = eb + dir * 6f; c6.y = eb.y + 1.30f;
+            shots.Add(new Shot { name = "15_soldier_feet", pos = c6, yaw = YawTo(c6, eb), pitch = Mathf.Atan2((eb.y + 0.05f) - c6.y, 6f) * Mathf.Rad2Deg, ads = 0f });
+            Vector3 c3 = eb + dir * 3f; c3.y = eb.y + 0.95f;
+            shots.Add(new Shot { name = "16_soldier_low", pos = c3, yaw = YawTo(c3, eb), pitch = Mathf.Atan2((eb.y + 0.95f) - c3.y, 3f) * Mathf.Rad2Deg, ads = 0f });
+        }
+        Vector3 mb = game.CapMid();
+        if (mb != Vector3.zero)
+        {
+            Vector3 c8 = mb + new Vector3(0f, 2.2f, 8f);
+            shots.Add(new Shot { name = "17_squad_slow", pos = c8, yaw = YawTo(c8, mb), pitch = -9f, ads = 0f });
+        }
         shots.Add(new Shot { name = "06_viewmodel", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 0 });
         shots.Add(new Shot { name = "07_viewmodel_ads", pos = st, yaw = yaw0, pitch = 0f, ads = 1f, weapon = 0 });
         for (int w = 0; w < FpsGame.GunModel.Length; w++)
@@ -211,6 +228,11 @@ public static class ShotCapture
             try { game.CapWeapon(0); } catch { }
         }
         else Debug.Log("SHOTS: the arms rig did not load, no arm frames");
+
+        // ---- continuous pass: a short clip of the game playing, driven by scripted input, so the
+        // motion (walk, bob, ADS, recoil) can be judged rather than guessed from stills
+        var vid = VideoPass(st, yaw0);
+        while (vid.MoveNext()) yield return vid.Current;
 
         Debug.Log("SHOTS: done");
     }
@@ -354,5 +376,88 @@ public static class ShotCapture
         dst.SetPixels(src.GetPixels(ax, ay, w, h));
         dst.Apply();
         return dst;
+    }
+
+    static IEnumerator VideoPass(Vector3 st, float yaw0)
+    {
+        const int FPS = 30;
+        const int SECONDS = 14;
+        Directory.CreateDirectory("Shots/vid");
+        game.CapWeapon(0);
+        game.CapPose(st, yaw0, 0f, 0f);
+        foreach (var f in Frames(10)) yield return null;
+        var cam = game.CapCam != null ? game.CapCam.GetComponent<Camera>() : null;
+        if (cam == null) { Debug.LogWarning("SHOTS: no camera for the video pass"); yield break; }
+        int saved = Time.captureFramerate;
+        Time.captureFramerate = FPS;
+        var rt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32);
+        var tex = new Texture2D(W, H, TextureFormat.RGB24, false);
+        int total = FPS * SECONDS, written = 0;
+        int grenFrame = Mathf.RoundToInt(3.2f * FPS);
+        int swapFrame = Mathf.RoundToInt(9.5f * FPS);
+        int boomFrame = Mathf.RoundToInt(11.5f * FPS);
+        float yawNow = yaw0, turnBase = 0f;
+        bool turning = false, carFramed = false, boomed = false;
+        for (int i = 0; i < total; i++)
+        {
+            float t = i / (float)FPS;
+            bool ads = t >= 2.0f && t < 9.5f;
+            bool fire = t >= 7.2f && t < 7.8f;
+            bool forward = t < 11.0f;
+            Vector3 midNow = game.CapMid();
+            Vector3 cp = cam.transform.position;
+
+            if (t >= 2.0f && t < 5.2f && midNow != Vector3.zero)
+                yawNow = Mathf.MoveTowardsAngle(yawNow, YawTo(cp, midNow), 150f / FPS);
+            else if (t >= 5.2f && t < 7.2f)
+            {
+                if (!turning) { turning = true; turnBase = yawNow; }
+                yawNow = turnBase + 180f * (t - 5.2f) / 2f;
+            }
+            else if (t >= 11.0f && !carFramed)
+            {
+                Vector3 carPos = game.CapNearestCar(80f);
+                if (carPos != Vector3.zero)
+                {
+                    Vector3 off = new Vector3(0.72f, 0f, 0.69f).normalized * 6f + new Vector3(0.5f, 0f, -0.85f).normalized * 2.5f;
+                    Vector3 camPos = carPos + off; camPos.y = carPos.y + 1.75f;
+                    game.CapPose(camPos, YawTo(camPos, carPos), -7f, 0f);
+                    yawNow = YawTo(camPos, carPos);
+                    carFramed = true;
+                    Debug.Log("SHOTS: framed a car at " + carPos.ToString("F1") + " from " + camPos.ToString("F1"));
+                }
+                else Debug.LogWarning("SHOTS: no car found to blow up");
+            }
+
+            if (i == grenFrame) { game.CapGrenade(); Debug.Log("SHOTS: grenade thrown"); }
+            if (i == swapFrame) game.CapWeapon(1);
+            if (i == boomFrame && carFramed && !boomed)
+            {
+                boomed = game.CapBoomNearestCar(80f);
+                Debug.Log("SHOTS: car boom " + boomed);
+            }
+
+            game.CapInput(true, forward, ads, fire);
+            game.CapLook(yawNow, t >= 11.0f ? -7f : 0f);
+            yield return null;
+            try
+            {
+                cam.targetTexture = rt;
+                cam.Render();
+                RenderTexture.active = rt;
+                tex.ReadPixels(new Rect(0, 0, W, H), 0, 0);
+                tex.Apply();
+                cam.targetTexture = null;
+                RenderTexture.active = null;
+                File.WriteAllBytes("Shots/vid/f" + written.ToString("D4") + ".jpg", tex.EncodeToJPG(85));
+                written++;
+            }
+            catch (System.Exception e) { Debug.LogWarning("SHOTS: video frame failed " + e.Message); }
+        }
+        game.CapInput(false, false, 0f, false);
+        Time.captureFramerate = saved;
+        Object.DestroyImmediate(tex);
+        rt.Release();
+        Debug.Log("SHOTS: video wrote " + written + " frames at " + FPS + " fps");
     }
 }

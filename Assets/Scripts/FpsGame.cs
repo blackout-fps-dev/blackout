@@ -175,6 +175,42 @@ public class FpsGame : MonoBehaviour
 
     // ---- capture hooks: used only by the editor screenshot pass (Assets/Editor/ShotCapture.cs)
     public static bool Ready;
+    // Capture only: drive the player with scripted input instead of a finger on the glass, so a
+    // recorded clip shows the real movement code, bob and recoil rather than a camera on rails.
+    bool capInput; bool capForward; float capAds; bool capFire;
+    public void CapInput(bool on, bool forward, float ads, bool fire) { capInput = on; capForward = forward; capAds = ads; capFire = fire; }
+    public void CapLook(float yawDeg, float pitchDeg) { yaw = yawDeg; pitch = pitchDeg; }
+    bool capGren;
+    public void CapGrenade() { capGren = true; }
+    // Capture only: the nearest car to the camera, so a clip can frame one before blowing it up.
+    public Vector3 CapNearestCar(float maxDist)
+    {
+        Transform best = null; float bd = maxDist;
+        var all = Object.FindObjectsByType<Transform>(FindObjectsSortMode.None);
+        for (int i = 0; i < all.Length; i++)
+        {
+            var t2 = all[i];
+            if (t2 == null || !t2.name.StartsWith("Car_") || burntCars.Contains(t2)) continue;
+            float d = Vector3.Distance(t2.position, cam != null ? cam.position : t2.position);
+            if (d < bd) { bd = d; best = t2; }
+        }
+        return best != null ? best.position : Vector3.zero;
+    }
+    public bool CapBoomNearestCar(float maxDist)
+    {
+        Transform best = null; float bd = maxDist;
+        var all = Object.FindObjectsByType<Transform>(FindObjectsSortMode.None);
+        for (int i = 0; i < all.Length; i++)
+        {
+            var t2 = all[i];
+            if (t2 == null || !t2.name.StartsWith("Car_") || burntCars.Contains(t2)) continue;
+            float d = Vector3.Distance(t2.position, cam != null ? cam.position : t2.position);
+            if (d < bd) { bd = d; best = t2; }
+        }
+        if (best == null) return false;
+        CarBoom(best);
+        return true;
+    }
     public Transform CapCam { get { return cam; } }
     public void CapPlay() { StartGame(); }
     public void CapPose(Vector3 pos, float yawDeg, float pitchDeg, float ads)
@@ -1573,6 +1609,12 @@ public class FpsGame : MonoBehaviour
             if (Input.GetKeyDown(KeyCode.G)) grenPressed = true;
             if (Input.GetMouseButtonDown(1)) adsTarget = adsTarget > 0.5f ? 0f : 1f;
         }
+        if (capInput)
+        {
+            moveVec = new Vector2(0f, capForward ? 1f : 0f);
+            fireHeld = capFire;
+            adsTarget = capAds;
+        }
         pitch = Mathf.Clamp(pitch, -85f, 85f);
     }
 
@@ -2447,7 +2489,7 @@ public class FpsGame : MonoBehaviour
         UpdateEnemies(dt);
         UpdateGrenades(dt);
         UpdateDebris(dt);
-        if (grenPressed) ThrowGrenade();
+        if (grenPressed || capGren) { ThrowGrenade(); capGren = false; }
         UpdateThrow(dt);
         UpdateFx(dt);
         if (hurtT > 0) hurtT -= dt;
