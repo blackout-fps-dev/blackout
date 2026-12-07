@@ -404,8 +404,10 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
                 Sh("cp -a /project " + dst);
             }
             if (!Directory.Exists(dst + "/Assets")) { Debug.Log("SHOTS: project copy failed"); return; }
-            string cmd = "timeout 1800 xvfb-run -a " + unity + " -batchmode -force-glcore -projectPath " + dst
-                + " -executeMethod ShotCapture.Run -quit -logFile /project/capture.log";
+            // no -quit: the capture is driven by EditorApplication.update and exits the editor itself
+            // when the last frame is out. -quit would end the process the moment Run() returned.
+            string cmd = "timeout 2400 xvfb-run -a " + unity + " -batchmode -force-glcore -projectPath " + dst
+                + " -executeMethod ShotCapture.Run -logFile /project/capture.log";
             Debug.Log("SHOTS: starting " + cmd);
             Debug.Log(Sh(cmd));
             string log = "";

@@ -1,122 +1,192 @@
+using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 
-// Renders real screenshots from inside the game in a headless editor, then uploads each PNG so the
-// links can be read from the build log. This never runs in the player build: it is a second editor
-// process, started by BuildScript.CaptureShots, with a virtual display and software OpenGL.
+// Renders real screenshots from inside the game in a headless editor, then prints each frame as
+// chunked base64 in the job log so it can be looked at without any public upload. This never runs in
+// the player build: it is a second editor process, started by BuildScript.CaptureShots, with a
+// virtual display and software OpenGL.
+//
+// It is driven by EditorApplication.update, not by a loop. A blocking loop on the main thread stops
+// the editor from ticking, so play mode never actually enters and the game never boots - which is
+// exactly what the first attempt at this did.
+[InitializeOnLoad]
 public static class ShotCapture
 {
     const int W = 1280, H = 720;
+    const string ACTIVE = "SHOTS_ACTIVE";
     static FpsGame game;
-    static readonly List<string> links = new List<string>();
+    static IEnumerator seq;
+    static double t0;
 
-    class Shot { public string name; public Vector3 pos; public float yaw, pitch, ads; public int weapon = -1, lookEnemy = -1; public bool lookMid; }
+    // after a domain reload the static fields are gone; SessionState survives it, so the sequence
+    // can be picked back up instead of the editor sitting there doing nothing
+    static ShotCapture()
+    {
+        if (SessionState.GetBool(ACTIVE, false))
+        {
+            if (seq == null) seq = Sequence();
+            EditorApplication.update += Tick;
+        }
+    }
 
     public static void Run()
     {
         try
         {
             Directory.CreateDirectory("Shots");
+            // play mode without a domain reload keeps the references above alive and skips a rebuild
+            EditorSettings.enterPlayModeOptionsEnabled = true;
+            EditorSettings.enterPlayModeOptions = EnterPlayModeOptions.DisableDomainReload;
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var go = new GameObject("Game");
             game = go.AddComponent<FpsGame>();
+            SessionState.SetBool(ACTIVE, true);
+            seq = Sequence();
+            t0 = EditorApplication.timeSinceStartup;
+            EditorApplication.update += Tick;
             Debug.Log("SHOTS: entering play mode");
             EditorApplication.EnterPlaymode();
-            float t0 = Time.realtimeSinceStartup;
-            int pumps = 0;
-            while (!FpsGame.Ready && pumps < 4000 && Time.realtimeSinceStartup - t0 < 240f)
-            {
-                EditorApplication.QueuePlayerLoopUpdate();
-                System.Threading.Thread.Sleep(10);
-                pumps++;
-            }
-            Debug.Log("SHOTS: ready=" + FpsGame.Ready + " pumps=" + pumps);
-            if (!FpsGame.Ready) { Debug.LogWarning("SHOTS: the game never finished booting"); EditorApplication.Exit(1); return; }
-            Pump(40);
-            game.CapPlay();
-            Pump(40);
-            // is the soldier's animation actually running? two pose samples a few frames apart
-            float p0 = game.CapAnimPose();
-            Pump(40);
-            float p1 = game.CapAnimPose();
-            Debug.Log("ANIMCHECK " + game.CapAnimInfo() + " poseA=" + p0.ToString("F2") + " poseB=" + p1.ToString("F2")
-                + " delta=" + Mathf.Abs(p1 - p0).ToString("F2"));
-
-            Vector3 st = MetroMap.PlayerStart;
-            float yaw0 = MetroMap.PlayerYaw;
-            var shots = new List<Shot>();
-            shots.Add(new Shot { name = "01_street_high", pos = st + new Vector3(-10f, 9f, -16f), yaw = yaw0, pitch = -16f, ads = 0f });
-            shots.Add(new Shot { name = "02_platform", pos = st, yaw = yaw0, pitch = 0f, ads = 0f });
-            shots.Add(new Shot { name = "03_entrance", pos = st + new Vector3(16f, 0f, 0f), yaw = yaw0, pitch = 0f, ads = 0f });
-            Vector3 e0 = game.CapEnemy(0);
-            if (e0 != Vector3.zero)
-            {
-                Vector3 cp = e0 + new Vector3(2.4f, 0f, 2.4f);
-                shots.Add(new Shot { name = "04_soldier", pos = cp, ads = 0f, lookEnemy = 0 });
-            }
-            Vector3 mid = game.CapMid();
-            if (mid != Vector3.zero)
-            {
-                Vector3 cp = mid + new Vector3(0f, 0f, 7f);
-                shots.Add(new Shot { name = "05_enemies", pos = cp, ads = 0f, lookMid = true });
-            }
-            shots.Add(new Shot { name = "06_viewmodel", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 0 });
-            shots.Add(new Shot { name = "07_viewmodel_ads", pos = st, yaw = yaw0, pitch = 0f, ads = 1f, weapon = 0 });
-            for (int w = 0; w < FpsGame.GunModel.Length; w++)
-                shots.Add(new Shot { name = "08_weapon_" + w + "_" + (w == 4 ? "knife" : FpsGame.GunModel[w]), pos = st, yaw = yaw0, pitch = 0f, ads = 0.35f, weapon = w });
-
-            foreach (var s in shots)
-            {
-                if (s.weapon >= 0) { game.CapWeapon(s.weapon); Pump(20); }
-                float yaw = s.yaw, pitch = s.pitch;
-                // an enemy keeps walking while the shots are taken, so aim at where it is now
-                if (s.lookEnemy >= 0) { yaw = YawTo(s.pos + Vector3.up * 1.62f, game.CapEnemy(s.lookEnemy) + Vector3.up * 1.05f); pitch = -6f; }
-                else if (s.lookMid) { yaw = YawTo(s.pos + Vector3.up * 1.62f, game.CapMid() + Vector3.up * 1.0f); pitch = -4f; }
-                game.CapPose(s.pos, yaw, pitch, s.ads);
-                Pump(6);
-                ShotPng(s.name);
-            }
-            // first person arms: one frame per candidate hand pose, so a single run answers the
-            // question "which way round does the palm go" instead of costing a build per guess
-            if (game.CapArmsReady)
-            {
-                game.CapWeapon(0);
-                for (int v = 0; v < 6; v++)
-                {
-                    game.CapArms(v);
-                    game.CapPose(st, yaw0, 0f, 0f);
-                    Pump(8);
-                    ShotPng("20_arms_v" + v);
-                }
-                game.CapArms(0);
-                game.CapPose(st, yaw0, 0f, 0f); Pump(8); ShotPng("30_arms_hip");
-                game.CapPose(st, yaw0, 0f, 1f); Pump(8); ShotPng("31_arms_ads");
-                game.CapPose(st, yaw0, -38f, 0f); Pump(8); ShotPng("32_arms_down");
-                game.CapPose(st, yaw0 + 70f, 0f, 0f); Pump(8); ShotPng("33_arms_turn");
-                game.CapPose(st, yaw0, 0f, 0.4f); Pump(8); ShotPng("34_arms_mid");
-            }
-            else Debug.Log("SHOTS: the arms rig did not load, no arm frames");
-
-            Debug.Log("SHOTS: done, " + links.Count + " uploaded");
-            foreach (var l in links) Debug.Log("SHOTLINK " + l);
         }
         catch (System.Exception e)
         {
             Debug.LogWarning("SHOTS: failed: " + e);
+            Finish(1);
         }
-        try { EditorApplication.Exit(0); } catch { }
     }
 
-    static void Pump(int frames)
+    static void Tick()
     {
-        for (int i = 0; i < frames; i++)
+        try
         {
-            EditorApplication.QueuePlayerLoopUpdate();
-            System.Threading.Thread.Sleep(12);
+            if (EditorApplication.timeSinceStartup - t0 > 900.0) { Debug.LogWarning("SHOTS: timed out after 15 min"); Finish(1); return; }
+            if (seq == null) return;
+            if (!seq.MoveNext()) { seq = null; Finish(0); }
         }
+        catch (System.Exception e)
+        {
+            Debug.LogWarning("SHOTS: failed: " + e);
+            Finish(1);
+        }
+    }
+
+    static void Finish(int code)
+    {
+        SessionState.SetBool(ACTIVE, false);
+        try { EditorApplication.update -= Tick; } catch { }
+        Debug.Log("SHOTS: exiting " + code);
+        try { EditorApplication.Exit(code); } catch { }
+    }
+
+    static IEnumerable<int> Frames(int n)
+    {
+        for (int i = 0; i < n; i++) yield return i;
+    }
+
+    class Shot { public string name; public Vector3 pos; public float yaw, pitch, ads; public int weapon = -1, lookEnemy = -1; public bool lookMid; }
+
+    static IEnumerator Sequence()
+    {
+        int n = 0;
+        while (!Application.isPlaying)
+        {
+            n++;
+            if (n > 1200) { Debug.LogWarning("SHOTS: play mode never started"); yield break; }
+            yield return null;
+        }
+        Debug.Log("SHOTS: play mode is running");
+        n = 0;
+        while (!FpsGame.Ready)
+        {
+            n++;
+            if (n > 6000) { Debug.LogWarning("SHOTS: the game never finished booting, frames=" + Time.frameCount); yield break; }
+            yield return null;
+        }
+        Debug.Log("SHOTS: ready after " + n + " frames");
+
+        foreach (var f in Frames(40)) yield return null;
+        game.CapPlay();
+        foreach (var f in Frames(40)) yield return null;
+
+        // is the soldier's animation actually running? two pose samples a few frames apart
+        float p0 = game.CapAnimPose();
+        foreach (var f in Frames(40)) yield return null;
+        float p1 = game.CapAnimPose();
+        Debug.Log("ANIMCHECK " + game.CapAnimInfo() + " poseA=" + p0.ToString("F2") + " poseB=" + p1.ToString("F2")
+            + " delta=" + Mathf.Abs(p1 - p0).ToString("F2"));
+
+        Vector3 st = MetroMap.PlayerStart;
+        float yaw0 = MetroMap.PlayerYaw;
+        var shots = new List<Shot>();
+        shots.Add(new Shot { name = "01_street_high", pos = st + new Vector3(-10f, 9f, -16f), yaw = yaw0, pitch = -16f, ads = 0f });
+        shots.Add(new Shot { name = "02_platform", pos = st, yaw = yaw0, pitch = 0f, ads = 0f });
+        shots.Add(new Shot { name = "03_entrance", pos = st + new Vector3(16f, 0f, 0f), yaw = yaw0, pitch = 0f, ads = 0f });
+        Vector3 e0 = game.CapEnemy(0);
+        if (e0 != Vector3.zero)
+        {
+            Vector3 cp = e0 + new Vector3(2.4f, 0f, 2.4f);
+            shots.Add(new Shot { name = "04_soldier", pos = cp, ads = 0f, lookEnemy = 0 });
+        }
+        Vector3 mid = game.CapMid();
+        if (mid != Vector3.zero)
+        {
+            Vector3 cp = mid + new Vector3(0f, 0f, 7f);
+            shots.Add(new Shot { name = "05_enemies", pos = cp, ads = 0f, lookMid = true });
+        }
+        shots.Add(new Shot { name = "06_viewmodel", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 0 });
+        shots.Add(new Shot { name = "07_viewmodel_ads", pos = st, yaw = yaw0, pitch = 0f, ads = 1f, weapon = 0 });
+        for (int w = 0; w < FpsGame.GunModel.Length; w++)
+            shots.Add(new Shot { name = "08_weapon_" + w + "_" + (w == 4 ? "knife" : FpsGame.GunModel[w]), pos = st, yaw = yaw0, pitch = 0f, ads = 0.35f, weapon = w });
+
+        foreach (var s in shots)
+        {
+            if (s.weapon >= 0) { game.CapWeapon(s.weapon); foreach (var f in Frames(20)) yield return null; }
+            float yaw = s.yaw, pitch = s.pitch;
+            // an enemy keeps walking while the shots are taken, so aim at where it is now
+            if (s.lookEnemy >= 0) { yaw = YawTo(s.pos + Vector3.up * 1.62f, game.CapEnemy(s.lookEnemy) + Vector3.up * 1.05f); pitch = -6f; }
+            else if (s.lookMid) { yaw = YawTo(s.pos + Vector3.up * 1.62f, game.CapMid() + Vector3.up * 1.0f); pitch = -4f; }
+            game.CapPose(s.pos, yaw, pitch, s.ads);
+            foreach (var f in Frames(6)) yield return null;
+            ShotPng(s.name);
+        }
+
+        // first person arms: one frame per candidate hand pose, so a single run answers the question
+        // "which way round does the palm go" instead of costing a build per guess
+        if (game.CapArmsReady)
+        {
+            game.CapWeapon(0);
+            for (int v = 0; v < 6; v++)
+            {
+                game.CapArms(v);
+                game.CapPose(st, yaw0, 0f, 0f);
+                foreach (var f in Frames(8)) yield return null;
+                ShotPng("20_arms_v" + v);
+            }
+            game.CapArms(0);
+            game.CapPose(st, yaw0, 0f, 0f); foreach (var f in Frames(8)) yield return null; ShotPng("30_arms_hip");
+            game.CapPose(st, yaw0, 0f, 1f); foreach (var f in Frames(8)) yield return null; ShotPng("31_arms_ads");
+            game.CapPose(st, yaw0, -38f, 0f); foreach (var f in Frames(8)) yield return null; ShotPng("32_arms_down");
+            game.CapPose(st, yaw0 + 70f, 0f, 0f); foreach (var f in Frames(8)) yield return null; ShotPng("33_arms_turn");
+            game.CapPose(st, yaw0, 0f, 0.4f); foreach (var f in Frames(8)) yield return null; ShotPng("34_arms_mid");
+            // the hold has to survive every weapon, not just the rifle
+            for (int w = 0; w < FpsGame.GunModel.Length; w++)
+            {
+                game.CapWeapon(w);
+                game.CapPose(st, yaw0, 0f, 0f);
+                foreach (var f in Frames(10)) yield return null;
+                ShotPng("4" + w + "_hold_" + (w == 4 ? "knife" : FpsGame.GunModel[w]));
+                game.CapPose(st, yaw0, 0f, 1f);
+                foreach (var f in Frames(8)) yield return null;
+                ShotPng("4" + w + "_holdads_" + (w == 4 ? "knife" : FpsGame.GunModel[w]));
+            }
+            game.CapWeapon(0);
+        }
+        else Debug.Log("SHOTS: the arms rig did not load, no arm frames");
+
+        Debug.Log("SHOTS: done, " + links.Count + " uploaded");
     }
 
     static float YawTo(Vector3 from, Vector3 to)
@@ -124,6 +194,8 @@ public static class ShotCapture
         Vector3 d = to - from;
         return Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
     }
+
+    static readonly List<string> links = new List<string>();
 
     static void ShotPng(string name)
     {
@@ -145,7 +217,7 @@ public static class ShotCapture
             Debug.Log("SHOT " + name + " " + png.Length + " bytes");
             // the whole frame and the corner of it that holds the weapon: a hand is a small part of
             // a 1280 wide frame, and the crop is what actually shows the fingers
-            bool armShot = name.Length > 0 && (name[0] == '0' || name[0] == '2' || name[0] == '3');
+            bool armShot = name.Length > 0 && (name[0] == '0' || name[0] == '2' || name[0] == '3' || name[0] == '4');
             if (armShot)
             {
                 Emit(name, Scale(tex, 640, 360), 76);
@@ -213,50 +285,5 @@ public static class ShotCapture
         dst.SetPixels(src.GetPixels(ax, ay, w, h));
         dst.Apply();
         return dst;
-    }
-
-    static string Pick(string json, string key)
-    {
-        int i = json.IndexOf(key);
-        if (i < 0) return null;
-        i += key.Length;
-        int j = json.IndexOf('"', i);
-        return j < 0 ? null : json.Substring(i, j - i);
-    }
-
-    static string Get(string url)
-    {
-        var req = (System.Net.HttpWebRequest)System.Net.WebRequest.Create(url);
-        req.Timeout = 30000;
-        req.ReadWriteTimeout = 30000;
-        using (var r = req.GetResponse())
-        using (var s = r.GetResponseStream())
-        using (var sr = new StreamReader(s))
-            return sr.ReadToEnd();
-    }
-
-    static string PostFile(string url, string field, string filename, byte[] data, string contentType)
-    {
-        string boundary = "----fps" + System.Guid.NewGuid().ToString("N");
-        var req = (System.Net.HttpWebRequest)System.Net.WebRequest.Create(url);
-        req.Method = "POST";
-        req.Timeout = 120000;
-        req.ReadWriteTimeout = 120000;
-        req.ContentType = "multipart/form-data; boundary=" + boundary;
-        string head = "--" + boundary + "\r\nContent-Disposition: form-data; name=\"" + field + "\"; filename=\"" + filename + "\"\r\nContent-Type: " + contentType + "\r\n\r\n";
-        string tail = "\r\n--" + boundary + "--\r\n";
-        byte[] hb = System.Text.Encoding.UTF8.GetBytes(head);
-        byte[] tb = System.Text.Encoding.UTF8.GetBytes(tail);
-        req.ContentLength = hb.Length + data.Length + tb.Length;
-        using (var s = req.GetRequestStream())
-        {
-            s.Write(hb, 0, hb.Length);
-            s.Write(data, 0, data.Length);
-            s.Write(tb, 0, tb.Length);
-        }
-        using (var r = req.GetResponse())
-        using (var s = r.GetResponseStream())
-        using (var sr = new StreamReader(s))
-            return sr.ReadToEnd();
     }
 }
