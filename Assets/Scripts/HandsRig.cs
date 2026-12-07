@@ -82,7 +82,8 @@ public class HandsRig : MonoBehaviour
         foreach (var r0 in inst.GetComponentsInChildren<Renderer>())
         {
             if (r0 == null) continue;
-            r0.updateWhenOffscreen = true;
+            var smr = r0 as SkinnedMeshRenderer;   // updateWhenOffscreen lives on the skinned renderer, not on Renderer
+            if (smr != null) smr.updateWhenOffscreen = true;
             bool isGun = false;
             foreach (var m in r0.sharedMaterials)
                 if (m != null && m.name.ToLower().Contains("ak74m")) isGun = true;
