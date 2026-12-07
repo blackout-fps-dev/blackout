@@ -194,12 +194,14 @@ public static class ShotCapture
         shots.Add(new Shot { name = "06_viewmodel", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 0 });
         shots.Add(new Shot { name = "07_viewmodel_ads", pos = st, yaw = yaw0, pitch = 0f, ads = 1f, weapon = 0 });
         // one frame per grip state, so the whole unified rig can be judged from the build itself
-        shots.Add(new Shot { name = "70_hands_hip", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 0, grip = 0 });
-        shots.Add(new Shot { name = "71_hands_ads", pos = st, yaw = yaw0, pitch = 0f, ads = 1f, weapon = 0, grip = 0 });
-        shots.Add(new Shot { name = "72_hands_pistol", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 1, grip = 1 });
-        shots.Add(new Shot { name = "73_hands_knife", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 4, grip = 2 });
-        shots.Add(new Shot { name = "74_hands_grenade", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 0, grip = 3 });
-        shots.Add(new Shot { name = "75_hands_empty", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 0, grip = 4 });
+        shots.Add(new Shot { name = "41_hands_hip", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 0, grip = 0 });
+        shots.Add(new Shot { name = "42_hands_ads", pos = st, yaw = yaw0, pitch = 0f, ads = 1f, weapon = 0, grip = 0 });
+        shots.Add(new Shot { name = "43_hands_pistol", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 1, grip = 1 });
+        shots.Add(new Shot { name = "44_hands_knife", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 4, grip = 2 });
+        shots.Add(new Shot { name = "45_hands_grenade", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 0, grip = 3, noView = false });
+        shots.Add(new Shot { name = "47_hands_empty", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 0, grip = 4 });
+        // back to a rifle grip so the weapon is in frame for every shot after these
+        shots.Add(new Shot { name = "48_hands_restore", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 0, grip = 0 });
         // his complaint is a floating rifle, so one frame has to catch the hands with the weapon
         // actually going off rather than sitting still
         shots.Add(new Shot { name = "09_viewmodel_fire", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 0, fire = true });

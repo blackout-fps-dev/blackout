@@ -2391,6 +2391,9 @@ public class FpsGame : MonoBehaviour
     // capture only: one grip per call so a single build can photograph every state of the rig
     public void CapHandsGrip(int g)
     {
+        // a grenade or an empty hand is not holding the rifle, so the rifle leaves the frame for those
+        // two poses only; the hand rig hangs off the camera, so hiding the weapon does not hide the hands
+        if (weapon != null) weapon.gameObject.SetActive(g != 3 && g != 4);
         handsGripOverride = g;
         if (handsRig != null) handsRig.SetGrip((HandsRig.Grip)Mathf.Clamp(g, 0, 4));
         Debug.Log("HANDS: capture grip " + g);
