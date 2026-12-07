@@ -156,8 +156,40 @@ public class HayyGame : MonoBehaviour
         muzzleLight.intensity = 0f;
         muzzleLight.color = new Color(1f, 0.86f, 0.55f);
 
+        BuildViewmodel();
         yaw = HayyMap.PlayerYaw;
         ApplyLook();
+    }
+
+    Transform vm;
+    Vector3 vmHome;
+    float vmKick;
+
+    void BuildViewmodel()
+    {
+        var gunMat = Resources.Load<Material>("FpsMats/Gun");
+        vm = new GameObject("Viewmodel").transform;
+        vm.SetParent(cam.transform, false);
+        vm.localPosition = new Vector3(0.19f, -0.17f, 0.40f);
+        vm.localRotation = Quaternion.Euler(2f, -7f, 0f);
+        vmHome = vm.localPosition;
+        Part(vm, new Vector3(0.062f, 0.075f, 0.34f), new Vector3(0f, 0f, 0.02f), gunMat);      // receiver
+        Part(vm, new Vector3(0.032f, 0.032f, 0.30f), new Vector3(0f, 0.012f, 0.30f), gunMat);   // barrel
+        Part(vm, new Vector3(0.05f, 0.14f, 0.07f), new Vector3(0f, -0.10f, 0.03f), gunMat);     // magazine
+        Part(vm, new Vector3(0.045f, 0.09f, 0.06f), new Vector3(0f, -0.07f, -0.12f), gunMat);   // grip
+        Part(vm, new Vector3(0.05f, 0.055f, 0.16f), new Vector3(0f, -0.01f, -0.24f), gunMat);   // stock
+        Part(vm, new Vector3(0.012f, 0.022f, 0.012f), new Vector3(0f, 0.055f, 0.26f), gunMat);  // front sight
+    }
+
+    static void Part(Transform parent, Vector3 size, Vector3 pos, Material m)
+    {
+        var p = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        Object.Destroy(p.GetComponent<Collider>());
+        p.transform.SetParent(parent, false);
+        p.transform.localScale = size;
+        p.transform.localPosition = pos;
+        var r = p.GetComponent<Renderer>();
+        if (m != null) r.sharedMaterial = m; else r.material.color = new Color(0.09f, 0.09f, 0.1f);
     }
 
     void BuildBreaches()
@@ -245,6 +277,16 @@ public class HayyGame : MonoBehaviour
         if (cc.isGrounded && vy < 0f) vy = -2f;
         vy -= 22f * dt;
         cc.Move((dir * speed + Vector3.up * vy) * dt);
+        if (vm != null)
+        {
+            float moving = Mathf.Clamp01(mv.magnitude);
+            vmKick = Mathf.Max(0f, vmKick - dt * 0.35f);
+            vm.localPosition = vmHome + new Vector3(
+                Mathf.Sin(Time.time * 7.5f) * 0.008f * moving,
+                Mathf.Cos(Time.time * 15f) * 0.005f * moving - vmKick * 0.25f,
+                -vmKick);
+            vm.localRotation = Quaternion.Euler(2f - vmKick * 90f, -7f, 0f);
+        }
     }
 
     void ApplyLook()
@@ -278,7 +320,7 @@ public class HayyGame : MonoBehaviour
         dir = Quaternion.Euler(Random.Range(-0.55f, 0.55f) + kick, Random.Range(-0.55f, 0.55f), 0f) * dir;
         RaycastHit hit;
         Vector3 to = from + dir * 200f;
-        if (Physics.Raycast(from, dir, out hit, 200f, ~0, QueryTriggerInteraction.Ignore))
+        if (Physics.Raycast(from, dir, out hit, 200f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
         {
             to = hit.point;
             var tgt = hit.collider.GetComponent<HayyHit>();
@@ -292,6 +334,7 @@ public class HayyGame : MonoBehaviour
         Tracer(from + cam.transform.right * 0.2f - cam.transform.up * 0.1f, to, 0.045f);
         kick = Mathf.Min(1.4f, kick + 0.55f);
         kick = Mathf.Max(0f, kick - 0.5f);
+        vmKick = Mathf.Min(0.06f, vmKick + 0.03f);
     }
 
     float kick;
@@ -502,9 +545,15 @@ public class HayyGame : MonoBehaviour
     {
         Vector3 a = e.t.position + Vector3.up * 1.45f;
         Vector3 b = player.position + Vector3.up * 1.1f;
-        RaycastHit hit;
-        if (!Physics.Raycast(a, (b - a).normalized, out hit, 60f, ~0, QueryTriggerInteraction.Ignore)) return false;
-        return hit.collider.GetComponent<HayyHit>() != null || hit.collider.transform.IsChildOf(player);
+        var hits = Physics.RaycastAll(a, (b - a).normalized, 60f, ~0, QueryTriggerInteraction.Ignore);
+        System.Array.Sort(hits, (x, y) => x.distance.CompareTo(y.distance));
+        foreach (var h in hits)
+        {
+            if (h.collider.transform.IsChildOf(e.t)) continue;
+            if (h.collider.transform.IsChildOf(player)) return true;
+            return false;
+        }
+        return false;
     }
 
     void EnemyShoot(Enemy e)
@@ -513,16 +562,15 @@ public class HayyGame : MonoBehaviour
         Vector3 b = player.position + Vector3.up * 1.1f;
         Vector3 dir = (b - a).normalized;
         dir = Quaternion.Euler(Random.Range(-e.accuracy, e.accuracy), Random.Range(-e.accuracy, e.accuracy), 0f) * dir;
-        RaycastHit hit;
         Vector3 end = a + dir * 60f;
-        if (Physics.Raycast(a, dir, out hit, 60f, ~0, QueryTriggerInteraction.Ignore))
+        var hits = Physics.RaycastAll(a, dir, 60f, ~0, QueryTriggerInteraction.Ignore);
+        System.Array.Sort(hits, (x, y) => x.distance.CompareTo(y.distance));
+        foreach (var h in hits)
         {
-            end = hit.point;
-            if (hit.collider.transform.IsChildOf(player))
-            {
-                Hurt(e.dmg);
-                hurtT = 1f;
-            }
+            if (h.collider.transform.IsChildOf(e.t)) continue;
+            end = h.point;
+            if (h.collider.transform.IsChildOf(player)) { Hurt(e.dmg); hurtT = 1f; }
+            break;
         }
         Tracer(a, end, 0.05f);
     }
