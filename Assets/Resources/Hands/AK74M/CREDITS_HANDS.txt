@@ -1,0 +1,7 @@
+FPS AK-74M with arms and animations
+by Cransh - https://sketchfab.com/3d-models/fps-ak-74m-animations-94be8385c402474cacd39bc096c6ca14
+Licence: CC-BY-4.0 (commercial use allowed, attribution required)
+
+Used here for the player's first person hands and the grip animation clips (idle, shot, reload, draw,
+walk, run). Textures downscaled from 4K to 1024 for mobile. The model's own rifle mesh is not drawn:
+the weapon in the frame is the game's.

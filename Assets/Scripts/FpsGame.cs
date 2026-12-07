@@ -92,6 +92,8 @@ public class FpsGame : MonoBehaviour
     // the viewmodel diagnostic: the ADS hand was clipped and sometimes missing, and both come down to
     // how close the rig gets to the camera. This prints the number instead of arguing about it.
     Camera camComp; float vmDiagT;
+    HandsRig handsRig;
+    int handsGripOverride = -1;
     readonly List<Transform> fingersR = new List<Transform>(), fingersL = new List<Transform>();
     readonly List<Quaternion> fingerRestR = new List<Quaternion>(), fingerRestL = new List<Quaternion>();
     bool armsReady;
@@ -667,6 +669,13 @@ public class FpsGame : MonoBehaviour
         ApplyAttachments();
         BuildWeaponModel(0);
         BuildArms();
+        // the unified grip rig takes over the viewmodel when the CC-BY hands model is in the build
+        handsRig = HandsRig.Attach(cam);
+        if (handsRig != null)
+        {
+            if (armRoot != null) armRoot.gameObject.SetActive(false);
+            Debug.Log("HANDS: rig is the viewmodel, old arms hidden");
+        }
         if (!armsReady) { handR = MakeGlove("HandR", false); handL = MakeGlove("HandL", true); }
     }
 
@@ -2379,6 +2388,16 @@ public class FpsGame : MonoBehaviour
             + " wpn=" + weapon.localPosition.ToString("F3"));
     }
 
+    // capture only: one grip per call so a single build can photograph every state of the rig
+    public void CapHandsGrip(int g)
+    {
+        handsGripOverride = g;
+        if (handsRig != null) handsRig.SetGrip((HandsRig.Grip)Mathf.Clamp(g, 0, 4));
+        Debug.Log("HANDS: capture grip " + g);
+    }
+
+    public bool CapHandsReady { get { return handsRig != null && handsRig.Ready; } }
+
     void PoseArms(float dt)
     {
         if (armRoot == null) return;
@@ -2495,6 +2514,13 @@ public class FpsGame : MonoBehaviour
     {
         vmDiagT += dt;
         if (vmDiagT > 0.4f) { vmDiagT = 0f; LogViewmodel(ae); }
+        if (handsRig != null && handsRig.Ready)
+        {
+            if (handsGripOverride < 0)
+                handsRig.SetGrip(curW == 4 ? HandsRig.Grip.Knife : (curW == 1 ? HandsRig.Grip.Pistol : HandsRig.Grip.Rifle));
+            handsRig.SetAim(ae);
+            return;
+        }
         if (armsReady) { PoseArms(dt); return; }
         if (handR == null) return;
         float k = Mathf.Clamp01(dt * 22f);

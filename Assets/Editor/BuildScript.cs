@@ -64,6 +64,7 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         try { Retarget.Run(); } catch (System.Exception e) { Debug.LogWarning("RETARGET: " + e.Message); }
         if (!File.Exists("Assets/Scenes/Fps.unity") || !File.Exists("Assets/Resources/FpsMats/Fx.mat") || !File.Exists("Assets/Resources/FpsMats/Concrete.mat") || !File.Exists("Assets/Resources/FpsMats/Sky.mat")) MakeAssets();
         ApplySettings();
+        try { BlackoutHandsSetup.Run(); } catch (System.Exception e) { Debug.LogWarning("HANDS: setup failed: " + e.Message); }
         try { GunRigLog.Run(); } catch (System.Exception e) { Debug.LogWarning("MUZZLE: probe failed: " + e.Message); }
         // the strings table is loaded at runtime, so its completeness check only ever ran on the phone;
         // loading it here puts the same line in the build log where it can be read
