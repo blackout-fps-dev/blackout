@@ -1992,7 +1992,12 @@ public class FpsGame : MonoBehaviour
     {
         try
         {
-            var pf = Resources.Load<GameObject>("Models/Arms/arms_rig");
+            // the free candidate rig comes first: it is CC0, it has a full finger rig and it is a
+            // modelled hand rather than the blocky gloves he rejected. The old rig stays as the
+            // fallback so the build never ends up with no arms at all.
+            var candPf = Resources.Load<GameObject>("Models/ArmsCand/oga_arms");
+            bool candidate = candPf != null;
+            var pf = candidate ? candPf : Resources.Load<GameObject>("Models/Arms/arms_rig");
             if (pf == null) { Debug.Log("ARMS: no arms model in Resources, keeping the primitive gloves"); return; }
             var inst = Instantiate(pf); inst.name = "Arms";
             armRoot = inst.transform; armRoot.SetParent(cam, false);
@@ -2019,7 +2024,7 @@ public class FpsGame : MonoBehaviour
             AnimationClip grip = null;
             foreach (var c in allClips) if (c.name.ToLower().Contains("finger_gun_idle")) { grip = c; break; }
             if (grip == null) foreach (var c in allClips) if (c.name.ToLower().Contains("grab")) { grip = c; break; }
-            if (grip == null)
+            if (grip == null && !candidate)
             {
                 // no pose to put the hands on the weapon means the model is a pair of spread arms in
                 // the middle of the screen. The primitive gloves are ugly and they are hands, so take
@@ -2027,6 +2032,8 @@ public class FpsGame : MonoBehaviour
                 Debug.Log("ARMS: no authored grip pose in " + allClips.Length + " clips, falling back to the primitive gloves");
                 Destroy(inst); armRoot = null; return;
             }
+            if (grip == null)
+                Debug.Log("ARMS: candidate rig has no clips, the hands will be posed by the solver and the finger curl");
             try { grip.SampleAnimation(inst, 0f); armHandAuthored = true; }
             catch (Exception e) { Debug.LogWarning("ARMS: grip pose: " + e.Message); }
             var tex = Resources.Load<Texture2D>("Models/Arms/arms_01");

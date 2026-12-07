@@ -1,0 +1,14 @@
+ARMS CANDIDATES - free sample pass
+==============================
+
+oga_arms.fbx / oga_arms_test.fbx
+  "fps arms (rigged only)" - OpenGameArt
+  Source: https://opengameart.org/content/fps-arms-rigged-only
+  Licence: CC0 (public domain), as shown on the asset page.
+  Archive: fps arms.7z, 1,375 KB, contains FPS ARMS RIG 1.fbx (424 KB), FPS ARMS RIG 1 test.fbx (726 KB, with a test animation), two .blend sources and a normal-map diff image.
+  Kept here: the two fbx files only.
+
+Also shown in the same pass, already in the project:
+  Models/Arms/arms_rig        PSX First Person Arms, Drillimpact, CC0 (see CREDITS_ARMS.txt)
+  Models/Soldier/soldier      SWAT Operator, CC-BY, credits in CREDITS_MODELS.txt
+  Models/Char/Superhero_Male_FullBody  Quaternius, CC0 (CREDITS_MODELS.txt)
