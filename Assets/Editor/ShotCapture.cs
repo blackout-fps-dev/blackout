@@ -268,6 +268,18 @@ public static class ShotCapture
         try { arms = game.CapArmsReady; } catch { }
         if (arms)
         {
+            // raw probes first: the model parked in front of the camera with no pose and no IK, so the
+            // render shows whether the mesh draws at all and what its bind pose actually looks like
+            for (int rm = 0; rm < 2; rm++)
+            {
+                try { game.CapArmsRaw(rm); } catch { }
+                err = PrepArms(0, st, yaw0, 0f, 0f, 0f);
+                if (err != null) { Debug.LogWarning("SHOTS: raw prep failed " + err); break; }
+                foreach (var f in Frames(6)) yield return null;
+                err = SafeShot("25_armsraw" + rm);
+                if (err != null) Debug.LogWarning("SHOTS: raw " + rm + " failed " + err);
+            }
+            try { game.CapArmsRaw(-1); } catch { }
             string[] armNames = { "30_arms_hip", "31_arms_ads", "32_arms_down", "33_arms_turn", "34_arms_mid" };
             float[] armPitch = { 0f, 0f, -38f, 0f, 0f };
             float[] armYawAdd = { 0f, 0f, 0f, 70f, 0f };

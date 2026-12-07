@@ -68,6 +68,42 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         // the strings table is loaded at runtime, so its completeness check only ever ran on the phone;
         // loading it here puts the same line in the build log where it can be read
         try { Loc.Load(); } catch (System.Exception e) { Debug.LogWarning("LocCheck: " + e.Message); }
+        try { ExtractArmsClips(); } catch (System.Exception e) { Debug.LogWarning("ARMCLIPS: " + e.Message); }
+    }
+
+    // The PSX arms model carries its takes (finger_gun_idle, grab.L/R ...) inside the fbx, and
+    // Resources does not hand out a model's sub-assets at runtime, so the authored grip pose was
+    // unreachable: the hand came up in bind pose with no fingers found. Copy every clip out into its
+    // own .anim asset under Resources, which both the capture pass and the player build can load.
+    public static void ExtractArmsClips()
+    {
+        const string fbx = "Assets/Resources/Models/Arms/arms_rig.fbx";
+        if (!File.Exists(fbx)) { Debug.Log("ARMCLIPS: no " + fbx); return; }
+        var subs = AssetDatabase.LoadAllAssetsAtPath(fbx);
+        int seen = 0, made = 0;
+        foreach (var o in subs)
+        {
+            var c0 = o as AnimationClip;
+            if (c0 == null) continue;
+            seen++;
+            Debug.Log("ARMCLIPS: sub clip " + c0.name);
+        }
+        foreach (var o in subs)
+        {
+            var c = o as AnimationClip;
+            if (c == null || c.name.StartsWith("__preview__")) continue;
+            const string dir = "Assets/Resources/Models/Arms/clips";
+            if (!AssetDatabase.IsValidFolder(dir)) AssetDatabase.CreateFolder("Assets/Resources/Models/Arms", "clips");
+            string safe = c.name.Replace('|', '_').Replace('/', '_').Replace(':', '_');
+            string path = dir + "/" + safe + ".anim";
+            if (AssetDatabase.LoadAssetAtPath<AnimationClip>(path) != null) continue;
+            var copy = Object.Instantiate(c);
+            copy.name = safe;
+            AssetDatabase.CreateAsset(copy, path);
+            made++;
+        }
+        if (made > 0) AssetDatabase.SaveAssets();
+        Debug.Log("ARMCLIPS: " + seen + " clips in the fbx, " + made + " written to Assets/Resources/Models/Arms/clips");
     }
 
     static void MakeAssets()

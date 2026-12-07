@@ -96,6 +96,7 @@ public class FpsGame : MonoBehaviour
     Vector3 armWristOffR = new Vector3(0.015f, -0.010f, -0.045f), armWristOffL = new Vector3(-0.010f, -0.020f, -0.035f);
     Vector3 armHandEulR = Vector3.zero, armHandEulL = Vector3.zero;
     float armScale = 1f, armCurl = 1f, armCurlSignR = 1f, armCurlSignL = -1f;
+    bool armRaw;
     bool armHandAuthored;
     Vector3 armBaseScale = Vector3.one;
     int armCurlAxis;
@@ -2153,9 +2154,10 @@ public class FpsGame : MonoBehaviour
             // the model file, and asking Resources for the folder came back with none of them, so the
             // arms sat in bind pose with the hands nowhere near the weapon: the floating rifle he
             // called out. Ask for the model's own sub-assets as well as the folder.
-            var allClips = Resources.LoadAll<AnimationClip>("Models/Arms");
-            if (allClips == null || allClips.Length == 0)
-                allClips = Resources.LoadAll<AnimationClip>("Models/Arms/arms_rig");
+            var allClips = new System.Collections.Generic.List<AnimationClip>(Resources.LoadAll<AnimationClip>("Models/Arms"));
+            allClips.AddRange(Resources.LoadAll<AnimationClip>("Models/Arms/clips"));
+            if (allClips.Count == 0)
+                allClips.AddRange(Resources.LoadAll<AnimationClip>("Models/Arms/arms_rig"));
             AnimationClip grip = null;
             foreach (var c in allClips) if (c.name.ToLower().Contains("finger_gun_idle")) { grip = c; break; }
             if (grip == null) foreach (var c in allClips) if (c.name.ToLower().Contains("grab")) { grip = c; break; }
@@ -2166,8 +2168,11 @@ public class FpsGame : MonoBehaviour
                 // grip point. That is a real hand on the weapon even with no clip to sample.
                 Debug.Log("ARMS: no reachable grip clip in " + allClips.Length + " clips, posing the fingers by hand");
             }
-            try { grip.SampleAnimation(inst, 0f); armHandAuthored = true; }
-            catch (Exception e) { Debug.LogWarning("ARMS: grip pose: " + e.Message); }
+            if (grip != null)
+            {
+                try { grip.SampleAnimation(inst, 0f); armHandAuthored = true; }
+                catch (Exception e) { Debug.LogWarning("ARMS: grip pose: " + e.Message); }
+            }
             var tex = Resources.Load<Texture2D>("Models/Arms/arms_01");
             var sh = Shader.Find("Standard"); if (sh == null) sh = Shader.Find("Legacy Shaders/Diffuse");
             if (sh == null) sh = Shader.Find("Sprites/Default");
@@ -2188,10 +2193,30 @@ public class FpsGame : MonoBehaviour
             if (!armHandAuthored) CurlFingers();
             armsReady = true;
             float rawReach = Vector3.Distance(armBicepR.position, armForeR.position) + Vector3.Distance(armForeR.position, armWristR.position);
-            Debug.Log("ARMS: rig up, " + allClips.Length + " clips, grip pose " + (grip != null ? grip.name : "none") + ", fingers "
+            try
+            {
+                var sb = new System.Text.StringBuilder();
+                DumpTree(armRoot, 0, sb);
+                Debug.Log("ARMDUMP " + sb.ToString());
+                foreach (var smr in inst.GetComponentsInChildren<SkinnedMeshRenderer>())
+                    Debug.Log("ARMBOUNDS " + smr.name + " on=" + smr.enabled + " size=" + smr.bounds.size.ToString("F3")
+                        + " center=" + smr.bounds.center.ToString("F3") + " bones=" + (smr.bones == null ? 0 : smr.bones.Length)
+                        + " root=" + (smr.rootBone != null ? smr.rootBone.name : "none"));
+                Debug.Log("ARMPOS cam=" + cam.position.ToString("F3") + " wristR=" + armWristR.position.ToString("F3")
+                    + " bicepR=" + armBicepR.position.ToString("F3") + " root=" + armRoot.position.ToString("F3"));
+            }
+            catch (Exception e) { Debug.LogWarning("ARMDUMP: " + e.Message); }
+            Debug.Log("ARMS: rig up, " + allClips.Count + " clips, grip pose " + (grip != null ? grip.name : "none") + ", fingers "
                 + fingersR.Count + " right / " + fingersL.Count + " left, reach " + (rawReach * armScale).ToString("F3") + " m");
         }
         catch (Exception e) { Debug.LogWarning("ARMS: " + e.Message); armsReady = false; armRoot = null; }
+    }
+
+    static void DumpTree(Transform t, int d, System.Text.StringBuilder sb)
+    {
+        if (d > 5) return;
+        sb.Append(d).Append(':').Append(t.name).Append(' ');
+        for (int i = 0; i < t.childCount; i++) DumpTree(t.GetChild(i), d + 1, sb);
     }
 
     static Transform FindBone(Transform t, string name)
@@ -2221,7 +2246,13 @@ public class FpsGame : MonoBehaviour
         {
             var t = stack[stack.Count - 1]; stack.RemoveAt(stack.Count - 1);
             string n = t.name;
-            if (!(n.StartsWith("finger_") || n.StartsWith("f_") || n.StartsWith("thumb"))) continue;
+            string nl = n.ToLowerInvariant();
+            // the PSX rig names its digits finger.R.01 / thumb.L.02, so a plain prefix test found none
+            // of them and the hand came up with no fingers at all. Match on the word, not the prefix.
+            bool isFinger = nl.StartsWith("finger") || nl.StartsWith("f_") || nl.StartsWith("thumb")
+                || nl.Contains("index") || nl.Contains("middle") || nl.Contains("ring") || nl.Contains("pinky")
+                || nl.Contains("digits") || nl.Contains("pinky");
+            if (!isFinger) continue;
             outList.Add(t); rest.Add(t.localRotation);
             for (int i = 0; i < t.childCount; i++) stack.Add(t.GetChild(i));
         }
@@ -2248,9 +2279,23 @@ public class FpsGame : MonoBehaviour
         b.localRotation = armCurlAxis == 0 ? rest * Quaternion.Euler(a, 0f, 0f) : rest * Quaternion.Euler(0f, 0f, a);
     }
 
+    // capture only: park the model in front of the camera at a fixed offset, with no IK and no
+    // pose, so a render shows what the mesh itself looks like and whether it draws at all
+    public void CapArmsRaw(int mode)
+    {
+        if (mode < 0) { armRaw = false; return; }
+        if (armRoot == null) return;
+        armRaw = true;
+        armRoot.localScale = armBaseScale * (mode == 1 ? 1f : 0.45f);
+        armRoot.localPosition = new Vector3(0f, -0.22f, 0.62f);
+        armRoot.localRotation = Quaternion.identity;
+        Debug.Log("ARMSRAW mode " + mode + " pos " + armRoot.position.ToString("F3"));
+    }
+
     void PoseArms(float dt)
     {
         if (armRoot == null) return;
+        if (armRaw) return;
         armRoot.localScale = armBaseScale * armScale;
         armRoot.position = cam.position;
         armRoot.rotation = cam.rotation;
@@ -2581,7 +2626,9 @@ public class FpsGame : MonoBehaviour
         cam.GetComponent<Camera>().fieldOfView = Mathf.Lerp(cam.GetComponent<Camera>().fieldOfView, fovT, Mathf.Clamp01(dt * 12f));
 
         // weapon pose: hip, ads, sprint, bob, sway, recoil, reload
-        Vector3 hip = new Vector3(0.20f, -0.20f, 0.34f), ads = new Vector3(0f, (curW == 0 || curW == 3) ? -0.085f : -0.075f, 0.34f), spr = new Vector3(0.15f, -0.27f, 0.32f);
+        // the aiming pose sat 0.34 m from the eye, so the receiver filled the middle of the screen as a
+        // black slab and hid the target. Pushed forward it keeps the same sight line and shrinks.
+        Vector3 hip = new Vector3(0.20f, -0.20f, 0.34f), ads = new Vector3(0f, (curW == 0 || curW == 3) ? -0.085f : -0.075f, 0.47f), spr = new Vector3(0.15f, -0.27f, 0.32f);
         // capture only: four candidate weapon poses, so one run can show which one stops the rifle
         // lying across the screen at the hip and filling it with the receiver when aiming
         if (capWpnPose == 1) { hip = new Vector3(0.17f, -0.19f, 0.40f); ads = new Vector3(0f, -0.070f, 0.46f); }
