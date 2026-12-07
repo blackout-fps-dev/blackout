@@ -213,6 +213,11 @@ public class FpsGame : MonoBehaviour
         return true;
     }
     public Transform CapCam { get { return cam; } }
+    // Capture only: where the player really is in the level that really loaded. The rig used to read
+    // a map class's static start, which is the metro's, nineteen metres outside the street map, so
+    // every wide frame was shot from outside the level: sky, one building face, no ground.
+    public Vector3 CapPlayerPos { get { return cc != null ? cc.transform.position : transform.position; } }
+    public float CapYaw { get { return yaw; } }
     public void CapPlay() { StartGame(); }
     public void CapPose(Vector3 pos, float yawDeg, float pitchDeg, float ads)
     {
@@ -436,9 +441,12 @@ public class FpsGame : MonoBehaviour
             RenderSettings.ambientSkyColor = new Color(0.64f, 0.58f, 0.58f);
             RenderSettings.ambientEquatorColor = new Color(0.55f, 0.50f, 0.48f);
             RenderSettings.ambientGroundColor = new Color(0.33f, 0.27f, 0.24f);
-            RenderSettings.fogColor = new Color(0.71f, 0.65f, 0.65f);
-            RenderSettings.fogStartDistance = 95f;
-            RenderSettings.fogEndDistance = 210f;
+            // the haze is its own colour, clearly darker and warmer than the sky behind it, and it
+            // finishes inside the far clip plane. A fog the colour of the sky is not haze, it is an
+            // eraser: the ground and the sky became the same pale grey and the street read as empty
+            RenderSettings.fogColor = new Color(0.46f, 0.40f, 0.39f);
+            RenderSettings.fogStartDistance = 70f;
+            RenderSettings.fogEndDistance = 148f;
             QualitySettings.shadowCascades = 1;
             QualitySettings.pixelLightCount = 2;
             sun.color = new Color(1f, 0.93f, 0.86f);
@@ -455,9 +463,9 @@ public class FpsGame : MonoBehaviour
             RenderSettings.ambientSkyColor = new Color(0.12f, 0.105f, 0.13f);
             RenderSettings.ambientEquatorColor = new Color(0.115f, 0.085f, 0.085f);
             RenderSettings.ambientGroundColor = new Color(0.085f, 0.05f, 0.048f);
-            RenderSettings.fogColor = new Color(0.055f, 0.042f, 0.048f);
-            RenderSettings.fogStartDistance = 40f;
-            RenderSettings.fogEndDistance = 120f;
+            RenderSettings.fogColor = new Color(0.075f, 0.048f, 0.050f);
+            RenderSettings.fogStartDistance = 35f;
+            RenderSettings.fogEndDistance = 115f;
             sun.color = new Color(0.50f, 0.55f, 0.68f);
             sun.intensity = 0.46f;
             sun.shadowStrength = 0.85f;

@@ -132,8 +132,11 @@ public static class ShotCapture
         Debug.Log("ANIMCHECK " + SafeAnimInfo() + " poseA=" + p0.ToString("F2") + " poseB=" + p1.ToString("F2")
             + " delta=" + Mathf.Abs(p1 - p0).ToString("F2"));
 
-        Vector3 st = MetroMap.PlayerStart;
-        float yaw0 = MetroMap.PlayerYaw;
+        // the player's real position and heading in the map that is actually loaded, not a static
+        // from a map class that may not be the one playing
+        Vector3 st = game.CapPlayerPos;
+        float yaw0 = game.CapYaw;
+        Debug.Log("SHOTS: player start " + st.ToString("F1") + " yaw " + yaw0.ToString("F0"));
         var shots = new List<Shot>();
         shots.Add(new Shot { name = "01_street_high", pos = st + new Vector3(-10f, 9f, -16f), yaw = yaw0, pitch = -16f, ads = 0f });
         shots.Add(new Shot { name = "02_platform", pos = st, yaw = yaw0, pitch = 0f, ads = 0f });
@@ -144,11 +147,24 @@ public static class ShotCapture
             Vector3 cp = e0 + new Vector3(2.4f, 0f, 2.4f);
             shots.Add(new Shot { name = "04_soldier", pos = cp, ads = 0f, lookEnemy = 0 });
         }
+        // a frame named for the enemy has to contain one: stand five metres off a live soldier at
+        // his own height and look at his chest. If there is no soldier to frame, say so in the log
+        // instead of taking a frame with nobody in it and giving it that name
         Vector3 mid = game.CapMid();
+        Vector3 ne = game.CapEnemy(0);
+        if (ne != Vector3.zero)
+        {
+            Vector3 dir5 = new Vector3(-0.45f, 0f, 0.89f).normalized;
+            Vector3 cp = ne + dir5 * 5f; cp.y = ne.y + 1.55f;
+            float d5 = Mathf.Max(1f, Vector3.Distance(cp, ne));
+            Debug.Log("SHOTS: 05_enemies frames a soldier at " + ne.ToString("F1") + " from " + cp.ToString("F1") + ", " + d5.ToString("F1") + " m away");
+            shots.Add(new Shot { name = "05_enemies", pos = cp, yaw = YawTo(cp, ne), pitch = Mathf.Atan2((ne.y + 1.0f) - cp.y, d5) * Mathf.Rad2Deg, ads = 0f });
+        }
+        else Debug.LogWarning("SHOTS: no enemy to frame, 05_enemies skipped");
         if (mid != Vector3.zero)
         {
-            Vector3 cp = mid + new Vector3(0f, 0f, 7f);
-            shots.Add(new Shot { name = "05_enemies", pos = cp, ads = 0f, lookMid = true });
+            Vector3 cp = mid + new Vector3(0f, 0f, 9f); cp.y = mid.y + 1.7f;
+            shots.Add(new Shot { name = "05b_group", pos = cp, yaw = YawTo(cp, mid), pitch = -3f, ads = 0f });
         }
         // his oldest complaint is soldiers sunk into the floor or sliding, so these are framed low
         // and level enough that the boots and the ground they stand on are both in the picture
