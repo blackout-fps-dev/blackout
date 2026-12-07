@@ -2125,9 +2125,13 @@ public class FpsGame : MonoBehaviour
             // the free candidate rig comes first: it is CC0, it has a full finger rig and it is a
             // modelled hand rather than the blocky gloves he rejected. The old rig stays as the
             // fallback so the build never ends up with no arms at all.
+            // the PSX rig was built as first person arms: it carries a full finger rig, a texture and
+            // the handIK/elbowIK helpers the pose solver needs, so it is tried before the OpenGameArt
+            // candidate, which is a bare mesh with no authored pose.
+            var psxPf = Resources.Load<GameObject>("Models/Arms/arms_rig");
             var candPf = Resources.Load<GameObject>("Models/ArmsCand/oga_arms");
-            bool candidate = candPf != null;
-            var pf = candidate ? candPf : Resources.Load<GameObject>("Models/Arms/arms_rig");
+            bool candidate = psxPf == null && candPf != null;
+            var pf = psxPf != null ? psxPf : candPf;
             if (pf == null) { Debug.Log("ARMS: no arms model in Resources, keeping the primitive gloves"); return; }
             var inst = Instantiate(pf); inst.name = "Arms";
             armRoot = inst.transform; armRoot.SetParent(cam, false);
@@ -2154,22 +2158,13 @@ public class FpsGame : MonoBehaviour
             AnimationClip grip = null;
             foreach (var c in allClips) if (c.name.ToLower().Contains("finger_gun_idle")) { grip = c; break; }
             if (grip == null) foreach (var c in allClips) if (c.name.ToLower().Contains("grab")) { grip = c; break; }
-            if (grip == null && !candidate)
-            {
-                // no pose to put the hands on the weapon means the model is a pair of spread arms in
-                // the middle of the screen. The primitive gloves are ugly and they are hands, so take
-                // them over a rifle with nothing holding it.
-                Debug.Log("ARMS: no authored grip pose in " + allClips.Length + " clips, falling back to the primitive gloves");
-                Destroy(inst); armRoot = null; return;
-            }
             if (grip == null)
-                {
-                    // measured on run 47825020134: with no authored grip pose the candidate hands sat
-                    // beside the weapon instead of on it, so the rifle looked like it floated. He judges
-                    // the hands first, so the gloves win until a rig that carries a grip pose is in.
-                    Debug.Log("ARMS: candidate rig has no authored grip pose, falling back to the primitive gloves");
-                    Destroy(inst); armRoot = null; return;
-                }
+            {
+                // the takes live inside the fbx and cannot be reached through Resources at runtime, so
+                // the fingers are curled by hand and the wrist is still solved onto the weapon's own
+                // grip point. That is a real hand on the weapon even with no clip to sample.
+                Debug.Log("ARMS: no reachable grip clip in " + allClips.Length + " clips, posing the fingers by hand");
+            }
             try { grip.SampleAnimation(inst, 0f); armHandAuthored = true; }
             catch (Exception e) { Debug.LogWarning("ARMS: grip pose: " + e.Message); }
             var tex = Resources.Load<Texture2D>("Models/Arms/arms_01");
