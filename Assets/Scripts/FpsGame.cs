@@ -3202,6 +3202,16 @@ public class FpsGame : MonoBehaviour
         if (d < 9f) Damage(Mathf.Lerp(72f, 8f, d / 9f), p);
         car.Rotate(new Vector3(UnityEngine.Random.Range(-7f, 7f), 0f, UnityEngine.Random.Range(7f, 15f)), Space.World);
         car.position += Vector3.up * 0.12f;
+        // the street car body is drawn by the map batch, so a marker cannot move it: drop a charred
+        // wreck over it instead, so the beat reads as a burnt-out car and not an untouched one
+        var wreck = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        Destroy(wreck.GetComponent<Collider>());
+        wreck.transform.position = car.position + Vector3.up * 0.12f;
+        wreck.transform.rotation = car.rotation * Quaternion.Euler(UnityEngine.Random.Range(-4f, 4f), 0f, UnityEngine.Random.Range(4f, 9f));
+        wreck.transform.localScale = new Vector3(4.5f, 1.75f, 1.9f);
+        wreck.GetComponent<Renderer>().sharedMaterial = matDark;
+        wreck.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        debs.Add(new Deb { t = wreck.transform, rb = null, life = 60f });
         for (int i = 0; i < 9; i++)
         {
             var ch = GameObject.CreatePrimitive(PrimitiveType.Cube);
