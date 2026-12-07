@@ -47,22 +47,15 @@ public static class BlackoutHandsSetup
         {
             var s = sm.AddState("Shoot");
             s.motion = shoot;
-            var t = sm.AddAnyStateTransition(s);
-            t.AddCondition(AnimatorConditionMode.If, 0f, "shoot");
-            t.hasExitTime = false; t.duration = 0.06f; t.canTransitionToSelf = false;
-            var back = s.AddTransition(sIdle);
-            back.hasExitTime = true; back.exitTime = 0.85f; back.duration = 0.06f;
         }
         if (reload != null)
         {
             var s = sm.AddState("Reload");
             s.motion = reload;
-            var t = sm.AddAnyStateTransition(s);
-            t.AddCondition(AnimatorConditionMode.If, 0f, "reload");
-            t.hasExitTime = false; t.duration = 0.08f; t.canTransitionToSelf = false;
-            var back = s.AddTransition(sIdle);
-            back.hasExitTime = true; back.exitTime = 0.95f; back.duration = 0.08f;
         }
+        // no transitions and no conditions: the rig plays a state by name and comes back on its own
+        // timer. AnimatorConditionMode is not in this project's editor namespaces, and a controller with
+        // states only is enough when the caller decides what plays.
         AssetDatabase.SaveAssets();
         Debug.Log("HANDS: controller written with " + sm.states.Length + " states, idle " + idle.name
             + ", shoot " + (shoot != null ? shoot.name : "none") + ", reload " + (reload != null ? reload.name : "none"));

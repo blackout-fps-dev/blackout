@@ -35,7 +35,7 @@ public class HandsRig : MonoBehaviour
     Renderer[] gunRenderers;
     Grip want = Grip.Rifle, shown = Grip.Rifle;
     Vector3 fromPos, toPos, fromEul, toEul;
-    float blendT = 1f, aim;
+    float blendT = 1f, aim, shootLen = 0.2f, reloadLen = 1f, backT;
     bool ready;
 
     public bool Ready { get { return ready; } }
@@ -76,6 +76,15 @@ public class HandsRig : MonoBehaviour
         var ctrl = Resources.Load<RuntimeAnimatorController>(CtrlPath);
         if (ctrl != null) { anim.runtimeAnimatorController = ctrl; anim.applyRootMotion = false; anim.cullingMode = AnimatorCullingMode.AlwaysAnimate; }
         else Debug.LogWarning("HANDS: no animator controller at " + CtrlPath + ", the rig will stand still");
+        // how long a one shot runs, so the rig can go back to idle on its own without transitions
+        if (ctrl != null)
+            foreach (var c in ctrl.animationClips)
+            {
+                if (c == null) continue;
+                string n = c.name.ToLower();
+                if (n.Contains("shot") || n.Contains("fire")) shootLen = Mathf.Max(0.1f, c.length);
+                else if (n.Contains("reload")) reloadLen = Mathf.Max(0.1f, c.length);
+            }
 
         // the rifle and its magazine are separate skinned meshes on the same model, found by material
         var list = new System.Collections.Generic.List<Renderer>();
@@ -149,15 +158,24 @@ public class HandsRig : MonoBehaviour
         if (!ready || headCam == null || camT == null) return;
         Vector3 d = camT.position - headCam.position;
         if (d.sqrMagnitude > 0f) transform.position += d;
+        if (backT > 0f)
+        {
+            backT -= Time.deltaTime;
+            if (backT <= 0f && anim != null) anim.Play("Idle", 0, 0f);
+        }
     }
 
     public void Shoot()
     {
-        if (anim != null && anim.runtimeAnimatorController != null) anim.SetTrigger("shoot");
+        if (anim == null || anim.runtimeAnimatorController == null) return;
+        anim.Play("Shoot", 0, 0f);
+        backT = shootLen;
     }
 
     public void Reload()
     {
-        if (anim != null && anim.runtimeAnimatorController != null) anim.SetTrigger("reload");
+        if (anim == null || anim.runtimeAnimatorController == null) return;
+        anim.Play("Reload", 0, 0f);
+        backT = reloadLen;
     }
 }
