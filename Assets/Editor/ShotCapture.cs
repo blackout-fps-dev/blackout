@@ -537,6 +537,25 @@ public static class ShotCapture
         }
         Object.DestroyImmediate(tex);
         rt.Release();
+        // the soldier himself: front, back and a closer front, with the numbers that explain where
+        // his soles ended up
+        game.CapSoldierDump();
+        if (game.CapFrameSoldier(0, 3.2f, false))
+        {
+            foreach (var f in Frames(25)) yield return null;
+            ShotPng("probe_soldier_front");
+            game.CapSoldierDump();
+        }
+        if (game.CapFrameSoldier(0, 2.6f, true))
+        {
+            foreach (var f in Frames(25)) yield return null;
+            ShotPng("probe_soldier_back");
+        }
+        if (game.CapFrameSoldier(0, 1.7f, false))
+        {
+            foreach (var f in Frames(25)) yield return null;
+            ShotPng("probe_soldier_close");
+        }
         Debug.Log("PROBE: wrote " + written + " frames");
         Finish(0);
     }

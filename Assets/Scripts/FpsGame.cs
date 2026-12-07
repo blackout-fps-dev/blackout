@@ -903,7 +903,9 @@ public class FpsGame : MonoBehaviour
     float groundLogT;
     void LateUpdate()
     {
-        if (state != St.Playing || enemies == null || enemies.Count == 0) return;
+        // the feet are put on the floor whatever state the game is in: the capture runs outside
+        // St.Playing, and gating this on the state is what left every soldier buried in the stills
+        if (enemies == null || enemies.Count == 0) return;
         float dt = Time.deltaTime;
         for (int i = 0; i < enemies.Count; i++)
         {
@@ -911,6 +913,7 @@ public class FpsGame : MonoBehaviour
             if (e == null || e.t == null || e.h == null || e.hp <= 0f) continue;
             FeetAlign(e, dt);
         }
+        if (state != St.Playing) return;
         UpdateGroundDbg(dt);
         // numbers that can be checked without playing: the measured floor under each soldier against his
         // own Y, five seconds in and every ten after that
@@ -932,6 +935,42 @@ public class FpsGame : MonoBehaviour
                           " sole=" + e.h.sole.ToString("0.000") + " on=" + what);
             }
         }
+    }
+
+    // Capture only: the numbers behind "half his body is in the ground", printed so a fix can be
+    // checked from a log instead of argued about from a picture.
+    public void CapSoldierDump()
+    {
+        for (int i = 0; i < enemies.Count && i < 6; i++)
+        {
+            var e = enemies[i];
+            if (e == null || e.t == null || e.h == null) continue;
+            float fy = e.h.footL != null ? e.h.footL.position.y : e.t.position.y;
+            if (e.h.footR != null) fy = Mathf.Min(fy, e.h.footR.position.y);
+            if (e.h.toeL != null) fy = Mathf.Min(fy, e.h.toeL.position.y);
+            if (e.h.toeR != null) fy = Mathf.Min(fy, e.h.toeR.position.y);
+            float gy; string what; bool ok = GroundY(e.t.position, out gy, out what);
+            Debug.Log("SOLDIERDUMP " + e.t.name + " posY=" + e.t.position.y.ToString("F3")
+                + " visLocalY=" + e.h.visual.localPosition.y.ToString("F3")
+                + " lowestFoot=" + fy.ToString("F3")
+                + " floor=" + (ok ? gy.ToString("F3") : "MISS") + " on=" + what
+                + " sole=" + e.h.sole.ToString("F3") + " scale=" + e.h.visual.localScale.y.ToString("F3"));
+        }
+    }
+
+    // Capture only: stand the camera in front of one soldier so his feet, his grip and his back can
+    // be looked at instead of guessed at.
+    public bool CapFrameSoldier(int idx, float dist, bool behind = false)
+    {
+        if (enemies == null || idx < 0 || idx >= enemies.Count) return false;
+        var e = enemies[idx];
+        if (e == null || e.t == null) return false;
+        Vector3 p = e.t.position;
+        Vector3 f = e.t.forward; f.y = 0f; f.Normalize();
+        Vector3 dir = behind ? -f : f;
+        Vector3 camPos = p + dir * dist + Vector3.up * 1.15f;
+        CapPose(camPos, Mathf.Atan2(-dir.x, -dir.z) * Mathf.Rad2Deg, -6f, 0f);
+        return true;
     }
 
     int Alive(int team) { int n = 0; foreach (var e in enemies) if (e.team == team && e.t.gameObject.activeSelf && e.hp > 0) n++; return n; }

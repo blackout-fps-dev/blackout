@@ -372,6 +372,22 @@ public class Human
         // renderer's bounds, and those bounds sit above the feet on the phone, which measured a sole of
         // about minus a leg length and sank every soldier into the ground up to his waist.
         h.sole = 0.06f;
+        // and put him on the floor right here, from the same bones. The per-frame alignment only runs
+        // once the game is playing, so a still taken before that had him sunk to the waist.
+        {
+            float low = float.MaxValue;
+            if (h.footL != null) low = Mathf.Min(low, h.footL.position.y);
+            if (h.footR != null) low = Mathf.Min(low, h.footR.position.y);
+            if (h.toeL != null) low = Mathf.Min(low, h.toeL.position.y);
+            if (h.toeR != null) low = Mathf.Min(low, h.toeR.position.y);
+            if (low < float.MaxValue)
+            {
+                var lp = h.visual.localPosition;
+                lp.y += (parent.position.y + h.sole) - low;
+                h.visual.localPosition = lp;
+                Debug.Log("SOLEALIGN " + parent.name + " low=" + low.ToString("F3") + " visLocalY=" + lp.y.ToString("F3"));
+            }
+        }
         Debug.Log("FEETBONES " + parent.name + " footL=" + (h.footL != null) + " footR=" + (h.footR != null) +
                   " toeL=" + (h.toeL != null) + " sole=" + h.sole.ToString("0.000"));
         AnimationClip[] useClips = clips;
@@ -451,7 +467,9 @@ public class Human
             h.gun = holder.gameObject;
         }
         if (!useSoldier) { try { DressMesh(inst, tint); } catch (System.Exception ex) { Debug.LogWarning("Cloth: " + ex.Message); } }
-        try { Pack(inst.transform, tint); } catch (System.Exception ex) { Debug.LogWarning("Pack: " + ex.Message); }
+        // the box kit backpack is a box: he called it out on sight. The soldier model carries its own
+        // gear, so the boxes only go on the fallback body that has none.
+        try { if (!useSoldier) Pack(inst.transform, tint); } catch (System.Exception ex) { Debug.LogWarning("Pack: " + ex.Message); }
         h.rs = inst.GetComponentsInChildren<Renderer>();
         h.visualBase = h.visual.localPosition; h.visualBaseRot = h.visual.localRotation;
         h.ok = true;
@@ -801,8 +819,13 @@ public class Human
         if (head != null && headBone != null) head.position = headBone.position + Vector3.up * 0.04f;
         if (gun != null && gun.activeSelf && handBone != null)
         {
-            gun.transform.position = handBone.position + root.forward * 0.06f;
-            gun.transform.rotation = Quaternion.LookRotation(root.forward, Vector3.up);
+            // FitGun slid the pistol grip onto this point in the gun's own space, so the grip is what
+            // has to land in the palm. Putting the gun's origin on the hand instead is why the hands
+            // held the rifle from underneath: the whole model sat a grip-length in front of the palm.
+            Quaternion rot = Quaternion.LookRotation(root.forward, Vector3.up);
+            Vector3 gripLocal = new Vector3(0f, 0.02f, 0.04f);
+            gun.transform.rotation = rot;
+            gun.transform.position = handBone.position + root.forward * 0.02f - rot * gripLocal;
         }
     }
 
