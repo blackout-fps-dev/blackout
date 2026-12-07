@@ -23,6 +23,7 @@ public partial class FpsGame
     AudioClip[] introVoice;
     int introBeat = -1;
     bool[] introSaid = new bool[3];
+    bool introShotDone, introBoomDone;
 
     void IntroTick(float dt)
     {
@@ -34,22 +35,16 @@ public partial class FpsGame
         // beats: 0-9 the city and the signal, 9-17 the man walking, 17-24 the shot in the dark,
         // 24-30 the name card
         int b = t < 9f ? 0 : t < 17f ? 1 : t < 24f ? 2 : 3;
-        if (b != introBeat)
-        {
-            introBeat = b;
-            if (b == 2)
-            {
-                // the far shot that says this is a fight, not a walk
-                PlayFx(introShot, 0.85f);
-                Debug.Log("INTRO: beat 2, distant shot at " + t.ToString("0.0") + "s");
-            }
-            if (b == 3) PlayFx(introBoom, 0.6f);
-        }
+        if (b != introBeat) introBeat = b;
+        // the shot and the low boom are on the clock, not on a beat edge: the second voice line is
+        // eight seconds long and has to be finished before the shot lands
+        if (!introShotDone && t >= 21.5f) { introShotDone = true; PlayFx(introShot, 0.85f); Debug.Log("INTRO: distant shot at " + t.ToString("0.0") + "s"); }
+        if (!introBoomDone && t >= 24.3f) { introBoomDone = true; PlayFx(introBoom, 0.6f); }
 
         // the radio lines, when a voice recording is in the build; the subtitle is drawn either way
         for (int i = 0; i < 3; i++)
         {
-            float at = i == 0 ? 3.0f : i == 1 ? 10.0f : 18.2f;
+            float at = i == 0 ? 2.2f : i == 1 ? 13.0f : 24.8f;
             if (!introSaid[i] && t >= at)
             {
                 introSaid[i] = true;
@@ -69,7 +64,7 @@ public partial class FpsGame
             if (introSoldier != null) introSoldier.position = new Vector3(p.x, introWalkFrom.y, p.z);
             try
             {
-                introHuman.SetBase(t < 20f ? Human.A.Walk : Human.A.Idle);
+                introHuman.SetBase(t < 21.3f ? Human.A.Walk : Human.A.Idle);
                 introHuman.Tick(dt);
             }
             catch { }
@@ -227,6 +222,8 @@ public partial class FpsGame
         introStarted = false;
         introT = 0f;
         introBeat = -1;
+        introShotDone = false;
+        introBoomDone = false;
         for (int i = 0; i < introSaid.Length; i++) introSaid[i] = false;
     }
 
@@ -273,9 +270,9 @@ public partial class FpsGame
         // subtitles: the radio lines, timed to the beats
         string line = null;
         float la = 0f;
-        if (t >= 3.0f && t < 8.6f) { line = Loc.T("intro.l1"); la = Mathf.Min(Mathf.Clamp01((t - 3.0f) / 0.5f), Mathf.Clamp01((8.6f - t) / 0.5f)); }
-        else if (t >= 10.0f && t < 16.4f) { line = Loc.T("intro.l2"); la = Mathf.Min(Mathf.Clamp01((t - 10.0f) / 0.5f), Mathf.Clamp01((16.4f - t) / 0.5f)); }
-        else if (t >= 18.2f && t < 23.6f) { line = Loc.T("intro.l3"); la = Mathf.Min(Mathf.Clamp01((t - 18.2f) / 0.5f), Mathf.Clamp01((23.6f - t) / 0.5f)); }
+        if (t >= 2.2f && t < 8.8f) { line = Loc.T("intro.l1"); la = Mathf.Min(Mathf.Clamp01((t - 2.2f) / 0.4f), Mathf.Clamp01((8.8f - t) / 0.4f)); }
+        else if (t >= 13.0f && t < 21.3f) { line = Loc.T("intro.l2"); la = Mathf.Min(Mathf.Clamp01((t - 13.0f) / 0.4f), Mathf.Clamp01((21.3f - t) / 0.4f)); }
+        else if (t >= 24.8f && t < 27.2f) { line = Loc.T("intro.l3"); la = Mathf.Min(Mathf.Clamp01((t - 24.8f) / 0.4f), Mathf.Clamp01((27.2f - t) / 0.4f)); }
         if (line != null)
         {
             float bh = H * 0.105f;

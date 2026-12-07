@@ -99,8 +99,8 @@ front.gear.field	FIELD	ميداني
 front.helmet	HELMET	الخوذة
 front.drag	DRAG TO TURN	اسحب لتدوير الجندي
 intro.unit	UNIT 7	الوحدة ٧
-intro.l1	UNIT 7, THIS IS COMMAND. THE CITY IS OFF THE GRID.	الوحدة ٧، هنا القيادة. المدينة قاطعة عن الشبكة.
-intro.l2	IF YOU WANT THE LIGHTS BACK... COME TO THE STATION.	لو عايز النور يرجع... تعالى المحطة.
-intro.l3	THE DOOR IS OPEN. YOU ARE THE ONE WHO WALKS IN.	الباب مفتوح. إنت اللي هتدخل.
+intro.l1	YEAR 2026. THE CITY FELL IN ONE NIGHT.	سنة ألفين وستة وعشرين. المدينة سقطت في ليلة واحدة.
+intro.l2	NO RESCUE. NO ORDERS. THE DOOR IS OPEN.	مفيش إنقاذ. مفيش أوامر. الباب مفتوح.
+intro.l3	YOU ARE THE ONE WHO WALKS IN.	إنت اللي هتدخل.
 intro.skip	SKIP	تخطي
 intro.tag	ONE CITY. ONE NIGHT.	مدينة واحدة. ليلة واحدة.
