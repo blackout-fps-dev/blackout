@@ -257,20 +257,27 @@ public static class MapKit
     }
 
     // a parked car: 4.4 x 1.8 m, waist-high cover you can shoot over
+    // Cars carry a Car_ holder so the rest of the game can find one: the capture rig frames the
+    // nearest car to blow it up, and the damage code walks up to a Car_ before it burns.
+    static int carN;
     public static void Car(float x, float z, float yawDeg, string key = "Plaster#7A2E22")
     {
+        var holder = new GameObject("Car_" + (carN++));
+        holder.transform.position = new Vector3(x, 0f, z);
+        var made = new List<GameObject>();
         var q = Quaternion.Euler(0f, yawDeg, 0f);
-        Box(new Vector3(x, 0.62f, z), new Vector3(4.4f, 0.8f, 1.8f), key, q);
-        Box(new Vector3(x - 0.15f, 1.28f, z), new Vector3(2.2f, 0.62f, 1.62f), key, q);
-        Box(new Vector3(x - 0.15f, 1.28f, z), new Vector3(2.1f, 0.5f, 1.66f), "Glass#1A2228", q, false);
+        made.Add(Box(new Vector3(x, 0.62f, z), new Vector3(4.4f, 0.8f, 1.8f), key, q));
+        made.Add(Box(new Vector3(x - 0.15f, 1.28f, z), new Vector3(2.2f, 0.62f, 1.62f), key, q));
+        made.Add(Box(new Vector3(x - 0.15f, 1.28f, z), new Vector3(2.1f, 0.5f, 1.66f), "Glass#1A2228", q, false));
         foreach (float wx in new[] { -1.45f, 1.45f })
             foreach (float wz in new[] { -0.85f, 0.85f })
             {
                 var w = q * new Vector3(wx, 0f, wz);
-                Box(new Vector3(x, 0.33f, z) + w, new Vector3(0.62f, 0.66f, 0.24f), "Dark", q, false);
+                made.Add(Box(new Vector3(x, 0.33f, z) + w, new Vector3(0.62f, 0.66f, 0.24f), "Dark", q, false));
             }
         var f = q * new Vector3(2.2f, 0f, 0f);
-        Box(new Vector3(x, 0.72f, z) + f, new Vector3(0.06f, 0.22f, 1.3f), "Lamp#FFF2C0", q, false);
+        made.Add(Box(new Vector3(x, 0.72f, z) + f, new Vector3(0.06f, 0.22f, 1.3f), "Lamp#FFF2C0", q, false));
+        foreach (var g in made) if (g != null) g.transform.SetParent(holder.transform, true);
     }
 
     public static void Truck(float x, float z, float yawDeg = 0f, string key = "Plaster#7A2E22")
