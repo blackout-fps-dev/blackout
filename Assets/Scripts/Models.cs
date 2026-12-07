@@ -359,15 +359,11 @@ public class Human
         h.footR = FindLike(inst.transform, "RightFoot"); if (h.footR == null) h.footR = Find(inst.transform, "foot_r");
         h.toeL = FindLike(inst.transform, "LeftToeBase"); if (h.toeL == null) h.toeL = Find(inst.transform, "ball_l");
         h.toeR = FindLike(inst.transform, "RightToeBase"); if (h.toeR == null) h.toeR = Find(inst.transform, "ball_r");
-        if (srs.Length > 0 && h.footL != null && h.footR != null)
-        {
-            float mMin = float.MaxValue;
-            foreach (var s in srs) if (s.bounds.size.y > 0.01f) mMin = Mathf.Min(mMin, s.bounds.min.y);
-            float fLow = Mathf.Min(h.footL.position.y, h.footR.position.y);
-            if (h.toeL != null) fLow = Mathf.Min(fLow, h.toeL.position.y);
-            if (h.toeR != null) fLow = Mathf.Min(fLow, h.toeR.position.y);
-            if (mMin < float.MaxValue) h.sole = fLow - mMin;
-        }
+        // The sole is a fixed 6 cm: the boot is 10 cm tall and sits 2 cm proud of the foot bone, so the
+        // lowest foot bone belongs 6 cm above the floor. This used to be measured against the skinned
+        // renderer's bounds, and those bounds sit above the feet on the phone, which measured a sole of
+        // about minus a leg length and sank every soldier into the ground up to his waist.
+        h.sole = 0.06f;
         Debug.Log("FEETBONES " + parent.name + " footL=" + (h.footL != null) + " footR=" + (h.footR != null) +
                   " toeL=" + (h.toeL != null) + " sole=" + h.sole.ToString("0.000"));
         AnimationClip[] useClips = clips;

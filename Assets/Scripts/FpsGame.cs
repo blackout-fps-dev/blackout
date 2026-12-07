@@ -225,7 +225,16 @@ public class FpsGame : MonoBehaviour
 
     Material FxMat(string path, Color c, bool additive)
     {
-        var sh = Resources.Load<Shader>(path);
+        Shader sh = null;
+        // Smoke goes through a built-in particle shader first. The custom smoke shader is the nicer
+        // look, but on his phone it compiled to the magenta placeholder, and a built-in shader is
+        // guaranteed to exist in a built-in pipeline build.
+        if (!additive)
+        {
+            sh = Shader.Find("Legacy Shaders/Particles/Alpha Blended");
+            if (sh == null) sh = Shader.Find("Particles/Alpha Blended");
+        }
+        if (sh == null) sh = Resources.Load<Shader>(path);
         if (sh == null) sh = Shader.Find(additive ? "Hidden/BlackoutFx" : "Hidden/BlackoutSmoke");
         if (sh == null) sh = Shader.Find("Sprites/Default");
         if (sh == null) return null;
@@ -2794,7 +2803,10 @@ public class FpsGame : MonoBehaviour
         {
             Vector3 o = p + UnityEngine.Random.insideUnitSphere * (big ? 0.55f : 0.05f);
             var cc = c; cc.a = big ? 0.55f : 0.40f;
-            SpawnGlow(o, big ? 0.45f : 0.09f, big ? 1.5f : 0.22f, big ? 1.1f : 0.30f, cc, true);
+            // a puff that grows to 1.5 m right in front of the camera covers the whole screen, so the
+            // closer it spawns the smaller it is allowed to get
+            float near = cam != null ? Mathf.Clamp(Vector3.Distance(o, cam.position) / 10f, 0.22f, 1f) : 1f;
+            SpawnGlow(o, (big ? 0.45f : 0.09f) * near, (big ? 1.5f : 0.22f) * near, big ? 1.1f : 0.30f, cc, true);
         }
     }
 
