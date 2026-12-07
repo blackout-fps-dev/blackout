@@ -187,7 +187,7 @@ public class FpsGame : MonoBehaviour
     public Vector3 CapNearestCar(float maxDist)
     {
         Transform best = null; float bd = maxDist;
-        var all = Object.FindObjectsByType<Transform>(FindObjectsSortMode.None);
+        var all = UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsSortMode.None);
         for (int i = 0; i < all.Length; i++)
         {
             var t2 = all[i];
@@ -200,7 +200,7 @@ public class FpsGame : MonoBehaviour
     public bool CapBoomNearestCar(float maxDist)
     {
         Transform best = null; float bd = maxDist;
-        var all = Object.FindObjectsByType<Transform>(FindObjectsSortMode.None);
+        var all = UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsSortMode.None);
         for (int i = 0; i < all.Length; i++)
         {
             var t2 = all[i];
@@ -407,7 +407,7 @@ public class FpsGame : MonoBehaviour
     // lights does not turn monochrome.
     void ApplyRedLights()
     {
-        var lights = Object.FindObjectsByType<Light>(FindObjectsSortMode.None);
+        var lights = UnityEngine.Object.FindObjectsByType<Light>(FindObjectsSortMode.None);
         int n = 0;
         for (int i = 0; i < lights.Length; i++)
         {
