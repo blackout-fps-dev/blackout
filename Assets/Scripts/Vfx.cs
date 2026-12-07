@@ -53,8 +53,12 @@ public class Vfx : MonoBehaviour
 
     // ---------- public effects ----------
 
+    // static entry points: the game asks for an effect without holding a reference to this object
+    public static void Explosion(Vector3 p, Vector3 ground) { if (inst != null) inst.ExplosionAt(p, ground); }
+    public static void Impact(Vector3 p, Vector3 n, int surface) { if (inst != null) inst.ImpactAt(p, n, surface); }
+
     // Grenade: shockwave ring, fireball, smoke column, shrapnel, sparks.
-    public void Explosion(Vector3 p, Vector3 ground)
+    void ExplosionAt(Vector3 p, Vector3 ground)
     {
         if (!Ready) return;
 
@@ -127,7 +131,7 @@ public class Vfx : MonoBehaviour
     }
 
     // surface: 0 concrete, 1 metal, 2 wood, 3 dirt
-    public void Impact(Vector3 p, Vector3 n, int surface)
+    void ImpactAt(Vector3 p, Vector3 n, int surface)
     {
         if (!Ready) return;
         int sparks = surface == 1 ? 12 : (surface == 0 ? 4 : 1);
