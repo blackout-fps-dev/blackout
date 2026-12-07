@@ -262,22 +262,22 @@ public static class MapKit
     static int carN;
     public static void Car(float x, float z, float yawDeg, string key = "Plaster#7A2E22")
     {
+        // The parts below are batched into the level mesh by material, so there is no GameObject per
+        // part to parent: the holder is the handle the rest of the game finds by name.
         var holder = new GameObject("Car_" + (carN++));
         holder.transform.position = new Vector3(x, 0f, z);
-        var made = new List<GameObject>();
         var q = Quaternion.Euler(0f, yawDeg, 0f);
-        made.Add(Box(new Vector3(x, 0.62f, z), new Vector3(4.4f, 0.8f, 1.8f), key, q));
-        made.Add(Box(new Vector3(x - 0.15f, 1.28f, z), new Vector3(2.2f, 0.62f, 1.62f), key, q));
-        made.Add(Box(new Vector3(x - 0.15f, 1.28f, z), new Vector3(2.1f, 0.5f, 1.66f), "Glass#1A2228", q, false));
+        Box(new Vector3(x, 0.62f, z), new Vector3(4.4f, 0.8f, 1.8f), key, q);
+        Box(new Vector3(x - 0.15f, 1.28f, z), new Vector3(2.2f, 0.62f, 1.62f), key, q);
+        Box(new Vector3(x - 0.15f, 1.28f, z), new Vector3(2.1f, 0.5f, 1.66f), "Glass#1A2228", q, false);
         foreach (float wx in new[] { -1.45f, 1.45f })
             foreach (float wz in new[] { -0.85f, 0.85f })
             {
                 var w = q * new Vector3(wx, 0f, wz);
-                made.Add(Box(new Vector3(x, 0.33f, z) + w, new Vector3(0.62f, 0.66f, 0.24f), "Dark", q, false));
+                Box(new Vector3(x, 0.33f, z) + w, new Vector3(0.62f, 0.66f, 0.24f), "Dark", q, false);
             }
         var f = q * new Vector3(2.2f, 0f, 0f);
-        made.Add(Box(new Vector3(x, 0.72f, z) + f, new Vector3(0.06f, 0.22f, 1.3f), "Lamp#FFF2C0", q, false));
-        foreach (var g in made) if (g != null) g.transform.SetParent(holder.transform, true);
+        Box(new Vector3(x, 0.72f, z) + f, new Vector3(0.06f, 0.22f, 1.3f), "Lamp#FFF2C0", q, false);
     }
 
     public static void Truck(float x, float z, float yawDeg = 0f, string key = "Plaster#7A2E22")
