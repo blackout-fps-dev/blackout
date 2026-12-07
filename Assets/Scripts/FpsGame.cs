@@ -3273,16 +3273,63 @@ public class FpsGame : MonoBehaviour
     }
 
     // ---------------------------------------------------------------- HUD
+    // ---------------------------------------------------------------- sniper scope
+    // A scope is a black surround with a round hole in it, a reticle, and range marks. The surround is
+    // one generated texture: a square whose alpha is zero inside the circle and one outside, drawn
+    // large enough that its opaque ring covers the screen corners.
+    Texture2D scopeTex;
+    Texture2D MakeScope()
+    {
+        int n = 256;
+        var t = new Texture2D(n, n, TextureFormat.RGBA32, false);
+        t.wrapMode = TextureWrapMode.Clamp;
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                float dx = (x + 0.5f) / n * 2f - 1f, dy = (y + 0.5f) / n * 2f - 1f;
+                float d = Mathf.Sqrt(dx * dx + dy * dy);
+                t.SetPixel(x, y, new Color(0f, 0f, 0f, d < 0.86f ? 0f : Mathf.Clamp01((d - 0.86f) / 0.14f)));
+            }
+        t.Apply();
+        return t;
+    }
+
+    void DrawScope(float W, float H, float k)
+    {
+        if (scopeTex == null) scopeTex = MakeScope();
+        float s = Mathf.Min(W, H) * 2.1f;
+        var o = GUI.color; GUI.color = new Color(1f, 1f, 1f, k);
+        GUI.DrawTexture(new Rect((W - s) * 0.5f, (H - s) * 0.5f, s, s), scopeTex);
+        GUI.color = o;
+        float cx = W * 0.5f, cy = H * 0.5f, mn = Mathf.Min(W, H);
+        float th = Mathf.Max(1f, H * 0.0016f), gap = mn * 0.02f, len = mn * 0.40f;
+        Color rc = new Color(0.05f, 0.05f, 0.05f, 0.95f * k);
+        Fill(new Rect(cx - gap - len, cy - th * 0.5f, len, th), rc);
+        Fill(new Rect(cx + gap, cy - th * 0.5f, len, th), rc);
+        Fill(new Rect(cx - th * 0.5f, cy - gap - len, th, len), rc);
+        Fill(new Rect(cx - th * 0.5f, cy + gap, th, len), rc);
+        Fill(new Rect(cx - th, cy - th, th * 2f, th * 2f), rc);
+        for (int i = 1; i <= 4; i++)
+        {
+            float off = gap + i * mn * 0.028f, w2 = th * 2.2f;
+            Fill(new Rect(cx - off - w2 * 0.5f, cy - w2 * 0.5f, w2, w2), rc);
+            Fill(new Rect(cx + off - w2 * 0.5f, cy - w2 * 0.5f, w2, w2), rc);
+        }
+    }
+
     void DrawHud()
     {
         float W = Screen.width, H = Screen.height;
         if (FpsSettings.vignette) { if (vigTex == null) vigTex = MakeVignette(); var o = GUI.color; GUI.color = new Color(1, 1, 1, 0.55f); GUI.DrawTexture(new Rect(0, 0, W, H), vigTex); GUI.color = o; }
         // crosshair reacts to spread
         float cx = W / 2, cy = H / 2, gap = H * 0.008f + spread * H * 0.011f, len = H * 0.018f, th = Mathf.Max(2, H * 0.003f);
-        float ca = 1f - 0.5f * adsT; Color ch = new Color(1, 1, 1, 0.9f * ca);
+        // with a scope on, the crosshair goes away and the scope takes over
+        float scopeK = attScope ? Mathf.Clamp01((adsT - 0.5f) * 2f) : 0f;
+        float ca = (1f - 0.5f * adsT) * (1f - scopeK); Color ch = new Color(1, 1, 1, 0.9f * ca);
         Fill(new Rect(cx - gap - len, cy - th / 2, len, th), ch); Fill(new Rect(cx + gap, cy - th / 2, len, th), ch);
         Fill(new Rect(cx - th / 2, cy - gap - len, th, len), ch); Fill(new Rect(cx - th / 2, cy + gap, th, len), ch);
         Fill(new Rect(cx - th / 2, cy - th / 2, th, th), ch);
+        if (scopeK > 0.01f) DrawScope(W, H, scopeK);
         if (hitMarkerT > 0)
         {
             Color hm = hitKill ? new Color(1, 0.2f, 0.2f, 1) : Color.white; float a = hitMarkerT / 0.18f; hm.a = a;
