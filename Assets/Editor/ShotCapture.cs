@@ -46,7 +46,8 @@ public static class ShotCapture
             var go = new GameObject("Game");
             game = go.AddComponent<FpsGame>();
             SessionState.SetBool(ACTIVE, true);
-            seq = Sequence();
+            bool probe = System.Environment.GetEnvironmentVariable("FPS_PROBE") == "1";
+            seq = probe ? ProbePass() : Sequence();
             t0 = EditorApplication.timeSinceStartup;
             EditorApplication.update += Tick;
             Debug.Log("SHOTS: entering play mode");
@@ -481,5 +482,62 @@ public static class ShotCapture
         Object.DestroyImmediate(tex);
         rt.Release();
         Debug.Log("SHOTS: video wrote " + written + " frames at " + FPS + " fps");
+    }
+
+    // A few seconds of proof, no APK: find or spawn a car, frame it, blow it up, write frames the
+    // workflow can encode. This exists so a car or encoder problem shows up in minutes instead of
+    // after a forty minute build.
+    static IEnumerator ProbePass()
+    {
+        foreach (var f in Frames(90)) yield return null;
+        game.CapWeapon(0);
+        game.CapPose(game.CapPlayerPos, game.CapYaw, 0f, 0f);
+        foreach (var f in Frames(25)) yield return null;
+        // the hands as they will actually be seen: hip and aiming, same camera as the game uses
+        ShotPng("probe_hands_hip");
+        game.CapPose(game.CapPlayerPos, game.CapYaw, 0f, 1f);
+        foreach (var f in Frames(12)) yield return null;
+        ShotPng("probe_hands_ads");
+        game.CapPose(game.CapPlayerPos, game.CapYaw, 0f, 0f);
+        foreach (var f in Frames(12)) yield return null;
+        Vector3 carPos = game.CapNearestCar(400f);
+        Debug.Log("PROBE: nearest car " + carPos.ToString("F1"));
+        if (carPos == Vector3.zero) { game.CapSpawnCar(); carPos = game.CapNearestCar(400f); }
+        if (carPos == Vector3.zero) { Debug.Log("PROBE: FAIL no car found or spawned"); Finish(2); yield break; }
+        Vector3 off = new Vector3(0.72f, 0f, 0.69f).normalized * 6f + new Vector3(0.5f, 0f, -0.85f).normalized * 2.5f;
+        Vector3 camPos = carPos + off; camPos.y = carPos.y + 1.75f;
+        float yaw = YawTo(camPos, carPos);
+        game.CapPose(camPos, yaw, -7f, 0f);
+        foreach (var f in Frames(20)) yield return null;
+        Debug.Log("PROBE: framed a car at " + carPos.ToString("F1") + " from " + camPos.ToString("F1"));
+        Directory.CreateDirectory("Shots/vid");
+        var cam = game.CapCam != null ? game.CapCam.GetComponent<Camera>() : null;
+        if (cam == null) { Debug.Log("PROBE: FAIL no camera"); Finish(2); yield break; }
+        var rt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32);
+        var tex = new Texture2D(W, H, TextureFormat.RGB24, false);
+        int written = 0;
+        for (int i = 0; i < 90; i++)
+        {
+            if (i == 30) { bool b = game.CapBoomNearestCar(400f); Debug.Log("PROBE: car boom " + b); }
+            game.CapLook(yaw, -7f);
+            yield return null;
+            try
+            {
+                cam.targetTexture = rt;
+                cam.Render();
+                RenderTexture.active = rt;
+                tex.ReadPixels(new Rect(0, 0, W, H), 0, 0);
+                tex.Apply();
+                cam.targetTexture = null;
+                RenderTexture.active = null;
+                File.WriteAllBytes("Shots/vid/f" + written.ToString("D4") + ".jpg", tex.EncodeToJPG(85));
+                written++;
+            }
+            catch (System.Exception e) { Debug.LogWarning("PROBE: frame failed " + e.Message); }
+        }
+        Object.DestroyImmediate(tex);
+        rt.Release();
+        Debug.Log("PROBE: wrote " + written + " frames");
+        Finish(0);
     }
 }

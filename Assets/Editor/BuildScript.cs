@@ -339,6 +339,15 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         catch (System.Exception e) { Debug.LogWarning("VIBRATE: " + e.Message); }
     }
 
+    // Probe only: no APK, a few seconds of the car beat, so a failure costs minutes not a build.
+    public static void ProbeOnly()
+    {
+        Prepare();
+        Directory.CreateDirectory("Builds");
+        CaptureShots();
+        EditorApplication.Exit(0);
+    }
+
     public static void BuildAndroid()
     {
         Prepare();

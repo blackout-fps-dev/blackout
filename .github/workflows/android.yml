@@ -40,7 +40,7 @@ jobs:
         run: |
           docker run --rm --user root --shm-size=2g \
             -v "$GITHUB_WORKSPACE:/project" -w /project \
-            -e UNITY_EMAIL -e UNITY_PASSWORD \
+            -e UNITY_EMAIL -e UNITY_PASSWORD -e FPS_PROBE=1 \
             unityci/editor:ubuntu-6000.3.30f1-android-4 bash -lc '
               set -x
               LC=$(find /opt/unity -name Unity.Licensing.Client -type f | head -1)
@@ -58,7 +58,7 @@ jobs:
               if [ "$ok" != "1" ]; then echo "ACTIVATION FAILED - stopping"; exit 1; fi
               df -h / || true
               /opt/unity/Editor/Unity -batchmode -nographics -projectPath /project \
-                -executeMethod BuildScript.BuildAndroid -buildTarget Android \
+                -executeMethod BuildScript.ProbeOnly -buildTarget Android \
                 -quit -logFile -
             '
 
