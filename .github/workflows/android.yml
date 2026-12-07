@@ -2,6 +2,10 @@ name: Android build
 
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: "build = APK + capture, compile = stop after compiling"
+        default: build
   push:
     branches: [fps]
 
@@ -37,6 +41,7 @@ jobs:
         env:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          MODE: ${{ inputs.mode || 'build' }}
         run: |
           docker run --rm --user root --shm-size=2g \
             -v "$GITHUB_WORKSPACE:/project" -w /project \
@@ -57,6 +62,18 @@ jobs:
               ls -la "$HOME/.local/share/unity3d/Unity/" 2>/dev/null || true
               if [ "$ok" != "1" ]; then echo "ACTIVATION FAILED - stopping"; exit 1; fi
               df -h / || true
+              if [ "$MODE" = "compile" ]; then
+                # a broken branch should cost twelve minutes, not fifty
+                /opt/unity/Editor/Unity -batchmode -nographics -projectPath /project \
+                  -quit -logFile /tmp/u.log || echo "UNITY EXIT $?"
+                echo "===== compile errors ====="
+                grep -aE "error CS|Scripts have compiler errors|is not available|does not contain a definition|An error occurred while resolving" /tmp/u.log | sort -u | head -40 || true
+                echo "===== packages ====="
+                grep -aE "postprocessing|Resolving packages|Packages were changed" /tmp/u.log | head -12 || true
+                if grep -qaE "error CS|Scripts have compiler errors|is not available" /tmp/u.log; then exit 1; fi
+                echo "COMPILE CLEAN"
+                exit 0
+              fi
               /opt/unity/Editor/Unity -batchmode -nographics -projectPath /project \
                 -executeMethod BuildScript.BuildAndroid -buildTarget Android \
                 -quit -logFile -
