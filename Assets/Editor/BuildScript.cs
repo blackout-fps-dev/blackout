@@ -216,8 +216,8 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         PlayerSettings.productName = product;
         PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, appId);
         Debug.Log("FEEL: variant " + FeelConfig.Variant + " gravity " + FeelConfig.Gravity + " package " + appId);
-        PlayerSettings.bundleVersion = "0.1";
-        PlayerSettings.Android.bundleVersionCode = 1;
+        PlayerSettings.bundleVersion = "9";
+        PlayerSettings.Android.bundleVersionCode = 9;
         PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
         PlayerSettings.SetScriptingBackend(BuildTargetGroup.Android, ScriptingImplementation.IL2CPP);
         PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;

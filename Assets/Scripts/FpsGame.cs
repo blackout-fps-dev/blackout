@@ -2072,7 +2072,13 @@ public class FpsGame : MonoBehaviour
                 Destroy(inst); armRoot = null; return;
             }
             if (grip == null)
-                Debug.Log("ARMS: candidate rig has no clips, the hands will be posed by the solver and the finger curl");
+                {
+                    // measured on run 47825020134: with no authored grip pose the candidate hands sat
+                    // beside the weapon instead of on it, so the rifle looked like it floated. He judges
+                    // the hands first, so the gloves win until a rig that carries a grip pose is in.
+                    Debug.Log("ARMS: candidate rig has no authored grip pose, falling back to the primitive gloves");
+                    Destroy(inst); armRoot = null; return;
+                }
             try { grip.SampleAnimation(inst, 0f); armHandAuthored = true; }
             catch (Exception e) { Debug.LogWarning("ARMS: grip pose: " + e.Message); }
             var tex = Resources.Load<Texture2D>("Models/Arms/arms_01");
