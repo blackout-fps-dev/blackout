@@ -2166,7 +2166,7 @@ public class FpsGame : MonoBehaviour
                 // the takes live inside the fbx and cannot be reached through Resources at runtime, so
                 // the fingers are curled by hand and the wrist is still solved onto the weapon's own
                 // grip point. That is a real hand on the weapon even with no clip to sample.
-                Debug.Log("ARMS: no reachable grip clip in " + allClips.Length + " clips, posing the fingers by hand");
+                Debug.Log("ARMS: no reachable grip clip in " + allClips.Count + " clips, posing the fingers by hand");
             }
             if (grip != null)
             {
