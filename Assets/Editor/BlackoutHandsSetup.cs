@@ -13,6 +13,13 @@ public static class BlackoutHandsSetup
     {
         if (!System.IO.File.Exists(Gltf)) { Debug.Log("HANDS: no " + Gltf); return; }
         AssetDatabase.ImportAsset(Gltf, ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);
+        // the player loads this by Resources path, so say here whether it is a GameObject at all: a null
+        // here is why the rig would silently stay out of the game
+        var pf = AssetDatabase.LoadAssetAtPath<GameObject>(Gltf);
+        Debug.Log("HANDS: editor model " + (pf != null
+            ? "ok " + pf.name + " renderers " + pf.GetComponentsInChildren<Renderer>(true).Length
+              + " animator " + (pf.GetComponentInChildren<Animator>() != null)
+            : "NULL - the player will not find it either"));
 
         AnimationClip idle = null, shoot = null, reload = null;
         int seen = 0;

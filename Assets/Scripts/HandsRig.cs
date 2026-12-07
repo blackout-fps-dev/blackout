@@ -100,6 +100,27 @@ public class HandsRig : MonoBehaviour
         }
         gunRenderers = list.ToArray();
 
+        // The model is authored at whatever unit its author used, and the rig has to end up the size of a
+        // real rifle in front of a real camera. Measure the rifle mesh and scale to a known length, then
+        // put the model's own camera bone on the camera once, at bind pose. Doing this every frame moved
+        // the rig by however far the animation had swung the head, which can throw it out of the frame.
+        float gunLen = 0f;
+        for (int i = 0; i < gunRenderers.Length; i++)
+            if (gunRenderers[i] != null)
+            {
+                var b = gunRenderers[i].bounds.size;
+                gunLen = Mathf.Max(gunLen, Mathf.Max(b.x, Mathf.Max(b.y, b.z)));
+            }
+        float scale = 1f;
+        if (gunLen > 0.01f) scale = Mathf.Clamp(0.94f / gunLen, 0.0005f, 20f);
+        root.localScale = Vector3.one * scale;
+        if (headCam != null)
+        {
+            Vector3 local = transform.InverseTransformPoint(headCam.position);
+            root.localPosition -= local;
+        }
+        Debug.Log("HANDS: model scale " + scale.ToString("F4") + " (rifle measured " + gunLen.ToString("F3")
+            + " m), head bone local " + (headCam != null ? headCam.localPosition.ToString("F3") : "none"));
         Apply(want, true);
         ready = true;
         Debug.Log("HANDS: rig up, renderers " + inst.GetComponentsInChildren<Renderer>().Length
@@ -155,9 +176,7 @@ public class HandsRig : MonoBehaviour
     // arms; this keeps the eye where the artist put it.
     void LateUpdate()
     {
-        if (!ready || headCam == null || camT == null) return;
-        Vector3 d = camT.position - headCam.position;
-        if (d.sqrMagnitude > 0f) transform.position += d;
+        if (!ready || anim == null) return;
         if (backT > 0f)
         {
             backT -= Time.deltaTime;

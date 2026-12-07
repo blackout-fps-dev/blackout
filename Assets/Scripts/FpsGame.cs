@@ -277,10 +277,11 @@ public class FpsGame : MonoBehaviour
     {
         // the rifle, the imported arms and the primitive gloves are three separate objects under the
         // camera, so hiding one of them leaves the others in a portrait that is meant to be clean
-        if (armRoot != null) armRoot.gameObject.SetActive(on);
+        bool rig = handsRig != null && handsRig.Ready;
+        if (armRoot != null) armRoot.gameObject.SetActive(on && !rig);
         if (weapon != null) weapon.gameObject.SetActive(on);
-        if (handR != null) handR.gameObject.SetActive(on);
-        if (handL != null) handL.gameObject.SetActive(on);
+        if (handR != null) handR.gameObject.SetActive(on && !rig);
+        if (handL != null) handL.gameObject.SetActive(on && !(handsRig != null && handsRig.Ready));
     }
     void ApplyEnhance()
     {
@@ -736,6 +737,7 @@ public class FpsGame : MonoBehaviour
         BuildArms();
         // the unified grip rig takes over the viewmodel when the CC-BY hands model is in the build
         handsRig = HandsRig.Attach(cam);
+        Debug.Log("HANDS: attach " + (handsRig != null ? "ok" : "FAILED, old arms stay"));
         if (handsRig != null)
         {
             if (armRoot != null) armRoot.gameObject.SetActive(false);
@@ -2602,9 +2604,15 @@ public class FpsGame : MonoBehaviour
         // a grenade or an empty hand is not holding the rifle, so the rifle leaves the frame for those
         // two poses only; the hand rig hangs off the camera, so hiding the weapon does not hide the hands
         if (weapon != null) weapon.gameObject.SetActive(g != 3 && g != 4);
+        // the old template arms are a separate object under the camera and the capture pass can wake them
+        // up again, so they are put away here or they draw over the rig
+        if (armRoot != null) armRoot.gameObject.SetActive(false);
+        if (handR != null) handR.gameObject.SetActive(false);
+        if (handL != null) handL.gameObject.SetActive(false);
+        if (handsRig != null) handsRig.gameObject.SetActive(true);
         handsGripOverride = g;
         if (handsRig != null) handsRig.SetGrip((HandsRig.Grip)Mathf.Clamp(g, 0, 4));
-        Debug.Log("HANDS: capture grip " + g);
+        Debug.Log("HANDS: capture grip " + g + " rig " + (handsRig != null ? "yes" : "NO") + " ready " + (handsRig != null && handsRig.Ready));
     }
 
     public bool CapHandsReady { get { return handsRig != null && handsRig.Ready; } }
