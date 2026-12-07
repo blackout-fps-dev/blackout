@@ -649,6 +649,9 @@ public class FpsGame : MonoBehaviour
         camGo.AddComponent<AudioListener>();
         cam = camGo.transform;
         post = camGo.AddComponent<PostFX>();
+        NightFX.Attach(camGo);
+        // one grade only: when the post processing package is in the build it owns the look
+        if (NightFX.Active) post.enabled = false;
         Sfx.Ensure(gameObject);
         ApplyViewDist();
         ApplyPost();
