@@ -3876,12 +3876,22 @@ public class FpsGame : MonoBehaviour
         }
     }
 
+    void LeaveSettings()
+    {
+        FpsSettings.Save();
+        SetState(settingsFrom == St.Paused ? St.Playing : settingsFrom);
+    }
+
     void DrawSettings()
     {
         float W = Screen.width, H = Screen.height;
         Dim(settingsFrom == St.Title ? 0.82f : 0.9f);
         var pr = new Rect(W * 0.05f, H * 0.04f, W * 0.9f, H * 0.92f); RBox(pr, new Color(0.028f, 0.028f, 0.034f, 0.95f), 6); Fill(new Rect(pr.x, pr.y, pr.width, Mathf.Max(2, H * 0.005f)), CRedHot);
-        if (UiBtn(new Rect(pr.x + 14, pr.y + 14, H * 0.1f, H * 0.1f), "", "back", false)) { FpsSettings.Save(); SetState(settingsFrom); }
+        // Leaving settings. Two ways out, and from inside a match it goes back to the game rather than
+        // to the pause screen, which is what "the back button does not return" was about: it returned
+        // one step and the step behind it was the pause menu.
+        if (UiBtn(new Rect(pr.x + 14, pr.y + 14, H * 0.19f, H * 0.1f), "BACK", "back", false)) LeaveSettings();
+        if (Input.GetKeyDown(KeyCode.Escape)) LeaveSettings();
         Txt(new Rect(pr.x + H * 0.14f, pr.y + 14, W * 0.4f, H * 0.1f), Loc.T("settings.title"), sBig, FS(0.065f), Ink, TextAnchor.MiddleLeft);
         string[] tn = { "CONTROLS", "VIDEO", "AUDIO", "GAMEPLAY", "ACCESS", "LANGUAGE" };
         float tw = W * 0.112f, th = H * 0.095f;
