@@ -197,6 +197,24 @@ public class FpsGame : MonoBehaviour
         }
         return best != null ? best.position : Vector3.zero;
     }
+    // The capture needs a car to blow up wherever it happens to be standing. Rather than depend on
+    // the map having one within reach, drop a real car model in front of the camera and use that.
+    public bool CapSpawnCar()
+    {
+        try
+        {
+            if (cam == null) return false;
+            Vector3 fwd = cam.transform.forward; fwd.y = 0f; fwd.Normalize();
+            Vector3 p = cam.transform.position + fwd * 9f;
+            var go = Models.Car("Taxi", new Vector3(p.x, 0f, p.z), cam.transform.eulerAngles.y + 90f,
+                new Color(0.52f, 0.11f, 0.09f), 4.3f, null);
+            if (go == null) { Debug.Log("SHOTS: car spawn failed, no model"); return false; }
+            Debug.Log("SHOTS: spawned a car at " + go.transform.position.ToString("F1"));
+            return true;
+        }
+        catch (System.Exception e) { Debug.LogWarning("SHOTS: car spawn failed " + e.Message); return false; }
+    }
+
     public bool CapBoomNearestCar(float maxDist)
     {
         Transform best = null; float bd = maxDist;
@@ -3204,6 +3222,9 @@ public class FpsGame : MonoBehaviour
         car.position += Vector3.up * 0.12f;
         // the street car body is drawn by the map batch, so a marker cannot move it: drop a charred
         // wreck over it instead, so the beat reads as a burnt-out car and not an untouched one
+        bool hasModel = car.GetComponentInChildren<Renderer>() != null;
+        if (!hasModel)
+        {
         var wreck = GameObject.CreatePrimitive(PrimitiveType.Cube);
         Destroy(wreck.GetComponent<Collider>());
         wreck.transform.position = car.position + Vector3.up * 0.12f;
@@ -3212,6 +3233,7 @@ public class FpsGame : MonoBehaviour
         wreck.GetComponent<Renderer>().sharedMaterial = matDark;
         wreck.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         debs.Add(new Deb { t = wreck.transform, rb = null, life = 60f });
+        }
         for (int i = 0; i < 9; i++)
         {
             var ch = GameObject.CreatePrimitive(PrimitiveType.Cube);

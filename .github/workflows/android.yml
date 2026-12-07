@@ -68,6 +68,8 @@ jobs:
           # the runner image does not carry ffmpeg, and a clip that silently fails to encode is a
           # clip that does not exist
           if ! command -v ffmpeg >/dev/null 2>&1; then sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; fi
+          # the Unity step runs as root, so Builds belongs to root and ffmpeg cannot write into it
+          sudo chown -R "$(id -u):$(id -g)" Builds 2>/dev/null || true
           if [ -d Builds/vidframes ]; then
             echo "frames: $(ls Builds/vidframes | wc -l)"
             ffmpeg -y -framerate 30 -i Builds/vidframes/f%04d.jpg -c:v libx264 -pix_fmt yuv420p -crf 23 -movflags +faststart Builds/capture.mp4 || echo "ffmpeg failed"

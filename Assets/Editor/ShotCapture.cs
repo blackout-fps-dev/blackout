@@ -437,7 +437,8 @@ public static class ShotCapture
             }
             else if (t >= 11.0f && !carFramed)
             {
-                Vector3 carPos = game.CapNearestCar(80f);
+                Vector3 carPos = game.CapNearestCar(400f);
+                if (carPos == Vector3.zero && game.CapSpawnCar()) carPos = game.CapNearestCar(400f);
                 if (carPos != Vector3.zero)
                 {
                     Vector3 off = new Vector3(0.72f, 0f, 0.69f).normalized * 6f + new Vector3(0.5f, 0f, -0.85f).normalized * 2.5f;
@@ -454,7 +455,7 @@ public static class ShotCapture
             if (i == swapFrame) game.CapWeapon(1);
             if (i == boomFrame && carFramed && !boomed)
             {
-                boomed = game.CapBoomNearestCar(80f);
+                boomed = game.CapBoomNearestCar(400f);
                 Debug.Log("SHOTS: car boom " + boomed);
             }
 
