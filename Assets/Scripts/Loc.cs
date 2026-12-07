@@ -36,7 +36,8 @@ public static class Loc
         Debug.Log("LocCheck: " + en.Count + " keys, arabic=" + na + ", missing arabic=" + (miss.Count == 0 ? "none" : string.Join(",", miss.ToArray())));
         // the interface font has to carry arabic glyphs or the phone draws empty boxes; say which
         // it is in the log instead of leaving it to be discovered on the screen
-        var f = Resources.Load<Font>("Fonts/Tajawal-Regular");
+        var f = Resources.Load<Font>("Fonts/NotoNaskhArabic");
+        if (f == null) f = Resources.Load<Font>("Fonts/Tajawal-Regular");
         Debug.Log("LocFont: " + (f == null ? "MISSING" : (f.HasCharacter('\u0645') && f.HasCharacter('\u062D') && f.HasCharacter('\u064A') ? "arabic glyphs present" : "ARABIC GLYPHS MISSING")));
     }
 

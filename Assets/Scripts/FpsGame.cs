@@ -3938,7 +3938,7 @@ public class FpsGame : MonoBehaviour
         Txt(new Rect(0, H * 0.20f, W, H * 0.11f), Loc.T(matchWon ? "match.win" : "match.lose"), sBig, FS(0.075f), matchWon ? CInk : CRedHot, TextAnchor.MiddleCenter);
         Txt(new Rect(0, H * 0.315f, W, H * 0.05f), Loc.T(matchWon ? "match.win.sub" : "match.lose.sub"), sSmall, FS(0.023f), CDim, TextAnchor.MiddleCenter);
         Divider(W * 0.5f, H * 0.395f, W * 0.026f, Mathf.Max(2, H * 0.005f), CRedHot);
-        Txt(new Rect(0, H * 0.43f, W, H * 0.045f), Mission.Line(matchKills, objT, objWaves, lives), sSmall, FS(0.024f), CDim, TextAnchor.MiddleCenter);
+        Txt(new Rect(0, H * 0.43f, W, H * 0.045f), Loc.ShapeCached(Mission.Line(matchKills, objT, objWaves, lives)), sSmall, FS(0.024f), CDim, TextAnchor.MiddleCenter);
         Txt(new Rect(0, H * 0.49f, W, H * 0.045f), Loc.F("hud.points", Progress.points), sMid, FS(0.028f), CInk, TextAnchor.MiddleCenter);
         float bw = W * 0.34f, bh = H * 0.082f, gap = bh * 1.24f, x = W * 0.5f - bw * 0.5f, y = H * 0.60f;
         if (ParaBtn(new Rect(x, y, bw, bh), Loc.T("match.again"), true, true)) StartGame();
@@ -4090,13 +4090,13 @@ public class FpsGame : MonoBehaviour
             Txt(new Rect(W * 0.50f, H * 0.135f + i * H * 0.038f, W * 0.475f, H * 0.038f), feedText[i], sSmall, FS(0.026f), new Color(1, 1, 1, Mathf.Clamp01(feedT[i])), TextAnchor.MiddleRight);
 
         // stamina, low centre: the left column belongs to the stick and the minimap block
-        if (stamina < 0.999f) { float sw = W * 0.13f; Fill(new Rect(W * 0.30f, H * 0.955f, sw, H * 0.008f), new Color(1, 1, 1, 0.15f)); Fill(new Rect(W * 0.30f, H * 0.955f, sw * stamina, H * 0.008f), staminaLock ? new Color(1, 0.4f, 0.3f) : Accent); }
+        if (stamina < 0.999f && sprintT > 0.01f) { float sw = W * 0.13f; Fill(new Rect(W * 0.30f, H * 0.955f, sw, H * 0.008f), new Color(1, 1, 1, 0.15f)); Fill(new Rect(W * 0.30f, H * 0.955f, sw * stamina, H * 0.008f), staminaLock ? new Color(1, 0.4f, 0.3f) : Accent); }
 
         // minimap block, bottom left: the objective, the compass and the map, which is how BF4
         // keeps them, and it leaves the top left free for the match text
         float mmS = H * 0.22f, mmX = W * 0.025f, mmY = H * 0.985f - mmS;
         Txt(new Rect(mmX, mmY - H * 0.112f, mmS * 2.6f, H * 0.026f), Loc.T("hud.objective"), sSmall, FS(0.019f), CRedHot, TextAnchor.MiddleLeft);
-        Txt(new Rect(mmX, mmY - H * 0.088f, mmS * 2.6f, H * 0.026f), Mission.Line(matchKills, objT, objWaves, lives), sSmall, FS(0.019f), new Color(1, 1, 1, 0.6f), TextAnchor.MiddleLeft);
+        Txt(new Rect(mmX, mmY - H * 0.088f, mmS * 2.6f, H * 0.026f), Loc.ShapeCached(Mission.Line(matchKills, objT, objWaves, lives)), sSmall, FS(0.019f), new Color(1, 1, 1, 0.6f), TextAnchor.MiddleLeft);
         Compass(new Rect(mmX, mmY - H * 0.040f, mmS, H * 0.028f));
         DrawMiniMap(new Rect(mmX, mmY, mmS, mmS));
 
@@ -4768,7 +4768,11 @@ public class FpsGame : MonoBehaviour
     void ApplyFont()
     {
         if (!Loc.Arabic) return;
-        var f = Resources.Load<Font>("Fonts/Tajawal-Regular");
+        // Noto Naskh Arabic carries every Arabic presentation form, which Tajawal does not: without the
+        // isolated forms the letters that never join (ا ر و د ز) drew with a substitute glyph and every
+        // Arabic label read wrong on the phone. Tajawal stays as the fallback.
+        var f = Resources.Load<Font>("Fonts/NotoNaskhArabic");
+        if (f == null) f = Resources.Load<Font>("Fonts/Tajawal-Regular");
         if (f == null) { Debug.LogWarning("LOC: arabic font missing"); return; }
         if (sBig != null) sBig.font = f;
         if (sMid != null) sMid.font = f;

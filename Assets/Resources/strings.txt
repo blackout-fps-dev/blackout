@@ -35,8 +35,8 @@ settings.hint.gameplay	Difficulty sets enemy reaction time and accuracy. Blood c
 settings.hint.access	Colour blind mode recolours team markers, hit markers and the minimap dots.	وضع عمى الألوان بيغيّر ألوان علامات الفريق وإشارات الإصابة ونقط الخريطة.
 settings.hint.lang	All interface text lives in one strings file inside the game, so more languages can be added without rebuilding. Arabic runs right to left with its own font.	كل نصوص الواجهة في ملف واحد جوه اللعبة، فأي لغة تانية تتنضاف من غير بناء جديد. العربي بيتكتب من اليمين للشمال بخط مخصوص.
 hud.health	HEALTH  {0}	الصحة  {0}
-hud.metro	METRO  {0}	المترو  {0}
-hud.street	STREET  {0}	الشارع  {0}
+hud.metro	YOUR TEAM  {0}	فريقك  {0}
+hud.street	ENEMY  {0}	العدو  {0}
 hud.objective	OBJECTIVE	المهمة
 hud.clear	clear the station  -  {0} / {1} eliminated   lives {2}	أمّن المحطة  -  {0} / {1} إسقاط   جولات {2}
 hud.died	YOU DIED	مت

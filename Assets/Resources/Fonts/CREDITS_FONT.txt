@@ -1,0 +1,6 @@
+Noto Naskh Arabic (Google Fonts, Noto project).
+SIL Open Font License 1.1: free to bundle and redistribute inside the game.
+Chosen over Tajawal because Tajawal has no isolated Arabic presentation forms
+(U+FE8D, U+FE8F, U+FE95 ...), so letters like ا ر و د ز drew with a substitute glyph
+and every HUD label read wrong on the phone. This font carries all 117 forms and
+the Latin letters and digits the HUD mixes in.

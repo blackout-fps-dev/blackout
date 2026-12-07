@@ -50,16 +50,32 @@ public static class Mission
     }
 
     // the objective line on the HUD: what to do, and how far along it is
+    // The same names in Arabic, in the same order as All, so the objective line on the HUD is Arabic
+    // too instead of an English sentence sitting in an Arabic interface.
+    static readonly string[] ArNames = {
+        "الطوق", "صمد في الساحة", "أمّن المحطة", "خد النافورة", "اكتساح الحاويات",
+        "أمّن الممرات", "سوق الليل", "صمد على المنحدر", "السطح", "بوابة الساحة",
+        "أوضة أوضة", "اعدي السطح" };
+
     public static string Line(int kills, float holdT, int wavesDone, int lives)
     {
         var d = Cur;
-        string tail = "   lives " + lives;
+        string nm = d.name;
+        int idx = System.Array.IndexOf(All, d);
+        if (Loc.Arabic && idx >= 0 && idx < ArNames.Length) nm = ArNames[idx];
+        string tail = Loc.Arabic ? "   محاولات " + lives : "   lives " + lives;
         switch (d.kind)
         {
-            case Scenario.Hold: return d.name + "   " + Mathf.Clamp(Mathf.FloorToInt(holdT), 0, 999) + " / " + Mathf.RoundToInt(d.holdSeconds) + " s" + tail;
-            case Scenario.Defend: return d.name + "   wave " + Mathf.Clamp(wavesDone + 1, 1, d.waves) + " / " + d.waves + tail;
-            case Scenario.Extract: return d.name + "   reach the far end" + tail;
-            default: return d.name + "   " + Mathf.Min(kills, d.kills) + " / " + d.kills + tail;
+            case Scenario.Hold:
+                return nm + "   " + Mathf.Clamp(Mathf.FloorToInt(holdT), 0, 999) + " / "
+                    + Mathf.RoundToInt(d.holdSeconds) + (Loc.Arabic ? " ثانية" : " s") + tail;
+            case Scenario.Defend:
+                return nm + (Loc.Arabic ? "   موجة " : "   wave ") + Mathf.Clamp(wavesDone + 1, 1, d.waves)
+                    + " / " + d.waves + tail;
+            case Scenario.Extract:
+                return nm + (Loc.Arabic ? "   اوصل لآخر الرصيف" : "   reach the far end") + tail;
+            default:
+                return nm + "   " + Mathf.Min(kills, d.kills) + " / " + d.kills + tail;
         }
     }
 }
