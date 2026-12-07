@@ -1006,9 +1006,8 @@ public class FpsGame : MonoBehaviour
                 var sep = Vector3.zero;
                 for (int j = 0; j < enemies.Count; j++)
                 {
-                    if (j == i) continue;
                     var o = enemies[j];
-                    if (o.hp <= 0f) continue;
+                    if (o == e || o.hp <= 0f) continue;
                     var dv = e.t.position - o.t.position; dv.y = 0f;
                     float dm = dv.magnitude;
                     if (dm > 0.05f && dm < 2.2f) sep += dv.normalized * ((2.2f - dm) / 2.2f);
