@@ -2696,7 +2696,9 @@ public class FpsGame : MonoBehaviour
         pos.x += Mathf.Sin(stridePhase) * 0.010f * bobBlend * (1f - ae);
         pos.y += (-Mathf.Abs(Mathf.Cos(stridePhase)) * 0.012f * bobBlend + Mathf.Sin(breathT * 1.3f) * 0.0015f) * (1f - 0.7f * ae);
         pos.z -= recoil * 0.06f;
-        float rx = Mathf.Lerp(-1.5f + sprintT * 22f, 0f, ae), ry = Mathf.Lerp(-5f - sprintT * 21f, 0f, ae), rz = Mathf.Lerp(-2f, 0f, ae);
+        // the rifle lay across the view at the hip because of the 5 degree yaw and 2 degree roll on the
+        // resting pose; it now hangs almost square to the camera
+        float rx = Mathf.Lerp(-1.0f + sprintT * 22f, 0f, ae), ry = Mathf.Lerp(-1.5f - sprintT * 21f, 0f, ae), rz = Mathf.Lerp(0f, 0f, ae);
         if (capWpnPose == 1) ry += 4f;
         else if (capWpnPose == 2) { ry += 5f; rz -= 1f; }
         else if (capWpnPose == 3) { ry += 6f; rz -= 2f; }
