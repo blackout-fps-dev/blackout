@@ -248,6 +248,70 @@ public class FpsGame : MonoBehaviour
         curW = w; mag = wpns[w].mag; ammo = mag; reserve = resW[w]; drawT = 0f;
         BuildWeaponModel(w);
     }
+
+    // ---- capture only: the graphics toggles. One build can then show the same camera with the
+    // enhancement off and on, and time both, instead of comparing two builds and guessing.
+    public static bool EnhanceOn = true;
+    public void CapEnhance(bool on) { EnhanceOn = on; ApplyEnhance(); }
+    public void CapView(bool on)
+    {
+        // the rifle, the imported arms and the primitive gloves are three separate objects under the
+        // camera, so hiding one of them leaves the others in a portrait that is meant to be clean
+        if (armRoot != null) armRoot.gameObject.SetActive(on);
+        if (weapon != null) weapon.gameObject.SetActive(on);
+        if (handR != null) handR.gameObject.SetActive(on);
+        if (handL != null) handL.gameObject.SetActive(on);
+    }
+    void ApplyEnhance()
+    {
+        var c = cam != null ? cam.GetComponent<Camera>() : null;
+        if (EnhanceOn)
+        {
+            // shadows that reach the far side of the yard: a soldier standing in the open with a
+            // shadow under him reads as standing on the ground, which is the whole point
+            QualitySettings.shadowDistance = 55f;
+            QualitySettings.shadowResolution = ShadowResolution.High;
+            QualitySettings.shadowCascades = 2;
+            var sh = Shader.Find("Skybox/Procedural");
+            if (sh != null)
+            {
+                var sky = new Material(sh);
+                sky.SetFloat("_SunSize", 0.035f);
+                sky.SetFloat("_SunSizeConvergence", 5f);
+                sky.SetFloat("_AtmosphereThickness", 1.05f);
+                sky.SetColor("_SkyTint", new Color(0.52f, 0.60f, 0.72f));
+                sky.SetColor("_GroundColor", new Color(0.42f, 0.36f, 0.30f));
+                sky.SetFloat("_Exposure", 1.15f);
+                RenderSettings.skybox = sky;
+            }
+            // the haze takes the colour of the sky it sits under, so the far wall fades into it
+            RenderSettings.fogColor = new Color(0.60f, 0.62f, 0.66f);
+            RenderSettings.fogStartDistance = 90f;
+            RenderSettings.fogEndDistance = 190f;
+            if (c != null) c.clearFlags = RenderSettings.skybox != null ? CameraClearFlags.Skybox : CameraClearFlags.SolidColor;
+            if (post != null)
+            {
+                post.grade = true; post.bloom = 1;
+                post.contrast = 1.10f; post.saturation = 1.08f; post.tint = 0.05f; post.vignette = 0.55f;
+            }
+        }
+        else
+        {
+            QualitySettings.shadowDistance = 22f;
+            QualitySettings.shadowResolution = ShadowResolution.Medium;
+            QualitySettings.shadowCascades = 1;
+            RenderSettings.skybox = null;
+            RenderSettings.fogColor = new Color(0.46f, 0.40f, 0.39f);
+            RenderSettings.fogStartDistance = 70f;
+            RenderSettings.fogEndDistance = 148f;
+            if (c != null) c.clearFlags = CameraClearFlags.SolidColor;
+            if (post != null) { post.grade = false; post.bloom = 0; post.vignette = 0f; }
+        }
+        Debug.Log("ENHANCE " + (EnhanceOn ? "on" : "off") + " shadowDist=" + QualitySettings.shadowDistance.ToString("F0")
+            + " shadowRes=" + QualitySettings.shadowResolution + " cascades=" + QualitySettings.shadowCascades
+            + " sky=" + (RenderSettings.skybox != null) + " grade=" + (post != null && post.grade)
+            + " bloom=" + (post != null ? post.bloom : -1));
+    }
     public Vector3 CapEnemy(int i) { return (i >= 0 && i < enemies.Count) ? enemies[i].t.position : Vector3.zero; }
     // Capture only: is the soldier's playable graph actually moving the skeleton? The pose number is
     // a sum of every bone's local euler, so two samples a few frames apart either differ or they do

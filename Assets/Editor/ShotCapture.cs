@@ -96,7 +96,7 @@ public static class ShotCapture
         return e.GetType().Name + ": " + e.Message + " @ " + st.Trim();
     }
 
-    class Shot { public string name; public Vector3 pos; public float yaw, pitch, ads; public int weapon = -1, lookEnemy = -1; public bool lookMid, fire; }
+    class Shot { public string name; public Vector3 pos; public float yaw, pitch, ads; public int weapon = -1, lookEnemy = -1; public bool lookMid, fire, noView; }
 
     static IEnumerator Sequence()
     {
@@ -147,6 +147,13 @@ public static class ShotCapture
         {
             Vector3 cp = e0 + new Vector3(2.4f, 0f, 2.4f);
             shots.Add(new Shot { name = "04_soldier", pos = cp, ads = 0f, lookEnemy = 0 });
+        }
+        // one soldier, close, with the player's weapon out of the frame: the model itself has to be
+        // judged on the face, the hands, the gear and the stance, not on a dot five metres away
+        if (e0 != Vector3.zero)
+        {
+            Vector3 c47 = e0 + new Vector3(1.15f, 0f, 1.25f); c47.y = e0.y + 1.30f;
+            shots.Add(new Shot { name = "46_soldier_close", pos = c47, ads = 0f, lookEnemy = 0, noView = true });
         }
         // a frame named for the enemy has to contain one: stand five metres off a live soldier at
         // his own height and look at his chest. If there is no soldier to frame, say so in the log
@@ -202,6 +209,34 @@ public static class ShotCapture
             if (err != null) Debug.LogWarning("SHOTS: shot " + s.name + " failed " + err);
         }
 
+        // ---- the graphics pass: the same camera and the same frame twice, enhancement off then on,
+        // with the frame time of each, so "better looking" and "cheaper" are both measured numbers
+        Vector3 enhSoldier = e0 + new Vector3(2.4f, 0f, 2.4f);
+        for (int pass = 0; pass < 2; pass++)
+        {
+            bool enhOn = pass == 1;
+            try { game.CapEnhance(enhOn); } catch (System.Exception e) { Debug.LogWarning("SHOTS: enhance " + One(e)); }
+            string tag = enhOn ? "on" : "off";
+            var pair = new List<Shot>();
+            pair.Add(new Shot { name = "4" + (enhOn ? "8" : "7") + "_enh_" + tag + "_street", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 0 });
+            if (e0 != Vector3.zero)
+                pair.Add(new Shot { name = "4" + (enhOn ? "a" : "9") + "_enh_" + tag + "_soldier", pos = enhSoldier, ads = 0f, lookEnemy = 0, noView = true });
+            foreach (var s2 in pair)
+            {
+                int w2 = 10;
+                err = PrepShot(s2, ref w2);
+                if (err != null) { Debug.LogWarning("SHOTS: prep " + s2.name + " failed " + err); continue; }
+                foreach (var f in Frames(w2)) yield return null;
+                float t0f = Time.realtimeSinceStartup;
+                foreach (var f in Frames(60)) yield return null;
+                float ms = (Time.realtimeSinceStartup - t0f) * 1000f / 60f;
+                Debug.Log("ENHTIME " + s2.name + " " + ms.ToString("F2") + " ms/frame");
+                err = SafeShot(s2.name);
+                if (err != null) Debug.LogWarning("SHOTS: shot " + s2.name + " failed " + err);
+            }
+        }
+        try { game.CapEnhance(true); } catch { }
+
         // first person arms: one frame per candidate hand pose, so a single run answers the question
         // "which way round does the palm go" instead of costing a build per guess
         bool arms = false;
@@ -251,6 +286,7 @@ public static class ShotCapture
 
         // ---- continuous pass: a short clip of the game playing, driven by scripted input, so the
         // motion (walk, bob, ADS, recoil) can be judged rather than guessed from stills
+        try { game.CapView(true); } catch { }
         var vid = VideoPass(st, yaw0);
         while (vid.MoveNext()) yield return vid.Current;
 
@@ -283,6 +319,8 @@ public static class ShotCapture
     {
         try
         {
+            // a portrait of a soldier should not have the player's rifle in the corner of it
+            game.CapView(!s.noView);
             if (s.weapon >= 0) { game.CapWeapon(s.weapon); wait = 20; }
             float yaw = s.yaw, pitch = s.pitch;
             // an enemy keeps walking while the shots are taken, so aim at where it is now
@@ -298,13 +336,13 @@ public static class ShotCapture
 
     static string PrepArms(int v, Vector3 pos, float yaw, float pitch, float yawAdd, float ads)
     {
-        try { game.CapArms(v); game.CapPose(pos, yaw + yawAdd, pitch, ads); return null; }
+        try { game.CapView(true); game.CapArms(v); game.CapPose(pos, yaw + yawAdd, pitch, ads); return null; }
         catch (System.Exception e) { return One(e); }
     }
 
     static string PrepHold(int w, Vector3 pos, float yaw, float ads)
     {
-        try { game.CapWeapon(w); game.CapPose(pos, yaw, 0f, ads); return null; }
+        try { game.CapView(true); game.CapWeapon(w); game.CapPose(pos, yaw, 0f, ads); return null; }
         catch (System.Exception e) { return One(e); }
     }
 
