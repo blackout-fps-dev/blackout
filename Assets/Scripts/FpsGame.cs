@@ -178,7 +178,8 @@ public class FpsGame : MonoBehaviour
     public static bool Ready;
     // Capture only: drive the player with scripted input instead of a finger on the glass, so a
     // recorded clip shows the real movement code, bob and recoil rather than a camera on rails.
-    bool capInput; bool capForward; float capAds; bool capFire;
+    bool capInput; bool capForward; float capAds; bool capFire; int capWpnPose = -1;
+    public void CapWeaponPose(int v) { capWpnPose = v; }
     public void CapInput(bool on, bool forward, float ads, bool fire) { capInput = on; capForward = forward; capAds = ads; capFire = fire; }
     public void CapLook(float yawDeg, float pitchDeg) { yaw = yawDeg; pitch = pitchDeg; }
     bool capGren;
@@ -2581,12 +2582,20 @@ public class FpsGame : MonoBehaviour
 
         // weapon pose: hip, ads, sprint, bob, sway, recoil, reload
         Vector3 hip = new Vector3(0.20f, -0.20f, 0.34f), ads = new Vector3(0f, (curW == 0 || curW == 3) ? -0.085f : -0.075f, 0.34f), spr = new Vector3(0.15f, -0.27f, 0.32f);
+        // capture only: four candidate weapon poses, so one run can show which one stops the rifle
+        // lying across the screen at the hip and filling it with the receiver when aiming
+        if (capWpnPose == 1) { hip = new Vector3(0.17f, -0.19f, 0.40f); ads = new Vector3(0f, -0.070f, 0.46f); }
+        else if (capWpnPose == 2) { hip = new Vector3(0.15f, -0.18f, 0.44f); ads = new Vector3(0f, -0.060f, 0.52f); }
+        else if (capWpnPose == 3) { hip = new Vector3(0.20f, -0.20f, 0.34f); ads = new Vector3(0f, -0.055f, 0.58f); }
         float ae = Mathf.SmoothStep(0, 1, adsT);
         Vector3 pos = Vector3.Lerp(hip, ads, ae); pos = Vector3.Lerp(pos, spr, sprintT);
         pos.x += Mathf.Sin(stridePhase) * 0.010f * bobBlend * (1f - ae);
         pos.y += (-Mathf.Abs(Mathf.Cos(stridePhase)) * 0.012f * bobBlend + Mathf.Sin(breathT * 1.3f) * 0.0015f) * (1f - 0.7f * ae);
         pos.z -= recoil * 0.06f;
         float rx = Mathf.Lerp(-1.5f + sprintT * 22f, 0f, ae), ry = Mathf.Lerp(-5f - sprintT * 21f, 0f, ae), rz = Mathf.Lerp(-2f, 0f, ae);
+        if (capWpnPose == 1) ry += 4f;
+        else if (capWpnPose == 2) { ry += 5f; rz -= 1f; }
+        else if (capWpnPose == 3) { ry += 6f; rz -= 2f; }
         float rpr = reloadT > 0f ? 1f - reloadT / reloadTotal : -1f;
         if (rpr >= 0f)
         {
