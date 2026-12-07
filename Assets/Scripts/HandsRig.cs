@@ -1,0 +1,181 @@
+using UnityEngine;
+
+// One rig for every weapon. The arms, the rifle and eight clips come from a single CC-BY model
+// (Cransh, fps_ak-74m_animations) that ships them together, so the grip is authored rather than solved.
+//
+// The rifle grip does not guess where the hands go. The model carries its own camera reference bone and
+// its own rifle, so the rig is placed by putting that bone on the camera: the framing, the palm on the
+// pistol grip, the left hand on the foregrip and the finger curl are then exactly what the artist
+// authored, and the clip that plays is the clip that was authored with them. The other grips have no
+// weapon of their own in this model, so for them the table below places the rig and the hand pose is the
+// AK hold with that weapon's mesh hidden - good enough to see, not a real grip for those weapons yet.
+public class HandsRig : MonoBehaviour
+{
+    public enum Grip { Rifle, Pistol, Knife, Grenade, Empty }
+
+    public static HandsRig I;
+
+    const string ModelPath = "Hands/AK74M/scene";
+    const string CtrlPath = "Hands/AK74M/AK";
+    const float Blend = 0.25f;
+
+    struct Pose { public Vector3 pos, eul, aimPos; public float scale; public bool rifle; }
+    static readonly Pose[] Poses =
+    {
+        // Rifle: zero, because the camera bone places it. aimPos is a small push toward the eye.
+        new Pose { pos = Vector3.zero, eul = Vector3.zero, aimPos = new Vector3(0f, -0.01f, 0.05f), scale = 1f, rifle = true },
+        new Pose { pos = new Vector3(0.15f, -0.17f, 0.30f), eul = Vector3.zero, aimPos = new Vector3(0.02f, -0.075f, 0.26f), scale = 1f, rifle = false },
+        new Pose { pos = new Vector3(0.16f, -0.18f, 0.30f), eul = new Vector3(0f, -20f, 0f), aimPos = new Vector3(0.02f, -0.075f, 0.26f), scale = 1f, rifle = false },
+        new Pose { pos = new Vector3(0.14f, -0.20f, 0.30f), eul = Vector3.zero, aimPos = new Vector3(0.02f, -0.075f, 0.26f), scale = 1f, rifle = false },
+        new Pose { pos = new Vector3(0.15f, -0.22f, 0.32f), eul = Vector3.zero, aimPos = new Vector3(0.02f, -0.075f, 0.26f), scale = 1f, rifle = false },
+    };
+
+    Transform root, camT, headCam, muzzleT;
+    Animator anim;
+    Renderer[] gunRenderers;
+    Grip want = Grip.Rifle, shown = Grip.Rifle;
+    Vector3 fromPos, toPos, fromEul, toEul;
+    float blendT = 1f, aim, shootLen = 0.2f, reloadLen = 1f, backT;
+    bool ready;
+
+    public bool Ready { get { return ready; } }
+    public bool RifleShown { get { return Poses[(int)want].rifle; } }
+    public Transform MuzzlePoint { get { return muzzleT; } }
+    public Transform RightHand { get { return root; } }
+
+    public static HandsRig Attach(Transform cam)
+    {
+        if (cam == null) return null;
+        var pf = Resources.Load<GameObject>(ModelPath);
+        if (pf == null) { Debug.LogWarning("HANDS: " + ModelPath + " not in Resources, keeping the old arms"); return null; }
+        var go = new GameObject("HandsRig");
+        go.transform.SetParent(cam, false);
+        var r = go.AddComponent<HandsRig>();
+        r.Build(pf, cam);
+        return r.Ready ? r : null;
+    }
+
+    void Build(GameObject pf, Transform cam)
+    {
+        camT = cam;
+        var inst = Instantiate(pf);
+        inst.name = "HandsModel";
+        root = inst.transform;
+        root.SetParent(transform, false);
+
+        // the model's own camera reference and muzzle: the first is what places the rig, the second is
+        // where the flash and the tracer leave from, so neither is a guessed offset
+        foreach (var t in inst.GetComponentsInChildren<Transform>())
+        {
+            if (headCam == null && t.name.StartsWith("Head_Cam")) headCam = t;
+            if (muzzleT == null && t.name.StartsWith("Rif_end")) muzzleT = t;
+        }
+
+        anim = inst.GetComponentInChildren<Animator>();
+        if (anim == null) anim = inst.AddComponent<Animator>();
+        var ctrl = Resources.Load<RuntimeAnimatorController>(CtrlPath);
+        if (ctrl != null) { anim.runtimeAnimatorController = ctrl; anim.applyRootMotion = false; anim.cullingMode = AnimatorCullingMode.AlwaysAnimate; }
+        else Debug.LogWarning("HANDS: no animator controller at " + CtrlPath + ", the rig will stand still");
+        // how long a one shot runs, so the rig can go back to idle on its own without transitions
+        if (ctrl != null)
+            foreach (var c in ctrl.animationClips)
+            {
+                if (c == null) continue;
+                string n = c.name.ToLower();
+                if (n.Contains("shot") || n.Contains("fire")) shootLen = Mathf.Max(0.1f, c.length);
+                else if (n.Contains("reload")) reloadLen = Mathf.Max(0.1f, c.length);
+            }
+
+        // the rifle and its magazine are separate skinned meshes on the same model, found by material
+        var list = new System.Collections.Generic.List<Renderer>();
+        foreach (var r0 in inst.GetComponentsInChildren<Renderer>())
+        {
+            if (r0 == null) continue;
+            var smr = r0 as SkinnedMeshRenderer;   // updateWhenOffscreen lives on the skinned renderer, not on Renderer
+            if (smr != null) smr.updateWhenOffscreen = true;
+            bool isGun = false;
+            foreach (var m in r0.sharedMaterials)
+                if (m != null && m.name.ToLower().Contains("ak74m")) isGun = true;
+            if (isGun) list.Add(r0);
+        }
+        gunRenderers = list.ToArray();
+
+        Apply(want, true);
+        ready = true;
+        Debug.Log("HANDS: rig up, renderers " + inst.GetComponentsInChildren<Renderer>().Length
+            + ", rifle renderers " + gunRenderers.Length
+            + ", camera bone " + (headCam != null ? headCam.name : "NONE")
+            + ", muzzle " + (muzzleT != null ? muzzleT.name : "NONE")
+            + ", controller " + (ctrl != null ? ctrl.name : "NONE")
+            + ", clips " + (ctrl != null ? ctrl.animationClips.Length : 0));
+    }
+
+    public void SetGrip(Grip g)
+    {
+        if (g == want) return;
+        want = g;
+        Apply(g, false);
+    }
+
+    void Apply(Grip g, bool instant)
+    {
+        var p = Poses[(int)g];
+        fromPos = root.localPosition; fromEul = root.localEulerAngles;
+        toPos = p.pos; toEul = p.eul;
+        root.localScale = Vector3.one * p.scale;
+        blendT = instant ? 1f : 0f;
+        shown = g;
+        // the model's rifle is drawn for the rifle grip only: the game's rifle mesh steps aside for it,
+        // and for the other weapons there is exactly one weapon in the frame
+        for (int i = 0; i < gunRenderers.Length; i++)
+            if (gunRenderers[i] != null) gunRenderers[i].enabled = p.rifle;
+        Debug.Log("HANDS: grip " + g + (p.rifle ? " (model rifle drawn)" : " (model rifle hidden)"));
+    }
+
+    // aim 0..1 slides the rig toward the eye, so ADS never snaps
+    public void SetAim(float a)
+    {
+        if (!ready) return;
+        aim = Mathf.Clamp01(a);
+        var p = Poses[(int)want];
+        Vector3 target = Vector3.Lerp(p.pos, p.aimPos, aim);
+        Vector3 eul = Vector3.Lerp(p.eul, Vector3.zero, aim);
+        if (blendT < 1f)
+        {
+            blendT = Mathf.Clamp01(blendT + Time.deltaTime / Blend);
+            target = Vector3.Lerp(fromPos, target, blendT);
+            eul = Vector3.Lerp(fromEul, eul, blendT);
+        }
+        root.localPosition = target;
+        root.localEulerAngles = eul;
+    }
+
+    // The model was built for a first person camera that sits on its own Head_Cam bone, so every frame
+    // the rig is shifted by however far that bone has drifted from the camera. The animation moves the
+    // arms; this keeps the eye where the artist put it.
+    void LateUpdate()
+    {
+        if (!ready || headCam == null || camT == null) return;
+        Vector3 d = camT.position - headCam.position;
+        if (d.sqrMagnitude > 0f) transform.position += d;
+        if (backT > 0f)
+        {
+            backT -= Time.deltaTime;
+            if (backT <= 0f && anim != null) anim.Play("Idle", 0, 0f);
+        }
+    }
+
+    public void Shoot()
+    {
+        if (anim == null || anim.runtimeAnimatorController == null) return;
+        anim.Play("Shoot", 0, 0f);
+        backT = shootLen;
+    }
+
+    public void Reload()
+    {
+        if (anim == null || anim.runtimeAnimatorController == null) return;
+        anim.Play("Reload", 0, 0f);
+        backT = reloadLen;
+    }
+}

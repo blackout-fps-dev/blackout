@@ -90,6 +90,15 @@ public class FpsGame : MonoBehaviour
     // IK so the hands sit ON the weapon instead of being primitives parked beside it. The primitive
     // gloves below stay in the file as the fallback if the model is ever missing from the build.
     Transform armRoot, armClavR, armBicepR, armForeR, armWristR, armClavL, armBicepL, armForeL, armWristL;
+    // capture only: shifts the whole viewmodel (weapon and the hands riding on it) so one build can
+    // photograph seven placements and he picks the frame instead of us guessing at it
+    Vector3 vmBias = Vector3.zero;
+    // the viewmodel diagnostic: the ADS hand was clipped and sometimes missing, and both come down to
+    // how close the rig gets to the camera. This prints the number instead of arguing about it.
+    Camera camComp; float vmDiagT;
+    HandsRig handsRig;
+    Renderer[] wpnRend; bool modelRifleOn;
+    int handsGripOverride = -1;
     readonly List<Transform> fingersR = new List<Transform>(), fingersL = new List<Transform>();
     readonly List<Quaternion> fingerRestR = new List<Quaternion>(), fingerRestL = new List<Quaternion>();
     bool armsReady;
@@ -698,6 +707,7 @@ public class FpsGame : MonoBehaviour
         camGo.tag = "MainCamera";
         camGo.transform.SetParent(camRig, false);
         var c = camGo.AddComponent<Camera>();
+        camComp = c;
         c.clearFlags = RenderSettings.skybox != null ? CameraClearFlags.Skybox : CameraClearFlags.SolidColor;
         c.backgroundColor = DayLight ? new Color(0.66f, 0.73f, 0.82f) : new Color(0.03f, 0.04f, 0.08f);
         c.fieldOfView = 65f;
@@ -724,6 +734,13 @@ public class FpsGame : MonoBehaviour
         ApplyAttachments();
         BuildWeaponModel(0);
         BuildArms();
+        // the unified grip rig takes over the viewmodel when the CC-BY hands model is in the build
+        handsRig = HandsRig.Attach(cam);
+        if (handsRig != null)
+        {
+            if (armRoot != null) armRoot.gameObject.SetActive(false);
+            Debug.Log("HANDS: rig is the viewmodel, old arms hidden");
+        }
         if (!armsReady) { handR = MakeGlove("HandR", false); handL = MakeGlove("HandL", true); }
     }
 
@@ -2341,7 +2358,8 @@ public class FpsGame : MonoBehaviour
         if (tplPf != null)
         {
             var tinst = Instantiate(tplPf); tinst.name = "ArmsTpl";
-            armRoot = tinst.transform; armRoot.SetParent(cam, false);
+            // the weapon is the anchor: the hands ride on it, so moving the weapon moves the hands
+            armRoot = tinst.transform; armRoot.SetParent(weapon, false);
             armBaseScale = armRoot.localScale;
             var ac = Resources.Load<RuntimeAnimatorController>("Models/ArmsTpl/ArmsIdle");
             var an = tinst.GetComponentInChildren<Animator>();
@@ -2352,9 +2370,29 @@ public class FpsGame : MonoBehaviour
                 smr0.updateWhenOffscreen = true;
                 Debug.Log("ARMS: template mesh " + smr0.name + " bounds size " + smr0.bounds.size.ToString("F3")
                     + " center " + smr0.bounds.center.ToString("F3") + " bones " + (smr0.bones == null ? 0 : smr0.bones.Length));
+                var mats = smr0.sharedMaterials;
+                for (int mi = 0; mi < mats.Length; mi++)
+                {
+                    var m0 = mats[mi];
+                    Debug.Log("ARMS: material " + mi + " " + (m0 == null ? "null"
+                        : m0.name + " shader " + (m0.shader != null ? m0.shader.name : "null")
+                          + " tex " + (m0.mainTexture != null ? m0.mainTexture.name : "NONE")));
+                }
+                // the white block is a material that came through without its texture, not a lighting
+                // problem: give those slots a hand colour so the arm reads as a hand in any light
+                if (mats.Length > 0 && (mats[0] == null || mats[0].mainTexture == null))
+                {
+                    var fix = new Material(Shader.Find("Standard"));
+                    fix.color = new Color(0.78f, 0.60f, 0.47f);
+                    fix.SetFloat("_Glossiness", 0.15f);
+                    for (int mi = 0; mi < mats.Length; mi++) mats[mi] = fix;
+                    smr0.sharedMaterials = mats;
+                    Debug.Log("ARMS: material replaced with a hand colour on " + smr0.name);
+                }
             }
             armsAnim = true; armsReady = true;
-            armAnimPos = new Vector3(0.02f, -0.18f, 0.42f); armAnimEul = Vector3.zero; armAnimScale = 1f;
+            // the same place on screen as before, now expressed relative to the weapon instead of the camera
+            armAnimPos = new Vector3(-0.20f, 0.04f, -0.03f); armAnimEul = Vector3.zero; armAnimScale = 1f;
             Debug.Log("ARMS: template arms up, controller " + (ac != null ? ac.name : "none") + ", animator " + (an != null)
                 + ", skinned meshes " + tinst.GetComponentsInChildren<SkinnedMeshRenderer>().Length
                 + ", renderers " + tinst.GetComponentsInChildren<Renderer>().Length);
@@ -2530,6 +2568,47 @@ public class FpsGame : MonoBehaviour
         Debug.Log("ARMSRAW mode " + mode + " pos " + armRoot.position.ToString("F3"));
     }
 
+    // Prints the closest point of the whole viewmodel to the camera next to the near clip plane, plus
+    // whether anything of it is actually on screen. A pose that clips or disappears says so here.
+    void LogViewmodel(float ae)
+    {
+        if (camComp == null || armRoot == null || weapon == null) return;
+        float nearest = float.MaxValue; bool visible = false; int n = 0;
+        Transform[] sets = { armRoot, weapon };
+        foreach (var set in sets)
+        {
+            if (set == null) continue;
+            foreach (var r in set.GetComponentsInChildren<Renderer>())
+            {
+                if (r == null) continue;
+                n++;
+                var b = r.bounds;
+                float d = Vector3.Distance(camComp.transform.position, b.ClosestPoint(camComp.transform.position));
+                if (d < nearest) nearest = d;
+                if (r.enabled && r.isVisible) visible = true;
+            }
+        }
+        if (n == 0) { Debug.Log("VM: no renderers on the viewmodel"); return; }
+        float near = camComp.nearClipPlane;
+        Debug.Log("VM: aim=" + ae.ToString("F2") + " nearest=" + nearest.ToString("F3")
+            + " near=" + near.ToString("F3") + (nearest < near + 0.02f ? " CLIP" : " ok")
+            + " visible=" + visible + " renderers=" + n
+            + " wpn=" + weapon.localPosition.ToString("F3"));
+    }
+
+    // capture only: one grip per call so a single build can photograph every state of the rig
+    public void CapHandsGrip(int g)
+    {
+        // a grenade or an empty hand is not holding the rifle, so the rifle leaves the frame for those
+        // two poses only; the hand rig hangs off the camera, so hiding the weapon does not hide the hands
+        if (weapon != null) weapon.gameObject.SetActive(g != 3 && g != 4);
+        handsGripOverride = g;
+        if (handsRig != null) handsRig.SetGrip((HandsRig.Grip)Mathf.Clamp(g, 0, 4));
+        Debug.Log("HANDS: capture grip " + g);
+    }
+
+    public bool CapHandsReady { get { return handsRig != null && handsRig.Ready; } }
+
     void PoseArms(float dt)
     {
         if (armRoot == null) return;
@@ -2626,23 +2705,52 @@ public class FpsGame : MonoBehaviour
     // offset actually puts the hands on the weapon
     public void CapArmsAnim(int v)
     {
-        armAnimPos = new Vector3(0.02f, -0.18f, 0.42f); armAnimEul = Vector3.zero; armAnimScale = 1f;
+        armAnimPos = new Vector3(-0.20f, 0.04f, -0.03f); armAnimEul = Vector3.zero; armAnimScale = 1f;
+        vmBias = Vector3.zero;
         switch (v)
         {
-            case 1: armAnimPos = new Vector3(0.06f, -0.22f, 0.50f); break;
-            case 2: armAnimPos = new Vector3(-0.02f, -0.16f, 0.36f); break;
-            case 3: armAnimEul = new Vector3(0f, -12f, 0f); break;
-            case 4: armAnimScale = 1.25f; break;
-            case 5: armAnimScale = 0.8f; break;
-            case 6: armAnimEul = new Vector3(-8f, 0f, 0f); armAnimPos = new Vector3(0.02f, -0.20f, 0.46f); break;
-            // the model may be authored in centimetres or in metres; these two settle which
-            case 7: armAnimScale = 0.01f; break;
-            case 8: armAnimScale = 100f; break;
+            case 1: vmBias = new Vector3(0.04f, 0f, 0f); break;    // further right
+            case 2: vmBias = new Vector3(-0.04f, 0f, 0f); break;   // further left
+            case 3: vmBias = new Vector3(0f, 0.04f, 0f); break;    // higher
+            case 4: vmBias = new Vector3(0f, -0.04f, 0f); break;   // lower
+            case 5: vmBias = new Vector3(0f, 0f, -0.12f); break;   // closer to the eye
+            case 6: vmBias = new Vector3(0f, 0f, 0.10f); break;    // further from the eye
+            case 7: vmBias = new Vector3(0.03f, -0.03f, -0.06f); break; // right, low and close
+            case 8: vmBias = new Vector3(-0.03f, 0.02f, 0.06f); break;  // left, high and far
         }
+        Debug.Log("ARMSANIM variant " + v + " viewmodel bias " + vmBias.ToString("F3"));
     }
 
     void HandHold(float dt, float ae)
     {
+        vmDiagT += dt;
+        if (vmDiagT > 0.4f) { vmDiagT = 0f; LogViewmodel(ae); }
+        if (handsRig != null && handsRig.Ready)
+        {
+            if (handsGripOverride < 0)
+                handsRig.SetGrip(curW == 4 ? HandsRig.Grip.Knife : (curW == 1 ? HandsRig.Grip.Pistol : HandsRig.Grip.Rifle));
+            handsRig.SetAim(ae);
+            // the rifle grip uses the model's own rifle, so the game's rifle mesh leaves the frame: one
+            // AK in front of the hands, never two. The flash and the tracer then leave from the model's
+            // own muzzle bone instead of a point guessed from the old rifle.
+            bool useModelRifle = curW == 0 && handsRig.RifleShown;
+            if (wpnRend == null || wpnRend.Length == 0 || wpnRend[0] == null)
+            {
+                wpnRend = weapon != null ? weapon.GetComponentsInChildren<Renderer>(true) : null;
+                modelRifleOn = !useModelRifle;
+            }
+            if (useModelRifle != modelRifleOn)
+            {
+                modelRifleOn = useModelRifle;
+                if (wpnRend != null) for (int i = 0; i < wpnRend.Length; i++) if (wpnRend[i] != null) wpnRend[i].enabled = !useModelRifle;
+            }
+            if (useModelRifle && handsRig.MuzzlePoint != null && muzzle != null)
+            {
+                muzzle.position = handsRig.MuzzlePoint.position;
+                muzzle.rotation = handsRig.MuzzlePoint.rotation;
+            }
+            return;
+        }
         if (armsReady) { PoseArms(dt); return; }
         if (handR == null) return;
         float k = Mathf.Clamp01(dt * 22f);
@@ -2953,7 +3061,10 @@ public class FpsGame : MonoBehaviour
         // gun back and tilt it up instead of letting it poke through the geometry
         RaycastHit wpHit;
         if (Physics.Raycast(new Ray(cam.position, cam.forward), out wpHit, 0.95f, ~0, QueryTriggerInteraction.Ignore)
-            && EnemyFrom(wpHit.collider.transform, enemies) == null)
+            && EnemyFrom(wpHit.collider.transform, enemies) == null
+            // aiming points the barrel straight down the camera axis, so this ray was hitting the gun
+            // itself and shoving the whole viewmodel into the player's eye. The viewmodel is not a wall.
+            && !wpHit.collider.transform.IsChildOf(weapon))
         {
             float need = Mathf.Clamp01((0.95f - wpHit.distance) / 0.95f);
             pos.z -= need * 0.26f;
@@ -2961,7 +3072,7 @@ public class FpsGame : MonoBehaviour
             rx += need * 30f;
             rz += need * 10f;
         }
-        weapon.localPosition = Vector3.Lerp(weapon.localPosition, pos, Mathf.Clamp01(dt * 25f));
+        weapon.localPosition = Vector3.Lerp(weapon.localPosition, pos + vmBias, Mathf.Clamp01(dt * 25f));
         weapon.localRotation = Quaternion.Euler(rx + swayY * (1f - 0.7f * ae), ry + swayX * (1f - 0.7f * ae), rz);
         HandHold(dt, ae);
         UpdateShells(dt);
@@ -4644,7 +4755,9 @@ public class FpsGame : MonoBehaviour
         if (UiBtn(new Rect(W * 0.03f, H * 0.04f, H * 0.11f, H * 0.11f), "", "back", false)) SetState(St.Menu);
         Txt(new Rect(W * 0.03f + H * 0.14f, H * 0.04f, W * 0.5f, H * 0.11f), Loc.T("credits.title"), sBig, FS(0.075f), Ink, TextAnchor.MiddleLeft);
         string t = "Textures: ambientCG (CC0): Tiles138, Tiles074, Concrete034, Concrete047A, Concrete031, PaintedPlaster017,\nPlaster003, Bricks105, Asphalt031, DiamondPlate009.  https://ambientcg.com\nNight sky: Poly Haven HDRI 'Moonless Golf' (CC0).  https://polyhaven.com\n\n" +
-                   "Models (CC0, by Quaternius): Universal Base Characters, Universal Animation Library, Ultimate Gun Pack, Realistic Car Pack, Downtown City MegaKit (buildings).  https://quaternius.com\n\nGun and reload sounds: OpenGameArt CC0 (Free Firearm Sound Library and reload packs).\nGrenade, ricochet, impact and movement sounds: Warfork free soundpacks, CC0, Team Forbidden LLC.\nMusic: 'War Theme' by Spring Spring, 'The Final Battle' by skrjablin, 'Epic March Loop' by Eldritch Grim, all CC0 from OpenGameArt.\nBackground music and sprint sound: the owner's own recordings.\n\nPlanned, not yet in this build: AK model by adeniky (CGTrader, free licence, credit required),\nPoly Haven CC0 props, CC0 audio.\n\n" +
+                   "Models (CC0, by Quaternius): Universal Base Characters, Universal Animation Library, Ultimate Gun Pack, Realistic Car Pack, Downtown City MegaKit (buildings).  https://quaternius.com\n\n" +
+                   "First person hands and their animation clips: 'FPS AK-74m animations' (https://sketchfab.com/3d-models/fps-ak-74m-animations-94be8385c402474cacd39bc096c6ca14) by Cransh (https://sketchfab.com/ccransh), CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/), exported for engines by Ayush Mohanty (MIT).\n\n" +
+                   "Gun and reload sounds: OpenGameArt CC0 (Free Firearm Sound Library and reload packs).\nGrenade, ricochet, impact and movement sounds: Warfork free soundpacks, CC0, Team Forbidden LLC.\nMusic: 'War Theme' by Spring Spring, 'The Final Battle' by skrjablin, 'Epic March Loop' by Eldritch Grim, all CC0 from OpenGameArt.\nBackground music and sprint sound: the owner's own recordings.\n\nPlanned, not yet in this build: AK model by adeniky (CGTrader, free licence, credit required),\nPoly Haven CC0 props, CC0 audio.\n\n" +
                    "Audio in this build is generated in code as a placeholder.\nLevel layout: reference prototype, to be replaced with an original design before any release.\n\nMade with Unity.";
         Txt(new Rect(W * 0.06f, H * 0.2f, W * 0.88f, H * 0.7f), t, sSmall, FS(0.03f), Ink, TextAnchor.UpperLeft);
     }

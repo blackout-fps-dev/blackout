@@ -71,6 +71,7 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
 #if UNITY_POST_PROCESSING_STACK_V2
         try { BlackoutPostFXSetup.Run(); } catch (System.Exception e) { Debug.LogWarning("GFX: postfx resources: " + e.Message); }
 #endif
+        try { BlackoutHandsSetup.Run(); } catch (System.Exception e) { Debug.LogWarning("HANDS: setup failed: " + e.Message); }
         try { GunRigLog.Run(); } catch (System.Exception e) { Debug.LogWarning("MUZZLE: probe failed: " + e.Message); }
         // the strings table is loaded at runtime, so its completeness check only ever ran on the phone;
         // loading it here puts the same line in the build log where it can be read
