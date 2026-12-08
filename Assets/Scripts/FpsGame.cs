@@ -8,7 +8,10 @@ using UnityEngine;
 //   left side  : move stick
 //   right side : drag to look
 //   buttons    : FIRE, JUMP, RELOAD
-public class FpsGame : MonoBehaviour
+// partial: the front end (Frontend.cs) and the intro (IntroSeq.cs) are separate files that extend this
+// class. Taking another line's FpsGame.cs wholesale dropped this keyword and the two state values below,
+// which left the front end unable to compile at all.
+public partial class FpsGame : MonoBehaviour
 {
     // Dev overlays are off in a player-facing build: the version banner, the fps counter and the
     // "this phone holds about N fps" advisory were all drawing over the game. Flip this to see them.
@@ -211,6 +214,7 @@ public class FpsGame : MonoBehaviour
             bool sok = Physics.Raycast(se.home + Vector3.up * 1.2f, Vector3.down, out sh, 3.5f, NavMask, QueryTriggerInteraction.Ignore);
             Debug.Log("SPAWN " + se.t.name + " team=" + se.team + " y=" + se.home.y.ToString("0.00") + " floor=" + (sok ? sh.point.y.ToString("0.00") : "none"));
         }
+        FrontendStart();
         Ready = true;
     }
 
@@ -1721,6 +1725,9 @@ public class FpsGame : MonoBehaviour
     float groundLogT;
     void LateUpdate()
     {
+        // the front end owns the screen until a match starts: the start screen, the menu, the settings,
+        // the soldier customization and the intro all run from here
+        FrontTick();
         // the feet are put on the floor whatever state the game is in: the capture runs outside
         // St.Playing, and gating this on the state is what left every soldier buried in the stills
         if (enemies == null || enemies.Count == 0) return;
@@ -2318,7 +2325,7 @@ public class FpsGame : MonoBehaviour
 
     // ---------------------------------------------------------------- input
     // ================================================================ state
-    enum St { Splash, Title, Menu, Playing, Paused, Settings, Credits, Map, MapPick, Loadout, Over }
+    enum St { Splash, Title, Menu, Playing, Paused, Settings, Credits, Map, MapPick, Loadout, Over, Intro, Customize }
     St state = St.Title, settingsFrom = St.Title;
     int tab = 0, loadoutTab;
     // a match has a beginning and an end now: clear the station and it is won, lose every life and
@@ -4924,8 +4931,10 @@ public class FpsGame : MonoBehaviour
         switch (state)
         {
             case St.Splash: DrawSplash(); break;
-            case St.Title: DrawTitle(); break;
-            case St.Menu: DrawMenu(); break;
+            case St.Title: DrawFrontStart(); break;
+            case St.Menu: DrawFrontMenu(); break;
+            case St.Intro: DrawIntro(); break;
+            case St.Customize: DrawCustomize(); break;
             case St.Paused: DrawPause(); break;
             case St.Settings: DrawSettings(); break;
             case St.Credits: DrawCredits(); break;
