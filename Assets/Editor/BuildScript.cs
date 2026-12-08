@@ -313,7 +313,11 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         PlayerSettings.bundleVersion = "9";
         PlayerSettings.Android.bundleVersionCode = 9;
         PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
-        PlayerSettings.SetScriptingBackend(BuildTargetGroup.Android, ScriptingImplementation.IL2CPP);
+        // Mono, not IL2CPP: the CI runner has 8 GB and the IL2CPP link step ran the box out of memory at
+        // lump 1063 of 1227 after twenty-two minutes. Mono has no link step at all, and for an apk that
+        // is installed by hand and played it is enough. NamedBuildTarget is the 6.3 API; the
+        // BuildTargetGroup overload of the same call is the old one and is not used anywhere else here.
+        PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Android, ScriptingImplementation.Mono2x);
         PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
         PlayerSettings.Android.minSdkVersion = (AndroidSdkVersions)26;
         // Same value the proven football build uses (Android 16 page-size rules).
@@ -382,10 +386,12 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
     }
 
     // One signing key, used by every build, forever: an apk signed with a different key cannot be
-    // installed over the one already on the phone. The key lives in the repository's Actions secrets
-    // and never in the tree, because this repository is public and a keystore in it is a keystore
-    // anyone can sign with. There is no fallback to the debug key: a debug-signed apk is a third
-    // signature that installs beside the game instead of over it, and that only shows up on the phone.
+    // installed over the one already on the phone. When a release key is configured it lives in the CI
+    // secrets and never in the tree, because a keystore in the repository is a keystore anyone can sign
+    // with. There is no release key today - it was lost with the GitHub account, and nothing has been
+    // published to Play yet - so the build falls back to Unity's debug key rather than refusing to
+    // build at all. That key installs and plays; it cannot become the Play upload key later, which is a
+    // decision for the day there is something to upload.
     const string KeyAlias = "blackout";
 
     static void ConfigureSigning()
@@ -393,21 +399,46 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         string b64 = System.Environment.GetEnvironmentVariable("ANDROID_KEYSTORE_B64");
         string storePass = System.Environment.GetEnvironmentVariable("ANDROID_KEYSTORE_PASS");
         string aliasPass = System.Environment.GetEnvironmentVariable("ANDROID_KEY_ALIAS_PASS");
+
         if (string.IsNullOrEmpty(b64) || string.IsNullOrEmpty(storePass) || string.IsNullOrEmpty(aliasPass))
-            throw new System.Exception("SIGNING: keystore secrets missing (ANDROID_KEYSTORE_B64, ANDROID_KEYSTORE_PASS, ANDROID_KEY_ALIAS_PASS). Refusing to build without the release key.");
+        {
+            UseDebugKey("no release keystore configured");
+            return;
+        }
+
+        byte[] key;
+        try { key = System.Convert.FromBase64String(b64); }
+        catch (System.FormatException)
+        {
+            // a value that is not base64 is not a keystore. Decoding it threw and took the whole build
+            // with it, which is how the first run of this pipeline died, so it falls back instead.
+            UseDebugKey("no release keystore configured");
+            Debug.LogWarning("SIGNING: ANDROID_KEYSTORE_B64 is set but is not valid base64, ignored");
+            return;
+        }
+
         // inside the project, not in /tmp: Unity's Android build reads the keystore path from the
         // project and refused a file outside it ("Unable to sign the application; keystore file not
         // found"). The file is written at build time only and git ignores it.
         string dir = System.IO.Path.Combine(System.IO.Directory.GetCurrentDirectory(), "ci/android");
         System.IO.Directory.CreateDirectory(dir);
         string path = System.IO.Path.Combine(dir, "blackout-release.keystore");
-        System.IO.File.WriteAllBytes(path, System.Convert.FromBase64String(b64));
+        System.IO.File.WriteAllBytes(path, key);
         PlayerSettings.Android.useCustomKeystore = true;
         PlayerSettings.Android.keystoreName = path;
         PlayerSettings.Android.keystorePass = storePass;
         PlayerSettings.Android.keyaliasName = KeyAlias;
         PlayerSettings.Android.keyaliasPass = aliasPass;
         Debug.Log("SIGNING: keystore from the secrets, " + new System.IO.FileInfo(path).Length + " bytes, alias " + KeyAlias + " package " + PlayerSettings.GetApplicationIdentifier(BuildTargetGroup.Android));
+    }
+
+    // The debug key path: no custom keystore, and an apk rather than an aab, because an aab does not
+    // install on a phone by hand and the phone is how this build gets played.
+    static void UseDebugKey(string why)
+    {
+        PlayerSettings.Android.useCustomKeystore = false;
+        EditorUserBuildSettings.buildAppBundle = false;
+        Debug.Log("FPSPREP signing: debug keystore (" + why + ")");
     }
 
     // Haptics need android.permission.VIBRATE. Unity's default manifest does not carry it, so the

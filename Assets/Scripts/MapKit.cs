@@ -19,6 +19,7 @@ public static class MapKit
 
     class MD { public List<Vector3> v = new List<Vector3>(), n = new List<Vector3>(); public List<Vector2> uv = new List<Vector2>(); public List<int> t = new List<int>(); public Material m; }
     static Dictionary<string, MD> md;
+    static int builtVerts, builtTris, builtGroups, builtCols, builtLights;
     static Transform root;
     static Dictionary<string, Material> mats;
     static Dictionary<string, float> tile;
@@ -29,6 +30,7 @@ public static class MapKit
     {
         tagName = name;
         md = new Dictionary<string, MD>();
+        builtVerts = 0; builtTris = 0; builtGroups = 0; builtCols = 0; builtLights = 0;
         mats = new Dictionary<string, Material>();
         tile = new Dictionary<string, float> {
             {"Concrete", 4f}, {"Concrete2", 4f}, {"Asphalt", 5f}, {"Brick", 3f}, {"Metal", 2f},
@@ -43,7 +45,11 @@ public static class MapKit
     {
         Flush();
         var go = root.gameObject;
-        Debug.Log("LEVEL " + tagName + ": spawns=" + Spawns.Count + " waypoints=" + Waypoints.Count + " rects=" + Map.Count);
+        // the numbers the build log needs to answer "did the district cost us the frame budget":
+        // one draw group per material per 16 m cell, one collider object per solid box
+        Debug.Log("LEVEL " + tagName + ": spawns=" + Spawns.Count + " waypoints=" + Waypoints.Count
+                  + " rects=" + Map.Count + " drawgroups=" + builtGroups + " verts=" + builtVerts
+                  + " tris=" + builtTris + " colliders=" + builtCols + " lights=" + builtLights);
         return go;
     }
 
@@ -90,6 +96,7 @@ public static class MapKit
         if (s.x <= 0.001f || s.y <= 0.001f || s.z <= 0.001f) return;
         if (collide)
         {
+            builtCols++;
             var g = new GameObject("c");
             g.transform.SetParent(root, false);
             g.transform.position = c; g.transform.rotation = q;
@@ -139,6 +146,9 @@ public static class MapKit
             var g = new GameObject(tagName.Substring(0, 1) + "_" + kv.Key);
             g.transform.SetParent(root, false);
             g.AddComponent<MeshFilter>().sharedMesh = mesh;
+            builtVerts += mesh.vertexCount;
+            builtTris += (int)(mesh.GetIndexCount(0) / 3);
+            builtGroups++;
             var r = g.AddComponent<MeshRenderer>();
             r.sharedMaterial = d.m;
             g.isStatic = true;
@@ -428,6 +438,7 @@ public static class MapKit
     // ---------------------------------------------------------------- lighting
     public static Light Point(Vector3 p, float range, float intensity, Color c)
     {
+        builtLights++;
         var g = new GameObject("L");
         g.transform.SetParent(root, false);
         g.transform.position = p;
