@@ -1391,6 +1391,41 @@ public partial class FpsGame : MonoBehaviour
     // placement used the renderer bounds, whose local bounds are grown 1.8x downwards for animation
     // culling, so their lowest point sits well under his soles. That is why some soldiers floated and
     // others were half buried: the error was per character, not one global offset.
+    // is there floor under this point, near enough to step onto it
+    static bool HasFloor(Vector3 p, float fromY)
+    {
+        return Physics.Raycast(new Ray(new Vector3(p.x, fromY + 1.2f, p.z), Vector3.down), out _, 2.4f,
+            NavMask, QueryTriggerInteraction.Ignore);
+    }
+
+    // The step ahead is a drop, so the walk turns along the edge instead of stopping dead at it. A
+    // soldier who simply stops at the quay reads as frozen, which is the complaint this whole pass
+    // is about, and one who walks off it ends up hanging over the water.
+    bool EdgeTurn(Enemy e, Vector3 dir, float stepLen)
+    {
+        var probe = e.t.position + Vector3.up * 0.6f;
+        foreach (float a in SteerAngles)
+        {
+            var alt = Quaternion.Euler(0f, a, 0f) * dir;
+            var next = e.t.position + alt.normalized * stepLen;
+            if (!HasFloor(next, e.t.position.y)) continue;
+            if (Physics.Raycast(probe, alt, 0.7f, NavMask)) continue;
+            e.steer = alt; e.steerT = 0.35f;
+            if (aiStepLog < 60)
+            {
+                aiStepLog++;
+                Debug.Log("SOLDIER EDGE " + e.t.name + " " + e.st + " drop ahead, turning " + a.ToString("0") + " deg");
+            }
+            return true;
+        }
+        if (aiStepLog < 60)
+        {
+            aiStepLog++;
+            Debug.Log("SOLDIER EDGE " + e.t.name + " " + e.st + " drop ahead and no way round, holding");
+        }
+        return false;
+    }
+
     bool GroundY(Vector3 p, out float y, out string what)
     {
         if (RayDown(p, NavMask, out y, out what)) return true;
@@ -2289,7 +2324,17 @@ public partial class FpsGame : MonoBehaviour
                 }
                 else if (dir2.sqrMagnitude > 0.04f) dir2.Normalize();
                 if (dir2.sqrMagnitude > 0.04f)
-                    e.t.position += dir2.normalized * e.cur * dt;
+                {
+                    var step = dir2.normalized * e.cur * dt;
+                    // A step is only taken onto ground. The water below the quay and the gaps in the
+                    // bridge are real drops, and the ground probe below keeps a soldier at the last
+                    // floor he stood on when it misses: walking straight off the edge is what put
+                    // soldiers standing in mid-air over the water. So the floor is checked first.
+                    if (HasFloor(e.t.position + step, e.t.position.y))
+                        e.t.position += step;
+                    else if (!EdgeTurn(e, dir2, step.magnitude))
+                        e.cur = 0f;      // nothing to step onto and no way round: stand, as before
+                }
             }
             else if (!canSee && !faceThreat)
             {
