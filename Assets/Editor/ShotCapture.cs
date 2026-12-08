@@ -241,14 +241,14 @@ public static class ShotCapture
             var wp = new List<Shot>();
             wp.Add(new Shot { name = "60_wpose_v" + v + "_hip", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 0 });
             wp.Add(new Shot { name = "61_wpose_v" + v + "_ads", pos = st, yaw = yaw0, pitch = 0f, ads = 1f, weapon = 0 });
-            foreach (var s3 in wp)
+            foreach (var pose in wp)
             {
                 int w3 = 8;
-                err = PrepShot(s3, ref w3);
-                if (err != null) { Debug.LogWarning("SHOTS: prep " + s3.name + " failed " + err); continue; }
+                err = PrepShot(pose, ref w3);
+                if (err != null) { Debug.LogWarning("SHOTS: prep " + pose.name + " failed " + err); continue; }
                 foreach (var f in Frames(w3)) yield return null;
-                err = SafeShot(s3.name);
-                if (err != null) Debug.LogWarning("SHOTS: shot " + s3.name + " failed " + err);
+                err = SafeShot(pose.name);
+                if (err != null) Debug.LogWarning("SHOTS: shot " + pose.name + " failed " + err);
             }
         }
         try { game.CapWeaponPose(-1); } catch { }
@@ -265,19 +265,19 @@ public static class ShotCapture
             pair.Add(new Shot { name = "4" + (enhOn ? "8" : "7") + "_enh_" + tag + "_street", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 0 });
             if (e0 != Vector3.zero)
                 pair.Add(new Shot { name = "4" + (enhOn ? "a" : "9") + "_enh_" + tag + "_soldier", pos = enhSoldier, ads = 0f, lookEnemy = 0, noView = true, frame = 2.6f });
-            foreach (var s2 in pair)
+            foreach (var enh in pair)
             {
                 int w2 = 10;
-                err = PrepShot(s2, ref w2);
-                if (err != null) { Debug.LogWarning("SHOTS: prep " + s2.name + " failed " + err); continue; }
+                err = PrepShot(enh, ref w2);
+                if (err != null) { Debug.LogWarning("SHOTS: prep " + enh.name + " failed " + err); continue; }
                 foreach (var f in Frames(w2)) yield return null;
-                if (s2.noView) { try { game.CapView(false); } catch { } }
+                if (enh.noView) { try { game.CapView(false); } catch { } }
                 float t0f = Time.realtimeSinceStartup;
                 foreach (var f in Frames(60)) yield return null;
                 float ms = (Time.realtimeSinceStartup - t0f) * 1000f / 60f;
-                Debug.Log("ENHTIME " + s2.name + " " + ms.ToString("F2") + " ms/frame");
-                err = SafeShot(s2.name);
-                if (err != null) Debug.LogWarning("SHOTS: shot " + s2.name + " failed " + err);
+                Debug.Log("ENHTIME " + enh.name + " " + ms.ToString("F2") + " ms/frame");
+                err = SafeShot(enh.name);
+                if (err != null) Debug.LogWarning("SHOTS: shot " + enh.name + " failed " + err);
             }
         }
         try { game.CapEnhance(true); } catch { }
