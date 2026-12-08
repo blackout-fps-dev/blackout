@@ -51,7 +51,7 @@ public class PlayerBody : MonoBehaviour
         follow.position = transform.position;
         follow.rotation = Quaternion.identity;
 
-        int model = Frontend.LookModel;
+        int model = FpsGame.LookModel;
         h = Make(model);
         // the geared soldier is what the squad wears and what this was asked to use; if the first
         // choice produced nothing usable, take the soldier rather than no body at all
@@ -68,11 +68,11 @@ public class PlayerBody : MonoBehaviour
         h.faceVelocity = false;   // face where he looks, not where he is moving
         h.speedBlend = true;      // idle, walk and jog crossfade on measured speed
         h.SetVisible(true);
-        if (Frontend.LookGeared)
+        if (FpsGame.LookGeared)
         {
             // the same kit the front end shows him in, so the body under the camera is the man he built
-            if (Frontend.LookGear == 0) Human.Dress(h.visual, Frontend.LookUniform);
-            else Human.Pack(h.visual, Frontend.LookUniform);
+            if (FpsGame.LookGear == 0) Human.Dress(h.visual, FpsGame.LookUniform);
+            else Human.Pack(h.visual, FpsGame.LookUniform);
         }
         CutArms(h.visual);
         if (HideHead && h.headBone != null) h.headBone.localScale = Vector3.one * 0.001f;
@@ -91,7 +91,7 @@ public class PlayerBody : MonoBehaviour
                 Resources.Load<Material>("FpsMats/CharBody"),
                 Resources.Load<Material>("FpsMats/CharEyes"),
                 Resources.Load<Material>("FpsMats/CharBrow"),
-                Frontend.LookUniform, null, model);
+                FpsGame.LookUniform, null, model);
         }
         catch (System.Exception ex)
         {
