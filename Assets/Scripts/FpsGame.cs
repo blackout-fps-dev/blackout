@@ -4930,7 +4930,7 @@ public partial class FpsGame : MonoBehaviour
             Txt(new Rect(W * 0.06f, H * 0.59f, W * 0.5f, H * 0.06f), Loc.T("hud.preparing"), sSmall, FS(0.032f), new Color(1, 1, 1, 0.6f), TextAnchor.MiddleLeft);
             return;
         }
-        if (state == St.Playing || state == St.Paused) DrawHud();
+        if (state == St.Playing || state == St.Paused) DrawHudThemed();
         switch (state)
         {
             case St.Splash: DrawSplash(); break;
@@ -5579,7 +5579,7 @@ public partial class FpsGame : MonoBehaviour
 
         float lx = pr.x + W * 0.03f, cx = pr.x + W * 0.31f, cw = pr.width - W * 0.35f;
         float y0 = pr.y + H * 0.15f, yEnd = pr.yMax - H * 0.125f;
-        int need = tab == 0 ? 13 : tab == 1 ? 16 : tab == 2 ? 6 : tab == 3 ? 8 : tab == 4 ? 5 : 3;
+        int need = tab == 0 ? 13 : tab == 1 ? 16 : tab == 2 ? 6 : tab == 3 ? 9 : tab == 4 ? 5 : 3;
         float rh = Mathf.Min(H * 0.082f, (yEnd - y0) / (need * (Loc.Arabic ? 1.26f : 1.14f)));
         uiRowH = rh;
         float y = y0;
@@ -5745,6 +5745,7 @@ public partial class FpsGame : MonoBehaviour
             if ((hd == 1) != FpsSettings.showHitDir) { FpsSettings.showHitDir = hd == 1; changed = true; } y += rh * 1.14f;
             Row(lx, y, Loc.L("HUD SIZE")); int hz = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { Loc.L("SMALL"), Loc.L("MEDIUM"), Loc.L("LARGE") }, FpsSettings.hudSize);
             if (hz != FpsSettings.hudSize) { FpsSettings.hudSize = hz; changed = true; } y += rh * 1.14f;
+            if (HudStyleRow(lx, y, cx, cw, rh)) changed = true; y += rh * 1.14f;
             Row(lx, y, Loc.L("MINIMAP SIZE")); int mm = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { Loc.L("SMALL"), Loc.L("MEDIUM"), Loc.L("LARGE") }, FpsSettings.minimap);
             if (mm != FpsSettings.minimap) { FpsSettings.minimap = mm; changed = true; } y += rh * 1.14f;
             Row(lx, y, Loc.L("CROSSHAIR")); int cr = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { Loc.L("DOT"), Loc.L("CROSS"), Loc.L("DYNAMIC") }, FpsSettings.crosshair);
