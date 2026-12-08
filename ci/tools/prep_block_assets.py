@@ -28,4 +28,38 @@ for d in SETS:
             if not os.path.exists(want):
                 shutil.copyfile(src, want)
 
+# the builder asks for <id>/<id>.fbx and for the kit at Models/PH/<kit>.fbx, while the fetch script
+# writes <id>/<id>_1k.fbx and puts the kit inside its own folder: hardlink the names it expects
+models = os.path.join(root, "Models", "PH")
+if os.path.isdir(models):
+    for d in sorted(os.listdir(models)):
+        full = os.path.join(models, d)
+        if not os.path.isdir(full):
+            continue
+        want = os.path.join(full, d + ".fbx")
+        if os.path.exists(want):
+            continue
+        src = None
+        for f in sorted(os.listdir(full)):
+            if f.lower().endswith(".fbx"):
+                src = os.path.join(full, f)
+                break
+        if src is None:
+            print("prep: no fbx in", d)
+            continue
+        try:
+            os.link(src, want)
+        except OSError:
+            shutil.copyfile(src, want)
+    kit = os.path.join(models, "modular_urban_apartments_facade.fbx")
+    if not os.path.exists(kit):
+        for f in sorted(os.listdir(os.path.join(models, "modular_urban_apartments_facade"))) if os.path.isdir(os.path.join(models, "modular_urban_apartments_facade")) else []:
+            if f.lower().endswith(".fbx"):
+                try:
+                    os.link(os.path.join(models, "modular_urban_apartments_facade", f), kit)
+                except OSError:
+                    shutil.copyfile(os.path.join(models, "modular_urban_apartments_facade", f), kit)
+                print("prep: kit linked as", os.path.basename(kit))
+                break
+
 print("prep: textures named and pruned")
