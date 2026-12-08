@@ -8,7 +8,7 @@ using UnityEngine;
 //   left side  : move stick
 //   right side : drag to look
 //   buttons    : FIRE, JUMP, RELOAD
-public partial class FpsGame : MonoBehaviour
+public class FpsGame : MonoBehaviour
 {
     // Dev overlays are off in a player-facing build: the version banner, the fps counter and the
     // "this phone holds about N fps" advisory were all drawing over the game. Flip this to see them.
@@ -40,15 +40,41 @@ public partial class FpsGame : MonoBehaviour
     bool fireHeld, jumpPressed, reloadPressed;
 
     // ---- enemies ----
-    enum AIState { Advance, Cover, Flank, Suppress, Retreat, Grenade }
+    enum AIState { Advance, Cover, Flank, Suppress, Retreat, Grenade, Alert }
     class Enemy { public float firedAt = -99f; public float footFix = 0.7f; public Transform t; public float hp; public float cd; public Renderer[] rs; public float flash; public Vector3 home; public bool alert; public float repath, shootCd = 1.5f; public int target = -1; public float gy; public float gunT; public float stepAcc; public Human h; public CapsuleCollider col; public SphereCollider hcol; public float deadT; public Vector3 lastPos; public int team; public AudioSource src; public float voiceCd;
         public float cur; public AIState st; public float stT, think, nadeCd, lastSeen; public Vector3 cover, lastKnown; public int flankSide; public int cls; public float spd = 3.4f; public string role = "RIFLEMAN"; public bool snap; public int navTo = -1;
         // perception: how sure he is that somebody is out there, where the last sound came from and
         // how loud it was. aware is the one number the rest of the AI reads: 0 is nothing at all, 1
         // is looking straight at you. hips and baseVisY are for putting the model on the floor.
-        public float aware; public Vector3 hearPos; public float hearT = -99f, hearLoud; public Transform hips; public float baseVisY; }
+        public float aware; public Vector3 hearPos; public float hearT = -99f, hearLoud; public Transform hips; public float baseVisY; public float footDelta;
+        // the beat between seeing you and pulling the trigger. Without it a squad that spots you at
+        // the same moment puts six rounds in you on the same frame, which reads as a machine.
+        public float react;
+        // fire discipline: a magazine, a burst counter, the pause between bursts and the reload. A
+        // soldier who never reloads and never stops firing is the machine gun he can hear coming.
+        public int mag, burst; public float reloadT, burstGap;
+        // how long he has been waiting for his turn on the trigger while a mate fires
+        public float holdFire;
+        // capture only: pin one of the seven soldier clips on him so a frame can say which clip is
+        // which pose instead of guessing at it
+        public int holdClip = -1; public float holdSetT;
+        // cover: what made him look for it, and the step sideways round its edge to shoot from
+        public bool wantCover; public Vector3 hitFrom, peek;
+        // three kinds of soldier stand on the same field: a normal man, a fast one who carries
+        // less and comes at you, and an armoured one who soaks a burst and keeps walking. kind is
+        // what he is, cls is what he is holding.
+        public int kind; public float dmgTake = 1f;
+        // where his head is pointed, which is not always where his body is
+        public Vector3 lookAt;
+        // the fit is measured twice: once at spawn, which is the model as it was loaded, and once a
+        // third of a second in, which is the model as the clip leaves it. The two are not the same.
+        public float poseAge; public bool poseFixed; public float bindHip, bindHead; }
     readonly List<Enemy> enemies = new List<Enemy>();
     const int TeamPlayer = 0, TeamRival = 1;   // 0 = metro squad (player's side), 1 = street squad
+    // Two teams, one field, and the player is a member of team 0: a round from a man's own side does
+    // nothing while this is off. One switch, because a squad that shoots itself is a bug and a squad
+    // that does not is a rule, and the difference should not be buried in three separate hit paths.
+    public static readonly bool FriendlyFire = false;
     // He asked for the yard in daylight and for the soldiers to stop talking. Both are one switch so
     // either can be put back without hunting through the file.
     public static readonly bool DayLight = true;
@@ -90,15 +116,6 @@ public partial class FpsGame : MonoBehaviour
     // IK so the hands sit ON the weapon instead of being primitives parked beside it. The primitive
     // gloves below stay in the file as the fallback if the model is ever missing from the build.
     Transform armRoot, armClavR, armBicepR, armForeR, armWristR, armClavL, armBicepL, armForeL, armWristL;
-    // capture only: shifts the whole viewmodel (weapon and the hands riding on it) so one build can
-    // photograph seven placements and he picks the frame instead of us guessing at it
-    Vector3 vmBias = Vector3.zero;
-    // the viewmodel diagnostic: the ADS hand was clipped and sometimes missing, and both come down to
-    // how close the rig gets to the camera. This prints the number instead of arguing about it.
-    Camera camComp; float vmDiagT;
-    HandsRig handsRig;
-    Renderer[] wpnRend; bool modelRifleOn;
-    int handsGripOverride = -1;
     readonly List<Transform> fingersR = new List<Transform>(), fingersL = new List<Transform>();
     readonly List<Quaternion> fingerRestR = new List<Quaternion>(), fingerRestL = new List<Quaternion>();
     bool armsReady;
@@ -190,7 +207,6 @@ public partial class FpsGame : MonoBehaviour
             bool sok = Physics.Raycast(se.home + Vector3.up * 1.2f, Vector3.down, out sh, 3.5f, NavMask, QueryTriggerInteraction.Ignore);
             Debug.Log("SPAWN " + se.t.name + " team=" + se.team + " y=" + se.home.y.ToString("0.00") + " floor=" + (sok ? sh.point.y.ToString("0.00") : "none"));
         }
-        FrontendStart();
         Ready = true;
     }
 
@@ -278,11 +294,10 @@ public partial class FpsGame : MonoBehaviour
     {
         // the rifle, the imported arms and the primitive gloves are three separate objects under the
         // camera, so hiding one of them leaves the others in a portrait that is meant to be clean
-        bool rig = handsRig != null && handsRig.Ready;
-        if (armRoot != null) armRoot.gameObject.SetActive(on && !rig);
+        if (armRoot != null) armRoot.gameObject.SetActive(on);
         if (weapon != null) weapon.gameObject.SetActive(on);
-        if (handR != null) handR.gameObject.SetActive(on && !rig);
-        if (handL != null) handL.gameObject.SetActive(on && !(handsRig != null && handsRig.Ready));
+        if (handR != null) handR.gameObject.SetActive(on);
+        if (handL != null) handL.gameObject.SetActive(on);
     }
     void ApplyEnhance()
     {
@@ -358,23 +373,35 @@ public partial class FpsGame : MonoBehaviour
     public string CapEnemyReport()
     {
         var sb = new System.Text.StringBuilder();
+        var worst = new float[4]; var worstWho = new string[4];
         for (int i = 0; i < enemies.Count; i++)
         {
             var e = enemies[i];
             if (e == null || e.t == null) continue;
             float gy; string what; bool ok = GroundY(e.t.position, out gy, out what);
-            float low = 999f;
+            float sole = e.h != null ? e.h.sole : 0f;
+            float foot = 999f, toe = 999f;
             if (e.h != null)
             {
-                if (e.h.footL != null) low = e.h.footL.position.y;
-                if (e.h.footR != null) low = Mathf.Min(low, e.h.footR.position.y);
+                if (e.h.footL != null) foot = e.h.footL.position.y;
+                if (e.h.footR != null) foot = Mathf.Min(foot, e.h.footR.position.y);
+                if (e.h.toeL != null) toe = e.h.toeL.position.y;
+                if (e.h.toeR != null) toe = Mathf.Min(toe, e.h.toeR.position.y);
             }
-            sb.Append("E" + i + " team" + e.team + " rootY " + e.t.position.y.ToString("0.00") +
-                      " floor " + (ok ? gy.ToString("0.00") : "MISS") + " foot " + low.ToString("0.00") +
-                      " scale " + (e.h != null && e.h.visual != null ? e.h.visual.lossyScale.y.ToString("0.00") : "-") +
-                      " aware " + e.aware.ToString("0.00") + " alert " + (e.alert ? 1 : 0) + " st " + e.st +
-                      " hp " + e.hp.ToString("0") + "\n");
+            float gap = ok ? (Mathf.Min(foot, toe) - (gy + sole)) : 999f;
+            sb.Append("SOLDIER EN E" + i + " " + e.role + " " + KindName(e.kind) + " hp" + e.hp.ToString("0") + " spd" + e.spd.ToString("0.0") + " team" + e.team +
+                      " rootY " + e.t.position.y.ToString("0.000") +
+                      " floor " + (ok ? gy.ToString("0.000") : "MISS") +
+                      " foot " + foot.ToString("0.000") +
+                      " toe " + toe.ToString("0.000") +
+                      " gap " + gap.ToString("0.000") +
+                      (ok ? "" : " raw" + FloorProbe(e.t.position)) +
+                      " scale " + (e.h != null && e.h.visual != null ? e.h.visual.lossyScale.y.ToString("0.000") : "-") +
+                      " aware " + e.aware.ToString("0.00") + " alert " + (e.alert ? 1 : 0) +
+                      " st " + e.st + " hp " + e.hp.ToString("0") + "\n");
+            if (ok && e.cls >= 0 && e.cls < 4 && Mathf.Abs(gap) > Mathf.Abs(worst[e.cls])) { worst[e.cls] = gap; worstWho[e.cls] = e.role; }
         }
+        for (int c = 0; c < 4; c++) sb.Append("SOLDIER GAP role " + (worstWho[c] ?? "none") + " worst " + worst[c].ToString("0.000") + "\n");
         return sb.ToString();
     }
     public string CapPerception()
@@ -388,7 +415,315 @@ public partial class FpsGame : MonoBehaviour
             if (e.alert) alert++;
             if (Time.time - e.firedAt < 3f) fired++;
         }
-        return "PERCEPTION seen=" + seen + " alert=" + alert + " fired3s=" + fired + " playerHealth=" + health.ToString("0") + " dead=" + dead;
+        var stc = new int[8];
+        for (int i = 0; i < enemies.Count; i++) { var e2 = enemies[i]; if (e2 != null && e2.hp > 0f) stc[(int)e2.st]++; }
+        float pfy; string pfw; bool pfok = GroundY(cc != null ? cc.transform.position : Vector3.zero, out pfy, out pfw);
+        string praw = cc != null ? " playerRaw" + FloorProbe(cc.transform.position) : "";
+        string pfl = cc != null ? " playerRootY=" + cc.transform.position.y.ToString("0.000") + " playerFloor=" + (pfok ? pfy.ToString("0.000") : "MISS") + "(" + pfw + ")" : "";
+        return "SOLDIER PERCEPTION seen=" + seen + " alert=" + alert + " fired3s=" + fired +
+               " states adv" + stc[0] + " cov" + stc[1] + " flk" + stc[2] + " sup" + stc[3] + " ret" + stc[4] + " gre" + stc[5] + " ale" + stc[6] +
+               " playerHealth=" + health.ToString("0") + " dead=" + dead + pfl + praw;
+    }
+    // ---- capture only: the fight, staged. Four moments, each one a still with its numbers in the
+    // log next to it - a man who hears something behind him and turns to look, the same man opening
+    // fire, a man breaking for cover after he is hit, and a man watching his neighbour go down. The
+    // moment is set up by the game itself, so it is the same in every build.
+    int capRival = -1, capMate = -1;
+    string stageWhy = "";
+    // capture only: while a staged moment is being taken, every soldier except the one in the frame
+    // stands still. Otherwise the rest of the battle keeps firing, and the noise of it turns the man
+    // who is supposed to be hearing one sound towards somebody else's gunfight.
+    bool capSolo; int capSoloIdx = -1;
+    public void CapStageEnd() { capSolo = false; capSoloIdx = -1; }
+    // Capture only: pin clip i of the seven on the staged man and hold him still, so one frame per
+    // clip shows what that clip actually is on this rig. The log names it beside the frame.
+    public string CapClipStrip(int i)
+    {
+        if (capRival < 0 || capRival >= enemies.Count) return "SOLDIER CLIP " + i + " no staged man";
+        var e = enemies[capRival];
+        if (e.h == null) return "SOLDIER CLIP " + i + " no human";
+        int a = Mathf.Clamp(i, 0, 6);
+        e.holdClip = a; e.holdSetT = Time.time;
+        e.aware = 1f; e.alert = true; e.lastSeen = 0f; e.lastKnown = cc != null ? cc.transform.position : e.lastKnown;
+        return "SOLDIER CLIP " + a + " " + ((Human.A)a) + " on " + e.t.name + " d " + (cc != null ? Vector3.Distance(cc.transform.position, e.t.position).ToString("0.0") : "?");
+    }
+    public void CapClipReset()
+    {
+        for (int i = 0; i < enemies.Count; i++) enemies[i].holdClip = -1;
+    }
+    public string CapStage(int which)
+    {
+        if (cc == null) return "SOLDIER STAGE " + which + " no player";
+        health = 100f;
+        capRival = -1; capMate = -1;
+        // an ordinary rifleman, not the armoured one: the frame is meant to show the common case
+        for (int pass = 0; pass < 2 && capRival < 0; pass++)
+            for (int i = 0; i < enemies.Count; i++)
+            {
+                var e0 = enemies[i];
+                if (e0 == null || e0.team != TeamRival || e0.hp <= 0f) continue;
+                if (pass == 0 && e0.kind == 2) continue;
+                capRival = i; break;
+            }
+        if (capRival < 0) return "SOLDIER STAGE " + which + " no rival alive";
+        var e = enemies[capRival];
+        capSolo = which >= 0 && which <= 3; capSoloIdx = capSolo ? capRival : -1;
+        if (which >= 4) { capSolo = true; capSoloIdx = -1; }
+        // The staged frames are laid out from the man outwards, not from wherever the player happened
+        // to spawn: on one run he spawned with his back against a wall and every moment was staged
+        // through it. The camera goes where there is standing room and a clear line to him, and the
+        // player is moved there and turned to face him, so fwd is the line to the man.
+        bool camOk = true;
+        if (which >= 0 && which <= 3) camOk = PlaceStagedCam(e);
+        Vector3 pp = cc.transform.position;
+        Vector3 fwd = e.t.position - pp; fwd.y = 0f;
+        if (fwd.sqrMagnitude < 0.01f) fwd = Vector3.forward;
+        fwd.Normalize();
+        float faceYaw = Mathf.Atan2(fwd.x, fwd.z) * Mathf.Rad2Deg;
+        var right = new Vector3(fwd.z, 0f, -fwd.x);
+        if (!camOk) return "SOLDIER STAGE " + which + " no clear camera on " + e.t.name;
+        switch (which)
+        {
+            case 0:
+            {
+                // he has heard the noise behind him. He turns to look, and only then does he see you.
+                if (!StagePlace(e, pp, fwd, 6.5f, 85f, out stageWhy)) return "SOLDIER STAGE 0 no clear spot to stand in";
+                e.aware = 0.75f; e.alert = true; e.lastKnown = pp; e.lastSeen = 99f;
+                e.st = AIState.Alert; e.stT = 0f; e.think = 0.15f; e.react = 1.0f;
+                e.mag = MagFor(e.cls); e.burst = BurstFor(e.cls); e.shootCd = 1.4f; e.reloadT = 0f;
+                LookAtPlayer(pp, e.t.position);
+                return "SOLDIER STAGE 0 heard " + pp.ToString("F1") + " " + stageWhy + " facing " + e.t.eulerAngles.y.ToString("0");
+            }
+            case 1:
+            {
+                if (!StagePlace(e, pp, fwd, 6.5f, 30f, out stageWhy)) return "SOLDIER STAGE 1 no clear spot to stand in";
+                e.aware = 1f; e.alert = true; e.lastKnown = pp; e.lastSeen = 0f;
+                e.st = AIState.Advance; e.stT = 0f; e.think = 0.15f;
+                e.react = 0.3f; e.mag = MagFor(e.cls); e.burst = BurstFor(e.cls);
+                e.shootCd = 0.05f; e.burstGap = 0f; e.reloadT = 0f;
+                LookAtPlayer(pp, e.t.position);
+                return "SOLDIER STAGE 1 " + stageWhy + " d " + Vector3.Distance(pp, e.t.position).ToString("0.0");
+            }
+            case 2:
+            {
+                if (!StagePlace(e, pp, fwd, 6.5f, 0f, out stageWhy)) return "SOLDIER STAGE 2 no clear spot to stand in";
+                e.aware = 1f; e.alert = true; e.lastSeen = 0f; e.lastKnown = pp;
+                e.st = AIState.Advance; e.stT = 0f; e.think = 0.1f; e.hp = Mathf.Max(e.hp, 80f);
+                LookAtPlayer(pp, e.t.position);
+                HitBot(e, 18f, e.t.position + Vector3.up * 1.2f, fwd, null);
+                e.wantCover = true;                              // the frame is about the reaction
+                return "SOLDIER STAGE 2 " + stageWhy + " hit for 18, hp " + e.hp.ToString("0") + " wantCover=" + (e.wantCover ? 1 : 0);
+            }
+            case 4:
+            case 5:
+            {
+                int team = which == 4 ? TeamPlayer : TeamRival;
+                Enemy anchor = null;
+                for (int i = 0; i < enemies.Count; i++)
+                {
+                    var m = enemies[i];
+                    if (m != null && m.team == team && m.hp > 0f && m.t != null) { anchor = m; break; }
+                }
+                if (anchor == null) return "SOLDIER STAGE " + which + " no man of team" + team + " to line up";
+                // the row is anchored on the man and his own floor, not on the player: after the metro
+                // run the player can be standing two metres underground and nothing lines up
+                Vector3 baseP = anchor.t.position;
+                Vector3 dir = anchor.t.forward; dir.y = 0f;
+                if (dir.sqrMagnitude < 0.01f) dir = Vector3.forward;
+                dir.Normalize();
+                // the eye, not the root: CapPose moves the player root and the camera sits 1.62 m
+                // above it, so the row was being photographed from three metres up and looking up
+                var eye = baseP + dir * 6.5f + Vector3.up * 1.35f;
+                var camPos = eye - Vector3.up * 1.62f;
+                var side = new Vector3(dir.z, 0f, -dir.x);
+                int k = 0, put = 0;
+                for (int i = 0; i < enemies.Count; i++)
+                {
+                    var m = enemies[i];
+                    if (m == null || m.team != team || m.hp <= 0f) continue;
+                    var p = baseP + side * ((k - 2.5f) * 1.7f);
+                    float gy; string what;
+                    k++;
+                    if (!GroundY(p, out gy, out what)) gy = baseP.y;
+                    if (Mathf.Abs(gy - baseP.y) > 0.7f) continue;
+                    p.y = gy;
+                    PlaceEnemy(m, p, Mathf.Atan2(camPos.x - p.x, camPos.z - p.z) * Mathf.Rad2Deg);
+                    m.st = AIState.Advance; m.aware = 0f; m.alert = false; m.think = 99f;
+                    put++;
+                }
+                CapPose(camPos, Mathf.Atan2(baseP.x - camPos.x, baseP.z - camPos.z) * Mathf.Rad2Deg,
+                        Mathf.Atan2(eye.y - (baseP.y + 0.9f), 6.5f) * Mathf.Rad2Deg, 0f);
+                return "SOLDIER STAGE " + which + " lineup team" + team + " men=" + put + " at " + baseP.ToString("F1") + " cam " + camPos.ToString("F1");
+            }
+            case 3:
+            {
+                if (!StagePlace(e, pp, fwd, 7f, 0f, out stageWhy)) return "SOLDIER STAGE 3 no clear spot to stand in";
+                e.aware = 1f; e.alert = true; e.lastSeen = 0f; e.lastKnown = pp;
+                e.st = AIState.Advance; e.stT = 0f; e.think = 0.1f; e.hp = Mathf.Max(e.hp, 100f);
+                for (int i = 0; i < enemies.Count; i++)
+                {
+                    var m = enemies[i];
+                    if (m == null || m == e || m.team != TeamRival || m.hp <= 0f) continue;
+                    capMate = i; break;
+                }
+                if (capMate < 0) return "SOLDIER STAGE 3 no mate to lose";
+                var mm = enemies[capMate];
+                PlaceEnemy(mm, e.t.position + right * 1.9f, e.t.eulerAngles.y);
+                mm.aware = 1f; mm.alert = true; mm.lastSeen = 0f; mm.lastKnown = pp;
+                HitBot(mm, 999f, mm.t.position + Vector3.up * 1.2f, fwd, null);
+                LookAtPlayer(pp, e.t.position);
+                return "SOLDIER STAGE 3 " + stageWhy + " mate down at " + mm.t.position.ToString("F1") + " survivor " + e.t.name + " hp " + e.hp.ToString("0");
+            }
+        }
+        return "SOLDIER STAGE " + which + " unknown";
+    }
+    // capture only: a camera on the chosen man, in a place from which he can actually be photographed
+    bool PlaceStagedCam(Enemy man)
+    {
+        if (man == null || man.t == null) return false;
+        Vector3 mp = man.t.position;
+        float[] ds = { 6.5f, 5.5f, 7.5f, 4.5f, 8.5f };
+        for (int i = 0; i < ds.Length; i++)
+            for (int a = 0; a < 16; a++)
+            {
+                var dir = Quaternion.Euler(0f, a * 22.5f, 0f) * Vector3.forward;
+                var cand = mp + dir * ds[i];
+                float gy; string w;
+                bool floored = GroundY(cand, out gy, out w);
+                if (floored && Mathf.Abs(gy - mp.y) > 0.7f) continue;
+                cand.y = floored ? gy : mp.y;
+                var eye = cand + Vector3.up * 1.62f;
+                if (Physics.CheckSphere(eye, 0.45f, NavMask, QueryTriggerInteraction.Ignore)) continue;
+                if (Physics.Linecast(eye, mp + Vector3.up * 1.15f, NavMask, QueryTriggerInteraction.Ignore)) continue;
+                if (Physics.Linecast(cand + Vector3.up * 0.3f, mp + Vector3.up * 0.3f, NavMask, QueryTriggerInteraction.Ignore)) continue;
+                CapPose(cand, Mathf.Atan2(mp.x - cand.x, mp.z - cand.z) * Mathf.Rad2Deg,
+                        Mathf.Atan2(eye.y - (mp.y + 1.0f), ds[i]) * Mathf.Rad2Deg, 0f);
+                Debug.Log("SOLDIER CAM " + man.t.name + " at " + cand.ToString("F1") + " d " + ds[i].ToString("0.0") + " ang " + (a * 22.5f).ToString("0"));
+                return true;
+            }
+        return false;
+    }
+    bool StagePlace(Enemy e, Vector3 pp, Vector3 fwd, float dist, float faceOff, out string why)
+    {
+        why = "";
+        var eye = pp + Vector3.up * 1.62f;
+        float[] offs = { 0f, 18f, -18f, 36f, -36f, 55f, -55f, 75f, -75f, 95f, -95f, 130f, -130f, 180f };
+        float[] ds = { dist, dist * 0.85f, dist * 1.15f };
+        for (int k = 0; k < ds.Length; k++)
+            for (int i = 0; i < offs.Length; i++)
+            {
+                var dir = Quaternion.Euler(0f, offs[i], 0f) * fwd;
+                var p = pp + dir * ds[k];
+                float gy; string what;
+                bool floored = GroundY(p, out gy, out what);
+                if (!floored) gy = pp.y;                          // same street, no collider to ask
+                if (Mathf.Abs(gy - pp.y) > 0.7f) continue;        // a roof or a ledge, not the road
+                p.y = gy;
+                var from = pp + dir * 1.3f + Vector3.up * 1.62f;
+                if (Physics.Linecast(from, p + Vector3.up * 1.2f, NavMask, QueryTriggerInteraction.Ignore)) continue;
+                float yaw = Mathf.Atan2(pp.x - p.x, pp.z - p.z) * Mathf.Rad2Deg + faceOff;
+                PlaceEnemy(e, p, yaw);
+                why = "spot " + p.ToString("F1") + " off " + offs[i].ToString("0") + " d " + ds[k].ToString("0.0") + " floor " + gy.ToString("0.000") + " on " + what;
+                return true;
+            }
+        return false;
+    }
+    void LookAtPlayer(Vector3 pp, Vector3 from)
+    {
+        // the camera yaw is the yaw of the direction it looks along, which is from the player to the
+        // man, not from the man to the player: the staged frames came out facing a wall 180 degrees
+        // away from the soldier they were supposed to show
+        float y = Mathf.Atan2(from.x - pp.x, from.z - pp.z) * Mathf.Rad2Deg;
+        float dz = Mathf.Max(0.6f, new Vector2(from.x - pp.x, from.z - pp.z).magnitude);
+        // pitch is positive downwards in this rig, and CapPose moves the root while the eye sits
+        // 1.62 m above it. With the sign the other way every staged frame looked at the sky.
+        CapPose(pp, y, Mathf.Atan2((pp.y + 1.62f) - (from.y + 1.0f), dz) * Mathf.Rad2Deg, 0f);
+    }
+    public string CapStageInfo(int which)
+    {
+        var e = (capRival >= 0 && capRival < enemies.Count) ? enemies[capRival] : null;
+        if (e == null || e.t == null) return "STAGE " + which + " gone";
+        Vector3 pp = cc != null ? cc.transform.position : e.t.position;
+        var toP = pp - e.t.position; toP.y = 0f;
+        float ang = toP.sqrMagnitude > 0.01f ? Vector3.Angle(e.t.forward, toP) : 0f;
+        float gy; string what; bool ok = GroundY(e.t.position, out gy, out what);
+        float foot = 999f;
+        if (e.h != null) { if (e.h.footL != null) foot = e.h.footL.position.y; if (e.h.footR != null) foot = Mathf.Min(foot, e.h.footR.position.y); }
+        string s = "STAGE " + which + " " + e.role + " st=" + e.st + " aware=" + e.aware.ToString("0.00") +
+                   " react=" + e.react.ToString("0.00") + " shootCd=" + e.shootCd.ToString("0.00") +
+                   " burstGap=" + e.burstGap.ToString("0.00") + " reloadT=" + e.reloadT.ToString("0.00") +
+                   " sees=" + (Sees(e, e.t.position + Vector3.up * 1.5f, pp + Vector3.up * 1.15f, cc != null ? cc.transform : null, 62f, 78f) ? 1 : 0) +
+                   " stT=" + e.stT.ToString("0.0") + " burst=" + e.burst +
+                   " alert=" + (e.alert ? 1 : 0) + " toPlayer=" + ang.ToString("0") + "deg d=" + toP.magnitude.ToString("0.0") +
+                   " firedAgo=" + (Time.time - e.firedAt).ToString("0.00") + " mag=" + e.mag + " hp=" + e.hp.ToString("0") +
+                   " hip=" + (e.hips != null ? (e.hips.position.y - e.t.position.y).ToString("0.00") : "-") +
+                   " head=" + (e.h != null && e.h.headBone != null ? (e.h.headBone.position.y - e.t.position.y).ToString("0.00") : "-") +
+                   " cover=" + (e.cover == Vector3.zero ? "none" : Vector3.Distance(e.t.position, e.cover).ToString("0.0")) +
+                   " rootY=" + e.t.position.y.ToString("0.000") + " floor=" + (ok ? gy.ToString("0.000") : "MISS") +
+                   " foot=" + foot.ToString("0.000") + " gap=" + (ok && e.h != null ? (foot - (gy + e.h.sole)).ToString("0.000") : "MISS");
+        if (which == 3 && capMate >= 0 && capMate < enemies.Count)
+        {
+            var mm = enemies[capMate];
+            float mgy; string mw; bool mok = GroundY(mm.t.position, out mgy, out mw);
+            float mfoot = 999f;
+            if (mm.h != null) { if (mm.h.footL != null) mfoot = mm.h.footL.position.y; if (mm.h.footR != null) mfoot = Mathf.Min(mfoot, mm.h.footR.position.y); }
+            s += " | mate hp=" + mm.hp.ToString("0") + " rootY=" + mm.t.position.y.ToString("0.000") + " floor=" + (mok ? mgy.ToString("0.000") : "MISS") +
+                 " foot=" + mfoot.ToString("0.000") + " gap=" + (mok && mm.h != null ? (mfoot - (mgy + mm.h.sole)).ToString("0.000") : "MISS");
+        }
+        return s;
+    }
+    public string CapBoots(int idx)
+    {
+        if (enemies == null || idx < 0 || idx >= enemies.Count) return "BOOTS no soldier " + idx;
+        var e = enemies[idx];
+        if (e == null || e.t == null) return "BOOTS no soldier " + idx;
+        var p = e.t.position;
+        var f = e.t.forward; f.y = 0f;
+        if (f.sqrMagnitude < 0.01f) f = Vector3.forward;
+        f.Normalize();
+        var eye = p + f * 2.4f + Vector3.up * 0.55f;
+        var camPos = eye - Vector3.up * 1.62f;
+        CapPose(camPos, Mathf.Atan2(p.x - camPos.x, p.z - camPos.z) * Mathf.Rad2Deg,
+                Mathf.Atan2(eye.y - (p.y + 0.10f), 2.4f) * Mathf.Rad2Deg, 0f);
+        float toe = 999f;
+        if (e.h != null)
+        {
+            if (e.h.toeL != null) toe = e.h.toeL.position.y;
+            if (e.h.toeR != null) toe = Mathf.Min(toe, e.h.toeR.position.y);
+        }
+        float gy; string what; bool ok = GroundY(p, out gy, out what);
+        float hip = e.hips != null ? e.hips.position.y - p.y : -1f;
+        float head = e.h != null && e.h.headBone != null ? e.h.headBone.position.y - p.y : -1f;
+        return "SOLDIER BOOTS " + e.t.name + " " + KindName(e.kind) + " hipAboveRoot=" + hip.ToString("0.000") +
+               " headAboveRoot=" + head.ToString("0.000") + " (standing is about hip 0.85 head 1.35, kneeling hip 0.45 head 1.05)" +
+               " rootY=" + p.y.ToString("0.000") +
+               " toeY=" + toe.ToString("0.000") + " floor=" + (ok ? gy.ToString("0.000") : "MISS") +
+               "(" + what + ") gapToeToFloor=" + (ok ? (toe - gy).ToString("0.000") : "MISS") +
+               " camY=" + camPos.y.ToString("0.000") + " playerRootY=" + (cc != null ? cc.transform.position.y.ToString("0.000") : "-");
+    }
+    public float CapStageAngle()
+    {
+        var e = (capRival >= 0 && capRival < enemies.Count) ? enemies[capRival] : null;
+        if (e == null || e.t == null || cc == null) return 999f;
+        var toP = cc.transform.position - e.t.position; toP.y = 0f;
+        return toP.sqrMagnitude > 0.01f ? Vector3.Angle(e.t.forward, toP) : 999f;
+    }
+    public bool CapFiredWindow(float a, float b)
+    {
+        var e = (capRival >= 0 && capRival < enemies.Count) ? enemies[capRival] : null;
+        if (e == null) return false;
+        float t = Time.time - e.firedAt;
+        return t >= a && t <= b;
+    }
+    void PlaceEnemy(Enemy e, Vector3 p, float yawDeg)
+    {
+        float gy; string what;
+        if (GroundY(p, out gy, out what)) p.y = gy;
+        if (e.col != null) e.col.enabled = false;
+        e.t.position = p;
+        e.t.rotation = Quaternion.Euler(0f, yawDeg, 0f);
+        if (e.col != null) e.col.enabled = true;
+        e.navTo = -1; e.repath = 0f; e.lastPos = p; e.stT = 0f;
     }
     public int CapRival()
     {
@@ -709,7 +1044,6 @@ public partial class FpsGame : MonoBehaviour
         camGo.tag = "MainCamera";
         camGo.transform.SetParent(camRig, false);
         var c = camGo.AddComponent<Camera>();
-        camComp = c;
         c.clearFlags = RenderSettings.skybox != null ? CameraClearFlags.Skybox : CameraClearFlags.SolidColor;
         c.backgroundColor = DayLight ? new Color(0.66f, 0.73f, 0.82f) : new Color(0.03f, 0.04f, 0.08f);
         c.fieldOfView = 65f;
@@ -722,9 +1056,6 @@ public partial class FpsGame : MonoBehaviour
         camGo.AddComponent<AudioListener>();
         cam = camGo.transform;
         post = camGo.AddComponent<PostFX>();
-        NightFX.Attach(camGo);
-        // one grade only: when the post processing package is in the build it owns the look
-        if (NightFX.Active) post.enabled = false;
         Sfx.Ensure(gameObject);
         ApplyViewDist();
         ApplyPost();
@@ -736,14 +1067,6 @@ public partial class FpsGame : MonoBehaviour
         ApplyAttachments();
         BuildWeaponModel(0);
         BuildArms();
-        // the unified grip rig takes over the viewmodel when the CC-BY hands model is in the build
-        handsRig = HandsRig.Attach(cam);
-        Debug.Log("HANDS: attach " + (handsRig != null ? "ok" : "FAILED, old arms stay"));
-        if (handsRig != null)
-        {
-            if (armRoot != null) armRoot.gameObject.SetActive(false);
-            Debug.Log("HANDS: rig is the viewmodel, old arms hidden");
-        }
         if (!armsReady) { handR = MakeGlove("HandR", false); handL = MakeGlove("HandL", true); }
     }
 
@@ -810,17 +1133,26 @@ public partial class FpsGame : MonoBehaviour
         charRoots.Add(root);
         e.home = SpawnPoint(e.team, i);
         root.position = e.home;
+        // one man in four is a scout, one in four is armoured, the rest are ordinary riflemen, so
+        // every squad has all three on the field at once instead of twelve copies of one soldier
+        int kind = (i % 4) == 3 ? 2 : (i % 4) == 1 ? 1 : 0;
+        e.kind = kind;
         Human hm = null;
         try
         {
             hm = Human.Create(root, Resources.Load<Material>("FpsMats/CharBody"), Resources.Load<Material>("FpsMats/CharEyes"), Resources.Load<Material>("FpsMats/CharBrow"),
-                TeamTint(e.team, i),
+                TeamTint(e.team, i, kind),
                 Resources.Load<GameObject>((i % 4) == 2 ? "Models/Guns/Suomi_KP" : (i % 4) == 1 ? "Models/Guns/Shotgun" : "Models/Guns/M4A1"));
         }
         catch (System.Exception ex) { Debug.LogWarning("Human fallback: " + ex.Message); hm = null; }
         if (hm != null && hm.ok)
         {
             e.h = hm; hm.speedBlend = true;
+            // A soldier the camera cannot see still has to move. With the Animator on CullCompletely the
+            // skeleton freezes in its last pose while the body keeps sliding, so a man running in from the
+            // far side of the yard arrives as a statue standing in the air. Twelve to fifteen of them is
+            // not worth that trade: if frame time ever suffers, the answer is distance, not a frozen rig.
+            { var an2 = hm.visual != null ? hm.visual.GetComponent<Animator>() : null; if (an2 != null) an2.cullingMode = AnimatorCullingMode.AlwaysAnimate; }
             e.col = root.gameObject.AddComponent<CapsuleCollider>(); e.col.height = 1.8f; e.col.radius = 0.3f; e.col.center = new Vector3(0, 0.9f, 0);
             var hg = new GameObject("Head"); hg.transform.SetParent(root, false); hg.transform.localPosition = new Vector3(0, 1.68f, 0);
             e.hcol = hg.AddComponent<SphereCollider>(); e.hcol.radius = 0.14f; hm.head = hg.transform;
@@ -853,7 +1185,15 @@ public partial class FpsGame : MonoBehaviour
             case 2: e.role = "HEAVY"; e.hp = 165f; e.spd = 2.6f; break;
             default: e.role = "BREACHER"; e.hp = 95f; e.spd = 4.5f; break;
         }
+        // what the kind does to him on top of his weapon: the scout is a third lighter and half again
+        // as fast, the armoured one has better than twice the health, takes 45% less from every round
+        // and walks slower, so he reads as a man you have to keep shooting instead of one you drop
+        if (kind == 1) { e.hp *= 0.65f; e.spd *= 1.5f; e.dmgTake = 1f; root.localScale = new Vector3(0.97f, 0.98f, 0.97f); }
+        else if (kind == 2) { e.hp *= 2.3f; e.spd *= 0.75f; e.dmgTake = 0.55f; root.localScale = new Vector3(1.07f, 1.04f, 1.07f); }
+        Debug.Log("SOLDIER KIND " + root.name + " " + KindName(kind) + " " + e.role + " hp=" + e.hp.ToString("0") +
+                  " spd=" + e.spd.ToString("0.00") + " dmgTake=" + e.dmgTake.ToString("0.00") + " scale=" + root.localScale.y.ToString("0.00"));
         e.t = root; e.gy = e.home.y; e.snap = true; e.repath = i * 0.13f; e.lastPos = root.position;
+        e.mag = MagFor(e.cls); e.burst = BurstFor(e.cls); e.lookAt = e.home;
         e.src = root.gameObject.AddComponent<AudioSource>();
         e.src.playOnAwake = false; e.src.spatialBlend = 1f; e.src.minDistance = 2.5f; e.src.maxDistance = 65f;
         e.src.rolloffMode = AudioRolloffMode.Linear; e.src.volume = Mathf.Clamp01(FpsSettings.voice) * 0.85f; e.src.dopplerLevel = 0f;
@@ -865,6 +1205,12 @@ public partial class FpsGame : MonoBehaviour
         enemies.Add(e);
     }
 
+    static int MagFor(int cls) { return cls == 1 ? 5 : cls == 2 ? 75 : 30; }
+    static int BurstFor(int cls) { return cls == 1 ? 1 : cls == 2 ? 12 : cls == 3 ? 5 : 4; }
+    int actLogs, fireLogs; float fireLogT;
+    // per squad, two trigger slots: riflemen, then the base of fire. Held for a moment by whoever fires.
+    readonly float[] fireToken = new float[4];
+
     void ReviveEnemy(Enemy e)
     {
         e.hp = 100; e.home = SpawnPoint(e.team, UnityEngine.Random.Range(0, 4)); e.t.position = e.home; e.alert = false; e.deadT = 0; e.lastPos = e.home;
@@ -873,7 +1219,9 @@ public partial class FpsGame : MonoBehaviour
         e.gy = e.home.y; e.snap = true; e.navTo = -1; e.stepAcc = 0f;
         e.st = AIState.Advance; e.stT = 0f; e.think = 0f; e.nadeCd = UnityEngine.Random.Range(6f, 16f); e.lastSeen = 99f; e.cover = Vector3.zero; e.lastKnown = e.home; e.flankSide = UnityEngine.Random.value < 0.5f ? -1 : 1;
         e.target = -1; e.shootCd = UnityEngine.Random.Range(0.6f, 1.6f); e.voiceCd = 0f;
-        e.aware = 0f; e.hearT = -99f; e.hearLoud = 0f;
+        e.aware = 0f; e.hearT = -99f; e.hearLoud = 0f; e.react = 0f;
+        e.mag = MagFor(e.cls); e.burst = BurstFor(e.cls); e.reloadT = 0f; e.burstGap = 0f;
+        e.wantCover = false; e.peek = Vector3.zero; e.lookAt = e.home;
         foreach (var r in e.rs) r.enabled = true;
         e.t.gameObject.SetActive(true);
         if (e.h != null) { e.h.Revive(); }
@@ -951,26 +1299,51 @@ public partial class FpsGame : MonoBehaviour
         return (s >= 0 && s < wp.Count) ? s : -1;
     }
 
+    // Cover that is actually cover. The old version sampled random points around him and kept the
+    // one with the clearest line to the threat, which is a firing position, not cover - and on this
+    // map most of the samples had no floor to stand on, so it handed back his own position and he
+    // "took cover" by standing still. This walks the navigation graph instead: a node close to him,
+    // on his own level, that the threat cannot see into, and preferably one he can shoot from the
+    // edge of.
     Vector3 FindCover(Vector3 from, Vector3 threat, float range)
     {
-        Vector3 best = from; float bestScore = -1e9f;
+        if (wp == null || wp.Count == 0) return from;
         var eye = threat + Vector3.up * 1.5f;
-        for (int i = 0; i < 14; i++)
+        Vector3 best = from; float bestScore = -1e9f;
+        for (int i = 0; i < wp.Count; i++)
         {
-            float a = UnityEngine.Random.Range(0f, Mathf.PI * 2f), r = UnityEngine.Random.Range(3f, range);
-            var p = from + new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r);
-            RaycastHit hit;
-            if (!Physics.Raycast(p + Vector3.up * 4f, Vector3.down, out hit, 9f, NavMask)) continue;
-            var gp = hit.point;
-            if (Physics.CheckSphere(gp + Vector3.up * 0.9f, 0.35f, NavMask)) continue;
-            if (!Physics.Linecast(eye, gp + Vector3.up * 1.15f, NavMask)) continue;
-            float score = -Mathf.Abs(Vector3.Distance(gp, threat) - 15f) + UnityEngine.Random.Range(0f, 2.5f);
-            if (score > bestScore) { bestScore = score; best = gp; }
+            var node = wp[i];
+            float fromD = new Vector2(node.x - from.x, node.z - from.z).magnitude;
+            if (fromD < 1.5f || fromD > range) continue;
+            if (Mathf.Abs(node.y - from.y) > 1.2f) continue;
+            var chest = node + Vector3.up * 1.15f;
+            var to = chest - eye; float len = to.magnitude;
+            if (len < 0.5f) continue;
+            // hidden: something solid between the threat's eye and that spot. The cast starts a metre
+            // out so it cannot stop on the threat's own body.
+            bool hidden = Physics.Linecast(eye + to.normalized * 1.0f, chest, NavMask, QueryTriggerInteraction.Ignore);
+            if (!hidden) continue;
+            // a spot he can step out of and shoot from is worth more than a hole he cannot see out of
+            bool peek = false;
+            var side = Vector3.Cross(Vector3.up, threat - node); side.y = 0f;
+            if (side.sqrMagnitude > 0.01f)
+            {
+                side.Normalize();
+                for (int k = -1; k <= 1 && !peek; k += 2)
+                {
+                    var edge = node + side * (1.8f * k) + Vector3.up * 1.15f;
+                    var e2 = edge - eye;
+                    if (!Physics.Linecast(eye + e2.normalized * 1.0f, edge, NavMask, QueryTriggerInteraction.Ignore)) peek = true;
+                }
+            }
+            float threatD = Vector3.Distance(node, threat);
+            float score = (peek ? 5f : 0f) - Mathf.Abs(threatD - 13f) * 0.25f - fromD * 0.12f + UnityEngine.Random.Range(0f, 1.2f);
+            if (score > bestScore) { bestScore = score; best = node; }
         }
         return best;
     }
 
-    static readonly RaycastHit[] gbuf = new RaycastHit[32];
+    static readonly RaycastHit[] gbuf = new RaycastHit[64];
     static readonly System.Collections.Generic.HashSet<Transform> charRoots = new System.Collections.Generic.HashSet<Transform>();
     static bool IsChar(Collider c)
     {
@@ -987,18 +1360,64 @@ public partial class FpsGame : MonoBehaviour
     // others were half buried: the error was per character, not one global offset.
     bool GroundY(Vector3 p, out float y, out string what)
     {
+        if (RayDown(p, NavMask, out y, out what)) return true;
+        // five of twelve soldiers reported MISS under their boots in one build: whatever they stood
+        // on was on a layer the navigation ray skips. A floor still has to be stood on, so the same
+        // cast runs once on every layer before a man is allowed to float.
+        if (RayDown(p, ~0, out y, out what)) { what = what + "*"; return true; }
+        // The street in this level is a mesh with no collider under it: the probe under a soldier's
+        // boots comes back with nothing at all over twenty-five metres. The navigation graph is built
+        // on that same street, so its nearest node is the floor when physics has nothing to say.
+        if (wp != null && wp.Count > 0)
+        {
+            float bd = 9f; bool found = false; float by = p.y;
+            for (int i = 0; i < wp.Count; i++)
+            {
+                float dd = new Vector2(wp[i].x - p.x, wp[i].z - p.z).magnitude;
+                if (dd > bd) continue;
+                bd = dd; by = wp[i].y; found = true;
+            }
+            if (found) { y = by; what = "wp" + bd.ToString("0.0"); return true; }
+        }
+        y = p.y; return false;
+    }
+    // Capture only: when no floor is found, what the column under him actually contains.
+    string FloorProbe(Vector3 p)
+    {
+        var hits = new RaycastHit[12];
+        int n = Physics.RaycastNonAlloc(p + Vector3.up * 30f, Vector3.down, hits, 60f, ~0, QueryTriggerInteraction.Collide);
+        var sb = new System.Text.StringBuilder("(" + n);
+        for (int i = 0; i < n && i < 6; i++)
+            sb.Append(" " + hits[i].collider.name + "/L" + hits[i].collider.gameObject.layer + "@" + hits[i].point.y.ToString("0.00") + "o" + new Vector2(hits[i].point.x - p.x, hits[i].point.z - p.z).magnitude.ToString("0.00"));
+        return sb.Append(")").ToString();
+    }
+    bool RayDown(Vector3 p, int mask, out float y, out string what)
+    {
         y = p.y; what = "none";
-        int n = Physics.RaycastNonAlloc(p + Vector3.up * 3.0f, Vector3.down, gbuf, 12f, NavMask, QueryTriggerInteraction.Ignore);
-        float best = float.MinValue; bool any = false;
+        // The cast starts a hand's width above his root, not three metres: a cast that starts high in
+        // a street full of balconies spends its whole 32-hit budget on the floors above him and never
+        // reaches the road, which is why five of twelve men reported no floor at all.
+        // From thirty metres up: a cast that starts inside the level's ground box reports nothing at
+        // all, and a man sunk a metre into that box would never be lifted out of it.
+        int n = Physics.RaycastNonAlloc(p + Vector3.up * 30f, Vector3.down, gbuf, 60f, mask, QueryTriggerInteraction.Ignore);
+        float near = float.MinValue, high = float.MinValue; bool anyNear = false, anyHigh = false;
         for (int i = 0; i < n; i++)
         {
             var h = gbuf[i];
-            if (h.point.y > p.y + 2.2f) continue;      // a roof, or the level above him
+            if (h.point.y > p.y + 1.5f) continue;      // a roof, or the level above him
             if (IsChar(h.collider)) continue;          // never stand on another soldier
-            if (!any || h.point.y > best) { best = h.point.y; any = true; what = h.collider.name; }
+            if (cc != null && h.collider == cc) continue;
+            // the floor is what is under him, not the roof of the car parked beside him
+            float off = new Vector2(h.point.x - p.x, h.point.z - p.z).magnitude;
+            if (off > 0.5f) continue;
+            if (Mathf.Abs(h.point.y - p.y) <= 0.35f && (!anyNear || h.point.y > near))
+            { near = h.point.y; anyNear = true; what = h.collider.name + "/L" + h.collider.gameObject.layer + "/o" + off.ToString("0.00"); }
+            if (!anyHigh || h.point.y > high) high = h.point.y;
+            if (h.point.y > high - 1e-4f) { anyHigh = true; }
         }
-        if (!any) return false;
-        y = best; return true;
+        if (anyNear) { y = near; return true; }
+        if (anyHigh) { y = high; what = "up" + (high - p.y).ToString("0.00"); return true; }
+        what = "none/" + n; return false;
     }
 
     void Ground(Enemy e, float dt)
@@ -1022,9 +1441,15 @@ public partial class FpsGame : MonoBehaviour
     void FeetAlign(Enemy e, float dt)
     {
         if (e == null || e.h == null || e.h.visual == null || e.h.footL == null || e.h.footR == null) return;
+        // A body on the ground has no planted foot to align: pushing the lowest foot bone to the road
+        // lifts a corpse by whatever the fall left it at.
+        if (e.h.dead) return;
+        if (!e.poseFixed) { e.poseAge += dt; if (e.poseAge > 0.35f) PoseFit(e); }
         float low = Mathf.Min(e.h.footL.position.y, e.h.footR.position.y);
         if (e.h.toeL != null) low = Mathf.Min(low, e.h.toeL.position.y);
         if (e.h.toeR != null) low = Mathf.Min(low, e.h.toeR.position.y);
+        // measured once in PoseFit: how far the drawn body hangs below the lowest foot bone
+        low += e.footDelta;
         float d = (e.t.position.y + e.h.sole) - low;
         if (Mathf.Abs(d) < 0.002f) return;
         // a spawn or a level change lands at once; afterwards it tracks the pose, which is what keeps a
@@ -1073,22 +1498,115 @@ public partial class FpsGame : MonoBehaviour
     // mesh put some soldiers a leg deep in the road and left others hovering above it. Measure the rig
     // instead - the span from his own sole bones to his head bone, and where those soles actually sit -
     // which is the same two numbers for any model anyone drops in later.
+    // How tall the man actually is, and how far the drawn body hangs below his lowest foot bone.
+    // Renderer.bounds is a culling box that grows downward and the bones only say where the skeleton
+    // is, so the mesh itself is baked once and measured: that is the shape the player sees.
+    bool BakeSpan(SkinnedMeshRenderer smr, out float lo, out float hi)
+    {
+        lo = 0f; hi = 0f;
+        if (smr == null || smr.sharedMesh == null) return false;
+        var m = new Mesh();
+        try { smr.BakeMesh(m); }
+        catch { UnityEngine.Object.DestroyImmediate(m); return false; }
+        var v = m.vertices;
+        if (v.Length == 0) { UnityEngine.Object.DestroyImmediate(m); return false; }
+        var t = smr.transform;
+        lo = float.MaxValue; hi = float.MinValue;
+        for (int i = 0; i < v.Length; i++)
+        {
+            float y = t.TransformPoint(v[i]).y;
+            if (y < lo) lo = y;
+            if (y > hi) hi = y;
+        }
+        UnityEngine.Object.DestroyImmediate(m);
+        return true;
+    }
+
+    // The lowest point of the body the player actually sees: every skinned renderer in the soldier is
+    // baked, not just the first one, because the first one can be a helmet or a pouch and the lowest
+    // drawn point is what has to sit on the road.
+    float MeshLow(Transform visual)
+    {
+        if (visual == null) return float.MaxValue;
+        float lo = float.MaxValue;
+        foreach (var smr in visual.GetComponentsInChildren<SkinnedMeshRenderer>())
+        {
+            float a, b;
+            if (BakeSpan(smr, out a, out b) && a < lo) lo = a;
+        }
+        return lo;
+    }
+
+    float LowestFootBone(Enemy e)
+    {
+        var h = e.h;
+        float low = float.MaxValue;
+        if (h.footL != null) low = Mathf.Min(low, h.footL.position.y);
+        if (h.footR != null) low = Mathf.Min(low, h.footR.position.y);
+        if (h.toeL != null) low = Mathf.Min(low, h.toeL.position.y);
+        if (h.toeR != null) low = Mathf.Min(low, h.toeR.position.y);
+        return low;
+    }
+
     void FitEnemyModel(Enemy e)
     {
         var h = e.h;
         if (h == null || h.visual == null) return;
-        if (h.footL == null || h.footR == null || h.headBone == null) { Debug.Log("FIT " + e.t.name + " no bones"); return; }
-        float span = h.headBone.position.y - Mathf.Min(h.footL.position.y, h.footR.position.y);
-        if (span > 0.2f)
-        {
-            float k = 1.62f / span;
-            if (k > 0.25f && k < 4f) h.visual.localScale = h.visual.localScale * k;
-        }
-        float low = Mathf.Min(h.footL.position.y, h.footR.position.y);
-        h.visual.localPosition = h.visual.localPosition + Vector3.up * ((e.t.position.y + h.sole) - low);
+        if (h.footL == null || h.footR == null || h.headBone == null) { Debug.Log("SOLDIER FIT " + e.t.name + " no bones"); return; }
+        h.sole = 0.06f;
+        float lo, hi; bool baked = BakeSpan(h.visual.GetComponentInChildren<SkinnedMeshRenderer>(), out lo, out hi);
+        float low = LowestFootBone(e);
+        if (low < 1e6f) h.visual.localPosition = h.visual.localPosition + Vector3.up * ((e.t.position.y + h.sole) - low);
         e.baseVisY = h.visual.localPosition.y;
-        Debug.Log("FIT " + e.t.name + " span " + span.ToString("0.000") + " scale " + h.visual.localScale.y.ToString("0.000") +
-                  " visY " + h.visual.localPosition.y.ToString("0.000") + " foot " + low.ToString("0.000") + " root " + e.t.position.y.ToString("0.000"));
+        e.bindHip = e.hips != null ? e.hips.position.y - e.t.position.y : -1f;
+        e.bindHead = h.headBone.position.y - e.t.position.y;
+        e.poseAge = 0f; e.poseFixed = false;
+        Debug.Log("SOLDIER FIT " + e.t.name + " bind hip " + e.bindHip.ToString("0.000") + " head " + e.bindHead.ToString("0.000") +
+                  " foot " + (low < 1e6f ? low.ToString("0.000") : "-") + " bakedSpan " + (baked ? (hi - lo).ToString("0.000") : "-") +
+                  " scale " + h.visual.localScale.y.ToString("0.000") + " visY " + h.visual.localPosition.y.ToString("0.000") +
+                  " root " + e.t.position.y.ToString("0.000"));
+    }
+
+    // The clips are retargeted from another rig and they carry position tracks, so the body that is
+    // drawn is not the height of the model that was loaded: measured in the game the soldier stands
+    // about 0.70 m tall with his hip 0.11 m off the root, a little over half a man, and that is what
+    // reads as "half in the ground". So the fit is measured once on the posed skeleton, a third of a
+    // second in, and every number goes into the log beside the frame it belongs to.
+    void PoseFit(Enemy e)
+    {
+        e.poseFixed = true;
+        var h = e.h;
+        if (h == null || h.headBone == null || h.visual == null) return;
+        float low = LowestFootBone(e);
+        if (low > 1e6f) return;
+        float span = h.headBone.position.y - low;
+        float hip0 = e.hips != null ? e.hips.position.y - e.t.position.y : -1f;
+        float head0 = h.headBone.position.y - e.t.position.y;
+        // Nothing is scaled here any more. The model as loaded is already a man - bind pose head
+        // 1.501 m and hip 0.914 m above the root - and the only thing that was shrinking him was the
+        // renderer-bounds scale in Models.cs, which is gone. Scaling by the POSED span was worse than
+        // useless: a folded pose measured 0.64 m and got multiplied up to 2.5, which turned a kneeling
+        // soldier into a kneeling giant. The posed span is logged so a folded pose shows up as a
+        // number instead of being read as a small man.
+        float low2 = LowestFootBone(e);
+        // The bones say where the skeleton is, but the body drawn is the skinned mesh, and once the
+        // soldier is imported as a humanoid rig the two no longer line up: aligning the lowest foot
+        // bone to the floor sank the men to the chest in ai-ag 48001310581. The mesh is baked once
+        // here, the gap between its lowest vertex and the lowest foot bone is kept, and the per-frame
+        // align adds that gap back rather than re-baking the mesh every frame.
+        float meshLo = MeshLow(h.visual);
+        if (meshLo < 1e6f && low2 < 1e6f)
+        {
+            e.footDelta = meshLo - low2;
+            low2 = meshLo;
+            h.sole = 0.01f;
+        }
+        if (low2 < 1e6f) h.visual.localPosition = h.visual.localPosition + Vector3.up * ((e.t.position.y + h.sole) - low2);
+        e.baseVisY = h.visual.localPosition.y;
+        Debug.Log("SOLDIER POSEFIT " + e.t.name + " posedSpan " + span.ToString("0.000") + " hip " + hip0.ToString("0.000") +
+                  " head " + head0.ToString("0.000") + " bindSpan " + (e.bindHead - 0.06f).ToString("0.000") +
+                  " scale " + h.visual.localScale.y.ToString("0.000") +
+                  " bindHip " + e.bindHip.ToString("0.000") + " bindHead " + e.bindHead.ToString("0.000") + " root " + e.t.position.y.ToString("0.000"));
     }
 
     // ---------------------------------------------------------------- hearing
@@ -1142,10 +1660,24 @@ public partial class FpsGame : MonoBehaviour
         if (h.footR != null) low = Mathf.Min(low, h.footR.position.y);
         if (low > 1e6f) return;
         float gy; string what;
-        if (!GroundY(e.t.position, out gy, out what)) return;
+        if (!GroundY(e.t.position, out gy, out what)) gy = e.gy;   // the last floor he stood on
         float d = (gy + 0.12f) - low;
         if (Mathf.Abs(d) < 0.01f) return;
         h.visual.localPosition = h.visual.localPosition + Vector3.up * d;
+    }
+
+    // His head goes where the trouble is before the rest of him does. This runs after the animation
+    // has posed the skeleton, so it is a turn on top of the clip rather than a fight with it, and it
+    // is clamped to the neck's own range - the body still has to turn itself.
+    void HeadLook(Enemy e, float dt)
+    {
+        var h = e.h;
+        if (h == null || h.headBone == null) return;
+        var to = e.lookAt - h.headBone.position;
+        if (to.sqrMagnitude < 0.4f) return;
+        var want = Quaternion.LookRotation(to.normalized, Vector3.up);
+        var turn = Quaternion.RotateTowards(h.headBone.rotation, want, 70f);
+        h.headBone.rotation = Quaternion.Slerp(h.headBone.rotation, turn, Mathf.Clamp01(dt * 7f));
     }
 
     // A temporary readout for this one build: the measured floor under every soldier against his own
@@ -1175,7 +1707,6 @@ public partial class FpsGame : MonoBehaviour
     float groundLogT;
     void LateUpdate()
     {
-        FrontTick();
         // the feet are put on the floor whatever state the game is in: the capture runs outside
         // St.Playing, and gating this on the state is what left every soldier buried in the stills
         if (enemies == null || enemies.Count == 0) return;
@@ -1186,6 +1717,7 @@ public partial class FpsGame : MonoBehaviour
             if (e == null || e.t == null || e.h == null) continue;
             if (e.hp <= 0f) { GroundDead(e, dt); continue; }
             FeetAlign(e, dt);
+            HeadLook(e, dt);
         }
         if (state != St.Playing) return;
         UpdateGroundDbg(dt);
@@ -1281,6 +1813,8 @@ public partial class FpsGame : MonoBehaviour
     int PickTarget(Enemy e, Vector3 pp, out Vector3 tp, out bool isPlayer)
     {
         int best = -1; float bd = 1e9f; tp = e.t.position; isPlayer = false;
+        if (capSolo && capSoloIdx >= 0 && capSoloIdx < enemies.Count && e == enemies[capSoloIdx])
+        { tp = pp; isPlayer = true; return -1; }
         for (int i = 0; i < enemies.Count; i++)
         {
             var o = enemies[i];
@@ -1303,14 +1837,36 @@ public partial class FpsGame : MonoBehaviour
     void HitBot(Enemy v, float dmg, Vector3 point, Vector3 dir, Enemy by)
     {
         if (v == null || v.hp <= 0) return;
-        v.hp -= dmg; v.flash = 0.08f; v.alert = true;
+        // by == null means the player fired it, and the player stands on team 0
+        if (!FriendlyFire && v.team == (by != null ? by.team : TeamPlayer)) return;
+        v.hp -= dmg * v.dmgTake; v.flash = 0.08f; v.alert = true;
+        // being hit is a reason to get behind something, not to keep walking into it
+        v.wantCover = v.kind != 2 || v.hp < 60f;
+        v.hitFrom = by != null ? by.t.position : (cc != null ? cc.transform.position : v.t.position);
+        v.aware = Mathf.Max(v.aware, 0.85f);
+        v.react = Mathf.Max(v.react, 0.25f);
+        v.lookAt = v.hitFrom;
         BloodBurst(point, dir, v.hp <= 0);
         if (v.hp > 0) { if (v.h != null) v.h.Play(Human.A.Hit); Say(v, voicePain, 0.8f, 1.2f); Say(v, cCallFire, 0.9f, 0f); return; }
         if (by != null) teamKills[by.team]++;
         if (v.h != null) { v.h.Die(); v.col.enabled = false; v.hcol.enabled = false; } else v.t.gameObject.SetActive(false);
         Say(v, voiceDeath, 1f, 0f);
         if (by != null) Say(by, cCallKill, 1f, 3f);
-        foreach (var ally in enemies) if (ally != v && ally.team == v.team && ally.hp > 0 && Vector3.Distance(ally.t.position, v.t.position) < 22f) { Say(ally, cCallDown, 0.9f, 4f); break; }
+        foreach (var ally in enemies)
+        {
+            if (ally == v || ally.team != v.team || ally.hp <= 0) continue;
+            if (Vector3.Distance(ally.t.position, v.t.position) > 25f) continue;
+            // a man who watches his neighbour go down knows two things: where it came from, and that
+            // standing in the open is how it happens. He turns that way, and if he is hurt himself he
+            // pulls back instead of taking the same round.
+            ally.aware = Mathf.Max(ally.aware, 0.8f);
+            ally.lastKnown = v.hitFrom;
+            ally.lookAt = v.hitFrom;
+            ally.react = Mathf.Max(ally.react, 0.45f);
+            if (ally.hp < 45f) { ally.st = AIState.Retreat; ally.stT = 0f; ally.cover = Vector3.zero; }
+            else ally.wantCover = true;
+            Say(ally, cCallDown, 0.9f, 4f);
+        }
         v.deadT = 0f;
         feedText.Add(Loc.F("hud.feedkill", Loc.Raw(by != null && by.team == TeamPlayer ? "hud.metro" : "hud.street"), Loc.Raw(v.team == TeamPlayer ? "hud.metro" : "hud.street")));
         feedT.Add(4f); if (feedT.Count > 4) { feedT.RemoveAt(0); feedText.RemoveAt(0); }
@@ -1326,7 +1882,18 @@ public partial class FpsGame : MonoBehaviour
             // every soldier is put on the floor of the level he is actually standing on before
             // anything else in the frame reads his height
             Ground(e, dt);
+            if (e.holdClip >= 0 && e.h != null)
+            {
+                e.h.SetBase((Human.A)e.holdClip);
+                var hc = (Human.A)e.holdClip;
+                if (e.holdClip >= 4 && Time.time - e.holdSetT > 0.55f) { e.h.Play(hc); e.holdSetT = Time.time; }
+            }
             if (e.h != null) e.h.Tick(dt);
+            if (capSolo && e != (capSoloIdx >= 0 && capSoloIdx < enemies.Count ? enemies[capSoloIdx] : null))
+            {
+                if (e.hp > 0f && e.h != null) e.h.Tick(dt);
+                continue;
+            }
             if (e.hp <= 0)
             {
                 e.deadT += dt;
@@ -1348,6 +1915,7 @@ public partial class FpsGame : MonoBehaviour
             if (canSee)
             {
                 bool first = !e.alert;
+                if (first) e.react = UnityEngine.Random.Range(0.30f, 0.62f) * (e.kind == 1 ? 0.72f : e.kind == 2 ? 1.3f : 1f);
                 e.lastSeen = 0f; e.lastKnown = tp;
                 e.aware = Mathf.Min(1f, e.aware + dt * 2.8f);
                 if (first) { Say(e, voiceShout, 0.85f, 3f); Say(e, cCallContact, 1f, 0f); }
@@ -1357,9 +1925,11 @@ public partial class FpsGame : MonoBehaviour
                 e.lastSeen += dt;
                 e.aware = Mathf.Max(0f, e.aware - dt * (e.lastSeen > 8f ? 0.4f : 0.07f));
             }
+            e.lookAt = canSee ? tp : (Time.time - e.hearT < 2.5f ? e.hearPos : e.lastKnown);
             // a sound close by puts him on alert with nothing in sight at all
             if (Time.time - e.hearT < 2.5f) e.aware = Mathf.Max(e.aware, 0.22f + 0.55f * e.hearLoud);
             e.alert = e.aware > 0.45f;
+            if (canSee && e.react > 0f) e.react -= dt;
             if (e.alert && canSee && UnityEngine.Random.value < dt * 0.06f) Say(e, UnityEngine.Random.value < 0.5f ? cCallCover : cCallMove, 0.85f, 9f);
             // ---------------- squad AI: cover, advance, flank, suppress, retreat, grenade
             int mates = 0, foes = 0; float mateNear = 999f;
@@ -1388,7 +1958,9 @@ public partial class FpsGame : MonoBehaviour
                 AIState next = e.st;
                 bool hurt = e.hp < 32f, outnumbered = foes > mates + 1;
                 bool alone = mateNear > 14f;
-                if (hurt) next = AIState.Retreat;
+                if (e.wantCover && !hurt) { next = AIState.Cover; e.wantCover = false; e.cover = Vector3.zero; e.peek = Vector3.zero; }
+                else if (hurt) next = AIState.Retreat;
+                else if (!canSee && e.aware > 0.2f && e.lastSeen > 0.5f && e.lastSeen < 7f) next = AIState.Alert;
                 else if (e.nadeCd <= 0f && !canSee && e.lastSeen < 4f && d > 9f && d < 26f) next = AIState.Grenade;
                 else if (alone && !canSee) next = AIState.Cover;                    // regroup, never wander off alone
                 else if (canSee && d < 11f) next = alone ? AIState.Cover : AIState.Advance;
@@ -1399,11 +1971,27 @@ public partial class FpsGame : MonoBehaviour
                 else if (canSee) next = outnumbered ? (UnityEngine.Random.value < 0.6f ? AIState.Cover : AIState.Suppress)
                                                     : (UnityEngine.Random.value < 0.35f ? AIState.Cover : AIState.Advance);
                 else if (e.lastSeen < 9f) next = UnityEngine.Random.value < 0.4f ? AIState.Flank : AIState.Advance;
-                else next = AIState.Cover;
-                if (next != e.st) { e.st = next; e.stT = 0f; e.cover = Vector3.zero; e.flankSide = UnityEngine.Random.value < 0.5f ? -1 : 1; }
+                else next = AIState.Advance;                     // nothing to hide from yet: he patrols
+                // a state that is overruled every second reads as a man who cannot make up his mind.
+                // Anything that is not urgent holds for a second and a half, a man searching for a
+                // noise keeps searching until he has covered the ground, and a man behind cover stays
+                // there long enough to be seen using it instead of twitching out of it.
+                bool urgent = e.wantCover || hurt || e.lastSeen < 0.4f;
+                if (!urgent && e.stT < 1.5f) next = e.st;
+                if (e.st == AIState.Alert && !canSee && e.stT < 6f) next = AIState.Alert;
+                if (e.st == AIState.Cover && !canSee && e.stT < 4f) next = AIState.Cover;
+                // a scout would rather come round the side than walk up the middle, and an armoured
+                // man would rather stand and keep firing than duck behind something
+                if (e.kind == 1 && next == AIState.Advance && UnityEngine.Random.value < 0.45f) next = AIState.Flank;
+                if (e.kind == 2 && next == AIState.Cover && UnityEngine.Random.value < 0.5f) next = AIState.Suppress;
+                if (next != e.st)
+                {
+                    if (actLogs < 160) { actLogs++; Debug.Log("SOLDIER ACT " + e.t.name + " " + e.role + " " + e.st + "->" + next + " seen=" + (canSee ? 1 : 0) + " aware=" + e.aware.ToString("0.00") + " d=" + d.ToString("0") + " mag=" + e.mag + " react=" + e.react.ToString("0.00")); }
+                    e.st = next; e.stT = 0f; e.cover = Vector3.zero; e.peek = Vector3.zero; e.flankSide = UnityEngine.Random.value < 0.5f ? -1 : 1;
+                }
             }
             Vector3 goal = ep; bool move = false;
-            bool shootOk = canSee && e.st != AIState.Retreat && e.st != AIState.Grenade;
+            bool shootOk = canSee && e.st != AIState.Retreat && e.st != AIState.Grenade && e.st != AIState.Alert;
             switch (e.st)
             {
                 case AIState.Retreat:
@@ -1411,10 +1999,25 @@ public partial class FpsGame : MonoBehaviour
                     goal = e.cover; move = true;
                     if (e.stT > 5f) { e.st = AIState.Cover; e.stT = 0f; e.cover = Vector3.zero; }
                     break;
+                case AIState.Alert:
+                    // he heard something or half saw it. He walks to the spot at a walk, head
+                    // sweeping, and commits to nothing until he finds a body there.
+                    goal = e.lastKnown; move = Vector3.Distance(ep, e.lastKnown) > 1.6f;
+                    if (e.stT > 6f) { e.st = AIState.Advance; e.stT = 0f; }
+                    break;
                 case AIState.Cover:
                     if (e.cover == Vector3.zero) e.cover = FindCover(ep, tp, 10f);
-                    goal = e.cover; move = Vector3.Distance(ep, e.cover) > 0.8f;
-                    if (e.stT > 7f) { e.st = AIState.Advance; e.stT = 0f; e.cover = Vector3.zero; }
+                    // behind it and still blind: step round the edge for a look and a burst rather
+                    // than standing there waiting to be shot
+                    if (e.peek == Vector3.zero && e.stT > 1.1f && !canSee)
+                    {
+                        var side = Vector3.Cross(Vector3.up, tp - ep); side.y = 0f;
+                        if (side.sqrMagnitude > 0.01f) e.peek = ep + side.normalized * (UnityEngine.Random.value < 0.5f ? -1.7f : 1.7f);
+                    }
+                    if (e.peek != Vector3.zero && canSee) e.peek = Vector3.zero;
+                    goal = e.peek != Vector3.zero ? e.peek : e.cover;
+                    move = Vector3.Distance(ep, goal) > 0.8f;
+                    if (e.stT > 8f) { e.st = AIState.Advance; e.stT = 0f; e.cover = Vector3.zero; e.peek = Vector3.zero; }
                     break;
                 case AIState.Suppress:
                     move = false;
@@ -1485,8 +2088,34 @@ public partial class FpsGame : MonoBehaviour
             if (shootOk)
             {
                 if (flat.sqrMagnitude > 0.04f) e.t.rotation = Quaternion.Slerp(e.t.rotation, Quaternion.LookRotation(flat.normalized), dt * 9f);
+                // FIRE DISCIPLINE. Every man who can see you pulled his own trigger on his own
+                // clock, so a squad fired as one machine and the player had nothing to read: no
+                // gap to move in, no man to pick. Each squad now has two trigger slots - one for
+                // the riflemen, one for the base of fire (a man in Suppress) - and a man who fires
+                // holds the slot for a moment, so his mates bound instead of adding a muzzle to the
+                // same shot. Counting "who fired in the last second" was not enough: every man
+                // eventually waited out the hold and the squad drifted back to four muzzles at
+                // once, which is what the first build's log showed. A slot nobody claims for 2.5 s
+                // is taken anyway, so a squad can never go silent.
+                int slot = (e.team == 0 ? 0 : 2) + (e.st == AIState.Suppress ? 1 : 0);
+                bool mayFire = Time.time >= fireToken[slot];
+                if (mayFire) e.holdFire = 0f;
+                else { e.holdFire += dt; if (e.holdFire > 2.5f) mayFire = true; }
                 e.shootCd -= dt;
-                if (e.shootCd <= 0f)
+                if (e.reloadT > 0f)
+                {
+                    e.reloadT -= dt;
+                    if (e.reloadT <= 0f) { e.mag = MagFor(e.cls); e.burst = BurstFor(e.cls); }
+                }
+                else if (e.burstGap > 0f) e.burstGap -= dt;
+                else if (!mayFire)
+                {
+                    // his mate has the trigger, so he bounds instead of adding a second muzzle to
+                    // the same shot: a man in cover steps out and runs while the other man fires.
+                    if (e.stT > 0.9f && e.st != AIState.Advance && e.st != AIState.Flank && e.st != AIState.Retreat)
+                    { e.st = AIState.Flank; e.stT = 0f; e.cover = Vector3.zero; e.peek = Vector3.zero; }
+                }
+                else if (e.shootCd <= 0f && e.react <= 0f)
                 {
                     float baseCd = e.cls == 1 ? UnityEngine.Random.Range(1.8f, 2.8f) : e.cls == 2 ? UnityEngine.Random.Range(0.11f, 0.18f) : e.cls == 3 ? UnityEngine.Random.Range(0.42f, 0.7f) : (e.st == AIState.Suppress ? UnityEngine.Random.Range(0.4f, 0.85f) : UnityEngine.Random.Range(0.7f, 1.7f));
                     e.shootCd = baseCd * Mathf.Lerp(1.35f, 0.72f, aiAggro);
@@ -1494,7 +2123,31 @@ public partial class FpsGame : MonoBehaviour
                     float spread = clsSpread * Mathf.Lerp(1.3f, 0.75f, aiAggro);
                     var aim = tp + Vector3.up * 1.15f + new Vector3(UnityEngine.Random.Range(-spread, spread), UnityEngine.Random.Range(-0.35f, 0.35f), UnityEngine.Random.Range(-spread, spread));
                     e.firedAt = Time.time;
-                    { var mz = eye + e.t.forward * 0.7f;
+                    fireToken[slot] = Time.time + 0.6f;
+                    if (fireLogs < 120 && Time.time > fireLogT)
+                    {
+                        fireLogT = Time.time + 2f;
+                        int shooting = 0, holding = 0;
+                        for (int k = 0; k < enemies.Count; k++)
+                        {
+                            var o = enemies[k];
+                            if (o.hp <= 0f || o.team != e.team) continue;
+                            if (Time.time - o.firedAt < 0.3f) shooting++;
+                            else if (o.holdFire > 0.05f) holding++;
+                        }
+                        fireLogs++;
+                        Debug.Log("SOLDIER FIRE team=" + e.team + " shooting=" + shooting + " holding=" + holding + " d=" + d.ToString("0"));
+                    }
+                    // The round leaves the weapon, not his face. The flash, the tracer and the smoke
+                    // all start at the Muzzle child the weapon carries; without one they start at
+                    // his right hand, and only if he has neither does the point fall back to his
+                    // chest. The old origin was 1.5 m above his root plus 0.7 m forward, which is
+                    // why every fire frame read as a man firing from his own ear.
+                    Transform muz = (e.h != null && e.h.gun != null) ? e.h.gun.transform.Find("Muzzle") : null;
+                    var mz = muz != null ? muz.position
+                             : (e.h != null && e.h.handBone != null
+                                 ? e.h.handBone.position + (aim - e.h.handBone.position).normalized * 0.06f
+                                 : ep + Vector3.up * 1.2f + e.t.forward * 0.3f);
                       // he said the fire still was not obvious, so an enemy round is now a thick,
                       // long-held streak plus a flash big enough to read across the yard, and a puff
                       // of smoke behind it so the eye finds the source even at the edge of the frame
@@ -1515,11 +2168,37 @@ public partial class FpsGame : MonoBehaviour
                         else if (ti >= 0) HitBot(enemies[ti], 14f, aim, (aim - eye).normalized, e);
                     }
                     else Spark(aim);
+                    // a burst ends and a magazine runs out, and both cost him time in which he is
+                    // not shooting at you: that pause is most of what makes a fight feel like one
+                    e.mag--; e.burst--;
+                    if (e.mag <= 0)
+                    {
+                        e.reloadT = UnityEngine.Random.Range(1.9f, 2.7f);
+                        e.burst = BurstFor(e.cls);
+                        if (actLogs < 200) { actLogs++; Debug.Log("SOLDIER RELOAD " + e.t.name + " " + e.role); }
+                    }
+                    else if (e.burst <= 0) { e.burst = BurstFor(e.cls); e.burstGap = UnityEngine.Random.Range(0.7f, 1.6f); }
                 }
             }
             // A real ramp in and out of moving, so starts and stops have weight instead of the speed
             // jumping from zero to full in one frame, and a turn that is slower the faster he is
             // going, so he leans into a corner rather than pivoting on the spot.
+            // Which way his body points. A man in cover stands with his shoulder to the wall and his
+            // front to the danger, so the player sees a soldier watching him instead of a back, and a
+            // man who can see you turns to face you instead of firing out of the side of his shoulder.
+            // Only the fight states do this; a man walking somewhere keeps facing where he walks.
+            bool faceThreat = (canSee && e.st != AIState.Retreat && e.st != AIState.Grenade)
+                              || e.st == AIState.Cover || e.st == AIState.Suppress;
+            if (faceThreat)
+            {
+                var fp = canSee ? tp : (e.lastSeen < 9f ? e.lastKnown : ep + e.t.forward);
+                var fy = fp - ep; fy.y = 0f;
+                if (fy.sqrMagnitude > 0.25f)
+                {
+                    float tr = e.st == AIState.Cover ? 3.2f : 6f;
+                    e.t.rotation = Quaternion.Slerp(e.t.rotation, Quaternion.LookRotation(fy.normalized), Mathf.Clamp01(dt * tr));
+                }
+            }
             float wantSpeed = 0f;
             if (move)
             {
@@ -1528,8 +2207,8 @@ public partial class FpsGame : MonoBehaviour
                 {
                     dir.Normalize();
                     if (!Physics.Raycast(ep + Vector3.up * 0.6f, dir, 0.7f, NavMask))
-                        wantSpeed = e.alert ? e.spd * 1.1f : e.spd * 0.85f;
-                    if (!canSee)
+                        wantSpeed = e.st == AIState.Alert ? e.spd * 0.55f : (e.alert ? e.spd * 1.1f : e.spd * 0.85f);
+                    if (!canSee && !faceThreat)
                     {
                         float turn = e.cur > 2.5f ? 4.5f : 7f;
                         e.t.rotation = Quaternion.Slerp(e.t.rotation, Quaternion.LookRotation(dir), Mathf.Clamp01(dt * turn));
@@ -1543,7 +2222,7 @@ public partial class FpsGame : MonoBehaviour
                 if (dir2.sqrMagnitude > 0.04f)
                     e.t.position += dir2.normalized * e.cur * dt;
             }
-            else if (!canSee)
+            else if (!canSee && !faceThreat)
             {
                 // standing with nothing to shoot: cover where the enemy was last seen instead of
                 // freezing on whatever direction he last aimed at
@@ -1625,7 +2304,7 @@ public partial class FpsGame : MonoBehaviour
 
     // ---------------------------------------------------------------- input
     // ================================================================ state
-    enum St { Splash, Title, Menu, Playing, Paused, Settings, Credits, Map, MapPick, Loadout, Over, Intro, Customize }
+    enum St { Splash, Title, Menu, Playing, Paused, Settings, Credits, Map, MapPick, Loadout, Over }
     St state = St.Title, settingsFrom = St.Title;
     int tab = 0, loadoutTab;
     // a match has a beginning and an end now: clear the station and it is won, lose every life and
@@ -1635,6 +2314,10 @@ public partial class FpsGame : MonoBehaviour
     bool matchWon, deathByFall;
     // campaign: the mission's own progress, reset with the match
     float objT; int objWaves;
+    // the wave the fight is on, read by the audio side so a tension track can follow it. Nothing
+    // depends on it yet; it exists so the music is a listener, not a rewrite of the wave code.
+    public static int WaveNumber { get; private set; }
+    public static int WaveTotal { get; private set; }
 
     // locomotion
     Vector3 hvel; float stamina = 1f, staminaDelay, crouchT, stridePhase, landDip, adsT, adsTarget, rollT, sprintT, bobBlend, airT;
@@ -1720,10 +2403,6 @@ public partial class FpsGame : MonoBehaviour
 
     // frame stats
     readonly float[] ft = new float[180]; int ftI; float statT, avgFps = 60f, lowFps = 60f, holdT; string holdWarn = "";
-    // a real five second window for the on-screen counter: the ring above is three seconds at 60 and
-    // six at 30, and he is going to read this number off his own phone
-    readonly Queue<float> fps5Q = new Queue<float>(); float fps5T, fps5 = 60f;
-    public static bool showFps = true;
 
     // audio
     readonly List<AudioClip> music = new List<AudioClip>(); int musicI;
@@ -1872,7 +2551,7 @@ public partial class FpsGame : MonoBehaviour
         if (weapon != null) weapon.gameObject.SetActive(s != St.Splash && s != St.Title && s != St.Menu);
     }
 
-    void StartGame() { lives = LivesMax; matchKills = 0; matchWon = false; objT = 0f; objWaves = 0; Respawn(); SetState(St.Playing); groundDbgT = 15f; groundDbgRefresh = 0f; }
+    void StartGame() { WaveNumber = 0; WaveTotal = 0; lives = LivesMax; matchKills = 0; matchWon = false; objT = 0f; objWaves = 0; Respawn(); SetState(St.Playing); groundDbgT = 15f; groundDbgRefresh = 0f; }
 
     // bloom and grading: one switch that the video tab drives
     void ApplyPost()
@@ -2129,9 +2808,14 @@ public partial class FpsGame : MonoBehaviour
 
     // The squad wears the skin too. It is blended rather than replaced, so a bright skin still reads
     // as cloth in the dark station instead of glowing.
-    static Color TeamTint(int team, int i)
+    static string KindName(int k) { return k == 1 ? "FAST" : k == 2 ? "ARMOUR" : "NORMAL"; }
+    static Color TeamTint(int team, int i, int kind = 0)
     {
         var c = (team == TeamPlayer ? MetroTint : StreetTint)[i % 4];
+        // the armoured man wears darker kit and the scout lighter, so the three kinds can be told
+        // apart at range without a label over his head
+        if (kind == 2) c = new Color(c.r * 0.55f, c.g * 0.58f, c.b * 0.62f);
+        else if (kind == 1) c = new Color(Mathf.Min(1f, c.r * 1.18f), Mathf.Min(1f, c.g * 1.18f), Mathf.Min(1f, c.b * 1.15f));
         if (team != TeamPlayer) return c;
         var s = Progress.ClothTint();
         return new Color(Mathf.Lerp(c.r, s.r * 0.55f, 0.6f), Mathf.Lerp(c.g, s.g * 0.55f, 0.6f), Mathf.Lerp(c.b, s.b * 0.55f, 0.6f));
@@ -2362,8 +3046,7 @@ public partial class FpsGame : MonoBehaviour
         if (tplPf != null)
         {
             var tinst = Instantiate(tplPf); tinst.name = "ArmsTpl";
-            // the weapon is the anchor: the hands ride on it, so moving the weapon moves the hands
-            armRoot = tinst.transform; armRoot.SetParent(weapon, false);
+            armRoot = tinst.transform; armRoot.SetParent(cam, false);
             armBaseScale = armRoot.localScale;
             var ac = Resources.Load<RuntimeAnimatorController>("Models/ArmsTpl/ArmsIdle");
             var an = tinst.GetComponentInChildren<Animator>();
@@ -2374,29 +3057,9 @@ public partial class FpsGame : MonoBehaviour
                 smr0.updateWhenOffscreen = true;
                 Debug.Log("ARMS: template mesh " + smr0.name + " bounds size " + smr0.bounds.size.ToString("F3")
                     + " center " + smr0.bounds.center.ToString("F3") + " bones " + (smr0.bones == null ? 0 : smr0.bones.Length));
-                var mats = smr0.sharedMaterials;
-                for (int mi = 0; mi < mats.Length; mi++)
-                {
-                    var m0 = mats[mi];
-                    Debug.Log("ARMS: material " + mi + " " + (m0 == null ? "null"
-                        : m0.name + " shader " + (m0.shader != null ? m0.shader.name : "null")
-                          + " tex " + (m0.mainTexture != null ? m0.mainTexture.name : "NONE")));
-                }
-                // the white block is a material that came through without its texture, not a lighting
-                // problem: give those slots a hand colour so the arm reads as a hand in any light
-                if (mats.Length > 0 && (mats[0] == null || mats[0].mainTexture == null))
-                {
-                    var fix = new Material(Shader.Find("Standard"));
-                    fix.color = new Color(0.78f, 0.60f, 0.47f);
-                    fix.SetFloat("_Glossiness", 0.15f);
-                    for (int mi = 0; mi < mats.Length; mi++) mats[mi] = fix;
-                    smr0.sharedMaterials = mats;
-                    Debug.Log("ARMS: material replaced with a hand colour on " + smr0.name);
-                }
             }
             armsAnim = true; armsReady = true;
-            // the same place on screen as before, now expressed relative to the weapon instead of the camera
-            armAnimPos = new Vector3(-0.20f, 0.04f, -0.03f); armAnimEul = Vector3.zero; armAnimScale = 1f;
+            armAnimPos = new Vector3(0.02f, -0.18f, 0.42f); armAnimEul = Vector3.zero; armAnimScale = 1f;
             Debug.Log("ARMS: template arms up, controller " + (ac != null ? ac.name : "none") + ", animator " + (an != null)
                 + ", skinned meshes " + tinst.GetComponentsInChildren<SkinnedMeshRenderer>().Length
                 + ", renderers " + tinst.GetComponentsInChildren<Renderer>().Length);
@@ -2572,85 +3235,6 @@ public partial class FpsGame : MonoBehaviour
         Debug.Log("ARMSRAW mode " + mode + " pos " + armRoot.position.ToString("F3"));
     }
 
-    // Prints the closest point of the whole viewmodel to the camera next to the near clip plane, plus
-    // whether anything of it is actually on screen. A pose that clips or disappears says so here.
-    void LogViewmodel(float ae)
-    {
-        if (camComp == null || armRoot == null || weapon == null) return;
-        float nearest = float.MaxValue; bool visible = false; int n = 0;
-        Transform[] sets = { armRoot, weapon };
-        foreach (var set in sets)
-        {
-            if (set == null) continue;
-            foreach (var r in set.GetComponentsInChildren<Renderer>())
-            {
-                if (r == null) continue;
-                n++;
-                var b = r.bounds;
-                float d = Vector3.Distance(camComp.transform.position, b.ClosestPoint(camComp.transform.position));
-                if (d < nearest) nearest = d;
-                if (r.enabled && r.isVisible) visible = true;
-            }
-        }
-        if (n == 0) { Debug.Log("VM: no renderers on the viewmodel"); return; }
-        float near = camComp.nearClipPlane;
-        Debug.Log("VM: aim=" + ae.ToString("F2") + " nearest=" + nearest.ToString("F3")
-            + " near=" + near.ToString("F3") + (nearest < near + 0.02f ? " CLIP" : " ok")
-            + " visible=" + visible + " renderers=" + n
-            + " wpn=" + weapon.localPosition.ToString("F3"));
-    }
-
-    // capture only: one grip per call so a single build can photograph every state of the rig
-    public void CapHandsBias(int v)
-    {
-        if (handsRig == null) { Debug.Log("HANDS: bias asked for with no rig"); return; }
-        // scale 0.50 won the size question, so these four carry that size and change only the angle: the
-        // arms clip holds the rifle tilted up and to the right in our camera
-        float[] sc = { 0.50f, 0.50f, 0.50f, 0.50f };
-        Vector3[] eu = {
-            new Vector3(0f, 0f, 0f),
-            new Vector3(25f, -25f, 0f),
-            new Vector3(35f, -45f, 0f),
-            new Vector3(20f, -60f, 0f),
-        };
-        Vector3 p = new Vector3(0.14f, -0.18f, 0.42f);
-        int i = Mathf.Clamp(v, 0, 3);
-        handsRig.SetBias(p, sc[i], eu[i]);
-    }
-
-    // capture only: the size question, so one build answers it instead of one build per guess
-    public void CapHandsSize(int v)
-    {
-        if (handsRig == null) { Debug.Log("HANDS: size asked for with no rig"); return; }
-        float[] sc = { 0.35f, 0.28f, 0.50f };
-        Vector3[] p = {
-            new Vector3(0.14f, -0.18f, 0.42f),
-            new Vector3(0.14f, -0.18f, 0.42f),
-            new Vector3(0.16f, -0.20f, 0.62f),
-        };
-        int i = Mathf.Clamp(v, 0, 2);
-        handsRig.SetBias(p[i], sc[i], Vector3.zero);
-        Debug.Log("HANDS: size " + sc[i].ToString("F2") + " offset " + p[i].ToString("F2"));
-    }
-
-    public void CapHandsGrip(int g)
-    {
-        // a grenade or an empty hand is not holding the rifle, so the rifle leaves the frame for those
-        // two poses only; the hand rig hangs off the camera, so hiding the weapon does not hide the hands
-        if (weapon != null) weapon.gameObject.SetActive(g != 3 && g != 4);
-        // the old template arms are a separate object under the camera and the capture pass can wake them
-        // up again, so they are put away here or they draw over the rig
-        if (armRoot != null) armRoot.gameObject.SetActive(false);
-        if (handR != null) handR.gameObject.SetActive(false);
-        if (handL != null) handL.gameObject.SetActive(false);
-        if (handsRig != null) handsRig.gameObject.SetActive(true);
-        handsGripOverride = g;
-        if (handsRig != null) handsRig.SetGrip((HandsRig.Grip)Mathf.Clamp(g, 0, 4));
-        Debug.Log("HANDS: capture grip " + g + " rig " + (handsRig != null ? "yes" : "NO") + " ready " + (handsRig != null && handsRig.Ready));
-    }
-
-    public bool CapHandsReady { get { return handsRig != null && handsRig.Ready; } }
-
     void PoseArms(float dt)
     {
         if (armRoot == null) return;
@@ -2747,52 +3331,23 @@ public partial class FpsGame : MonoBehaviour
     // offset actually puts the hands on the weapon
     public void CapArmsAnim(int v)
     {
-        armAnimPos = new Vector3(-0.20f, 0.04f, -0.03f); armAnimEul = Vector3.zero; armAnimScale = 1f;
-        vmBias = Vector3.zero;
+        armAnimPos = new Vector3(0.02f, -0.18f, 0.42f); armAnimEul = Vector3.zero; armAnimScale = 1f;
         switch (v)
         {
-            case 1: vmBias = new Vector3(0.04f, 0f, 0f); break;    // further right
-            case 2: vmBias = new Vector3(-0.04f, 0f, 0f); break;   // further left
-            case 3: vmBias = new Vector3(0f, 0.04f, 0f); break;    // higher
-            case 4: vmBias = new Vector3(0f, -0.04f, 0f); break;   // lower
-            case 5: vmBias = new Vector3(0f, 0f, -0.12f); break;   // closer to the eye
-            case 6: vmBias = new Vector3(0f, 0f, 0.10f); break;    // further from the eye
-            case 7: vmBias = new Vector3(0.03f, -0.03f, -0.06f); break; // right, low and close
-            case 8: vmBias = new Vector3(-0.03f, 0.02f, 0.06f); break;  // left, high and far
+            case 1: armAnimPos = new Vector3(0.06f, -0.22f, 0.50f); break;
+            case 2: armAnimPos = new Vector3(-0.02f, -0.16f, 0.36f); break;
+            case 3: armAnimEul = new Vector3(0f, -12f, 0f); break;
+            case 4: armAnimScale = 1.25f; break;
+            case 5: armAnimScale = 0.8f; break;
+            case 6: armAnimEul = new Vector3(-8f, 0f, 0f); armAnimPos = new Vector3(0.02f, -0.20f, 0.46f); break;
+            // the model may be authored in centimetres or in metres; these two settle which
+            case 7: armAnimScale = 0.01f; break;
+            case 8: armAnimScale = 100f; break;
         }
-        Debug.Log("ARMSANIM variant " + v + " viewmodel bias " + vmBias.ToString("F3"));
     }
 
     void HandHold(float dt, float ae)
     {
-        vmDiagT += dt;
-        if (vmDiagT > 0.4f) { vmDiagT = 0f; LogViewmodel(ae); }
-        if (handsRig != null && handsRig.Ready)
-        {
-            if (handsGripOverride < 0)
-                handsRig.SetGrip(curW == 4 ? HandsRig.Grip.Knife : (curW == 1 ? HandsRig.Grip.Pistol : HandsRig.Grip.Rifle));
-            handsRig.SetAim(ae);
-            // the rifle grip uses the model's own rifle, so the game's rifle mesh leaves the frame: one
-            // AK in front of the hands, never two. The flash and the tracer then leave from the model's
-            // own muzzle bone instead of a point guessed from the old rifle.
-            bool useModelRifle = curW == 0 && handsRig.RifleShown;
-            if (wpnRend == null || wpnRend.Length == 0 || wpnRend[0] == null)
-            {
-                wpnRend = weapon != null ? weapon.GetComponentsInChildren<Renderer>(true) : null;
-                modelRifleOn = !useModelRifle;
-            }
-            if (useModelRifle != modelRifleOn)
-            {
-                modelRifleOn = useModelRifle;
-                if (wpnRend != null) for (int i = 0; i < wpnRend.Length; i++) if (wpnRend[i] != null) wpnRend[i].enabled = !useModelRifle;
-            }
-            if (useModelRifle && handsRig.MuzzlePoint != null && muzzle != null)
-            {
-                muzzle.position = handsRig.MuzzlePoint.position;
-                muzzle.rotation = handsRig.MuzzlePoint.rotation;
-            }
-            return;
-        }
         if (armsReady) { PoseArms(dt); return; }
         if (handR == null) return;
         float k = Mathf.Clamp01(dt * 22f);
@@ -2885,12 +3440,6 @@ public partial class FpsGame : MonoBehaviour
     {
         ft[ftI] = raw; ftI = (ftI + 1) % ft.Length;
         statT += raw;
-        if (raw > 0f && raw < 0.5f)
-        {
-            fps5Q.Enqueue(raw); fps5T += raw;
-            while (fps5T > 5f && fps5Q.Count > 1) fps5T -= fps5Q.Dequeue();
-            if (fps5T > 0.2f) fps5 = fps5Q.Count / fps5T;
-        }
         if (statT >= 0.5f)
         {
             statT = 0;
@@ -3103,10 +3652,7 @@ public partial class FpsGame : MonoBehaviour
         // gun back and tilt it up instead of letting it poke through the geometry
         RaycastHit wpHit;
         if (Physics.Raycast(new Ray(cam.position, cam.forward), out wpHit, 0.95f, ~0, QueryTriggerInteraction.Ignore)
-            && EnemyFrom(wpHit.collider.transform, enemies) == null
-            // aiming points the barrel straight down the camera axis, so this ray was hitting the gun
-            // itself and shoving the whole viewmodel into the player's eye. The viewmodel is not a wall.
-            && !wpHit.collider.transform.IsChildOf(weapon))
+            && EnemyFrom(wpHit.collider.transform, enemies) == null)
         {
             float need = Mathf.Clamp01((0.95f - wpHit.distance) / 0.95f);
             pos.z -= need * 0.26f;
@@ -3114,7 +3660,7 @@ public partial class FpsGame : MonoBehaviour
             rx += need * 30f;
             rz += need * 10f;
         }
-        weapon.localPosition = Vector3.Lerp(weapon.localPosition, pos + vmBias, Mathf.Clamp01(dt * 25f));
+        weapon.localPosition = Vector3.Lerp(weapon.localPosition, pos, Mathf.Clamp01(dt * 25f));
         weapon.localRotation = Quaternion.Euler(rx + swayY * (1f - 0.7f * ae), ry + swayX * (1f - 0.7f * ae), rz);
         HandHold(dt, ae);
         UpdateShells(dt);
@@ -3949,7 +4495,8 @@ public partial class FpsGame : MonoBehaviour
             for (int i = 0; i < enemies.Count; i++) if (enemies[i].hp > 0) alive++;
             if (alive == 0)
             {
-                objWaves++;
+                objWaves++; WaveNumber = objWaves; WaveTotal = m.waves;
+                Debug.Log("SOLDIER WAVE " + objWaves + "/" + m.waves);
                 if (objWaves >= m.waves) { Win(); return; }
                 for (int i = 0; i < enemies.Count; i++) if (enemies[i].hp <= 0) ReviveEnemy(enemies[i]);
             }
@@ -4259,22 +4806,6 @@ public partial class FpsGame : MonoBehaviour
 
     Vector2 ToUi(Vector2 p) { return new Vector2((p.x - guiOff.x) / guiSc, (p.y - guiOff.y) / guiSc); }
 
-    // The only honest way to know how this runs is on the phone it runs on, so the build carries its
-    // own counter instead of anyone quoting a number from a desktop.
-    void DrawFpsCounter()
-    {
-        float W = Screen.width, H = Screen.height;
-        float w = W * 0.30f, h = H * 0.052f;
-        var box = new Rect(W - w - W * 0.012f, H * 0.010f, w, h);
-        Fill(new Rect(box.x - W * 0.006f, box.y - H * 0.004f, box.width + W * 0.012f, box.height + H * 0.008f),
-            new Color(0f, 0f, 0f, 0.42f));
-        string s = Mathf.RoundToInt(avgFps) + " FPS   5s " + Mathf.RoundToInt(fps5);
-        Color c = fps5 >= 45f ? new Color(0.72f, 1f, 0.72f, 0.95f)
-                : fps5 >= 28f ? new Color(1f, 0.92f, 0.55f, 0.95f)
-                : new Color(1f, 0.55f, 0.5f, 0.95f);
-        Txt(box, s, sSmall, FS(0.026f), c, TextAnchor.MiddleRight);
-    }
-
     void OnGUI()
     {
         Styles();
@@ -4298,15 +4829,12 @@ public partial class FpsGame : MonoBehaviour
             Txt(new Rect(W * 0.06f, H * 0.59f, W * 0.5f, H * 0.06f), Loc.T("hud.preparing"), sSmall, FS(0.032f), new Color(1, 1, 1, 0.6f), TextAnchor.MiddleLeft);
             return;
         }
-        if (showFps) DrawFpsCounter();
         if (state == St.Playing || state == St.Paused) DrawHud();
         switch (state)
         {
             case St.Splash: DrawSplash(); break;
-            case St.Title: DrawFrontStart(); break;
-            case St.Menu: DrawFrontMenu(); break;
-            case St.Intro: DrawIntro(); break;
-            case St.Customize: DrawCustomize(); break;
+            case St.Title: DrawTitle(); break;
+            case St.Menu: DrawMenu(); break;
             case St.Paused: DrawPause(); break;
             case St.Settings: DrawSettings(); break;
             case St.Credits: DrawCredits(); break;
@@ -4325,7 +4853,7 @@ public partial class FpsGame : MonoBehaviour
         Txt(new Rect(0, H * 0.20f, W, H * 0.11f), Loc.T(matchWon ? "match.win" : "match.lose"), sBig, FS(0.075f), matchWon ? CInk : CRedHot, TextAnchor.MiddleCenter);
         Txt(new Rect(0, H * 0.315f, W, H * 0.05f), Loc.T(matchWon ? "match.win.sub" : "match.lose.sub"), sSmall, FS(0.023f), CDim, TextAnchor.MiddleCenter);
         Divider(W * 0.5f, H * 0.395f, W * 0.026f, Mathf.Max(2, H * 0.005f), CRedHot);
-        Txt(new Rect(0, H * 0.43f, W, H * 0.045f), Loc.ShapeCached(Mission.Line(matchKills, objT, objWaves, lives)), sSmall, FS(0.024f), CDim, TextAnchor.MiddleCenter);
+        Txt(new Rect(0, H * 0.43f, W, H * 0.045f), Mission.Line(matchKills, objT, objWaves, lives), sSmall, FS(0.024f), CDim, TextAnchor.MiddleCenter);
         Txt(new Rect(0, H * 0.49f, W, H * 0.045f), Loc.F("hud.points", Progress.points), sMid, FS(0.028f), CInk, TextAnchor.MiddleCenter);
         float bw = W * 0.34f, bh = H * 0.082f, gap = bh * 1.24f, x = W * 0.5f - bw * 0.5f, y = H * 0.60f;
         if (ParaBtn(new Rect(x, y, bw, bh), Loc.T("match.again"), true, true)) StartGame();
@@ -4477,13 +5005,13 @@ public partial class FpsGame : MonoBehaviour
             Txt(new Rect(W * 0.50f, H * 0.135f + i * H * 0.038f, W * 0.475f, H * 0.038f), feedText[i], sSmall, FS(0.026f), new Color(1, 1, 1, Mathf.Clamp01(feedT[i])), TextAnchor.MiddleRight);
 
         // stamina, low centre: the left column belongs to the stick and the minimap block
-        if (stamina < 0.999f && sprintT > 0.01f) { float sw = W * 0.13f; Fill(new Rect(W * 0.30f, H * 0.955f, sw, H * 0.008f), new Color(1, 1, 1, 0.15f)); Fill(new Rect(W * 0.30f, H * 0.955f, sw * stamina, H * 0.008f), staminaLock ? new Color(1, 0.4f, 0.3f) : Accent); }
+        if (stamina < 0.999f) { float sw = W * 0.13f; Fill(new Rect(W * 0.30f, H * 0.955f, sw, H * 0.008f), new Color(1, 1, 1, 0.15f)); Fill(new Rect(W * 0.30f, H * 0.955f, sw * stamina, H * 0.008f), staminaLock ? new Color(1, 0.4f, 0.3f) : Accent); }
 
         // minimap block, bottom left: the objective, the compass and the map, which is how BF4
         // keeps them, and it leaves the top left free for the match text
         float mmS = H * 0.22f, mmX = W * 0.025f, mmY = H * 0.985f - mmS;
         Txt(new Rect(mmX, mmY - H * 0.112f, mmS * 2.6f, H * 0.026f), Loc.T("hud.objective"), sSmall, FS(0.019f), CRedHot, TextAnchor.MiddleLeft);
-        Txt(new Rect(mmX, mmY - H * 0.088f, mmS * 2.6f, H * 0.026f), Loc.ShapeCached(Mission.Line(matchKills, objT, objWaves, lives)), sSmall, FS(0.019f), new Color(1, 1, 1, 0.6f), TextAnchor.MiddleLeft);
+        Txt(new Rect(mmX, mmY - H * 0.088f, mmS * 2.6f, H * 0.026f), Mission.Line(matchKills, objT, objWaves, lives), sSmall, FS(0.019f), new Color(1, 1, 1, 0.6f), TextAnchor.MiddleLeft);
         Compass(new Rect(mmX, mmY - H * 0.040f, mmS, H * 0.028f));
         DrawMiniMap(new Rect(mmX, mmY, mmS, mmS));
 
@@ -4799,9 +5327,7 @@ public partial class FpsGame : MonoBehaviour
         if (UiBtn(new Rect(W * 0.03f, H * 0.04f, H * 0.11f, H * 0.11f), "", "back", false)) SetState(St.Menu);
         Txt(new Rect(W * 0.03f + H * 0.14f, H * 0.04f, W * 0.5f, H * 0.11f), Loc.T("credits.title"), sBig, FS(0.075f), Ink, TextAnchor.MiddleLeft);
         string t = "Textures: ambientCG (CC0): Tiles138, Tiles074, Concrete034, Concrete047A, Concrete031, PaintedPlaster017,\nPlaster003, Bricks105, Asphalt031, DiamondPlate009.  https://ambientcg.com\nNight sky: Poly Haven HDRI 'Moonless Golf' (CC0).  https://polyhaven.com\n\n" +
-                   "Models (CC0, by Quaternius): Universal Base Characters, Universal Animation Library, Ultimate Gun Pack, Realistic Car Pack, Downtown City MegaKit (buildings).  https://quaternius.com\n\n" +
-                   "First person hands and their animation clips: 'FPS AK-74m animations' (https://sketchfab.com/3d-models/fps-ak-74m-animations-94be8385c402474cacd39bc096c6ca14) by Cransh (https://sketchfab.com/ccransh), CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/), exported for engines by Ayush Mohanty (MIT).\n\n" +
-                   "Gun and reload sounds: OpenGameArt CC0 (Free Firearm Sound Library and reload packs).\nGrenade, ricochet, impact and movement sounds: Warfork free soundpacks, CC0, Team Forbidden LLC.\nMusic: 'War Theme' by Spring Spring, 'The Final Battle' by skrjablin, 'Epic March Loop' by Eldritch Grim, all CC0 from OpenGameArt.\nBackground music and sprint sound: the owner's own recordings.\n\nPlanned, not yet in this build: AK model by adeniky (CGTrader, free licence, credit required),\nPoly Haven CC0 props, CC0 audio.\n\n" +
+                   "Models (CC0, by Quaternius): Universal Base Characters, Universal Animation Library, Ultimate Gun Pack, Realistic Car Pack, Downtown City MegaKit (buildings).  https://quaternius.com\n\nGun and reload sounds: OpenGameArt CC0 (Free Firearm Sound Library and reload packs).\nGrenade, ricochet, impact and movement sounds: Warfork free soundpacks, CC0, Team Forbidden LLC.\nMusic: 'War Theme' by Spring Spring, 'The Final Battle' by skrjablin, 'Epic March Loop' by Eldritch Grim, all CC0 from OpenGameArt.\nBackground music and sprint sound: the owner's own recordings.\n\nPlanned, not yet in this build: AK model by adeniky (CGTrader, free licence, credit required),\nPoly Haven CC0 props, CC0 audio.\n\n" +
                    "Audio in this build is generated in code as a placeholder.\nLevel layout: reference prototype, to be replaced with an original design before any release.\n\nMade with Unity.";
         Txt(new Rect(W * 0.06f, H * 0.2f, W * 0.88f, H * 0.7f), t, sSmall, FS(0.03f), Ink, TextAnchor.UpperLeft);
     }
@@ -5157,11 +5683,7 @@ public partial class FpsGame : MonoBehaviour
     void ApplyFont()
     {
         if (!Loc.Arabic) return;
-        // Noto Naskh Arabic carries every Arabic presentation form, which Tajawal does not: without the
-        // isolated forms the letters that never join (ا ر و د ز) drew with a substitute glyph and every
-        // Arabic label read wrong on the phone. Tajawal stays as the fallback.
-        var f = Resources.Load<Font>("Fonts/NotoNaskhArabic");
-        if (f == null) f = Resources.Load<Font>("Fonts/Tajawal-Regular");
+        var f = Resources.Load<Font>("Fonts/Tajawal-Regular");
         if (f == null) { Debug.LogWarning("LOC: arabic font missing"); return; }
         if (sBig != null) sBig.font = f;
         if (sMid != null) sMid.font = f;
