@@ -241,8 +241,8 @@ public static class Models
 // An animated human: Quaternius base character + Universal Animation Library clips via Playables.
 public class Human
 {
-    public enum A { Idle, Walk, Run, Aim, Shoot, Hit, Death }
-    static readonly string[] clipNames = { "Pistol_Idle_Loop", "Walk_Loop", "Jog_Fwd_Loop", "Pistol_Aim_Neutral", "Pistol_Shoot", "Hit_Chest", "Death01" };
+    public enum A { Idle, Walk, Run, Aim, Shoot, Hit, Death, CrouchIdle, CrouchWalk }
+    static readonly string[] clipNames = { "Pistol_Idle_Loop", "Walk_Loop", "Jog_Fwd_Loop", "Pistol_Aim_Neutral", "Pistol_Shoot", "Hit_Chest", "Death01", "Crouch_Idle_Loop", "Crouch_Fwd_Loop" };
     // Capture only: which of the seven clips the build actually found, as a mask like 1110000.
     public static string CapClips()
     {
@@ -251,7 +251,7 @@ public class Human
         for (int i = 0; i < soldierClips.Length; i++) s.Append(soldierClips[i] != null ? '1' : '0');
         return s.ToString();
     }
-    static readonly bool[] looped = { true, true, true, true, false, false, false };
+    static readonly bool[] looped = { true, true, true, true, false, false, false, true, true };
     static AnimationClip[] clips; static GameObject proto; static bool loaded;
     static GameObject protoSoldier; static AnimationClip[] soldierClips; static bool soldierTried;
     public bool soldierMode; Vector3 visualBase; Quaternion visualBaseRot;
@@ -281,6 +281,10 @@ public class Human
     // these limits, so the feet keep pace with the ground
     public float clipRateMin = 0.75f, clipRateMax = 1.3f;
     public float groundSpeed;              // measured from root movement, m/s
+    // CROUCH: set by the caller. While true and he is just standing or moving (not aiming, firing, hit
+    // or dead) the Crouch_Idle_Loop and Crouch_Fwd_Loop clips from the same clip library replace the
+    // standing locomotion, crossfaded by ground speed. Aiming and firing still use the standing clips.
+    public bool crouch; public float crouchWalkSpeed = 0.9f;
     A baseA = A.Idle, one = A.Idle; float oneT; public bool dead; float deadHold;
     public bool ok;
 
@@ -309,7 +313,7 @@ public class Human
         Debug.Log("SOLDIER loaded: " + (protoSoldier != null ? protoSoldier.name : "none"));
         if (protoSoldier == null) return;
         var all = Resources.LoadAll<AnimationClip>("Models/Soldier");
-        soldierClips = new AnimationClip[7];
+        soldierClips = new AnimationClip[clipNames.Length];
         foreach (var c in all)
         {
             string n = c.name;
@@ -324,6 +328,9 @@ public class Human
         if (soldierClips[4] == null) soldierClips[4] = soldierClips[0];
         if (soldierClips[5] == null) soldierClips[5] = soldierClips[0];
         if (soldierClips[6] == null) soldierClips[6] = soldierClips[0];
+        // crouch clips come from the same clip library; if either is missing the crouch falls back to the standing clips
+        if (soldierClips[7] == null) soldierClips[7] = soldierClips[0];
+        if (soldierClips[8] == null) soldierClips[8] = soldierClips[1];
         if (soldierClips[0] == null) soldierClips[0] = soldierClips[1] ?? soldierClips[2];
         if (soldierClips[1] == null) soldierClips[1] = soldierClips[0];
         if (soldierClips[2] == null) soldierClips[2] = soldierClips[1];
@@ -338,6 +345,9 @@ public class Human
         clips = new AnimationClip[clipNames.Length];
         for (int i = 0; i < clipNames.Length; i++)
             foreach (var c in all) if (!c.name.StartsWith("__") && (c.name == clipNames[i] || c.name.EndsWith("|" + clipNames[i]))) { clips[i] = c; break; }
+        // the two crouch clips are new entries; a rig that lacks them plays the standing clip instead of a null
+        if (clips[7] == null) clips[7] = clips[0];
+        if (clips[8] == null) clips[8] = clips[1];
     }
 
     static Transform Find(Transform t, string n)
@@ -406,8 +416,8 @@ public class Human
         AnimationClip[] useClips = clips;
         if (useSoldier)
         {
-            useClips = new AnimationClip[7];
-            for (int i = 0; i < 7; i++) useClips[i] = soldierClips[i];
+            useClips = new AnimationClip[soldierClips.Length];
+            for (int i = 0; i < soldierClips.Length; i++) useClips[i] = soldierClips[i];
         }
         // the CC0 soldier brings its own 4K PBR maps; use them when the build produced the material
         var pbrMat = useSoldier ? Resources.Load<Material>("Models/Soldier/SoldierBody") : null;
@@ -800,7 +810,7 @@ public class Human
 
     public void SetBase(A a) { if (!dead) baseA = a; }
     public void Play(A a) { if (dead) return; one = a; float len = cps(a).length; oneT = Mathf.Min(len, a == A.Shoot ? 0.5f : 0.7f); tm[(int)a] = 0; }
-    AnimationClip cps(A a) { return soldierMode ? soldierClips[Mathf.Min(soldierClips.Length - 1, a == A.Run ? 2 : a == A.Walk ? 1 : 0)] : clips[(int)a]; }
+    AnimationClip cps(A a) { return soldierMode ? soldierClips[Mathf.Min(soldierClips.Length - 1, a >= A.CrouchIdle ? (int)a : a == A.Run ? 2 : a == A.Walk ? 1 : 0)] : clips[(int)a]; }
     public void Die() { if (dead) return; dead = true; tm[(int)A.Death] = 0; deadHold = 0; }
     public void Revive() { dead = false; baseA = A.Idle; oneT = 0; for (int i = 0; i < tm.Length; i++) tm[i] = 0; if (gun) gun.SetActive(true); if (soldierMode && visual != null) { visual.localRotation = visualBaseRot; visual.localPosition = visualBase; } }
 
@@ -830,11 +840,15 @@ public class Human
             if (s <= WalkSpeed) { l1 = s / WalkSpeed; l0 = 1f - l1; }
             else { l2 = Mathf.Clamp01((s - WalkSpeed) / (JogSpeed - WalkSpeed)); l1 = 1f - l2; }
         }
+        bool crouching = crouch && soldierMode && !dead && oneT <= 0f && (int)target <= 2;
+        float cw = crouching ? Mathf.Clamp01(groundSpeed / Mathf.Max(0.1f, crouchWalkSpeed)) : 0f;
         int nClips = tm.Length;
         for (int i = 0; i < nClips; i++)
         {
             float goal;
-            if (loco && i == 0) goal = l0;
+            if (crouching) goal = i == 7 ? 1f - cw : i == 8 ? cw : 0f;
+            else if (i >= 7) goal = 0f;
+            else if (loco && i == 0) goal = l0;
             else if (loco && i == 1) goal = l1;
             else if (loco && i == 2) goal = l2;
             else goal = (i == (int)target) ? 1f : 0f;
@@ -842,7 +856,7 @@ public class Human
             if (wt[i] > 0.001f)
             {
                 float rate = 1f;
-                if (loco && (i == 1 || i == 2) && groundSpeed > 0.2f)
+                if (!crouching && loco && (i == 1 || i == 2) && groundSpeed > 0.2f)
                 {
                     float authored = i == 1 ? WalkSpeed : JogSpeed;
                     rate = Mathf.Clamp(groundSpeed / authored, clipRateMin, clipRateMax);
