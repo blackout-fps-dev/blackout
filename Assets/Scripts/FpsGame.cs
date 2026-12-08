@@ -75,8 +75,15 @@ public partial class FpsGame : MonoBehaviour
         public Vector3 lookAt;
         // the fit is measured twice: once at spawn, which is the model as it was loaded, and once a
         // third of a second in, which is the model as the clip leaves it. The two are not the same.
-        public float poseAge; public bool poseFixed; public float bindHip, bindHead; }
+        public float poseAge; public bool poseFixed; public float bindHip, bindHead;
+        // straight-line blocked: the direction he slides along the wall with and how long it stays
+        // valid, so he does not re-probe and twitch between two sides every frame
+        public Vector3 steer; public float steerT; }
     readonly List<Enemy> enemies = new List<Enemy>();
+    // how often the straight line to a goal was blocked, how often a side worked instead, and the
+    // side angles that are tried. Numbers in the build log instead of "they look frozen".
+    static int aiBlocked, aiSteer, aiStepLog;
+    static readonly float[] SteerAngles = { 45f, -45f, 90f, -90f };
     const int TeamPlayer = 0, TeamRival = 1;   // 0 = metro squad (player's side), 1 = street squad
     // Two teams, one field, and the player is a member of team 0: a round from a man's own side does
     // nothing while this is off. One switch, because a squad that shoots itself is a bug and a squad
@@ -2227,7 +2234,33 @@ public partial class FpsGame : MonoBehaviour
                 if (dir.sqrMagnitude > 0.04f)
                 {
                     dir.Normalize();
-                    if (!Physics.Raycast(ep + Vector3.up * 0.6f, dir, 0.7f, NavMask))
+                    var probe = ep + Vector3.up * 0.6f;
+                    bool clear = !Physics.Raycast(probe, dir, 0.7f, NavMask);
+                    if (!clear)
+                    {
+                        // the straight line to the goal is blocked. Before this, that was the whole
+                        // behaviour: speed zero, no re-path, so a goal behind a wall froze a soldier
+                        // for the rest of the match. Try the sides and slide along the obstacle.
+                        aiBlocked++;
+                        if (e.steerT <= 0f)
+                        {
+                            foreach (float a in SteerAngles)
+                            {
+                                var alt = Quaternion.Euler(0f, a, 0f) * dir;
+                                if (Physics.Raycast(probe, alt, 0.7f, NavMask)) continue;
+                                e.steer = alt; e.steerT = 0.45f; aiSteer++;
+                                if (aiStepLog < 40)
+                                {
+                                    aiStepLog++;
+                                    Debug.Log("SOLDIER STEP " + e.t.name + " " + e.st + " blocked straight, sliding "
+                                        + a.ToString("0") + " deg, blocked=" + aiBlocked + " steered=" + aiSteer);
+                                }
+                                break;
+                            }
+                        }
+                        if (e.steerT > 0f) clear = true;
+                    }
+                    if (clear)
                         wantSpeed = e.st == AIState.Alert ? e.spd * 0.55f : (e.alert ? e.spd * 1.1f : e.spd * 0.85f);
                     if (!canSee && !faceThreat)
                     {
@@ -2240,6 +2273,13 @@ public partial class FpsGame : MonoBehaviour
             if (e.cur > 0.01f)
             {
                 var dir2 = goal - ep; dir2.y = 0f;
+                if (e.steerT > 0f)
+                {
+                    // sliding along what blocked him: move where the clear side is, not into the wall
+                    e.steerT -= dt;
+                    dir2 = e.steer;
+                }
+                else if (dir2.sqrMagnitude > 0.04f) dir2.Normalize();
                 if (dir2.sqrMagnitude > 0.04f)
                     e.t.position += dir2.normalized * e.cur * dt;
             }
