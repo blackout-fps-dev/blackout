@@ -74,7 +74,12 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         // process finds it already on disk
         if (BlackoutCityOnly)
         {
-            try { BlackoutEgyptBlockBuilder.BuildHeadless(); Debug.Log("CITY: egyptian street block built"); }
+            try
+            {
+                BlackoutEgyptBlockBuilder.VerifyHeadless();
+                BlackoutEgyptBlockBuilder.Build();
+                Debug.Log("CITY: egyptian street block built");
+            }
             catch (System.Exception e) { Debug.LogWarning("CITY: build failed: " + e.Message); }
         }
 #if UNITY_POST_PROCESSING_STACK_V2

@@ -60,22 +60,69 @@ public class BlackoutEgyptBlockBuilder : EditorWindow
     [MenuItem("BLACKOUT/Build Egyptian Street Block")]
     public static void Build()
     {
-        var w = GetWindow<BlackoutEgyptBlockBuilder>(true, "BLACKOUT block");
-        w.Run();
+        var builder = CreateInstance<BlackoutEgyptBlockBuilder>();
+        try { builder.Run(); }
+        finally { DestroyImmediate(builder); }
+    }
+
+    // the build machine has no menu, so the same check runs from the build script and only logs
+    public static void VerifyHeadless()
+    {
+        var builder = CreateInstance<BlackoutEgyptBlockBuilder>();
+        try { builder.VerifyAssets(); }
+        catch (System.Exception e) { Debug.LogError("[BLACKOUT] verify failed: " + e); }
+        finally { DestroyImmediate(builder); }
+    }
+
+    [MenuItem("BLACKOUT/Verify Block Assets")]
+    public static void Verify()
+    {
+        var builder = CreateInstance<BlackoutEgyptBlockBuilder>();
+        try { builder.VerifyAssets(); }
+        finally { DestroyImmediate(builder); }
+    }
+
+    public void VerifyAssets()
+    {
+        var missing = new List<string>();
+        if (!LoadFacadeKit()) missing.Add(ModelDir + "/modular_urban_apartments_facade.fbx");
+        else
+        {
+            string[] need = { "base_standard_01","dado_standard_standard_01","cornice_standard_standard_01",
+                              "crown_standard_standard_01","wall_standard_corner_large_01" };
+            foreach (var n in need) if (!modules.ContainsKey(n)) missing.Add("module " + n);
+            foreach (var n in WallBays) if (!modules.ContainsKey(n)) missing.Add("module " + n);
+            foreach (var n in WallBaysTop) if (!modules.ContainsKey(n)) missing.Add("module " + n);
+            foreach (var n in GroundBays) if (!modules.ContainsKey(n)) missing.Add("module " + n);
+        }
+        string[] props = { "exterior_aircon_unit","rollershutter_door","metal_trash_can","trashbag","covered_car",
+                           "plastic_monobloc_chair_01","concrete_road_barrier","portable_generator",
+                           "standing_chalkboard_01","water_manhole_cover","planter_pot_clay","old_tyre","utility_box_01" };
+        foreach (var id in props) if (Prop(id) == null) missing.Add("prop " + id);
+
+        string[] tex = { "concrete/concrete_diff_1k.jpg","asphalt_04/asphalt_04_diff_1k.jpg",
+                         "concrete_pavement_02/concrete_pavement_02_diff_1k.jpg",
+                         "Signs/sign_01.png","Signs/awning_red.png" };
+        foreach (var t in tex) if (LoadTex(TexDir + "/" + t) == null) missing.Add("texture " + t);
+
+        if (missing.Count == 0) Debug.Log("[BLACKOUT] assets OK");
+        else foreach (var m in missing) Debug.LogError("[BLACKOUT] missing: " + m);
+        if (!Application.isBatchMode)
+            EditorUtility.DisplayDialog("BLACKOUT verify",
+                missing.Count == 0 ? "All assets present." : missing.Count + " missing - see Console.", "OK");
     }
 
     void Run()
     {
-        // a build machine starts with an empty Library, so the fetched models are not imported yet
-        AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
         Directory.CreateDirectory(MatDir);
         Directory.CreateDirectory(PrefabDir);
         Directory.CreateDirectory(SceneDir);
 
         if (!LoadFacadeKit())
         {
-            Say("Facade kit not found at " + ModelDir + "/modular_urban_apartments_facade.fbx  " +
-                "Copy the Poly Haven FBX files into Assets/BlackoutCity/Models/PH first.");
+            EditorUtility.DisplayDialog("BLACKOUT",
+                "Facade kit not found at " + ModelDir + "/modular_urban_apartments_facade.fbx\n" +
+                "Copy the Poly Haven FBX files into Assets/BlackoutCity/Models/PH first.", "OK");
             return;
         }
 
@@ -101,25 +148,8 @@ public class BlackoutEgyptBlockBuilder : EditorWindow
         AssetDatabase.Refresh();
 
         Debug.Log($"[BLACKOUT] Built {buildings} buildings. Prefab: {prefabPath}  Scene: {scenePath}");
-        Say($"Street block built.  Buildings: {buildings}  Prefab: {prefabPath}  Scene: {scenePath}");
-    }
-
-    // A build machine has nobody to press OK, so the same message goes to the log instead of a dialog
-    // that would sit there until the job times out.
-    static void Say(string msg)
-    {
-        Debug.Log("[BLACKOUT] " + msg.Replace("\n", "  "));
-        if (!Application.isBatchMode) EditorUtility.DisplayDialog("BLACKOUT", msg, "OK");
-    }
-
-    // Batchmode entry for the build script: the menu version opens a window, which a build machine
-    // cannot use.
-    public static void BuildHeadless()
-    {
-        var w = CreateInstance<BlackoutEgyptBlockBuilder>();
-        try { w.Run(); }
-        catch (System.Exception e) { Debug.LogError("[BLACKOUT] block build failed: " + e); }
-        finally { DestroyImmediate(w); }
+        EditorUtility.DisplayDialog("BLACKOUT",
+            $"Street block built.\n\nBuildings: {buildings}\nPrefab: {prefabPath}\nScene: {scenePath}", "OK");
     }
 
     // ---------------------------------------------------------------- loading
@@ -128,8 +158,6 @@ public class BlackoutEgyptBlockBuilder : EditorWindow
         modules.Clear();
         string kitPath = ModelDir + "/modular_urban_apartments_facade.fbx";
         var kit = AssetDatabase.LoadAssetAtPath<GameObject>(kitPath);
-        // the fetch script writes the kit inside its own folder with the resolution in the name
-        if (kit == null) kit = AssetDatabase.LoadAssetAtPath<GameObject>(ModelDir + "/modular_urban_apartments_facade/modular_urban_apartments_facade_2k.fbx");
         if (kit == null) return false;
 
         foreach (var t in kit.GetComponentsInChildren<Transform>(true))
@@ -147,8 +175,6 @@ public class BlackoutEgyptBlockBuilder : EditorWindow
     {
         string path = $"{ModelDir}/{id}/{(fbx ?? id)}.fbx";
         var go = AssetDatabase.LoadAssetAtPath<GameObject>(path);
-        // the fetch script names the fbx with its resolution: <id>_1k.fbx
-        if (go == null) go = AssetDatabase.LoadAssetAtPath<GameObject>($"{ModelDir}/{id}/{id}_1k.fbx");
         if (go == null) { Debug.LogWarning("[BLACKOUT] missing model " + path); return null; }
         return go;
     }
@@ -159,6 +185,13 @@ public class BlackoutEgyptBlockBuilder : EditorWindow
         if (matCache.TryGetValue(key, out var cached)) return cached;
 
         var sh = Shader.Find("Standard");
+        if (sh == null)
+        {
+            sh = Shader.Find("Diffuse");
+            Debug.LogError("[BLACKOUT] Standard shader missing - is the project on Built-in RP? falling back to " +
+                           (sh != null ? sh.name : "nothing"));
+        }
+        if (sh == null) sh = Shader.Find("Unlit/Color");
         var m = new Material(sh);
         var texA = LoadTex(albedo);
         if (texA != null) m.SetTexture("_MainTex", texA);
@@ -182,20 +215,10 @@ public class BlackoutEgyptBlockBuilder : EditorWindow
 
     Material TintedModuleMat(Material src, Color tint)
     {
-        string baseName = (src != null) ? src.name : "std";
-        string key = baseName + "|" + tint.ToString();
+        if (src == null) return null;
+        string key = src.name + "|" + tint.ToString();
         if (matCache.TryGetValue(key, out var cached)) return cached;
-
-        Material m;
-        if (src != null)
-        {
-            m = new Material(src);
-        }
-        else
-        {
-            var sh = Shader.Find("Standard");
-            m = new Material(sh != null ? sh : Shader.Find("Diffuse"));
-        }
+        var m = new Material(src);
         m.color = tint;
         matCache[key] = m;
         return m;
@@ -213,12 +236,21 @@ public class BlackoutEgyptBlockBuilder : EditorWindow
         if (inst == null) inst = Object.Instantiate(src);
         inst.transform.SetParent(parent, false);
 
-        // recentre: bounds min.y -> 0, x/z centre -> 0
+        // normalise: 3 m wide modules, ground on y=0, centred on x/z
         var rs = inst.GetComponentsInChildren<Renderer>();
         if (rs.Length > 0)
         {
             Bounds b = rs[0].bounds;
             for (int i = 1; i < rs.Length; i++) b.Encapsulate(rs[i].bounds);
+            bool wide = name.StartsWith("wall_") || name.StartsWith("base_") || name.StartsWith("dado_")
+                     || name.StartsWith("cornice_") || name.StartsWith("crown_");
+            if (wide && b.size.x > 0.05f)
+            {
+                float k = 3f / b.size.x;
+                if (Mathf.Abs(k - 1f) > 0.01f) inst.transform.localScale *= k;
+                b = rs[0].bounds;
+                for (int i = 1; i < rs.Length; i++) b.Encapsulate(rs[i].bounds);
+            }
             Vector3 shift = new Vector3(b.center.x, b.min.y, b.center.z) - inst.transform.position;
             inst.transform.position -= shift;
         }
@@ -260,8 +292,7 @@ public class BlackoutEgyptBlockBuilder : EditorWindow
         roadMat.mainTextureScale = new Vector2(12f, 2f);
         Box(blockRoot, "Road", new Vector3(2,-0.02f,0), new Vector3(StreetMaxX - StreetMinX + 40f, 0.04f, RoadWidth), roadMat);
 
-        var cross = Box(blockRoot, "RoadCross", new Vector3(46,-0.02f,0), new Vector3(RoadWidth, 0.04f, 80f), roadMat);
-        cross.transform.localScale = new Vector3(RoadWidth, 0.04f, 80f);
+        Box(blockRoot, "RoadCross", new Vector3(46,-0.02f,0), new Vector3(RoadWidth, 0.04f, 80f), roadMat);
 
         var walkMat = Mat("M_Sidewalk", "concrete_pavement_02/concrete_pavement_02_diff_1k.jpg",
             "concrete_pavement_02/concrete_pavement_02_nor_gl_1k.jpg",
@@ -370,9 +401,17 @@ public class BlackoutEgyptBlockBuilder : EditorWindow
             // awning
             if (Random.value < 0.4f)
             {
-                var awMat = Mat("M_Awning", "awning_red.png", null, null, Color.white, 0.1f);
-                var aw = Box(g, "Awning", new Vector3(px, 3.35f, 0.75f), new Vector3(2.8f, 0.05f, 1.35f), awMat);
-                aw.transform.localRotation = Quaternion.Euler(-22f, 0f, 0f);
+                var awTex = LoadTex(SignDir + "/awning_red.png");
+                if (awTex != null)
+                {
+                    var awMat = Mat("M_Awning", null, null, null, Color.white, 0.1f);
+                    if (awMat != null)
+                    {
+                        awMat.mainTexture = awTex;
+                        var aw = Box(g, "Awning", new Vector3(px, 3.35f, 0.75f), new Vector3(2.8f, 0.05f, 1.35f), awMat);
+                        aw.transform.localRotation = Quaternion.Euler(-22f, 0f, 0f);
+                    }
+                }
             }
         }
 
@@ -450,7 +489,7 @@ public class BlackoutEgyptBlockBuilder : EditorWindow
             Object.DestroyImmediate(pole.GetComponent<Collider>());
             pole.GetComponent<Renderer>().sharedMaterial = poleMat;
 
-            var arm = Box(blockRoot, "PoleArm", new Vector3(px, 6.9f, -(line+0.35f)), new Vector3(1.5f, 0.08f, 0.08f), poleMat);
+            Box(blockRoot, "PoleArm", new Vector3(px, 6.9f, -(line+0.35f)), new Vector3(1.5f, 0.08f, 0.08f), poleMat);
 
             var lamp = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             lamp.name = "StreetLamp";

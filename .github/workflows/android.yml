@@ -53,6 +53,25 @@ jobs:
           docker pull unityci/editor:ubuntu-6000.3.30f1-android-4
           df -h /
 
+      - name: Compile gate
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          docker run --rm --user root --shm-size=2g \
+            -v "$GITHUB_WORKSPACE:/project" -w /project \
+            -e UNITY_EMAIL -e UNITY_PASSWORD \
+            unityci/editor:ubuntu-6000.3.30f1-android-4 bash -lc '
+              LC=$(find /opt/unity -name Unity.Licensing.Client -type f | head -1)
+              out=$("$LC" --activate-all --include-personal --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD" 2>&1) || true
+              echo "$out" | tail -3
+              /opt/unity/Editor/Unity -batchmode -nographics -projectPath /project -quit -logFile /tmp/c.log || echo "UNITY EXIT $?"
+              echo "===== compile errors ====="
+              grep -aE "error CS" /tmp/c.log | sort -u | head -40 || true
+              if grep -qaE "error CS|Scripts have compiler errors" /tmp/c.log; then echo "COMPILE FAILED"; exit 1; fi
+              echo "COMPILE CLEAN"
+            '
+
       - name: Activate the Unity Personal licence and build the APK
         env:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}

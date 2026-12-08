@@ -100,13 +100,15 @@ for kind, aid in todo:
     else:
         d = os.path.join(TEX, aid); os.makedirs(d, exist_ok=True)
         fj = json.loads(get("https://api.polyhaven.com/files/" + aid))
-        for key in ("Diffuse", "diff", "nor_gl", "Rough", "arm", "AO"):
+        # Poly Haven calls the albedo map "Diffuse"/"diff"; the builder looks for "<id>_diff_1k.*"
+        for key, suffix in (("Diffuse", "diff"), ("diff", "diff"), ("nor_gl", "nor_gl"),
+                            ("Rough", "rough"), ("arm", "arm"), ("AO", "ao")):
             blk = fj.get(key, {}).get("1k")
             if not blk: continue
             acc = []; walk(blk, acc)
             for u in acc:
                 ext = os.path.splitext(u.split("?")[0])[1]
-                total += dl(u, d, os.path.join(d, "%s_%s_1k%s" % (aid, key.lower(), ext)))
+                total += dl(u, d, os.path.join(d, "%s_%s_1k%s" % (aid, suffix, ext)))
         print("textures", aid)
 
 print("done - %.1f MB downloaded" % (total / 1e6))

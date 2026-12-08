@@ -574,7 +574,7 @@ public static class ShotCapture
         try
         {
             Directory.CreateDirectory("Shots");
-            BlackoutEgyptBlockBuilder.BuildHeadless();
+            BlackoutEgyptBlockBuilder.Build();
             EditorSceneManager.OpenScene("Assets/BlackoutCity/Scenes/BlackoutEgyptBlock.unity", OpenSceneMode.Single);
             // the game builds its own daylight at runtime and a fresh scene keeps Unity's default blue
             // sky, so the night has to be set here or every frame of the street reads as noon

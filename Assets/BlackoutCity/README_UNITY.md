@@ -8,12 +8,17 @@
 python3 fetch_assets.py "C:/path/to/YourProject/Assets/BlackoutCity"
 ```
 Creates `Models/PH/<asset id>/<asset id>.fbx` (+1k textures) and `Textures/concrete|asphalt_04|concrete_pavement_02/`.
-Then copy the sign + awning PNGs from the earlier package into `Assets/BlackoutCity/Textures/Signs/`.
+Then copy the sign + awning PNGs from the earlier package (`sign_01..10_*.png`, `awning_red/green/blue.png`)
+into `Assets/BlackoutCity/Textures/Signs/`. The builder reads them from there.
 
 ## 2. Install
 Put `BlackoutEgyptBlockBuilder.cs` in `Assets/BlackoutCity/Editor/`.
 
-## 3. Build
+## 3. Check the assets first
+Menu **BLACKOUT > Verify Block Assets** logs every missing model, module, texture or sign and shows a count.
+Run it before the build; it is the fastest way to see that the asset tree is right.
+
+## 4. Build
 Menu **BLACKOUT > Build Egyptian Street Block**. It builds:
 - 9 m road + 3 m sidewalks with kerbs;
 - 12-16 buildings both sides, 3-4 bays wide (9-12 m), 4-6 storeys (12-18 m), on the Poly Haven
