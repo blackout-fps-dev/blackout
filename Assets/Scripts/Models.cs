@@ -832,11 +832,16 @@ public class Human
         // neighbours crossfade across the threshold so there is no pop. Only when the wanted state
         // is one of the three locomotion clips - aiming, firing, taking a hit and dying keep the
         // discrete weights they always had.
-        bool loco = speedBlend && !dead && oneT <= 0f && (int)target <= 2;
+        // MOTION: the locomotion blend runs on the measured ground speed when nobody feeds blendSpeed.
+        // HayyGame never sets speedBlend or blendSpeed, so without this fallback the body turn and the
+        // walk/jog crossfade were dead in the mode that is actually played. FpsGame does feed
+        // blendSpeed, and its own numbers still win, so its path is unchanged.
+        float locoSpeed = blendSpeed > 0.01f ? blendSpeed : groundSpeed;
+        bool loco = !dead && oneT <= 0f && (int)target <= 2 && (speedBlend || locoSpeed > 0.05f);
         float l0 = 0f, l1 = 0f, l2 = 0f;
         if (loco)
         {
-            float s = Mathf.Max(0f, blendSpeed);
+            float s = Mathf.Max(0f, locoSpeed);
             if (s <= WalkSpeed) { l1 = s / WalkSpeed; l0 = 1f - l1; }
             else { l2 = Mathf.Clamp01((s - WalkSpeed) / (JogSpeed - WalkSpeed)); l1 = 1f - l2; }
         }
