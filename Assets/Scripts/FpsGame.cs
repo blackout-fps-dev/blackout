@@ -2547,15 +2547,14 @@ public partial class FpsGame : MonoBehaviour
         // which cannot be done on the shared effects source
         sGun = gameObject.AddComponent<AudioSource>();
         sFx.playOnAwake = sUi.playOnAwake = sVoice.playOnAwake = sGun.playOnAwake = false; sMusic.loop = true;
-        for (int i = 0; i < 6; i++) { stepTile[i] = ProcAudio.Step(true, i % 3); stepOut[i] = ProcAudio.Step(false, i % 3); }
-        // twelve CC0 single footsteps replace the generated ones where they exist: six on hard ground,
-        // six on dirt, so a stride does not repeat itself inside two seconds
+        // twelve CC0 single footsteps: six on hard ground, six on dirt, so a stride does not repeat
+        // itself inside two seconds. A generated take is made only for a slot the pack leaves empty,
+        // not for all twelve and then thrown away, which is what happened before.
         for (int i = 0; i < 6; i++)
         {
-            var h = Resources.Load<AudioClip>("Audio/step_hard" + (i + 1)); if (h != null) stepTile[i] = h;
-            var d = Resources.Load<AudioClip>("Audio/step_dirt" + (i + 1)); if (d != null) stepOut[i] = d;
+            var h = Resources.Load<AudioClip>("Audio/step_hard" + (i + 1)); stepTile[i] = h != null ? h : ProcAudio.Step(true, i % 3);
+            var d = Resources.Load<AudioClip>("Audio/step_dirt" + (i + 1)); stepOut[i] = d != null ? d : ProcAudio.Step(false, i % 3);
         }
-        for (int i = 0; i < 5; i++) gunC[i] = ProcAudio.Gun(i % 3, 1.6f);
         // the distance layer: the same weapons recorded from far away, played when the shot comes from
         // across the map instead of from the next container
         // the enemy weapon set: four real takes per class close up, and the same four pushed out
@@ -2572,7 +2571,6 @@ public partial class FpsGame : MonoBehaviour
         cMagOut = ProcAudio.MagOut(); cMagIn = ProcAudio.MagIn(); cCharge = ProcAudio.Charge(); cEmpty = ProcAudio.Empty();
         for (int i = 0; i < 5; i++)
         {
-            gunP[i] = gunC[i]; gunS[i] = gunC[i]; gunSh[i] = gunC[i];
             var rc = Resources.Load<AudioClip>("Audio/rifle" + (i + 1)); if (rc != null) gunC[i] = rc;
             var pc = Resources.Load<AudioClip>("Audio/pistol" + (i + 1)); if (pc != null) gunP[i] = pc;
             var sc = Resources.Load<AudioClip>("Audio/smg" + (i + 1)); if (sc != null) gunS[i] = sc;
@@ -2581,6 +2579,19 @@ public partial class FpsGame : MonoBehaviour
             gunPIn[i] = Resources.Load<AudioClip>("Audio/pistol" + (i + 1) + "_in");
             gunSIn[i] = Resources.Load<AudioClip>("Audio/smg" + (i + 1) + "_in");
             gunShIn[i] = Resources.Load<AudioClip>("Audio/shotgun" + (i + 1) + "_in");
+        }
+        // whatever the pack does not ship falls back to one generated take per class, made once here
+        // rather than five times at the top of this method and then replaced a few lines later
+        for (int i = 0; i < 5; i++)
+        {
+            if (gunC[i] == null) gunC[i] = ProcAudio.Gun(i % 3, 1.6f);
+            if (gunP[i] == null) gunP[i] = gunC[i];
+            if (gunS[i] == null) gunS[i] = gunC[i];
+            if (gunSh[i] == null) gunSh[i] = gunC[i];
+            if (gunCIn[i] == null) gunCIn[i] = gunC[i];
+            if (gunPIn[i] == null) gunPIn[i] = gunP[i];
+            if (gunSIn[i] == null) gunSIn[i] = gunS[i];
+            if (gunShIn[i] == null) gunShIn[i] = gunSh[i];
         }
         var lc = Resources.Load<AudioClip>("Audio/magout"); if (lc != null) cMagOut = lc;
         lc = Resources.Load<AudioClip>("Audio/magin"); if (lc != null) cMagIn = lc;
@@ -2711,6 +2722,23 @@ public partial class FpsGame : MonoBehaviour
         Time.timeScale = (s == St.Playing || s == St.Splash || s == St.Title || s == St.Menu) ? 1f : 0f;
         if (s == St.Playing) { fireHeld = false; for (int i = 0; i < NBtn; i++) btnFinger[i] = -1; moveFinger = lookFinger = -1; moveVec = Vector2.zero; holdT = 0; }
         if (weapon != null) weapon.gameObject.SetActive(s != St.Splash && s != St.Title && s != St.Menu);
+    }
+
+    // Leaving a match: put the state back where the front end expects it, and let go of the map.
+    // Unity keeps a Resources asset alive until something unloads it, so without this every match a
+    // player starts keeps its props, textures and materials in memory for the rest of the session.
+    // The unload waits a frame, because the frame that drops the references has to finish first.
+    void LeaveMatchToMenu()
+    {
+        Respawn();
+        SetState(St.Menu);
+        StartCoroutine(UnloadAssetsSoon());
+    }
+
+    System.Collections.IEnumerator UnloadAssetsSoon()
+    {
+        yield return null;
+        yield return Resources.UnloadUnusedAssets();
     }
 
     void StartGame() { WaveNumber = 0; WaveTotal = 0; lives = LivesMax; matchKills = 0; matchWon = false; objT = 0f; objWaves = 0; Respawn(); SetState(St.Playing); groundDbgT = 15f; groundDbgRefresh = 0f; }
@@ -5155,7 +5183,7 @@ public partial class FpsGame : MonoBehaviour
         Txt(new Rect(0, H * 0.49f, W, H * 0.045f), Loc.F("hud.points", Progress.points), sMid, FS(0.028f), CInk, TextAnchor.MiddleCenter);
         float bw = W * 0.34f, bh = H * 0.082f, gap = bh * 1.24f, x = W * 0.5f - bw * 0.5f, y = H * 0.60f;
         if (ParaBtn(new Rect(x, y, bw, bh), Loc.T("match.again"), true, true)) StartGame();
-        if (ParaBtn(new Rect(x, y + gap, bw, bh), Loc.T("match.quit"), false, true)) { Respawn(); SetState(St.Menu); }
+        if (ParaBtn(new Rect(x, y + gap, bw, bh), Loc.T("match.quit"), false, true)) LeaveMatchToMenu();
     }
 
     // ---------------------------------------------------------------- HUD
@@ -5583,7 +5611,7 @@ public partial class FpsGame : MonoBehaviour
         if (MenuRow(new Rect(x, y, rw, bh), "play", Loc.T("pause.resume"), true)) SetState(St.Playing);
         if (MenuRow(new Rect(x, y + gap, rw, bh), "restart", Loc.T("pause.restart"), false)) StartGame();
         if (MenuRow(new Rect(x, y + gap * 2f, rw, bh), "gear", Loc.T("settings.title"), false)) { settingsFrom = St.Paused; SetState(St.Settings); }
-        if (MenuRow(new Rect(x, y + gap * 3f, rw, bh), "exit", Loc.T("pause.quit"), false)) { Respawn(); SetState(St.Menu); }
+        if (MenuRow(new Rect(x, y + gap * 3f, rw, bh), "exit", Loc.T("pause.quit"), false)) LeaveMatchToMenu();
         if (ParaBtn(new Rect(W * 0.035f, H * 0.035f, W * 0.105f, H * 0.070f), Loc.T("pause.map"), false, false)) SetState(St.Map);
         if (ParaBtn(new Rect(W * 0.035f, H * 0.118f, W * 0.105f, H * 0.070f), "MAPS", false, false)) SetState(St.MapPick);
         // the A/B switch for the lighting: same camera, same frame, the night stack off and then on,
