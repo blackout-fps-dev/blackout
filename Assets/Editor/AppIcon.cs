@@ -1,30 +1,35 @@
 using System.IO;
 using UnityEditor;
 using UnityEngine;
+#if UNITY_ANDROID
+using UnityEditor.Android;
+using UnityEditor.Build;
+#endif
 
 // The launcher icon, through Unity's own icon setting.
 //
 // The obvious route - dropping the png set into Assets/Plugins/Android/res - is gone: this editor
 // refuses to build with a resources folder there ("OBSOLETE - Providing Android resources in
-// Assets/Plugins/Android/res was removed"). So the helmet is scaled here to every size the Android
+// Assets/Plugins/Android/res was removed"). So the icon is scaled here to every size the Android
 // target asks for and handed to PlayerSettings, which is the supported way and produces the
 // adaptive icon on its own.
+//
+// The set is CRIMSON SLASH, chosen on the phone at 2:35: five finished squares (48 to 192), an
+// adaptive foreground and background at 432, a 512 that only the store uses, and a simplified 512
+// kept as the master for any size the set does not carry. They live in Assets/Branding and not in
+// ProjectSettings, because this repository keeps no ProjectSettings.asset at all: every player
+// setting is written at build time by BuildScript.ApplySettings, so an icon saved into that asset
+// would not exist on the builder and the build would pack Unity's default mark instead.
 public static class AppIcon
 {
-    const string Source = "Assets/Editor/AppIconSource.png";
+    const string Source = "Assets/Editor/AppIconSource.png";   // the old helmet, still the splash mark
+    const string Branding = "Assets/Branding";
     const string Dir = "Assets/AppIcons";
+    static readonly int[] Sizes = { 48, 72, 96, 144, 192 };
 
     [MenuItem("FPS/Apply launcher icon")]
     public static void Run()
     {
-        var src = AssetDatabase.LoadAssetAtPath<Texture2D>(Source);
-        if (src == null)
-        {
-            Debug.LogWarning("ICON: no source texture at " + Source + ", the default mark stays");
-            return;
-        }
-        if (!src.isReadable) MakeReadable(Source);
-
         int[] sizes = PlayerSettings.GetIconSizesForTargetGroup(BuildTargetGroup.Android);
         Directory.CreateDirectory(Dir);
         var icons = new Texture2D[sizes.Length];
@@ -35,7 +40,17 @@ public static class AppIcon
             // and packed the default Unity mark - which is exactly what the apk check found. Every
             // size is written to a real asset here and the asset is what gets assigned.
             string path = Dir + "/icon_" + sizes[i] + ".png";
-            var tex = Scaled(src, sizes[i]);
+            var tex = Finished(sizes[i]);
+            if (tex == null)
+            {
+                var src = Load(Source);
+                if (src == null)
+                {
+                    Debug.LogWarning("ICON: no finished icon in " + Branding + " and no source at " + Source + ", the default mark stays");
+                    return;
+                }
+                tex = Scaled(src, sizes[i]);
+            }
             LogAlpha(tex, sizes[i]);
             File.WriteAllBytes(path, tex.EncodeToPNG());
             Object.DestroyImmediate(tex);
@@ -61,6 +76,80 @@ public static class AppIcon
         for (int i = 0; i < back.Length && i < icons.Length; i++) if (back[i] != null && icons[i] != null && back[i].name == icons[i].name) kept++;
         Debug.Log("ICON: launcher icon applied at " + sizes.Length + " sizes (" + string.Join(",", System.Array.ConvertAll(sizes, v => v.ToString())) +
                   "), read back " + kept + "/" + icons.Length + " from " + Dir);
+#if UNITY_ANDROID
+        Adaptive();
+#endif
+    }
+
+    // A new texture at the requested size, made from the finished set: the exact square when the set
+    // carries that size, the next larger one scaled down when it does not (the 36 slot is the only
+    // one the set leaves out), and the largest scaled up rather than quietly falling back to the old
+    // helmet. Always a copy, so the caller can destroy what it gets without touching the asset.
+    static Texture2D Finished(int size)
+    {
+        var exact = Load(Branding + "/icon_" + size + ".png");
+        if (exact != null) return Copy(exact);
+        int pick = -1;
+        for (int i = 0; i < Sizes.Length; i++)
+            if (Sizes[i] > size && (pick < 0 || Sizes[i] < Sizes[pick])) pick = i;
+        if (pick < 0)
+            for (int i = 0; i < Sizes.Length; i++)
+                if (pick < 0 || Sizes[i] > Sizes[pick]) pick = i;
+        if (pick < 0) return null;
+        var big = Load(Branding + "/icon_" + Sizes[pick] + ".png");
+        return big == null ? null : Scaled(big, size);
+    }
+
+    // Android 8 and up draws the icon from two layers, and both arrive finished at 432, so nothing
+    // is scaled here: layer 0 is the foreground (the slash on transparency), layer 1 the background.
+#if UNITY_ANDROID
+    static void Adaptive()
+    {
+        var fg = Load(Branding + "/icon_adaptive_fg_432.png");
+        var bg = Load(Branding + "/icon_adaptive_bg_432.png");
+        if (fg == null || bg == null)
+        {
+            Debug.LogWarning("ICON: adaptive layers missing under " + Branding + ", the launcher falls back to the square");
+            return;
+        }
+        try
+        {
+            var kind = AndroidPlatformIconKind.Adaptive;
+            var slots = PlayerSettings.GetPlatformIcons(NamedBuildTarget.Android, kind);
+            int filled = 0;
+            for (int i = 0; i < slots.Length; i++)
+            {
+                if (slots[i].maxLayerCount < 2) continue;
+                slots[i].SetTextures(fg, bg);
+                filled++;
+            }
+            PlayerSettings.SetPlatformIcons(NamedBuildTarget.Android, kind, slots);
+            Debug.Log("ICON: adaptive layers set on " + filled + "/" + slots.Length + " slots");
+        }
+        catch (System.Exception e) { Debug.LogWarning("ICON: adaptive icon not set: " + e.Message); }
+    }
+#endif
+
+    static Texture2D Copy(Texture2D src)
+    {
+        var t = new Texture2D(src.width, src.height, TextureFormat.RGBA32, false);
+        t.SetPixels32(src.GetPixels32());
+        t.Apply();
+        return t;
+    }
+
+    // Loaded textures have to be readable before their pixels can be read: an icon imported with the
+    // default settings is not, and reading it throws instead of returning the colour.
+    static Texture2D Load(string path)
+    {
+        var t = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        if (t == null) return null;
+        if (!t.isReadable)
+        {
+            MakeReadable(path);
+            t = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
+        return t;
     }
 
     static void MakeReadable(string path)
@@ -70,6 +159,8 @@ public static class AppIcon
         ti.isReadable = true;
         ti.mipmapEnabled = false;
         ti.textureCompression = TextureImporterCompression.Uncompressed;
+        ti.npotScale = TextureImporterNPOTScale.None;
+        ti.alphaIsTransparency = true;
         ti.SaveAndReimport();
     }
 
