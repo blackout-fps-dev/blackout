@@ -25,8 +25,9 @@ public static class UbaPreExport
         try { ApplyInner(); }
         catch (System.Exception e)
         {
-            // a half-configured project must never reach the phone looking finished
-            Debug.LogError("UBA: pre-export FAILED: " + e);
+            // a half-configured project must never reach the phone looking finished, and the reason in
+            // the log has to be the real one: the whole exception goes there before it is rethrown
+            Debug.LogError("UBA: pre-export FAILED, full exception follows:\n" + e.ToString());
             throw;
         }
     }
@@ -48,7 +49,12 @@ public static class UbaPreExport
         try { BuildScript.Prepare(); }
         catch (System.Exception e)
         {
-            if (e.Message == null || !e.Message.StartsWith("SIGNING:")) throw;
+            if (e.Message == null || !e.Message.StartsWith("SIGNING:"))
+            {
+                // not the step this class expects: say what it actually was, then let it fail the build
+                Debug.LogError("UBA: Prepare threw something other than the signing step, rethrowing as is:\n" + e.ToString());
+                throw;
+            }
             stoppedAtSigning = true;
             Debug.Log("UBA: " + e.Message + " - expected here, Build Automation signs from its own credentials");
         }
@@ -61,6 +67,13 @@ public static class UbaPreExport
         Verify();
         AssetDatabase.SaveAssets();
         applied = true;
+
+        // Build Automation has no display and runs no second editor process, so BuildScript.CaptureShots
+        // never runs on this path: this build carries no frames and no clip. The APK is the deliverable
+        // and the phone is the judge. Said out loud, so a missing frame is not read as a broken build.
+        Debug.Log("UBA: capture skipped on purpose - no display and no post-build editor process here, "
+            + "BuildScript.CaptureShots is not called, this build has no frames or clip");
+
         Debug.Log("UBA: pre-export done");
     }
 
@@ -155,5 +168,45 @@ public static class UbaPreExport
 
         Debug.Log("UBA: verified " + appId + ", ARM64, sdk 26-33, linear, landscape, scene "
             + new FileInfo(ScenePath).Length + " bytes");
+    }
+}
+
+// Unity Build Automation post-export hook: UbaPostExport.Check
+//
+// BuildScript.CheckVibrate ran after the build on the GitHub path, and a post-export method is the one
+// place that still runs after the export on Build Automation. It takes the exported project path, which
+// is the documented signature: public static void PostExport(string exportPath).
+//
+// What it can prove: the VIBRATE permission is in the manifest Unity handed to Gradle. What it cannot:
+// the fully merged manifest only exists after Gradle runs, which is past this hook. A warning here means
+// haptics may be silent on the phone; it never fails a build that already produced an APK.
+public static class UbaPostExport
+{
+    public static void Check(string exportPath)
+    {
+        try
+        {
+            Debug.Log("UBA: post-export on " + (string.IsNullOrEmpty(exportPath) ? "(no path given)" : exportPath));
+            var hits = new List<string>();
+            var roots = new List<string>();
+            if (!string.IsNullOrEmpty(exportPath)) roots.Add(exportPath);
+            roots.Add("Temp");
+            roots.Add("Assets/Plugins/Android");
+            roots.Add("Library");
+            foreach (var dir in roots)
+            {
+                if (!Directory.Exists(dir)) continue;
+                foreach (var f in Directory.GetFiles(dir, "AndroidManifest.xml", SearchOption.AllDirectories))
+                {
+                    if (File.ReadAllText(f).Contains("android.permission.VIBRATE")) hits.Add(f);
+                }
+            }
+            if (hits.Count > 0) Debug.Log("VIBRATE: the exported manifest carries the permission (" + hits[0] + ")");
+            else Debug.LogWarning("VIBRATE: no exported manifest carries the permission, haptics stay silent");
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogWarning("VIBRATE: post-export check failed: " + e);
+        }
     }
 }
