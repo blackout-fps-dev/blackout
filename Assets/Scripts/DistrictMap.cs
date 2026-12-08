@@ -231,10 +231,14 @@ public static class DistrictMap
         MapKit.B(b.x0 + t, cx - 1.25f, g, fy, zF + inw * dS0, zF + inw * dS1, Kerb);
         MapKit.B(cx + 1.25f, b.x1 - t, g, fy, zF + inw * dS0, zF + inw * dS1, Kerb);
         MapKit.B(b.x0 + t, b.x1 - t, g, fy, zF + inw * dS1, zBack - inw * t, Kerb);
-        // walls
-        MapKit.B(b.x0, b.x1, fy, fy + 0.9f, zF, zF + inw * t, b.style);
-        MapKit.B(b.x0, b.x1, fy + 0.9f, fy + 2.2f, zF, zF + inw * t, GlassDark);
-        MapKit.B(b.x0, b.x1, fy + 2.2f, fyTop, zF, zF + inw * t, b.style);
+        // walls: one solid band, with a window per bay proud of it, so the first floor reads as
+        // windows rather than a ribbon of glass
+        MapKit.B(b.x0, b.x1, fy, fyTop, zF, zF + inw * t, b.style);
+        int fBays = Mathf.Max(1, Mathf.FloorToInt((b.x1 - b.x0) / 3.3f));
+        float fw = (b.x1 - b.x0) / fBays;
+        for (int i = 0; i < fBays; i++)
+            MapKit.B(b.x0 + fw * i + 0.5f, b.x0 + fw * (i + 1) - 0.5f, fy + 0.9f, fy + 2.2f,
+                     zF, zF - inw * 0.06f, GlassDark, false);
         MapKit.B(b.x0, b.x0 + t, fy, fyTop, zF, zBack, b.style);
         MapKit.B(b.x1 - t, b.x1, fy, fyTop, zF, zBack, b.style);
         MapKit.B(b.x0, b.x1, fy, fyTop, zBack - inw * t, zBack, b.style);
