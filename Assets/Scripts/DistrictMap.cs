@@ -49,6 +49,7 @@ public static class DistrictMap
     public static GameObject Build()
     {
         MapKit.Begin("DISTRICT");
+        DistrictDoor.Clear();   // the registry is static; the old map is gone with its root
 
         Ground();
         CrossStreet();
@@ -72,7 +73,8 @@ public static class DistrictMap
         MapKit.Spawn(31f, 6f);
         MapKit.Spawn(64f, -5f);
 
-        Debug.Log("DISTRICT: blocks=" + DistrictPlan.Blocks.Length + " enterable=" + DistrictPlan.Enterable());
+        Debug.Log("DISTRICT: blocks=" + DistrictPlan.Blocks.Length + " enterable=" + DistrictPlan.Enterable()
+                  + " doors=" + DistrictDoor.Count + " (every walk-in is one flat over the shop)");
         return MapKit.End();
     }
 
@@ -245,7 +247,15 @@ public static class DistrictMap
         MapKit.B(b.x0, b.x1, fyTop, fyTop + 0.25f, zF, zBack, Ceiling, false);
         // a handrail up the stair, and the first-floor floor finish
         MapKit.B(cx + 1.25f, cx + 1.32f, 0.9f, g + 0.9f, zF + inw * 8.2f, zF + inw * 12.8f, Steel, false);
-        MapKit.B(b.x0 + t, b.x1 - t, fy, fy + 0.02f, zF + inw * t, zBack - inw * t, Tile, false);
+        // the floor finish follows the slab, hole included: one sheet across the stairwell would cap
+        // the stair with tile and the player would climb through it
+        MapKit.B(b.x0 + t, b.x1 - t, fy, fy + 0.02f, zF + inw * t, zF + inw * dS0, Tile, false);
+        MapKit.B(b.x0 + t, cx - 1.25f, fy, fy + 0.02f, zF + inw * dS0, zF + inw * dS1, Tile, false);
+        MapKit.B(cx + 1.25f, b.x1 - t, fy, fy + 0.02f, zF + inw * dS0, zF + inw * dS1, Tile, false);
+        MapKit.B(b.x0 + t, b.x1 - t, fy, fy + 0.02f, zF + inw * dS1, zBack - inw * t, Tile, false);
+
+        // the flat itself: landing, living room, kitchen, two bedrooms, four doors
+        Flat(b, fy, fyTop, cx, zF, inw, zBack, t);
 
         // ---- furniture inside, so the rooms are rooms and not empty boxes
         float roomAz = zF + inw * 3.6f;
@@ -253,7 +263,6 @@ public static class DistrictMap
         MapKit.B(cx + 3.2f, b.x1 - t - 0.8f, 0f, 0.6f, roomAz - 1.2f, roomAz + 1.2f, "Wood#5A4028");             // east room counter
         MapKit.B(cx - 2.4f, cx - 1.0f, 0f, 1.05f, zF + inw * 5.6f, zF + inw * 6.4f, "Wood#5A4028");              // lobby desk
         MapKit.B(cx + 0.9f, cx + 2.3f, 0f, 0.95f, zF + inw * 9.0f, zF + inw * 10.2f, Steel);                      // workshop bench
-        MapKit.B(cx - 2.4f, cx - 0.6f, fy, fy + 0.65f, zF + inw * 4.2f, zF + inw * 6.0f, "Wood#5A4028", false);   // upstairs bed
 
         // ---- light inside: a warm lamp per room, a strip on the ceiling, and one tube that flickers
         MapKit.Point(new Vector3(cx, 3.5f, zF + inw * 3.4f), 9f, 1.5f, new Color(1f, 0.86f, 0.66f));
@@ -270,6 +279,83 @@ public static class DistrictMap
         Door(doorL, zF + inw * 0.12f, 0f, DistrictPlan.DoorW, dH, -96f * inw);
         Door(cx - 2.8f, zF + inw * 2.0f, -90f * inw, 1.4f, 2.2f, 80f * inw);
         Door(cx + 2.8f, zF + inw * 3.4f, 90f * inw, 1.4f, 2.2f, -80f * inw);
+    }
+
+    // ---------------------------------------------------------------- the flat upstairs
+    // The first floor of a walk-in is a real flat, not one open room. The stair arrives in a landing
+    // corridor across the back; a living room and a kitchen sit either side of the stairwell, and each
+    // of those leads through a door to a bedroom over the shop. Every room is big enough to fight in
+    // and is entered through a doorway, so the squad's route upstairs has corners to hold and a
+    // doorway to be held at.
+    static void Flat(DistrictPlan.Block b, float fy, float fyTop, float cx, float zF, float inw, float zBack, float t)
+    {
+        float h = fyTop - fy;                       // 2.7 m of headroom
+        const float dw = 1.0f, dh = 2.1f;           // doorway width and height
+        const float dA = 8.0f, dB = 13.0f;          // the stairwell runs between these two depths
+        float wIn0 = b.x0 + t, wIn1 = b.x1 - t;     // inner faces of the side walls
+        float xw0 = cx - 1.25f, xw1 = cx + 1.25f;   // the stairwell opening
+
+        // the wall down the middle, between the two bedrooms
+        MapKit.B(cx - 0.1f, cx + 0.1f, fy, fy + h, zF + inw * t, zF + inw * dA, Plaster);
+
+        // the stairwell shaft: two walls, or the living rooms open onto a four metre drop
+        MapKit.B(cx - 1.25f, cx - 1.05f, fy, fy + h, zF + inw * dA, zF + inw * dB, Plaster);
+        MapKit.B(cx + 1.05f, cx + 1.25f, fy, fy + h, zF + inw * dA, zF + inw * dB, Plaster);
+
+        // the cross walls either side of the stairwell: bedrooms behind, living rooms in front
+        FlatWall(wIn0, xw0, dA, cx - 6.0f, dw, dh, fy, h, zF, inw);
+        FlatWall(xw1, wIn1, dA, cx + 6.0f, dw, dh, fy, h, zF, inw);
+        // and the landing wall at the back of the stairwell
+        FlatWall(wIn0, xw0, dB, cx - 6.0f, dw, dh, fy, h, zF, inw);
+        FlatWall(xw1, wIn1, dB, cx + 6.0f, dw, dh, fy, h, zF, inw);
+
+        // a stub wall in each room, so no room is one long sightline from its door to the far wall:
+        // four open boxes with a table in them are not places to fight from
+        MapKit.B(cx - 4.1f, cx - 0.1f, fy, fy + h, zF + inw * 4.5f, zF + inw * 4.7f, Plaster);
+        MapKit.B(cx + 0.1f, cx + 4.1f, fy, fy + h, zF + inw * 4.5f, zF + inw * 4.7f, Plaster);
+        MapKit.B(wIn0, wIn0 + 3.4f, fy, fy + h, zF + inw * 10.7f, zF + inw * 10.9f, Plaster);
+        MapKit.B(wIn1 - 3.0f, wIn1, fy, fy + h, zF + inw * 10.7f, zF + inw * 10.9f, Plaster);
+
+        // four doors, hinged on the near jamb, each swinging into the room behind it
+        Door(cx - 6.0f, zF + inw * (dA - 0.1f), 0f, dw, dh, -92f * inw, fy);
+        Door(cx + 6.0f, zF + inw * (dA - 0.1f), 0f, dw, dh, -92f * inw, fy);
+        Door(cx - 6.0f, zF + inw * (dB - 0.1f), 0f, dw, dh, -92f * inw, fy);
+        Door(cx + 6.0f, zF + inw * (dB - 0.1f), 0f, dw, dh, -92f * inw, fy);
+
+        // ---- furnished, because furniture is what makes a room a place to fight from
+        // west bedroom: bed, wardrobe, dresser
+        MapKit.B(wIn0 + 1.0f, wIn0 + 3.2f, fy, fy + 0.55f, zF + inw * 5.6f, zF + inw * 7.2f, "Wood#5A4028");
+        MapKit.B(wIn0 + 0.4f, wIn0 + 1.4f, fy, fy + 2.0f, zF + inw * 0.9f, zF + inw * 1.7f, "Wood#3A2E22");
+        MapKit.B(cx - 4.2f, cx - 2.4f, fy, fy + 0.85f, zF + inw * 6.4f, zF + inw * 7.4f, "Wood#5A4028");
+        // east bedroom
+        MapKit.B(wIn1 - 3.2f, wIn1 - 1.0f, fy, fy + 0.55f, zF + inw * 5.6f, zF + inw * 7.2f, "Wood#5A4028");
+        MapKit.B(wIn1 - 1.4f, wIn1 - 0.4f, fy, fy + 2.0f, zF + inw * 0.9f, zF + inw * 1.7f, "Wood#3A2E22");
+        MapKit.B(cx + 2.4f, cx + 4.2f, fy, fy + 0.85f, zF + inw * 6.4f, zF + inw * 7.4f, "Wood#5A4028");
+        // the west living room: a sofa, a shelf against the outer wall, a table
+        MapKit.B(wIn0 + 0.8f, wIn0 + 3.2f, fy, fy + 0.75f, zF + inw * 9.2f, zF + inw * 10.4f, "Wood#4A3A28");
+        MapKit.B(wIn0 + 0.4f, wIn0 + 0.8f, fy, fy + 1.9f, zF + inw * 11.2f, zF + inw * 12.8f, "Wood#3A2E22");
+        MapKit.B(cx - 4.6f, cx - 3.0f, fy, fy + 0.7f, zF + inw * 10.6f, zF + inw * 11.8f, "Wood#5A4028");
+        // the east kitchen: a counter run, a fridge, a table
+        MapKit.B(xw1 + 0.6f, xw1 + 3.8f, fy, fy + 0.9f, zF + inw * 8.4f, zF + inw * 9.1f, "Metal#8A8F94");
+        MapKit.B(wIn1 - 1.2f, wIn1 - 0.4f, fy, fy + 1.85f, zF + inw * 9.4f, zF + inw * 10.2f, "Metal#B8BEC4");
+        MapKit.B(cx + 3.0f, cx + 4.4f, fy, fy + 0.72f, zF + inw * 11.4f, zF + inw * 12.4f, "Wood#5A4028");
+        // the landing: a shoe cabinet, so the corridor is not a bare tube
+        MapKit.B(cx - 3.8f, cx - 2.6f, fy, fy + 1.0f, zF + inw * 14.2f, zF + inw * 14.8f, "Wood#3A2E22");
+
+        // ---- light: one lamp on the landing, one over the front rooms, and the tubes themselves
+        MapKit.Point(new Vector3(cx, fy + 2.1f, zF + inw * 14.0f), 7f, 1.1f, new Color(1f, 0.86f, 0.68f));
+        MapKit.B(cx - 0.9f, cx + 0.9f, fyTop - 0.16f, fyTop - 0.09f, zF + inw * 13.9f, zF + inw * 14.1f, Bulb, false);
+        MapKit.Point(new Vector3(cx, fy + 2.1f, zF + inw * 4.2f), 10f, 1.2f, new Color(1f, 0.86f, 0.68f));
+        MapKit.B(cx - 1.2f, cx + 1.2f, fyTop - 0.16f, fyTop - 0.09f, zF + inw * 4.1f, zF + inw * 4.3f, Bulb, false);
+    }
+
+    // a wall across the building at depth d, with a doorway in it, and a lintel over the opening
+    static void FlatWall(float xa, float xb, float d, float dx0, float dw, float dh, float fy, float h, float zF, float inw)
+    {
+        float z0 = zF + inw * (d - 0.1f), z1 = zF + inw * (d + 0.1f);
+        if (dx0 > xa + 0.05f) MapKit.B(xa, Mathf.Min(dx0, xb), fy, fy + h, z0, z1, Plaster);
+        if (dx0 + dw < xb - 0.05f) MapKit.B(Mathf.Max(dx0 + dw, xa), xb, fy, fy + h, z0, z1, Plaster);
+        MapKit.B(dx0, dx0 + dw, fy + dh, fy + h, z0, z1, Plaster, false);
     }
 
     static void InteriorWallX(float xa, float xb, float zF, float inw, float d0, float d1, float h)
@@ -382,11 +468,11 @@ public static class DistrictMap
     }
 
     // ---------------------------------------------------------------- doors
-    static void Door(float hx, float hz, float yaw, float width, float height, float open)
+    static void Door(float hx, float hz, float yaw, float width, float height, float open, float y0 = 0f)
     {
         var pivot = new GameObject("DoorPivot");
         pivot.transform.SetParent(MapKit.Root, false);
-        pivot.transform.position = new Vector3(hx, 0f, hz);
+        pivot.transform.position = new Vector3(hx, y0, hz);
         pivot.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
 
         var leaf = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -536,6 +622,21 @@ public static class DistrictMap
             if (b.interior != 1) continue;
             float zA = Mathf.Min(b.z0, b.z1) + 1.0f, zB = Mathf.Max(b.z0, b.z1) - 1.0f;
             MapKit.GridAdd(b.x0 + 1.0f, b.x1 - 1.0f, zA, zB, 2.2f, 0.1f);
+
+            // the flat above, at three metres: coarse enough that the pathing graph stays small (the
+            // squad solves every pair of nodes), fine enough for rooms this size
+            float fy = DistrictPlan.GroundH + 0.35f;
+            MapKit.GridAdd(b.x0 + 1.2f, b.x1 - 1.2f, zA + 0.4f, zB - 0.4f, 3.0f, fy);
+
+            // and a chain of nodes up the stair itself. The squad paths by line of sight between
+            // nodes, so without these the flat is a room nobody can reach.
+            float zF = b.Facade, inw = b.Inward, cx = b.CX;
+            for (int s = 0; s < 12; s += 2)
+            {
+                float d = 8.0f + (s + 1) * (5.0f / 12f);
+                float y = DistrictPlan.GroundH * (s + 1) / 12f + 0.1f;
+                MapKit.GridAdd(cx - 1.0f, cx + 1.0f, zF + inw * (d - 0.2f), zF + inw * (d + 0.2f), 2.0f, y);
+            }
         }
     }
 }

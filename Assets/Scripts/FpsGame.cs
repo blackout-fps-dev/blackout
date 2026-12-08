@@ -2521,10 +2521,15 @@ public partial class FpsGame : MonoBehaviour
     readonly List<string> feedText = new List<string>(); readonly List<float> feedT = new List<float>();
 
     // touch buttons
-    enum Btn { Fire, Aim, Jump, Crouch, Reload, Swap, Pause, FireL, Map, Gren }
-    readonly int[] btnFinger = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
-    readonly Vector2[] btnLast = new Vector2[10];
-    const int NBtn = 10;
+    enum Btn { Fire, Aim, Jump, Crouch, Reload, Swap, Pause, FireL, Map, Gren, Open }
+    readonly int[] btnFinger = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
+    readonly Vector2[] btnLast = new Vector2[11];
+    const int NBtn = 11;
+
+    // the door the player is standing at: the HUD puts a button up for it, and a press
+    // swings it. Nothing else in the game uses a context button, so it is one field, not a system.
+    DistrictDoor focusDoor;
+    bool doorPressed;
 
     // frame stats
     readonly float[] ft = new float[180]; int ftI; float statT, avgFps = 60f, lowFps = 60f, holdT; string holdWarn = "";
@@ -2768,6 +2773,9 @@ public partial class FpsGame : MonoBehaviour
             case Btn.Gren: r = 0.050f * H * s; c = new Vector2(0.683f * W, 0.648f * H); break;
             case Btn.Pause: r = 0.05f * H; c = new Vector2(0.97f * W - 0.05f * H, 0.07f * H); break;
             case Btn.Map: r = 0.05f * H; c = new Vector2(0.97f * W - 0.17f * H, 0.07f * H); break;
+            // the door button sits in the arc above the fire button: it is only there when there is a
+            // door to open, so it can share the thumb's reach without crowding the action cluster
+            case Btn.Open: r = 0.058f * H * s; c = new Vector2(0.862f * W, 0.446f * H); break;
             default: r = 0.065f * H * s; c = new Vector2(0.37f * W, 0.52f * H); break;   // FireL
         }
         // left handed players get the whole action cluster mirrored, and everyone can nudge it
@@ -2786,6 +2794,7 @@ public partial class FpsGame : MonoBehaviour
         for (int b = 0; b < NBtn; b++)
         {
             if ((Btn)b == Btn.FireL) continue;
+            if ((Btn)b == Btn.Open && focusDoor == null) continue;   // no door in reach, no button to hit
             float r; var c = BtnCenter(b, out r);
             float d = (p - c).magnitude;
             if (d <= r * 1.25f && d < bd) { bd = d; best = b; }
@@ -2803,7 +2812,7 @@ public partial class FpsGame : MonoBehaviour
 
     void ReadInput()
     {
-        jumpPressed = false; reloadPressed = false; swapPressed = false; pausePressed = false; mapPressed = false; grenPressed = false; lookDelta = Vector2.zero;
+        jumpPressed = false; reloadPressed = false; swapPressed = false; pausePressed = false; mapPressed = false; grenPressed = false; lookDelta = Vector2.zero; doorPressed = false;
         float W = Screen.width, H = Screen.height;
         for (int i = 0; i < Input.touchCount; i++)
         {
@@ -2825,6 +2834,7 @@ public partial class FpsGame : MonoBehaviour
                         case Btn.Pause: pausePressed = true; break;
                         case Btn.Map: mapPressed = true; break;
                         case Btn.Gren: grenPressed = true; break;
+                        case Btn.Open: doorPressed = true; break;
                     }
                 }
                 else if ((FpsSettings.hudLayout == 1 ? p.x > W * 0.58f : p.x < W * 0.42f) && p.y > H * 0.15f && moveFinger == -1) { moveFinger = t.fingerId; moveOrigin = p; moveVec = Vector2.zero; }
@@ -2871,6 +2881,7 @@ public partial class FpsGame : MonoBehaviour
             if (Input.GetKeyDown(KeyCode.C)) crouchToggle = !crouchToggle;
             if (Input.GetKeyDown(KeyCode.Q)) swapPressed = true;
             if (Input.GetKeyDown(KeyCode.G)) grenPressed = true;
+            if (Input.GetKeyDown(KeyCode.E)) doorPressed = true;
             if (Input.GetMouseButtonDown(1)) adsTarget = adsTarget > 0.5f ? 0f : 1f;
         }
         if (capInput)
@@ -3781,9 +3792,13 @@ public partial class FpsGame : MonoBehaviour
 
         if (Sfx.I != null) { Sfx.I.Vitals(health / 100f, true); Sfx.I.Ambience(); }
         ReadInput();
-        if (pausePressed) { SetState(St.Paused); return; }
+        if (pausePressed) { focusDoor = null; SetState(St.Paused); return; }
         if (mapPressed) { SetState(St.Map); return; }
         if (swapPressed) SwapWeapon();
+
+        // the door in front of the player, and the button that opens it
+        focusDoor = DistrictDoor.Focus(cam.position, cam.forward);
+        if (doorPressed && focusDoor != null) focusDoor.Toggle();
 
         var w = wpns[curW];
         cc.transform.rotation = Quaternion.Euler(0, yaw, 0);
@@ -5350,10 +5365,11 @@ public partial class FpsGame : MonoBehaviour
         Vector2 k = o + new Vector2(moveVec.x, -moveVec.y) * R; float kr = R * 0.42f;
         RBox(new Rect(k.x - kr, k.y - kr, kr * 2, kr * 2), new Color(1, 1, 1, moveFinger >= 0 ? 0.5f : 0.22f), kr);
         if (sprinting) Icon(new Rect(o.x - R * 0.3f, o.y - R * 1.45f, R * 0.6f, R * 0.6f), "sprint", Accent);
-        string[] ic = { "fire", "aim", "jump", "crouch", "reload", "swap", "pause", "fire", "info", "grenade" };
+        string[] ic = { "fire", "aim", "jump", "crouch", "reload", "swap", "pause", "fire", "info", "grenade", "door" };
         for (int b = 0; b < NBtn; b++)
         {
             if ((Btn)b == Btn.FireL) continue;   // one fire button, not a second disc in the middle of the play area
+            if ((Btn)b == Btn.Open && focusDoor == null) continue;
             float r; var c = BtnCenter(b, out r);
             bool on = btnFinger[b] >= 0 || (b == (int)Btn.Aim && adsTarget > 0.5f) || (b == (int)Btn.Crouch && crouchToggle) || (b == (int)Btn.Reload && reloadT > 0f);
             // style 2: a filled dark disc with a thin light rim, which is the option he picked
