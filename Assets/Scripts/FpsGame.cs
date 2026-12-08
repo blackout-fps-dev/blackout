@@ -19,6 +19,10 @@ public class FpsGame : MonoBehaviour
     CharacterController cc;
     Transform cam, camRig, weapon, muzzle;
     Light muzzleLight; PostFX post;
+    // the unified grip rig: when the CC-BY hands model loads it becomes the viewmodel, and the capture
+    // pass drives it one grip and one size at a time so a single build answers those questions
+    HandsRig handsRig; int handsGripOverride = -1;
+    Renderer[] wpnRend; bool modelRifleOn;
     float yaw, pitch, velY, recoil, recoilVis, flashT, fireCd, reloadT;
     // the jump arc lives in one place: how high the jump goes, and how hard gravity pulls.
     // launch speed is derived from the two, so raising gravity makes the jump snappier without
@@ -293,11 +297,13 @@ public class FpsGame : MonoBehaviour
     public void CapView(bool on)
     {
         // the rifle, the imported arms and the primitive gloves are three separate objects under the
-        // camera, so hiding one of them leaves the others in a portrait that is meant to be clean
-        if (armRoot != null) armRoot.gameObject.SetActive(on);
+        // camera, so hiding one of them leaves the others in a portrait that is meant to be clean.
+        // The grip rig is a fourth: when it is up the old arms and gloves stay down whatever is asked.
+        bool rig = handsRig != null && handsRig.Ready;
+        if (armRoot != null) armRoot.gameObject.SetActive(on && !rig);
         if (weapon != null) weapon.gameObject.SetActive(on);
-        if (handR != null) handR.gameObject.SetActive(on);
-        if (handL != null) handL.gameObject.SetActive(on);
+        if (handR != null) handR.gameObject.SetActive(on && !rig);
+        if (handL != null) handL.gameObject.SetActive(on && !rig);
     }
     void ApplyEnhance()
     {
@@ -1067,6 +1073,14 @@ public class FpsGame : MonoBehaviour
         ApplyAttachments();
         BuildWeaponModel(0);
         BuildArms();
+        // the unified grip rig takes over the viewmodel when the CC-BY hands model is in the build
+        handsRig = HandsRig.Attach(cam);
+        Debug.Log("HANDS: attach " + (handsRig != null ? "ok" : "FAILED, old arms stay"));
+        if (handsRig != null)
+        {
+            if (armRoot != null) armRoot.gameObject.SetActive(false);
+            Debug.Log("HANDS: rig is the viewmodel, old arms hidden");
+        }
         if (!armsReady) { handR = MakeGlove("HandR", false); handL = MakeGlove("HandL", true); }
     }
 
@@ -3235,6 +3249,57 @@ public class FpsGame : MonoBehaviour
         Debug.Log("ARMSRAW mode " + mode + " pos " + armRoot.position.ToString("F3"));
     }
 
+    // capture only: one grip per call so a single build can photograph every state of the rig
+    public void CapHandsBias(int v)
+    {
+        if (handsRig == null) { Debug.Log("HANDS: bias asked for with no rig"); return; }
+        // scale 0.50 won the size question, so these four carry that size and change only the angle: the
+        // arms clip holds the rifle tilted up and to the right in our camera
+        float[] sc = { 0.50f, 0.50f, 0.50f, 0.50f };
+        Vector3[] eu = {
+            new Vector3(0f, 0f, 0f),
+            new Vector3(25f, -25f, 0f),
+            new Vector3(35f, -45f, 0f),
+            new Vector3(20f, -60f, 0f),
+        };
+        Vector3 p = new Vector3(0.14f, -0.18f, 0.42f);
+        int i = Mathf.Clamp(v, 0, 3);
+        handsRig.SetBias(p, sc[i], eu[i]);
+    }
+
+    // capture only: the size question, so one build answers it instead of one build per guess
+    public void CapHandsSize(int v)
+    {
+        if (handsRig == null) { Debug.Log("HANDS: size asked for with no rig"); return; }
+        float[] sc = { 0.35f, 0.28f, 0.50f };
+        Vector3[] p = {
+            new Vector3(0.14f, -0.18f, 0.42f),
+            new Vector3(0.14f, -0.18f, 0.42f),
+            new Vector3(0.16f, -0.20f, 0.62f),
+        };
+        int i = Mathf.Clamp(v, 0, 2);
+        handsRig.SetBias(p[i], sc[i], Vector3.zero);
+        Debug.Log("HANDS: size " + sc[i].ToString("F2") + " offset " + p[i].ToString("F2"));
+    }
+
+    public void CapHandsGrip(int g)
+    {
+        // a grenade or an empty hand is not holding the rifle, so the rifle leaves the frame for those
+        // two poses only; the hand rig hangs off the camera, so hiding the weapon does not hide the hands
+        if (weapon != null) weapon.gameObject.SetActive(g != 3 && g != 4);
+        // the old template arms are a separate object under the camera and the capture pass can wake them
+        // up again, so they are put away here or they draw over the rig
+        if (armRoot != null) armRoot.gameObject.SetActive(false);
+        if (handR != null) handR.gameObject.SetActive(false);
+        if (handL != null) handL.gameObject.SetActive(false);
+        if (handsRig != null) handsRig.gameObject.SetActive(true);
+        handsGripOverride = g;
+        if (handsRig != null) handsRig.SetGrip((HandsRig.Grip)Mathf.Clamp(g, 0, 4));
+        Debug.Log("HANDS: capture grip " + g + " rig " + (handsRig != null ? "yes" : "NO") + " ready " + (handsRig != null && handsRig.Ready));
+    }
+
+    public bool CapHandsReady { get { return handsRig != null && handsRig.Ready; } }
+
     void PoseArms(float dt)
     {
         if (armRoot == null) return;
@@ -3348,6 +3413,32 @@ public class FpsGame : MonoBehaviour
 
     void HandHold(float dt, float ae)
     {
+        if (handsRig != null && handsRig.Ready)
+        {
+            if (handsGripOverride < 0)
+                handsRig.SetGrip(curW == 4 ? HandsRig.Grip.Knife : (curW == 1 ? HandsRig.Grip.Pistol : HandsRig.Grip.Rifle));
+            handsRig.SetAim(ae);
+            // the rifle grip uses the model's own rifle, so the game's rifle mesh leaves the frame: one
+            // AK in front of the hands, never two. The flash and the tracer then leave from the model's
+            // own muzzle bone instead of a point guessed from the old rifle.
+            bool useModelRifle = curW == 0 && handsRig.RifleShown;
+            if (wpnRend == null || wpnRend.Length == 0 || wpnRend[0] == null)
+            {
+                wpnRend = weapon != null ? weapon.GetComponentsInChildren<Renderer>(true) : null;
+                modelRifleOn = !useModelRifle;
+            }
+            if (useModelRifle != modelRifleOn)
+            {
+                modelRifleOn = useModelRifle;
+                if (wpnRend != null) for (int i = 0; i < wpnRend.Length; i++) if (wpnRend[i] != null) wpnRend[i].enabled = !useModelRifle;
+            }
+            if (useModelRifle && handsRig.MuzzlePoint != null && muzzle != null)
+            {
+                muzzle.position = handsRig.MuzzlePoint.position;
+                muzzle.rotation = handsRig.MuzzlePoint.rotation;
+            }
+            return;
+        }
         if (armsReady) { PoseArms(dt); return; }
         if (handR == null) return;
         float k = Mathf.Clamp01(dt * 22f);
