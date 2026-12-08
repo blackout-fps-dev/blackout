@@ -69,14 +69,14 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         // the night look from the BLACKOUT graphics pack: low ambient, a single directional light and
         // exponential fog. Guarded, because a graphics pass must never be able to fail the build.
         try { BlackoutNightSetup.SetupNight(); Debug.Log("GFX: night lighting applied"); }
-        // the city block is built only when asked for, so a normal build never gets a stray scene
-        if (System.Environment.GetEnvironmentVariable("BLACKOUT_CITY") == "1")
+        catch (System.Exception e) { Debug.LogWarning("GFX: night setup failed: " + e.Message); }
+        // this branch exists to photograph the street block; the scene is built here so the capture
+        // process finds it already on disk
+        if (BlackoutCityOnly)
         {
             try { BlackoutBlockBuilder.Build(); Debug.Log("CITY: street block built"); }
             catch (System.Exception e) { Debug.LogWarning("CITY: build failed: " + e.Message); }
         }
-
-        catch (System.Exception e) { Debug.LogWarning("GFX: night setup failed: " + e.Message); }
 #if UNITY_POST_PROCESSING_STACK_V2
         try { BlackoutPostFXSetup.Run(); } catch (System.Exception e) { Debug.LogWarning("GFX: postfx resources: " + e.Message); }
 #endif
