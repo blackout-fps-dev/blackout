@@ -319,11 +319,14 @@ public partial class FpsGame : MonoBehaviour
     void ApplyEnhance()
     {
         var c = cam != null ? cam.GetComponent<Camera>() : null;
-        if (EnhanceOn)
+        // the capture switch and the A/B switch are two different things: a capture with the stack
+        // off still wants the sky and the fog, it just does not want the post pass
+        bool fx = EnhanceOn && (!NightFX.Active || NightFX.EffectiveOn);
+        if (fx)
         {
             // shadows that reach the far side of the yard: a soldier standing in the open with a
             // shadow under him reads as standing on the ground, which is the whole point
-            QualitySettings.shadowDistance = 55f;
+            QualitySettings.shadowDistance = NightFX.Active && NightFX.Tier >= 2 ? 80f : 55f;
             QualitySettings.shadowResolution = ShadowResolution.High;
             QualitySettings.shadowCascades = 2;
             var sh = Shader.Find("Skybox/Procedural");
@@ -361,7 +364,9 @@ public partial class FpsGame : MonoBehaviour
             if (c != null) c.clearFlags = CameraClearFlags.SolidColor;
             if (post != null) { post.grade = false; post.bloom = 0; post.vignette = 0f; }
         }
-        Debug.Log("ENHANCE " + (EnhanceOn ? "on" : "off") + " shadowDist=" + QualitySettings.shadowDistance.ToString("F0")
+        Debug.Log("ENHANCE " + (EnhanceOn ? "on" : "off") + " fx=" + fx
+            + " stack=" + (NightFX.Active ? (NightFX.EffectiveOn ? "on tier " + NightFX.Tier : "off") : "n/a")
+            + " shadowDist=" + QualitySettings.shadowDistance.ToString("F0")
             + " shadowRes=" + QualitySettings.shadowResolution + " cascades=" + QualitySettings.shadowCascades
             + " sky=" + (RenderSettings.skybox != null) + " grade=" + (post != null && post.grade)
             + " bloom=" + (post != null ? post.bloom : -1));
@@ -1073,6 +1078,9 @@ public partial class FpsGame : MonoBehaviour
         camGo.AddComponent<AudioListener>();
         cam = camGo.transform;
         post = camGo.AddComponent<PostFX>();
+        // the night stack: bloom, occlusion, tone map, grade, vignette, grain. It is attached here
+        // because this game builds its camera in code, and it says in the log whether it came up.
+        NightFX.Attach(camGo);
         Sfx.Ensure(gameObject);
         ApplyViewDist();
         ApplyPost();
@@ -2618,6 +2626,13 @@ public partial class FpsGame : MonoBehaviour
     void ApplyPost()
     {
         if (post == null) return;
+        // the preset picks the tier of the night stack: low gets none of it, medium and high the
+        // middle one, ultra the full one. This is the in-game switch that turns the heavy parts off
+        // on a phone that cannot hold them, and the A/B button in the pause menu bypasses it.
+        if (NightFX.Active) NightFX.SetTier(FpsSettings.preset == 0 ? 0 : FpsSettings.preset == 1 ? 1 : 2);
+        // one grade, not two: when the stack is drawing, the game's own pass is switched off entirely
+        // instead of being layered under it, which would double the bloom and crush the shadows
+        post.enabled = !NightFX.EffectiveOn;
         post.bloom = FpsSettings.bloom;
         // the night grade is what tints the whole frame crimson; in daylight it is off and the colour
         // is left alone, which is both what he asked for and one full-screen pass cheaper
@@ -5429,6 +5444,13 @@ public partial class FpsGame : MonoBehaviour
         if (ParaBtn(new Rect(x, y + gap * 3f, bw, bh), Loc.T("pause.quit"), false, true)) { Respawn(); SetState(St.Menu); }
         if (ParaBtn(new Rect(W * 0.035f, H * 0.035f, W * 0.105f, H * 0.070f), Loc.T("pause.map"), false, false)) SetState(St.Map);
         if (ParaBtn(new Rect(W * 0.035f, H * 0.118f, W * 0.105f, H * 0.070f), "MAPS", false, false)) SetState(St.MapPick);
+        // the A/B switch for the lighting: same camera, same frame, the night stack off and then on,
+        // so two screenshots differ in nothing but the light. Hidden when the stack is not in the build.
+        if (NightFX.Active && ParaBtn(new Rect(W * 0.860f, H * 0.035f, W * 0.105f, H * 0.070f),
+                "A/B  FX " + (NightFX.ABOff ? "OFF" : "ON"), false, false))
+        {
+            NightFX.ToggleAB(); ApplyPost(); ApplyEnhance();
+        }
     }
 
     // the map list: one button per map that exists, the current one lit. Picking a map reloads the
