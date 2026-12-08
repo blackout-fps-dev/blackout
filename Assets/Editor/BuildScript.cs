@@ -318,7 +318,10 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         // is installed by hand and played it is enough. NamedBuildTarget is the 6.3 API; the
         // BuildTargetGroup overload of the same call is the old one and is not used anywhere else here.
         PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Android, ScriptingImplementation.Mono2x);
-        PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+        // Both architectures, not ARM64 alone: with Mono an arm64-only target left the build with no
+        // architecture at all ("Target architecture not specified"), and the phone this has to install
+        // on first time is not known for certain. Size is not the constraint today.
+        PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARMv7 | AndroidArchitecture.ARM64;
         PlayerSettings.Android.minSdkVersion = (AndroidSdkVersions)26;
         // Same value the proven football build uses (Android 16 page-size rules).
         PlayerSettings.Android.targetSdkVersion = (AndroidSdkVersions)33;
