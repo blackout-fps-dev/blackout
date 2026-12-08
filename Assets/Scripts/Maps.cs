@@ -811,6 +811,9 @@ public static class Maps
         I("BRIDGE", "200 m of deck with gaps you can fall in", BridgeMap.Build,
           () => BridgeMap.PlayerStart, () => BridgeMap.PlayerYaw, () => BridgeMap.Spawns, () => BridgeMap.Waypoints,
           () => BridgeMap.Map, () => BridgeMap.Flicker, () => BridgeMap.Walkable, -2f),
+        I("DISTRICT", "egyptian neighbourhood, shops you can walk into", DistrictMap.Build,
+          () => DistrictMap.PlayerStart, () => DistrictMap.PlayerYaw, () => DistrictMap.Spawns, () => DistrictMap.Waypoints,
+          () => DistrictMap.Map, () => DistrictMap.Flicker, () => DistrictMap.Walkable, -2f),
     };
 
     public static int Count { get { return All.Length; } }
