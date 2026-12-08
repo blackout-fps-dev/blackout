@@ -12,8 +12,9 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
     public int callbackOrder { get { return 0; } }
     public void OnPreprocessBuild(BuildReport report)
     {
-        try { Retarget.Run(); } catch (System.Exception e) { Debug.LogWarning("RETARGET: " + e.Message); }
         ApplySettings();
+        // humanoid clips on the humanoid soldier, retargeted by Unity at play time; must follow the model pass in ApplySettings
+        try { HayyHumanoid.Run(); } catch (System.Exception e) { Debug.LogWarning("HAYYHUMAN: " + e.Message); }
     }
 
     static void MakeMat(string name, Color c, float gloss)
@@ -63,9 +64,9 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
 
     public static void Prepare()
     {
-        try { Retarget.Run(); } catch (System.Exception e) { Debug.LogWarning("RETARGET: " + e.Message); }
         if (!File.Exists("Assets/Scenes/Fps.unity") || !File.Exists("Assets/Resources/FpsMats/Fx.mat") || !File.Exists("Assets/Resources/FpsMats/Concrete.mat") || !File.Exists("Assets/Resources/FpsMats/Sky.mat")) MakeAssets();
         ApplySettings();
+        try { HayyHumanoid.Run(); } catch (System.Exception e) { Debug.LogWarning("HAYYHUMAN: " + e.Message); }
         // the night look from the BLACKOUT graphics pack: low ambient, a single directional light and
         // exponential fog. Guarded, because a graphics pass must never be able to fail the build.
         try { BlackoutNightSetup.SetupNight(); Debug.Log("GFX: night lighting applied"); }
@@ -539,7 +540,7 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
                     || line.Contains("ARMS:") || line.Contains("SOLDIER") || line.Contains("ANIMCHECK") || line.Contains("VIEWMODEL:")
                     || line.Contains("FEETBONES") || line.Contains("GROUNDSPAWN") || line.Contains("ENHTIME")
                     || line.Contains("ENHANCE") || line.Contains("GRENADE")
-                    || line.Contains("HANDS:") || line.Contains("CITY:") || line.Contains("[BLACKOUT]")) Debug.Log("[capture] " + line.Trim());
+                    || line.Contains("HANDS:") || line.Contains("CITY:") || line.Contains("[BLACKOUT]") || line.Contains("HAYYHUMAN")) Debug.Log("[capture] " + line.Trim());
             // when nothing above matched, the editor died before it could say anything: the tail of
             // its own log is the only thing that explains why
             var all = log.Split('\n');

@@ -30,3 +30,7 @@ Assets/BlackoutCity/Textures/concrete_pavement_02/
 Assets/BlackoutCity/Materials/
 Assets/BlackoutCity/Prefabs/
 Assets/BlackoutCity/Scenes/BlackoutEgyptBlock.unity
+
+# generated at build time by HayyHumanoid (humanoid copy of the clip library)
+Assets/Resources/Models/Soldier/UAL1_Standard.fbx
+Assets/Resources/Models/Soldier/UAL1_Standard.fbx.meta
