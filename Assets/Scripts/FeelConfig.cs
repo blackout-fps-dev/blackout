@@ -9,5 +9,7 @@
 public static class FeelConfig
 {
     public const float Gravity = 18f;
-    public const string Variant = "ours";
+    // a test build must never replace the copy on the phone: a variant suffix gives it its own package
+    // id, so it installs next to BLACKOUT instead of over it
+    public const string Variant = "hands";
 }
