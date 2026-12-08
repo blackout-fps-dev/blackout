@@ -358,13 +358,19 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
     }
 
     // The logo has to be a real sprite asset: PlayerSettings cannot serialise one built in memory,
-    // which is the trap the launcher icon fell into. The helmet from the icon source is the mark.
+    // which is the trap the launcher icon fell into. The mark is the game's own wordmark now, chosen
+    // together with the icon, so the system splash on Android 12 and the frames after it carry one
+    // brand instead of the wordmark followed by the old helmet. The helmet stays only as the
+    // launcher icon's fallback.
     static Sprite SplashLogo()
     {
-        const string src = "Assets/Editor/AppIconSource.png", dst = "Assets/AppIcons/splash_logo.png";
+        const string src = "Assets/Branding/logo_transparent_2560x960.png", dst = "Assets/AppIcons/splash_logo.png";
         if (!File.Exists(src)) return null;
         Directory.CreateDirectory("Assets/AppIcons");
-        if (!File.Exists(dst)) { File.Copy(src, dst, true); AssetDatabase.ImportAsset(dst); }
+        // copied on every build, not only when missing: a splash_logo left behind by an older run
+        // would keep the old mark on the splash while everything else had already moved on
+        File.Copy(src, dst, true);
+        AssetDatabase.ImportAsset(dst);
         var ti = AssetImporter.GetAtPath(dst) as TextureImporter;
         if (ti != null && (ti.textureType != TextureImporterType.Sprite || !ti.alphaIsTransparency))
         {
