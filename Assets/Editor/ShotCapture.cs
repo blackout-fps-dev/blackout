@@ -602,7 +602,8 @@ public static class ShotCapture
             // sky, so the night has to be set here or every frame of the street reads as noon
             RenderSettings.skybox = null;
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(0.024f, 0.031f, 0.055f);
+            RenderSettings.ambientLight = new Color(0.05f, 0.063f, 0.10f);
+            QualitySettings.pixelLightCount = 8;
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
             RenderSettings.fogColor = new Color(0.022f, 0.029f, 0.048f);
@@ -615,10 +616,11 @@ public static class ShotCapture
             cam.allowHDR = true;
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = new Color(0.055f, 0.07f, 0.095f);
-            CityShot(cam, camGo, "city_street_a", new Vector3(0f, 1.65f, -20f), 0f);
+            // the street runs along x and is 9 m wide: the old frames stood behind the buildings
+            CityShot(cam, camGo, "city_street_a", new Vector3(-30f, 1.65f, -1f), 90f);
             CityShot(cam, camGo, "city_street_b", new Vector3(0f, 1.65f, 0f), 0f);
-            CityShot(cam, camGo, "city_side", new Vector3(4.5f, 1.65f, 8f), 90f);
-            CityShot(cam, camGo, "city_far", new Vector3(0f, 1.65f, 24f), 180f);
+            CityShot(cam, camGo, "city_side", new Vector3(8f, 1.65f, 1f), 90f);
+            CityShot(cam, camGo, "city_far", new Vector3(40f, 1.65f, 1f), 270f);
             Debug.Log("CITY: shots done");
         }
         catch (System.Exception e) { Debug.LogWarning("CITY: failed " + One(e)); }

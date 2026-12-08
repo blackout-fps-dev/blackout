@@ -286,9 +286,9 @@ public class BlackoutEgyptBlockBuilder : EditorWindow
     void BuildGround()
     {
         var groundMat = Mat("M_Ground", "concrete/concrete_diff_1k.jpg", "concrete/concrete_nor_gl_1k.jpg", "concrete/concrete_arm_1k.jpg", new Color(0.12f,0.13f,0.15f), 0.1f);
-        Box(blockRoot, "Ground", new Vector3(0,-0.1f,0), new Vector3(600,0.2f,600), groundMat);
+        Box(blockRoot, "Ground", new Vector3(0,-0.12f,0), new Vector3(600,0.2f,600), groundMat);
 
-        var roadMat = Mat("M_Road", "asphalt_04/asphalt_04_diff_1k.jpg", "asphalt_04/asphalt_04_nor_gl_1k.jpg", "asphalt_04/asphalt_04_arm_1k.jpg", new Color(0.55f,0.55f,0.57f), 0.08f);
+        var roadMat = Mat("M_Road", "asphalt_04/asphalt_04_diff_1k.jpg", "asphalt_04/asphalt_04_nor_gl_1k.jpg", "asphalt_04/asphalt_04_arm_1k.jpg", new Color(0.85f,0.85f,0.88f), 0.08f);
         roadMat.mainTextureScale = new Vector2(12f, 2f);
         Box(blockRoot, "Road", new Vector3(2,-0.02f,0), new Vector3(StreetMaxX - StreetMinX + 40f, 0.04f, RoadWidth), roadMat);
 
@@ -391,8 +391,8 @@ public class BlackoutEgyptBlockBuilder : EditorWindow
 
                     var l = new GameObject("ShopLight").AddComponent<Light>();
                     l.transform.SetParent(g, false);
-                    l.transform.localPosition = new Vector3(px, 3.6f, 0.9f);
-                    l.type = LightType.Point; l.range = 7f; l.intensity = 3.2f;
+                    l.transform.localPosition = new Vector3(px, 3.4f, 1.7f);
+                    l.type = LightType.Point; l.range = 6f; l.intensity = 1.5f;
                     l.color = new Color(1f, 0.79f, 0.47f);
                     l.shadows = LightShadows.None;
                 }
@@ -506,7 +506,7 @@ public class BlackoutEgyptBlockBuilder : EditorWindow
             var l = new GameObject("LampLight").AddComponent<Light>();
             l.transform.SetParent(blockRoot, false);
             l.transform.localPosition = new Vector3(px, 5.5f, -(line - 0.6f));
-            l.type = LightType.Point; l.range = 26f; l.intensity = 2.4f;
+            l.type = LightType.Point; l.range = 26f; l.intensity = 3.5f;
             l.color = new Color(1f, 0.82f, 0.63f); l.shadows = LightShadows.None;
 
             // catenary wires to the next pole
@@ -625,7 +625,7 @@ public class BlackoutEgyptBlockBuilder : EditorWindow
         var src = Prop("mercedes_560sel", "Mercedes Benz 560 SEL");
         if (src == null)
         {
-            Debug.Log("[BLACKOUT] mercedes_560sel not imported - skipping parked cars. " +
+            Debug.LogWarning("CITY: parked cars SKIPPED, no car model in the project. [BLACKOUT] mercedes_560sel not imported - skipping parked cars. " +
                       "Copy the FBX from the CGTrader package into " + ModelDir + "/mercedes_560sel/ and rename it 'Mercedes Benz 560 SEL.fbx'.");
             return;
         }
@@ -645,6 +645,7 @@ public class BlackoutEgyptBlockBuilder : EditorWindow
     // ---------------------------------------------------------------- lighting
     void BuildLighting()
     {
+        QualitySettings.pixelLightCount = 8;
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.Linear;
         RenderSettings.fogColor = new Color(0.04f, 0.06f, 0.09f);
