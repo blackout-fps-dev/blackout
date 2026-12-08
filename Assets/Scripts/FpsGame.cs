@@ -81,7 +81,10 @@ public partial class FpsGame : MonoBehaviour
         public Vector3 steer; public float steerT;
         // a base of fire that stands still is a target. He fires from A, walks to B while his mate
         // moves, and fires again from there, so the man covering you is a man you can see moving.
-        public Vector3 supA, supB; public bool supToB; }
+        public Vector3 supA, supB; public bool supToB;
+        // buddy pair: who he is paired with in his squad, and whether he is the one with the
+        // trigger this couple of seconds or the one who runs while his partner fires
+        public int pair; public bool pairShooter; }
     readonly List<Enemy> enemies = new List<Enemy>();
     // how often the straight line to a goal was blocked, how often a side worked instead, and the
     // side angles that are tried. Numbers in the build log instead of "they look frozen".
@@ -113,6 +116,10 @@ public partial class FpsGame : MonoBehaviour
         return 6;
     }
     readonly int[] teamKills = new int[2];
+    // buddy pairs: when the two roles in a pair swap, and which way round they are now
+    readonly float[] pairSwapT = new float[2];
+    readonly bool[] pairFlip = new bool[2];
+    static int pairLogs;
     readonly float[] squadNext = new float[2];
     readonly AIState[] squadOrder = new AIState[2];
     readonly float[] squadWave = new float[2];
@@ -1946,10 +1953,59 @@ public partial class FpsGame : MonoBehaviour
         feedT.Add(4f); if (feedT.Count > 4) { feedT.RemoveAt(0); feedText.RemoveAt(0); }
     }
 
+    // BUDDY PAIRS. Fire discipline used to be one trigger token per squad: whoever grabbed it
+    // fired and the rest waited their turn, which still reads as four men taking turns rather
+    // than two men working together. Now the squad works in pairs. In each pair one man has the
+    // trigger and one man moves, and the two swap every two to three seconds. At most two men in
+    // a squad can fire at once, and the other two are visibly running somewhere, which is what a
+    // firefight looks like from the other side of the yard.
+    void PairTick()
+    {
+        for (int t = 0; t < 2; t++)
+        {
+            if (Time.time < pairSwapT[t]) continue;
+            pairSwapT[t] = Time.time + UnityEngine.Random.Range(2f, 3f);
+            pairFlip[t] = !pairFlip[t];
+            int shooters = 0, movers = 0;
+            for (int i = 0; i < enemies.Count; i++)
+            {
+                var o = enemies[i];
+                if (o.team != t || o.hp <= 0f || !o.t.gameObject.activeSelf) continue;
+                if (o.pairShooter) shooters++; else movers++;
+            }
+            if (pairLogs < 40)
+            {
+                pairLogs++;
+                Debug.Log("SOLDIER PAIR team=" + t + " roles swap: shooting=" + shooters + " moving=" + movers);
+            }
+        }
+        for (int t = 0; t < 2; t++)
+        {
+            int k = 0, alive = 0;
+            for (int i = 0; i < enemies.Count; i++)
+            {
+                var o = enemies[i];
+                if (o.team == t && o.hp > 0f && o.t.gameObject.activeSelf) alive++;
+            }
+            for (int i = 0; i < enemies.Count; i++)
+            {
+                var o = enemies[i];
+                if (o.team != t || o.hp <= 0f || !o.t.gameObject.activeSelf) continue;
+                o.pair = k / 2;
+                // the last man standing never loses his trigger to a role swap
+                bool was = o.pairShooter;
+                o.pairShooter = alive <= 1 || ((k % 2) == 0) != pairFlip[t];
+                if (was != o.pairShooter) o.holdFire = 0f;   // a fresh role starts its wait clean
+                k++;
+            }
+        }
+    }
+
     void UpdateEnemies(float dt)
     {
         var pp = cc.transform.position;
         HearPlayer(dt, pp);
+        PairTick();
         foreach (var e in enemies)
         {
             if (!e.t.gameObject.activeSelf) continue;
@@ -2204,9 +2260,11 @@ public partial class FpsGame : MonoBehaviour
                 // once, which is what the first build's log showed. A slot nobody claims for 2.5 s
                 // is taken anyway, so a squad can never go silent.
                 int slot = (e.team == 0 ? 0 : 2) + (e.st == AIState.Suppress ? 1 : 0);
-                bool mayFire = Time.time >= fireToken[slot];
+                bool mayFire = e.pairShooter && Time.time >= fireToken[slot];
                 if (mayFire) e.holdFire = 0f;
-                else { e.holdFire += dt; if (e.holdFire > 2.5f) mayFire = true; }
+                // only a man whose pair gave him the trigger gets the silence escape; the man who
+                // is meant to be running does not steal it back after two and a half seconds
+                else if (e.pairShooter) { e.holdFire += dt; if (e.holdFire > 2.5f) mayFire = true; }
                 e.shootCd -= dt;
                 if (e.reloadT > 0f)
                 {
@@ -2242,7 +2300,7 @@ public partial class FpsGame : MonoBehaviour
                             else if (o.holdFire > 0.05f) holding++;
                         }
                         fireLogs++;
-                        Debug.Log("SOLDIER FIRE team=" + e.team + " shooting=" + shooting + " holding=" + holding + " d=" + d.ToString("0"));
+                        Debug.Log("SOLDIER FIRE team=" + e.team + " shooting=" + shooting + " holding=" + holding + " role=" + (e.pairShooter ? "shooter" : "mover") + " d=" + d.ToString("0"));
                     }
                     // The round leaves the weapon, not his face. The flash, the tracer and the smoke
                     // all start at the Muzzle child the weapon carries; without one they start at
