@@ -198,10 +198,10 @@ public static class ShotCapture
         shots.Add(new Shot { name = "42_hands_ads", pos = st, yaw = yaw0, pitch = 0f, ads = 1f, weapon = 0, grip = 0 });
         // the same hip pose in four placements: one build then decides where the rig belongs instead of
         // one build per guess
-        shots.Add(new Shot { name = "51_hands_off0", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 0, grip = 0, off = 0 });
-        shots.Add(new Shot { name = "52_hands_off1", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 0, grip = 0, off = 1 });
-        shots.Add(new Shot { name = "53_hands_off2", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 0, grip = 0, off = 2 });
-        shots.Add(new Shot { name = "54_hands_off3", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 0, grip = 0, off = 3 });
+        shots.Add(new Shot { name = "h1_hands_off0", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 0, grip = 0, off = 0 });
+        shots.Add(new Shot { name = "h2_hands_off1", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 0, grip = 0, off = 1 });
+        shots.Add(new Shot { name = "h3_hands_off2", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 0, grip = 0, off = 2 });
+        shots.Add(new Shot { name = "h4_hands_off3", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 0, grip = 0, off = 3 });
         shots.Add(new Shot { name = "43_hands_pistol", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 1, grip = 1 });
         shots.Add(new Shot { name = "44_hands_knife", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 4, grip = 2 });
         shots.Add(new Shot { name = "45_hands_grenade", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 0, grip = 3, noView = false });
@@ -545,7 +545,7 @@ public static class ShotCapture
             Debug.Log("SHOT " + name + " " + png.Length + " bytes");
             // the whole frame and the corner of it that holds the weapon: a hand is a small part of
             // a 1280 wide frame, and the crop is what actually shows the fingers
-            bool armShot = name.Length > 0 && (name[0] == '0' || name[0] == '2' || name[0] == '3' || name[0] == '4');
+            bool armShot = name.Length > 0 && (name[0] == '0' || name[0] == '2' || name[0] == '3' || name[0] == '4' || name[0] == 'h');
             if (armShot)
             {
                 Emit(name, Scale(tex, 640, 360), 76);
