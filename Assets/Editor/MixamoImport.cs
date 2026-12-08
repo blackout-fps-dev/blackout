@@ -82,6 +82,50 @@ public static class MixamoImport
         Debug.Log("MIXAMO: done, " + Clips.Length + " clips retargeted to " + avatar.name);
     }
 
+    // The import above can fail without a word: a character with no avatar still imports, still shows
+    // up in the project, and then stands still in the game with no other symptom. This reads back what
+    // the importer actually produced and says so loudly when a piece is missing.
+    [MenuItem("FPS/Mixamo/Verify")]
+    public static void Verify()
+    {
+        int avatars = 0, human = 0, clips = 0, problems = 0;
+
+        foreach (var name in Characters)
+        {
+            string path = Root + "/Characters/" + name + ".fbx";
+            var a = FindAvatar(path);
+            if (a == null) { Debug.LogError("MIXAMO VERIFY: " + name + " has no avatar, so it cannot play a humanoid clip"); problems++; continue; }
+            avatars++;
+            if (a.isHuman) human++;
+            else { Debug.LogError("MIXAMO VERIFY: " + name + " has an avatar but it is not humanoid"); problems++; }
+
+            var imp = AssetImporter.GetAtPath(path) as ModelImporter;
+            if (imp != null && imp.animationType != ModelImporterAnimationType.Human)
+            { Debug.LogError("MIXAMO VERIFY: " + name + " is imported as " + imp.animationType + ", not Humanoid"); problems++; }
+        }
+
+        foreach (var name in Clips)
+        {
+            string path = Root + "/Clips/" + name + ".fbx";
+            var imp = AssetImporter.GetAtPath(path) as ModelImporter;
+            if (imp == null) { Debug.LogError("MIXAMO VERIFY: no importer at " + path); problems++; continue; }
+
+            int n = 0;
+            foreach (var o in AssetDatabase.LoadAllAssetsAtPath(path))
+            {
+                var c = o as AnimationClip;
+                if (c != null && !c.name.StartsWith("__preview__")) n++;
+            }
+            if (n == 0) { Debug.LogError("MIXAMO VERIFY: " + name + " produced no animation clip"); problems++; continue; }
+            if (imp.animationType != ModelImporterAnimationType.Human || imp.sourceAvatar == null)
+            { Debug.LogError("MIXAMO VERIFY: " + name + " is not humanoid with a source avatar, so nothing was retargeted"); problems++; }
+            clips += n;
+        }
+
+        Debug.Log("MIXAMO VERIFY: " + avatars + " characters with an avatar, " + human + " of them humanoid, "
+                  + clips + " clips, " + problems + " problem(s)");
+    }
+
     static Avatar FindAvatar(string modelPath)
     {
         foreach (var a in AssetDatabase.LoadAllAssetsAtPath(modelPath))

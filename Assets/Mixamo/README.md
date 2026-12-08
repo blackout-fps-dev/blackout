@@ -1,8 +1,8 @@
 # Mixamo characters and clips
 
-Fifteen files, 13 MB, all Kaydara FBX Binary, dropped here from the Mixamo account on 2026-12-08.
-Nothing in the game uses them yet. This folder and `Assets/Editor/MixamoImport.cs` are the whole of
-the preparation: the files, the rig settings they need, and the reason they need them.
+Fifteen files, 13 MB, all Kaydara FBX Binary, from the Mixamo account on 2026-12-08. Nothing in the
+game uses them yet. This folder and `Assets/Editor/MixamoImport.cs` are the preparation: the files,
+the rig settings they need, and the reason they need them.
 
 ## What is here
 
@@ -18,18 +18,31 @@ the preparation: the files, the rig settings they need, and the reason they need
 - `reload`, `hit_reaction`, `death_front`, `knife_stab`, `grenade_throw`
 - `crouch_idle`, `crouch_walk` (in place), `jump_inplace`
 
-There is no aim or ADS clip and no headshot flinch. An aim pose is an IK problem on the same
-skeleton, not another download.
+No aim or ADS clip and no headshot flinch. An aim pose is an IK problem on the same skeleton, not
+another download.
 
-## The one fact that decides everything
+## The two skeletons, counted from the files
 
-All fifteen files carry 66 `mixamorig:` bones, but not the same 66. The three characters have
-`mixamorig:Hips_skin` where the twelve clips have `mixamorig:Hipsf`, and `rifle_walk` has
-`mixamorig:Hipsd`. The other 65 bones match name for name.
+| | Mixamo characters and clips | The game's soldier |
+|---|---|---|
+| bones | 66 | 22 |
+| prefix | `mixamorig:` on every bone | none |
+| hips | `Hips_skin` on characters, `Hipsf` on clips, `Hipsd` on rifle_walk | `Hips` |
+| spine | `Spine`, `Spine1`, `Spine2` | `Spine`, `Spine01`, `Spine02` |
+| neck | `Neck` | `neck` |
+| fingers | 40 bones (four per finger, eight fingers and two thumbs) | none |
+| ends | `HeadTop_End`, `LeftToe_End`, `RightToe_End` | none |
 
-That is harmless under Humanoid, where the avatar is built from bone names and the human
-description. It breaks Generic import, which binds by transform path: the hips would bind to nothing
-and the clips would play with a dead root.
+So 19 of the 66 Mixamo bone names exist in the soldier's rig once the prefix is stripped, and the
+other 47 do not. **Hand-mapping transform names is not the way through this**, and that is not a
+matter of taste: it would bind 19 bones and leave the hips, both hands and the whole spine chain
+unbound, which is the same as no animation at all.
+
+The way through is the humanoid avatar, which is Unity's own bone mapping. The avatar is built from
+the bone names it recognises plus the human description, not from the transform path, so a 22-bone rig
+and a 66-bone rig both end up as the same humanoid skeleton and animation moves between them. That is
+also how the game already works: `Assets/Editor/Retarget.cs` imports `soldier.fbx` as Humanoid and
+bakes the UAL1 clips onto it, so the humanoid path is the established one here, not a new one.
 
 ## How to import
 
@@ -40,11 +53,16 @@ and the clips would play with a dead root.
   first character's avatar
 - the four in-place clips: root transform rotation, height and XZ locked (**Bake Into Pose**)
 
-Run it once after the files are imported. It is idempotent: running it again rewrites the same
-settings and says so in the log.
+`FPS > Mixamo > Verify` then reads back what the importer actually produced: for each character it
+says whether an Avatar exists and how many humanoid bones it resolved, and it logs an error, not a
+warning, when a character has no avatar, because a character without one cannot carry a humanoid clip
+and would stand still in the game with no other symptom.
 
-`Assets/Editor/Retarget.cs` already strips the `mixamorig:` prefix when it retargets, so bone names
-need no manual cleanup.
+Run the import once after the files are imported. It is idempotent: running it again rewrites the
+same settings and says so in the log.
+
+`Assets/Editor/Retarget.cs` strips the `mixamorig:` prefix when it retargets, so bone names need no
+manual cleanup there.
 
 ## Licence
 
