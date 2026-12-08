@@ -40,11 +40,15 @@ jobs:
           name: Build Android APK
           no_output_timeout: 90m
           command: |
-            /opt/unity/Editor/Unity -batchmode -nographics -projectPath "$PWD" -executeMethod BuildScript.BuildAndroid -buildTarget Android -quit -logFile /tmp/u.log || echo "UNITY EXIT $?"
+            set +e
+            /opt/unity/Editor/Unity -batchmode -nographics -projectPath "$PWD" -executeMethod BuildScript.BuildAndroid -buildTarget Android -quit -logFile /tmp/u.log
+            code=$?
             cp /tmp/u.log "$PWD/android-build.log" 2>/dev/null || true
-            grep -aE "error CS|Scripts have compiler errors|SIGNING:" /tmp/u.log | sort -u | head -40 || true
+            grep -aE "error CS|Scripts have compiler errors|SIGNING:|FPSPREP failed|Exception" /tmp/u.log | sort -u | head -40 || true
+            ls -l Builds 2>/dev/null || true
+            if [ "$code" -ne 0 ]; then echo "UNITY EXIT $code"; exit 1; fi
             if grep -qaE "error CS|Scripts have compiler errors" /tmp/u.log; then echo "COMPILE FAILED"; exit 1; fi
-            ls -l Builds || true
+            ls Builds/*.apk >/dev/null 2>&1 || { echo "NO APK PRODUCED"; exit 1; }
       - store_artifacts:
           path: Builds
           destination: apk
