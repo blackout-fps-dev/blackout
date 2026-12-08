@@ -24,10 +24,15 @@ public class HandsRig : MonoBehaviour
     {
         // Rifle: zero, because the camera bone places it. aimPos is a small push toward the eye.
         new Pose { pos = new Vector3(0.14f, -0.18f, 0.42f), eul = Vector3.zero, aimPos = new Vector3(0.00f, -0.10f, 0.34f), scale = 1f, rifle = true },
-        new Pose { pos = new Vector3(0.15f, -0.17f, 0.30f), eul = Vector3.zero, aimPos = new Vector3(0.02f, -0.075f, 0.26f), scale = 1f, rifle = false },
-        new Pose { pos = new Vector3(0.16f, -0.18f, 0.30f), eul = new Vector3(0f, -20f, 0f), aimPos = new Vector3(0.02f, -0.075f, 0.26f), scale = 1f, rifle = false },
-        new Pose { pos = new Vector3(0.14f, -0.20f, 0.30f), eul = Vector3.zero, aimPos = new Vector3(0.02f, -0.075f, 0.26f), scale = 1f, rifle = false },
-        new Pose { pos = new Vector3(0.15f, -0.22f, 0.32f), eul = Vector3.zero, aimPos = new Vector3(0.02f, -0.075f, 0.26f), scale = 1f, rifle = false },
+        // The other grips are the AK hold with the AK hidden. They sit at the rifle pose's distance
+        // on purpose: the old 0.30 m brought a life-size arm 12 cm closer to the eye than the rifle
+        // pose that was accepted, and with nothing in front of it that bare forearm filled a third
+        // of the frame. Nothing here is guessed any more: the hands are placed where they were
+        // already seen to be right, and only the weapon in them changes.
+        new Pose { pos = new Vector3(0.14f, -0.19f, 0.42f), eul = Vector3.zero, aimPos = new Vector3(0.00f, -0.10f, 0.34f), scale = 1f, rifle = false },
+        new Pose { pos = new Vector3(0.15f, -0.19f, 0.42f), eul = new Vector3(0f, -20f, 0f), aimPos = new Vector3(0.00f, -0.10f, 0.34f), scale = 1f, rifle = false },
+        new Pose { pos = new Vector3(0.14f, -0.20f, 0.42f), eul = Vector3.zero, aimPos = new Vector3(0.00f, -0.10f, 0.34f), scale = 1f, rifle = false },
+        new Pose { pos = new Vector3(0.15f, -0.21f, 0.42f), eul = Vector3.zero, aimPos = new Vector3(0.00f, -0.10f, 0.34f), scale = 1f, rifle = false },
     };
 
     Transform root, camT, headCam, muzzleT, rifleBody;
@@ -40,9 +45,15 @@ public class HandsRig : MonoBehaviour
     // made it too small to read. The rest of the fields are the capture's, judged in one build.
     Vector3 bias, biasEul; float biasScale = 0.35f, alignLogT;
     bool ready;
+    // the model's own rifle is drawn only while the AK is the weapon in hand. Every other weapon is
+    // the game's own mesh, so a second rifle on screen was the whole reason the grip read wrong.
+    bool modelRifle = true;
+    // the left hand is solved onto the foregrip of whatever weapon is actually held, so it stops
+    // hanging on the grip of a rifle that is not there
+    bool support; Vector3 supportAt; Transform upArmL, foreArmL, handBoneL; bool supportLogged;
 
     public bool Ready { get { return ready; } }
-    public bool RifleShown { get { return Poses[(int)want].rifle; } }
+    public bool RifleShown { get { return modelRifle; } }
     public Transform MuzzlePoint { get { return muzzleT; } }
     public Transform RightHand { get { return root; } }
 
@@ -72,7 +83,13 @@ public class HandsRig : MonoBehaviour
         {
             if (headCam == null && t.name.StartsWith("Head_Cam")) headCam = t;
             if (muzzleT == null && t.name.StartsWith("Rif_end")) muzzleT = t;
-            if (rifleBody == null && t.name == "Rif") rifleBody = t;
+            // the exported node is "Rif_059" and its tip "Rif_end_079", so an exact "Rif" match
+            // never fired: the barrel alignment then measured from the model root and turned the
+            // whole rig, which is the rifle arriving side-on and the hand off the grip
+            if (rifleBody == null && (t.name == "Rif" || (t.name.StartsWith("Rif_") && !t.name.StartsWith("Rif_end")))) rifleBody = t;
+            if (upArmL == null && t.name.StartsWith("UpArm_L")) upArmL = t;
+            if (foreArmL == null && t.name.StartsWith("Forearm_L")) foreArmL = t;
+            if (handBoneL == null && t.name.StartsWith("Hand_L")) handBoneL = t;
         }
 
         anim = inst.GetComponentInChildren<Animator>();
@@ -184,9 +201,8 @@ public class HandsRig : MonoBehaviour
         shown = g;
         // the model's rifle is drawn for the rifle grip only: the game's rifle mesh steps aside for it,
         // and for the other weapons there is exactly one weapon in the frame
-        for (int i = 0; i < gunRenderers.Length; i++)
-            if (gunRenderers[i] != null) gunRenderers[i].enabled = p.rifle;
-        Debug.Log("HANDS: grip " + g + (p.rifle ? " (model rifle drawn)" : " (model rifle hidden)"));
+        SetRifleVis();
+        Debug.Log("HANDS: grip " + g + (modelRifle ? " (model rifle drawn)" : " (model rifle hidden)"));
     }
 
     // aim 0..1 slides the rig toward the eye, so ADS never snaps
@@ -242,12 +258,60 @@ public class HandsRig : MonoBehaviour
                 }
             }
         }
+        if (support && upArmL != null && foreArmL != null && handBoneL != null)
+        {
+            var pole = camT != null ? camT.TransformPoint(new Vector3(-0.55f, -0.70f, -0.26f))
+                                    : handBoneL.position + Vector3.down * 0.5f;
+            TwoBone(upArmL, foreArmL, handBoneL, supportAt, pole);
+        }
         alignLogT -= Time.deltaTime;
         if (backT > 0f)
         {
             backT -= Time.deltaTime;
             if (backT <= 0f && anim != null) anim.Play("Idle", 0, 0f);
         }
+    }
+
+    // the AK mesh inside the rig is drawn only for the AK; every other weapon is the game's own
+    public void SetModelRifle(bool on) { if (modelRifle == on) return; modelRifle = on; SetRifleVis(); }
+
+    void SetRifleVis()
+    {
+        for (int i = 0; i < gunRenderers.Length; i++)
+            if (gunRenderers[i] != null) gunRenderers[i].enabled = modelRifle;
+    }
+
+    // the support hand goes on the foregrip of the weapon in hand, in world space, every frame
+    public void SetSupport(bool on, Vector3 worldTarget)
+    {
+        support = on; supportAt = worldTarget;
+        if (on && !supportLogged)
+        {
+            supportLogged = true;
+            Debug.Log("HANDS: support IK " + ((upArmL != null && foreArmL != null && handBoneL != null)
+                ? "on " + upArmL.name + " / " + foreArmL.name + " / " + handBoneL.name
+                : "UNAVAILABLE, arm bones not found in the model"));
+        }
+    }
+
+    // Two-bone solve: the shoulder turns so the elbow bends toward the pole, then the forearm points
+    // at the target. Enough to put a hand on a foregrip; the fingers keep whatever the clip gave them.
+    static void TwoBone(Transform upper, Transform lower, Transform hand, Vector3 target, Vector3 pole)
+    {
+        float l1 = Vector3.Distance(upper.position, lower.position);
+        float l2 = Vector3.Distance(lower.position, hand.position);
+        Vector3 to = target - upper.position;
+        float d = to.magnitude;
+        if (l1 < 0.0001f || l2 < 0.0001f || d < 0.0001f) return;
+        d = Mathf.Clamp(d, Mathf.Abs(l1 - l2) + 0.001f, l1 + l2 - 0.001f);
+        Vector3 dir = to.normalized;
+        float cosA = Mathf.Clamp((l1 * l1 + d * d - l2 * l2) / (2f * l1 * d), -1f, 1f);
+        float a = Mathf.Acos(cosA) * Mathf.Rad2Deg;
+        Vector3 axis = Vector3.Cross(dir, (pole - upper.position).normalized);
+        if (axis.sqrMagnitude < 1e-6f) axis = Vector3.Cross(dir, Vector3.up);
+        Vector3 want = Quaternion.AngleAxis(-a, axis.normalized) * dir;
+        upper.rotation = Quaternion.FromToRotation((lower.position - upper.position).normalized, want) * upper.rotation;
+        lower.rotation = Quaternion.FromToRotation((hand.position - lower.position).normalized, (target - lower.position).normalized) * lower.rotation;
     }
 
     public void SetBias(Vector3 b, float sc, Vector3 eu) { bias = b; biasScale = sc; biasEul = eu; Debug.Log("HANDS: bias " + b.ToString("F3") + " scale " + sc.ToString("F3") + " eul " + eu.ToString("F1")); }

@@ -3528,6 +3528,19 @@ public partial class FpsGame : MonoBehaviour
             if (handsGripOverride < 0)
                 handsRig.SetGrip(curW == 4 ? HandsRig.Grip.Knife : (curW == 1 ? HandsRig.Grip.Pistol : HandsRig.Grip.Rifle));
             handsRig.SetAim(ae);
+            // The AK that lives inside the rig is drawn only while the AK is the weapon in hand. With
+            // any other weapon it was a second rifle in the frame and the hands were holding that one
+            // while the game's own mesh floated beside it.
+            handsRig.SetModelRifle(curW == 0);
+            // and the support hand is solved onto the foregrip of the weapon that is actually held.
+            // The AK keeps its authored grip: that one was made by the artist on that rifle.
+            if (curW == 0 || curW == 4) handsRig.SetSupport(false, Vector3.zero);
+            else
+            {
+                Vector3 fore = curW == 1 ? weapon.TransformPoint(gripNow + HandLeftAt[1])
+                                         : weapon.TransformPoint(foreNow + HandLeftAt[curW]);
+                handsRig.SetSupport(true, fore);
+            }
             // the rifle grip uses the model's own rifle, so the game's rifle mesh leaves the frame: one
             // AK in front of the hands, never two. The flash and the tracer then leave from the model's
             // own muzzle bone instead of a point guessed from the old rifle.
@@ -3798,7 +3811,10 @@ public partial class FpsGame : MonoBehaviour
         // weapon pose: hip, ads, sprint, bob, sway, recoil, reload
         // the aiming pose sat 0.34 m from the eye, so the receiver filled the middle of the screen as a
         // black slab and hid the target. Pushed forward it keeps the same sight line and shrinks.
-        Vector3 hip = new Vector3(0.20f, -0.20f, 0.34f), ads = new Vector3(0f, (curW == 0 || curW == 3) ? -0.085f : -0.075f, 0.47f), spr = new Vector3(0.15f, -0.27f, 0.32f);
+        // The gun is drawn on the centre line now. It used to sit 20 cm to the right of the eye
+        // while the round left the middle of the screen, so the eye read every shot as going
+        // left of the weapon even when it landed exactly on the crosshair.
+        Vector3 hip = new Vector3(0.02f, -0.21f, 0.36f), ads = new Vector3(0f, (curW == 0 || curW == 3) ? -0.085f : -0.075f, 0.47f), spr = new Vector3(0.12f, -0.27f, 0.32f);
         // capture only: four candidate weapon poses, so one run can show which one stops the rifle
         // lying across the screen at the hip and filling it with the receiver when aiming
         if (capWpnPose == 1) { hip = new Vector3(0.17f, -0.19f, 0.40f); ads = new Vector3(0f, -0.070f, 0.46f); }
@@ -4097,7 +4113,10 @@ public partial class FpsGame : MonoBehaviour
         Vector3 aimFwd = cam.forward;
         if (FpsSettings.autoAim > 0)
         {
-            float cone = FpsSettings.autoAim >= 2 ? 9f : 5f, best = cone; Vector3 bestDir = aimFwd; bool found = false;
+            // A bend of five degrees moved the impact visibly off the crosshair, which in a shooter
+            // reads as a broken gun. The gentle level is now 1.5 degrees, which only decides a shot
+            // that was already going to graze, and the strong level 4.
+            float cone = FpsSettings.autoAim >= 2 ? 4f : 1.5f, best = cone; Vector3 bestDir = aimFwd; bool found = false;
             foreach (var ae2 in enemies)
             {
                 if (ae2.team == TeamPlayer || ae2.hp <= 0 || !ae2.t.gameObject.activeSelf) continue;
@@ -4105,7 +4124,7 @@ public partial class FpsGame : MonoBehaviour
                 float ang = Vector3.Angle(aimFwd, to);
                 if (ang < best) { best = ang; bestDir = to.normalized; found = true; }
             }
-            if (found) aimFwd = Vector3.Slerp(aimFwd, bestDir, FpsSettings.autoAim >= 2 ? 0.8f : 0.55f).normalized;
+            if (found) aimFwd = Vector3.Slerp(aimFwd, bestDir, FpsSettings.autoAim >= 2 ? 0.6f : 0.35f).normalized;
         }
         // Hitscan. The eye finds where the crosshair points, the shot itself leaves the barrel and
         // lands on that point in the same frame: damage and the impact mark are applied on the hit.

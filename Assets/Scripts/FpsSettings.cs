@@ -17,7 +17,7 @@ public static class FpsSettings
     public static int maxHz = 60;
     public static int perfMode = 1;        // 0 performance, 1 balanced, 2 battery, 3 auto-detect
     // gameplay, accessibility and language options
-    public static int difficulty = 1, blood = 2, hudSize = 1, autoAim = 1, crosshair = 1, minimap = 1, shake = 2;
+    public static int difficulty = 1, blood = 2, hudSize = 1, autoAim = 0, crosshair = 1, minimap = 1, shake = 2;
     public static int colorblind = 0, subtitles = 1, vibration = 1, language = 0, subtitleLang = 0;
     public static float fontScale = 1f, contrast = 1f, adsSens = 1f, touchSens = 1f, fov = 65f, brightness = 1f;
     public static bool invertY = false, showHitDir = true;
@@ -143,7 +143,7 @@ public static class FpsSettings
     // Puts gameplay, accessibility and language options back to their defaults.
     public static void ResetAll()
     {
-        difficulty = 1; blood = 2; hudSize = 1; autoAim = 1; crosshair = 1; minimap = 1; shake = 2;
+        difficulty = 1; blood = 2; hudSize = 1; autoAim = 0; crosshair = 1; minimap = 1; shake = 2;
         colorblind = 0; subtitles = 1; vibration = 1; language = 0; subtitleLang = 0;
         fontScale = 1f; contrast = 1f; adsSens = 1f; touchSens = 1f; fov = 65f; brightness = 1f;
         invertY = false; showHitDir = true; perfMode = 1; sens = 1f; hud = 1f;
