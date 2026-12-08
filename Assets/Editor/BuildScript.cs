@@ -360,30 +360,28 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         return AssetDatabase.LoadAssetAtPath<Sprite>(dst);
     }
 
-    // One signing key, used by every build, forever. Without this Unity signs each cloud build
-    // with a debug key generated on that machine, so a new build has a different certificate and
-    // Android refuses it over the installed one: "App not installed as package conflicts with an
-    // existing package". The keystore is committed on purpose so the CI can sign with it; it is a
-    // private repo and this is a test key, not a store upload key.
-    const string KeyStoreRel = "ci/android/blackout.keystore";
-    const string KeyStorePass = "Blackout2026BuildKey!";
+    // One signing key, used by every build, forever: an apk signed with a different key cannot be
+    // installed over the one already on the phone. The key lives in the repository's Actions secrets
+    // and never in the tree, because this repository is public and a keystore in it is a keystore
+    // anyone can sign with. There is no fallback to the debug key: a debug-signed apk is a third
+    // signature that installs beside the game instead of over it, and that only shows up on the phone.
     const string KeyAlias = "blackout";
 
     static void ConfigureSigning()
     {
-        string path = System.IO.Path.GetFullPath(KeyStoreRel);
-        if (!System.IO.File.Exists(path))
-        {
-            Debug.LogWarning("SIGNING: keystore missing at " + path + ", falling back to the debug key");
-            PlayerSettings.Android.useCustomKeystore = false;
-            return;
-        }
+        string b64 = System.Environment.GetEnvironmentVariable("ANDROID_KEYSTORE_B64");
+        string storePass = System.Environment.GetEnvironmentVariable("ANDROID_KEYSTORE_PASS");
+        string aliasPass = System.Environment.GetEnvironmentVariable("ANDROID_KEY_ALIAS_PASS");
+        if (string.IsNullOrEmpty(b64) || string.IsNullOrEmpty(storePass) || string.IsNullOrEmpty(aliasPass))
+            throw new System.Exception("SIGNING: keystore secrets missing (ANDROID_KEYSTORE_B64, ANDROID_KEYSTORE_PASS, ANDROID_KEY_ALIAS_PASS). Refusing to build without the release key.");
+        string path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "blackout-release.keystore");
+        System.IO.File.WriteAllBytes(path, System.Convert.FromBase64String(b64));
         PlayerSettings.Android.useCustomKeystore = true;
         PlayerSettings.Android.keystoreName = path;
-        PlayerSettings.Android.keystorePass = KeyStorePass;
+        PlayerSettings.Android.keystorePass = storePass;
         PlayerSettings.Android.keyaliasName = KeyAlias;
-        PlayerSettings.Android.keyaliasPass = KeyStorePass;
-        Debug.Log("SIGNING: fixed keystore " + path + " alias " + KeyAlias + " package " + PlayerSettings.GetApplicationIdentifier(BuildTargetGroup.Android));
+        PlayerSettings.Android.keyaliasPass = aliasPass;
+        Debug.Log("SIGNING: keystore from the secrets, " + new System.IO.FileInfo(path).Length + " bytes, alias " + KeyAlias + " package " + PlayerSettings.GetApplicationIdentifier(BuildTargetGroup.Android));
     }
 
     // Haptics need android.permission.VIBRATE. Unity's default manifest does not carry it, so the

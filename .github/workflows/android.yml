@@ -41,11 +41,15 @@ jobs:
         env:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          ANDROID_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          ANDROID_KEY_ALIAS_PASS: ${{ secrets.ANDROID_KEY_ALIAS_PASS }}
           MODE: ${{ inputs.mode || 'build' }}
         run: |
           docker run --rm --user root --shm-size=2g \
             -v "$GITHUB_WORKSPACE:/project" -w /project \
             -e UNITY_EMAIL -e UNITY_PASSWORD \
+            -e ANDROID_KEYSTORE_B64 -e ANDROID_KEYSTORE_PASS -e ANDROID_KEY_ALIAS_PASS \
             unityci/editor:ubuntu-6000.3.30f1-android-4 bash -lc '
               set -x
               LC=$(find /opt/unity -name Unity.Licensing.Client -type f | head -1)
