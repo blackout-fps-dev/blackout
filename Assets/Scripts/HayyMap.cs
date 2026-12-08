@@ -10,6 +10,48 @@ using UnityEngine;
 // them, and Lane.breach is the point the barricade for that way in sits on.
 public static class HayyMap
 {
+    // Marks the colliders that are really floor: the defence building's own slabs and its internal
+    // stairs. Everything else in the scene, including the Egyptian street block's decorations, is
+    // not floor, and HayyGame.GroundAt only trusts what carries this.
+    public class HayyFloor : MonoBehaviour { }
+
+    // The three points a man walks inside the building, one list per floor. No graph: a man inside
+    // belongs to one floor and only ever walks that floor's points. Floor 0 is the ground floor, 1 and
+    // 2 the storeys above it.
+    // The upper floors are cut in two by a wall at z=0 whose only opening is the doorway at x 20..21.5,
+    // so a man changing rooms has to walk through it. Each upper floor's middle point sits in that
+    // doorway: with no NavMesh a straight line between the rooms would jam him against the wall.
+    public static readonly Vector3[][] InteriorPoints =
+    {
+        new[] { new Vector3(16f, 0.1f, -8f), new Vector3(17f, 0.1f, 6f), new Vector3(27f, 0.1f, -5f) },
+        new[] { new Vector3(16f, 0.1f, -8f), new Vector3(20.75f, 0.1f, 0f), new Vector3(27f, 0.1f, 5f) },
+        new[] { new Vector3(17f, 0.1f, 8f), new Vector3(20.75f, 0.1f, 0f), new Vector3(27f, 0.1f, -5f) },
+    };
+
+    public static float FloorY(int floor) { return floor <= 0 ? 0.02f : FloorH * floor; }
+
+    // The colliders a MapKit box creates are one child of the map root each, so counting the root's
+    // children before and after a group of boxes marks exactly that group.
+    static int Mark() { return MapKit.Root != null ? MapKit.Root.childCount : 0; }
+
+    static void MarkSince(int before)
+    {
+        if (MapKit.Root == null) return;
+        for (int i = before; i < MapKit.Root.childCount; i++)
+            MapKit.Root.GetChild(i).gameObject.AddComponent<HayyFloor>();
+    }
+
+    // A floor with a stair well in it: four slabs around the opening, so a man on the floor above
+    // still has something under him everywhere except the well itself.
+    static void SlabHole(float x0, float x1, float z0, float z1, float top, float thick,
+                         float hx0, float hx1, float hz0, float hz1, string key)
+    {
+        MapKit.Slab(x0, hx0, z0, z1, key, top, thick);
+        MapKit.Slab(hx1, x1, z0, z1, key, top, thick);
+        MapKit.Slab(hx0, hx1, z0, hz0, key, top, thick);
+        MapKit.Slab(hx0, hx1, hz1, z1, key, top, thick);
+    }
+
     public const float FrontX = 12f;    // the building's street face
     public const float BackX = 30f;     // its back face
     public const float HalfZ = 14f;     // depth: z -14 .. 14
@@ -178,9 +220,26 @@ public static class HayyMap
 
         // ground floor slab, then the two upper floors and the roof
         MapKit.Slab(12.5f, 29.5f, -13.5f, 13.5f, "TileFloor", 0.02f, 0.3f);
-        MapKit.Slab(12.5f, 29.5f, -13.5f, 13.5f, "Concrete2", FloorH, 0.3f);
-        MapKit.Slab(12.5f, 29.5f, -13.5f, 13.5f, "Concrete2", FloorH * 2f, 0.3f);
+        int floorMark = Mark();
+        // The two upper floors carry a stair well. The flight from the ground pierces the first floor
+        // slab at its head (z 9.5..11.5) and the flight from the first floor pierces the second
+        // (z -11.5..-9.5), so each slab is four pieces around its own opening.
+        SlabHole(12.5f, 29.5f, -13.5f, 13.5f, FloorH, 0.3f, 26f, 29f, 9.5f, 11.5f, "Concrete2");
+        SlabHole(12.5f, 29.5f, -13.5f, 13.5f, FloorH * 2f, 0.3f, 26f, 29f, -11.5f, -9.5f, "Concrete2");
         MapKit.Slab(12.5f, 29.5f, -13.5f, 13.5f, "Roof", RoofY, 0.35f);
+        // the two internal flights, inside the building: ground to first, first to second
+        MapKit.Stairs(26f, 29f, 8f, 11.5f, 0f, FloorH, 14, "Concrete2");
+        MapKit.Stairs(26f, 29f, -8f, -11.5f, FloorH, FloorH * 2f, 14, "Concrete2");
+        MarkSince(floorMark);
+        // Two rooms a floor: one wall across the middle of each upper floor with a real doorway in it
+        // (1.5 m clear, a lintel over the top), so a man can be in one room without seeing the other.
+        for (int f = 1; f <= 2; f++)
+        {
+            float y = FloorH * f;
+            MapKit.B(12.5f, 20f, y, y + 2.8f, -0.1f, 0.1f, inner);
+            MapKit.B(21.5f, 29.5f, y, y + 2.8f, -0.1f, 0.1f, inner);
+            MapKit.B(20f, 21.5f, y + 2.1f, y + 2.8f, -0.1f, 0.1f, inner);   // lintel over the door
+        }
 
         // ---- the street face: a door in the middle, a window either side of it
         FrontFace(0f, 3.4f, wall);

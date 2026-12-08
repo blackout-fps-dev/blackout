@@ -98,6 +98,11 @@ public class HayyGame : MonoBehaviour
         public bool meshFinal;             // the hang was measured on the animated pose, not the rest pose
         public float lift;                 // how far the root was raised to put his boots on the road
         public int lane, node;
+        // an interior man: which floor he lives on, which of that floor's three points he is walking
+        // to, and the height of his floor so the tick can tell whether the player is up there with him
+        public bool interior;
+        public int floor, wp;
+        public float floorY;
         public Vector3 insidePoint;
         public Renderer[] rs;
     }
@@ -301,8 +306,8 @@ public class HayyGame : MonoBehaviour
             spawnT -= dt;
             int cap = 6 + wave / 2;
             if (cap > 10) cap = 10;
-            if (queued > 0 && spawnT <= 0f && alive < cap) SpawnOne();
-            if (queued <= 0 && alive <= 0) WaveCleared();
+            if (queued > 0 && spawnT <= 0f && StreetAlive() < cap) SpawnOne();
+            if (queued <= 0 && StreetAlive() <= 0) WaveCleared();
         }
         else if (state == St.Break)
         {
@@ -427,6 +432,21 @@ public class HayyGame : MonoBehaviour
     }
 
     // ------------------------------------------------------------------ enemies
+    // Set before a SpawnOne call to put that man inside the building on a given floor instead of on a
+    // lane. SpawnOne clears it as soon as it has read it.
+    int pendingInteriorFloor = -1, pendingInteriorWp;
+
+    // The men who are already in the house when the mode starts: one per floor, in different rooms.
+    // They are extra to the wave, so the street's quota is put back afterwards.
+    void SpawnInterior(int floor, int wp)
+    {
+        int q = queued;
+        pendingInteriorFloor = floor; pendingInteriorWp = wp;
+        SpawnOne();
+        queued = q;
+        pendingInteriorFloor = -1;
+    }
+
     void SpawnOne()
     {
         queued--;
@@ -434,13 +454,25 @@ public class HayyGame : MonoBehaviour
         // The opening of wave one: three men already at the front door, in the line the player is
         // looking down when the mode starts, so nobody has to wait to find out there are enemies.
         bool opening = wave == 1 && spawnedThisWave < 3;
+        bool inHouse = pendingInteriorFloor >= 0;
         var lane = opening ? HayyMap.Lanes[0] : HayyMap.Lanes[Random.Range(0, HayyMap.Lanes.Count)];
-        var start = opening
+        var start = inHouse
+            ? HayyMap.InteriorPoints[pendingInteriorFloor][pendingInteriorWp % HayyMap.InteriorPoints[pendingInteriorFloor].Length]
+            : opening
             ? new Vector3(7.6f + spawnedThisWave * 0.9f, 0f, -1.8f + spawnedThisWave * 1.8f)
             : lane.path[0] + new Vector3(Random.Range(-2.5f, 2.5f), 0f, Random.Range(-2.5f, 2.5f));
         var e = new Enemy();
         e.lane = HayyMap.Lanes.IndexOf(lane);
         e.node = opening ? lane.path.Length - 1 : 1;
+        if (inHouse)
+        {
+            e.interior = true;
+            e.floor = pendingInteriorFloor;
+            e.floorY = HayyMap.FloorY(e.floor);
+            e.wp = pendingInteriorWp;
+            e.node = 0;
+            pendingInteriorFloor = -1;
+        }
         e.insidePoint = lane.inside;
         e.speed = 3.0f + wave * 0.13f;
         e.hp = 100f + wave * 9f;
@@ -532,7 +564,25 @@ public class HayyGame : MonoBehaviour
         // The street block's own geometry is decoration, not floor: a ray sent down inside it lands on
         // a shop sign, an awning or a house floor, and the men climb onto it - they stood at 2.58 m in
         // the last build. The street it stands in for is flat, so the floor there is a number.
-        if (HayyEgypt.Present) return 0f;
+        if (HayyEgypt.Present)
+        {
+            // The street block's own geometry is decoration, not floor: a ray sent down inside it lands
+            // on a shop sign, an awning or a house floor, and the men climb onto it - they stood at
+            // 2.58 m in one build. Only the defence building's own slabs and its internal stairs carry
+            // HayyFloor, so those are the only surfaces a man stands on. Everywhere else the street is
+            // a number, zero.
+            Vector3 bfrom = new Vector3(p.x, p.y + 12f, p.z);
+            var bhits = Physics.RaycastAll(bfrom, Vector3.down, 40f, ~0, QueryTriggerInteraction.Ignore);
+            float bbest = float.NegativeInfinity;
+            foreach (var h in bhits)
+            {
+                if (h.transform.GetComponentInParent<HayyMap.HayyFloor>() == null) continue;
+                if (self != null && (h.transform == self || h.transform.IsChildOf(self))) continue;
+                if (h.point.y > p.y + 3f) continue;      // the floor above, not the one he stands on
+                if (h.point.y > bbest) bbest = h.point.y;
+            }
+            return bbest > float.NegativeInfinity ? bbest : 0f;
+        }
         Vector3 from = new Vector3(p.x, p.y + 12f, p.z);
         var hits = Physics.RaycastAll(from, Vector3.down, 40f, ~0, QueryTriggerInteraction.Ignore);
         float best = float.NegativeInfinity;
@@ -837,6 +887,56 @@ public class HayyGame : MonoBehaviour
         h.visual.localPosition = h.visual.localPosition + Vector3.up * d;
     }
 
+    // A man who lives inside the building. He walks his own floor's three points and shoots what he
+    // can see; he never uses the outside stair and never comes down to the street. A man on a floor the
+    // player is not on does not tick at all: he stands idle, which is what makes a hidden man in a room
+    // upstairs cost nothing until the player opens that door.
+    void TickInterior(Enemy e, float dt)
+    {
+        var pts = HayyMap.InteriorPoints[e.floor];
+        if (Mathf.Abs(player.position.y - e.floorY) > 1.8f)
+        {
+            if (e.h != null) e.h.SetBase(Human.A.Idle);
+            e.aware = Mathf.Max(0f, e.aware - dt * 0.1f);
+            return;
+        }
+        var eye = EyeOf(e);
+        var aim = player.position + Vector3.up * 1.1f;
+        bool sees = hp > 0f && Sees(e, eye, aim, 30f, 38f);
+        if (sees) { e.aware = 1f; e.lastSeen = 0f; e.alert = true; e.lastKnown = player.position; }
+        if (sees)
+        {
+            Face(e, player.position);
+            if (e.h != null) e.h.SetBase(Human.A.Aim);
+            e.shootCd -= dt;
+            if (e.shootCd <= 0f)
+            {
+                e.shootCd = Mathf.Max(0.9f, 2.3f - wave * 0.1f);
+                if (e.h != null) e.h.Play(Human.A.Shoot);
+                EnemyShoot(e);
+            }
+            return;
+        }
+        if (e.h != null) e.h.SetBase(Human.A.Walk);
+        Vector3 target = pts[e.wp % pts.Length];
+        Walk(e, target, dt);
+        if (Vector3.Distance(Flat(e.t.position), Flat(target)) < 0.7f) e.wp++;
+    }
+
+    // The living men who are outside. The two who start inside the building are optional: a wave must
+    // not wait on a man standing in a room the player never opened, or the mode would stall on wave 1
+    // with a man upstairs nobody knows about.
+    int StreetAlive()
+    {
+        int n = 0;
+        for (int i = 0; i < enemies.Count; i++)
+        {
+            var e = enemies[i];
+            if (!e.dead && !e.interior && e.t != null) n++;
+        }
+        return n;
+    }
+
     void TickEnemies(float dt)
     {
         groundT -= dt;
@@ -860,10 +960,11 @@ public class HayyGame : MonoBehaviour
             }
             alive++;
             if (e.h != null) e.h.Tick(dt);
+            if (e.interior) { TickInterior(e, dt); continue; }
             var lane = HayyMap.Lanes[e.lane];
 
             e.lastSeen += dt;
-            var eye = e.t.position + Vector3.up * 1.55f;
+            var eye = EyeOf(e);
             var aim = player.position + Vector3.up * 1.1f;
             bool sees = hp > 0f && Sees(e, eye, aim, e.aware > 0.4f ? 55f : 34f, e.aware > 0.4f ? 65f : 40f);
             if (sees) { e.aware = 1f; e.lastSeen = 0f; e.alert = true; e.lastKnown = player.position; }
@@ -900,7 +1001,7 @@ public class HayyGame : MonoBehaviour
                         e.shootCd = Random.Range(0.9f, 1.5f);
                         if (e.h != null) e.h.Play(Human.A.Shoot);
                         HitBarricade(lane.key, 8f);
-                        Vector3 mz = e.t.position + Vector3.up * 1.4f + (lane.breach - e.t.position).normalized * 0.4f;
+                        Vector3 mz = MuzzleOf(e);
                         Tracer(mz, lane.breach + Random.insideUnitSphere * 0.35f, 0.04f);
                     }
                 }
@@ -969,9 +1070,44 @@ public class HayyGame : MonoBehaviour
 
     static Vector3 Flat(Vector3 v) { return new Vector3(v.x, 0f, v.z); }
 
+    static Transform FindDeep(Transform t, string token)
+    {
+        if (t.name.ToLower().Contains(token)) return t;
+        for (int i = 0; i < t.childCount; i++)
+        {
+            var r = FindDeep(t.GetChild(i), token);
+            if (r != null) return r;
+        }
+        return null;
+    }
+
+    // Where a shot leaves the man. The crown of his head is not a muzzle: that guess is what put the
+    // flash above the helmet in FpsGame and what Mohamed saw with his own eyes. The hand that holds
+    // the rifle is the source, and a node named Muzzle on the gun wins when the weapon carries one.
+    Vector3 MuzzleOf(Enemy e)
+    {
+        if (e.h != null)
+        {
+            if (e.h.gun != null)
+            {
+                var m = FindDeep(e.h.gun.transform, "muzzle");
+                if (m != null) return m.position;
+            }
+            if (e.h.handBone != null) return e.h.handBone.position + Vector3.up * 0.05f;
+        }
+        return e.t.position + Vector3.up * 1.3f;
+    }
+
+    // Where he sees from: the head bone, not a guessed height above the root.
+    Vector3 EyeOf(Enemy e)
+    {
+        if (e.h != null && e.h.headBone != null) return e.h.headBone.position + Vector3.up * 0.12f;
+        return e.t.position + Vector3.up * 1.55f;
+    }
+
     bool Los(Enemy e)
     {
-        Vector3 a = e.t.position + Vector3.up * 1.45f;
+        Vector3 a = EyeOf(e);
         Vector3 b = player.position + Vector3.up * 1.1f;
         var hits = Physics.RaycastAll(a, (b - a).normalized, 60f, ~0, QueryTriggerInteraction.Ignore);
         System.Array.Sort(hits, (x, y) => x.distance.CompareTo(y.distance));
@@ -986,7 +1122,7 @@ public class HayyGame : MonoBehaviour
 
     void EnemyShoot(Enemy e)
     {
-        Vector3 a = e.t.position + Vector3.up * 1.45f;
+        Vector3 a = MuzzleOf(e);
         Vector3 b = player.position + Vector3.up * 1.1f;
         Vector3 dir = (b - a).normalized;
         dir = Quaternion.Euler(Random.Range(-e.accuracy, e.accuracy), Random.Range(-e.accuracy, e.accuracy), 0f) * dir;
@@ -1039,6 +1175,9 @@ public class HayyGame : MonoBehaviour
         if (wave > WaveCount) { state = St.Win; stateT = 0f; return; }
         state = St.Wave;
         queued = 6 + wave * 2;
+        // The house is not empty behind the door: two men are already inside when the mode starts, one
+        // in a room on the ground floor and one upstairs, both out of the wave's street quota.
+        if (wave == 1) { SpawnInterior(0, 0); SpawnInterior(1, 1); }
         spawnT = 0.05f;
         stateT = 0f;
         spawnedThisWave = 0;
@@ -1346,7 +1485,7 @@ public class HayyGame : MonoBehaviour
         Fill(new Rect(w * 0.5f - 150f * s, 20f * s, 300f * s, 62f * s), new Color(0f, 0f, 0f, 0.5f));
         Label(new Rect(w * 0.5f - 150f * s, 22f * s, 300f * s, 34f * s), wt, sMid, Mathf.RoundToInt(24f * s), new Color(1f, 0.42f, 0.36f));
         Label(new Rect(w * 0.5f - 150f * s, 54f * s, 300f * s, 26f * s),
-            Ar("فاضل") + " " + (queued + alive), sSmall, Mathf.RoundToInt(15f * s), new Color(0.92f, 0.92f, 0.95f));
+            Ar("فاضل") + " " + (queued + StreetAlive()), sSmall, Mathf.RoundToInt(15f * s), new Color(0.92f, 0.92f, 0.95f));
 
         // ---- points
         Fill(new Rect(w - 200f * s, 24f * s, 176f * s, 34f * s), new Color(0f, 0f, 0f, 0.5f));
