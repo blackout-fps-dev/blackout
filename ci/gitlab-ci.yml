@@ -1,0 +1,60 @@
+# GitLab CI version of the GitHub Actions workflow that used to sit in .github/workflows/android.yml.
+# That file is removed from this repo; nothing in this repository references a GitHub account.
+#
+# This file lives in ci/ on purpose. The primary build path for this project is Unity Build
+# Automation (Cloud Build) reading this GitLab project directly, which needs no CI file at all.
+# The docker path below is the fallback, and it only runs if this file is copied to the repository
+# root as .gitlab-ci.yml.
+#
+# CI/CD variables this job needs (Settings -> CI/CD -> Variables, all masked):
+#   UNITY_EMAIL, UNITY_PASSWORD            the Unity account that activates the Personal licence
+#   ANDROID_KEYSTORE_B64                   the release keystore, base64, one line
+#   ANDROID_KEYSTORE_PASS, ANDROID_KEY_ALIAS_PASS
+# The keystore is never committed: BuildScript.ConfigureSigning writes it from the variable at
+# build time and refuses to build when it is missing.
+
+stages: [build]
+
+android:
+  stage: build
+  image: unityci/editor:ubuntu-6000.3.30f1-android-4
+  interruptible: true
+  resource_group: android-build
+  timeout: 2h
+  variables:
+    GIT_DEPTH: "1"
+    # the street block assets come from Poly Haven (CC0) at build time, so a cache saves minutes
+  cache:
+    key:
+      files: [ci/tools/fetch_assets.py]
+    paths:
+      - Assets/BlackoutCity/Models/PH
+      - Assets/BlackoutCity/Textures/concrete
+      - Assets/BlackoutCity/Textures/asphalt_04
+      - Assets/BlackoutCity/Textures/concrete_pavement_02
+  script:
+    - python3 ci/tools/fetch_assets.py Assets/BlackoutCity
+    - python3 ci/tools/prep_block_assets.py Assets/BlackoutCity
+    - python3 ci/tools/fetch_assets.py Assets/BlackoutCity --check
+    # Unity Personal activates from the account itself; there is no .alf/.ulf route for Personal
+    - |
+      LC=$(find /opt/unity -name Unity.Licensing.Client -type f | head -1)
+      ok=0
+      for i in 1 2 3; do
+        out=$("$LC" --activate-all --include-personal --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD" 2>&1) || true
+        echo "$out" | tail -3
+        if echo "$out" | grep -qiE "success|activated|entitlement"; then ok=1; break; fi
+        sleep 10
+      done
+      if [ "$ok" != "1" ]; then echo "ACTIVATION FAILED - stopping"; exit 1; fi
+    - /opt/unity/Editor/Unity -batchmode -nographics -projectPath "$CI_PROJECT_DIR" -executeMethod BuildScript.BuildAndroid -buildTarget Android -quit -logFile /tmp/u.log || echo "UNITY EXIT $?"
+    - grep -aE "error CS|Scripts have compiler errors|SIGNING:" /tmp/u.log | sort -u | head -40 || true
+    - if grep -qaE "error CS|Scripts have compiler errors" /tmp/u.log; then echo "COMPILE FAILED"; exit 1; fi
+    - df -h / || true
+  artifacts:
+    when: always
+    expire_in: 1 week
+    paths:
+      - Builds/FpsPrototype.apk
+      - Builds/capture.mp4
+      - Builds/vidframes
