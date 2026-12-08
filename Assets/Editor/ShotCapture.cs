@@ -96,7 +96,7 @@ public static class ShotCapture
         return e.GetType().Name + ": " + e.Message + " @ " + st.Trim();
     }
 
-    class Shot { public string name; public Vector3 pos; public float yaw, pitch, ads; public int weapon = -1, lookEnemy = -1; public int grip = -1; public bool lookMid, fire, noView; public float follow, frame; }
+    class Shot { public string name; public Vector3 pos; public float yaw, pitch, ads; public int weapon = -1, lookEnemy = -1; public int grip = -1, off = -1; public bool lookMid, fire, noView; public float follow, frame; }
 
     static IEnumerator Sequence()
     {
@@ -196,6 +196,12 @@ public static class ShotCapture
         // one frame per grip state, so the whole unified rig can be judged from the build itself
         shots.Add(new Shot { name = "41_hands_hip", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 0, grip = 0 });
         shots.Add(new Shot { name = "42_hands_ads", pos = st, yaw = yaw0, pitch = 0f, ads = 1f, weapon = 0, grip = 0 });
+        // the same hip pose in four placements: one build then decides where the rig belongs instead of
+        // one build per guess
+        shots.Add(new Shot { name = "51_hands_off0", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 0, grip = 0, off = 0 });
+        shots.Add(new Shot { name = "52_hands_off1", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 0, grip = 0, off = 1 });
+        shots.Add(new Shot { name = "53_hands_off2", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 0, grip = 0, off = 2 });
+        shots.Add(new Shot { name = "54_hands_off3", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 0, grip = 0, off = 3 });
         shots.Add(new Shot { name = "43_hands_pistol", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 1, grip = 1 });
         shots.Add(new Shot { name = "44_hands_knife", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 4, grip = 2 });
         shots.Add(new Shot { name = "45_hands_grenade", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 0, grip = 3, noView = false });
@@ -465,6 +471,7 @@ public static class ShotCapture
             game.CapView(!s.noView);
             if (s.weapon >= 0) { game.CapWeapon(s.weapon); wait = 20; }
             if (s.grip >= 0) { game.CapHandsGrip(s.grip); wait = 20; }
+            if (s.off >= 0) { game.CapHandsBias(s.off); wait = 20; }
             float yaw = s.yaw, pitch = s.pitch;
             // an enemy keeps walking while the shots are taken, so aim at where it is now
             if (s.lookEnemy >= 0) { yaw = YawTo(s.pos + Vector3.up * 1.62f, game.CapEnemy(s.lookEnemy) + Vector3.up * 1.05f); pitch = -6f; }

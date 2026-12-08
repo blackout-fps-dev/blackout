@@ -36,6 +36,7 @@ public class HandsRig : MonoBehaviour
     Grip want = Grip.Rifle, shown = Grip.Rifle;
     Vector3 fromPos, toPos, fromEul, toEul;
     float blendT = 1f, aim, shootLen = 0.2f, reloadLen = 1f, backT;
+    Vector3 bias;   // capture only: shifts the whole rig so several placements can be judged in one build
     bool ready;
 
     public bool Ready { get { return ready; } }
@@ -155,7 +156,7 @@ public class HandsRig : MonoBehaviour
             target = Vector3.Lerp(fromPos, target, blendT);
             eul = Vector3.Lerp(fromEul, eul, blendT);
         }
-        root.localPosition = target;
+        root.localPosition = target + bias;
         root.localEulerAngles = eul;
     }
 
@@ -171,6 +172,8 @@ public class HandsRig : MonoBehaviour
             if (backT <= 0f && anim != null) anim.Play("Idle", 0, 0f);
         }
     }
+
+    public void SetBias(Vector3 b) { bias = b; Debug.Log("HANDS: bias " + b.ToString("F3")); }
 
     public void Shoot()
     {

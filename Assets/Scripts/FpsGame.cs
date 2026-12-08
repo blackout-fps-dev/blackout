@@ -2599,6 +2599,18 @@ public class FpsGame : MonoBehaviour
     }
 
     // capture only: one grip per call so a single build can photograph every state of the rig
+    public void CapHandsBias(int v)
+    {
+        if (handsRig == null) { Debug.Log("HANDS: bias asked for with no rig"); return; }
+        Vector3[] b = {
+            new Vector3(0.14f, -0.18f, 0.42f),
+            new Vector3(0.20f, -0.24f, 0.55f),
+            new Vector3(0.10f, -0.14f, 0.50f),
+            new Vector3(0.24f, -0.28f, 0.62f),
+        };
+        handsRig.SetBias(b[Mathf.Clamp(v, 0, b.Length - 1)]);
+    }
+
     public void CapHandsGrip(int g)
     {
         // a grenade or an empty hand is not holding the rifle, so the rifle leaves the frame for those
