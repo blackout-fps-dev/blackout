@@ -2841,7 +2841,7 @@ public partial class FpsGame : MonoBehaviour
         // the soldier customization in the front end owns the player's side: the uniform he picks is the
         // one his squad wears, instead of the old points-bought skin tint. The enemies returned above
         // never reach this line, so their colours are untouched.
-        var s = Frontend.LookUniform;
+        var s = LookUniform;
         return new Color(Mathf.Lerp(c.r, s.r * 0.55f, 0.6f), Mathf.Lerp(c.g, s.g * 0.55f, 0.6f), Mathf.Lerp(c.b, s.b * 0.55f, 0.6f));
     }
 
