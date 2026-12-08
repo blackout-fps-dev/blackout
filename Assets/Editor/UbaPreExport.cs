@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
+using UnityEditor.Build;
 using UnityEngine;
 
 // Unity Build Automation entry point: UbaPreExport.Apply
@@ -131,7 +132,7 @@ public static class UbaPreExport
                 xml = xml.Insert(close, "  <uses-permission android:name=\"android.permission.VIBRATE\" />\n");
             }
             // the package is whatever the build sets, not a name hardcoded here
-            string appId = PlayerSettings.GetApplicationIdentifier(BuildTargetGroup.Android);
+            string appId = PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android);
             var pkg = System.Text.RegularExpressions.Regex.Match(xml, "package=\"[^\"]*\"");
             if (pkg.Success && !string.IsNullOrEmpty(appId))
                 xml = xml.Remove(pkg.Index, pkg.Length).Insert(pkg.Index, "package=\"" + appId + "\"");
@@ -214,7 +215,7 @@ public static class UbaPreExport
         if (!File.Exists(ManifestPath)) Debug.LogWarning("UBA: no " + ManifestPath + " - haptics stay silent, the build continues");
         else if (!File.ReadAllText(ManifestPath).Contains("android.permission.VIBRATE")) Debug.LogWarning("UBA: " + ManifestPath + " carries no VIBRATE permission");
 
-        string appId = PlayerSettings.GetApplicationIdentifier(BuildTargetGroup.Android);
+        string appId = PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android);
         if (string.IsNullOrEmpty(appId)) bad.Add("no android application id");
         if (PlayerSettings.Android.targetArchitectures != AndroidArchitecture.ARM64) bad.Add("architectures are " + PlayerSettings.Android.targetArchitectures);
         if ((int)PlayerSettings.Android.minSdkVersion != 26) bad.Add("minSdk is " + (int)PlayerSettings.Android.minSdkVersion);
