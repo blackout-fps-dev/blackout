@@ -1,0 +1,159 @@
+using System.Collections.Generic;
+using System.IO;
+using UnityEditor;
+using UnityEngine;
+
+// Unity Build Automation entry point: UbaPreExport.Apply
+//
+// Build Automation has no "custom build method" field. It opens the project and exports it itself,
+// and the only editor-side hook before that export is the Pre-Export Method. This class is that hook:
+// it is BuildScript.Prepare's sequence with the signing left out, because Build Automation signs from
+// the keystore in its own credentials screen and the keystore secrets are not in this environment.
+//
+// BuildScript itself is not changed. The GitHub path still builds through BuildScript.BuildAndroid
+// exactly as before, and this class calls into BuildScript rather than replacing it.
+public static class UbaPreExport
+{
+    const string ScenePath = "Assets/Scenes/Fps.unity";
+    const string ManifestPath = "Assets/Plugins/Android/AndroidManifest.xml";
+
+    static bool applied;
+
+    // The name that goes in the dashboard's Pre-Export Method field.
+    public static void Apply()
+    {
+        try { ApplyInner(); }
+        catch (System.Exception e)
+        {
+            // a half-configured project must never reach the phone looking finished
+            Debug.LogError("UBA: pre-export FAILED: " + e);
+            throw;
+        }
+    }
+
+    static void ApplyInner()
+    {
+        if (applied)
+        {
+            Debug.Log("UBA: pre-export already ran in this editor session, verifying only");
+            Verify();
+            return;
+        }
+
+        Debug.Log("UBA: pre-export start, unity " + Application.unityVersion);
+
+        // Everything BuildScript.Prepare does up to the signing step: the materials and the scene are
+        // generated there, so this is the step that makes the project buildable at all.
+        bool stoppedAtSigning = false;
+        try { BuildScript.Prepare(); }
+        catch (System.Exception e)
+        {
+            if (e.Message == null || !e.Message.StartsWith("SIGNING:")) throw;
+            stoppedAtSigning = true;
+            Debug.Log("UBA: " + e.Message + " - expected here, Build Automation signs from its own credentials");
+        }
+
+        // ConfigureSigning sits in the middle of BuildScript.ApplySettings, so when it throws, the four
+        // steps after it there and the steps after ApplySettings in Prepare never ran. They run here, in
+        // the same order, with the same tolerance: a graphics or capture step must not fail the build.
+        if (stoppedAtSigning) FinishWithoutSigning();
+
+        Verify();
+        AssetDatabase.SaveAssets();
+        applied = true;
+        Debug.Log("UBA: pre-export done");
+    }
+
+    static void FinishWithoutSigning()
+    {
+        AppIcon.Run();
+        AssetDatabase.SaveAssets();
+        EnsureVibratePermission();
+        SoldierMat.Run();
+        GunsMat.Run();
+
+        try { HayyHumanoid.Run(); } catch (System.Exception e) { Debug.LogWarning("HAYYHUMAN: " + e.Message); }
+        try { BlackoutNightSetup.SetupNight(); Debug.Log("GFX: night lighting applied"); }
+        catch (System.Exception e) { Debug.LogWarning("GFX: night setup failed: " + e.Message); }
+        if (BuildScript.BlackoutCityOnly)
+        {
+            try
+            {
+                BlackoutEgyptBlockBuilder.VerifyHeadless();
+                BlackoutEgyptBlockBuilder.Build();
+                Debug.Log("CITY: egyptian street block built");
+            }
+            catch (System.Exception e) { Debug.LogWarning("CITY: build failed: " + e.Message); }
+        }
+#if UNITY_POST_PROCESSING_STACK_V2
+        try { BlackoutPostFXSetup.Run(); } catch (System.Exception e) { Debug.LogWarning("GFX: postfx resources: " + e.Message); }
+#endif
+        try { BlackoutHandsSetup.Run(); } catch (System.Exception e) { Debug.LogWarning("HANDS: setup failed: " + e.Message); }
+        try { GunRigLog.Run(); } catch (System.Exception e) { Debug.LogWarning("MUZZLE: probe failed: " + e.Message); }
+        try { Loc.Load(); } catch (System.Exception e) { Debug.LogWarning("LocCheck: " + e.Message); }
+        try { BuildScript.ExtractArmsClips(); } catch (System.Exception e) { Debug.LogWarning("ARMCLIPS: " + e.Message); }
+        try { BuildScript.BuildTemplateArmsAnimator(); } catch (System.Exception e) { Debug.LogWarning("TPLARMS: " + e.Message); }
+    }
+
+    // Mirrors BuildScript.EnsureVibratePermission, which is private there. The editor image ships no
+    // manifest template with the permission, so the template is copied into the project and the one
+    // line added; everything else stays byte for byte.
+    static void EnsureVibratePermission()
+    {
+        try
+        {
+            string root = System.IO.Path.GetDirectoryName(EditorApplication.applicationPath);
+            string[] cands =
+            {
+                root + "/Data/PlaybackEngines/AndroidPlayer/Apk/AndroidManifest.xml",
+                root + "/PlaybackEngines/AndroidPlayer/Apk/AndroidManifest.xml",
+                EditorApplication.applicationContentsPath + "/PlaybackEngines/AndroidPlayer/Apk/AndroidManifest.xml"
+            };
+            string tpl = null;
+            foreach (var c in cands) if (File.Exists(c)) { tpl = c; break; }
+            if (tpl == null) { Debug.LogWarning("VIBRATE: Unity manifest template not found, permission not added"); return; }
+            string xml = File.ReadAllText(tpl);
+            if (!xml.Contains("android.permission.VIBRATE"))
+            {
+                int close = xml.LastIndexOf("</manifest>");
+                if (close < 0) { Debug.LogWarning("VIBRATE: template has no closing manifest tag"); return; }
+                xml = xml.Insert(close, "  <uses-permission android:name=\"android.permission.VIBRATE\" />\n");
+            }
+            xml = xml.Replace("package=\"com.unity3d.player\"", "package=\"com.sostawy.fps\"");
+            Directory.CreateDirectory("Assets/Plugins/Android");
+            File.WriteAllText(ManifestPath, xml);
+            AssetDatabase.Refresh();
+            Debug.Log("VIBRATE: manifest written from " + tpl);
+        }
+        catch (System.Exception e) { Debug.LogWarning("VIBRATE: " + e.Message); }
+    }
+
+    // The build must fail loudly here rather than export a project that is half set up.
+    static void Verify()
+    {
+        var bad = new List<string>();
+
+        if (!File.Exists(ScenePath)) bad.Add("the scene " + ScenePath + " was never built");
+        else
+        {
+            long bytes = new FileInfo(ScenePath).Length;
+            if (bytes < 2000) bad.Add("the scene is only " + bytes + " bytes, it looks empty");
+        }
+        if (!File.Exists(ManifestPath)) bad.Add("no " + ManifestPath + ", so the VIBRATE permission is missing");
+        else if (!File.ReadAllText(ManifestPath).Contains("android.permission.VIBRATE")) bad.Add("the manifest carries no VIBRATE permission");
+
+        string appId = PlayerSettings.GetApplicationIdentifier(BuildTargetGroup.Android);
+        if (string.IsNullOrEmpty(appId)) bad.Add("no android application id");
+        if (PlayerSettings.Android.targetArchitectures != AndroidArchitecture.ARM64) bad.Add("architectures are " + PlayerSettings.Android.targetArchitectures);
+        if ((int)PlayerSettings.Android.minSdkVersion != 26) bad.Add("minSdk is " + (int)PlayerSettings.Android.minSdkVersion);
+        if ((int)PlayerSettings.Android.targetSdkVersion != 33) bad.Add("targetSdk is " + (int)PlayerSettings.Android.targetSdkVersion);
+        if (PlayerSettings.colorSpace != ColorSpace.Linear) bad.Add("colour space is " + PlayerSettings.colorSpace);
+        if (PlayerSettings.defaultInterfaceOrientation != UIOrientation.LandscapeLeft) bad.Add("orientation is " + PlayerSettings.defaultInterfaceOrientation);
+
+        if (bad.Count > 0)
+            throw new System.Exception("UBA: pre-export left the project wrong: " + string.Join("; ", bad.ToArray()));
+
+        Debug.Log("UBA: verified " + appId + ", ARM64, sdk 26-33, linear, landscape, scene "
+            + new FileInfo(ScenePath).Length + " bytes");
+    }
+}
