@@ -21,3 +21,12 @@ Assets/AppIcons/
 
 # written at build time from the Actions secret, never committed
 ci/android/*.keystore
+
+# fetched at build time from Poly Haven (CC0); never committed, the workflow caches it
+Assets/BlackoutCity/Models/PH/
+Assets/BlackoutCity/Textures/concrete/
+Assets/BlackoutCity/Textures/asphalt_04/
+Assets/BlackoutCity/Textures/concrete_pavement_02/
+Assets/BlackoutCity/Materials/
+Assets/BlackoutCity/Prefabs/
+Assets/BlackoutCity/Scenes/BlackoutEgyptBlock.unity

@@ -37,6 +37,7 @@ public static class ShotCapture
 
     public static void Run()
     {
+        if (System.Environment.GetEnvironmentVariable("BLACKOUT_CITY") == "1") { CityRun(); return; }
         try
         {
             Directory.CreateDirectory("Shots");
@@ -585,6 +586,61 @@ public static class ShotCapture
         }
         catch (System.Exception e) { Debug.LogWarning("SHOTB64 " + name + " failed: " + e.Message); }
         finally { Object.DestroyImmediate(t); }
+    }
+
+    // The street block is its own scene and has no gameplay camera yet, so this renders it from a camera
+    // at eye height with the game's field of view, three angles down the street. Post effects are not
+    // part of this pass: it answers one question, whether the street reads as a street.
+    static void CityRun()
+    {
+        try
+        {
+            Directory.CreateDirectory("Shots");
+            BlackoutEgyptBlockBuilder.Build();
+            EditorSceneManager.OpenScene("Assets/BlackoutCity/Scenes/BlackoutEgyptBlock.unity", OpenSceneMode.Single);
+            // the game builds its own daylight at runtime and a fresh scene keeps Unity's default blue
+            // sky, so the night has to be set here or every frame of the street reads as noon
+            RenderSettings.skybox = null;
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+            RenderSettings.ambientLight = new Color(0.024f, 0.031f, 0.055f);
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.ExponentialSquared;
+            RenderSettings.fogColor = new Color(0.022f, 0.029f, 0.048f);
+            RenderSettings.fogDensity = 0.03f;
+            var camGo = new GameObject("CityCam");
+            var cam = camGo.AddComponent<Camera>();
+            cam.fieldOfView = 65f;
+            cam.nearClipPlane = 0.05f;
+            cam.farClipPlane = 300f;
+            cam.allowHDR = true;
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.055f, 0.07f, 0.095f);
+            CityShot(cam, camGo, "city_street_a", new Vector3(0f, 1.65f, -20f), 0f);
+            CityShot(cam, camGo, "city_street_b", new Vector3(0f, 1.65f, 0f), 0f);
+            CityShot(cam, camGo, "city_side", new Vector3(4.5f, 1.65f, 8f), 90f);
+            CityShot(cam, camGo, "city_far", new Vector3(0f, 1.65f, 24f), 180f);
+            Debug.Log("CITY: shots done");
+        }
+        catch (System.Exception e) { Debug.LogWarning("CITY: failed " + One(e)); }
+    }
+
+    static void CityShot(Camera cam, GameObject camGo, string name, Vector3 pos, float yaw)
+    {
+        camGo.transform.position = pos;
+        camGo.transform.rotation = Quaternion.Euler(2f, yaw, 0f);
+        var rt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32);
+        var tex = new Texture2D(W, H, TextureFormat.RGB24, false);
+        cam.targetTexture = rt;
+        cam.Render();
+        RenderTexture.active = rt;
+        tex.ReadPixels(new Rect(0, 0, W, H), 0, 0);
+        tex.Apply();
+        cam.targetTexture = null;
+        RenderTexture.active = null;
+        Emit(name, Scale(tex, 640, 360), 84);
+        Object.DestroyImmediate(tex);
+        rt.Release();
+        Object.DestroyImmediate(rt);
     }
 
     static Texture2D Scale(Texture2D src, int w, int h)

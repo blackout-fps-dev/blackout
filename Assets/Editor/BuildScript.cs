@@ -7,6 +7,8 @@ using UnityEngine;
 // Unity Build Automation entry point: BuildScript.BuildAndroid
 public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
 {
+    // this branch exists to photograph the street block and nothing else
+    public const bool BlackoutCityOnly = true;
     public int callbackOrder { get { return 0; } }
     public void OnPreprocessBuild(BuildReport report)
     {
@@ -68,6 +70,18 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         // exponential fog. Guarded, because a graphics pass must never be able to fail the build.
         try { BlackoutNightSetup.SetupNight(); Debug.Log("GFX: night lighting applied"); }
         catch (System.Exception e) { Debug.LogWarning("GFX: night setup failed: " + e.Message); }
+        // this branch exists to photograph the street block; the scene is built here so the capture
+        // process finds it already on disk
+        if (BlackoutCityOnly)
+        {
+            try
+            {
+                BlackoutEgyptBlockBuilder.VerifyHeadless();
+                BlackoutEgyptBlockBuilder.Build();
+                Debug.Log("CITY: egyptian street block built");
+            }
+            catch (System.Exception e) { Debug.LogWarning("CITY: build failed: " + e.Message); }
+        }
 #if UNITY_POST_PROCESSING_STACK_V2
         try { BlackoutPostFXSetup.Run(); } catch (System.Exception e) { Debug.LogWarning("GFX: postfx resources: " + e.Message); }
 #endif
@@ -498,7 +512,7 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
             if (!Directory.Exists(dst + "/Assets")) { Debug.Log("SHOTS: project copy failed"); return; }
             // no -quit: the capture is driven by EditorApplication.update and exits the editor itself
             // when the last frame is out. -quit would end the process the moment Run() returned.
-            string cmd = "timeout 2400 xvfb-run -a " + unity + " -batchmode -force-glcore -projectPath " + dst
+            string cmd = "BLACKOUT_CITY=1 timeout 2400 xvfb-run -a " + unity + " -batchmode -force-glcore -projectPath " + dst
                 + " -executeMethod ShotCapture.Run -logFile /project/capture.log";
             Debug.Log("SHOTS: starting " + cmd);
             Debug.Log(Sh(cmd));
@@ -525,7 +539,7 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
                     || line.Contains("ARMS:") || line.Contains("SOLDIER") || line.Contains("ANIMCHECK") || line.Contains("VIEWMODEL:")
                     || line.Contains("FEETBONES") || line.Contains("GROUNDSPAWN") || line.Contains("ENHTIME")
                     || line.Contains("ENHANCE") || line.Contains("GRENADE")
-                    || line.Contains("HANDS:") || line.Contains("CITY:")) Debug.Log("[capture] " + line.Trim());
+                    || line.Contains("HANDS:") || line.Contains("CITY:") || line.Contains("[BLACKOUT]")) Debug.Log("[capture] " + line.Trim());
             // when nothing above matched, the editor died before it could say anything: the tail of
             // its own log is the only thing that explains why
             var all = log.Split('\n');

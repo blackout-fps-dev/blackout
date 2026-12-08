@@ -32,10 +32,45 @@ jobs:
           sudo rm -f /swapfile || true
           df -h /
 
+      - name: Cache the street block assets
+        uses: actions/cache@v4
+        with:
+          path: |
+            Assets/BlackoutCity/Models/PH
+            Assets/BlackoutCity/Textures/concrete
+            Assets/BlackoutCity/Textures/asphalt_04
+            Assets/BlackoutCity/Textures/concrete_pavement_02
+          key: ph-street-${{ hashFiles('ci/tools/fetch_assets.py') }}
+
+      - name: Street block assets (Poly Haven, CC0)
+        run: |
+          python3 ci/tools/fetch_assets.py Assets/BlackoutCity
+          python3 ci/tools/prep_block_assets.py Assets/BlackoutCity
+          python3 ci/tools/fetch_assets.py Assets/BlackoutCity --check
+
       - name: Pull the Unity image
         run: |
           docker pull unityci/editor:ubuntu-6000.3.30f1-android-4
           df -h /
+
+      - name: Compile gate
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          docker run --rm --user root --shm-size=2g \
+            -v "$GITHUB_WORKSPACE:/project" -w /project \
+            -e UNITY_EMAIL -e UNITY_PASSWORD \
+            unityci/editor:ubuntu-6000.3.30f1-android-4 bash -lc '
+              LC=$(find /opt/unity -name Unity.Licensing.Client -type f | head -1)
+              out=$("$LC" --activate-all --include-personal --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD" 2>&1) || true
+              echo "$out" | tail -3
+              /opt/unity/Editor/Unity -batchmode -nographics -projectPath /project -quit -logFile /tmp/c.log || echo "UNITY EXIT $?"
+              echo "===== compile errors ====="
+              grep -aE "error CS" /tmp/c.log | sort -u | head -40 || true
+              if grep -qaE "error CS|Scripts have compiler errors" /tmp/c.log; then echo "COMPILE FAILED"; exit 1; fi
+              echo "COMPILE CLEAN"
+            '
 
       - name: Activate the Unity Personal licence and build the APK
         env:
