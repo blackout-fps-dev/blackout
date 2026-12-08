@@ -22,11 +22,11 @@ Assets/AppIcons/
 # written at build time from the Actions secret, never committed
 ci/android/*.keystore
 
-# fetched at build time from Poly Haven (CC0); never committed, the workflow caches it
-Assets/BlackoutCity/Models/PH/
-Assets/BlackoutCity/Textures/concrete/
-Assets/BlackoutCity/Textures/asphalt_04/
-Assets/BlackoutCity/Textures/concrete_pavement_02/
+# Poly Haven CC0 source assets for the Egyptian street block are committed: 149 MB, the facade at 1k,
+# only the 14 models and the 3 ground texture sets the builder reads. Unity Build Automation runs no
+# fetch step (ci/tools/fetch_assets.py is the old GitHub Actions path and never runs there), so the
+# files have to be in the repository for the builder to find them.
+# What the builder writes stays generated and is not committed:
 Assets/BlackoutCity/Materials/
 Assets/BlackoutCity/Prefabs/
 Assets/BlackoutCity/Scenes/BlackoutEgyptBlock.unity
