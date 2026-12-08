@@ -357,10 +357,17 @@ public class Human
         return null;
     }
 
-    public static Human Create(Transform parent, Material body, Material eyes, Material brow, Color tint, GameObject gunPrefab)
+    public static Human Create(Transform parent, Material body, Material eyes, Material brow, Color tint, GameObject gunPrefab, int model = -1)
     {
         Load();
-        bool useSoldier = protoSoldier != null && soldierClips != null && soldierClips[0] != null;
+        // model: -1 keeps the old behaviour (whichever the build has), 0 asks for the geared soldier,
+        // 1 for the second model. A build missing the geared soldier still gets the other one.
+        bool soldierOk = protoSoldier != null && soldierClips != null && soldierClips[0] != null;
+        bool heroOk = proto != null && clips != null;
+        if (heroOk) for (int i = 0; i < clips.Length; i++) if (clips[i] == null) { heroOk = false; break; }
+        bool useSoldier = soldierOk;
+        if (model == 0) useSoldier = true;
+        else if (model == 1) useSoldier = !heroOk;
         var src = useSoldier ? protoSoldier : proto;
         if (src == null) return null;
         if (!useSoldier) for (int i = 0; i < clips.Length; i++) if (clips[i] == null) return null;
