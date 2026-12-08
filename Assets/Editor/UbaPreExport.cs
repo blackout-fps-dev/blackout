@@ -91,13 +91,13 @@ public static class UbaPreExport
         catch (System.Exception e) { Debug.LogWarning("GFX: night setup failed: " + e.Message); }
         if (BuildScript.BlackoutCityOnly)
         {
-            try
-            {
-                BlackoutEgyptBlockBuilder.VerifyHeadless();
-                BlackoutEgyptBlockBuilder.Build();
-                Debug.Log("CITY: egyptian street block built");
-            }
-            catch (System.Exception e) { Debug.LogWarning("CITY: build failed: " + e.Message); }
+            // the street is a map the player can pick now, so a block that did not build has to stop
+            // the export instead of shipping an APK that opens on a scene without it
+            BlackoutEgyptBlockBuilder.VerifyHeadless();
+            if (!File.Exists("Assets/BlackoutCity/Prefabs/BlackoutEgyptBlock.prefab"))
+                BlackoutEgyptBlockBuilder.Build();   // Prepare already built it once in this session
+            BlackoutEgyptBlockBuilder.PublishToResources();
+            Debug.Log("CITY: egyptian street block built and published into Resources");
         }
 #if UNITY_POST_PROCESSING_STACK_V2
         try { BlackoutPostFXSetup.Run(); } catch (System.Exception e) { Debug.LogWarning("GFX: postfx resources: " + e.Message); }

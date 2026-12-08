@@ -75,13 +75,12 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         // process finds it already on disk
         if (BlackoutCityOnly)
         {
-            try
-            {
-                BlackoutEgyptBlockBuilder.VerifyHeadless();
-                BlackoutEgyptBlockBuilder.Build();
-                Debug.Log("CITY: egyptian street block built");
-            }
-            catch (System.Exception e) { Debug.LogWarning("CITY: build failed: " + e.Message); }
+            // the street is a map the player can pick now, so a block that did not build has to stop
+            // the build instead of shipping an APK that opens on a scene without it
+            BlackoutEgyptBlockBuilder.VerifyHeadless();
+            BlackoutEgyptBlockBuilder.Build();
+            BlackoutEgyptBlockBuilder.PublishToResources();
+            Debug.Log("CITY: egyptian street block built and published into Resources");
         }
 #if UNITY_POST_PROCESSING_STACK_V2
         try { BlackoutPostFXSetup.Run(); } catch (System.Exception e) { Debug.LogWarning("GFX: postfx resources: " + e.Message); }

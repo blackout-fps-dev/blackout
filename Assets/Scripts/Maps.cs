@@ -777,6 +777,10 @@ public static class Maps
         I("STREET", "the corridor from the video", StreetMap.Build,
           () => StreetMap.PlayerStart, () => StreetMap.PlayerYaw, () => StreetMap.Spawns, () => StreetMap.Waypoints,
           () => StreetMap.Map, () => StreetMap.Flicker, () => StreetMap.Walkable, -2f),
+        // the Poly Haven block the editor builds and publishes into Resources, not a box map
+        I("EGYPT", "the Egyptian block: real facade, shutters, AC units", EgyptMap.Build,
+          () => EgyptMap.PlayerStart, () => EgyptMap.PlayerYaw, () => EgyptMap.Spawns, () => EgyptMap.Waypoints,
+          () => EgyptMap.Map, () => EgyptMap.Flicker, () => EgyptMap.Walkable, -2f),
         I("YARD", "72 x 72 m, every lane crosses the middle", YardMap.Build,
           () => YardMap.PlayerStart, () => YardMap.PlayerYaw, () => YardMap.Spawns, () => YardMap.Waypoints,
           () => YardMap.Map, () => YardMap.Flicker, () => YardMap.Walkable, -2f),

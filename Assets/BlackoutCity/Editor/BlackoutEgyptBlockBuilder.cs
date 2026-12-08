@@ -120,9 +120,12 @@ public class BlackoutEgyptBlockBuilder : EditorWindow
 
         if (!LoadFacadeKit())
         {
-            EditorUtility.DisplayDialog("BLACKOUT",
-                "Facade kit not found at " + ModelDir + "/modular_urban_apartments_facade.fbx\n" +
-                "Copy the Poly Haven FBX files into Assets/BlackoutCity/Models/PH first.", "OK");
+            if (Application.isBatchMode)
+                Debug.LogError("[BLACKOUT] facade kit missing at " + ModelDir + "/modular_urban_apartments_facade.fbx, the street block was not built");
+            else
+                EditorUtility.DisplayDialog("BLACKOUT",
+                    "Facade kit not found at " + ModelDir + "/modular_urban_apartments_facade.fbx\n" +
+                    "Copy the Poly Haven FBX files into Assets/BlackoutCity/Models/PH first.", "OK");
             return;
         }
 
@@ -137,6 +140,10 @@ public class BlackoutEgyptBlockBuilder : EditorWindow
         BuildCars(RoadWidth * 0.5f + SidewalkW);
         BuildLighting();
 
+        // the materials below are made in memory, and a prefab can only hold a reference to an asset:
+        // save every one of them first, or the street reloads white in the player
+        SaveMaterialsAsAssets();
+
         // prefab
         string prefabPath = PrefabDir + "/BlackoutEgyptBlock.prefab";
         PrefabUtility.SaveAsPrefabAsset(blockRoot.gameObject, prefabPath);
@@ -148,8 +155,49 @@ public class BlackoutEgyptBlockBuilder : EditorWindow
         AssetDatabase.Refresh();
 
         Debug.Log($"[BLACKOUT] Built {buildings} buildings. Prefab: {prefabPath}  Scene: {scenePath}");
-        EditorUtility.DisplayDialog("BLACKOUT",
-            $"Street block built.\n\nBuildings: {buildings}\nPrefab: {prefabPath}\nScene: {scenePath}", "OK");
+        if (!Application.isBatchMode)
+            EditorUtility.DisplayDialog("BLACKOUT",
+                $"Street block built.\n\nBuildings: {buildings}\nPrefab: {prefabPath}\nScene: {scenePath}", "OK");
+    }
+
+    // Every renderer in the block points at a material this builder made in memory. Saving them as
+    // assets keeps the prefab's references alive across a reload, which is exactly what a player build
+    // does. The name is sanitised because the cache keys carry '|' and colour text.
+    void SaveMaterialsAsAssets()
+    {
+        var seen = new HashSet<Material>();
+        int saved = 0;
+        foreach (var r in blockRoot.GetComponentsInChildren<Renderer>(true))
+        {
+            foreach (var m in r.sharedMaterials)
+            {
+                if (m == null || !seen.Add(m) || AssetDatabase.Contains(m)) continue;
+                string safe = System.Text.RegularExpressions.Regex.Replace(m.name, "[^A-Za-z0-9_]+", "_");
+                AssetDatabase.CreateAsset(m, MatDir + "/" + safe + "_" + saved + ".mat");
+                saved++;
+            }
+        }
+        AssetDatabase.SaveAssets();
+        Debug.Log("[BLACKOUT] saved " + saved + " materials as assets");
+    }
+
+    // The player loads the block out of Resources, so the prefab has to be copied there before the
+    // export. Build Automation has no menu and no second editor process, so this runs from the build
+    // hook, and a missing prefab throws on purpose: an APK without the street is worse than a build
+    // that fails and says why.
+    public static void PublishToResources()
+    {
+        const string src = PrefabDir + "/BlackoutEgyptBlock.prefab";
+        const string dst = "Assets/Resources/Maps/BlackoutEgyptBlock.prefab";
+        if (!File.Exists(src))
+            throw new System.Exception("CITY: " + src + " was not written, refusing to build without the street block");
+        if (!AssetDatabase.IsValidFolder("Assets/Resources")) AssetDatabase.CreateFolder("Assets", "Resources");
+        if (!AssetDatabase.IsValidFolder("Assets/Resources/Maps")) AssetDatabase.CreateFolder("Assets/Resources", "Maps");
+        AssetDatabase.DeleteAsset(dst);
+        if (!AssetDatabase.CopyAsset(src, dst))
+            throw new System.Exception("CITY: could not copy " + src + " to " + dst);
+        AssetDatabase.ImportAsset(dst, ImportAssetOptions.ForceSynchronousImport);
+        Debug.Log("CITY: street block published to " + dst);
     }
 
     // ---------------------------------------------------------------- loading
@@ -277,7 +325,8 @@ public class BlackoutEgyptBlockBuilder : EditorWindow
         go.transform.SetParent(parent, false);
         go.transform.localPosition = pos;
         go.transform.localScale = size;
-        var col = go.GetComponent<Collider>(); if (col != null) Object.DestroyImmediate(col);
+        // the collider stays: this block is a playable map now, and without it the player and the
+        // squad fall straight through the road
         go.GetComponent<Renderer>().sharedMaterial = mat;
         return go;
     }
