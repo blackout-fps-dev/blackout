@@ -18,7 +18,7 @@ using UnityEngine;
 // The airport is not in this pass. When it comes it is an invented terminal, not a reconstruction.
 public static class DistrictMap
 {
-    public static Vector3 PlayerStart = new Vector3(-72f, 0.1f, -5.6f);
+    public static Vector3 PlayerStart = new Vector3(-73f, 0.1f, -3.4f);
     public static float PlayerYaw = 90f;
     public static Bounds Walkable = new Bounds(Vector3.zero, new Vector3(172f, 34f, 66f));
     public static List<MapRect> Map { get { return MapKit.Map; } }
