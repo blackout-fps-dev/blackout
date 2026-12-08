@@ -2143,7 +2143,7 @@ public class FpsGame : MonoBehaviour
                     // his right hand, and only if he has neither does the point fall back to his
                     // chest. The old origin was 1.5 m above his root plus 0.7 m forward, which is
                     // why every fire frame read as a man firing from his own ear.
-                    Transform muz = (e.h != null && e.h.gun != null) ? e.h.gun.transform.Find("Muzzle") : null;
+                    { Transform muz = (e.h != null && e.h.gun != null) ? e.h.gun.transform.Find("Muzzle") : null;
                     var mz = muz != null ? muz.position
                              : (e.h != null && e.h.handBone != null
                                  ? e.h.handBone.position + (aim - e.h.handBone.position).normalized * 0.06f
