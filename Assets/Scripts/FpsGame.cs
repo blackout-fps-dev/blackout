@@ -2838,7 +2838,10 @@ public partial class FpsGame : MonoBehaviour
         if (kind == 2) c = new Color(c.r * 0.55f, c.g * 0.58f, c.b * 0.62f);
         else if (kind == 1) c = new Color(Mathf.Min(1f, c.r * 1.18f), Mathf.Min(1f, c.g * 1.18f), Mathf.Min(1f, c.b * 1.15f));
         if (team != TeamPlayer) return c;
-        var s = Progress.ClothTint();
+        // the soldier customization in the front end owns the player's side: the uniform he picks is the
+        // one his squad wears, instead of the old points-bought skin tint. The enemies returned above
+        // never reach this line, so their colours are untouched.
+        var s = Frontend.LookUniform;
         return new Color(Mathf.Lerp(c.r, s.r * 0.55f, 0.6f), Mathf.Lerp(c.g, s.g * 0.55f, 0.6f), Mathf.Lerp(c.b, s.b * 0.55f, 0.6f));
     }
 
