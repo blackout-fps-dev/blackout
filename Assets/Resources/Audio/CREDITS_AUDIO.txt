@@ -107,3 +107,40 @@ Weapon sounds, added 2026-12-07 (CC0, commercial use, no credit required):
   Sfx/empty.ogg   <- dry fire click
 Source files were 44.1 kHz 16 bit stereo WAV; converted to mono Vorbis here so the 3D gun sources
 pan properly and the APK does not carry ten megabytes of PCM.
+
+## Weapon recordings, pass v2 (2026-12-09)
+
+The 68 weapon files in Assets/Resources/Audio are cut from three CC0 (public domain) packs.
+
+* The Free Firearm Sound Library - Ben Jaszczak, et al. (submitted by bart) - CC0 1.0
+  https://opengameart.org/content/the-free-firearm-sound-library
+* Impacts/Gun/sfx - Eldritch Grim - CC0 1.0
+  https://opengameart.org/content/impactsgunsfx
+* Random gunfire SFX - iamoneabe - CC0 1.0
+  https://opengameart.org/content/random-gunfire-sfx
+* Gunshots - CC0 1.0
+  https://opengameart.org/content/gunshots
+
+The distant tail layer inside every weapon file is cut from Gunshot 8/10/21 (Impacts/Gun/sfx,
+Eldritch Grim, CC0) and gunfire_sfx (Random gunfire SFX, iamoneabe, CC0).
+
+Steps, impacts and breaking (pass v3) come from these CC0 packs:
+
+* Footsteps - GboxMikeFozzy - https://opengameart.org/content/footsteps-0
+* Fantozzi's Footsteps - Fantozzi (submitted by qubodup) - https://opengameart.org/content/fantozzis-footsteps-grasssand-stone
+* Different steps on wood, stone, leaves, gravel and mud - TinyWorlds - https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud
+* Metal footsteps on concrete - Thimras - https://opengameart.org/content/metal-footsteps-on-concrete
+* Fleshy Bone Break/Snap SFX - Zane Little Music - https://opengameart.org/content/fleshy-bone-breaksnap-sfx
+* 75 CC0 breaking / falling / hit sfx - rubberduck - https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx
+* 100 CC0 SFX #2 - rubberduck - https://opengameart.org/content/100-cc0-sfx-2
+* Breathing - Neostead - https://opengameart.org/content/breathing
+* Breathing Tired - mikeask - https://opengameart.org/content/breathing-tired
+* Warfork free sound packs (cc0 folder) - CC0 1.0
+
+The whizz1..3 files are the only processed ones: a real air whoosh (100 CC0 SFX #2) with a pitch
+sweep, because no CC0 recording of a round passing the ear was available.
+
+Per-file source, cut position and licence: licenses.md in the pack.
+
+
+Batch 3 ambience & foley: BMacZero; HaelDB; Iwan Gabovitch; JaggedStone; Kresiek The Furry + isaiah658; LPC / OpenGameArt; Luke.RUSTLTD; OpenGameArt (CC0); rubberduck (all CC0 1.0)

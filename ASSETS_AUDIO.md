@@ -74,3 +74,150 @@ https://github.com/TeamForbiddenLLC/warfork-free-soundpacks
 
 The four tracks play in rotation, in that order, and loop back to the first. `bg_music.ogg`
 stays in the rotation rather than being replaced.
+
+## Weapon sounds - pass v2 (2026-12-09)
+
+Sixty-eight weapon files replace the generated gun tones and the three-take kit. Every file is a
+real field recording, cut from the source take named in licenses.md, then layered: the recording's
+own transient and body, plus a space layer (open-air slap off the far buildings, or early
+reflections off walls for the `_in` takes), plus a real distant-shot bed at low level.
+
+* `rifle1..5`, `smg1..5`, `pistol1..5`, `shotgun1..5` - the player's five takes per weapon
+* `..._in` - the same five with a room tail, played when the player is under a roof
+* `gun_rifle_near1..4` etc. - the enemy's own weapon, close up, 16 files
+* `gun_<class>_far40 / far120 / far300` - distance sets, 12 files
+
+Levels: the loudest 200 ms of each file sits at -14 dBFS for the player, -15 for a close enemy
+shot, -20 / -23 / -26 for 40 / 120 / 300 m. Peak ceiling -1 dBFS on every file, no clipping.
+Format: Ogg Vorbis q4, 44.1 kHz, mono, 0.47-1.41 s long.
+
+| file group | count | where it plays |
+|---|---|---|
+| player | 20 | اللاعب، ٥ تسجيلات لكل سلاح |
+| player_indoor | 20 | نفس الخمسة بصدى جوّه المبنى |
+| enemy_near | 16 | سلاح العدو تحت ٢٥ متر |
+| enemy_far | 12 | العدو على ٤٠ / ١٢٠ / ٣٠٠ متر |
+
+### Steps, impacts and breaking (pass v3, 2026-12-09)
+
+46 more files, all cut from real CC0 recordings:
+
+| group | count | where it plays |
+|---|---|---|
+| step_asphalt / dirt / sand / gravel / tile / metal / wood, 1..3 each | 21 | footsteps, chosen by surface |
+| impact_flesh1..3, impact_armor1..3 | 6 | a round landing in a body or in kit |
+| body_fall1..2, breath_hard1..2 | 4 | a body hitting the ground, tired breathing |
+| ricochet1..3, whizz1..3 | 6 | a round skipping off metal, a round passing close |
+| glass_break1..3, metal_hit1..3, wood_break1..3 | 9 | scenery coming apart |
+
+
+---
+
+# The rest of the kit (from the first pass, still in use)
+
+These 16 files are unchanged from the first audio pass and ship in this pack too:
+`amb_wind`, `amb_room`, `casing1-3`, `charge`, `empty`, `impact_hard`, `impact_metal`,
+`impact_wood`, `impact_dirt`, `magin`, `magout`, `ui_click`, `ui_back`, `ui_hover`.
+Their sources are the tables below.
+
+## Added 2026-12-08: the audio pass
+
+Gunshots, mechanical foley, impacts, brass, interface clicks and ambience beds.
+Every row below is a real recording. None of it is generated in code.
+
+### Weapons - the Free Firearm Sound Library (CC0 1.0)
+Recorded by Ben Jaszczak, Brian Nelson, Kevin Heras and Matthew Nanney.
+https://opengameart.org/content/the-free-firearm-sound-library
+Two microphone positions were recorded: `near` (front of the shooter, left/right) and `mid`
+(forward/back, a few metres out). The near take is the player's own weapon; the mid take is
+the base of the distant layer.
+
+| In game | Library file | Weapon | Position |
+| --- | --- | --- | --- |
+| `rifle1-2.ogg` | `AR-15/D_32P.wav` | AR-15 / M4, 5.56x45 | near |
+| `rifle3.ogg` | `AK-47/C_28P.wav` | AK-47, 7.62x39 | near |
+| `smg1-3.ogg` | `Carl Gustav M45/G_31P.wav` | Carl Gustav M45, 9 mm | near |
+| `pistol1.ogg`, `pistol3.ogg` | `1911/A_42P.wav` | 1911, .45 ACP | near |
+| `pistol2.ogg` | `Walther PPQ/X_39P.wav` | Walther PPQ, 9 mm | near |
+| `shotgun1.ogg` | `Nova/O_21P.wav` | Benelli Nova, 12 gauge | near |
+| `gun_rifle_near.ogg` | `SKS/U_14P.wav` | Norinco SKS, 7.62x39 | near |
+| `gun_smg_near.ogg` | `PPSh/P_30P.wav` | PPSh-41, 7.62x25 | near |
+| `gun_shotgun_near.ogg` | `Mossberg/N_30P.wav` | Mossberg 190, 12 gauge | near |
+| `gun_pistol_near.ogg` | `Bersa/F_47P.wav` | Bersa, .380 | near |
+| `gun_rifle_far.ogg` | `AR-15/D_24P.wav` | AR-15 | mid + distance pass |
+| `gun_smg_far.ogg` | `Carl Gustav M45/G_20P.wav` | M45 | mid + distance pass |
+| `gun_shotgun_far.ogg` | `Nova/O_17P.wav` | Nova | mid + distance pass |
+| `gun_pistol_far.ogg` | `1911/A_34P.wav` | 1911 | mid + distance pass |
+
+Processing, with ffmpeg and nothing else: trimmed to the transient, 32 Hz high-pass,
+peak-normalised to -2.6 dBFS before encoding (so the Vorbis overshoot cannot clip),
+Ogg Vorbis q4 at 44.1 kHz. The distance layer is the mid take through a 2.3 kHz low-pass,
+a four-tap reflection pattern and -5 dB, mono.
+
+### Mechanical foley and impacts (all CC0 1.0)
+
+| In game | Source file | Source page |
+| --- | --- | --- |
+| `Sfx/magout.ogg` | `assaultriflereload1.wav` (SpringySpringo) | https://opengameart.org/content/gun-reload-sounds |
+| `Sfx/magin.ogg` | `clipload1.wav` | https://opengameart.org/content/gun-reload-sound-effects |
+| `Sfx/charge.ogg` | `shotguncock.wav` (SpringySpringo) | https://opengameart.org/content/gun-reload-sounds |
+| `Sfx/empty.ogg` | `singlebullet1.wav` | https://opengameart.org/content/gun-reload-sound-effects |
+| `Sfx/impact_hard.ogg` | `Impact 6.wav` | https://opengameart.org/content/impactsgunsfx |
+| `Sfx/impact_metal.ogg` | `clink3.wav` | https://opengameart.org/content/metal-impact-sounds |
+| `Sfx/impact_wood.ogg` | `thud2.wav` | https://opengameart.org/content/metal-impact-sounds |
+| `Sfx/impact_dirt.ogg` | `Impact Rash 2.wav` | https://opengameart.org/content/impactsgunsfx |
+| `Sfx/casing1-3.ogg` | `clink1-3.wav`, pitched up 32 % | https://opengameart.org/content/metal-impact-sounds |
+| `Sfx/ui_click.ogg` | `equipment_clicks3.wav` at 0.88 s | https://opengameart.org/content/equipment-clicks-iii |
+| `Sfx/ui_back.ogg` | `equipment_clicks3.wav` at 2.18 s | https://opengameart.org/content/equipment-clicks-iii |
+| `Sfx/ui_hover.ogg` | `equipment_clicks3.wav` at 1.48 s | https://opengameart.org/content/equipment-clicks-iii |
+| `amb_wind.ogg` | `wind2.wav`, 22 s loop | https://opengameart.org/content/wind1 |
+| `amb_room.ogg` | `dungeon_ambient_1.ogg`, 22 s loop | https://opengameart.org/content/loopable-dungeon-ambience |
+
+The two ambience beds are cut with a 1.5 s fade at each end, so they repeat without a click.
+
+### Replaced by these files, same names, same paths
+`rifle1-3.ogg`, `smg1-3.ogg`, `pistol1-3.ogg`, `shotgun1.ogg`, `gun_rifle_far.ogg`,
+`gun_smg_far.ogg`, `gun_shotgun_far.ogg`, `gun_pistol_far.ogg`, `magout.ogg`, `magin.ogg`,
+`charge.ogg`, `empty.ogg`, `Sfx/impact_hard.ogg`.
+
+The owner's own recordings are untouched: `run_loop.ogg` (his sprint loop) and
+`bg_music.ogg` (his background track) are exactly as he sent them.
+
+## Batch 3 — ambience & foley (36 files)
+
+- `amb_wind.ogg` — wind1 by Luke.RUSTLTD (https://opengameart.org/content/wind1)
+- `amb_room.ogg` — Loopable Dungeon Ambience by JaggedStone (https://opengameart.org/content/loopable-dungeon-ambience)
+- `amb_city.ogg` — amb_morning / birds by Kresiek The Furry + isaiah658 (https://opengameart.org/)
+- `amb_hum.ogg` — 100 CC0 SFX #2 by rubberduck (https://opengameart.org/content/100-cc0-sfx-2)
+- `amb_battle.ogg` — wind1 + this pack by Luke.RUSTLTD (https://opengameart.org/content/wind1)
+- `magout_long1.ogg` — Gun reload sounds by OpenGameArt (CC0) (https://opengameart.org/content/gun-reload-sounds)
+- `magout_long2.ogg` — 2 Gun Reloads by OpenGameArt (CC0) (https://opengameart.org/content/2-gun-reloads)
+- `bolt_pull1.ogg` — Gun reload sounds by OpenGameArt (CC0) (https://opengameart.org/content/gun-reload-sounds)
+- `bolt_pull2.ogg` — Gun reload sounds by OpenGameArt (CC0) (https://opengameart.org/content/gun-reload-sounds)
+- `charge_handle1.ogg` — gun reload lock/click + Gun Reload Sound Effects by OpenGameArt (CC0) (https://opengameart.org/content/gun-reload-sound-effects)
+- `charge_handle2.ogg` — Gun Reload Sound Effects by OpenGameArt (CC0) (https://opengameart.org/content/gun-reload-sound-effects)
+- `weapon_switch1.ogg` — Equipment Clicks III by LPC / OpenGameArt (https://lpc.opengameart.org/content/equipment-clicks-iii)
+- `weapon_switch2.ogg` — Equipment Clicks III by LPC / OpenGameArt (https://lpc.opengameart.org/content/equipment-clicks-iii)
+- `weapon_switch3.ogg` — Equipment Clicks III by LPC / OpenGameArt (https://lpc.opengameart.org/content/equipment-clicks-iii)
+- `weapon_ready1.ogg` — Gun Reload Sound Effects by OpenGameArt (CC0) (https://opengameart.org/content/gun-reload-sound-effects)
+- `weapon_ready2.ogg` — Gun Reload Sound Effects by OpenGameArt (CC0) (https://opengameart.org/content/gun-reload-sound-effects)
+- `gear1.ogg` — Footsteps Leather, Cloth, Armor by HaelDB (https://opengameart.org/content/footsteps-leather-cloth-armor)
+- `gear2.ogg` — Footsteps Leather, Cloth, Armor by HaelDB (https://opengameart.org/content/footsteps-leather-cloth-armor)
+- `gear3.ogg` — Footsteps Leather, Cloth, Armor by HaelDB (https://opengameart.org/content/footsteps-leather-cloth-armor)
+- `casing_asphalt1.ogg` — Metal Impact Sounds by BMacZero (https://opengameart.org/content/metal-impact-sounds)
+- `casing_asphalt2.ogg` — Metal Impact Sounds by BMacZero (https://opengameart.org/content/metal-impact-sounds)
+- `casing_asphalt3.ogg` — Metal Impact Sounds by BMacZero (https://opengameart.org/content/metal-impact-sounds)
+- `casing_metal1.ogg` — Metal Impact Sounds by BMacZero (https://opengameart.org/content/metal-impact-sounds)
+- `casing_metal2.ogg` — Metal Impact Sounds by BMacZero (https://opengameart.org/content/metal-impact-sounds)
+- `casing_metal3.ogg` — Metal Impact Sounds by BMacZero (https://opengameart.org/content/metal-impact-sounds)
+- `casing_wood1.ogg` — Metal Impact Sounds by BMacZero (https://opengameart.org/content/metal-impact-sounds)
+- `casing_wood2.ogg` — Metal Impact Sounds by BMacZero (https://opengameart.org/content/metal-impact-sounds)
+- `casing_wood3.ogg` — Metal Impact Sounds by BMacZero (https://opengameart.org/content/metal-impact-sounds)
+- `door_open1.ogg` — Door sounds by Iwan Gabovitch (https://opengameart.org/content/door-open-door-close)
+- `door_open2.ogg` — Door sounds by Iwan Gabovitch (https://opengameart.org/content/door-open-door-close)
+- `door_close1.ogg` — Door sounds by Iwan Gabovitch (https://opengameart.org/content/door-open-door-close)
+- `door_close2.ogg` — Door sounds by Iwan Gabovitch (https://opengameart.org/content/door-open-door-close)
+- `door_knock1.ogg` — 75 CC0 breaking/falling/hit by rubberduck (https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx)
+- `door_knock2.ogg` — 75 CC0 breaking/falling/hit by rubberduck (https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx)
+- `door_break1.ogg` — 75 CC0 breaking/falling/hit by rubberduck (https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx)
+- `door_break2.ogg` — 75 CC0 breaking/falling/hit by rubberduck (https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx)

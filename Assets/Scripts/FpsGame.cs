@@ -2233,7 +2233,7 @@ public partial class FpsGame : MonoBehaviour
                       SpawnGlow(mz, 0.9f, 2.4f, 0.20f, new Color(1f, 0.88f, 0.55f, 1f), false);
                       SpawnGlow(mz, 0.5f, 1.4f, 0.32f, new Color(1f, 0.62f, 0.22f, 0.85f), true); }
                     if (e.h != null) e.h.Play(Human.A.Shoot);
-                    PlayGunAt(e, (Vector3.Distance(e.t.position, cc.transform.position) > 25f ? gunFar : gunC)[UnityEngine.Random.Range(0, 3)], 0.7f);
+                    PlayGunAt(e, EnemyShot(Vector3.Distance(e.t.position, cc.transform.position)), 0.7f);
                     // a firefight is loud: the rest of his squad comes to look, and so does the other one
                     HearNoise(e.t.position, 34f, 0.75f);
                     float hitP = Mathf.Clamp(0.60f - d * 0.010f, 0.12f, 0.5f) * (e.st == AIState.Suppress ? 0.6f : 1f);
@@ -2531,7 +2531,11 @@ public partial class FpsGame : MonoBehaviour
 
     // audio
     readonly List<AudioClip> music = new List<AudioClip>(); int musicI;
-    AudioSource sFx, sUi, sMusic, sVoice, sGun; float gunT; AudioClip[] gunC = new AudioClip[3], gunP = new AudioClip[3], gunS = new AudioClip[3], gunFar = new AudioClip[3]; AudioClip gunSh; AudioClip cMagOut, cMagIn, cCharge, cEmpty, cHit, cUi, cTone, cPad, cMusicTest;
+    AudioSource sFx, sUi, sMusic, sVoice, sGun; float gunT; AudioClip[] gunC = new AudioClip[5], gunP = new AudioClip[5], gunS = new AudioClip[5], gunSh = new AudioClip[5];
+    AudioClip[] gunCIn = new AudioClip[5], gunPIn = new AudioClip[5], gunSIn = new AudioClip[5], gunShIn = new AudioClip[5];
+    AudioClip[] gunNear = new AudioClip[16];
+    AudioClip[] gunFar40 = new AudioClip[4], gunFar120 = new AudioClip[4], gunFar300 = new AudioClip[4];
+    bool roofed; float roofT; AudioClip cMagOut, cMagIn, cCharge, cEmpty, cHit, cUi, cTone, cPad, cMusicTest;
     AudioClip[] stepTile = new AudioClip[6], stepOut = new AudioClip[6]; AudioReverbFilter rev; float revT;
     Light flashlight; readonly List<Light> flickers = new List<Light>(); readonly List<float> flickBase = new List<float>();
 
@@ -2551,24 +2555,33 @@ public partial class FpsGame : MonoBehaviour
             var h = Resources.Load<AudioClip>("Audio/step_hard" + (i + 1)); if (h != null) stepTile[i] = h;
             var d = Resources.Load<AudioClip>("Audio/step_dirt" + (i + 1)); if (d != null) stepOut[i] = d;
         }
-        for (int i = 0; i < 3; i++) gunC[i] = ProcAudio.Gun(i, 1.6f);
+        for (int i = 0; i < 5; i++) gunC[i] = ProcAudio.Gun(i % 3, 1.6f);
         // the distance layer: the same weapons recorded from far away, played when the shot comes from
         // across the map instead of from the next container
-        for (int i = 0; i < 3; i++)
+        // the enemy weapon set: four real takes per class close up, and the same four pushed out
+        // to 40, 120 and 300 m, so a firefight across the map is a different sound from one in the room
+        for (int c2 = 0; c2 < 4; c2++)
         {
-            string n = i == 0 ? "Audio/gun_rifle_far" : i == 1 ? "Audio/gun_shotgun_far" : "Audio/gun_smg_far";
-            var fc = Resources.Load<AudioClip>(n);
-            gunFar[i] = fc != null ? fc : gunC[i];
+            string cls = c2 == 0 ? "rifle" : c2 == 1 ? "smg" : c2 == 2 ? "pistol" : "shotgun";
+            gunFar40[c2] = Resources.Load<AudioClip>("Audio/gun_" + cls + "_far40");
+            gunFar120[c2] = Resources.Load<AudioClip>("Audio/gun_" + cls + "_far120");
+            gunFar300[c2] = Resources.Load<AudioClip>("Audio/gun_" + cls + "_far300");
+            for (int i = 0; i < 4; i++)
+                gunNear[c2 * 4 + i] = Resources.Load<AudioClip>("Audio/gun_" + cls + "_near" + (i + 1));
         }
         cMagOut = ProcAudio.MagOut(); cMagIn = ProcAudio.MagIn(); cCharge = ProcAudio.Charge(); cEmpty = ProcAudio.Empty();
-        for (int i = 0; i < 3; i++)
+        for (int i = 0; i < 5; i++)
         {
-            gunP[i] = gunC[i];
+            gunP[i] = gunC[i]; gunS[i] = gunC[i]; gunSh[i] = gunC[i];
             var rc = Resources.Load<AudioClip>("Audio/rifle" + (i + 1)); if (rc != null) gunC[i] = rc;
             var pc = Resources.Load<AudioClip>("Audio/pistol" + (i + 1)); if (pc != null) gunP[i] = pc;
-            var sc = Resources.Load<AudioClip>("Audio/smg" + (i + 1)); gunS[i] = sc != null ? sc : gunC[i];
+            var sc = Resources.Load<AudioClip>("Audio/smg" + (i + 1)); if (sc != null) gunS[i] = sc;
+            var shc = Resources.Load<AudioClip>("Audio/shotgun" + (i + 1)); if (shc != null) gunSh[i] = shc;
+            gunCIn[i] = Resources.Load<AudioClip>("Audio/rifle" + (i + 1) + "_in");
+            gunPIn[i] = Resources.Load<AudioClip>("Audio/pistol" + (i + 1) + "_in");
+            gunSIn[i] = Resources.Load<AudioClip>("Audio/smg" + (i + 1) + "_in");
+            gunShIn[i] = Resources.Load<AudioClip>("Audio/shotgun" + (i + 1) + "_in");
         }
-        gunSh = Resources.Load<AudioClip>("Audio/shotgun1"); if (gunSh == null) gunSh = gunC[0];
         var lc = Resources.Load<AudioClip>("Audio/magout"); if (lc != null) cMagOut = lc;
         lc = Resources.Load<AudioClip>("Audio/magin"); if (lc != null) cMagIn = lc;
         lc = Resources.Load<AudioClip>("Audio/charge"); if (lc != null) cCharge = lc;
@@ -2638,6 +2651,29 @@ public partial class FpsGame : MonoBehaviour
     // second, so the old path stacked sixteen copies of the same tail on one source: that is the
     // repeating, swimming sound that was reported. A new shot now cuts the tail of the last one
     // when they are close, and the pitch moves a little so no two shots are identical.
+    // the enemy's own weapon by distance: close-up takes under 25 m, then the 40, 120 and 300 m sets
+    AudioClip EnemyShot(float d)
+    {
+        AudioClip c = null;
+        if (d <= 25f) c = gunNear[UnityEngine.Random.Range(0, gunNear.Length)];
+        else if (d <= 60f) c = gunFar40[UnityEngine.Random.Range(0, 4)];
+        else if (d <= 160f) c = gunFar120[UnityEngine.Random.Range(0, 4)];
+        else c = gunFar300[UnityEngine.Random.Range(0, 4)];
+        return c != null ? c : gunC[0];
+    }
+    // is there a roof over the player right now: the indoor takes of the weapons carry a room tail.
+    // RaycastAll and skip anything inside 1.2 m, so the player's own capsule is never mistaken for a roof.
+    bool Roofed()
+    {
+        if (Time.time - roofT < 0.5f) return roofed;
+        roofT = Time.time;
+        var hits = Physics.RaycastAll(cam.position + Vector3.up * 0.2f, Vector3.up, 9f, ~0, QueryTriggerInteraction.Ignore);
+        float best = 99f;
+        for (int i = 0; i < hits.Length; i++)
+            if (hits[i].distance > 1.2f && hits[i].distance < best) best = hits[i].distance;
+        roofed = best < 8.5f;
+        return roofed;
+    }
     void PlayGun(AudioClip c, float v)
     {
         if (sGun == null || c == null) return;
@@ -2656,13 +2692,14 @@ public partial class FpsGame : MonoBehaviour
         e.src.PlayOneShot(c, vol);
         e.gunT = now;
     }
-    void PlayUi() { if (sUi != null) sUi.PlayOneShot(cUi, 0.8f); }
+    void PlayUi() { if (Sfx.I != null && Sfx.I.HasClick) Sfx.I.Click(); else if (sUi != null) sUi.PlayOneShot(cUi, 0.8f); }
     void PlayTest(int i)
     {
         if (sFx == null) return;
-        if (i == 0) sUi.PlayOneShot(cTone, 0.8f);
+        if (i == 0) { if (Sfx.I != null && Sfx.I.HasClick) Sfx.I.Click(); else sUi.PlayOneShot(cTone, 0.8f); }
         else if (i == 1) sFx.PlayOneShot(gunC[1], 0.9f);
         else if (i == 2) sUi.PlayOneShot(cMusicTest, 0.9f);
+        else if (cCallContact != null) sVoice.PlayOneShot(cCallContact, 0.9f);
         else sVoice.PlayOneShot(cTone, 0.8f);
     }
 
@@ -4046,7 +4083,7 @@ public partial class FpsGame : MonoBehaviour
     {
         bool tile = cc.transform.position.y < -1f; int v = UnityEngine.Random.Range(0, 6);
         float vol = Mathf.Clamp(0.25f + hs * 0.08f, 0.2f, 0.8f) * (crouchT > 0.5f ? 0.5f : 1f) * FpsSettings.footsteps;
-        if (Sfx.I != null) Sfx.I.Step(tile, vol); else PlayFx(tile ? stepTile[v] : stepOut[v], vol);
+        if (Sfx.I != null) { Sfx.I.SetIndoor(tile); Sfx.I.Step(tile, vol); } else PlayFx(tile ? stepTile[v] : stepOut[v], vol);
     }
 
     void UpdateFlicker()
@@ -4110,12 +4147,26 @@ public partial class FpsGame : MonoBehaviour
         {
             // brass leaves the ejection port behind the barrel, never the muzzle
             EjectShell(muzzle.position - cam.forward * 0.34f + cam.right * 0.03f + cam.up * 0.03f, cam.forward);
+            if (Sfx.I != null) Sfx.I.Casing();
         }
         float gv = (curW == 1 ? 0.85f : 1f) * (attSup ? 0.5f : 1f);
-        if (curW == 3) PlayGun(gunSh, gv);
-        else if (curW == 5) PlayGun(gunSh, gv * 1.15f);
-        else if (curW == 6) PlayGun(gunC[UnityEngine.Random.Range(0, 3)], gv * 0.95f);
-        else PlayGun((curW == 0 ? gunC : curW == 1 ? gunP : gunS)[UnityEngine.Random.Range(0, 3)], gv);
+        // one of five real takes, and its room-tail twin when the player is under a roof
+        int gi = UnityEngine.Random.Range(0, 5);
+        AudioClip sOut, sIn;
+        if (curW == 3 || curW == 5) { sOut = gunSh[gi]; sIn = gunShIn[gi]; }
+        else if (curW == 6) { sOut = gunC[gi]; sIn = gunCIn[gi]; }
+        else
+        {
+            var so = curW == 0 ? gunC : curW == 1 ? gunP : gunS;
+            var si = curW == 0 ? gunCIn : curW == 1 ? gunPIn : gunSIn;
+            sOut = so[gi]; sIn = si[gi];
+        }
+        if (sOut == null) sOut = gunC[0];
+        if (Roofed() && sIn != null) sOut = sIn;
+        if (curW == 3) PlayGun(sOut, gv);
+        else if (curW == 5) PlayGun(sOut, gv * 1.15f);
+        else if (curW == 6) PlayGun(sOut, gv * 0.95f);
+        else PlayGun(sOut, gv);
         // smoke leaves the muzzle after the flash: a small puff that grows, fades and comes from the
         // pool, so a burst leaves a haze over the barrel instead of a new object per bullet
         if (muzzle != null) SpawnGlow(muzzle.position + cam.forward * 0.18f, 0.04f, 0.15f, 0.70f, new Color(0.72f, 0.73f, 0.76f, 0.15f), true);
@@ -4290,7 +4341,7 @@ public partial class FpsGame : MonoBehaviour
         if (Vfx.Ready) Vfx.Impact(h.point, h.normal, s);
         if (Sfx.I != null)
         {
-            if (s == 0 || s == 1) Sfx.I.ImpactHard();
+            Sfx.I.Impact(s);
             if (s == 1 && UnityEngine.Random.value < 0.4f) Sfx.I.Ricochet();
         }
     }
