@@ -78,7 +78,15 @@ public partial class FpsGame : MonoBehaviour
         public float poseAge; public bool poseFixed; public float bindHip, bindHead;
         // straight-line blocked: the direction he slides along the wall with and how long it stays
         // valid, so he does not re-probe and twitch between two sides every frame
-        public Vector3 steer; public float steerT; }
+        public Vector3 steer; public float steerT;
+        // a base of fire that stands still is a target. He fires from A, walks to B while his mate
+        // moves, and fires again from there, so the man covering you is a man you can see moving.
+        public Vector3 supA, supB; public bool supToB;
+        // buddy pair: who he is paired with in his squad, and whether he is the one with the
+        // trigger this couple of seconds or the one who runs while his partner fires
+        public int pair; public bool pairShooter; public bool hunted;
+        // the beat at the edge of cover: he stands still, aims, and only then fires
+        public float aimT; public bool aimed; }
     readonly List<Enemy> enemies = new List<Enemy>();
     // how often the straight line to a goal was blocked, how often a side worked instead, and the
     // side angles that are tried. Numbers in the build log instead of "they look frozen".
@@ -110,6 +118,10 @@ public partial class FpsGame : MonoBehaviour
         return 6;
     }
     readonly int[] teamKills = new int[2];
+    // buddy pairs: when the two roles in a pair swap, and which way round they are now
+    readonly float[] pairSwapT = new float[2];
+    readonly bool[] pairFlip = new bool[2];
+    static int pairLogs;
     readonly float[] squadNext = new float[2];
     readonly AIState[] squadOrder = new AIState[2];
     readonly float[] squadWave = new float[2];
@@ -1874,6 +1886,29 @@ public partial class FpsGame : MonoBehaviour
         e.src.PlayOneShot(c, vol);
     }
 
+    // ---- SQUAD CALLS. A squad that says nothing reads as four men who happen to be in the same
+    // place. These are the three lines that make a fight read as a story in order: I see him
+    // (contact), cover me while I move, and he is gone so I am going after him. One voice at a
+    // time per squad, with a gap, so the four of them do not talk over each other.
+    readonly float[] callT = new float[2];
+    static int callLogs;
+    void SquadCall(Enemy e, int kind)
+    {
+        if (!SoldierVoice || e == null || e.src == null) return;
+        if (e.team < 0 || e.team > 1) return;
+        if (Time.time < callT[e.team]) return;
+        AudioClip c = kind == 0 ? cCallContact : kind == 1 ? cCallCover : cCallMove;
+        if (c == null) return;
+        callT[e.team] = Time.time + (kind == 0 ? 3f : kind == 1 ? 4f : 5f);
+        Say(e, c, 0.95f, 0f);
+        if (callLogs < 60)
+        {
+            callLogs++;
+            Debug.Log("SOLDIER CALL team=" + e.team + " " + (kind == 0 ? "CONTACT" : kind == 1 ? "COVER ME" : "GOING AFTER HIM")
+                + " from " + e.t.name + " in " + e.st);
+        }
+    }
+
     void PlayAt(Enemy e, AudioClip c, float vol)
     {
         if (e == null || e.src == null || c == null) return;
@@ -1943,10 +1978,59 @@ public partial class FpsGame : MonoBehaviour
         feedT.Add(4f); if (feedT.Count > 4) { feedT.RemoveAt(0); feedText.RemoveAt(0); }
     }
 
+    // BUDDY PAIRS. Fire discipline used to be one trigger token per squad: whoever grabbed it
+    // fired and the rest waited their turn, which still reads as four men taking turns rather
+    // than two men working together. Now the squad works in pairs. In each pair one man has the
+    // trigger and one man moves, and the two swap every two to three seconds. At most two men in
+    // a squad can fire at once, and the other two are visibly running somewhere, which is what a
+    // firefight looks like from the other side of the yard.
+    void PairTick()
+    {
+        for (int t = 0; t < 2; t++)
+        {
+            if (Time.time < pairSwapT[t]) continue;
+            pairSwapT[t] = Time.time + UnityEngine.Random.Range(2f, 3f);
+            pairFlip[t] = !pairFlip[t];
+            int shooters = 0, movers = 0;
+            for (int i = 0; i < enemies.Count; i++)
+            {
+                var o = enemies[i];
+                if (o.team != t || o.hp <= 0f || !o.t.gameObject.activeSelf) continue;
+                if (o.pairShooter) shooters++; else movers++;
+            }
+            if (pairLogs < 40)
+            {
+                pairLogs++;
+                Debug.Log("SOLDIER PAIR team=" + t + " roles swap: shooting=" + shooters + " moving=" + movers);
+            }
+        }
+        for (int t = 0; t < 2; t++)
+        {
+            int k = 0, alive = 0;
+            for (int i = 0; i < enemies.Count; i++)
+            {
+                var o = enemies[i];
+                if (o.team == t && o.hp > 0f && o.t.gameObject.activeSelf) alive++;
+            }
+            for (int i = 0; i < enemies.Count; i++)
+            {
+                var o = enemies[i];
+                if (o.team != t || o.hp <= 0f || !o.t.gameObject.activeSelf) continue;
+                o.pair = k / 2;
+                // the last man standing never loses his trigger to a role swap
+                bool was = o.pairShooter;
+                o.pairShooter = alive <= 1 || ((k % 2) == 0) != pairFlip[t];
+                if (was != o.pairShooter) o.holdFire = 0f;   // a fresh role starts its wait clean
+                k++;
+            }
+        }
+    }
+
     void UpdateEnemies(float dt)
     {
         var pp = cc.transform.position;
         HearPlayer(dt, pp);
+        PairTick();
         foreach (var e in enemies)
         {
             if (!e.t.gameObject.activeSelf) continue;
@@ -1989,7 +2073,7 @@ public partial class FpsGame : MonoBehaviour
                 if (first) e.react = UnityEngine.Random.Range(0.14f, 0.30f) * (e.kind == 1 ? 0.72f : e.kind == 2 ? 1.3f : 1f);
                 e.lastSeen = 0f; e.lastKnown = tp;
                 e.aware = Mathf.Min(1f, e.aware + dt * 4.2f);
-                if (first) { Say(e, voiceShout, 0.85f, 3f); Say(e, cCallContact, 1f, 0f); }
+                if (first) { Say(e, voiceShout, 0.85f, 3f); SquadCall(e, 0); }
             }
             else
             {
@@ -2011,7 +2095,7 @@ public partial class FpsGame : MonoBehaviour
                 else foes++;
             }
             UpdateDirector(dt);
-            e.stT += dt; e.think -= dt; e.nadeCd -= dt;
+            e.stT += dt; e.think -= dt; e.nadeCd -= dt; e.aimT = Mathf.Max(0f, e.aimT - dt);
             if (Time.time > squadNext[e.team])
             {
                 squadNext[e.team] = Time.time + Mathf.Lerp(6f, 2.5f, aiAggro) * UnityEngine.Random.Range(0.85f, 1.15f);
@@ -2059,6 +2143,9 @@ public partial class FpsGame : MonoBehaviour
                 {
                     if (actLogs < 160) { actLogs++; Debug.Log("SOLDIER ACT " + e.t.name + " " + e.role + " " + e.st + "->" + next + " seen=" + (canSee ? 1 : 0) + " aware=" + e.aware.ToString("0.00") + " d=" + d.ToString("0") + " mag=" + e.mag + " react=" + e.react.ToString("0.00")); }
                     e.st = next; e.stT = 0f; e.cover = Vector3.zero; e.peek = Vector3.zero; e.flankSide = UnityEngine.Random.value < 0.5f ? -1 : 1;
+                    e.supA = Vector3.zero; e.supB = Vector3.zero; e.supToB = false;
+                    // the man who is about to run asks the one with the trigger to keep firing
+                    if ((next == AIState.Cover || next == AIState.Flank) && !e.pairShooter) SquadCall(e, 1);
                 }
             }
             Vector3 goal = ep; bool move = false; bool hunting = false;
@@ -2085,15 +2172,48 @@ public partial class FpsGame : MonoBehaviour
                         var side = Vector3.Cross(Vector3.up, tp - ep); side.y = 0f;
                         if (side.sqrMagnitude > 0.01f) e.peek = ep + side.normalized * (UnityEngine.Random.value < 0.5f ? -1.7f : 1.7f);
                     }
-                    if (e.peek != Vector3.zero && canSee) e.peek = Vector3.zero;
                     goal = e.peek != Vector3.zero ? e.peek : e.cover;
                     move = Vector3.Distance(ep, goal) > 0.8f;
+                    // PEEK, AIM, FIRE, DUCK. The beats used to overlap: he stepped out of cover and
+                    // fired in the same second, so a muzzle appeared from behind a wall with no
+                    // warning at all. Now he stops at the edge and aims for a fifth of a second in
+                    // which nothing happens, then fires; when the burst ends he steps back inside.
+                    if (!canSee) e.aimed = false;
+                    if (e.peek != Vector3.zero && canSee)
+                    {
+                        move = false;
+                        if (!e.aimed) { e.aimed = true; e.aimT = 0.22f; }
+                    }
                     if (e.stT > 6f) { e.st = AIState.Advance; e.stT = 0f; e.cover = Vector3.zero; e.peek = Vector3.zero; }
                     break;
                 case AIState.Suppress:
-                    move = false;
+                {
+                    // He used to plant his feet for two and a half seconds, which from the player's
+                    // side is a man standing in the open waiting to be shot. Now he fires a burst
+                    // from where he is, shifts two to four metres sideways, and fires again from
+                    // there: the base of fire keeps its head down and keeps moving. His spread is
+                    // already the widest of any soldier, so the shots he sends while walking read
+                    // as suppression rather than as a man aiming.
+                    if (e.supA == Vector3.zero) { e.supA = ep; e.supB = Vector3.zero; e.supToB = false; }
+                    if (e.supB == Vector3.zero && e.stT > 0.8f)
+                    {
+                        var side = Vector3.Cross(Vector3.up, tp - ep); side.y = 0f;
+                        if (side.sqrMagnitude < 0.01f) side = e.t.right;
+                        var cand = e.supA + side.normalized * (UnityEngine.Random.value < 0.5f ? -1f : 1f) * UnityEngine.Random.Range(2.5f, 4.5f);
+                        RaycastHit gh;
+                        e.supB = Physics.Raycast(cand + Vector3.up * 4f, Vector3.down, out gh, 9f, NavMask) ? gh.point : e.supA;
+                        e.supToB = true;
+                        if (aiStepLog < 60)
+                        {
+                            aiStepLog++;
+                            Debug.Log("SOLDIER SUPPRESS " + e.t.name + " shifts " + Vector3.Distance(e.supA, e.supB).ToString("0.0") + "m sideways and keeps firing");
+                        }
+                    }
+                    goal = e.supToB ? e.supB : e.supA;
+                    move = Vector3.Distance(ep, goal) > 0.6f;
                     if (e.stT > 2.4f) { e.st = AIState.Cover; e.stT = 0f; e.cover = Vector3.zero; }
                     break;
+                }
                 case AIState.Flank:
                     if (e.cover == Vector3.zero)
                     {
@@ -2123,8 +2243,25 @@ public partial class FpsGame : MonoBehaviour
                     // spawns until somebody happened to walk into its line of sight. That is the
                     // "they are standing, they are not running" in the screenshot. With no contact for
                     // nine seconds he hunts now - the player's position, through the waypoint graph.
-                    hunting = e.lastSeen > 9f && cc != null;
+                    bool huntsNow = e.lastSeen > 9f && cc != null;
+                    if (huntsNow && !e.hunted) SquadCall(e, 2);
+                    e.hunted = huntsNow;
+                    hunting = huntsNow;
                     var advGoal = hunting ? cc.transform.position : e.lastKnown;
+                    // SQUAD ADVANCE. Four men handed the same point walk the same line and arrive as
+                    // one clump, which reads as a single body with four heads. Each man now takes a
+                    // slot on a line abreast around the squad's anchor - two metres apart, centred on
+                    // the point the squad is moving to - so the squad comes at you across the width of
+                    // the room instead of stacking in one square metre of it.
+                    {
+                        var toA = advGoal - ep; toA.y = 0f;
+                        if (toA.sqrMagnitude > 1f)
+                        {
+                            var side = Vector3.Cross(Vector3.up, toA.normalized);
+                            int slotIdx = e.pair * 2 + (e.pairShooter ? 0 : 1);
+                            advGoal += side * ((slotIdx - 1.5f) * 2.2f);
+                        }
+                    }
                     goal = advGoal; move = Vector3.Distance(ep, advGoal) > 2.5f;
                     if (move)
                     {
@@ -2176,9 +2313,11 @@ public partial class FpsGame : MonoBehaviour
                 // once, which is what the first build's log showed. A slot nobody claims for 2.5 s
                 // is taken anyway, so a squad can never go silent.
                 int slot = (e.team == 0 ? 0 : 2) + (e.st == AIState.Suppress ? 1 : 0);
-                bool mayFire = Time.time >= fireToken[slot];
+                bool mayFire = e.pairShooter && Time.time >= fireToken[slot];
                 if (mayFire) e.holdFire = 0f;
-                else { e.holdFire += dt; if (e.holdFire > 2.5f) mayFire = true; }
+                // only a man whose pair gave him the trigger gets the silence escape; the man who
+                // is meant to be running does not steal it back after two and a half seconds
+                else if (e.pairShooter) { e.holdFire += dt; if (e.holdFire > 2.5f) mayFire = true; }
                 e.shootCd -= dt;
                 if (e.reloadT > 0f)
                 {
@@ -2193,7 +2332,7 @@ public partial class FpsGame : MonoBehaviour
                     if (e.stT > 0.9f && e.st != AIState.Advance && e.st != AIState.Flank && e.st != AIState.Retreat)
                     { e.st = AIState.Flank; e.stT = 0f; e.cover = Vector3.zero; e.peek = Vector3.zero; }
                 }
-                else if (e.shootCd <= 0f && e.react <= 0f)
+                else if (e.shootCd <= 0f && e.react <= 0f && e.aimT <= 0f)
                 {
                     float baseCd = e.cls == 1 ? UnityEngine.Random.Range(1.8f, 2.8f) : e.cls == 2 ? UnityEngine.Random.Range(0.11f, 0.18f) : e.cls == 3 ? UnityEngine.Random.Range(0.32f, 0.55f) : (e.st == AIState.Suppress ? UnityEngine.Random.Range(0.3f, 0.6f) : UnityEngine.Random.Range(0.45f, 1.05f));
                     e.shootCd = baseCd * Mathf.Lerp(1.35f, 0.72f, aiAggro);
@@ -2214,7 +2353,7 @@ public partial class FpsGame : MonoBehaviour
                             else if (o.holdFire > 0.05f) holding++;
                         }
                         fireLogs++;
-                        Debug.Log("SOLDIER FIRE team=" + e.team + " shooting=" + shooting + " holding=" + holding + " d=" + d.ToString("0"));
+                        Debug.Log("SOLDIER FIRE team=" + e.team + " shooting=" + shooting + " holding=" + holding + " role=" + (e.pairShooter ? "shooter" : "mover") + " d=" + d.ToString("0"));
                     }
                     // The round leaves the weapon, not his face. The flash, the tracer and the smoke
                     // all start at the Muzzle child the weapon carries; without one they start at
@@ -2249,6 +2388,9 @@ public partial class FpsGame : MonoBehaviour
                     // a burst ends and a magazine runs out, and both cost him time in which he is
                     // not shooting at you: that pause is most of what makes a fight feel like one
                     e.mag--; e.burst--;
+                    // the burst is over: he steps back behind the wall instead of standing out in
+                    // the open with an empty rifle, which is the beat that makes cover read as cover
+                    if (e.st == AIState.Cover && e.burst <= 0) { e.peek = Vector3.zero; e.aimed = false; }
                     if (e.mag <= 0)
                     {
                         e.reloadT = UnityEngine.Random.Range(1.9f, 2.7f);
