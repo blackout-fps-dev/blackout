@@ -96,7 +96,7 @@ public static class ShotCapture
         return e.GetType().Name + ": " + e.Message + " @ " + st.Trim();
     }
 
-    class Shot { public string name; public Vector3 pos; public float yaw, pitch, ads; public int weapon = -1, lookEnemy = -1; public int grip = -1, off = -1; public bool lookMid, fire, noView; public float follow, frame; }
+    class Shot { public string name; public Vector3 pos; public float yaw, pitch, ads; public int weapon = -1, lookEnemy = -1; public int grip = -1, off = -1, size = -1; public bool lookMid, fire, noView; public float follow, frame; }
 
     static IEnumerator Sequence()
     {
@@ -202,6 +202,10 @@ public static class ShotCapture
         shots.Add(new Shot { name = "h2_hands_off1", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 0, grip = 0, off = 1 });
         shots.Add(new Shot { name = "h3_hands_off2", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 0, grip = 0, off = 2 });
         shots.Add(new Shot { name = "h4_hands_off3", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 0, grip = 0, off = 3 });
+        // the size question, judged in one build: two scales and one rig pushed back from the eye
+        shots.Add(new Shot { name = "h5_hip_s35", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 0, grip = 0, size = 0 });
+        shots.Add(new Shot { name = "h6_hip_s28", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 0, grip = 0, size = 1 });
+        shots.Add(new Shot { name = "h7_hip_back", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 0, grip = 0, size = 2 });
         shots.Add(new Shot { name = "43_hands_pistol", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 1, grip = 1 });
         shots.Add(new Shot { name = "44_hands_knife", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 4, grip = 2 });
         shots.Add(new Shot { name = "45_hands_grenade", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 0, grip = 3, noView = false });
@@ -472,6 +476,7 @@ public static class ShotCapture
             if (s.weapon >= 0) { game.CapWeapon(s.weapon); wait = 20; }
             if (s.grip >= 0) { game.CapHandsGrip(s.grip); wait = 20; }
             if (s.off >= 0) { game.CapHandsBias(s.off); wait = 20; }
+            if (s.size >= 0) { game.CapHandsSize(s.size); wait = 20; }
             float yaw = s.yaw, pitch = s.pitch;
             // an enemy keeps walking while the shots are taken, so aim at where it is now
             if (s.lookEnemy >= 0) { yaw = YawTo(s.pos + Vector3.up * 1.62f, game.CapEnemy(s.lookEnemy) + Vector3.up * 1.05f); pitch = -6f; }

@@ -102,6 +102,37 @@ public class HandsRig : MonoBehaviour
         }
         gunRenderers = list.ToArray();
 
+        // glTFast brings the model's own materials and the arms came out as black metal in the capture,
+        // which reads as an armoured glove, not a hand: the skin is set here from the model's own base
+        // colour map, unlit by any metalness, so the hand is skin in every frame
+        var skinTex = Resources.Load<Texture2D>("Hands/AK74M/textures/arms_baseColor");
+        var skinNor = Resources.Load<Texture2D>("Hands/AK74M/textures/arms_normal");
+        var skinShader = Shader.Find("Standard");
+        int skinned = 0;
+        if (skinShader != null)
+        {
+            foreach (var r0 in inst.GetComponentsInChildren<Renderer>())
+            {
+                if (r0 == null) continue;
+                bool isGun = false;
+                foreach (var m in r0.sharedMaterials)
+                    if (m != null && m.name.ToLower().Contains("ak74m")) isGun = true;
+                if (isGun) continue;
+                var skinMat = new Material(skinShader);
+                if (skinTex != null) skinMat.mainTexture = skinTex;
+                if (skinNor != null) { skinMat.SetTexture("_BumpMap", skinNor); skinMat.EnableKeyword("_NORMALMAP"); }
+                skinMat.SetFloat("_Metallic", 0f);
+                skinMat.SetFloat("_Glossiness", 0.22f);
+                skinMat.color = Color.white;
+                var mats = r0.sharedMaterials;
+                for (int i = 0; i < mats.Length; i++) mats[i] = skinMat;
+                r0.sharedMaterials = mats;
+                skinned++;
+            }
+        }
+        Debug.Log("HANDS: skin material " + (skinTex != null ? "with base colour" : "NO TEXTURE FOUND")
+            + " on " + skinned + " renderers");
+
         // The model is authored at whatever unit its author used, and the rig has to end up the size of a
         // real rifle in front of a real camera. Measure the rifle mesh and scale to a known length, then
         // put the model's own camera bone on the camera once, at bind pose. Doing this every frame moved

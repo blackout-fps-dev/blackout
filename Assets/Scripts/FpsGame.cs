@@ -2616,6 +2616,21 @@ public class FpsGame : MonoBehaviour
         handsRig.SetBias(p, sc[i], eu[i]);
     }
 
+    // capture only: the size question, so one build answers it instead of one build per guess
+    public void CapHandsSize(int v)
+    {
+        if (handsRig == null) { Debug.Log("HANDS: size asked for with no rig"); return; }
+        float[] sc = { 0.35f, 0.28f, 0.50f };
+        Vector3[] p = {
+            new Vector3(0.14f, -0.18f, 0.42f),
+            new Vector3(0.14f, -0.18f, 0.42f),
+            new Vector3(0.16f, -0.20f, 0.62f),
+        };
+        int i = Mathf.Clamp(v, 0, 2);
+        handsRig.SetBias(p[i], sc[i], Vector3.zero);
+        Debug.Log("HANDS: size " + sc[i].ToString("F2") + " offset " + p[i].ToString("F2"));
+    }
+
     public void CapHandsGrip(int g)
     {
         // a grenade or an empty hand is not holding the rifle, so the rifle leaves the frame for those
