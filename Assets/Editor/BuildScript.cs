@@ -7,6 +7,8 @@ using UnityEngine;
 // Unity Build Automation entry point: BuildScript.BuildAndroid
 public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
 {
+    // this branch exists to photograph the street block and nothing else
+    public const bool BlackoutCityOnly = true;
     public int callbackOrder { get { return 0; } }
     public void OnPreprocessBuild(BuildReport report)
     {
