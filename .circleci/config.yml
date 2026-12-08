@@ -1,4 +1,4 @@
-# CircleCI build for BLACKOUT (branch build-all).
+# CircleCI build for BLACKOUT (branch build-everything).
 # Same docker image and same steps as ci/gitlab-ci.yml, which stays the documented fallback.
 # Env vars the job needs (Project Settings -> Environment Variables, all secret):
 #   UNITY_EMAIL, UNITY_PASSWORD            the Unity account that activates the Personal licence
@@ -60,4 +60,4 @@ workflows:
       - android:
           filters:
             branches:
-              only: build-all
+              only: build-everything
