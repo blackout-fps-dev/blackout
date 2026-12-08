@@ -84,7 +84,9 @@ public partial class FpsGame : MonoBehaviour
         public Vector3 supA, supB; public bool supToB;
         // buddy pair: who he is paired with in his squad, and whether he is the one with the
         // trigger this couple of seconds or the one who runs while his partner fires
-        public int pair; public bool pairShooter; public bool hunted; }
+        public int pair; public bool pairShooter; public bool hunted;
+        // the beat at the edge of cover: he stands still, aims, and only then fires
+        public float aimT; public bool aimed; }
     readonly List<Enemy> enemies = new List<Enemy>();
     // how often the straight line to a goal was blocked, how often a side worked instead, and the
     // side angles that are tried. Numbers in the build log instead of "they look frozen".
@@ -2093,7 +2095,7 @@ public partial class FpsGame : MonoBehaviour
                 else foes++;
             }
             UpdateDirector(dt);
-            e.stT += dt; e.think -= dt; e.nadeCd -= dt;
+            e.stT += dt; e.think -= dt; e.nadeCd -= dt; e.aimT = Mathf.Max(0f, e.aimT - dt);
             if (Time.time > squadNext[e.team])
             {
                 squadNext[e.team] = Time.time + Mathf.Lerp(6f, 2.5f, aiAggro) * UnityEngine.Random.Range(0.85f, 1.15f);
@@ -2170,9 +2172,18 @@ public partial class FpsGame : MonoBehaviour
                         var side = Vector3.Cross(Vector3.up, tp - ep); side.y = 0f;
                         if (side.sqrMagnitude > 0.01f) e.peek = ep + side.normalized * (UnityEngine.Random.value < 0.5f ? -1.7f : 1.7f);
                     }
-                    if (e.peek != Vector3.zero && canSee) e.peek = Vector3.zero;
                     goal = e.peek != Vector3.zero ? e.peek : e.cover;
                     move = Vector3.Distance(ep, goal) > 0.8f;
+                    // PEEK, AIM, FIRE, DUCK. The beats used to overlap: he stepped out of cover and
+                    // fired in the same second, so a muzzle appeared from behind a wall with no
+                    // warning at all. Now he stops at the edge and aims for a fifth of a second in
+                    // which nothing happens, then fires; when the burst ends he steps back inside.
+                    if (!canSee) e.aimed = false;
+                    if (e.peek != Vector3.zero && canSee)
+                    {
+                        move = false;
+                        if (!e.aimed) { e.aimed = true; e.aimT = 0.22f; }
+                    }
                     if (e.stT > 6f) { e.st = AIState.Advance; e.stT = 0f; e.cover = Vector3.zero; e.peek = Vector3.zero; }
                     break;
                 case AIState.Suppress:
@@ -2321,7 +2332,7 @@ public partial class FpsGame : MonoBehaviour
                     if (e.stT > 0.9f && e.st != AIState.Advance && e.st != AIState.Flank && e.st != AIState.Retreat)
                     { e.st = AIState.Flank; e.stT = 0f; e.cover = Vector3.zero; e.peek = Vector3.zero; }
                 }
-                else if (e.shootCd <= 0f && e.react <= 0f)
+                else if (e.shootCd <= 0f && e.react <= 0f && e.aimT <= 0f)
                 {
                     float baseCd = e.cls == 1 ? UnityEngine.Random.Range(1.8f, 2.8f) : e.cls == 2 ? UnityEngine.Random.Range(0.11f, 0.18f) : e.cls == 3 ? UnityEngine.Random.Range(0.32f, 0.55f) : (e.st == AIState.Suppress ? UnityEngine.Random.Range(0.3f, 0.6f) : UnityEngine.Random.Range(0.45f, 1.05f));
                     e.shootCd = baseCd * Mathf.Lerp(1.35f, 0.72f, aiAggro);
@@ -2377,6 +2388,9 @@ public partial class FpsGame : MonoBehaviour
                     // a burst ends and a magazine runs out, and both cost him time in which he is
                     // not shooting at you: that pause is most of what makes a fight feel like one
                     e.mag--; e.burst--;
+                    // the burst is over: he steps back behind the wall instead of standing out in
+                    // the open with an empty rifle, which is the beat that makes cover read as cover
+                    if (e.st == AIState.Cover && e.burst <= 0) { e.peek = Vector3.zero; e.aimed = false; }
                     if (e.mag <= 0)
                     {
                         e.reloadT = UnityEngine.Random.Range(1.9f, 2.7f);
