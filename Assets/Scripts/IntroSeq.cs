@@ -157,7 +157,9 @@ public partial class FpsGame
             Vector3 d = introWalkTo - introWalkFrom; d.y = 0f;
             if (d.sqrMagnitude > 0.01f) go.transform.rotation = Quaternion.LookRotation(d.normalized, Vector3.up);
             introSoldier = go.transform;
-            introHuman = Human.Create(introSoldier, matSkin, matSkin, matDark, LookUniform, null);
+            // the man in the intro is the player's own soldier, so he wears the model picked on the
+            // customization screen, not the default one
+            introHuman = Human.Create(introSoldier, matSkin, matSkin, matDark, LookUniform, null, LookModel);
             if (introHuman != null)
             {
                 Human.Dress(introHuman.visual, LookUniform);
