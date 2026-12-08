@@ -37,7 +37,6 @@ public static class ShotCapture
 
     public static void Run()
     {
-        if (System.Environment.GetEnvironmentVariable("BLACKOUT_CITY") == "1") { CityRun(); return; }
         try
         {
             Directory.CreateDirectory("Shots");
@@ -78,6 +77,7 @@ public static class ShotCapture
 
     static void Finish(int code)
     {
+        try { Time.captureFramerate = 0; } catch { }
         SessionState.SetBool(ACTIVE, false);
         try { EditorApplication.update -= Tick; } catch { }
         Debug.Log("SHOTS: exiting " + code);
@@ -97,7 +97,7 @@ public static class ShotCapture
         return e.GetType().Name + ": " + e.Message + " @ " + st.Trim();
     }
 
-    class Shot { public string name; public Vector3 pos; public float yaw, pitch, ads; public int weapon = -1, lookEnemy = -1; public int grip = -1, off = -1, size = -1; public bool lookMid, fire, noView; public float follow, frame; }
+    class Shot { public string name; public Vector3 pos; public float yaw, pitch, ads; public int weapon = -1, lookEnemy = -1; public bool lookMid, fire, noView; public float follow, frame; }
 
     static IEnumerator Sequence()
     {
@@ -109,6 +109,7 @@ public static class ShotCapture
             yield return null;
         }
         Debug.Log("SHOTS: play mode is running");
+        Time.captureFramerate = 30;
         n = 0;
         while (!FpsGame.Ready)
         {
@@ -194,25 +195,6 @@ public static class ShotCapture
         }
         shots.Add(new Shot { name = "06_viewmodel", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 0 });
         shots.Add(new Shot { name = "07_viewmodel_ads", pos = st, yaw = yaw0, pitch = 0f, ads = 1f, weapon = 0 });
-        // one frame per grip state, so the whole unified rig can be judged from the build itself
-        shots.Add(new Shot { name = "41_hands_hip", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 0, grip = 0 });
-        shots.Add(new Shot { name = "42_hands_ads", pos = st, yaw = yaw0, pitch = 0f, ads = 1f, weapon = 0, grip = 0 });
-        // the same hip pose in four placements: one build then decides where the rig belongs instead of
-        // one build per guess
-        shots.Add(new Shot { name = "h1_hands_off0", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 0, grip = 0, off = 0 });
-        shots.Add(new Shot { name = "h2_hands_off1", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 0, grip = 0, off = 1 });
-        shots.Add(new Shot { name = "h3_hands_off2", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 0, grip = 0, off = 2 });
-        shots.Add(new Shot { name = "h4_hands_off3", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 0, grip = 0, off = 3 });
-        // the size question, judged in one build: two scales and one rig pushed back from the eye
-        shots.Add(new Shot { name = "h5_hip_s35", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 0, grip = 0, size = 0 });
-        shots.Add(new Shot { name = "h6_hip_s28", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 0, grip = 0, size = 1 });
-        shots.Add(new Shot { name = "h7_hip_back", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 0, grip = 0, size = 2 });
-        shots.Add(new Shot { name = "43_hands_pistol", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 1, grip = 1 });
-        shots.Add(new Shot { name = "44_hands_knife", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 4, grip = 2 });
-        shots.Add(new Shot { name = "45_hands_grenade", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 0, grip = 3, noView = false });
-        shots.Add(new Shot { name = "47_hands_empty", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 0, grip = 4 });
-        // back to a rifle grip so the weapon is in frame for every shot after these
-        shots.Add(new Shot { name = "48_hands_restore", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 0, grip = 0 });
         // his complaint is a floating rifle, so one frame has to catch the hands with the weapon
         // actually going off rather than sitting still
         shots.Add(new Shot { name = "09_viewmodel_fire", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 0, fire = true });
@@ -390,51 +372,172 @@ public static class ShotCapture
             }
         }
 
-        // ---- enemy pass: the two things he called out. Boots on the road, close enough to see the
-        // gap between sole and tarmac, and a soldier who has actually noticed the player standing in
-        // front of him with nothing in between.
+        // ---- enemy pass: the two things he called out. A whole man, head to boots, with the road
+        // under them so the gap can be judged by eye; the same man a third of a second later, so
+        // sliding shows up as two identical poses; and a soldier who has actually noticed the player
+        // standing in front of him with nothing in between.
         string erep = "";
         try { erep = game.CapEnemyReport(); } catch { }
-        if (!string.IsNullOrEmpty(erep)) Debug.Log("ENEMYREPORT\n" + erep);
+        if (!string.IsNullOrEmpty(erep)) Debug.Log("SOLDIER REPORT\n" + erep);
         int rival = -1;
         try { rival = game.CapRival(); } catch { }
-        if (rival >= 0 && game.CapFaceEnemy(rival, 3.2f))
+        bool faced = false;
+        try { faced = rival >= 0 && game.CapFaceEnemy(rival, 4.6f); } catch { }
+        if (faced)
         {
             foreach (var f in Frames(20)) yield return null;
             Vector3 ep2 = game.CapEnemy(rival);
             Vector3 cp2 = game.CapPlayerPos + Vector3.up * 1.62f;
             float dxz = Mathf.Max(0.6f, Vector2.Distance(new Vector2(cp2.x, cp2.z), new Vector2(ep2.x, ep2.z)));
-            // boots: the camera low and the pitch on his soles, so the ground under them is in frame
-            game.CapLook(game.CapYaw, Mathf.Atan2((ep2.y + 0.05f) - cp2.y, dxz) * Mathf.Rad2Deg);
+            game.CapLook(game.CapYaw, Mathf.Atan2((ep2.y + 0.95f) - cp2.y, dxz) * Mathf.Rad2Deg);
             foreach (var f in Frames(4)) yield return null;
-            err = SafeShot("50_enemy_feet");
-            if (err != null) Debug.LogWarning("SHOTS: 50 failed " + err);
-            // the same pose a third of a second later: if these two frames match, he is sliding
+            err = SafeShot("45_enemy_full");
+            if (err != null) Debug.LogWarning("SHOTS: 45 failed " + err);
             foreach (var f in Frames(10)) yield return null;
-            err = SafeShot("51_enemy_feet_later");
-            if (err != null) Debug.LogWarning("SHOTS: 51 failed " + err);
-            // and at a man's eye height, so his size against the wall behind him is readable
-            game.CapLook(game.CapYaw, Mathf.Atan2((ep2.y + 1.05f) - cp2.y, dxz) * Mathf.Rad2Deg);
-            foreach (var f in Frames(3)) yield return null;
-            err = SafeShot("52_enemy_body");
-            if (err != null) Debug.LogWarning("SHOTS: 52 failed " + err);
+            err = SafeShot("46_enemy_full_later");
+            if (err != null) Debug.LogWarning("SHOTS: 46 failed " + err);
+            bool near = false;
+            try { near = game.CapFaceEnemy(rival, 3.2f); } catch { }
+            if (near)
+            {
+                foreach (var f in Frames(6)) yield return null;
+                Vector3 ep4 = game.CapEnemy(rival);
+                Vector3 cp4 = game.CapPlayerPos + Vector3.up * 1.62f;
+                float d4 = Mathf.Max(0.6f, Vector2.Distance(new Vector2(cp4.x, cp4.z), new Vector2(ep4.x, ep4.z)));
+                game.CapLook(game.CapYaw, Mathf.Atan2((ep4.y + 0.95f) - cp4.y, d4) * Mathf.Rad2Deg);
+                foreach (var f in Frames(3)) yield return null;
+                err = SafeShot("47_enemy_near");
+                if (err != null) Debug.LogWarning("SHOTS: 47 failed " + err);
+            }
+        }
+        // the whole squad at 12 m: one soldier can be a bad frame, twelve cannot
+        {
+            Vector3 m2 = game.CapMid();
+            if (m2 != Vector3.zero)
+            {
+                Vector3 c2 = m2 + new Vector3(0f, 1.75f, 12f);
+                game.CapPose(c2, YawTo(c2, m2), -4f, 0f);
+                foreach (var f in Frames(12)) yield return null;
+                err = SafeShot("48_enemy_squad");
+                if (err != null) Debug.LogWarning("SHOTS: 48 failed " + err);
+            }
         }
         // perception: stand 11 m in front of a live soldier with nothing between, wait three seconds,
         // then say in the log whether he noticed, whether the squad went on alert and whether anyone
         // put a round into the player
-        if (rival >= 0 && game.CapFaceEnemy(rival, 11f))
+        bool faced2 = false;
+        try { faced2 = rival >= 0 && game.CapFaceEnemy(rival, 11f); } catch { }
+        if (faced2)
         {
             foreach (var f in Frames(95)) yield return null;
             string pc = "";
             try { pc = game.CapPerception(); } catch { }
-            Debug.Log("PERCEPTIONCHECK " + pc);
+            Debug.Log("SOLDIER " + pc);
             Vector3 ep3 = game.CapEnemy(rival);
             Vector3 cp3 = game.CapPlayerPos + Vector3.up * 1.62f;
             float d3 = Mathf.Max(0.6f, Vector2.Distance(new Vector2(cp3.x, cp3.z), new Vector2(ep3.x, ep3.z)));
-            game.CapLook(game.CapYaw, Mathf.Atan2((ep3.y + 1.1f) - cp3.y, d3) * Mathf.Rad2Deg);
+            game.CapLook(game.CapYaw, Mathf.Atan2((ep3.y + 1.0f) - cp3.y, d3) * Mathf.Rad2Deg);
             foreach (var f in Frames(3)) yield return null;
-            err = SafeShot("53_perception");
-            if (err != null) Debug.LogWarning("SHOTS: 53 failed " + err);
+            err = SafeShot("49_enemy_perception");
+            if (err != null) Debug.LogWarning("SHOTS: 49 failed " + err);
+        }
+
+        // ---- staged fight: four moments of a firefight, one frame each, with the numbers in the
+        // log beside the frame so the still and the line that explains it are the same moment.
+        try { game.CapView(false); } catch { }
+        {
+            string s0 = "";
+            try { s0 = game.CapStage(0); } catch (System.Exception e5) { s0 = "SOLDIER STAGE 0 failed " + One(e5); }
+            Debug.Log(s0);
+            float t0 = Time.time;
+            int w0 = 0;
+            while (Time.time - t0 < 5f && SafeAngle() > 28f) { yield return null; w0++; }
+            Debug.Log("SOLDIER " + SafeInfo(0) + " waited=" + w0);
+            err = SafeShot("60_enemy_hear_turn");
+            if (err != null) Debug.LogWarning("SHOTS: 60 failed " + err);
+
+            string s1 = "";
+            try { s1 = game.CapStage(1); } catch (System.Exception e6) { s1 = "SOLDIER STAGE 1 failed " + One(e6); }
+            Debug.Log(s1);
+            float t1 = Time.time;
+            int w1 = 0; bool tracer = false;
+            while (Time.time - t1 < 9f) { yield return null; w1++; if (SafeFired()) { tracer = true; break; } }
+            Debug.Log("SOLDIER " + SafeInfo(1) + " waited=" + w1 + " roundInAir=" + (tracer ? 1 : 0));
+            err = SafeShot("61_enemy_fire");
+            if (err != null) Debug.LogWarning("SHOTS: 61 failed " + err);
+
+            // the seven clips on the same man, one frame each, named in the log beside the frame: a
+            // pose that is wrong is then a clip that is wrong, not a guess about which one was up
+            for (int ci = 0; ci < 7; ci++)
+            {
+                string cs = "";
+                try { cs = game.CapClipStrip(ci); } catch (System.Exception ec) { cs = "SOLDIER CLIP " + ci + " failed " + One(ec); }
+                Debug.Log(cs);
+                foreach (var f in Frames(9)) yield return null;
+                err = SafeShot("70_clip_" + ci);
+                if (err != null) Debug.LogWarning("SHOTS: 70_clip_" + ci + " failed " + err);
+            }
+            try { game.CapClipReset(); } catch { }
+
+            string s2 = "";
+            try { s2 = game.CapStage(2); } catch (System.Exception e7) { s2 = "SOLDIER STAGE 2 failed " + One(e7); }
+            Debug.Log(s2);
+            yield return WaitSec(1.6f);
+            Debug.Log("SOLDIER " + SafeInfo(2));
+            err = SafeShot("62_enemy_cover");
+            if (err != null) Debug.LogWarning("SHOTS: 62 failed " + err);
+            // and again three seconds later, once he has had time to reach the spot and settle into
+            // it: the frame that answers "is he in cover, and is he facing me" rather than "is he
+            // halfway there"
+            yield return WaitSec(3f);
+            Debug.Log("SOLDIER " + SafeInfo(2) + " settled=1");
+            err = SafeShot("62b_enemy_cover_settled");
+            if (err != null) Debug.LogWarning("SHOTS: 62b failed " + err);
+
+            string s3 = "";
+            try { s3 = game.CapStage(3); } catch (System.Exception e8) { s3 = "SOLDIER STAGE 3 failed " + One(e8); }
+            Debug.Log(s3);
+            yield return WaitSec(0.9f);
+            Debug.Log("SOLDIER " + SafeInfo(3));
+            err = SafeShot("63_enemy_mate_down");
+            if (err != null) Debug.LogWarning("SHOTS: 63 failed " + err);
+            yield return WaitSec(2.2f);
+            Debug.Log("SOLDIER " + SafeInfo(3) + " later=1");
+            err = SafeShot("64_enemy_mate_later");
+            if (err != null) Debug.LogWarning("SHOTS: 64 failed " + err);
+
+            // a row of each team, facing the camera: one frame per side answers "are the boots on the
+            // road" for every soldier of that side at once, with the numbers for each man beside it
+            for (int team = 0; team < 2; team++)
+            {
+                string sl = "";
+                try { sl = game.CapStage(4 + team); } catch (System.Exception e9) { sl = "SOLDIER STAGE " + (4 + team) + " failed " + One(e9); }
+                Debug.Log(sl);
+                yield return WaitSec(0.5f);
+                string rl = "";
+                try { rl = game.CapEnemyReport(); } catch { }
+                if (!string.IsNullOrEmpty(rl)) Debug.Log("SOLDIER REPORT\n" + rl);
+                err = SafeShot(team == 0 ? "65_lineup_metro" : "66_lineup_street");
+                if (err != null) Debug.LogWarning("SHOTS: lineup " + team + " failed " + err);
+            }
+            // one man's boots at two metres: the frame that settles "in the ground" without an argument
+            for (int b = 0; b < 2; b++)
+            {
+                int who = -1;
+                for (int i = 0; i < 12 && who < 0; i++)
+                {
+                    string sb2;
+                    try { sb2 = game.CapBoots(i); } catch (System.Exception ebb) { Debug.Log("SOLDIER BOOTS failed " + One(ebb)); break; }
+                    if (sb2.Contains("no soldier")) continue;
+                    Debug.Log(sb2);
+                    who = i;
+                }
+                if (who < 0) { Debug.LogWarning("SHOTS: no soldier for boots " + b); continue; }
+                yield return WaitSec(0.4f);
+                err = SafeShot(b == 0 ? "67_boots_one" : "68_boots_two");
+                if (err != null) Debug.LogWarning("SHOTS: boots " + b + " failed " + err);
+            }
+            try { game.CapStageEnd(); } catch { }
         }
 
         // ---- continuous pass: a short clip of the game playing, driven by scripted input, so the
@@ -462,6 +565,15 @@ public static class ShotCapture
         try { return game.CapAnimInfo(); } catch (System.Exception e) { return "no anim info: " + One(e); }
     }
 
+    static IEnumerator WaitSec(float s)
+    {
+        float t = Time.time;
+        while (Time.time - t < s) yield return null;
+    }
+
+    static float SafeAngle() { try { return game.CapStageAngle(); } catch { return 999f; } }
+    static bool SafeFired() { try { return game.CapFiredWindow(0.05f, 0.20f); } catch { return false; } }
+    static string SafeInfo(int i) { try { return game.CapStageInfo(i); } catch (System.Exception e) { return "STAGE " + i + " info failed " + One(e); } }
     static string SafeShot(string name)
     {
         try { ShotPng(name); return null; }
@@ -475,9 +587,6 @@ public static class ShotCapture
             // a portrait of a soldier should not have the player's rifle in the corner of it
             game.CapView(!s.noView);
             if (s.weapon >= 0) { game.CapWeapon(s.weapon); wait = 20; }
-            if (s.grip >= 0) { game.CapHandsGrip(s.grip); wait = 20; }
-            if (s.off >= 0) { game.CapHandsBias(s.off); wait = 20; }
-            if (s.size >= 0) { game.CapHandsSize(s.size); wait = 20; }
             float yaw = s.yaw, pitch = s.pitch;
             // an enemy keeps walking while the shots are taken, so aim at where it is now
             if (s.lookEnemy >= 0) { yaw = YawTo(s.pos + Vector3.up * 1.62f, game.CapEnemy(s.lookEnemy) + Vector3.up * 1.05f); pitch = -6f; }
@@ -551,12 +660,12 @@ public static class ShotCapture
             Debug.Log("SHOT " + name + " " + png.Length + " bytes");
             // the whole frame and the corner of it that holds the weapon: a hand is a small part of
             // a 1280 wide frame, and the crop is what actually shows the fingers
-            bool armShot = name.Length > 0 && (name[0] == '0' || name[0] == '2' || name[0] == '3' || name[0] == '4' || name[0] == 'h');
-            if (armShot)
-            {
-                Emit(name, Scale(tex, 640, 360), 76);
-                Emit(name + "_hand", Crop(tex, 0.30f, 0f, 1f, 0.66f), 84);
-            }
+            // every frame leaves, whatever its name: the enemy frames were silently dropped for two
+            // builds because only names starting 0, 2, 3 or 4 were sent, and a lost frame looks
+            // exactly like a frame that was never taken
+            bool armShot = name.Length > 0 && (name[0] == '0' || name[0] == '2' || name[0] == '3' || name[0] == '4');
+            Emit(name, Scale(tex, 640, 360), 76);
+            if (armShot) Emit(name + "_hand", Crop(tex, 0.30f, 0f, 1f, 0.66f), 84);
         }
         finally
         {
@@ -586,63 +695,6 @@ public static class ShotCapture
         }
         catch (System.Exception e) { Debug.LogWarning("SHOTB64 " + name + " failed: " + e.Message); }
         finally { Object.DestroyImmediate(t); }
-    }
-
-    // The street block is its own scene and has no gameplay camera yet, so this renders it from a camera
-    // at eye height with the game's field of view, three angles down the street. Post effects are not
-    // part of this pass: it answers one question, whether the street reads as a street.
-    static void CityRun()
-    {
-        try
-        {
-            Directory.CreateDirectory("Shots");
-            BlackoutEgyptBlockBuilder.Build();
-            EditorSceneManager.OpenScene("Assets/BlackoutCity/Scenes/BlackoutEgyptBlock.unity", OpenSceneMode.Single);
-            // the game builds its own daylight at runtime and a fresh scene keeps Unity's default blue
-            // sky, so the night has to be set here or every frame of the street reads as noon
-            RenderSettings.skybox = null;
-            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(0.05f, 0.063f, 0.10f);
-            QualitySettings.pixelLightCount = 8;
-            RenderSettings.fog = true;
-            RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogColor = new Color(0.022f, 0.029f, 0.048f);
-            RenderSettings.fogDensity = 0.03f;
-            var camGo = new GameObject("CityCam");
-            var cam = camGo.AddComponent<Camera>();
-            cam.fieldOfView = 65f;
-            cam.nearClipPlane = 0.05f;
-            cam.farClipPlane = 300f;
-            cam.allowHDR = true;
-            cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = new Color(0.055f, 0.07f, 0.095f);
-            // the street runs along x and is 9 m wide: the old frames stood behind the buildings
-            CityShot(cam, camGo, "city_street_a", new Vector3(-30f, 1.65f, -1f), 90f);
-            CityShot(cam, camGo, "city_street_b", new Vector3(0f, 1.65f, 0f), 0f);
-            CityShot(cam, camGo, "city_side", new Vector3(8f, 1.65f, 1f), 90f);
-            CityShot(cam, camGo, "city_far", new Vector3(40f, 1.65f, 1f), 270f);
-            Debug.Log("CITY: shots done");
-        }
-        catch (System.Exception e) { Debug.LogWarning("CITY: failed " + One(e)); }
-    }
-
-    static void CityShot(Camera cam, GameObject camGo, string name, Vector3 pos, float yaw)
-    {
-        camGo.transform.position = pos;
-        camGo.transform.rotation = Quaternion.Euler(2f, yaw, 0f);
-        var rt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32);
-        var tex = new Texture2D(W, H, TextureFormat.RGB24, false);
-        cam.targetTexture = rt;
-        cam.Render();
-        RenderTexture.active = rt;
-        tex.ReadPixels(new Rect(0, 0, W, H), 0, 0);
-        tex.Apply();
-        cam.targetTexture = null;
-        RenderTexture.active = null;
-        Emit(name, Scale(tex, 640, 360), 84);
-        Object.DestroyImmediate(tex);
-        rt.Release();
-        Object.DestroyImmediate(rt);
     }
 
     static Texture2D Scale(Texture2D src, int w, int h)
