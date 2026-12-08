@@ -30,13 +30,13 @@ public class HandsRig : MonoBehaviour
         new Pose { pos = new Vector3(0.15f, -0.22f, 0.32f), eul = Vector3.zero, aimPos = new Vector3(0.02f, -0.075f, 0.26f), scale = 1f, rifle = false },
     };
 
-    Transform root, camT, headCam, muzzleT;
+    Transform root, camT, headCam, muzzleT, rifleBody;
     Animator anim;
     Renderer[] gunRenderers;
     Grip want = Grip.Rifle, shown = Grip.Rifle;
     Vector3 fromPos, toPos, fromEul, toEul;
     float blendT = 1f, aim, shootLen = 0.2f, reloadLen = 1f, backT;
-    Vector3 bias, biasEul; float biasScale = 1f;   // capture only: placement, size and angle, judged in one build
+    Vector3 bias, biasEul; float biasScale = 1f, alignLogT;   // capture only: placement, size and angle, judged in one build
     bool ready;
 
     public bool Ready { get { return ready; } }
@@ -70,6 +70,7 @@ public class HandsRig : MonoBehaviour
         {
             if (headCam == null && t.name.StartsWith("Head_Cam")) headCam = t;
             if (muzzleT == null && t.name.StartsWith("Rif_end")) muzzleT = t;
+            if (rifleBody == null && t.name == "Rif") rifleBody = t;
         }
 
         anim = inst.GetComponentInChildren<Animator>();
@@ -170,6 +171,25 @@ public class HandsRig : MonoBehaviour
     void LateUpdate()
     {
         if (!ready || anim == null) return;
+        // The clip was authored for another camera, so the rifle arrives pointing up and to one side.
+        // Rather than guess three angles and burn a build per guess, the barrel is measured every frame
+        // and the rig is turned until it points where the camera looks. The hands come with it, so the
+        // authored grip is untouched.
+        if (want == Grip.Rifle && muzzleT != null && root != null && camT != null)
+        {
+            Vector3 barrel = muzzleT.position - root.position;   // receiver to muzzle: the rifle axis
+            if (barrel.sqrMagnitude > 0.0001f)
+            {
+                Quaternion delta = Quaternion.FromToRotation(barrel.normalized, camT.forward);
+                transform.rotation = delta * transform.rotation;
+                if (alignLogT <= 0f)
+                {
+                    alignLogT = 2f;
+                    Debug.Log("HANDS: barrel " + barrel.normalized.ToString("F2") + " aligned to the camera, delta euler " + delta.eulerAngles.ToString("F1"));
+                }
+            }
+        }
+        alignLogT -= Time.deltaTime;
         if (backT > 0f)
         {
             backT -= Time.deltaTime;
