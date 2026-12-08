@@ -494,25 +494,10 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
             if (!Directory.Exists(dst + "/Assets")) { Debug.Log("SHOTS: project copy failed"); return; }
             // no -quit: the capture is driven by EditorApplication.update and exits the editor itself
             // when the last frame is out. -quit would end the process the moment Run() returned.
-            // A run without -batchmode has a real editor window, so the interface is drawn into the
-            // screen buffer and can be photographed; the headless form only ever produced camera
-            // renders, which is why the menus were never in a still. If the windowed run produced no
-            // front end frames, the headless form runs once more so the gameplay stills are not lost.
-            string common = " -force-glcore -projectPath " + dst + " -executeMethod ShotCapture.Run -logFile /project/capture.log";
-            string cmd = "timeout 1200 xvfb-run -a -s '-screen 0 1280x720x24' " + unity + common;
+            string cmd = "timeout 2400 xvfb-run -a " + unity + " -batchmode -force-glcore -projectPath " + dst
+                + " -executeMethod ShotCapture.Run -logFile /project/capture.log";
             Debug.Log("SHOTS: starting " + cmd);
             Debug.Log(Sh(cmd));
-            bool gotUi = false;
-            try { gotUi = File.Exists("/project/capture.log") && File.ReadAllText("/project/capture.log").Contains("SHOTB64 ui_0"); }
-            catch { }
-            if (!gotUi)
-            {
-                Debug.Log("SHOTS: no front end frames from the windowed run, trying the headless form");
-                try { if (File.Exists("/project/capture.log")) File.Copy("/project/capture.log", "/project/capture-windowed.log", true); } catch { }
-                string cmd2 = "timeout 1500 xvfb-run -a " + unity + " -batchmode" + common;
-                Debug.Log("SHOTS: starting " + cmd2);
-                Debug.Log(Sh(cmd2));
-            }
             // the capture process writes its frames inside the project copy, so the clip frames have
             // to be brought back out where the workflow can encode them
             try
