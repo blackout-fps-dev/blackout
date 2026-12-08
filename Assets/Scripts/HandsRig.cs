@@ -156,9 +156,11 @@ public class HandsRig : MonoBehaviour
             target = Vector3.Lerp(fromPos, target, blendT);
             eul = Vector3.Lerp(fromEul, eul, blendT);
         }
-        root.localPosition = target + bias;
-        root.localScale = Vector3.one * biasScale;
-        root.localEulerAngles = eul + biasEul;
+        // the pose goes on the HandsRig object, not on the model root: the arms clip animates the model
+        // root every frame, so a rotation written there is overwritten before it is ever seen
+        transform.localPosition = target + bias;
+        transform.localScale = Vector3.one * biasScale;
+        transform.localEulerAngles = eul + biasEul;
         root.localEulerAngles = eul;
     }
 

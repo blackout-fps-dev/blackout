@@ -2607,9 +2607,9 @@ public class FpsGame : MonoBehaviour
         float[] sc = { 0.50f, 0.50f, 0.50f, 0.50f };
         Vector3[] eu = {
             new Vector3(0f, 0f, 0f),
-            new Vector3(20f, -20f, 0f),
-            new Vector3(30f, -30f, 0f),
+            new Vector3(25f, -25f, 0f),
             new Vector3(35f, -45f, 0f),
+            new Vector3(20f, -60f, 0f),
         };
         Vector3 p = new Vector3(0.14f, -0.18f, 0.42f);
         int i = Mathf.Clamp(v, 0, 3);
