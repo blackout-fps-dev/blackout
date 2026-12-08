@@ -2818,7 +2818,7 @@ public partial class FpsGame : MonoBehaviour
                     switch ((Btn)b)
                     {
                         case Btn.Jump: jumpPressed = true; break;
-                        case Btn.Crouch: crouchToggle = !crouchToggle; break;
+                        case Btn.Crouch: crouchToggle = !crouchToggle; if (Sfx.I != null) Sfx.I.Gear(); break;
                         case Btn.Aim: adsTarget = adsTarget > 0.5f ? 0f : 1f; break;
                         case Btn.Reload: reloadPressed = true; break;
                         case Btn.Swap: swapPressed = true; break;
@@ -2868,7 +2868,7 @@ public partial class FpsGame : MonoBehaviour
             if (Input.GetKeyDown(KeyCode.Space)) jumpPressed = true;
             if (Input.GetKeyDown(KeyCode.R)) reloadPressed = true;
             if (Input.GetKeyDown(KeyCode.M)) mapPressed = true;
-            if (Input.GetKeyDown(KeyCode.C)) crouchToggle = !crouchToggle;
+            if (Input.GetKeyDown(KeyCode.C)) { crouchToggle = !crouchToggle; if (Sfx.I != null) Sfx.I.Gear(); }
             if (Input.GetKeyDown(KeyCode.Q)) swapPressed = true;
             if (Input.GetKeyDown(KeyCode.G)) grenPressed = true;
             if (Input.GetMouseButtonDown(1)) adsTarget = adsTarget > 0.5f ? 0f : 1f;
@@ -4150,7 +4150,7 @@ public partial class FpsGame : MonoBehaviour
         {
             // brass leaves the ejection port behind the barrel, never the muzzle
             EjectShell(muzzle.position - cam.forward * 0.34f + cam.right * 0.03f + cam.up * 0.03f, cam.forward);
-            if (Sfx.I != null) Sfx.I.Casing();
+            if (Sfx.I != null) Sfx.I.Casing(GroundSurface());
         }
         float gv = (curW == 1 ? 0.85f : 1f) * (attSup ? 0.5f : 1f);
         // one of five real takes, and its room-tail twin when the player is under a roof
@@ -4336,6 +4336,17 @@ public partial class FpsGame : MonoBehaviour
         if (n.Contains("Crate") || n.Contains("Wood") || n.Contains("Plank")) return 2;
         if (n.Contains("Dirt") || n.Contains("Sand") || n.Contains("Ground")) return 3;
         return 0;
+    }
+
+    // The brass lands on whatever is under the player. It uses the same classifier the bullet impacts
+    // use, folded onto the three surfaces the casing pack ships: 0 asphalt, 1 metal, 2 wood. Dirt and
+    // sand have no casing take, so they fall to asphalt rather than going silent.
+    int GroundSurface()
+    {
+        RaycastHit gh;
+        if (!Physics.Raycast(cc.transform.position + Vector3.up * 0.15f, Vector3.down, out gh, 2.4f, NavMask, QueryTriggerInteraction.Ignore)) return 0;
+        int s = SurfaceOf(gh);
+        return s > 2 ? 0 : s;
     }
 
     void HitFx(RaycastHit h)
