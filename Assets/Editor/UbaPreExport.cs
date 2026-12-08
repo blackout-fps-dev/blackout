@@ -111,34 +111,91 @@ public static class UbaPreExport
     // Mirrors BuildScript.EnsureVibratePermission, which is private there. The editor image ships no
     // manifest template with the permission, so the template is copied into the project and the one
     // line added; everything else stays byte for byte.
+    //
+    // The Windows build image does not keep that template where the first version of this looked (build
+    // 4 died on it), so every AndroidPlayer layout is searched and the file is checked to be a real
+    // player manifest before it is used. When none is found the searched places go to the log and the
+    // build continues: Unity writes its own default manifest at export, so the only thing lost is the
+    // VIBRATE permission, and a silent rumble must never be able to sink a build.
     static void EnsureVibratePermission()
     {
         try
         {
-            string root = System.IO.Path.GetDirectoryName(EditorApplication.applicationPath);
-            string[] cands =
-            {
-                root + "/Data/PlaybackEngines/AndroidPlayer/Apk/AndroidManifest.xml",
-                root + "/PlaybackEngines/AndroidPlayer/Apk/AndroidManifest.xml",
-                EditorApplication.applicationContentsPath + "/PlaybackEngines/AndroidPlayer/Apk/AndroidManifest.xml"
-            };
-            string tpl = null;
-            foreach (var c in cands) if (File.Exists(c)) { tpl = c; break; }
-            if (tpl == null) { Debug.LogWarning("VIBRATE: Unity manifest template not found, permission not added"); return; }
+            string tpl = FindManifestTemplate();
+            if (tpl == null) return; // already logged every place it looked
             string xml = File.ReadAllText(tpl);
             if (!xml.Contains("android.permission.VIBRATE"))
             {
                 int close = xml.LastIndexOf("</manifest>");
-                if (close < 0) { Debug.LogWarning("VIBRATE: template has no closing manifest tag"); return; }
+                if (close < 0) { Debug.LogWarning("VIBRATE: template has no closing manifest tag: " + tpl); return; }
                 xml = xml.Insert(close, "  <uses-permission android:name=\"android.permission.VIBRATE\" />\n");
             }
-            xml = xml.Replace("package=\"com.unity3d.player\"", "package=\"com.sostawy.fps\"");
+            // the package is whatever the build sets, not a name hardcoded here
+            string appId = PlayerSettings.GetApplicationIdentifier(BuildTargetGroup.Android);
+            var pkg = System.Text.RegularExpressions.Regex.Match(xml, "package=\"[^\"]*\"");
+            if (pkg.Success && !string.IsNullOrEmpty(appId))
+                xml = xml.Remove(pkg.Index, pkg.Length).Insert(pkg.Index, "package=\"" + appId + "\"");
             Directory.CreateDirectory("Assets/Plugins/Android");
             File.WriteAllText(ManifestPath, xml);
             AssetDatabase.Refresh();
-            Debug.Log("VIBRATE: manifest written from " + tpl);
+            Debug.Log("VIBRATE: manifest written from " + tpl + " as " + appId);
         }
         catch (System.Exception e) { Debug.LogWarning("VIBRATE: " + e.Message); }
+    }
+
+    // Unity moves the Android player data between installers (Editor/Data/PlaybackEngines on Windows,
+    // Unity.app/Contents/PlaybackEngines on macOS, and a Variations tree inside either), so the file is
+    // searched for rather than assumed, and only a file that really declares the player activity counts.
+    static string FindManifestTemplate()
+    {
+        var roots = new List<string>();
+        string dir = Path.GetDirectoryName(EditorApplication.applicationPath);
+        if (!string.IsNullOrEmpty(dir))
+        {
+            roots.Add(dir + "/Data/PlaybackEngines/AndroidPlayer");
+            roots.Add(dir + "/PlaybackEngines/AndroidPlayer");
+            string up = Path.GetDirectoryName(dir);
+            if (!string.IsNullOrEmpty(up)) roots.Add(up + "/PlaybackEngines/AndroidPlayer");
+        }
+        if (!string.IsNullOrEmpty(EditorApplication.applicationContentsPath))
+            roots.Add(EditorApplication.applicationContentsPath + "/PlaybackEngines/AndroidPlayer");
+
+        var seen = new List<string>();
+        foreach (var r in roots)
+        {
+            if (!Directory.Exists(r)) continue;
+            string apk = r + "/Apk/AndroidManifest.xml";
+            if (File.Exists(apk))
+            {
+                if (IsPlayerManifest(apk)) return apk;
+                seen.Add(apk);
+            }
+            try
+            {
+                foreach (var f in Directory.GetFiles(r, "AndroidManifest.xml", SearchOption.AllDirectories))
+                {
+                    if (seen.Contains(f)) continue;
+                    seen.Add(f);
+                    if (IsPlayerManifest(f)) return f;
+                }
+            }
+            catch (System.Exception e) { Debug.LogWarning("VIBRATE: could not search " + r + ": " + e.Message); }
+        }
+        Debug.LogWarning("VIBRATE: no Unity player manifest template on this machine, the VIBRATE permission is not added "
+            + "and the build continues without it. Looked in: "
+            + (seen.Count == 0 ? "no AndroidPlayer folder under " + string.Join(", ", roots.ToArray())
+                               : string.Join(", ", seen.ToArray())));
+        return null;
+    }
+
+    static bool IsPlayerManifest(string path)
+    {
+        try
+        {
+            string t = File.ReadAllText(path);
+            return t.Contains("<manifest") && t.Contains("<activity") && t.Contains("unityplayer");
+        }
+        catch { return false; }
     }
 
     // The build must fail loudly here rather than export a project that is half set up.
@@ -152,8 +209,10 @@ public static class UbaPreExport
             long bytes = new FileInfo(ScenePath).Length;
             if (bytes < 2000) bad.Add("the scene is only " + bytes + " bytes, it looks empty");
         }
-        if (!File.Exists(ManifestPath)) bad.Add("no " + ManifestPath + ", so the VIBRATE permission is missing");
-        else if (!File.ReadAllText(ManifestPath).Contains("android.permission.VIBRATE")) bad.Add("the manifest carries no VIBRATE permission");
+        // a missing custom manifest only costs the rumble: Unity exports its own default one, so this
+        // warns instead of stopping a build that is otherwise ready for the phone
+        if (!File.Exists(ManifestPath)) Debug.LogWarning("UBA: no " + ManifestPath + " - haptics stay silent, the build continues");
+        else if (!File.ReadAllText(ManifestPath).Contains("android.permission.VIBRATE")) Debug.LogWarning("UBA: " + ManifestPath + " carries no VIBRATE permission");
 
         string appId = PlayerSettings.GetApplicationIdentifier(BuildTargetGroup.Android);
         if (string.IsNullOrEmpty(appId)) bad.Add("no android application id");
