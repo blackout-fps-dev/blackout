@@ -23,7 +23,7 @@ public class HandsRig : MonoBehaviour
     static readonly Pose[] Poses =
     {
         // Rifle: zero, because the camera bone places it. aimPos is a small push toward the eye.
-        new Pose { pos = Vector3.zero, eul = Vector3.zero, aimPos = new Vector3(0f, -0.01f, 0.05f), scale = 1f, rifle = true },
+        new Pose { pos = new Vector3(0.14f, -0.18f, 0.42f), eul = Vector3.zero, aimPos = new Vector3(0.00f, -0.10f, 0.34f), scale = 1f, rifle = true },
         new Pose { pos = new Vector3(0.15f, -0.17f, 0.30f), eul = Vector3.zero, aimPos = new Vector3(0.02f, -0.075f, 0.26f), scale = 1f, rifle = false },
         new Pose { pos = new Vector3(0.16f, -0.18f, 0.30f), eul = new Vector3(0f, -20f, 0f), aimPos = new Vector3(0.02f, -0.075f, 0.26f), scale = 1f, rifle = false },
         new Pose { pos = new Vector3(0.14f, -0.20f, 0.30f), eul = Vector3.zero, aimPos = new Vector3(0.02f, -0.075f, 0.26f), scale = 1f, rifle = false },
@@ -104,23 +104,11 @@ public class HandsRig : MonoBehaviour
         // real rifle in front of a real camera. Measure the rifle mesh and scale to a known length, then
         // put the model's own camera bone on the camera once, at bind pose. Doing this every frame moved
         // the rig by however far the animation had swung the head, which can throw it out of the frame.
-        float gunLen = 0f;
-        for (int i = 0; i < gunRenderers.Length; i++)
-            if (gunRenderers[i] != null)
-            {
-                var b = gunRenderers[i].bounds.size;
-                gunLen = Mathf.Max(gunLen, Mathf.Max(b.x, Mathf.Max(b.y, b.z)));
-            }
-        float scale = 1f;
-        if (gunLen > 0.01f) scale = Mathf.Clamp(0.94f / gunLen, 0.0005f, 20f);
-        root.localScale = Vector3.one * scale;
-        if (headCam != null)
-        {
-            Vector3 local = transform.InverseTransformPoint(headCam.position);
-            root.localPosition -= local;
-        }
-        Debug.Log("HANDS: model scale " + scale.ToString("F4") + " (rifle measured " + gunLen.ToString("F3")
-            + " m), head bone local " + (headCam != null ? headCam.localPosition.ToString("F3") : "none"));
+        // The gltf is authored in metres: its rifle measures 1.38 m with the stock and its arms 0.66 m
+        // across, so the rig is left at life size. Measuring the renderer bounds at runtime is not a safe
+        // scale source either: a skinned mesh reports a tiny bind pose box, which made the first attempt
+        // scale the whole rig up and put the camera inside the arm.
+        Debug.Log("HANDS: rig left at life size, rifle renderers " + gunRenderers.Length);
         Apply(want, true);
         ready = true;
         Debug.Log("HANDS: rig up, renderers " + inst.GetComponentsInChildren<Renderer>().Length
