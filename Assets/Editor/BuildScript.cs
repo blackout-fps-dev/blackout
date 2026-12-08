@@ -521,7 +521,8 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
                 if (line.Contains("SHOTS:") || line.Contains("SHOTLINK") || line.Contains("SHOT ") || line.Contains("SHOTB64 ")
                     || line.Contains("ARMS:") || line.Contains("SOLDIER") || line.Contains("ANIMCHECK") || line.Contains("VIEWMODEL:")
                     || line.Contains("FEETBONES") || line.Contains("GROUNDSPAWN") || line.Contains("ENHTIME")
-                    || line.Contains("ENHANCE") || line.Contains("GRENADE")) Debug.Log("[capture] " + line.Trim());
+                    || line.Contains("ENHANCE") || line.Contains("GRENADE")
+                    || line.Contains("HANDS:") || line.Contains("CITY:")) Debug.Log("[capture] " + line.Trim());
             // when nothing above matched, the editor died before it could say anything: the tail of
             // its own log is the only thing that explains why
             var all = log.Split('\n');

@@ -181,7 +181,11 @@ public class HandsRig : MonoBehaviour
             if (barrel.sqrMagnitude > 0.0001f)
             {
                 Quaternion delta = Quaternion.FromToRotation(barrel.normalized, camT.forward);
+                // turn about the grip, not about the model's own origin: turning about the origin swings
+                // the whole rifle towards the lens, which is why the last build looked down its barrel
+                Vector3 gripBefore = root.position;
                 transform.rotation = delta * transform.rotation;
+                transform.position += gripBefore - root.position;
                 if (alignLogT <= 0f)
                 {
                     alignLogT = 2f;
