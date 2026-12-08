@@ -1,19 +1,27 @@
 using UnityEngine;
 
-// Sampled CC0 sound kit, plus two synthesised cues (heartbeat and the ringing ear).
-// Every file lives in Assets/Resources/Audio/Sfx and is credited in ASSETS_AUDIO.md.
+// Sampled sound kit for every cue the game plays by itself: hits, footsteps, bullet impacts by
+// surface, brass on the ground, interface clicks, the ambience beds and the health cues.
+// Every file lives in Assets/Resources/Audio and is credited in ASSETS_AUDIO.md.
 public class Sfx : MonoBehaviour
 {
     public static Sfx I;
 
-    AudioSource a, b, c;   // a: one shots, b: heartbeat loop, c: ear ring
+    AudioSource a, b, c, bedW, bedR;   // a: one shots, b: heartbeat, c: ear ring, bedW/bedR: ambience
     AudioClip hitBody, hitHead, hitKill, hitKnife, pain, gasp, pickup, reward, streak, reloadC, emptyC, distant;
-    AudioClip[] stepTile, stepMetal;
-    AudioClip[] grenBounce, grenBoom, ric;
-    AudioClip grenThrow, impactHard, gibs, jumpC, fallC, distantFire;
+    AudioClip[] stepHard, stepTile, stepMetal;
+    AudioClip[] stepAsphalt, stepDirt, stepSand, stepGravel, stepWood;
+    AudioClip[] hitFlesh, hitArmor, ricC, whizzC, glassC, metalHitC, woodBreakC, bodyFallC, breathC;
+    AudioClip[] grenBounce, grenBoom, ric, casing;
+    AudioClip grenThrow, impactHard, impactMetal, impactWood, impactDirt, gibs, jumpC, fallC, distantFire;
+    AudioClip uiClick, uiBack, uiHover, windBed, roomBed;
+    AudioClip[] casingAsphalt, casingMetal, casingWood, doorOpen, doorClose, doorKnock, doorBreak;
+    AudioClip[] magOutLong, boltPull, chargeHandle, weaponSwitch, weaponReady, gearC;
+    AudioClip cityBed, humBed, battleBed;
     AudioClip heart, ring;
     float heartT, ambT, ringT;
-    int lastTile = -1, lastMetal = -1;
+    int lastHard = -1, lastTile = -1, lastMetal = -1;
+    bool indoor;
 
     float Vol { get { return Mathf.Clamp01(FpsSettings.master) * Mathf.Clamp01(FpsSettings.fx); } }
 
@@ -33,17 +41,92 @@ public class Sfx : MonoBehaviour
         hitBody = L("hit_body"); hitHead = L("hit_head"); hitKill = L("hit_kill"); hitKnife = L("hit_knife");
         pain = L("pain"); gasp = L("gasp"); pickup = L("pickup"); reward = L("reward"); streak = L("streak");
         reloadC = L("reload"); emptyC = L("empty"); distant = L("distant");
+        // three sets of footsteps: steel plate, station concrete, and six takes of street stone
         stepTile = new AudioClip[3]; stepMetal = new AudioClip[3];
         for (int i = 0; i < 3; i++) { stepTile[i] = L("step_tile" + (i + 1)); stepMetal[i] = L("step_metal" + (i + 1)); }
+        stepHard = new AudioClip[6];
+        for (int i = 0; i < 6; i++)
+        {
+            var h = R("step_hard" + (i + 1));
+            stepHard[i] = h != null ? h : stepTile[i % 3];
+        }
+        // seven surfaces, three real footfalls each: asphalt, dirt, sand, gravel, tile, metal, wood
+        stepAsphalt = new AudioClip[3]; stepDirt = new AudioClip[3]; stepSand = new AudioClip[3];
+        stepGravel = new AudioClip[3]; stepWood = new AudioClip[3];
+        for (int i = 0; i < 3; i++)
+        {
+            stepAsphalt[i] = L("step_asphalt" + (i + 1));
+            stepDirt[i] = L("step_dirt" + (i + 1));
+            stepSand[i] = L("step_sand" + (i + 1));
+            stepGravel[i] = L("step_gravel" + (i + 1));
+            stepWood[i] = L("step_wood" + (i + 1));
+        }
+        // bullet hits, a body hitting the ground, tired breathing, ricochets, the round passing
+        // close by, and glass / metal / wood coming apart
+        hitFlesh = new AudioClip[3]; hitArmor = new AudioClip[3]; ricC = new AudioClip[3];
+        whizzC = new AudioClip[3]; glassC = new AudioClip[3]; metalHitC = new AudioClip[3];
+        woodBreakC = new AudioClip[3]; bodyFallC = new AudioClip[2]; breathC = new AudioClip[2];
+        for (int i = 0; i < 3; i++)
+        {
+            hitFlesh[i] = L("impact_flesh" + (i + 1));
+            hitArmor[i] = L("impact_armor" + (i + 1));
+            ricC[i] = L("ricochet" + (i + 1));
+            whizzC[i] = L("whizz" + (i + 1));
+            glassC[i] = L("glass_break" + (i + 1));
+            metalHitC[i] = L("metal_hit" + (i + 1));
+            woodBreakC[i] = L("wood_break" + (i + 1));
+        }
+        for (int i = 0; i < 2; i++) { bodyFallC[i] = L("body_fall" + (i + 1)); breathC[i] = L("breath_hard" + (i + 1)); }
         grenBounce = new AudioClip[2]; grenBoom = new AudioClip[2]; ric = new AudioClip[2];
         for (int i = 0; i < 2; i++) { grenBounce[i] = L("gren_bounce" + (i + 1)); grenBoom[i] = L("gren_boom" + (i + 1)); ric[i] = L("ric" + (i + 1)); }
+        casing = new AudioClip[3];
+        for (int i = 0; i < 3; i++) casing[i] = L("casing" + (i + 1));
+        casingAsphalt = new AudioClip[3]; casingMetal = new AudioClip[3]; casingWood = new AudioClip[3];
+        for (int i = 0; i < 3; i++)
+        {
+            casingAsphalt[i] = L("casing_asphalt" + (i + 1));
+            casingMetal[i] = L("casing_metal" + (i + 1));
+            casingWood[i] = L("casing_wood" + (i + 1));
+        }
+        doorOpen = new AudioClip[2]; doorClose = new AudioClip[2]; doorKnock = new AudioClip[2]; doorBreak = new AudioClip[2];
+        for (int i = 0; i < 2; i++)
+        {
+            doorOpen[i] = L("door_open" + (i + 1)); doorClose[i] = L("door_close" + (i + 1));
+            doorKnock[i] = L("door_knock" + (i + 1)); doorBreak[i] = L("door_break" + (i + 1));
+        }
+        magOutLong = new AudioClip[2]; boltPull = new AudioClip[2]; chargeHandle = new AudioClip[2];
+        weaponSwitch = new AudioClip[3]; weaponReady = new AudioClip[2]; gearC = new AudioClip[3];
+        for (int i = 0; i < 2; i++)
+        {
+            magOutLong[i] = L("magout_long" + (i + 1)); boltPull[i] = L("bolt_pull" + (i + 1));
+            chargeHandle[i] = L("charge_handle" + (i + 1)); weaponReady[i] = L("weapon_ready" + (i + 1));
+        }
+        for (int i = 0; i < 3; i++) { weaponSwitch[i] = L("weapon_switch" + (i + 1)); gearC[i] = L("gear" + (i + 1)); }
+        cityBed = R("amb_city"); humBed = R("amb_hum"); battleBed = R("amb_battle");
         grenThrow = L("gren_throw"); impactHard = L("impact_hard"); gibs = L("gibs");
+        impactMetal = L("impact_metal"); impactWood = L("impact_wood"); impactDirt = L("impact_dirt");
         jumpC = L("jump1"); fallC = L("fall1"); distantFire = L("distant_fire");
+        uiClick = L("ui_click"); uiBack = L("ui_back"); uiHover = L("ui_hover");
+        windBed = R("amb_wind"); roomBed = R("amb_room");
+        bedW = gameObject.AddComponent<AudioSource>(); bedW.playOnAwake = false; bedW.spatialBlend = 0f; bedW.loop = true;
+        bedR = gameObject.AddComponent<AudioSource>(); bedR.playOnAwake = false; bedR.spatialBlend = 0f; bedR.loop = true;
+        bedW.clip = windBed; bedR.clip = roomBed;
+        bedW.volume = 0f; bedR.volume = 0f;
+        if (windBed != null) bedW.Play();
+        if (roomBed != null) bedR.Play();
         heart = Heartbeat(); ring = Ring();
         b.clip = heart; b.volume = 0f; b.Play();
     }
 
-    static AudioClip L(string n) { return Resources.Load<AudioClip>("Audio/Sfx/" + n); }
+    // The pack ships its cues at the root of Audio, while the cues that were already in the project
+    // live in Audio/Sfx. One loader looks in both, root first so a new take replaces an old one of the
+    // same name, and a cue is never silent just because it sits in the other folder.
+    static AudioClip L(string n)
+    {
+        var c = Resources.Load<AudioClip>("Audio/" + n);
+        return c != null ? c : Resources.Load<AudioClip>("Audio/Sfx/" + n);
+    }
+    static AudioClip R(string n) { return Resources.Load<AudioClip>("Audio/" + n); }
 
     void Shot(AudioClip c, float v, float pitch)
     {
@@ -51,11 +134,19 @@ public class Sfx : MonoBehaviour
         a.pitch = pitch; a.PlayOneShot(c, Mathf.Clamp01(v) * Vol);
     }
 
+    static int Pick(int n, int last)
+    {
+        int i = Random.Range(0, n);
+        if (n > 1 && i == last) i = (i + 1) % n;
+        return i;
+    }
+
     // kind: 0 rifle, 1 headshot, 2 knife, 3 explosive
     public void Hit(int kind, bool lethal)
     {
         float p = Random.Range(0.96f, 1.05f);
-        if (lethal) { Shot(hitKill, 0.9f, 1f); if (kind == 1) Shot(reward, 0.35f, 1.15f); }
+        if (lethal) { Shot(hitKill, 0.9f, 1f); if (kind == 1) Shot(reward, 0.35f, 1.15f); BodyFall(); }
+        if (kind == 0 && hitFlesh != null && hitFlesh[0] != null) Shot(hitFlesh[Pick(3, -1)], 0.4f, p);
         else if (kind == 1) Shot(hitHead, 0.85f, p);
         else if (kind == 2) Shot(hitKnife, 0.8f, p);
         else Shot(hitBody, 0.75f, p);
@@ -66,27 +157,110 @@ public class Sfx : MonoBehaviour
     public void Pickup() { Shot(pickup, 0.7f, Random.Range(0.97f, 1.04f)); }
     public void Reload() { Shot(reloadC, 0.6f, 1f); }
     public void Dry() { Shot(emptyC, 0.6f, 1f); }
-    static AudioClip Pick(AudioClip[] a) { return a == null || a.Length == 0 ? null : a[Random.Range(0, a.Length)]; }
 
     public void GrenadeThrow() { Shot(grenThrow, 0.6f, Random.Range(0.96f, 1.04f)); }
-    public void GrenadeBounce() { Shot(Pick(grenBounce), 0.45f, Random.Range(0.9f, 1.12f)); }
-    public void GrenadeBoom() { Shot(Pick(grenBoom), 1.0f, Random.Range(0.94f, 1.06f)); }
-    public void Ricochet() { Shot(Pick(ric), 0.32f, Random.Range(0.9f, 1.12f)); }
-    public void ImpactHard() { Shot(impactHard, 0.34f, Random.Range(0.92f, 1.08f)); }
+    public void GrenadeBounce() { Shot(grenBounce[Pick(grenBounce.Length, -1)], 0.45f, Random.Range(0.9f, 1.12f)); }
+    public void GrenadeBoom() { Shot(grenBoom[Pick(grenBoom.Length, -1)], 1.0f, Random.Range(0.94f, 1.06f)); }
+    public void Ricochet()
+    {
+        var r = (ricC != null && ricC.Length > 0 && ricC[0] != null) ? ricC : ric;
+        if (r != null && r.Length > 0) Shot(r[Pick(r.Length, -1)], 0.34f, Random.Range(0.9f, 1.12f));
+    }
+
+    // 0 concrete, 1 metal, 2 wood, 3 dirt: the surface the bullet hit picks the cue
+    public void Impact(int surface)
+    {
+        AudioClip c = surface == 1 ? impactMetal : surface == 2 ? impactWood : surface == 3 ? impactDirt : impactHard;
+        if (c == null) c = impactHard;
+        Shot(c, surface == 3 ? 0.5f : 0.62f, Random.Range(0.92f, 1.08f));
+    }
+    public void ImpactHard() { Impact(0); }
+
+    // brass leaving the ejection port and landing on the ground
+    public void Casing() { if (casing != null && casing.Length > 0) Shot(casing[Pick(casing.Length, -1)], 0.34f, Random.Range(0.9f, 1.16f)); }
+
+    // 0 asphalt, 1 metal, 2 wood: brass landing on whatever is under the player
+    public void Casing(int surface)
+    {
+        var arr = surface == 1 ? casingMetal : surface == 2 ? casingWood : casingAsphalt;
+        if (arr == null || arr.Length == 0 || arr[0] == null) { Casing(); return; }
+        Shot(arr[Pick(arr.Length, -1)], 0.34f, Random.Range(0.9f, 1.16f));
+    }
+
+    // 0 open, 1 close, 2 knock, 3 break
+    public void Door(int kind, float v)
+    {
+        var arr = kind == 1 ? doorClose : kind == 2 ? doorKnock : kind == 3 ? doorBreak : doorOpen;
+        if (arr == null || arr.Length == 0 || arr[0] == null) return;
+        Shot(arr[Pick(arr.Length, -1)], v, Random.Range(0.93f, 1.07f));
+    }
+
+    // 0 magazine out, 1 magazine in, 2 bolt, 3 charging handle: the long reload foley
+    public void ReloadStage(int stage)
+    {
+        if (stage == 0) { var x = magOutLong; if (x != null && x[0] != null) Shot(x[Pick(x.Length, -1)], 0.6f, Random.Range(0.96f, 1.05f)); return; }
+        if (stage == 1) { Shot(L("magin"), 0.6f, Random.Range(0.95f, 1.06f)); return; }
+        if (stage == 2) { var x = boltPull; if (x != null && x[0] != null) Shot(x[Pick(x.Length, -1)], 0.6f, Random.Range(0.96f, 1.05f)); return; }
+        var y = chargeHandle; if (y != null && y[0] != null) Shot(y[Pick(y.Length, -1)], 0.6f, Random.Range(0.96f, 1.05f));
+    }
+
+    public void WeaponSwitch() { if (weaponSwitch != null && weaponSwitch[0] != null) Shot(weaponSwitch[Pick(weaponSwitch.Length, -1)], 0.5f, Random.Range(0.95f, 1.07f)); }
+    public void WeaponReady() { if (weaponReady != null && weaponReady[0] != null) Shot(weaponReady[Pick(weaponReady.Length, -1)], 0.5f, Random.Range(0.96f, 1.05f)); }
+    public void Gear() { if (gearC != null && gearC[0] != null) Shot(gearC[Pick(gearC.Length, -1)], 0.35f, Random.Range(0.92f, 1.1f)); }
+
+    // 0 wind (street), 1 room tone (indoor), 2 city, 3 electric hum, 4 distant battle
+    public void SetBed(int which)
+    {
+        AudioClip c = which == 1 ? roomBed : which == 2 ? cityBed : which == 3 ? humBed : which == 4 ? battleBed : windBed;
+        if (c == null) return;
+        if (which == 1) { bedR.clip = c; if (!bedR.isPlaying) bedR.Play(); }
+        else { bedW.clip = c; if (!bedW.isPlaying) bedW.Play(); }
+    }
+
+    // interface: real clicks instead of generated tones
+    // the caller asks first and keeps its own tone when this is false: a pack that names a cue it
+    // does not ship should cost a sound, not every click in the interface
+    public bool HasClick { get { return uiClick != null; } }
+    public void Click() { Shot(uiClick, 0.85f, 1f); }
+    public void Back() { Shot(uiBack != null ? uiBack : uiClick, 0.8f, 1f); }
+    public void Hover() { Shot(uiHover != null ? uiHover : uiClick, 0.5f, 1f); }
+
     public void Gibs() { Shot(gibs, 0.6f, Random.Range(0.95f, 1.05f)); }
     public void Jump() { Shot(jumpC, 0.45f, Random.Range(0.96f, 1.05f)); }
     public void Land() { Shot(fallC, 0.5f, Random.Range(0.94f, 1.06f)); }
 
     public void Pain(float health) { Shot(health < 30f ? gasp : pain, 0.75f, Random.Range(0.93f, 1.06f)); }
 
+    // the map tells us whether the player is under the street, so the bed can change with it
+    public void SetIndoor(bool under) { indoor = under; }
+    // read by FpsGame: under a roof the weapon plays its room-tail take
+    public bool Indoors { get { return indoor; } }
+
+    // surface: 0 asphalt, 1 dirt, 2 sand, 3 gravel, 4 tile, 5 metal, 6 wood
+    public void Step(int surface, float v)
+    {
+        AudioClip[] arr = surface == 1 ? stepDirt : surface == 2 ? stepSand : surface == 3 ? stepGravel
+                        : surface == 4 ? stepTile : surface == 5 ? stepMetal : surface == 6 ? stepWood : stepAsphalt;
+        if (arr == null || arr.Length == 0 || arr[0] == null) { Step(surface == 5, v); return; }
+        int i = Random.Range(0, arr.Length);
+        if (surface == 5) { if (i == lastMetal) i = (i + 1) % arr.Length; lastMetal = i; }
+        else if (surface == 4) { if (i == lastTile) i = (i + 1) % arr.Length; lastTile = i; }
+        else { if (i == lastHard) i = (i + 1) % arr.Length; lastHard = i; }
+        Shot(arr[i], v, Random.Range(0.93f, 1.07f));
+    }
+    public void Whizz() { if (whizzC != null && whizzC[0] != null) Shot(whizzC[Pick(3, -1)], 0.5f, Random.Range(0.95f, 1.08f)); }
+    public void BodyFall() { if (bodyFallC != null && bodyFallC[0] != null) Shot(bodyFallC[Pick(2, -1)], 0.55f, Random.Range(0.94f, 1.05f)); }
+    public void HitArmor() { if (hitArmor != null && hitArmor[0] != null) Shot(hitArmor[Pick(3, -1)], 0.7f, Random.Range(0.95f, 1.06f)); }
+    public void GlassBreak() { if (glassC != null && glassC[0] != null) Shot(glassC[Pick(3, -1)], 0.7f, Random.Range(0.93f, 1.07f)); }
+    public void MetalHit() { if (metalHitC != null && metalHitC[0] != null) Shot(metalHitC[Pick(3, -1)], 0.6f, Random.Range(0.92f, 1.08f)); }
+    public void WoodBreak() { if (woodBreakC != null && woodBreakC[0] != null) Shot(woodBreakC[Pick(3, -1)], 0.65f, Random.Range(0.93f, 1.07f)); }
+    public void Breath() { if (breathC != null && breathC[0] != null) Shot(breathC[Pick(2, -1)], 0.3f, Random.Range(0.97f, 1.03f)); }
     public void Step(bool metal, float v)
     {
-        var arr = metal ? stepMetal : stepTile;
-        int i = Random.Range(0, 3);
-        if (arr == stepTile && i == lastTile) i = (i + 1) % 3;
-        if (arr == stepMetal && i == lastMetal) i = (i + 1) % 3;
-        if (metal) lastMetal = i; else lastTile = i;
-        Shot(arr[i], v, Random.Range(0.92f, 1.08f));
+        float p = Random.Range(0.93f, 1.07f);
+        if (metal && stepMetal.Length > 0) { lastMetal = Pick(stepMetal.Length, lastMetal); Shot(stepMetal[lastMetal], v, p); return; }
+        if (!metal && stepHard.Length > 0) { lastHard = Pick(stepHard.Length, lastHard); Shot(stepHard[lastHard], v, p); return; }
+        if (stepTile.Length > 0) { lastTile = Pick(stepTile.Length, lastTile); Shot(stepTile[lastTile], v, p); }
     }
 
     // a grenade close enough to hurt also leaves the ears ringing
@@ -130,6 +304,10 @@ public class Sfx : MonoBehaviour
             if (c != null && !c.isPlaying && ring != null) { c.pitch = 1f; c.PlayOneShot(ring, 0.5f * Vol); }
             ringT -= Time.deltaTime;
         }
+        // the bed follows the player: wind on the street, a room tone under it
+        float dt = Time.unscaledDeltaTime;
+        if (bedW != null) bedW.volume = Mathf.MoveTowards(bedW.volume, (indoor ? 0f : 0.17f) * Vol, dt * 0.4f);
+        if (bedR != null) bedR.volume = Mathf.MoveTowards(bedR.volume, (indoor ? 0.26f : 0f) * Vol, dt * 0.4f);
     }
 
     // 58 Hz double thump, no assets needed
