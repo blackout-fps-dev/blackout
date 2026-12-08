@@ -18,3 +18,6 @@
 
 # generated launcher icon sizes
 Assets/AppIcons/
+
+# written at build time from the Actions secret, never committed
+ci/android/*.keystore

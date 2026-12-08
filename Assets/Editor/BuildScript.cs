@@ -374,7 +374,12 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         string aliasPass = System.Environment.GetEnvironmentVariable("ANDROID_KEY_ALIAS_PASS");
         if (string.IsNullOrEmpty(b64) || string.IsNullOrEmpty(storePass) || string.IsNullOrEmpty(aliasPass))
             throw new System.Exception("SIGNING: keystore secrets missing (ANDROID_KEYSTORE_B64, ANDROID_KEYSTORE_PASS, ANDROID_KEY_ALIAS_PASS). Refusing to build without the release key.");
-        string path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "blackout-release.keystore");
+        // inside the project, not in /tmp: Unity's Android build reads the keystore path from the
+        // project and refused a file outside it ("Unable to sign the application; keystore file not
+        // found"). The file is written at build time only and git ignores it.
+        string dir = System.IO.Path.Combine(System.IO.Directory.GetCurrentDirectory(), "ci/android");
+        System.IO.Directory.CreateDirectory(dir);
+        string path = System.IO.Path.Combine(dir, "blackout-release.keystore");
         System.IO.File.WriteAllBytes(path, System.Convert.FromBase64String(b64));
         PlayerSettings.Android.useCustomKeystore = true;
         PlayerSettings.Android.keystoreName = path;
