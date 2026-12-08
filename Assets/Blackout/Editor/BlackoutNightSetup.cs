@@ -109,10 +109,24 @@ public static class BlackoutNightSetup
         var p = so.FindProperty(a) ?? (b != null ? so.FindProperty(b) : null);
         if (p != null) p.boolValue = v; else Debug.LogWarning("[BLACKOUT] lighting field not found: " + a);
     }
+    // Unity 6 turned some of these lighting fields from int into float, and setting intValue on a float
+    // property only logs "type is not a supported int value" and drops the value silently. The setter
+    // follows the property's real type instead of assuming one, and says which type it found when it
+    // has to skip a field, so a renamed or retyped field shows up in the log instead of going missing.
     static void SetInt(SerializedObject so, string a, string b, int v)
     {
         var p = so.FindProperty(a) ?? (b != null ? so.FindProperty(b) : null);
-        if (p != null) p.intValue = v; else Debug.LogWarning("[BLACKOUT] lighting field not found: " + a);
+        if (p == null) { Debug.LogWarning("[BLACKOUT] lighting field not found: " + a); return; }
+        switch (p.propertyType)
+        {
+            case SerializedPropertyType.Integer: p.intValue = v; break;
+            case SerializedPropertyType.Enum: p.intValue = v; break;
+            case SerializedPropertyType.Float: p.floatValue = v; break;
+            case SerializedPropertyType.Boolean: p.boolValue = v != 0; break;
+            default:
+                Debug.LogWarning("[BLACKOUT] lighting field " + a + " is " + p.propertyType + ", not a number, skipped");
+                break;
+        }
     }
     static void SetFloat(SerializedObject so, string a, string b, float v)
     {
