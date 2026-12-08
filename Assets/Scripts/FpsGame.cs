@@ -2237,6 +2237,20 @@ public partial class FpsGame : MonoBehaviour
                     e.hunted = huntsNow;
                     hunting = huntsNow;
                     var advGoal = hunting ? cc.transform.position : e.lastKnown;
+                    // SQUAD ADVANCE. Four men handed the same point walk the same line and arrive as
+                    // one clump, which reads as a single body with four heads. Each man now takes a
+                    // slot on a line abreast around the squad's anchor - two metres apart, centred on
+                    // the point the squad is moving to - so the squad comes at you across the width of
+                    // the room instead of stacking in one square metre of it.
+                    {
+                        var toA = advGoal - ep; toA.y = 0f;
+                        if (toA.sqrMagnitude > 1f)
+                        {
+                            var side = Vector3.Cross(Vector3.up, toA.normalized);
+                            int slotIdx = e.pair * 2 + (e.pairShooter ? 0 : 1);
+                            advGoal += side * ((slotIdx - 1.5f) * 2.2f);
+                        }
+                    }
                     goal = advGoal; move = Vector3.Distance(ep, advGoal) > 2.5f;
                     if (move)
                     {
