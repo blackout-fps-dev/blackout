@@ -313,7 +313,11 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         PlayerSettings.bundleVersion = "9";
         PlayerSettings.Android.bundleVersionCode = 9;
         PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
-        PlayerSettings.SetScriptingBackend(BuildTargetGroup.Android, ScriptingImplementation.IL2CPP);
+        // Mono, not IL2CPP: the CI runner has 8 GB and the IL2CPP link step ran the box out of memory at
+        // lump 1063 of 1227 after twenty-two minutes. Mono has no link step at all, and for an apk that
+        // is installed by hand and played it is enough. NamedBuildTarget is the 6.3 API; the
+        // BuildTargetGroup overload of the same call is the old one and is not used anywhere else here.
+        PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Android, ScriptingImplementation.Mono2x);
         PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
         PlayerSettings.Android.minSdkVersion = (AndroidSdkVersions)26;
         // Same value the proven football build uses (Android 16 page-size rules).
