@@ -511,7 +511,7 @@ public partial class FpsGame : MonoBehaviour
                 // he has heard the noise behind him. He turns to look, and only then does he see you.
                 if (!StagePlace(e, pp, fwd, 6.5f, 85f, out stageWhy)) return "SOLDIER STAGE 0 no clear spot to stand in";
                 e.aware = 0.75f; e.alert = true; e.lastKnown = pp; e.lastSeen = 99f;
-                e.st = AIState.Alert; e.stT = 0f; e.think = 0.15f; e.react = 1.0f;
+                e.st = AIState.Alert; e.stT = 0f; e.think = 0.15f; e.react = 0.45f;
                 e.mag = MagFor(e.cls); e.burst = BurstFor(e.cls); e.shootCd = 1.4f; e.reloadT = 0f;
                 LookAtPlayer(pp, e.t.position);
                 return "SOLDIER STAGE 0 heard " + pp.ToString("F1") + " " + stageWhy + " facing " + e.t.eulerAngles.y.ToString("0");
@@ -521,7 +521,7 @@ public partial class FpsGame : MonoBehaviour
                 if (!StagePlace(e, pp, fwd, 6.5f, 30f, out stageWhy)) return "SOLDIER STAGE 1 no clear spot to stand in";
                 e.aware = 1f; e.alert = true; e.lastKnown = pp; e.lastSeen = 0f;
                 e.st = AIState.Advance; e.stT = 0f; e.think = 0.15f;
-                e.react = 0.3f; e.mag = MagFor(e.cls); e.burst = BurstFor(e.cls);
+                e.react = 0.15f; e.mag = MagFor(e.cls); e.burst = BurstFor(e.cls);
                 e.shootCd = 0.05f; e.burstGap = 0f; e.reloadT = 0f;
                 LookAtPlayer(pp, e.t.position);
                 return "SOLDIER STAGE 1 " + stageWhy + " d " + Vector3.Distance(pp, e.t.position).ToString("0.0");
@@ -1915,7 +1915,7 @@ public partial class FpsGame : MonoBehaviour
         v.wantCover = v.kind != 2 || v.hp < 60f;
         v.hitFrom = by != null ? by.t.position : (cc != null ? cc.transform.position : v.t.position);
         v.aware = Mathf.Max(v.aware, 0.85f);
-        v.react = Mathf.Max(v.react, 0.25f);
+        v.react = Mathf.Max(v.react, 0.12f);
         v.lookAt = v.hitFrom;
         BloodBurst(point, dir, v.hp <= 0);
         if (v.hp > 0) { if (v.h != null) v.h.Play(Human.A.Hit); Say(v, voicePain, 0.8f, 1.2f); Say(v, cCallFire, 0.9f, 0f); return; }
@@ -1933,7 +1933,7 @@ public partial class FpsGame : MonoBehaviour
             ally.aware = Mathf.Max(ally.aware, 0.8f);
             ally.lastKnown = v.hitFrom;
             ally.lookAt = v.hitFrom;
-            ally.react = Mathf.Max(ally.react, 0.45f);
+            ally.react = Mathf.Max(ally.react, 0.22f);
             if (ally.hp < 45f) { ally.st = AIState.Retreat; ally.stT = 0f; ally.cover = Vector3.zero; }
             else ally.wantCover = true;
             Say(ally, cCallDown, 0.9f, 4f);
@@ -1982,13 +1982,13 @@ public partial class FpsGame : MonoBehaviour
             // and ears. What comes out is one number, aware, and everything below reads that instead
             // of a raw line-of-sight flag.
             var tgt = isPlayer ? cc.transform : (ti >= 0 ? enemies[ti].t : null);
-            bool canSee = Sees(e, eye, tp + Vector3.up * 1.15f, tgt, e.alert ? 62f : 48f, e.alert ? 78f : 52f);
+            bool canSee = Sees(e, eye, tp + Vector3.up * 1.15f, tgt, e.alert ? 70f : 58f, e.alert ? 85f : 64f);
             if (canSee)
             {
                 bool first = !e.alert;
-                if (first) e.react = UnityEngine.Random.Range(0.30f, 0.62f) * (e.kind == 1 ? 0.72f : e.kind == 2 ? 1.3f : 1f);
+                if (first) e.react = UnityEngine.Random.Range(0.14f, 0.30f) * (e.kind == 1 ? 0.72f : e.kind == 2 ? 1.3f : 1f);
                 e.lastSeen = 0f; e.lastKnown = tp;
-                e.aware = Mathf.Min(1f, e.aware + dt * 2.8f);
+                e.aware = Mathf.Min(1f, e.aware + dt * 4.2f);
                 if (first) { Say(e, voiceShout, 0.85f, 3f); Say(e, cCallContact, 1f, 0f); }
             }
             else
@@ -2014,7 +2014,7 @@ public partial class FpsGame : MonoBehaviour
             e.stT += dt; e.think -= dt; e.nadeCd -= dt;
             if (Time.time > squadNext[e.team])
             {
-                squadNext[e.team] = Time.time + Mathf.Lerp(9f, 3.5f, aiAggro) * UnityEngine.Random.Range(0.85f, 1.15f);
+                squadNext[e.team] = Time.time + Mathf.Lerp(6f, 2.5f, aiAggro) * UnityEngine.Random.Range(0.85f, 1.15f);
                 Enemy lead = null; float bestHp = -1f;
                 foreach (var o in enemies) if (o.hp > 0f && o.team == e.team && o.hp > bestHp) { bestHp = o.hp; lead = o; }
                 bool strong = mates >= foes;
@@ -2025,7 +2025,7 @@ public partial class FpsGame : MonoBehaviour
             AIState order = squadOrder[e.team];
             if (e.think <= 0f)
             {
-                e.think = UnityEngine.Random.Range(0.9f, 1.8f);
+                e.think = UnityEngine.Random.Range(0.55f, 1.15f);
                 AIState next = e.st;
                 bool hurt = e.hp < 32f, outnumbered = foes > mates + 1;
                 bool alone = mateNear > 14f;
@@ -2034,7 +2034,7 @@ public partial class FpsGame : MonoBehaviour
                 else if (!canSee && e.aware > 0.2f && e.lastSeen > 0.5f && e.lastSeen < 7f) next = AIState.Alert;
                 else if (e.nadeCd <= 0f && !canSee && e.lastSeen < 4f && d > 9f && d < 26f) next = AIState.Grenade;
                 else if (alone && !canSee) next = AIState.Cover;                    // regroup, never wander off alone
-                else if (canSee && d < 11f) next = alone ? AIState.Cover : AIState.Advance;
+                else if (canSee && d < 16f) next = alone ? AIState.Cover : AIState.Advance;
                 else if (order == AIState.Cover) next = canSee ? AIState.Suppress : AIState.Cover;
                 else if (order == AIState.Flank)
                     next = canSee ? AIState.Suppress
@@ -2048,9 +2048,9 @@ public partial class FpsGame : MonoBehaviour
                 // noise keeps searching until he has covered the ground, and a man behind cover stays
                 // there long enough to be seen using it instead of twitching out of it.
                 bool urgent = e.wantCover || hurt || e.lastSeen < 0.4f;
-                if (!urgent && e.stT < 1.5f) next = e.st;
-                if (e.st == AIState.Alert && !canSee && e.stT < 6f) next = AIState.Alert;
-                if (e.st == AIState.Cover && !canSee && e.stT < 4f) next = AIState.Cover;
+                if (!urgent && e.stT < 0.9f) next = e.st;
+                if (e.st == AIState.Alert && !canSee && e.stT < 4f) next = AIState.Alert;
+                if (e.st == AIState.Cover && !canSee && e.stT < 2.5f) next = AIState.Cover;
                 // a scout would rather come round the side than walk up the middle, and an armoured
                 // man would rather stand and keep firing than duck behind something
                 if (e.kind == 1 && next == AIState.Advance && UnityEngine.Random.value < 0.45f) next = AIState.Flank;
@@ -2088,11 +2088,11 @@ public partial class FpsGame : MonoBehaviour
                     if (e.peek != Vector3.zero && canSee) e.peek = Vector3.zero;
                     goal = e.peek != Vector3.zero ? e.peek : e.cover;
                     move = Vector3.Distance(ep, goal) > 0.8f;
-                    if (e.stT > 8f) { e.st = AIState.Advance; e.stT = 0f; e.cover = Vector3.zero; e.peek = Vector3.zero; }
+                    if (e.stT > 6f) { e.st = AIState.Advance; e.stT = 0f; e.cover = Vector3.zero; e.peek = Vector3.zero; }
                     break;
                 case AIState.Suppress:
                     move = false;
-                    if (e.stT > 3.5f) { e.st = AIState.Cover; e.stT = 0f; e.cover = Vector3.zero; }
+                    if (e.stT > 2.4f) { e.st = AIState.Cover; e.stT = 0f; e.cover = Vector3.zero; }
                     break;
                 case AIState.Flank:
                     if (e.cover == Vector3.zero)
@@ -2195,13 +2195,13 @@ public partial class FpsGame : MonoBehaviour
                 }
                 else if (e.shootCd <= 0f && e.react <= 0f)
                 {
-                    float baseCd = e.cls == 1 ? UnityEngine.Random.Range(1.8f, 2.8f) : e.cls == 2 ? UnityEngine.Random.Range(0.11f, 0.18f) : e.cls == 3 ? UnityEngine.Random.Range(0.42f, 0.7f) : (e.st == AIState.Suppress ? UnityEngine.Random.Range(0.4f, 0.85f) : UnityEngine.Random.Range(0.7f, 1.7f));
+                    float baseCd = e.cls == 1 ? UnityEngine.Random.Range(1.8f, 2.8f) : e.cls == 2 ? UnityEngine.Random.Range(0.11f, 0.18f) : e.cls == 3 ? UnityEngine.Random.Range(0.32f, 0.55f) : (e.st == AIState.Suppress ? UnityEngine.Random.Range(0.3f, 0.6f) : UnityEngine.Random.Range(0.45f, 1.05f));
                     e.shootCd = baseCd * Mathf.Lerp(1.35f, 0.72f, aiAggro);
                     float clsSpread = e.cls == 1 ? 0.12f : e.cls == 2 ? 0.85f : e.cls == 3 ? 0.75f : (e.st == AIState.Suppress ? 0.9f : 0.45f);
                     float spread = clsSpread * Mathf.Lerp(1.3f, 0.75f, aiAggro);
                     var aim = tp + Vector3.up * 1.15f + new Vector3(UnityEngine.Random.Range(-spread, spread), UnityEngine.Random.Range(-0.35f, 0.35f), UnityEngine.Random.Range(-spread, spread));
                     e.firedAt = Time.time;
-                    fireToken[slot] = Time.time + 0.6f;
+                    fireToken[slot] = Time.time + 0.45f;
                     if (fireLogs < 120 && Time.time > fireLogT)
                     {
                         fireLogT = Time.time + 2f;
@@ -2285,7 +2285,7 @@ public partial class FpsGame : MonoBehaviour
                 {
                     dir.Normalize();
                     var probe = ep + Vector3.up * 0.6f;
-                    bool clear = !Physics.Raycast(probe, dir, 0.7f, NavMask);
+                    bool clear = !Physics.Raycast(probe, dir, 0.35f, NavMask);
                     if (!clear)
                     {
                         // the straight line to the goal is blocked. Before this, that was the whole
