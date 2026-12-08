@@ -84,7 +84,7 @@ public partial class FpsGame : MonoBehaviour
         public Vector3 supA, supB; public bool supToB;
         // buddy pair: who he is paired with in his squad, and whether he is the one with the
         // trigger this couple of seconds or the one who runs while his partner fires
-        public int pair; public bool pairShooter; }
+        public int pair; public bool pairShooter; public bool hunted; }
     readonly List<Enemy> enemies = new List<Enemy>();
     // how often the straight line to a goal was blocked, how often a side worked instead, and the
     // side angles that are tried. Numbers in the build log instead of "they look frozen".
@@ -1884,6 +1884,29 @@ public partial class FpsGame : MonoBehaviour
         e.src.PlayOneShot(c, vol);
     }
 
+    // ---- SQUAD CALLS. A squad that says nothing reads as four men who happen to be in the same
+    // place. These are the three lines that make a fight read as a story in order: I see him
+    // (contact), cover me while I move, and he is gone so I am going after him. One voice at a
+    // time per squad, with a gap, so the four of them do not talk over each other.
+    readonly float[] callT = new float[2];
+    static int callLogs;
+    void SquadCall(Enemy e, int kind)
+    {
+        if (!SoldierVoice || e == null || e.src == null) return;
+        if (e.team < 0 || e.team > 1) return;
+        if (Time.time < callT[e.team]) return;
+        AudioClip c = kind == 0 ? cCallContact : kind == 1 ? cCallCover : cCallMove;
+        if (c == null) return;
+        callT[e.team] = Time.time + (kind == 0 ? 3f : kind == 1 ? 4f : 5f);
+        Say(e, c, 0.95f, 0f);
+        if (callLogs < 60)
+        {
+            callLogs++;
+            Debug.Log("SOLDIER CALL team=" + e.team + " " + (kind == 0 ? "CONTACT" : kind == 1 ? "COVER ME" : "GOING AFTER HIM")
+                + " from " + e.t.name + " in " + e.st);
+        }
+    }
+
     void PlayAt(Enemy e, AudioClip c, float vol)
     {
         if (e == null || e.src == null || c == null) return;
@@ -2048,7 +2071,7 @@ public partial class FpsGame : MonoBehaviour
                 if (first) e.react = UnityEngine.Random.Range(0.14f, 0.30f) * (e.kind == 1 ? 0.72f : e.kind == 2 ? 1.3f : 1f);
                 e.lastSeen = 0f; e.lastKnown = tp;
                 e.aware = Mathf.Min(1f, e.aware + dt * 4.2f);
-                if (first) { Say(e, voiceShout, 0.85f, 3f); Say(e, cCallContact, 1f, 0f); }
+                if (first) { Say(e, voiceShout, 0.85f, 3f); SquadCall(e, 0); }
             }
             else
             {
@@ -2119,6 +2142,8 @@ public partial class FpsGame : MonoBehaviour
                     if (actLogs < 160) { actLogs++; Debug.Log("SOLDIER ACT " + e.t.name + " " + e.role + " " + e.st + "->" + next + " seen=" + (canSee ? 1 : 0) + " aware=" + e.aware.ToString("0.00") + " d=" + d.ToString("0") + " mag=" + e.mag + " react=" + e.react.ToString("0.00")); }
                     e.st = next; e.stT = 0f; e.cover = Vector3.zero; e.peek = Vector3.zero; e.flankSide = UnityEngine.Random.value < 0.5f ? -1 : 1;
                     e.supA = Vector3.zero; e.supB = Vector3.zero; e.supToB = false;
+                    // the man who is about to run asks the one with the trigger to keep firing
+                    if ((next == AIState.Cover || next == AIState.Flank) && !e.pairShooter) SquadCall(e, 1);
                 }
             }
             Vector3 goal = ep; bool move = false; bool hunting = false;
@@ -2207,7 +2232,10 @@ public partial class FpsGame : MonoBehaviour
                     // spawns until somebody happened to walk into its line of sight. That is the
                     // "they are standing, they are not running" in the screenshot. With no contact for
                     // nine seconds he hunts now - the player's position, through the waypoint graph.
-                    hunting = e.lastSeen > 9f && cc != null;
+                    bool huntsNow = e.lastSeen > 9f && cc != null;
+                    if (huntsNow && !e.hunted) SquadCall(e, 2);
+                    e.hunted = huntsNow;
+                    hunting = huntsNow;
                     var advGoal = hunting ? cc.transform.position : e.lastKnown;
                     goal = advGoal; move = Vector3.Distance(ep, advGoal) > 2.5f;
                     if (move)
