@@ -2061,7 +2061,7 @@ public partial class FpsGame : MonoBehaviour
                     e.st = next; e.stT = 0f; e.cover = Vector3.zero; e.peek = Vector3.zero; e.flankSide = UnityEngine.Random.value < 0.5f ? -1 : 1;
                 }
             }
-            Vector3 goal = ep; bool move = false;
+            Vector3 goal = ep; bool move = false; bool hunting = false;
             bool shootOk = canSee && e.st != AIState.Retreat && e.st != AIState.Grenade && e.st != AIState.Alert;
             switch (e.st)
             {
@@ -2118,7 +2118,14 @@ public partial class FpsGame : MonoBehaviour
                     if (e.stT > 1.2f) { e.st = AIState.Advance; e.stT = 0f; }
                     break;
                 default:
-                    goal = e.lastKnown; move = Vector3.Distance(ep, e.lastKnown) > 2.5f;
+                    // ADVANCE with nothing in sight walked to lastKnown, and at spawn lastKnown is his
+                    // own home point: the distance test then failed and the whole squad stood at its
+                    // spawns until somebody happened to walk into its line of sight. That is the
+                    // "they are standing, they are not running" in the screenshot. With no contact for
+                    // nine seconds he hunts now - the player's position, through the waypoint graph.
+                    hunting = e.lastSeen > 9f && cc != null;
+                    var advGoal = hunting ? cc.transform.position : e.lastKnown;
+                    goal = advGoal; move = Vector3.Distance(ep, advGoal) > 2.5f;
                     if (move)
                     {
                         // walk the map's waypoint graph instead of straight into a wall: the metro
@@ -2128,13 +2135,13 @@ public partial class FpsGame : MonoBehaviour
                         if (e.repath <= 0f || e.navTo < 0 || wp == null || e.navTo >= wp.Count)
                         {
                             e.repath = UnityEngine.Random.Range(0.6f, 1.1f);
-                            e.navTo = PathStep(ep, e.lastKnown);
+                            e.navTo = PathStep(ep, advGoal);
                         }
                         if (e.navTo >= 0 && wp != null && e.navTo < wp.Count)
                         {
                             var node = wp[e.navTo];
                             goal = node;
-                            if (Vector3.Distance(node, e.lastKnown) < 1.6f) e.navTo = -1;
+                            if (Vector3.Distance(node, advGoal) < 1.6f) e.navTo = -1;
                             else if (new Vector2(ep.x - node.x, ep.z - node.z).magnitude < 1.2f) e.repath = 0f;
                         }
                     }
@@ -2304,7 +2311,11 @@ public partial class FpsGame : MonoBehaviour
                         if (e.steerT > 0f) clear = true;
                     }
                     if (clear)
-                        wantSpeed = e.st == AIState.Alert ? e.spd * 0.55f : (e.alert ? e.spd * 1.1f : e.spd * 0.85f);
+                        // a squad that is hunting the player moves at a jog, which is what puts a run
+                        // in the animation and closes the map instead of strolling across it
+                        wantSpeed = e.st == AIState.Alert ? e.spd * 0.55f
+                                 : hunting ? e.spd * 1.15f
+                                 : (e.alert ? e.spd * 1.1f : e.spd * 0.85f);
                     if (!canSee && !faceThreat)
                     {
                         float turn = e.cur > 2.5f ? 4.5f : 7f;
