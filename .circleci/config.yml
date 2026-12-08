@@ -1,0 +1,63 @@
+# CircleCI build for BLACKOUT (branch build-all).
+# Same docker image and same steps as ci/gitlab-ci.yml, which stays the documented fallback.
+# Env vars the job needs (Project Settings -> Environment Variables, all secret):
+#   UNITY_EMAIL, UNITY_PASSWORD            the Unity account that activates the Personal licence
+#   ANDROID_KEYSTORE_B64                   the release keystore, base64, one line
+#   ANDROID_KEYSTORE_PASS, ANDROID_KEY_ALIAS_PASS
+# BuildScript.ConfigureSigning writes the keystore from the variable at build time and refuses to
+# build when it is missing. Alias is fixed at "blackout" in BuildScript.cs.
+
+version: 2.1
+
+jobs:
+  android:
+    docker:
+      - image: unityci/editor:ubuntu-6000.3.30f1-android-4
+    resource_class: large
+    steps:
+      - checkout
+      - run:
+          name: Street block assets (Poly Haven, CC0)
+          no_output_timeout: 15m
+          command: |
+            python3 ci/tools/fetch_assets.py Assets/BlackoutCity
+            python3 ci/tools/prep_block_assets.py Assets/BlackoutCity
+      - run:
+          name: Activate Unity Personal licence
+          no_output_timeout: 15m
+          command: |
+            LC=$(find /opt/unity -name Unity.Licensing.Client -type f | head -1)
+            echo "licensing client: $LC"
+            ok=0
+            for i in 1 2 3; do
+              out=$("$LC" --activate-all --include-personal --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD" 2>&1) || true
+              echo "$out" | tail -3
+              if echo "$out" | grep -qiE "success|activated|entitlement"; then ok=1; break; fi
+              sleep 10
+            done
+            if [ "$ok" != "1" ]; then echo "ACTIVATION FAILED - stopping"; exit 1; fi
+      - run:
+          name: Build Android APK
+          no_output_timeout: 90m
+          command: |
+            /opt/unity/Editor/Unity -batchmode -nographics -projectPath "$PWD" -executeMethod BuildScript.BuildAndroid -buildTarget Android -quit -logFile /tmp/u.log || echo "UNITY EXIT $?"
+            cp /tmp/u.log "$PWD/android-build.log" 2>/dev/null || true
+            grep -aE "error CS|Scripts have compiler errors|SIGNING:" /tmp/u.log | sort -u | head -40 || true
+            if grep -qaE "error CS|Scripts have compiler errors" /tmp/u.log; then echo "COMPILE FAILED"; exit 1; fi
+            ls -l Builds || true
+      - store_artifacts:
+          path: Builds
+          destination: apk
+          when: always
+      - store_artifacts:
+          path: android-build.log
+          destination: unity-log
+          when: always
+
+workflows:
+  build-all:
+    jobs:
+      - android:
+          filters:
+            branches:
+              only: build-all
