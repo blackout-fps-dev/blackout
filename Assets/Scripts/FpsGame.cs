@@ -78,7 +78,10 @@ public partial class FpsGame : MonoBehaviour
         public float poseAge; public bool poseFixed; public float bindHip, bindHead;
         // straight-line blocked: the direction he slides along the wall with and how long it stays
         // valid, so he does not re-probe and twitch between two sides every frame
-        public Vector3 steer; public float steerT; }
+        public Vector3 steer; public float steerT;
+        // a base of fire that stands still is a target. He fires from A, walks to B while his mate
+        // moves, and fires again from there, so the man covering you is a man you can see moving.
+        public Vector3 supA, supB; public bool supToB; }
     readonly List<Enemy> enemies = new List<Enemy>();
     // how often the straight line to a goal was blocked, how often a side worked instead, and the
     // side angles that are tried. Numbers in the build log instead of "they look frozen".
@@ -2059,6 +2062,7 @@ public partial class FpsGame : MonoBehaviour
                 {
                     if (actLogs < 160) { actLogs++; Debug.Log("SOLDIER ACT " + e.t.name + " " + e.role + " " + e.st + "->" + next + " seen=" + (canSee ? 1 : 0) + " aware=" + e.aware.ToString("0.00") + " d=" + d.ToString("0") + " mag=" + e.mag + " react=" + e.react.ToString("0.00")); }
                     e.st = next; e.stT = 0f; e.cover = Vector3.zero; e.peek = Vector3.zero; e.flankSide = UnityEngine.Random.value < 0.5f ? -1 : 1;
+                    e.supA = Vector3.zero; e.supB = Vector3.zero; e.supToB = false;
                 }
             }
             Vector3 goal = ep; bool move = false; bool hunting = false;
@@ -2091,9 +2095,33 @@ public partial class FpsGame : MonoBehaviour
                     if (e.stT > 6f) { e.st = AIState.Advance; e.stT = 0f; e.cover = Vector3.zero; e.peek = Vector3.zero; }
                     break;
                 case AIState.Suppress:
-                    move = false;
+                {
+                    // He used to plant his feet for two and a half seconds, which from the player's
+                    // side is a man standing in the open waiting to be shot. Now he fires a burst
+                    // from where he is, shifts two to four metres sideways, and fires again from
+                    // there: the base of fire keeps its head down and keeps moving. His spread is
+                    // already the widest of any soldier, so the shots he sends while walking read
+                    // as suppression rather than as a man aiming.
+                    if (e.supA == Vector3.zero) { e.supA = ep; e.supB = Vector3.zero; e.supToB = false; }
+                    if (e.supB == Vector3.zero && e.stT > 0.8f)
+                    {
+                        var side = Vector3.Cross(Vector3.up, tp - ep); side.y = 0f;
+                        if (side.sqrMagnitude < 0.01f) side = e.t.right;
+                        var cand = e.supA + side.normalized * (UnityEngine.Random.value < 0.5f ? -1f : 1f) * UnityEngine.Random.Range(2.5f, 4.5f);
+                        RaycastHit gh;
+                        e.supB = Physics.Raycast(cand + Vector3.up * 4f, Vector3.down, out gh, 9f, NavMask) ? gh.point : e.supA;
+                        e.supToB = true;
+                        if (aiStepLog < 60)
+                        {
+                            aiStepLog++;
+                            Debug.Log("SOLDIER SUPPRESS " + e.t.name + " shifts " + Vector3.Distance(e.supA, e.supB).ToString("0.0") + "m sideways and keeps firing");
+                        }
+                    }
+                    goal = e.supToB ? e.supB : e.supA;
+                    move = Vector3.Distance(ep, goal) > 0.6f;
                     if (e.stT > 2.4f) { e.st = AIState.Cover; e.stT = 0f; e.cover = Vector3.zero; }
                     break;
+                }
                 case AIState.Flank:
                     if (e.cover == Vector3.zero)
                     {
