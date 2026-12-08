@@ -36,7 +36,7 @@ public class HandsRig : MonoBehaviour
     Grip want = Grip.Rifle, shown = Grip.Rifle;
     Vector3 fromPos, toPos, fromEul, toEul;
     float blendT = 1f, aim, shootLen = 0.2f, reloadLen = 1f, backT;
-    Vector3 bias; float biasScale = 1f;   // capture only: placement and size, judged in one build
+    Vector3 bias, biasEul; float biasScale = 1f;   // capture only: placement, size and angle, judged in one build
     bool ready;
 
     public bool Ready { get { return ready; } }
@@ -158,6 +158,7 @@ public class HandsRig : MonoBehaviour
         }
         root.localPosition = target + bias;
         root.localScale = Vector3.one * biasScale;
+        root.localEulerAngles = eul + biasEul;
         root.localEulerAngles = eul;
     }
 
@@ -174,7 +175,7 @@ public class HandsRig : MonoBehaviour
         }
     }
 
-    public void SetBias(Vector3 b, float sc) { bias = b; biasScale = sc; Debug.Log("HANDS: bias " + b.ToString("F3") + " scale " + sc.ToString("F3")); }
+    public void SetBias(Vector3 b, float sc, Vector3 eu) { bias = b; biasScale = sc; biasEul = eu; Debug.Log("HANDS: bias " + b.ToString("F3") + " scale " + sc.ToString("F3") + " eul " + eu.ToString("F1")); }
 
     public void Shoot()
     {

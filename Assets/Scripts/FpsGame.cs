@@ -2602,17 +2602,18 @@ public class FpsGame : MonoBehaviour
     public void CapHandsBias(int v)
     {
         if (handsRig == null) { Debug.Log("HANDS: bias asked for with no rig"); return; }
-        // the model reads far too large in frame whatever the gltf says, so one build carries four
-        // placements and four sizes and the frames decide instead of another forty minute guess
-        Vector3[] pos = {
-            new Vector3(0.14f, -0.18f, 0.42f),
-            new Vector3(0.14f, -0.18f, 0.42f),
-            new Vector3(0.16f, -0.20f, 0.55f),
-            new Vector3(0.18f, -0.22f, 0.70f),
+        // scale 0.50 won the size question, so these four carry that size and change only the angle: the
+        // arms clip holds the rifle tilted up and to the right in our camera
+        float[] sc = { 0.50f, 0.50f, 0.50f, 0.50f };
+        Vector3[] eu = {
+            new Vector3(0f, 0f, 0f),
+            new Vector3(20f, -20f, 0f),
+            new Vector3(30f, -30f, 0f),
+            new Vector3(35f, -45f, 0f),
         };
-        float[] sc = { 1.00f, 0.50f, 0.25f, 0.12f };
-        int i = Mathf.Clamp(v, 0, pos.Length - 1);
-        handsRig.SetBias(pos[i], sc[i]);
+        Vector3 p = new Vector3(0.14f, -0.18f, 0.42f);
+        int i = Mathf.Clamp(v, 0, 3);
+        handsRig.SetBias(p, sc[i], eu[i]);
     }
 
     public void CapHandsGrip(int g)
