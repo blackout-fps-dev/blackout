@@ -1,0 +1,629 @@
+// BLACKOUT — Egyptian street block builder (Unity 6, Built-in RP)
+// Menu: BLACKOUT > Build Egyptian Street Block
+// Builds a night street canyon from the Poly Haven CC0 modular facade kit + props,
+// writes materials, saves a prefab and a scene. Safe to re-run.
+using System.Collections.Generic;
+using System.IO;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+public class BlackoutEgyptBlockBuilder : EditorWindow
+{
+    const string Root       = "Assets/BlackoutCity";
+    const string ModelDir   = Root + "/Models/PH";
+    const string TexDir     = Root + "/Textures";
+    const string MatDir     = Root + "/Materials";
+    const string PrefabDir  = Root + "/Prefabs";
+    const string SceneDir   = Root + "/Scenes";
+    const string SignDir    = Root + "/Textures/Signs";
+
+    static readonly string[] ArabicSigns = {
+        "مطعم الأصيل","كشري التحرير","بقالة النور","صيدلية الشفاء","مخبز الفطير",
+        "ورشة نجارة","حلاق الأسطى","كافيه النيل","عطارة ابن سينا","مكتبة المعارف",
+        "جزارة الحاج","توكيل موبايل","ملابس رجالي","بصريات النصر"
+    };
+
+    static readonly string[] WallBays = {
+        "wall_window_centered_large_01","wall_window_centered_large_02",
+        "wall_window_centered_small_01","wall_window_centered_small_02",
+        "wall_window_centered_double_01","wall_window_centered_double_02",
+        "wall_window_offset_small_01","wall_window_offset_small_03"
+    };
+    static readonly string[] WallBaysTop = {
+        "wall_window_centered_large_03","wall_window_centered_small_03",
+        "wall_window_centered_double_03","wall_window_offset_small_05"
+    };
+    static readonly string[] GroundBays = {
+        "wall_door_centered_large_01","wall_door_centered_small_01",
+        "wall_door_offset_small_01","wall_door_window_small_01"
+    };
+
+    static readonly Color[] Tints = {
+        Color.white, new Color(0.95f,0.90f,0.80f), new Color(0.89f,0.76f,0.53f),
+        new Color(0.71f,0.35f,0.23f), new Color(0.82f,0.84f,0.83f),
+        new Color(0.86f,0.79f,0.66f), new Color(0.78f,0.71f,0.56f)
+    };
+
+    // scene layout
+    const float RoadWidth   = 9f;
+    const float SidewalkW   = 3f;
+    const float StreetMinX  = -40f;
+    const float StreetMaxX  = 44f;
+    const float PoleSpacing = 11f;
+
+    Dictionary<string, GameObject> modules = new Dictionary<string, GameObject>();
+    Dictionary<string, Material>   matCache = new Dictionary<string, Material>();
+    Transform blockRoot;
+
+    [MenuItem("BLACKOUT/Build Egyptian Street Block")]
+    public static void Build()
+    {
+        var w = GetWindow<BlackoutEgyptBlockBuilder>(true, "BLACKOUT block");
+        w.Run();
+    }
+
+    void Run()
+    {
+        // a build machine starts with an empty Library, so the fetched models are not imported yet
+        AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+        Directory.CreateDirectory(MatDir);
+        Directory.CreateDirectory(PrefabDir);
+        Directory.CreateDirectory(SceneDir);
+
+        if (!LoadFacadeKit())
+        {
+            Say("Facade kit not found at " + ModelDir + "/modular_urban_apartments_facade.fbx  " +
+                "Copy the Poly Haven FBX files into Assets/BlackoutCity/Models/PH first.");
+            return;
+        }
+
+        var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+        blockRoot = new GameObject("BlackoutEgyptBlock").transform;
+
+        BuildGround();
+        int buildings = BuildStreet();
+        BuildPolesAndWires();
+        BuildProps();
+        BuildCars(RoadWidth * 0.5f + SidewalkW);
+        BuildLighting();
+
+        // prefab
+        string prefabPath = PrefabDir + "/BlackoutEgyptBlock.prefab";
+        PrefabUtility.SaveAsPrefabAsset(blockRoot.gameObject, prefabPath);
+
+        string scenePath = SceneDir + "/BlackoutEgyptBlock.unity";
+        EditorSceneManager.SaveScene(scene, scenePath);
+
+        AssetDatabase.SaveAssets();
+        AssetDatabase.Refresh();
+
+        Debug.Log($"[BLACKOUT] Built {buildings} buildings. Prefab: {prefabPath}  Scene: {scenePath}");
+        Say($"Street block built.  Buildings: {buildings}  Prefab: {prefabPath}  Scene: {scenePath}");
+    }
+
+    // A build machine has nobody to press OK, so the same message goes to the log instead of a dialog
+    // that would sit there until the job times out.
+    static void Say(string msg)
+    {
+        Debug.Log("[BLACKOUT] " + msg.Replace("\n", "  "));
+        if (!Application.isBatchMode) EditorUtility.DisplayDialog("BLACKOUT", msg, "OK");
+    }
+
+    // Batchmode entry for the build script: the menu version opens a window, which a build machine
+    // cannot use.
+    public static void BuildHeadless()
+    {
+        var w = CreateInstance<BlackoutEgyptBlockBuilder>();
+        try { w.Run(); }
+        catch (System.Exception e) { Debug.LogError("[BLACKOUT] block build failed: " + e); }
+        finally { DestroyImmediate(w); }
+    }
+
+    // ---------------------------------------------------------------- loading
+    bool LoadFacadeKit()
+    {
+        modules.Clear();
+        string kitPath = ModelDir + "/modular_urban_apartments_facade.fbx";
+        var kit = AssetDatabase.LoadAssetAtPath<GameObject>(kitPath);
+        // the fetch script writes the kit inside its own folder with the resolution in the name
+        if (kit == null) kit = AssetDatabase.LoadAssetAtPath<GameObject>(ModelDir + "/modular_urban_apartments_facade/modular_urban_apartments_facade_2k.fbx");
+        if (kit == null) return false;
+
+        foreach (var t in kit.GetComponentsInChildren<Transform>(true))
+        {
+            if (t == kit.transform) continue;
+            if (t.GetComponent<MeshRenderer>() == null) continue;
+            if (modules.ContainsKey(t.name)) continue;
+            modules[t.name] = t.gameObject;
+        }
+        Debug.Log($"[BLACKOUT] facade modules: {modules.Count}");
+        return modules.Count > 20;
+    }
+
+    GameObject Prop(string id, string fbx = null)
+    {
+        string path = $"{ModelDir}/{id}/{(fbx ?? id)}.fbx";
+        var go = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+        // the fetch script names the fbx with its resolution: <id>_1k.fbx
+        if (go == null) go = AssetDatabase.LoadAssetAtPath<GameObject>($"{ModelDir}/{id}/{id}_1k.fbx");
+        if (go == null) { Debug.LogWarning("[BLACKOUT] missing model " + path); return null; }
+        return go;
+    }
+
+    // ---------------------------------------------------------------- materials
+    Material Mat(string key, string albedo, string normal = null, string ao = null, Color? tint = null, float smooth = 0.15f)
+    {
+        if (matCache.TryGetValue(key, out var cached)) return cached;
+
+        var sh = Shader.Find("Standard");
+        var m = new Material(sh);
+        var texA = LoadTex(albedo);
+        if (texA != null) m.SetTexture("_MainTex", texA);
+        var texN = LoadTex(normal);
+        if (texN != null) { m.SetTexture("_BumpMap", texN); m.EnableKeyword("_NORMALMAP"); }
+        var texO = LoadTex(ao);
+        if (texO != null) { m.SetTexture("_OcclusionMap", texO); m.EnableKeyword("_OCCLUSIONMAP"); }
+        m.SetFloat("_Glossiness", smooth);
+        m.SetFloat("_Metallic", 0.02f);
+        if (tint.HasValue) m.color = tint.Value;
+        matCache[key] = m;
+        return m;
+    }
+
+    Texture2D LoadTex(string file)
+    {
+        if (string.IsNullOrEmpty(file)) return null;
+        string p = file.StartsWith("Assets/") ? file : TexDir + "/" + file;
+        return AssetDatabase.LoadAssetAtPath<Texture2D>(p);
+    }
+
+    Material TintedModuleMat(GameObject module, Color tint)
+    {
+        var r = module.GetComponentInChildren<MeshRenderer>();
+        Material src = (r != null) ? r.sharedMaterial : null;
+        string baseName = (src != null) ? src.name : "std";
+        string key = baseName + "|" + tint.ToString();
+        if (matCache.TryGetValue(key, out var cached)) return cached;
+
+        Material m;
+        if (src != null)
+        {
+            m = new Material(src);
+        }
+        else
+        {
+            var sh = Shader.Find("Standard");
+            m = new Material(sh != null ? sh : Shader.Find("Diffuse"));
+        }
+        m.color = tint;
+        matCache[key] = m;
+        return m;
+    }
+
+    // ---------------------------------------------------------------- geometry helpers
+    GameObject PlaceModule(string name, Vector3 pos, Transform parent, Color? tint = null, float yRot = 0f)
+    {
+        if (!modules.TryGetValue(name, out var src))
+        {
+            Debug.LogWarning("[BLACKOUT] missing module " + name);
+            return null;
+        }
+        var inst = (GameObject)PrefabUtility.InstantiatePrefab(src);
+        if (inst == null) inst = Object.Instantiate(src);
+        inst.transform.SetParent(parent, false);
+
+        // recentre: bounds min.y -> 0, x/z centre -> 0
+        var rs = inst.GetComponentsInChildren<Renderer>();
+        if (rs.Length > 0)
+        {
+            Bounds b = rs[0].bounds;
+            for (int i = 1; i < rs.Length; i++) b.Encapsulate(rs[i].bounds);
+            Vector3 shift = new Vector3(b.center.x, b.min.y, b.center.z) - inst.transform.position;
+            inst.transform.position -= shift;
+        }
+        inst.transform.localPosition = pos;
+        inst.transform.localRotation = Quaternion.Euler(0f, yRot, 0f);
+
+        if (tint.HasValue)
+        {
+            foreach (var r in inst.GetComponentsInChildren<Renderer>())
+            {
+                var mats = r.sharedMaterials;
+                for (int i = 0; i < mats.Length; i++)
+                    if (mats[i] != null) { mats[i] = TintedModuleMat(mats[i].gameObject, tint.Value); }
+                r.sharedMaterials = mats;
+            }
+        }
+        return inst;
+    }
+
+    static GameObject Box(Transform parent, string name, Vector3 pos, Vector3 size, Material mat)
+    {
+        var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        go.name = name;
+        go.transform.SetParent(parent, false);
+        go.transform.localPosition = pos;
+        go.transform.localScale = size;
+        var col = go.GetComponent<Collider>(); if (col != null) Object.DestroyImmediate(col);
+        go.GetComponent<Renderer>().sharedMaterial = mat;
+        return go;
+    }
+
+    // ---------------------------------------------------------------- ground / road
+    void BuildGround()
+    {
+        var groundMat = Mat("M_Ground", "concrete/concrete_diff_1k.jpg", "concrete/concrete_nor_gl_1k.jpg", "concrete/concrete_arm_1k.jpg", new Color(0.12f,0.13f,0.15f), 0.1f);
+        Box(blockRoot, "Ground", new Vector3(0,-0.1f,0), new Vector3(600,0.2f,600), groundMat);
+
+        var roadMat = Mat("M_Road", "asphalt_04/asphalt_04_diff_1k.jpg", "asphalt_04/asphalt_04_nor_gl_1k.jpg", "asphalt_04/asphalt_04_arm_1k.jpg", new Color(0.55f,0.55f,0.57f), 0.08f);
+        roadMat.mainTextureScale = new Vector2(12f, 2f);
+        Box(blockRoot, "Road", new Vector3(2,-0.02f,0), new Vector3(StreetMaxX - StreetMinX + 40f, 0.04f, RoadWidth), roadMat);
+
+        var cross = Box(blockRoot, "RoadCross", new Vector3(46,-0.02f,0), new Vector3(RoadWidth, 0.04f, 80f), roadMat);
+        cross.transform.localScale = new Vector3(RoadWidth, 0.04f, 80f);
+
+        var walkMat = Mat("M_Sidewalk", "concrete_pavement_02/concrete_pavement_02_diff_1k.jpg",
+            "concrete_pavement_02/concrete_pavement_02_nor_gl_1k.jpg",
+            "concrete_pavement_02/concrete_pavement_02_arm_1k.jpg", new Color(0.72f,0.70f,0.66f), 0.12f);
+        walkMat.mainTextureScale = new Vector2(10f, 1f);
+        float zEdge = RoadWidth * 0.5f + SidewalkW * 0.5f;
+        Box(blockRoot, "SidewalkN", new Vector3(2, 0.06f, -zEdge), new Vector3(StreetMaxX - StreetMinX + 40f, 0.12f, SidewalkW), walkMat);
+        Box(blockRoot, "SidewalkS", new Vector3(2, 0.06f,  zEdge), new Vector3(StreetMaxX - StreetMinX + 40f, 0.12f, SidewalkW), walkMat);
+
+        var kerbMat = Mat("M_Kerb", null, null, null, new Color(0.66f,0.64f,0.60f), 0.1f);
+        Box(blockRoot, "KerbN", new Vector3(2, 0.08f, -(RoadWidth*0.5f+0.08f)), new Vector3(StreetMaxX - StreetMinX + 40f, 0.16f, 0.16f), kerbMat);
+        Box(blockRoot, "KerbS", new Vector3(2, 0.08f,  (RoadWidth*0.5f+0.08f)), new Vector3(StreetMaxX - StreetMinX + 40f, 0.16f, 0.16f), kerbMat);
+    }
+
+    // ---------------------------------------------------------------- buildings
+    int BuildStreet()
+    {
+        float line = RoadWidth * 0.5f + SidewalkW;   // building line
+        int count = 0;
+        float x = StreetMinX;
+        int seed = 20261208;
+        Random.InitState(seed);
+
+        while (x < StreetMaxX)
+        {
+            int bays   = Random.Range(3, 5);
+            int floors = Random.Range(4, 7);
+            BuildBuilding(x, bays, floors, -1f, line, count);
+            BuildBuilding(x + Random.Range(0f, 1.6f), bays, floors, 1f, line, count + 100);
+            count++;
+            x += bays * 3f + (Random.value < 0.2f ? 2.2f : 0.35f);
+        }
+        BuildCornerWing(StreetMaxX + 1.5f, -1f, line);
+        BuildCornerWing(StreetMaxX + 1.5f,  1f, line);
+        return count * 2;
+    }
+
+    void BuildBuilding(float x0, int bays, int floors, float side, float line, int id)
+    {
+        var g = new GameObject($"Bldg_{id}_{(side>0?"S":"N")}").transform;
+        g.SetParent(blockRoot, false);
+        g.localPosition = new Vector3(x0, 0, side * line);
+        g.localRotation = Quaternion.Euler(0, side > 0 ? 180f : 0f, 0f);
+
+        float W = bays * 3f, H = floors * 3f;
+        Color tint = Tints[Random.Range(0, Tints.Length)];
+
+        // solid volume + roof
+        var wallMat = Mat("M_WallBack", null, null, null, new Color(0.16f,0.13f,0.10f), 0.05f);
+        Box(g, "Volume", new Vector3(W*0.5f, H*0.5f, -4.85f), new Vector3(W, H, 9f), wallMat);
+        var roofMat = Mat("M_Roof", null, null, null, new Color(0.42f,0.40f,0.36f), 0.08f);
+        Box(g, "Roof", new Vector3(W*0.5f, H+0.17f, -4.65f), new Vector3(W+0.3f, 0.35f, 9.3f), roofMat);
+        Box(g, "Parapet", new Vector3(W*0.5f, H+0.75f, -0.1f), new Vector3(W+0.3f, 0.85f, 0.25f), roofMat);
+
+        for (int b = 0; b < bays; b++)
+        {
+            float px = b*3f + 1.5f;
+
+            PlaceModule("base_standard_01", new Vector3(px, 0f, 0f), g);
+            PlaceModule("dado_standard_standard_01", new Vector3(px, 0.75f, 0f), g);
+            PlaceModule(GroundBays[Random.Range(0, GroundBays.Length)], new Vector3(px, 1.25f, 0f), g, tint);
+
+            // dark interior behind the opening so windows are not black holes
+            var interior = Mat("M_Interior", null, null, null, new Color(0.10f,0.08f,0.06f), 0.02f);
+            Box(g, "Interior", new Vector3(px, 2.4f, -0.3f), new Vector3(2.9f, 2.6f, 0.05f), interior);
+
+            // roller shutter in front of some shops
+            if (Random.value < 0.55f)
+            {
+                var sh = Prop("rollershutter_door");
+                if (sh != null)
+                {
+                    var inst = (GameObject)PrefabUtility.InstantiatePrefab(sh);
+                    inst.transform.SetParent(g, false);
+                    inst.transform.localPosition = new Vector3(px, 1.35f, 0.18f);
+                    inst.transform.localRotation = Quaternion.Euler(0, 180f, 0);
+                }
+            }
+
+            // Arabic shop sign + light
+            if (Random.value < 0.85f)
+            {
+                var signTex = LoadTex(SignDir + $"/sign_{(b + id) % 10 + 1:00}.png");
+                if (signTex != null)
+                {
+                    var mat = new Material(Shader.Find("Unlit/Texture"));
+                    mat.mainTexture = signTex;
+                    var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                    quad.name = "ShopSign";
+                    quad.transform.SetParent(g, false);
+                    quad.transform.localPosition = new Vector3(px, 3.95f, 0.16f);
+                    quad.transform.localRotation = Quaternion.Euler(0, 180f, 0);
+                    quad.transform.localScale = new Vector3(2.7f, 0.62f, 1f);
+                    Object.DestroyImmediate(quad.GetComponent<Collider>());
+                    quad.GetComponent<Renderer>().sharedMaterial = mat;
+
+                    var l = new GameObject("ShopLight").AddComponent<Light>();
+                    l.transform.SetParent(g, false);
+                    l.transform.localPosition = new Vector3(px, 3.6f, 0.9f);
+                    l.type = LightType.Point; l.range = 7f; l.intensity = 3.2f;
+                    l.color = new Color(1f, 0.79f, 0.47f);
+                    l.shadows = LightShadows.None;
+                }
+            }
+
+            // awning
+            if (Random.value < 0.4f)
+            {
+                var awMat = Mat("M_Awning", "awning_red.png", null, null, Color.white, 0.1f);
+                var aw = Box(g, "Awning", new Vector3(px, 3.35f, 0.75f), new Vector3(2.8f, 0.05f, 1.35f), awMat);
+                aw.transform.localRotation = Quaternion.Euler(-22f, 0f, 0f);
+            }
+        }
+
+        for (int f = 1; f < floors; f++)
+        {
+            float y = f * 3f;
+            for (int b = 0; b < bays; b++)
+            {
+                float px = b*3f + 1.5f;
+                string bay = (f == floors-1)
+                    ? WallBaysTop[Random.Range(0, WallBaysTop.Length)]
+                    : WallBays[Random.Range(0, WallBays.Length)];
+                PlaceModule(bay, new Vector3(px, y, 0f), g, tint);
+
+                // glass / lit interior plane behind the window
+                bool lit = Random.value < 0.32f;
+                var glassMat = Mat(lit ? "M_WindowLit" : "M_WindowDark", null, null, null,
+                    lit ? new Color(1f, 0.83f, 0.58f) : new Color(0.09f, 0.11f, 0.16f), 0.6f);
+                Box(g, "Glass", new Vector3(px, y + 1.5f, -0.28f), new Vector3(2.6f, 2.4f, 0.04f), glassMat);
+
+                // AC unit
+                if (Random.value < 0.35f)
+                {
+                    var ac = Prop("exterior_aircon_unit");
+                    if (ac != null)
+                    {
+                        var inst = (GameObject)PrefabUtility.InstantiatePrefab(ac);
+                        inst.transform.SetParent(g, false);
+                        inst.transform.localPosition = new Vector3(px + (Random.value < 0.5f ? 1.0f : -1.0f), y + 0.55f, 0.32f);
+                        inst.transform.localRotation = Quaternion.Euler(0, 180f, 0);
+                    }
+                }
+            }
+
+            var slabMat = Mat("M_Slab", null, null, null, new Color(0.48f,0.45f,0.41f), 0.1f);
+            Box(g, "FloorSlab", new Vector3(W*0.5f, y, 0.06f), new Vector3(W, 0.18f, 0.3f), slabMat);
+        }
+
+        for (int b = 0; b < bays; b++)
+        {
+            float px = b*3f + 1.5f;
+            PlaceModule("cornice_standard_standard_01", new Vector3(px, H + 0.1f, 0f), g);
+            PlaceModule("crown_standard_standard_01", new Vector3(px, H + 0.2f, 0f), g);
+        }
+
+        // roof clutter: water tanks, dishes
+        var tankMat = Mat("M_Tank", null, null, null, new Color(0.10f,0.10f,0.11f), 0.4f);
+        for (int i = 0; i < 3; i++)
+        {
+            var tank = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            tank.name = "WaterTank";
+            tank.transform.SetParent(g, false);
+            tank.transform.localPosition = new Vector3(1f + Random.value*(W-2f), H + 0.85f, -1.5f - Random.value*5f);
+            tank.transform.localScale = new Vector3(0.84f, 0.475f, 0.84f);
+            Object.DestroyImmediate(tank.GetComponent<Collider>());
+            tank.GetComponent<Renderer>().sharedMaterial = tankMat;
+        }
+    }
+
+    // ---------------------------------------------------------------- poles, wires
+    void BuildPolesAndWires()
+    {
+        var poleMat = Mat("M_Pole", null, null, null, new Color(0.42f,0.39f,0.35f), 0.1f);
+        var wireMat = Mat("M_Wire", null, null, null, new Color(0.05f,0.05f,0.05f), 0.2f);
+        float line = RoadWidth*0.5f + SidewalkW;
+        var wireParent = new GameObject("Wires").transform; wireParent.SetParent(blockRoot, false);
+
+        for (float px = StreetMinX; px <= StreetMaxX; px += PoleSpacing)
+        {
+            var pole = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            pole.name = "Pole";
+            pole.transform.SetParent(blockRoot, false);
+            pole.transform.localPosition = new Vector3(px, 3.7f, -(line + 0.35f));
+            pole.transform.localScale = new Vector3(0.18f, 3.7f, 0.18f);
+            Object.DestroyImmediate(pole.GetComponent<Collider>());
+            pole.GetComponent<Renderer>().sharedMaterial = poleMat;
+
+            var arm = Box(blockRoot, "PoleArm", new Vector3(px, 6.9f, -(line+0.35f)), new Vector3(1.5f, 0.08f, 0.08f), poleMat);
+
+            var lamp = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            lamp.name = "StreetLamp";
+            lamp.transform.SetParent(blockRoot, false);
+            lamp.transform.localPosition = new Vector3(px, 5.6f, -(line - 0.25f));
+            lamp.transform.localScale = Vector3.one * 0.38f;
+            Object.DestroyImmediate(lamp.GetComponent<Collider>());
+            var lampMat = new Material(Shader.Find("Standard"));
+            lampMat.color = new Color(1f, 0.94f, 0.82f);
+            lampMat.EnableKeyword("_EMISSION");
+            lampMat.SetColor("_EmissionColor", new Color(1f, 0.85f, 0.63f) * 3f);
+            lamp.GetComponent<Renderer>().sharedMaterial = lampMat;
+
+            var l = new GameObject("LampLight").AddComponent<Light>();
+            l.transform.SetParent(blockRoot, false);
+            l.transform.localPosition = new Vector3(px, 5.5f, -(line - 0.6f));
+            l.type = LightType.Point; l.range = 26f; l.intensity = 2.4f;
+            l.color = new Color(1f, 0.82f, 0.63f); l.shadows = LightShadows.None;
+
+            // catenary wires to the next pole
+            if (px + PoleSpacing <= StreetMaxX)
+            {
+                for (int i = 0; i < 3; i++)
+                {
+                    var go = new GameObject("Wire");
+                    go.transform.SetParent(wireParent, false);
+                    var lr = go.AddComponent<LineRenderer>();
+                    lr.material = wireMat;
+                    lr.widthMultiplier = 0.03f;
+                    lr.positionCount = 9;
+                    float y = 6.2f + i * 0.22f;
+                    for (int s = 0; s < 9; s++)
+                    {
+                        float t = s / 8f;
+                        float wx = Mathf.Lerp(px, px + PoleSpacing, t);
+                        float wz = Mathf.Lerp(-(line+0.3f), -(line+0.3f), t);
+                        float wy = y - Mathf.Sin(t * Mathf.PI) * 0.85f;
+                        lr.SetPosition(s, new Vector3(wx, wy, wz));
+                    }
+                }
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- props
+    void BuildProps()
+    {
+        float line = RoadWidth*0.5f + SidewalkW;
+        string[] ids = { "plastic_monobloc_chair_01","metal_trash_can","trashbag","portable_generator",
+                         "standing_chalkboard_01","planter_pot_clay","old_tyre","utility_box_01",
+                         "concrete_road_barrier","water_manhole_cover","covered_car" };
+        var parent = new GameObject("Props").transform; parent.SetParent(blockRoot, false);
+
+        for (float x = StreetMinX; x <= StreetMaxX; x += 2.4f)
+        {
+            if (Random.value > 0.55f) continue;
+            float side = Random.value < 0.5f ? -1f : 1f;
+            string id = ids[Random.Range(0, ids.Length)];
+            var src = Prop(id);
+            if (src == null) continue;
+            var inst = (GameObject)PrefabUtility.InstantiatePrefab(src);
+            inst.transform.SetParent(parent, false);
+            inst.transform.localPosition = new Vector3(x, 0.1f, side * (line - 0.9f));
+            inst.transform.localRotation = Quaternion.Euler(0, Random.Range(0f, 360f), 0);
+            inst.name = "Prop_" + id;
+        }
+    }
+
+    // ---------------------------------------------------------------- corners
+    // A perpendicular wing that wraps the block around the cross street.
+    // The joint bay uses the kit's real corner modules so the two facades meet cleanly.
+    void BuildCornerWing(float cornerX, float side, float line)
+    {
+        var g = new GameObject("CornerWing_" + (side > 0 ? "S" : "N")).transform;
+        g.SetParent(blockRoot, false);
+        g.localPosition = new Vector3(cornerX, 0f, side * line);
+        g.localRotation = Quaternion.Euler(0f, side > 0 ? 90f : -90f, 0f);
+
+        int bays   = 3;
+        int floors = Random.Range(4, 7);
+        float W = bays * 3f, H = floors * 3f;
+        Color tint = Tints[Random.Range(0, Tints.Length)];
+
+        var wallMat = Mat("M_WallBack", null, null, null, new Color(0.16f, 0.13f, 0.10f), 0.05f);
+        Box(g, "Volume", new Vector3(W * 0.5f, H * 0.5f, -4.85f), new Vector3(W, H, 9f), wallMat);
+        var roofMat = Mat("M_Roof", null, null, null, new Color(0.42f, 0.40f, 0.36f), 0.08f);
+        Box(g, "Roof", new Vector3(W * 0.5f, H + 0.17f, -4.65f), new Vector3(W + 0.3f, 0.35f, 9.3f), roofMat);
+
+        // corner bay at the joint, then normal bays running down the side street
+        PlaceModule("base_standard_01", new Vector3(1.5f, 0f, 0f), g);
+        PlaceModule("dado_standard_standard_01", new Vector3(1.5f, 0.75f, 0f), g);
+        PlaceModule("wall_standard_corner_large_01", new Vector3(1.5f, 1.25f, 0f), g, tint);
+        for (int b = 1; b < bays; b++)
+        {
+            float px = b * 3f + 1.5f;
+            PlaceModule("base_standard_01", new Vector3(px, 0f, 0f), g);
+            PlaceModule("dado_standard_standard_01", new Vector3(px, 0.75f, 0f), g);
+            PlaceModule(GroundBays[Random.Range(0, GroundBays.Length)], new Vector3(px, 1.25f, 0f), g, tint);
+        }
+
+        for (int f = 1; f < floors; f++)
+        {
+            float y = f * 3f;
+            PlaceModule("wall_standard_corner_large_01", new Vector3(1.5f, y, 0f), g, tint);
+            for (int b = 1; b < bays; b++)
+            {
+                float px = b * 3f + 1.5f;
+                string bay = (f == floors - 1)
+                    ? WallBaysTop[Random.Range(0, WallBaysTop.Length)]
+                    : WallBays[Random.Range(0, WallBays.Length)];
+                PlaceModule(bay, new Vector3(px, y, 0f), g, tint);
+
+                bool lit = Random.value < 0.32f;
+                var glassMat = Mat(lit ? "M_WindowLit" : "M_WindowDark", null, null, null,
+                    lit ? new Color(1f, 0.83f, 0.58f) : new Color(0.09f, 0.11f, 0.16f), 0.6f);
+                Box(g, "Glass", new Vector3(px, y + 1.5f, -0.28f), new Vector3(2.6f, 2.4f, 0.04f), glassMat);
+            }
+            var slabMat = Mat("M_Slab", null, null, null, new Color(0.48f, 0.45f, 0.41f), 0.1f);
+            Box(g, "FloorSlab", new Vector3(W * 0.5f, y, 0.06f), new Vector3(W, 0.18f, 0.3f), slabMat);
+        }
+
+        for (int b = 0; b < bays; b++)
+        {
+            float px = b * 3f + 1.5f;
+            PlaceModule("cornice_standard_standard_01", new Vector3(px, H + 0.1f, 0f), g);
+            PlaceModule("crown_standard_standard_01", new Vector3(px, H + 0.2f, 0f), g);
+        }
+    }
+
+    // ---------------------------------------------------------------- cars
+    void BuildCars(float line)
+    {
+        var src = Prop("mercedes_560sel", "Mercedes Benz 560 SEL");
+        if (src == null)
+        {
+            Debug.Log("[BLACKOUT] mercedes_560sel not imported - skipping parked cars. " +
+                      "Copy the FBX from the CGTrader package into " + ModelDir + "/mercedes_560sel/ and rename it 'Mercedes Benz 560 SEL.fbx'.");
+            return;
+        }
+        var parent = new GameObject("Cars").transform; parent.SetParent(blockRoot, false);
+        float[] xs = { -22f, -6f, 12f, 28f };
+        for (int i = 0; i < xs.Length; i++)
+        {
+            float side = (i % 2 == 0) ? -1f : 1f;
+            var inst = (GameObject)PrefabUtility.InstantiatePrefab(src);
+            inst.transform.SetParent(parent, false);
+            inst.transform.localPosition = new Vector3(xs[i], 0f, side * (line - 2.1f));
+            inst.transform.localRotation = Quaternion.Euler(0f, side > 0 ? -90f : 90f, 0f);
+            inst.name = "Mercedes_560SEL_" + i;
+        }
+    }
+
+    // ---------------------------------------------------------------- lighting
+    void BuildLighting()
+    {
+        RenderSettings.fog = true;
+        RenderSettings.fogMode = FogMode.Linear;
+        RenderSettings.fogColor = new Color(0.04f, 0.06f, 0.09f);
+        RenderSettings.fogStartDistance = 60f;
+        RenderSettings.fogEndDistance = 320f;
+        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+        RenderSettings.ambientSkyColor = new Color(0.13f, 0.18f, 0.27f);
+        RenderSettings.ambientEquatorColor = new Color(0.08f, 0.09f, 0.12f);
+        RenderSettings.ambientGroundColor = new Color(0.03f, 0.03f, 0.04f);
+
+        var moon = new GameObject("Moon").AddComponent<Light>();
+        moon.transform.SetParent(blockRoot, false);
+        moon.transform.rotation = Quaternion.Euler(48f, -140f, 0f);
+        moon.type = LightType.Directional;
+        moon.intensity = 0.55f;
+        moon.color = new Color(0.62f, 0.71f, 0.84f);
+        moon.shadows = LightShadows.Soft;
+    }
+}

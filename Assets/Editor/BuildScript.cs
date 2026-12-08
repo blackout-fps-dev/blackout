@@ -74,7 +74,7 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         // process finds it already on disk
         if (BlackoutCityOnly)
         {
-            try { BlackoutBlockBuilder.Build(); Debug.Log("CITY: street block built"); }
+            try { BlackoutEgyptBlockBuilder.BuildHeadless(); Debug.Log("CITY: egyptian street block built"); }
             catch (System.Exception e) { Debug.LogWarning("CITY: build failed: " + e.Message); }
         }
 #if UNITY_POST_PROCESSING_STACK_V2
@@ -503,7 +503,7 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
             if (!Directory.Exists(dst + "/Assets")) { Debug.Log("SHOTS: project copy failed"); return; }
             // no -quit: the capture is driven by EditorApplication.update and exits the editor itself
             // when the last frame is out. -quit would end the process the moment Run() returned.
-            string cmd = "timeout 2400 xvfb-run -a " + unity + " -batchmode -force-glcore -projectPath " + dst
+            string cmd = "BLACKOUT_CITY=1 timeout 2400 xvfb-run -a " + unity + " -batchmode -force-glcore -projectPath " + dst
                 + " -executeMethod ShotCapture.Run -logFile /project/capture.log";
             Debug.Log("SHOTS: starting " + cmd);
             Debug.Log(Sh(cmd));

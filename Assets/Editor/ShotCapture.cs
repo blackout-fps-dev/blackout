@@ -574,17 +574,29 @@ public static class ShotCapture
         try
         {
             Directory.CreateDirectory("Shots");
-            BlackoutBlockBuilder.Build();
-            EditorSceneManager.OpenScene("Assets/BlackoutCity/Scenes/BlackoutTestBlock.unity", OpenSceneMode.Single);
+            BlackoutEgyptBlockBuilder.BuildHeadless();
+            EditorSceneManager.OpenScene("Assets/BlackoutCity/Scenes/BlackoutEgyptBlock.unity", OpenSceneMode.Single);
+            // the game builds its own daylight at runtime and a fresh scene keeps Unity's default blue
+            // sky, so the night has to be set here or every frame of the street reads as noon
+            RenderSettings.skybox = null;
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+            RenderSettings.ambientLight = new Color(0.024f, 0.031f, 0.055f);
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.ExponentialSquared;
+            RenderSettings.fogColor = new Color(0.022f, 0.029f, 0.048f);
+            RenderSettings.fogDensity = 0.03f;
             var camGo = new GameObject("CityCam");
             var cam = camGo.AddComponent<Camera>();
             cam.fieldOfView = 65f;
             cam.nearClipPlane = 0.05f;
             cam.farClipPlane = 300f;
             cam.allowHDR = true;
-            CityShot(cam, camGo, "city_street_a", new Vector3(0f, 1.65f, -14f), 0f);
-            CityShot(cam, camGo, "city_street_b", new Vector3(0f, 1.65f, 14f), 180f);
-            CityShot(cam, camGo, "city_side", new Vector3(3.5f, 1.65f, -6f), 35f);
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.055f, 0.07f, 0.095f);
+            CityShot(cam, camGo, "city_street_a", new Vector3(0f, 1.65f, -20f), 0f);
+            CityShot(cam, camGo, "city_street_b", new Vector3(0f, 1.65f, 0f), 0f);
+            CityShot(cam, camGo, "city_side", new Vector3(4.5f, 1.65f, 8f), 90f);
+            CityShot(cam, camGo, "city_far", new Vector3(0f, 1.65f, 24f), 180f);
             Debug.Log("CITY: shots done");
         }
         catch (System.Exception e) { Debug.LogWarning("CITY: failed " + One(e)); }

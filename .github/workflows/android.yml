@@ -32,6 +32,22 @@ jobs:
           sudo rm -f /swapfile || true
           df -h /
 
+      - name: Cache the street block assets
+        uses: actions/cache@v4
+        with:
+          path: |
+            Assets/BlackoutCity/Models/PH
+            Assets/BlackoutCity/Textures/concrete
+            Assets/BlackoutCity/Textures/asphalt_04
+            Assets/BlackoutCity/Textures/concrete_pavement_02
+          key: ph-street-${{ hashFiles('ci/tools/fetch_assets.py') }}
+
+      - name: Street block assets (Poly Haven, CC0)
+        run: |
+          python3 ci/tools/fetch_assets.py Assets/BlackoutCity
+          python3 ci/tools/prep_block_assets.py Assets/BlackoutCity
+          python3 ci/tools/fetch_assets.py Assets/BlackoutCity --check
+
       - name: Pull the Unity image
         run: |
           docker pull unityci/editor:ubuntu-6000.3.30f1-android-4
