@@ -1057,6 +1057,9 @@ public partial class FpsGame : MonoBehaviour
         cc = go.AddComponent<CharacterController>();
         cc.height = 1.8f; cc.radius = 0.35f; cc.center = new Vector3(0, 0.9f, 0);
         cc.stepOffset = 0.45f; cc.slopeLimit = 50f; cc.skinWidth = 0.05f;
+        // the man you play has a body of his own: it follows him, casts his shadow and shows when he
+        // looks down. The viewmodel, the hands rig and the weapon pose are not involved.
+        PlayerBody.Attach(go, this);
 
         camRig = new GameObject("CamRig").transform;
         camRig.SetParent(go.transform, false);
