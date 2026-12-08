@@ -472,7 +472,7 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
     // The permission only counts if it is in the manifest Unity actually merged, so the build says
     // out loud whether it found it. The editor image ships no template to copy, so this also catches
     // the case where the gradle step quietly did nothing.
-    static void CheckVibrate()
+    public static void CheckVibrate()
     {
         try
         {
@@ -496,7 +496,7 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
     // with this token, so the only route is to open a copy of the project under a virtual display.
     // Best effort only: it runs after the APK is finished, under a hard timeout, and never fails the
     // build. The links it prints are read from the job log.
-    static void CaptureShots()
+    public static void CaptureShots()
     {
         try
         {
