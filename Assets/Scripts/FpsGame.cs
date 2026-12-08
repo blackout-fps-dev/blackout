@@ -5566,11 +5566,13 @@ public partial class FpsGame : MonoBehaviour
         Txt(new Rect(0, H * 0.095f, W, H * 0.10f), Loc.T("pause.title"), sBig, FS(0.062f), CInk, TextAnchor.MiddleCenter);
         Txt(new Rect(0, H * 0.195f, W, H * 0.05f), Loc.T("pause.sub"), sSmall, FS(0.021f), CDim, TextAnchor.MiddleCenter);
         Divider(W * 0.5f, H * 0.272f, W * 0.026f, Mathf.Max(2, H * 0.005f), CRedHot);
-        float bw = W * 0.30f, bh = H * 0.076f, gap = bh * 1.22f, x = W * 0.5f - bw * 0.5f, y = H * 0.315f;
-        if (ParaBtn(new Rect(x, y, bw, bh), Loc.T("pause.resume"), true, true)) SetState(St.Playing);
-        if (ParaBtn(new Rect(x, y + gap, bw, bh), Loc.T("pause.restart"), false, true)) StartGame();
-        if (ParaBtn(new Rect(x, y + gap * 2f, bw, bh), Loc.T("settings.title"), false, true)) { settingsFrom = St.Paused; SetState(St.Settings); }
-        if (ParaBtn(new Rect(x, y + gap * 3f, bw, bh), Loc.T("pause.quit"), false, true)) { Respawn(); SetState(St.Menu); }
+        // The four ways out of a match, each with the solid icon that says what it does, in the same
+        // rows as the main menu: a thumb that learned one screen already knows this one.
+        float rw = W * 0.420f, bh = H * 0.076f, gap = bh * 1.30f, x = W * 0.5f - rw * 0.5f, y = H * 0.335f;
+        if (MenuRow(new Rect(x, y, rw, bh), "play", Loc.T("pause.resume"), true)) SetState(St.Playing);
+        if (MenuRow(new Rect(x, y + gap, rw, bh), "restart", Loc.T("pause.restart"), false)) StartGame();
+        if (MenuRow(new Rect(x, y + gap * 2f, rw, bh), "gear", Loc.T("settings.title"), false)) { settingsFrom = St.Paused; SetState(St.Settings); }
+        if (MenuRow(new Rect(x, y + gap * 3f, rw, bh), "exit", Loc.T("pause.quit"), false)) { Respawn(); SetState(St.Menu); }
         if (ParaBtn(new Rect(W * 0.035f, H * 0.035f, W * 0.105f, H * 0.070f), Loc.T("pause.map"), false, false)) SetState(St.Map);
         if (ParaBtn(new Rect(W * 0.035f, H * 0.118f, W * 0.105f, H * 0.070f), "MAPS", false, false)) SetState(St.MapPick);
         // the A/B switch for the lighting: same camera, same frame, the night stack off and then on,
@@ -5761,11 +5763,22 @@ public partial class FpsGame : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.Escape)) LeaveSettings();
         Txt(new Rect(pr.x + H * 0.14f, pr.y + 14, W * 0.4f, H * 0.1f), Loc.T("settings.title"), sBig, FS(0.065f), Ink, TextAnchor.MiddleLeft);
         string[] tn = { "CONTROLS", "VIDEO", "AUDIO", "GAMEPLAY", "ACCESS", "LANGUAGE" };
+        // One solid icon per tab, so the six are told apart by shape before the words are read. The
+        // button is drawn empty and the icon and the label are placed inside it, which keeps the
+        // approved button styling untouched.
+        string[] ti = { "sliders", "screen", "speaker", "target", "eye", "globe" };
         float tw = W * 0.112f, th = H * 0.095f;
         for (int i = 0; i < tn.Length; i++)
         {
             int tc2 = Loc.Arabic ? i : tn.Length - 1 - i;
-            if (ParaBtn(new Rect(pr.xMax - (tc2 + 1) * (tw + 6), pr.y + 16, tw, th), Loc.L(tn[i]), tab == i, false)) tab = i;
+            var tr = new Rect(pr.xMax - (tc2 + 1) * (tw + 6), pr.y + 16, tw, th);
+            bool on = tab == i;
+            if (ParaBtn(tr, "", on, false)) tab = i;
+            float isz = th * 0.44f;
+            var itint = on ? new Color(0.07f, 0.02f, 0.03f) : CInk;
+            MenuIcon(new Rect(tr.x + th * 0.20f, tr.y + (th - isz) * 0.5f, isz, isz), ti[i], itint);
+            Txt(new Rect(tr.x + th * 0.20f + isz, tr.y, tr.width - th * 0.34f - isz, th), Loc.L(tn[i]),
+                sSmall, FS(0.023f), itint, TextAnchor.MiddleLeft);
         }
 
         float lx = pr.x + W * 0.03f, cx = pr.x + W * 0.31f, cw = pr.width - W * 0.35f;
