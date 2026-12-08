@@ -180,10 +180,8 @@ public class BlackoutEgyptBlockBuilder : EditorWindow
         return AssetDatabase.LoadAssetAtPath<Texture2D>(p);
     }
 
-    Material TintedModuleMat(GameObject module, Color tint)
+    Material TintedModuleMat(Material src, Color tint)
     {
-        var r = module.GetComponentInChildren<MeshRenderer>();
-        Material src = (r != null) ? r.sharedMaterial : null;
         string baseName = (src != null) ? src.name : "std";
         string key = baseName + "|" + tint.ToString();
         if (matCache.TryGetValue(key, out var cached)) return cached;
@@ -233,7 +231,7 @@ public class BlackoutEgyptBlockBuilder : EditorWindow
             {
                 var mats = r.sharedMaterials;
                 for (int i = 0; i < mats.Length; i++)
-                    if (mats[i] != null) { mats[i] = TintedModuleMat(mats[i].gameObject, tint.Value); }
+                    if (mats[i] != null) { mats[i] = TintedModuleMat(mats[i], tint.Value); }
                 r.sharedMaterials = mats;
             }
         }
