@@ -36,7 +36,9 @@ public class HandsRig : MonoBehaviour
     Grip want = Grip.Rifle, shown = Grip.Rifle;
     Vector3 fromPos, toPos, fromEul, toEul;
     float blendT = 1f, aim, shootLen = 0.2f, reloadLen = 1f, backT;
-    Vector3 bias, biasEul; float biasScale = 1f, alignLogT;   // capture only: placement, size and angle, judged in one build
+    // 0.35 is the size the capture picked: at life size the rifle covered half the screen, and 0.28
+    // made it too small to read. The rest of the fields are the capture's, judged in one build.
+    Vector3 bias, biasEul; float biasScale = 0.35f, alignLogT;
     bool ready;
 
     public bool Ready { get { return ready; } }
@@ -133,6 +135,19 @@ public class HandsRig : MonoBehaviour
         Debug.Log("HANDS: skin material " + (skinTex != null ? "with base colour" : "NO TEXTURE FOUND")
             + " on " + skinned + " renderers");
 
+        // the night level leaves the viewmodel in shadow, so the hands read as black gloves even with the
+        // right material on them: a short range light on the camera puts light on the gun and the hands
+        // and reaches no further than the wall the player is standing against
+        var viewLight = new GameObject("ViewmodelLight").AddComponent<Light>();
+        viewLight.transform.SetParent(camT != null ? camT : transform, false);
+        viewLight.transform.localPosition = new Vector3(0.12f, 0.05f, 0.10f);
+        viewLight.type = LightType.Point;
+        viewLight.range = 1.6f;
+        viewLight.intensity = 2.6f;
+        viewLight.color = new Color(1f, 0.96f, 0.90f);
+        viewLight.shadows = LightShadows.None;
+        Debug.Log("HANDS: viewmodel light on the camera, range 1.6 m");
+
         // The model is authored at whatever unit its author used, and the rig has to end up the size of a
         // real rifle in front of a real camera. Measure the rifle mesh and scale to a known length, then
         // put the model's own camera bone on the camera once, at bind pose. Doing this every frame moved
@@ -208,7 +223,10 @@ public class HandsRig : MonoBehaviour
         // authored grip is untouched.
         if (want == Grip.Rifle && muzzleT != null && root != null && camT != null)
         {
-            Vector3 barrel = muzzleT.position - root.position;   // receiver to muzzle: the rifle axis
+            // receiver to muzzle is the rifle's axis: the model root sits at the body, not at the
+            // receiver, and measuring from it turned the rifle side-on in the frame
+            Vector3 from = rifleBody != null ? rifleBody.position : root.position;
+            Vector3 barrel = muzzleT.position - from;
             if (barrel.sqrMagnitude > 0.0001f)
             {
                 Quaternion delta = Quaternion.FromToRotation(barrel.normalized, camT.forward);
