@@ -453,7 +453,32 @@ public class Human
         {
             var holder = new GameObject("GunHolder").transform; holder.SetParent(parent, false);
             var g = UnityEngine.Object.Instantiate(gunPrefab); g.name = "EnemyGun";
-            Models.FitGun(g, holder, 0.30f, new Vector3(0f, 0.02f, 0.04f));
+            var gripAt = new Vector3(0f, 0.02f, 0.04f);
+            var gunRig = Models.FitGun(g, holder, 0.30f, gripAt);
+            // MUZZLE: an empty child at the barrel's end, in the gun's own space (barrel on +Z), so the
+            // flash and tracer can start from the weapon itself. The name is a contract with FpsGame.
+            var muzzleGo = new GameObject("Muzzle").transform; muzzleGo.SetParent(holder, false);
+            muzzleGo.localPosition = gunRig.muzzle; muzzleGo.localRotation = Quaternion.identity;
+            // GRIP: the gun hangs off the right-hand bone, so it moves and turns with the hand in the
+            // same frame the animation does; nothing re-places it afterwards. The offset is measured
+            // once, with the skeleton posed by the idle clip (the pistol hold), because in the bind
+            // pose the arm points sideways and a rotation taken there would be wrong in every hold.
+            if (h.handBone == null)
+            {
+                // loud on purpose: the humanoid model's hand bone is found by name, and a model that
+                // lacks it must not silently leave the gun at the soldier's feet
+                Debug.LogWarning("HUMANGUN no hand bone found in " + inst.name + ": the gun is hung on the body at chest height");
+                holder.localPosition = new Vector3(0.18f, 1.2f, 0.3f);
+            }
+            else
+            {
+                try { h.graph.Evaluate(0f); } catch (System.Exception ex) { Debug.LogWarning("HUMANGUN pose sample failed: " + ex.Message); }
+                Quaternion worldRot = parent.rotation;            // barrel along the soldier's forward
+                Vector3 worldPos = h.handBone.position + parent.forward * 0.02f - worldRot * gripAt;
+                holder.SetParent(h.handBone, true);
+                holder.rotation = worldRot; holder.position = worldPos;
+                Debug.Log("HUMANGUN gun on bone " + h.handBone.name + " local " + holder.localPosition.ToString("F3") + " euler " + holder.localEulerAngles.ToString("F0"));
+            }
             // the PBR weapon packs ship without materials, so pull the one the editor built for it
             var gm = Resources.Load<Material>("Models/Guns/" + gunPrefab.name + "_Mat");
             if (gm != null)
@@ -817,16 +842,7 @@ public class Human
         }
         // head hit box and gun follow
         if (head != null && headBone != null) head.position = headBone.position + Vector3.up * 0.04f;
-        if (gun != null && gun.activeSelf && handBone != null)
-        {
-            // FitGun slid the pistol grip onto this point in the gun's own space, so the grip is what
-            // has to land in the palm. Putting the gun's origin on the hand instead is why the hands
-            // held the rifle from underneath: the whole model sat a grip-length in front of the palm.
-            Quaternion rot = Quaternion.LookRotation(root.forward, Vector3.up);
-            Vector3 gripLocal = new Vector3(0f, 0.02f, 0.04f);
-            gun.transform.rotation = rot;
-            gun.transform.position = handBone.position + root.forward * 0.02f - rot * gripLocal;
-        }
+        // the gun is a child of the hand bone (see Build), so there is no per-frame placement here
     }
 
     public void SetVisible(bool v) { if (visual != null) visual.gameObject.SetActive(v); }
