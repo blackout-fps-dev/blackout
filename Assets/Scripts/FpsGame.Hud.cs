@@ -143,10 +143,11 @@ public partial class FpsGame
         Vector2 k = o + new Vector2(moveVec.x, -moveVec.y) * R; float kr = R * 0.42f;
         HShape(HT.padShape == HudShape.Square ? HudShape.Square : HudShape.Circle, k, kr, new Color(HT.accent.r, HT.accent.g, HT.accent.b, moveFinger >= 0 ? 0.95f : 0.65f));
         if (sprinting) Icon(new Rect(o.x - R * 0.3f, o.y - R * 1.45f, R * 0.6f, R * 0.6f), "sprint", HT.accent);
-        string[] ic = { "fire", "aim", "jump", "crouch", "reload", "swap", "pause", "fire", "info", "grenade" };
+        string[] ic = { "fire", "aim", "jump", "crouch", "reload", "swap", "pause", "fire", "info", "grenade", "door" };
         for (int b = 0; b < NBtn; b++)
         {
             if ((Btn)b == Btn.FireL) continue;   // one fire button, not a second disc in the middle of the play area
+            if ((Btn)b == Btn.Open && focusDoor == null) continue;   // the door button only exists at a door
             float r; var c = BtnCenter(b, out r);
             bool on = btnFinger[b] >= 0 || (b == (int)Btn.Aim && adsTarget > 0.5f) || (b == (int)Btn.Crouch && crouchToggle) || (b == (int)Btn.Reload && reloadT > 0f);
             // style 2: a filled dark disc with a thin light rim, which is the option he picked

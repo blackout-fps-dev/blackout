@@ -42,6 +42,7 @@ public static class Mission
         D("THE YARD GATE",  "clear the yard",          Scenario.Assault, kills: 22),
         D("ROOM TO ROOM",   "clear the block",         Scenario.Assault, kills: 22),
         D("CROSS THE DECK", "reach the far end",       Scenario.Extract, exitX: 80f),
+        D("STREET SWEEP",   "clear the neighbourhood",  Scenario.Assault, kills: 22),
     };
 
     public static Def Cur
@@ -55,7 +56,7 @@ public static class Mission
     static readonly string[] ArNames = {
         "الطوق", "صمد في الساحة", "أمّن المحطة", "خد النافورة", "اكتساح الحاويات",
         "أمّن الممرات", "سوق الليل", "صمد على المنحدر", "السطح", "بوابة الساحة",
-        "أوضة أوضة", "اعدي السطح" };
+        "أوضة أوضة", "اعدي السطح", "اكتساح الحي" };
 
     public static string Line(int kills, float holdT, int wavesDone, int lives)
     {
