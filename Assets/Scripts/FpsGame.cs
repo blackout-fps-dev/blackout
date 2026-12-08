@@ -3694,7 +3694,7 @@ public partial class FpsGame : MonoBehaviour
         curW = (curW + 1) % wpns.Length; ammo = ammoW[curW]; reserve = resW[curW]; mag = wpns[curW].mag;
         BuildWeaponModel(curW); adsTarget = 0; shotIdx = 0; fireCd = 0.3f; drawT = 0.42f; idleT = 0f;
         weapon.localPosition = new Vector3(0.22f, -0.45f, 0.45f);
-        PlayFx(cCharge, 0.6f);
+        if (Sfx.I != null) Sfx.I.WeaponSwitch(); else PlayFx(cCharge, 0.6f);
     }
 
     // ================================================================ loop
@@ -3903,6 +3903,7 @@ public partial class FpsGame : MonoBehaviour
         if (drawT > 0f)
         {
             drawT = Mathf.Max(0f, drawT - dt);
+            if (drawT == 0f && Sfx.I != null) Sfx.I.WeaponReady();
             float k = drawT / 0.42f; k = k * k;
             pos += new Vector3(0.05f * k, -0.34f * k, -0.04f * k);
             rx += 26f * k; rz += 18f * k;
@@ -3944,9 +3945,11 @@ public partial class FpsGame : MonoBehaviour
         {
             reloadT -= dt;
             float pr = 1f - reloadT / reloadTotal;
-            if (reloadStage == 0 && pr > 0.14f) { reloadStage = 1; PlayFx(cMagOut, 1.2f); }
-            if (reloadStage == 1 && pr > 0.58f) { reloadStage = 2; PlayFx(cMagIn, 1.25f); }
-            if (reloadStage == 2 && pr > 0.80f) { reloadStage = 3; PlayFx(cCharge, 1.15f); }
+            // the three stages the animation already has, now with the recorded foley: magazine out,
+            // magazine in, then the bolt. The generated tones stay as the fallback when Sfx is missing.
+            if (reloadStage == 0 && pr > 0.14f) { reloadStage = 1; if (Sfx.I != null) Sfx.I.ReloadStage(0); else PlayFx(cMagOut, 1.2f); }
+            if (reloadStage == 1 && pr > 0.58f) { reloadStage = 2; if (Sfx.I != null) Sfx.I.ReloadStage(1); else PlayFx(cMagIn, 1.25f); }
+            if (reloadStage == 2 && pr > 0.80f) { reloadStage = 3; if (Sfx.I != null) Sfx.I.ReloadStage(2); else PlayFx(cCharge, 1.15f); }
             if (reloadT <= 0)
             {
                 int need = mag - ammo, take = Mathf.Min(need, reserve);

@@ -232,7 +232,15 @@ public class Sfx : MonoBehaviour
     public void Pain(float health) { Shot(health < 30f ? gasp : pain, 0.75f, Random.Range(0.93f, 1.06f)); }
 
     // the map tells us whether the player is under the street, so the bed can change with it
-    public void SetIndoor(bool under) { indoor = under; }
+    // One line of state and the bed follows it: wind outside, room tone under a roof. FpsGame already
+    // calls this with every footstep, so the bed changes the first time the player walks through a
+    // doorway, and only when the answer actually flips.
+    public void SetIndoor(bool under)
+    {
+        if (indoor == under) return;
+        indoor = under;
+        SetBed(under ? 1 : 0);
+    }
     // read by FpsGame: under a roof the weapon plays its room-tail take
     public bool Indoors { get { return indoor; } }
 
