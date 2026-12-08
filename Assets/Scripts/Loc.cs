@@ -263,7 +263,7 @@ public static class Loc
         {"VIGNETTE + HIT EFFECTS","تأثير الإصابة"},{"YOUR PHONE","جهازك"},{"PERFORMANCE TEST","اختبار الأداء"},
         {"MASTER","الصوت العام"},{"EFFECTS","المؤثرات"},{"MUSIC","الموسيقى"},{"VOICE","الأصوات"},{"FOOTSTEPS","الخطوات"},
         {"DIFFICULTY","الصعوبة"},{"BLOOD","الدم"},{"SCREEN SHAKE","اهتزاز الشاشة"},{"HIT DIRECTION","اتجاه الإصابة"},
-        {"HUD SIZE","حجم الواجهة"},{"MINIMAP SIZE","حجم الخريطة"},{"CROSSHAIR","المؤشر"},
+        {"HUD SIZE","حجم الواجهة"},{"HUD STYLE","شكل الواجهة"},{"KHAT","خط"},{"MINIMAP SIZE","حجم الخريطة"},{"CROSSHAIR","المؤشر"},
         {"COLOUR BLIND MODE","وضع عمى الألوان"},{"FONT SIZE","حجم الخط"},{"INTERFACE CONTRAST","تباين الواجهة"},
         {"SUBTITLES","الترجمة"},{"SUBTITLE LANGUAGE","لغة الترجمة"},{"RESET TO DEFAULTS","إعادة الضبط"},
         {"RUN 8 SECOND TEST","اختبار ٨ ثوان"},{"BLOOM","توهج الإضاءة"},{"COLOR GRADE","تدريج الألوان"},{"measuring...","بيقس..."},{"avg","متوسط"},{"lowest","أقل"}
