@@ -12,6 +12,7 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
     public int callbackOrder { get { return 0; } }
     public void OnPreprocessBuild(BuildReport report)
     {
+        if (CarPrototypeBuild.Enabled) { CarPrototypeBuild.Prepare(); return; }
         ApplySettings();
         // humanoid clips on the humanoid soldier, retargeted by Unity at play time; must follow the model pass in ApplySettings
         try { HayyHumanoid.Run(); } catch (System.Exception e) { Debug.LogWarning("HAYYHUMAN: " + e.Message); }
@@ -59,6 +60,13 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
     {
         // Cloud Build target here has no build method, it opens the project and exports.
         // So the scene, materials and player settings are prepared when the editor loads.
+        // the car-prototype branch builds the feel test, not the FPS: its own scene, package and
+        // settings, made by CarPrototypeBuild, and none of the FPS preparation below
+        if (CarPrototypeBuild.Enabled)
+        {
+            try { CarPrototypeBuild.Prepare(); } catch (System.Exception e) { Debug.LogError("CARPREP failed: " + e); }
+            return;
+        }
         try { Prepare(); } catch (System.Exception e) { Debug.LogError("FPSPREP failed: " + e); }
     }
 
