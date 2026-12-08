@@ -268,6 +268,19 @@ public class Human
     // rate fudge on top. Off by default, so nothing changes until a caller turns it on.
     public bool speedBlend; public float blendSpeed;
     public const float WalkSpeed = 1.4f, JogSpeed = 3.4f;
+    // MOVEYAW: the soldier's body turns toward the way he is actually moving instead of sliding
+    // sideways on a forward clip. The turn is rate limited, so it reads as a person turning, and it
+    // goes back to zero while he aims, fires, is hit or dies. Only the drawn body turns; the object the
+    // game aims and collides with does not.
+    public bool faceVelocity = true;
+    public float moveTurnRate = 540f;      // degrees per second
+    public float moveYawMinSpeed = 0.4f;   // m/s below which he does not turn
+    public float moveYawDeg;               // current offset of the body from the aim direction
+    Vector3 lastRootPos; bool haveLastPos;
+    // CLIPRATE: the locomotion clips play faster or slower with the measured ground speed, within
+    // these limits, so the feet keep pace with the ground
+    public float clipRateMin = 0.75f, clipRateMax = 1.3f;
+    public float groundSpeed;              // measured from root movement, m/s
     A baseA = A.Idle, one = A.Idle; float oneT; public bool dead; float deadHold;
     public bool ok;
 
@@ -797,6 +810,14 @@ public class Human
         if (!ok) return;
         A target = dead ? A.Death : (oneT > 0 ? one : baseA);
         if (oneT > 0) oneT -= dt;
+        // measured ground velocity of the root, for the body turn and the clip rate
+        Vector3 vel = Vector3.zero;
+        if (root != null && dt > 0.0001f)
+        {
+            if (haveLastPos) { vel = (root.position - lastRootPos) / dt; vel.y = 0f; }
+            lastRootPos = root.position; haveLastPos = true;
+        }
+        groundSpeed = Mathf.Lerp(groundSpeed, vel.magnitude, Mathf.Clamp01(dt * 10f));
         // Speed blend: idle below walking pace, walk up to jog pace, jog above it, and the two
         // neighbours crossfade across the threshold so there is no pop. Only when the wanted state
         // is one of the three locomotion clips - aiming, firing, taking a hit and dying keep the
@@ -820,7 +841,13 @@ public class Human
             wt[i] = Mathf.MoveTowards(wt[i], goal, dt * (dead ? 8f : 6f));
             if (wt[i] > 0.001f)
             {
-                tm[i] += dt;
+                float rate = 1f;
+                if (loco && (i == 1 || i == 2) && groundSpeed > 0.2f)
+                {
+                    float authored = i == 1 ? WalkSpeed : JogSpeed;
+                    rate = Mathf.Clamp(groundSpeed / authored, clipRateMin, clipRateMax);
+                }
+                tm[i] += dt * rate;
                 float len = soldierMode ? cps((A)i).length : clips[i].length;
                 if (len <= 0.0001f) len = 1f;
                 float tt = looped[i] ? tm[i] % len : Mathf.Min(tm[i], len - 0.001f);
@@ -831,10 +858,22 @@ public class Human
         if (sum < 0.001f) sum = 1f;
         for (int i = 0; i < wt.Length; i++) mix.SetInputWeight(i, wt[i] / sum);
         if (dead) { deadHold += dt; if (gun && deadHold > 0.4f) gun.SetActive(false); }
+        if (soldierMode && visual != null && !dead)
+        {
+            float goalYaw = 0f;
+            if (faceVelocity && loco && vel.magnitude > moveYawMinSpeed && root != null)
+            {
+                Vector3 fwd = root.forward; fwd.y = 0f;
+                if (fwd.sqrMagnitude > 0.0001f) goalYaw = Vector3.SignedAngle(fwd, vel, Vector3.up);
+            }
+            moveYawDeg = Mathf.MoveTowardsAngle(moveYawDeg, goalYaw, moveTurnRate * dt);
+            visual.localRotation = Quaternion.AngleAxis(moveYawDeg, Vector3.up) * visualBaseRot;
+        }
         if (soldierMode && visual != null)
         {
             if (dead)
             {
+                moveYawDeg = 0f;
                 float k = Mathf.Clamp01(deadHold / 0.7f);
                 visual.localRotation = Quaternion.Slerp(visualBaseRot, visualBaseRot * Quaternion.Euler(-82f, 0f, 0f), k);
                 visual.localPosition = visualBase + Vector3.down * (0.35f * k);
