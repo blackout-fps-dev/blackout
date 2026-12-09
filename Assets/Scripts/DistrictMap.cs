@@ -401,6 +401,18 @@ public static class DistrictMap
         Sign(b.sign, sx, 3.85f, zo - inw * 0.2f, 3.6f, 0.74f, b.South ? 180f : 0f);
         MapKit.Point(new Vector3(sx, 3.2f, zF - inw * 1.1f), 7f, 0.9f, new Color(1f, 0.82f, 0.58f));
 
+        // A big board on the wall above the shop. The reference street is covered in them, and a bare
+        // facade is what makes a block read as a box instead of a street: it goes on the taller blocks
+        // only, over the shop sign, on a dark frame with one lamp under it.
+        if (b.Height >= DistrictPlan.FloorH * 4f && b.Width >= 7f)
+        {
+            float by = Mathf.Min(b.Height - 2.4f, 4.5f + DistrictPlan.FloorH * 1.15f);
+            float bwd = Mathf.Min(b.Width - 1.4f, 9.5f);
+            MapKit.B(b.CX - bwd * 0.5f - 0.16f, b.CX + bwd * 0.5f + 0.16f, by - 1.5f, by + 1.5f, zo, zo - inw * 0.10f, "Dark#141513", false);
+            Sign(BigAdTex(b), b.CX, by, zo - inw * 0.16f, bwd, 2.7f, b.South ? 180f : 0f);
+            MapKit.Point(new Vector3(b.CX, by - 1.9f, zF - inw * 1.35f), 9f, 0.7f, new Color(0.86f, 0.90f, 1f));
+        }
+
         // an awning over half of the shopfronts
         if ((((int)b.x0 + b.floors) & 1) == 0)
             MapKit.Box(new Vector3(sx, 3.18f, zF - inw * 0.85f), new Vector3(5.2f, 0.07f, 1.8f), "Plaster#B03A2E",
@@ -451,6 +463,15 @@ public static class DistrictMap
         else m.color = new Color(0.16f, 0.45f, 0.28f);
         signMats[tex] = m;
         return m;
+    }
+
+    // the big boards share the sign art, picked from where the block stands so the street does not
+    // repeat the same picture down its length
+    static readonly string[] Ads = { "sign_01", "sign_02", "sign_03", "sign_04", "sign_05" };
+    static string BigAdTex(DistrictPlan.Block b)
+    {
+        int i = Mathf.Abs((int)(b.x0 * 7f + b.z0 * 3f)) % Ads.Length;
+        return Ads[i];
     }
 
     static void Sign(string tex, float x, float y, float z, float w, float h, float yaw)
