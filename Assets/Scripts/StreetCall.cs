@@ -10,22 +10,26 @@ using UnityEngine;
 // which is what a driver on a stand actually does.
 //
 // The lines are not in the project yet. Drop them in Resources/StreetCalls named
-// microbus_01, microbus_02, ... and tuktuk_01, ... and they play on the next build: nothing here
+// microbus_01, microbus_02, ..., tuktuk_01, ..., traffic_01, ... and they play on the next build: nothing here
 // needs editing, and with no files it stays silent instead of erroring.
 public class StreetCall : MonoBehaviour
 {
     public static readonly List<StreetCall> all = new List<StreetCall>();
 
-    public string callKey = "microbus";     // which folder of lines this one uses
+    public string callKey = "microbus";     // which set of lines this one uses: microbus_, tuktuk_
     public float minGap = 4f, maxGap = 12f; // the quiet between two calls, in seconds
     public float range = 18f;               // how far the voice carries
+    // a passing vehicle rather than one standing at the kerb: the voice crosses from A to B while
+    // it speaks, which is what traffic sounds like. Left equal, the source stays where it is put.
+    public Vector3 patrolA, patrolB;
+    float playStart, playLen;
 
     static readonly Dictionary<string, AudioClip[]> cache = new Dictionary<string, AudioClip[]>();
     AudioClip[] lines;
     AudioSource src;
     float next;
 
-    public static void Clear() { all.Clear(); cache.Clear(); }
+    public static void Clear() { all.Clear(); cache.Clear(); pool = null; }
 
     // Put a call on a vehicle that is already standing there.
     public static StreetCall Spawn(string key, Vector3 at, float yaw)
@@ -50,14 +54,40 @@ public class StreetCall : MonoBehaviour
         return c;
     }
 
+    // Everything in the folder once, then the ones that belong to this voice: a line is called
+    // microbus_01, tuktuk_02, traffic_01, and the part before the underscore picks the set.
+    static List<AudioClip> pool;      // every line in the project, read once
     static AudioClip[] Load(string key)
     {
         AudioClip[] a;
         if (cache.TryGetValue(key, out a)) return a;
-        a = Resources.LoadAll<AudioClip>("StreetCalls/" + key);
-        if (a == null) a = new AudioClip[0];
+        if (pool == null)
+        {
+            // the street lines live in their own folder, but the project already keeps voice in
+            // Resources/Audio, so both are read: whichever folder the files land in, they are found
+            pool = new List<AudioClip>();
+            pool.AddRange(Resources.LoadAll<AudioClip>("StreetCalls"));
+            pool.AddRange(Resources.LoadAll<AudioClip>("Audio"));
+        }
+        var list = new List<AudioClip>();
+        foreach (var c in pool)
+            if (c != null && c.name.StartsWith(key + "_")) list.Add(c);
+        a = list.ToArray();
         cache[key] = a;
         return a;
+    }
+
+    // A voice that belongs to the road itself: no vehicle of ours stands there, so it crosses the
+    // street as it calls, from one end of the lane to the other, and comes back for the next line.
+    public static StreetCall SpawnPatrol(string key, Vector3 a, Vector3 b)
+    {
+        var c = Spawn(key, a, 0f);
+        c.patrolA = a; c.patrolB = b;
+        c.minGap = 7f; c.maxGap = 17f;
+        c.range = 26f;
+        var src = c.GetComponent<AudioSource>();
+        if (src != null) { src.minDistance = 3f; src.maxDistance = 26f; }
+        return c;
     }
 
     void Start()
@@ -74,11 +104,20 @@ public class StreetCall : MonoBehaviour
 
     void Update()
     {
-        if (lines == null || lines.Length == 0 || src == null) return;
+        if (src == null) return;
+        // a passing voice moves while it speaks, so it is never a sound hanging in one spot
+        if (patrolB != patrolA && src.isPlaying)
+        {
+            float t = Mathf.Clamp01((Time.time - playStart) / Mathf.Max(0.5f, playLen));
+            transform.position = Vector3.Lerp(patrolA, patrolB, t);
+        }
+        if (lines == null || lines.Length == 0) return;
         if (Time.time < next) return;
         var clip = lines[Random.Range(0, lines.Length)];
         if (clip == null) { next = Time.time + 5f; return; }
         src.clip = clip;
+        playStart = Time.time; playLen = clip.length;
+        if (patrolB != patrolA) transform.position = patrolA;
         src.Play();
         next = Time.time + clip.length + Random.Range(minGap, maxGap);
     }

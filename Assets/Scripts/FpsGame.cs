@@ -5767,7 +5767,8 @@ public partial class FpsGame : MonoBehaviour
         new Color(0.26f, 0.24f, 0.20f, 1f),   // 5 plaza
         new Color(0.24f, 0.42f, 0.31f, 1f),   // 6 a stall
         new Color(0.77f, 0.69f, 0.47f, 1f),  // 7 a shop you can walk into
-        new Color(0.57f, 0.49f, 0.38f, 1f) }; // 8 a roof
+        new Color(0.57f, 0.49f, 0.38f, 1f),  // 8 a roof
+        new Color(0.13f, 0.27f, 0.35f, 1f) }; // 9 the sea
 
     void DrawMapLayer(bool under, Vector2 center, float s, bool labels)
     {

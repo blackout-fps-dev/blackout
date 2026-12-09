@@ -659,6 +659,8 @@ public static class SouqMap
         // tuk-tuk in the south one. Each carries its own voice, so the call comes from the vehicle.
         StreetVehicles.Microbus(-38f, -21.5f);
         StreetVehicles.Tuktuk(-30f, 21.5f);
+        // the traffic call crosses the market lane, the way a van squeezing through would
+        StreetCall.SpawnPatrol("traffic", new Vector3(-30f, 1.4f, 6.5f), new Vector3(30f, 1.4f, 6.5f));
     }
 
     static void Car(float x, float z, float yaw, string model, Color paint, float len)

@@ -99,6 +99,9 @@ public static class BuildingMap
         // places the street's voice comes from
         StreetVehicles.Microbus(0f, 11.6f);
         StreetVehicles.Tuktuk(7.5f, 12.6f);
+        // and the traffic itself: a voice with no van of ours standing there, crossing the road as
+        // it calls. Nothing is drawn for it, and it never sits still in one spot.
+        StreetCall.SpawnPatrol("traffic", new Vector3(SX0 + 1f, 1.4f, 12.2f), new Vector3(SX1 - 1f, 1.4f, 12.2f));
         // the kiosk: a green box with a counter and a lit front, the way every corner has one
         BB(SX0 + 1f, SX0 + 4f, 0.16f, 2.6f, 12.2f, 14.2f, "Wall#2E5B4A", true);
         BB(SX0 + 1.2f, SX0 + 3.8f, 1.1f, 1.35f, 12.0f, 12.25f, "Wood#7A5B39", true);
@@ -401,7 +404,7 @@ public static class BuildingMap
         d.openAngle = open;
     }
 
-    static void Sign(string tex, float x, float y, float z, float w, float h, float yaw)
+    internal static void Sign(string tex, float x, float y, float z, float w, float h, float yaw)
     {
         if (MapKit.Root == null) return;
         var g = new GameObject("Sign_" + tex);
