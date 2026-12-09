@@ -4,11 +4,15 @@
 CS0102  a method whose name is also a nested type in the same class (build 58:
         a method Pose next to struct Pose in HandsRig).
 CS1023  a declaration used as the brace-less single statement of an if (build 56).
+CS0103  a public static member of a helper class used bare inside FpsGame (build 60:
+        WeaponAnimIdeal, which lives on FpsSettings). Textual, so it is conservative:
+        a name that is declared anywhere in FpsGame is left alone.
 
 Usage: python3 ci/tools/cs_guard.py [files...]   (default: Assets/Scripts/**/*.cs)
 Exit 1 when anything is found, so it can gate a push.
 """
 import glob
+import os
 import re
 import sys
 
@@ -18,6 +22,59 @@ def strip(src):
     s = re.sub(r'/\*.*?\*/', '', s, flags=re.S)
     s = re.sub(r'"(?:[^"\\]|\\.)*"', '""', s)
     return s
+
+
+def _declared(src):
+    """Every name FpsGame declares itself: fields, properties, methods, locals and parameters."""
+    out = set()
+    for m in re.finditer(r'(?:^|\n)[ \t]*(?:\[[^\]]*\][ \t]*)*(?:public|private|protected|internal|static|readonly|const|partial|override|virtual|new|async|sealed)[\w\s<>\[\],\.\?]*?\s(\w+)\s*(?:[=;{(])', src):
+        out.add(m.group(1))
+    out.update(re.findall(r'\bvar\s+(\w+)', src))
+    for m in re.finditer(r'\benum\s+\w+\s*(?::\s*\w+\s*)?\{([^}]*)\}', src):
+        out.update(re.findall(r'\w+', m.group(1)))
+    out.update(re.findall(r'\b(?:class|struct|enum|interface)\s+(\w+)', src))
+    out.update(re.findall(r'\bforeach\s*\(\s*[\w<>\[\],\.\?]+\s+(\w+)', src))
+    for m in re.finditer(r'\(([^()]*)\)', src):
+        for part in m.group(1).split(','):
+            mm = re.match(r'\s*(?:out\s+|ref\s+|in\s+|params\s+)?[\w<>\[\],\.\?]+\s+(\w+)\s*$', part)
+            if mm:
+                out.add(mm.group(1))
+    return out
+
+
+def helper_members(files):
+    """name -> class for public static / const members declared outside the FpsGame partials."""
+    members = {}
+    for f in files:
+        if os.path.basename(f).startswith('FpsGame'):
+            continue
+        s = strip(open(f, encoding='utf-8', errors='replace').read())
+        for cname, body in class_bodies(s):
+            if cname == 'FpsGame':
+                continue
+            for m in re.finditer(r'^[ \t]*public[ \t]+(?:(?:static|readonly|const)[ \t]+)+[\w<>\[\],\.\?]+[ \t]+(\w+)[ \t]*(?:=[^;\n]*)?;', body, re.M):
+                members.setdefault(m.group(1), cname)
+            for m in re.finditer(r'^[ \t]*public[ \t]+static[ \t]+[\w<>\[\],\.\?]+[ \t]+(\w+)[ \t\r\n]*\{[ \t\r\n]*get', body, re.M):
+                members.setdefault(m.group(1), cname)
+    return members
+
+
+def check_bare_members(path, members, cache):
+    src = strip(open(path, encoding='utf-8', errors='replace').read())
+    if re.search(r'\busing\s+static\b', src):
+        return []
+    if path not in cache:
+        cache[path] = _declared(src)
+    mine = cache[path]
+    bad = []
+    for name, cname in sorted(members.items()):
+        if name in mine:
+            continue
+        for m in re.finditer(r'(?<![\w.])' + re.escape(name) + r'\b', src):
+            line = src[:m.start()].count('\n') + 1
+            bad.append('%s:%d: %s is a member of %s and is used here without %s. (CS0103)'
+                       % (path, line, name, cname, cname + '.'))
+    return bad
 
 
 def class_bodies(s):
@@ -52,10 +109,15 @@ def check(path):
 
 
 def main():
-    files = sys.argv[1:] or sorted(glob.glob('Assets/Scripts/**/*.cs', recursive=True))
+    allf = sorted(glob.glob('Assets/Scripts/**/*.cs', recursive=True))
+    files = sys.argv[1:] or allf
+    members = helper_members(allf)
+    cache = {}
     found = []
     for f in files:
         found.extend(check(f))
+        if os.path.basename(f).startswith('FpsGame'):
+            found.extend(check_bare_members(f, members, cache))
     for b in found:
         print(b)
     print('cs_guard: %d issue(s) in %d file(s)' % (len(found), len(files)))
