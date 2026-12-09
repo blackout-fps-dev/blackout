@@ -431,6 +431,34 @@ public class Human
         }
     }
 
+    // Which slot a clip in Models/Anim/AbuSelim fills, read off the name the file is saved under.
+    // The first matcher here looked for a bare substring and it cannot tell walk_back from walking,
+    // or aim_idle from idle; with twenty-one files in one folder it would have thrown most of them
+    // away and filled the wrong slots with the survivors. Most specific name first, and a name that
+    // matches nothing returns -1 so it is left alone instead of landing on the wrong row.
+    static int AbuSlot(string file)
+    {
+        string n = (file ?? "").ToLowerInvariant();
+        if (n.Contains("crouch_walk_right")) return (int)A.CrouchRight;
+        if (n.Contains("crouch_walk_left")) return (int)A.CrouchLeft;
+        if (n.Contains("crouch_walk")) return (int)A.CrouchWalk;
+        if (n.Contains("crouch_idle") || n.Contains("crouch")) return (int)A.CrouchIdle;
+        if (n.Contains("walk_back")) return (int)A.Back;
+        if (n.Contains("run_back")) return (int)A.RunBack;
+        if (n.Contains("strafe_right")) return (int)A.StrafeR;
+        if (n.Contains("strafe_left")) return (int)A.StrafeL;
+        if (n.Contains("death")) return (int)A.Death;
+        if (n.Contains("hit")) return (int)A.Hit;
+        if (n.Contains("aim")) return (int)A.Aim;
+        if (n.Contains("jump")) return (int)A.Jump;
+        if (n.Contains("land")) return (int)A.Land;
+        if (n.Contains("firing") || n.Contains("shoot")) return (int)A.Shoot;
+        if (n.Contains("run")) return (int)A.Run;
+        if (n.Contains("walk")) return (int)A.Walk;
+        if (n.Contains("idle")) return (int)A.Idle;
+        return -1;
+    }
+
     static void Load()
     {
         if (loaded) return; loaded = true;
@@ -446,22 +474,28 @@ public class Human
         // Abu Selim: the Mixamo rig with his own seven clips. The slots the package does not cover yet
         // fall back to the nearest clip he does have, so a body is never left holding a null.
         {
-            var abu = Resources.Load<GameObject>("Models/Char/abu_selim_noface");
+            var abu = Resources.Load<GameObject>("Models/Char/abu_selim_masked");
             if (abu != null && SwatUsable(abu, out string abuWhy)) protoAbu = abu;
             else if (abu != null) Debug.LogWarning("ABU: unusable, " + abuWhy);
+            if (abu != null)
+            {
+                // The mesh arrives from Mixamo with its texture as a loose png, and the fbx names the
+                // file it was authored against (Ch42_1001_Diffuse.png). Whether that bound on import is
+                // the difference between a character and a white silhouette, and I cannot see the
+                // screen, so the build log carries the answer: untextured_mats=0 is a textured model.
+                int withTex = 0, noTex = 0;
+                foreach (var r in abu.GetComponentsInChildren<Renderer>(true))
+                    foreach (var m in r.sharedMaterials)
+                        if (m == null || m.mainTexture == null) noTex++; else withTex++;
+                Debug.Log("ABU: model=" + abu.name + " textured_mats=" + withTex + " untextured_mats=" + noTex);
+            }
             var allAbu = Resources.LoadAll<AnimationClip>("Models/Anim/AbuSelim");
             if (allAbu != null && allAbu.Length > 0)
             {
                 abuClips = new AnimationClip[clipNames.Length];
                 for (int i = 0; i < allAbu.Length; i++)
                 {
-                    string n = allAbu[i].name.ToLower();
-                    int slot = n.Contains("crouch_walk") ? (int)A.CrouchWalk
-                             : n.Contains("crouch") ? (int)A.CrouchIdle
-                             : n.Contains("firing") || n.Contains("shoot") ? (int)A.Shoot
-                             : n.Contains("run") ? (int)A.Run
-                             : n.Contains("walk") ? (int)A.Walk
-                             : n.Contains("idle") ? (int)A.Idle : -1;
+                    int slot = AbuSlot(allAbu[i].name);
                     if (slot >= 0 && abuClips[slot] == null) abuClips[slot] = allAbu[i];
                 }
                 int idle = (int)A.Idle, walk = (int)A.Walk, run = (int)A.Run, ci = (int)A.CrouchIdle, cw = (int)A.CrouchWalk;
@@ -470,11 +504,16 @@ public class Human
                 if (abuClips[run] == null) abuClips[run] = abuClips[walk];
                 if (abuClips[ci] == null) abuClips[ci] = abuClips[idle];
                 if (abuClips[cw] == null) abuClips[cw] = abuClips[walk];
-                // the fifteen slots the package does not have yet: nearest clip, and the log says so
+                // whatever the package still does not cover plays the nearest clip it does have, so a
+                // body is never left holding a null. The count is real, not a number written by hand.
+                int placeholders = 0;
                 for (int i = 0; i < abuClips.Length; i++)
-                    if (abuClips[i] == null) abuClips[i] = i == (int)A.Shoot ? abuClips[idle]
-                        : (i >= (int)A.StrafeL && i <= (int)A.CrouchRight) ? abuClips[walk] : abuClips[idle];
-                Debug.Log("ABU: clips loaded=" + allAbu.Length + ", idle=" + (abuClips[idle] != null) + ", 15 slots are placeholders until the mixamo set lands");
+                {
+                    if (abuClips[i] != null) continue;
+                    placeholders++;
+                    abuClips[i] = (i >= (int)A.StrafeL && i <= (int)A.CrouchRight) ? abuClips[walk] : abuClips[idle];
+                }
+                Debug.Log("ABU: clips loaded=" + allAbu.Length + ", idle=" + (abuClips[idle] != null) + ", placeholder_slots=" + placeholders + " of " + abuClips.Length);
             }
         }
         proto = Resources.Load<GameObject>("Models/Char/Superhero_Male_FullBody");
