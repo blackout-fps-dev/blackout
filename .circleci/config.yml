@@ -9,6 +9,14 @@
 
 version: 2.1
 
+# A verdict build exists to answer one question fast: does it compile, and where does the barrel
+# point. The capture step is 60-75 minutes of rendering, so it is opt-in: "off" builds the APK and
+# stops, "all" runs the eight passes. A capture build needs no APK at all (BuildScript.CaptureOnly).
+parameters:
+  capture:
+    type: string
+    default: "off"
+
 jobs:
   android:
     docker:
@@ -69,6 +77,20 @@ jobs:
             if [ "$code" -ne 0 ]; then echo "UNITY EXIT $code"; exit 1; fi
             if grep -qaE "error CS|Scripts have compiler errors" /tmp/u.log; then echo "COMPILE FAILED"; exit 1; fi
             ls Builds/*.apk >/dev/null 2>&1 || { echo "NO APK PRODUCED"; exit 1; }
+      # Build #58 failed with an empty step output: the compiler line was only in the artifact, and
+      # finding it cost a browser session. This step always prints the tail, so the next failure is
+      # readable where it happens.
+      - run:
+          name: Unity log tail
+          when: always
+          no_output_timeout: 5m
+          command: |
+            echo "--- unity log size ---"
+            wc -c /tmp/u.log 2>/dev/null || echo "no /tmp/u.log: Unity never wrote one"
+            echo "--- compiler errors ---"
+            grep -aE "error CS|Scripts have compiler errors" /tmp/u.log 2>/dev/null | sort -u | head -20 || echo "none"
+            echo "--- last 60 lines ---"
+            tail -60 /tmp/u.log 2>/dev/null || true
       # The capture is a second editor process and it renders for minutes, so it gets its own step:
       # inside the build step it would eat that step's timeout. It is allowed to fail without failing
       # the job, because the apk is already built and stored by then.
@@ -77,6 +99,10 @@ jobs:
           when: on_success
           no_output_timeout: 300m
           command: |
+            if [ "<< pipeline.parameters.capture >>" != "all" ]; then
+              echo "CAPTURE: off for this build (capture=<< pipeline.parameters.capture >>), APK and log only"
+              exit 0
+            fi
             export BLACKOUT_CAPTURE=all
             # Eight passes, one editor process each, one folder each: street at ground level, the souq
             # alleys, the block from the door in, inside a flat, the roof, the underground corridor, the
