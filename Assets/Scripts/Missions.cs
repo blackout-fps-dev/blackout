@@ -20,14 +20,20 @@ public static class Mission
         public float holdSeconds, radius;   // hold: how long, how close
         public Vector3 point;    // hold: where
         public float exitX;      // extract: the far end
+        public int weapon;       // the weapon the story puts in his hands, as an index into FpsGame's weapon pack
     }
 
-    static Def D(string name, string brief, Scenario kind, int kills = 0, int waves = 0, float holdSeconds = 0f, float radius = 0f, float px = 0f, float pz = 0f, float exitX = 0f)
+    static Def D(string name, string brief, Scenario kind, int kills = 0, int waves = 0, float holdSeconds = 0f, float radius = 0f, float px = 0f, float pz = 0f, float exitX = 0f, int weapon = 0)
     {
-        return new Def { name = name, brief = brief, kind = kind, kills = kills, waves = waves, holdSeconds = holdSeconds, radius = radius, point = new Vector3(px, 0.1f, pz), exitX = exitX };
+        return new Def { name = name, brief = brief, kind = kind, kills = kills, waves = waves, holdSeconds = holdSeconds, radius = radius, point = new Vector3(px, 0.1f, pz), exitX = exitX, weapon = weapon };
     }
 
     // one per map, in the same order as Maps.All
+    //
+    // weapon is the story's weapon for that mission and nothing else: in the campaign the player does
+    // not choose it and cannot swap it, so this one number is what he carries for the whole mission.
+    // Left at 0 (the rifle) everywhere until the missions say otherwise: which gun a stage hands him is
+    // a story decision, and it is one number per line here.
     public static readonly Def[] All = new Def[]
     {
         D("CONTAINER SWEEP","clear the quay",          Scenario.Assault, kills: 24),

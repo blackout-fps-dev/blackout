@@ -1163,6 +1163,9 @@ public partial class FpsGame : MonoBehaviour
         BuildArms();
         // the unified grip rig takes over the viewmodel when the CC-BY hands model is in the build
         handsRig = HandsRig.Attach(cam);
+        // the viewmodel arms wear the chosen character's colour: the body under the camera is him, and
+        // hands in somebody else's sleeve read as two people in one frame
+        if (handsRig != null) handsRig.SetUniform(LookUniform);
         Debug.Log("HANDS: attach " + (handsRig != null ? "ok" : "FAILED, old arms stay"));
         if (handsRig != null)
         {
@@ -3186,7 +3189,7 @@ public partial class FpsGame : MonoBehaviour
 
     void Respawn()
     {
-        dead = false; health = 100; regenDelay = 0f; hitDirT = 0f; throwT = 0f; kills = 0; grenCount = GrenMax; grenCd = 0f; for (int wi = 0; wi < wpns.Length; wi++) { ammoW[wi] = wpns[wi].mag; resW[wi] = wpns[wi].reserveMax; } if (curW != 0) { curW = 0; BuildWeaponModel(0); } mag = wpns[0].mag; ammo = ammoW[0]; reserve = resW[0]; reloadT = 0;
+        dead = false; health = 100; regenDelay = 0f; hitDirT = 0f; throwT = 0f; kills = 0; grenCount = GrenMax; grenCd = 0f; for (int wi = 0; wi < wpns.Length; wi++) { ammoW[wi] = wpns[wi].mag; resW[wi] = wpns[wi].reserveMax; } int startW = ModeWeapon(); if (curW != startW) { curW = startW; BuildWeaponModel(startW); } mag = wpns[startW].mag; ammo = ammoW[startW]; reserve = resW[startW]; reloadT = 0;
         cc.enabled = false; cc.transform.position = Level.PlayerStart; cc.enabled = true;
         yaw = Level.PlayerYaw; pitch = 0; velY = 0;
         teamKills[0] = 0; teamKills[1] = 0;
@@ -3266,6 +3269,21 @@ public partial class FpsGame : MonoBehaviour
         if (mag > wpns[curW].mag) mag = wpns[curW].mag;
     }
     int curW = 0; readonly int[] ammoW = { 30, 12, 32, 6, 1, 5, 75 }; readonly int[] resW = { 120, 48, 128, 30, 0, 30, 225 };
+    // MODE: the weapon system is split in two. The campaign hands the player a character and the
+    // mission's weapon and neither is his to change: the story decided both. Every other mode is the
+    // one where the pack is his to choose from, and the swap button cycles it in the field.
+    // One flag decides which, and everything that touches the weapon reads it: the button, the swap
+    // itself, and what the loadout screen lets him change.
+    public enum Mode { Campaign, Online }
+    public static Mode matchMode = Mode.Campaign;
+    public static bool Campaign { get { return matchMode == Mode.Campaign; } }
+    // The weapon a match starts with, and in the campaign the only one it may ever use.
+    static int ModeWeapon()
+    {
+        int n = GunModel.Length;
+        int w = Campaign ? Mission.Cur.weapon : PlayerPrefs.GetInt("bl_weapon", 0);
+        return Mathf.Clamp(w, 0, n - 1);
+    }
     public static readonly string[] GunModel = { "M4A1", "Makarov", "Suomi_KP", "Shotgun", "", "Sniper", "Grease_Gun" };
     public static readonly float[] GunLen = { 1.00f, 0.40f, 0.82f, 1.08f, 0f, 1.28f, 1.06f };
     float reloadTotal = 2f; int reloadStage;
@@ -3610,7 +3628,7 @@ public partial class FpsGame : MonoBehaviour
 
     // the map and the left handed duplicate are not on the hud: the map opens from the pause menu,
     // and one fire disc is enough
-    static bool OnHud(int b) { return b != (int)Btn.FireL && b != (int)Btn.Map; }
+    static bool OnHud(int b) { return b != (int)Btn.FireL && b != (int)Btn.Map && !(Campaign && b == (int)Btn.Swap); }
 
     // the short label under each disc: the icons alone did not say what a button does
     static readonly string[] BtnName = { "FIRE", "AIM", "JUMP", "CROUCH", "RELOAD", "SWAP", "PAUSE", null, null, "GRENADE", "OPEN" };
@@ -4568,6 +4586,8 @@ public partial class FpsGame : MonoBehaviour
     void SwapWeapon()
     {
         if (reloadT > 0) return;
+        // the campaign weapon is the mission's, so there is nothing to swap to
+        if (Campaign) return;
         ammoW[curW] = ammo; resW[curW] = reserve;
         curW = (curW + 1) % wpns.Length; ammo = ammoW[curW]; reserve = resW[curW]; mag = wpns[curW].mag;
         BuildWeaponModel(curW); adsTarget = 0; shotIdx = 0; fireCd = 0.3f; drawT = 0.42f; idleT = 0f;
@@ -6545,10 +6565,13 @@ public partial class FpsGame : MonoBehaviour
         float bw = W * 0.265f, bh = H * 0.070f, gap = bh * 1.26f, x = W * 0.5f - bw * 0.5f, y = H * 0.262f;
         // One PLAY, at the top, in the accent colour: quickplay did exactly the same thing and read as
         // a second way in. The map lives on the pause screen, where a player actually wants it.
-        if (ParaBtn(new Rect(x, y, bw, bh * 1.14f), Loc.T("menu.play"), true, false)) StartGame();
-        if (ParaBtn(new Rect(x, y + gap * 1.30f, bw, bh), Loc.T("menu.loadout"), false, false)) SetState(St.Loadout);
-        if (ParaBtn(new Rect(x, y + gap * 2.30f, bw, bh), Loc.T("menu.settings"), false, false)) { settingsFrom = St.Menu; SetState(St.Settings); }
-        if (ParaBtn(new Rect(x, y + gap * 3.30f, bw, bh), Loc.T("menu.about"), false, false)) SetState(St.Credits);
+        if (ParaBtn(new Rect(x, y, bw, bh * 1.14f), Loc.T("menu.play"), true, false)) { matchMode = Mode.Campaign; StartGame(); }
+        // The second door is the other half of the weapon design: the one where the pack is his to pick
+        // from. It used to duplicate PLAY and was taken out; it means something different now.
+        if (ParaBtn(new Rect(x, y + gap * 1.30f, bw, bh), Loc.T("menu.quickplay"), false, false)) { matchMode = Mode.Online; StartGame(); }
+        if (ParaBtn(new Rect(x, y + gap * 2.30f, bw, bh), Loc.T("menu.loadout"), false, false)) SetState(St.Loadout);
+        if (ParaBtn(new Rect(x, y + gap * 3.30f, bw, bh), Loc.T("menu.settings"), false, false)) { settingsFrom = St.Menu; SetState(St.Settings); }
+        if (ParaBtn(new Rect(x, y + gap * 4.30f, bw, bh), Loc.T("menu.about"), false, false)) SetState(St.Credits);
         PlayerCard(W - W * 0.255f, H * 0.855f, W * 0.225f, H * 0.095f);
     }
     void DrawPause()
@@ -6694,6 +6717,10 @@ public partial class FpsGame : MonoBehaviour
         // tints it; the selected card alone carries the thin red bar and the glow.
         // built from Update, not from inside the gui pass: a camera render cannot be issued from here
         int nc = wpns.Length;
+        // the campaign shows the mission's weapon as the one in his hands, because that is what the match
+        // will hand him; the other modes show the pack and the card he last picked
+        int selW = Campaign ? ModeWeapon() : curW;
+        var ev = Event.current;
         float gap = W * 0.010f;
         float cw = (pr.width - W * 0.06f - gap * (nc - 1)) / nc;
         float ch = H * 0.345f;
@@ -6701,7 +6728,7 @@ public partial class FpsGame : MonoBehaviour
         float bl = Mathf.Min(cw, ch) * 0.17f;
         for (int i = 0; i < nc; i++)
         {
-            bool sel = i == curW;
+            bool sel = i == selW;
             // The selected card grows five percent and its weapon is drawn big, spilling past the top
             // edge; the rest keep the weapon inside their picture plate, so seven cards in a row never
             // overlap each other.
@@ -6737,6 +6764,13 @@ public partial class FpsGame : MonoBehaviour
             Txt(new Rect(card.x + 12, card.y + card.height * 0.615f, card.width - 24, card.height * 0.15f), wpns[i].name, sMid, FS(0.030f), sel ? CInk : new Color(1f, 1f, 1f, 0.80f), TextAnchor.MiddleLeft);
             string line = i == 4 ? Loc.L("MELEE") : "DMG " + Mathf.RoundToInt(wpns[i].dmg) + "   MAG " + wpns[i].mag;
             Txt(new Rect(card.x + 12, card.y + card.height * 0.775f, card.width - 24, card.height * 0.14f), line, sSmall, FS(0.021f), new Color(1f, 1f, 1f, 0.52f), TextAnchor.MiddleLeft);
+            // The pack is only his to choose from outside the campaign, where the mission decides what he
+            // carries: a card that could be tapped there would promise a choice the match does not honour.
+            if (!Campaign && ev.type == EventType.MouseDown && card.Contains(ToUi(ev.mousePosition)))
+            {
+                if (i != curW) { curW = i; PlayerPrefs.SetInt("bl_weapon", i); }
+                ev.Use(); PlayUi();
+            }
         }
         y += ch + H * 0.075f;
         y += rh * 0.3f;

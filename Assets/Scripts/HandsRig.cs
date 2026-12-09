@@ -15,6 +15,11 @@ public class HandsRig : MonoBehaviour
 
     public static HandsRig I;
 
+    // The one material the arms wear. The skin and the sleeve are the same texture, so the character's
+    // colour can only be blended over the whole thing; kept here so the tint can be set after the rig
+    // is built without walking the hierarchy again.
+    Material armMat;
+
     const string ModelPath = "Hands/AK74M/scene";
     const string CtrlPath = "Hands/AK74M/AK";
     const float Blend = 0.25f;
@@ -195,6 +200,7 @@ public class HandsRig : MonoBehaviour
                 skinMat.SetFloat("_Metallic", 0f);
                 skinMat.SetFloat("_Glossiness", 0.22f);
                 skinMat.color = Color.white;
+                armMat = skinMat;
                 var mats = r0.sharedMaterials;
                 for (int i = 0; i < mats.Length; i++) mats[i] = skinMat;
                 r0.sharedMaterials = mats;
@@ -354,6 +360,17 @@ public class HandsRig : MonoBehaviour
         Vector3 dirW = best.transform.TransformDirection(axis);
         if (!aIsMuzzle) dirW = -dirW;
         return root != null ? root.InverseTransformDirection(dirW) : dirW.normalized;
+    }
+
+    // The chosen character's colour on the arms. The body under the camera already wears it properly,
+    // and hands in a sleeve of another colour read as two people in one frame. It is a blend rather
+    // than an exact match because the sleeve and the skin share one texture: an exact match needs a
+    // per-character arm texture, which is art, not code.
+    public void SetUniform(Color c)
+    {
+        if (armMat == null) { Debug.LogWarning("HANDS: no arm material to tint"); return; }
+        armMat.color = Color.Lerp(Color.white, new Color(c.r, c.g, c.b, 1f), 0.35f);
+        Debug.Log("HANDS: arms tinted toward the character colour " + ColorUtility.ToHtmlStringRGB(c));
     }
 
     public void SetGrip(Grip g)
