@@ -340,6 +340,8 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         ApplySplash();
         ConfigureSigning();
         AppIcon.Run();
+        // before SaveAssets, so the compressed settings are the ones the build reads
+        CompressTextures();
         AssetDatabase.SaveAssets();
         EnsureVibratePermission();
         // the CC0 soldier ships as an fbx plus four loose texture maps: build its PBR material here
@@ -446,6 +448,72 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         PlayerSettings.Android.useCustomKeystore = false;
         EditorUserBuildSettings.buildAppBundle = false;
         Debug.Log("FPSPREP signing: debug keystore (" + why + ")");
+    }
+
+    // Everything under Resources ships in the apk whether or not a scene points at it, and these were
+    // arriving on the phone uncompressed: 305 MB of assets became a 130 MB apk, and the GPU paid for the
+    // same thing again at run time. ASTC is compressed in hardware, so one pass here cuts the download
+    // and the memory at once. Six-by-six blocks at 1024 is the mobile default and the difference on a
+    // phone screen is small; normals also get marked as normal maps, because a bump map imported as a
+    // colour texture is both wrong on screen and bigger than it needs to be.
+    static void CompressTextures()
+    {
+        string[] roots = { "Assets/Resources", "Assets/BlackoutCity" };
+        var paths = new System.Collections.Generic.List<string>();
+        foreach (var root in roots)
+        {
+            if (!Directory.Exists(root)) continue;
+            foreach (var f in Directory.GetFiles(root, "*.*", SearchOption.AllDirectories))
+            {
+                string ext = Path.GetExtension(f).ToLowerInvariant();
+                if (ext == ".png" || ext == ".jpg" || ext == ".jpeg" || ext == ".tga" || ext == ".psd")
+                    paths.Add(f.Replace('\\', '/'));
+            }
+        }
+
+        int done = 0, normals = 0, ui = 0, failed = 0;
+        long sourceBytes = 0;
+        foreach (var path in paths)
+        {
+            var ti = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (ti == null) continue;
+            try
+            {
+                string low = path.ToLowerInvariant();
+                bool isNormal = low.Contains("_normal") || low.Contains("_bump");
+                bool isUi = low.Contains("/ui/") || low.Contains("/icons/") || low.Contains("/branding/");
+                int max = isUi ? 512 : 1024;
+
+                if (isNormal && ti.textureType != TextureImporterType.NormalMap)
+                {
+                    ti.textureType = TextureImporterType.NormalMap;
+                    normals++;
+                }
+                ti.textureCompression = TextureImporterCompression.Compressed;
+                ti.maxTextureSize = max;
+
+                var android = ti.GetPlatformTextureSettings("Android");
+                android.overridden = true;
+                android.maxTextureSize = max;
+                android.format = TextureImporterFormat.ASTC_6x6;
+                android.compressionQuality = 50;
+                ti.SetPlatformTextureSettings(android);
+
+                ti.SaveAndReimport();
+                sourceBytes += new FileInfo(path).Length;
+                done++;
+                if (isUi) ui++;
+            }
+            catch (System.Exception ex)
+            {
+                failed++;
+                Debug.LogWarning("FPSPREP texture " + path + ": " + ex.Message);
+            }
+        }
+
+        Debug.Log("FPSPREP textures: " + done + " of " + paths.Count + " set to ASTC 6x6 at 1024" +
+                  " (normals marked " + normals + ", ui at 512 " + ui + ", failed " + failed +
+                  "), source " + (sourceBytes / 1048576) + " MB");
     }
 
     // Haptics need android.permission.VIBRATE. Unity's default manifest does not carry it, so the
