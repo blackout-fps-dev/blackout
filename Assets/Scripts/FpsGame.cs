@@ -2624,12 +2624,14 @@ public partial class FpsGame : MonoBehaviour
                         // SPEED BY DISTANCE. Far away he runs, in the middle he jogs, close he
                         // walks with the weapon up. One speed for every situation is what made the
                         // whole squad look like it was on rails.
-                        // capped at 5.4 m/s: the walk and jog clips may play at most 1.6x their
-                        // authored speed (JogSpeed is 3.4), so a man sent faster than that is a man
-                        // whose feet are skating. The pusher class is 3.7 * 1.35 = 5.0, which fits.
-                        // the declaration needs the braces: C# refuses a declaration as the single
+                        // capped at 4.7 m/s. Two reasons, and they agree: the player runs at 4.6, so
+                        // an enemy outrunning him in a chase reads as cheating; and the jog clip
+                        // (JogSpeed 3.4, clipRateMax 1.6) can follow a man up to 5.4, so 4.7 leaves
+                        // the feet room to keep up. The pusher class is 3.7 * 1.35 = 5.0, which is
+                        // exactly what the cap is for.
+                        // the braces are load bearing: C# refuses a declaration as the single
                         // statement of an if, and that is what broke the build on 0a0cee6.
-                        float runSpd = Mathf.Min(e.spd * 1.35f, 5.4f);
+                        float runSpd = Mathf.Min(e.spd * 1.35f, 4.7f);
                         wantSpeed = e.st == AIState.Alert ? e.spd * 0.55f
                                  : hunting ? runSpd
                                  : (d > 20f ? runSpd : d > 8f ? e.spd * 1.05f : e.spd * 0.65f);
