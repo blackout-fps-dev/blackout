@@ -32,7 +32,9 @@ namespace Blackout.Destruction
             Object.DontDestroyOnLoad(go);
 
             var decals = go.AddComponent<BlackoutDecalPool>();
-            decals.capacity = Look.Tier <= 0 ? 12 : 32;
+            // sixteen, thirty-two, sixty-four by tier. Every decal is its own renderer, so the cap is a
+            // draw call budget, not a taste: sixty-four is the ceiling even on the top tier.
+            decals.capacity = Look.Tier <= 0 ? 16 : Look.Tier >= 2 ? 64 : 32;
             decals.fadeAfter = 30f;
             decals.impactSet = BuildImpactSet();
 
