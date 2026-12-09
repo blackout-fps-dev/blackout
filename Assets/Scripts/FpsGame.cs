@@ -51,7 +51,7 @@ public partial class FpsGame : MonoBehaviour
 
     // ---- enemies ----
     enum AIState { Advance, Cover, Flank, Suppress, Retreat, Grenade, Alert, Escort }
-    class Enemy { public Animator anim; public float firedAt = -99f; public float footFix = 0.7f; public Transform t; public float hp; public float cd; public Renderer[] rs; public float flash; public Vector3 home; public bool alert; public float repath, shootCd = 1.5f; public int target = -1; public float gy; public float gunT; public float stepAcc; public Human h; public CapsuleCollider col; public SphereCollider hcol; public float deadT; public Vector3 lastPos; public int team; public AudioSource src; public float voiceCd; public int allySlot = -1; public float engagedAt; public float suppT;
+    class Enemy { public Animator anim; public float maxHp = 100f; public float firedAt = -99f; public float footFix = 0.7f; public Transform t; public float hp; public float cd; public Renderer[] rs; public float flash; public Vector3 home; public bool alert; public float repath, shootCd = 1.5f; public int target = -1; public float gy; public float gunT; public float stepAcc; public Human h; public CapsuleCollider col; public SphereCollider hcol; public float deadT; public Vector3 lastPos; public int team; public AudioSource src; public float voiceCd; public int allySlot = -1; public float engagedAt; public float suppT;
         // the street police: an ally with a post. He stands there until a shot is fired close enough
         // to hear, runs at it, and goes back when the street is quiet again.
         public bool police; public Vector3 postPos; public float policeCalm;
@@ -1359,6 +1359,9 @@ public partial class FpsGame : MonoBehaviour
         else if (kind == 2) { e.hp *= 2.3f; e.spd *= 0.75f; e.dmgTake = 0.55f; root.localScale = new Vector3(1.07f, 1.04f, 1.07f); }
         Debug.Log("SOLDIER KIND " + root.name + " " + KindName(kind) + " " + e.role + " hp=" + e.hp.ToString("0") +
                   " spd=" + e.spd.ToString("0.00") + " dmgTake=" + e.dmgTake.ToString("0.00") + " scale=" + root.localScale.y.ToString("0.00"));
+        // the health this man was born with, kind multipliers included: every revive used to flatten him
+        // back to a flat 100, so a heavy came back as an ordinary soldier
+        e.maxHp = e.hp;
         e.t = root; e.gy = e.home.y; e.snap = true; e.repath = i * 0.13f; e.lastPos = root.position;
         e.mag = MagFor(e.cls); e.burst = BurstFor(e.cls); e.lookAt = e.home;
         e.src = root.gameObject.AddComponent<AudioSource>();
@@ -1393,7 +1396,8 @@ public partial class FpsGame : MonoBehaviour
     // frame. Where he appears and when is the deployment queue's decision now.
     void ReviveEnemy(Enemy e)
     {
-        e.hp = 100; e.alert = false; e.deadT = 0; e.lastPos = e.t.position;
+        e.hp = e.maxHp; e.alert = false; e.deadT = 0; e.lastPos = e.t.position;
+        Debug.Log("ENEMY revive " + (e.t != null ? e.t.name : "?") + " hp=" + e.hp.ToString("0") + " maxHp=" + e.maxHp.ToString("0"));
         e.gy = e.t.position.y; e.snap = true; e.navTo = -1; e.stepAcc = 0f;
         e.st = AIState.Advance; e.stT = 0f; e.think = 0f; e.nadeCd = UnityEngine.Random.Range(6f, 16f); e.lastSeen = 99f; e.cover = Vector3.zero; e.lastKnown = e.home; e.flankSide = UnityEngine.Random.value < 0.5f ? -1 : 1;
         e.target = -1; e.shootCd = UnityEngine.Random.Range(0.6f, 1.6f); e.voiceCd = 0f;
@@ -6459,7 +6463,7 @@ public partial class FpsGame : MonoBehaviour
         for (int i = 0; i < enemies.Count; i++)
         {
             if (enemies[i].hp <= 0f) ReviveEnemy(enemies[i]);
-            if (enemies[i].hp > 0f) enemies[i].hp = 100f * tough;
+            if (enemies[i].hp > 0f) enemies[i].hp = enemies[i].maxHp * tough;
         }
         Debug.Log("DISTRICT: wave " + objWaves + "/" + DistrictWaves + " starts, hp x" + tough.ToString("F2") + ", after " + decisionTag);
         waveDelayMul = 1f; waveHpMul = 1f; waveDrainMul = 1f;
