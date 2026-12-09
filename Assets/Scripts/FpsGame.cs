@@ -3109,18 +3109,22 @@ public partial class FpsGame : MonoBehaviour
             // the action cluster is pulled in towards the thumb: the whole set now sits inside one
             // thumb arc around the fire button instead of reaching from 0.32 to 0.80 of the screen
             // height, which is what made it feel spread out and slow to reach
-            case Btn.Fire: r = 0.102f * H * s; c = new Vector2(0.854f * W, 0.648f * H); break;
-            case Btn.Aim: r = 0.061f * H * s; c = new Vector2(0.758f * W, 0.556f * H); break;
-            case Btn.Jump: r = 0.054f * H * s; c = new Vector2(0.945f * W, 0.639f * H); break;
-            case Btn.Crouch: r = 0.056f * H * s; c = new Vector2(0.762f * W, 0.769f * H); break;
-            case Btn.Reload: r = 0.050f * H * s; c = new Vector2(0.921f * W, 0.505f * H); break;
-            case Btn.Swap: r = 0.044f * H * s; c = new Vector2(0.815f * W, 0.481f * H); break;
-            case Btn.Gren: r = 0.050f * H * s; c = new Vector2(0.683f * W, 0.648f * H); break;
-            case Btn.Pause: r = 0.05f * H; c = new Vector2(0.97f * W - 0.05f * H, 0.07f * H); break;
-            case Btn.Map: r = 0.05f * H; c = new Vector2(0.97f * W - 0.17f * H, 0.07f * H); break;
-            // the door button sits in the arc above the fire button: it is only there when there is a
-            // door to open, so it can share the thumb's reach without crowding the action cluster
-            case Btn.Open: r = 0.058f * H * s; c = new Vector2(0.862f * W, 0.446f * H); break;
+            // two rows of three in the bottom right corner, plus the two small ones on the top edge:
+            // the whole action set now sits within 0.39 of the screen height from the right edge and
+            // below 0.46 of the height, so nothing covers the weapon or the middle of the screen
+            case Btn.Fire: r = 0.0845f * H * s; c = new Vector2(W - 0.121f * H, H - 0.280f * H); break;
+            case Btn.Aim: r = 0.050f * H * s; c = new Vector2(W - 0.121f * H, H - 0.460f * H); break;
+            case Btn.Crouch: r = 0.047f * H * s; c = new Vector2(W - 0.280f * H, H - 0.460f * H); break;
+            case Btn.Gren: r = 0.045f * H * s; c = new Vector2(W - 0.390f * H, H - 0.460f * H); break;
+            case Btn.Reload: r = 0.047f * H * s; c = new Vector2(W - 0.280f * H, H - 0.280f * H); break;
+            case Btn.Jump: r = 0.045f * H * s; c = new Vector2(W - 0.390f * H, H - 0.280f * H); break;
+            case Btn.Swap: r = 0.040f * H * s; c = new Vector2(W - 0.170f * H, 0.09f * H); break;
+            case Btn.Pause: r = 0.040f * H; c = new Vector2(W - 0.065f * H, 0.09f * H); break;
+            case Btn.Map: r = 0.040f * H; c = new Vector2(W - 0.265f * H, 0.09f * H); break;   // not drawn: the map opens from the pause menu
+            // the door button keeps its place above the action cluster, in the same thumb column as
+            // fire and aim: the branch that added it is not in the layout patch, so its old spot (an
+            // absolute 0.446 of the height) is kept relative to the new cluster instead
+            case Btn.Open: r = 0.058f * H * s; c = new Vector2(W - 0.121f * H, H - 0.620f * H); break;
             default: r = 0.065f * H * s; c = new Vector2(0.37f * W, 0.52f * H); break;   // FireL
         }
         // left handed players get the whole action cluster mirrored, and everyone can nudge it
@@ -3133,12 +3137,20 @@ public partial class FpsGame : MonoBehaviour
         return c;
     }
 
+    // the map and the left handed duplicate are not on the hud: the map opens from the pause menu,
+    // and one fire disc is enough
+    static bool OnHud(int b) { return b != (int)Btn.FireL && b != (int)Btn.Map; }
+
+    // the short label under each disc: the icons alone did not say what a button does
+    static readonly string[] BtnName = { "FIRE", "AIM", "JUMP", "CROUCH", "RELOAD", "SWAP", "PAUSE", null, null, "GRENADE" };
+    static string BtnLabel(int b) { string n = b >= 0 && b < BtnName.Length ? BtnName[b] : null; return n == null ? null : Loc.L(n); }
+
     int HitBtn(Vector2 p)
     {
         int best = -1; float bd = 1e9f;
         for (int b = 0; b < NBtn; b++)
         {
-            if ((Btn)b == Btn.FireL) continue;
+            if (!OnHud(b)) continue;
             if ((Btn)b == Btn.Open && focusDoor == null) continue;   // no door in reach, no button to hit
             float r; var c = BtnCenter(b, out r);
             float d = (p - c).magnitude;
@@ -5761,16 +5773,20 @@ public partial class FpsGame : MonoBehaviour
         float H = Screen.height;
         // floating stick
         float R = H * 0.10f;
-        // the resting stick sits above the minimap block, clear of the objective line
-        Vector2 o = moveFinger >= 0 ? moveOrigin : new Vector2(FpsSettings.hudLayout == 1 ? Screen.width * 0.87f : Screen.width * 0.115f, H * 0.545f);
-        RBox(new Rect(o.x - R, o.y - R, R * 2, R * 2), new Color(1, 1, 1, moveFinger >= 0 ? 0.13f : 0.07f), R);
-        Vector2 k = o + new Vector2(moveVec.x, -moveVec.y) * R; float kr = R * 0.42f;
-        RBox(new Rect(k.x - kr, k.y - kr, kr * 2, kr * 2), new Color(1, 1, 1, moveFinger >= 0 ? 0.5f : 0.22f), kr);
-        if (sprinting) Icon(new Rect(o.x - R * 0.3f, o.y - R * 1.45f, R * 0.6f, R * 0.6f), "sprint", Accent);
+        // the stick is drawn only while a thumb is on it: the resting disc was eating a quarter of the
+        // screen and telling the player nothing the thumb does not already know
+        if (moveFinger >= 0)
+        {
+            Vector2 o = moveOrigin;
+            RBox(new Rect(o.x - R, o.y - R, R * 2, R * 2), new Color(1, 1, 1, 0.13f), R);
+            Vector2 k = o + new Vector2(moveVec.x, -moveVec.y) * R; float kr = R * 0.42f;
+            RBox(new Rect(k.x - kr, k.y - kr, kr * 2, kr * 2), new Color(1, 1, 1, 0.5f), kr);
+            if (sprinting) Icon(new Rect(o.x - R * 0.3f, o.y - R * 1.45f, R * 0.6f, R * 0.6f), "sprint", Accent);
+        }
         string[] ic = { "fire", "aim", "jump", "crouch", "reload", "swap", "pause", "fire", "info", "grenade", "door" };
         for (int b = 0; b < NBtn; b++)
         {
-            if ((Btn)b == Btn.FireL) continue;   // one fire button, not a second disc in the middle of the play area
+            if (!OnHud(b)) continue;   // the map opens from the pause menu; one fire disc is enough
             if ((Btn)b == Btn.Open && focusDoor == null) continue;
             float r; var c = BtnCenter(b, out r);
             bool on = btnFinger[b] >= 0 || (b == (int)Btn.Aim && adsTarget > 0.5f) || (b == (int)Btn.Crouch && crouchToggle) || (b == (int)Btn.Reload && reloadT > 0f);
@@ -5781,6 +5797,9 @@ public partial class FpsGame : MonoBehaviour
             RBox(new Rect(c.x - rin, c.y - rin, rin * 2, rin * 2), on ? new Color(Accent.r, Accent.g, Accent.b, 0.88f) : new Color(0.045f, 0.052f, 0.065f, 0.80f), rin);
             float ir = r * (b == (int)Btn.Fire || b == (int)Btn.FireL ? 1.1f : 1.2f);
             Icon(new Rect(c.x - ir / 2f * 1.0f, c.y - ir / 2f, ir, ir), b == (int)Btn.Map ? "controls" : ic[b], on ? Color.white : new Color(1, 1, 1, 0.85f));
+            string lb = BtnLabel(b);
+            if (lb != null)
+                Txt(new Rect(c.x - r * 1.7f, c.y + r + r * 0.05f, r * 3.4f, r * 0.62f), lb, sSmall, FS(0.019f), new Color(1f, 1f, 1f, 0.75f), TextAnchor.UpperCenter);
         }
     }
 

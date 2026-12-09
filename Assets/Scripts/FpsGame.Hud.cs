@@ -136,17 +136,21 @@ public partial class FpsGame
         float H = Screen.height;
         // floating stick
         float R = H * 0.10f;
-        // the resting stick sits above the minimap block, clear of the objective line
-        Vector2 o = moveFinger >= 0 ? moveOrigin : new Vector2(FpsSettings.hudLayout == 1 ? Screen.width * 0.87f : Screen.width * 0.115f, H * 0.545f);
-        HShape(HudShape.Circle, o, R, new Color(HT.btnRim.r, HT.btnRim.g, HT.btnRim.b, moveFinger >= 0 ? 0.85f : 0.55f));
-        HShape(HudShape.Circle, o, R - Mathf.Max(2f, R * 0.035f), new Color(HT.btnFill.r, HT.btnFill.g, HT.btnFill.b, moveFinger >= 0 ? 0.55f : 0.35f));
-        Vector2 k = o + new Vector2(moveVec.x, -moveVec.y) * R; float kr = R * 0.42f;
-        HShape(HT.padShape == HudShape.Square ? HudShape.Square : HudShape.Circle, k, kr, new Color(HT.accent.r, HT.accent.g, HT.accent.b, moveFinger >= 0 ? 0.95f : 0.65f));
-        if (sprinting) Icon(new Rect(o.x - R * 0.3f, o.y - R * 1.45f, R * 0.6f, R * 0.6f), "sprint", HT.accent);
+        // the stick is drawn only while a thumb is on it: a resting disc tells the player nothing the
+        // thumb does not already know, and the one on the left was a quarter of the screen
+        if (moveFinger >= 0)
+        {
+            Vector2 o = moveOrigin;
+            HShape(HudShape.Circle, o, R, new Color(HT.btnRim.r, HT.btnRim.g, HT.btnRim.b, 0.85f));
+            HShape(HudShape.Circle, o, R - Mathf.Max(2f, R * 0.035f), new Color(HT.btnFill.r, HT.btnFill.g, HT.btnFill.b, 0.55f));
+            Vector2 k = o + new Vector2(moveVec.x, -moveVec.y) * R; float kr = R * 0.42f;
+            HShape(HT.padShape == HudShape.Square ? HudShape.Square : HudShape.Circle, k, kr, new Color(HT.accent.r, HT.accent.g, HT.accent.b, 0.95f));
+            if (sprinting) Icon(new Rect(o.x - R * 0.3f, o.y - R * 1.45f, R * 0.6f, R * 0.6f), "sprint", HT.accent);
+        }
         string[] ic = { "fire", "aim", "jump", "crouch", "reload", "swap", "pause", "fire", "info", "grenade", "door" };
         for (int b = 0; b < NBtn; b++)
         {
-            if ((Btn)b == Btn.FireL) continue;   // one fire button, not a second disc in the middle of the play area
+            if (!OnHud(b)) continue;   // the map opens from the pause menu; one fire disc is enough
             if ((Btn)b == Btn.Open && focusDoor == null) continue;   // the door button only exists at a door
             float r; var c = BtnCenter(b, out r);
             bool on = btnFinger[b] >= 0 || (b == (int)Btn.Aim && adsTarget > 0.5f) || (b == (int)Btn.Crouch && crouchToggle) || (b == (int)Btn.Reload && reloadT > 0f);
@@ -166,6 +170,9 @@ public partial class FpsGame
                 }
             float ir = r * (b == (int)Btn.Fire || b == (int)Btn.FireL ? 1.1f : 1.2f);
             Icon(new Rect(c.x - ir / 2f * 1.0f, c.y - ir / 2f, ir, ir), b == (int)Btn.Map ? "controls" : ic[b], on ? HT.iconOn : new Color(HT.ink.r, HT.ink.g, HT.ink.b, 0.9f));
+            string lb = BtnLabel(b);
+            if (lb != null)
+                Txt(new Rect(c.x - r * 1.7f, c.y + r + r * 0.05f, r * 3.4f, r * 0.62f), lb, hSmall, FS(0.019f), new Color(HT.ink.r, HT.ink.g, HT.ink.b, 0.75f), TextAnchor.UpperCenter);
         }
         if (HT.scanlines) HScanlines();
     }
