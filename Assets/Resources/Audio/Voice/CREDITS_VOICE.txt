@@ -1,0 +1,27 @@
+VOICE SET - sources and licences
+Every file here is CC0 (public domain). Attribution is not required; it is recorded anyway.
+
+hurt1-hurt6, death1-death3
+    thebardofblasphemy - "grunts of male death and pain"  (CC0)
+    https://opengameart.org/content/grunts-male-death-and-pain
+
+hurt7, hurt8
+    qubodup - "15 vocal male strain/hurt/pain/jump sounds"  (CC0 since 2024-08-30)
+    https://opengameart.org/content/15-vocal-male-strainhurtpainjump-sounds
+
+breath1, breath2
+    mikeask - "Breathing Tired"  (CC0)
+    https://opengameart.org/content/breathing-tired
+
+armor1-armor3, fall1, fall2
+    rubberduck - "75 CC0 breaking / falling / hit sfx"  (CC0)
+    https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx
+
+whizz1-whizz3
+    synthesised in this project from filtered noise, CC0
+
+Processing, identical for every file: the take was cut to its transient, any leading and trailing
+silence removed, high-passed at 60 Hz, mono, 44.1 kHz, peak-normalised to -3 dBFS, 4 ms fade in and
+12 ms fade out, exported as Vorbis. Extra takes of the same recording were pitch-shifted between
+0.90x and 1.12x so no two playbacks sound identical. bodyfall1 and bodyfall2 are additionally low-passed at
+520 and 460 Hz to take the ring out and leave the weight of a body.

@@ -12,6 +12,7 @@ public class Sfx : MonoBehaviour
     AudioClip[] stepHard, stepTile, stepMetal;
     AudioClip[] stepAsphalt, stepDirt, stepSand, stepGravel, stepWood;
     AudioClip[] hitFlesh, hitArmor, ricC, whizzC, glassC, metalHitC, woodBreakC, bodyFallC, breathC;
+    AudioClip[] hurtC, deathC, armorC, bodyC, breathC2, whizzC2;   // the Voice set: the player's own takes
     AudioClip[] grenBounce, grenBoom, ric, casing;
     AudioClip grenThrow, impactHard, impactMetal, impactWood, impactDirt, gibs, jumpC, fallC, distantFire;
     AudioClip uiClick, uiBack, uiHover, windBed, roomBed;
@@ -77,6 +78,18 @@ public class Sfx : MonoBehaviour
             woodBreakC[i] = L("wood_break" + (i + 1));
         }
         for (int i = 0; i < 2; i++) { bodyFallC[i] = L("body_fall" + (i + 1)); breathC[i] = L("breath_hard" + (i + 1)); }
+        // The Voice set, in Audio/Voice: eight takes of the player's own grunt, three long death
+        // groans, his breathing, the round landing on his vest and his body hitting the floor. Each
+        // take falls back to the kit above when it is missing, so a partial install still plays.
+        hurtC = new AudioClip[8]; deathC = new AudioClip[3];
+        armorC = new AudioClip[3]; bodyC = new AudioClip[2];
+        breathC2 = new AudioClip[2]; whizzC2 = new AudioClip[3];
+        for (int i = 0; i < 8; i++) hurtC[i] = L("hurt" + (i + 1));
+        for (int i = 0; i < 3; i++) deathC[i] = L("death" + (i + 1));
+        for (int i = 0; i < 3; i++) { var v = L("armor" + (i + 1)); armorC[i] = v != null ? v : hitArmor[i]; }
+        for (int i = 0; i < 2; i++) { var v = L("bodyfall" + (i + 1)); bodyC[i] = v != null ? v : bodyFallC[i]; }
+        for (int i = 0; i < 2; i++) { var v = L("breath" + (i + 1)); breathC2[i] = v != null ? v : breathC[i]; }
+        for (int i = 0; i < 3; i++) { var v = L("whizz" + (i + 1)); whizzC2[i] = v != null ? v : whizzC[i]; }
         grenBounce = new AudioClip[2]; grenBoom = new AudioClip[2]; ric = new AudioClip[2];
         for (int i = 0; i < 2; i++) { grenBounce[i] = L("gren_bounce" + (i + 1)); grenBoom[i] = L("gren_boom" + (i + 1)); ric[i] = L("ric" + (i + 1)); }
         casing = new AudioClip[3];
@@ -124,7 +137,9 @@ public class Sfx : MonoBehaviour
     static AudioClip L(string n)
     {
         var c = Resources.Load<AudioClip>("Audio/" + n);
-        return c != null ? c : Resources.Load<AudioClip>("Audio/Sfx/" + n);
+        if (c == null) c = Resources.Load<AudioClip>("Audio/Sfx/" + n);
+        if (c == null) c = Resources.Load<AudioClip>("Audio/Voice/" + n);   // the takes added for the player's own voice
+        return c;
     }
     static AudioClip R(string n) { return Resources.Load<AudioClip>("Audio/" + n); }
 
@@ -229,7 +244,21 @@ public class Sfx : MonoBehaviour
     public void Jump() { Shot(jumpC, 0.45f, Random.Range(0.96f, 1.05f)); }
     public void Land() { Shot(fallC, 0.5f, Random.Range(0.94f, 1.06f)); }
 
-    public void Pain(float health) { Shot(health < 30f ? gasp : pain, 0.75f, Random.Range(0.93f, 1.06f)); }
+    // The player's own grunt. Eight takes when the Voice set is installed, so a firefight does not
+    // sound like one man saying the same syllable over and over, and the pitch drops as he does.
+    public void Pain(float health)
+    {
+        float p = Random.Range(0.93f, 1.06f) * Mathf.Lerp(0.90f, 1.02f, Mathf.Clamp01(health / 100f));
+        if (hurtC != null && hurtC[0] != null) Shot(hurtC[Pick(hurtC.Length, -1)], 0.85f, p);
+        else Shot(health < 30f ? gasp : pain, 0.75f, p);
+    }
+
+    // The long one, once, when the player goes down and before his body reaches the floor.
+    public void DeathGroan()
+    {
+        if (deathC != null && deathC[0] != null) Shot(deathC[Pick(deathC.Length, -1)], 0.9f, Random.Range(0.95f, 1.04f));
+        else Pain(0f);
+    }
 
     // the map tells us whether the player is under the street, so the bed can change with it
     // One line of state and the bed follows it: wind outside, room tone under a roof. FpsGame already
@@ -256,13 +285,13 @@ public class Sfx : MonoBehaviour
         else { if (i == lastHard) i = (i + 1) % arr.Length; lastHard = i; }
         Shot(arr[i], v, Random.Range(0.93f, 1.07f));
     }
-    public void Whizz() { if (whizzC != null && whizzC[0] != null) Shot(whizzC[Pick(3, -1)], 0.5f, Random.Range(0.95f, 1.08f)); }
-    public void BodyFall() { if (bodyFallC != null && bodyFallC[0] != null) Shot(bodyFallC[Pick(2, -1)], 0.55f, Random.Range(0.94f, 1.05f)); }
-    public void HitArmor() { if (hitArmor != null && hitArmor[0] != null) Shot(hitArmor[Pick(3, -1)], 0.7f, Random.Range(0.95f, 1.06f)); }
+    public void Whizz() { var v = whizzC2 != null && whizzC2[0] != null ? whizzC2 : whizzC; if (v != null && v[0] != null) Shot(v[Pick(v.Length, -1)], 0.62f, Random.Range(0.95f, 1.08f)); }
+    public void BodyFall() { var v = bodyC != null && bodyC[0] != null ? bodyC : bodyFallC; if (v != null && v[0] != null) Shot(v[Pick(v.Length, -1)], 0.8f, Random.Range(0.94f, 1.05f)); }
+    public void HitArmor() { var v = armorC != null && armorC[0] != null ? armorC : hitArmor; if (v != null && v[0] != null) Shot(v[Pick(v.Length, -1)], 0.85f, Random.Range(0.95f, 1.06f)); }
     public void GlassBreak() { if (glassC != null && glassC[0] != null) Shot(glassC[Pick(3, -1)], 0.7f, Random.Range(0.93f, 1.07f)); }
     public void MetalHit() { if (metalHitC != null && metalHitC[0] != null) Shot(metalHitC[Pick(3, -1)], 0.6f, Random.Range(0.92f, 1.08f)); }
     public void WoodBreak() { if (woodBreakC != null && woodBreakC[0] != null) Shot(woodBreakC[Pick(3, -1)], 0.65f, Random.Range(0.93f, 1.07f)); }
-    public void Breath() { if (breathC != null && breathC[0] != null) Shot(breathC[Pick(2, -1)], 0.3f, Random.Range(0.97f, 1.03f)); }
+    public void Breath() { var v = breathC2 != null && breathC2[0] != null ? breathC2 : breathC; if (v != null && v[0] != null) Shot(v[Pick(v.Length, -1)], 0.42f, Random.Range(0.97f, 1.03f)); }
     public void Step(bool metal, float v)
     {
         float p = Random.Range(0.93f, 1.07f);

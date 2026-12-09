@@ -2785,7 +2785,7 @@ public partial class FpsGame : MonoBehaviour
         dCamEul0 = camRig != null ? camRig.localRotation.eulerAngles : Vector3.zero;
         if (weapon != null) { dWpnPos0 = weapon.localPosition; dWpnEul0 = weapon.localRotation.eulerAngles; }
         dLanded = false;
-        SoldierVoice.Say(SoldierVoice.Line.Hurt);
+        if (Sfx.I != null) Sfx.I.DeathGroan();   // the long one, not the same grunt he makes when a round hits him
     }
 
     void TickDeath(float dt)
