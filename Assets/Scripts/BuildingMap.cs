@@ -230,45 +230,137 @@ public static class BuildingMap
     }
 
     // ---------------------------------------------------------------- a flat
-    // A corridor down the stairwell side, three rooms off it, a kitchen and a bath at the back.
+    // A corridor down the stairwell side, three rooms off it, and a kitchen and a bath at the back
+    // of the flat. Everything off the corridor has a door, the same door the street has.
     static void Flat(float xWall, float xOut, float z0, float z1, float y, int sd)
     {
         int dir = (int)Mathf.Sign(xOut - xWall);
         float c0 = xWall, c1 = xWall + dir * 1.45f;         // the corridor
         float r0 = c1, r1 = xOut - dir * WT;                // the rooms' outer wall
         float top = y + FH;
-        // the corridor's inner wall, with a doorway into each room
         float D = z1 - z0;
-        int rooms = Mathf.Max(2, Mathf.RoundToInt(D / 4.3f));
-        float step = D / rooms;
+        // the back band of the flat is the kitchen and the bath; the rest of the depth is rooms
+        float KB = Mathf.Clamp(D * 0.31f, 3.0f, 4.4f);
+        float roomsD = D - KB;
+        int rooms = Mathf.Max(1, Mathf.RoundToInt(roomsD / 3.6f));
+        float step = roomsD / rooms;
+        float kz = z0 + KB * 0.5f;                          // the wall between the kitchen and the bath
+        // the wall across the back band, and the one between the band and the first room
+        BB(r0, r1, y, top, kz - 0.10f, kz + 0.10f, "Wall#D8CEB4", true);
+        BB(r0, r1, y, top, z0 + KB - 0.12f, z0 + KB + 0.12f, "Wall#D8CEB4", true);
+        Kitchen(r0, r1, z0, kz, y, sd);
+        Bath(r0, r1, kz, z0 + KB, y, sd);
+        CorridorDoor(c1, dir, y, top, z0, kz);
+        CorridorDoor(c1, dir, y, top, kz, z0 + KB);
         for (int i = 0; i < rooms; i++)
         {
-            float za = z0 + i * step, zb = za + step;
+            float za = z0 + KB + i * step, zb = za + step;
             // the partition between rooms, with a 1 m doorway
             if (i > 0)
             {
                 BB(r0, r1, y, top, za - 0.12f, za + 0.12f, "Wall#D8CEB4", true);
                 BB(r0, r0 + 0.9f, y, y + 2.1f, za - 0.12f, za + 0.12f, "Wall#D8CEB4", false);
             }
-            // the wall between the corridor and the room, with its door
-            float dz = za + step * 0.5f;
-            BB(Mathf.Min(c1, c1 + dir * 0.12f), Mathf.Max(c1, c1 + dir * 0.12f), y, top, za, dz - 0.55f, "Wall#D8CEB4", true);
-            BB(Mathf.Min(c1, c1 + dir * 0.12f), Mathf.Max(c1, c1 + dir * 0.12f), y, top, dz + 0.55f, zb, "Wall#D8CEB4", true);
-            BB(Mathf.Min(c1, c1 + dir * 0.12f), Mathf.Max(c1, c1 + dir * 0.12f), y + 2.1f, top, dz - 0.55f, dz + 0.55f, "Wall#D8CEB4", false);
-            Door(c1, dz - 0.55f, 270f, 1.0f, 2.1f, dir > 0 ? 96f : -96f, y);
+            CorridorDoor(c1, dir, y, top, za, zb);
             // the room's own rectangle, named, so the minimap draws a plan and not a grey mass
             MapKit.MR(Mathf.Min(c1, r1), Mathf.Max(c1, r1), za + 0.14f, zb - 0.14f, 2,
                       ((sd + i) % 3) == 2 ? "LIVING" : "ROOM");
             // the room's furniture: a bed, a wardrobe, a table, a television
             Room(r0, r1, za, zb, y, sd + i);
         }
-        // the corridor floor is tiled, the rooms are tiled too, and a bulb at the far end
+        // the corridor floor is tiled, and a bulb over it
         BB(c0, c1, y, y + 0.02f, z0, z1, "Tile#9A9484", false);
         BB(c0 + dir * 0.1f, c1 - dir * 0.1f, y + 2.45f, y + 2.6f, (z0 + z1) * 0.5f - 0.1f, (z0 + z1) * 0.5f + 0.1f, "Lamp#FFD9A0", false);
         MapKit.Point(new Vector3((c0 + c1) * 0.5f, y + 2.3f, (z0 + z1) * 0.5f), 7f, 0.8f, new Color(1f, 0.86f, 0.66f));
         // the corridor itself, and the landing it opens onto
         MapKit.MR(Mathf.Min(c0, c1), Mathf.Max(c0, c1), z0, z1, 3, null);
         MapKit.MR(CX0, CX1, LOBBY0, BZ1, 1, null);
+    }
+
+    // A doorway in the corridor wall: the two wall pieces either side, the lintel, and the door.
+    static void CorridorDoor(float c1, int dir, float y, float top, float za, float zb)
+    {
+        float dz = (za + zb) * 0.5f;
+        float xa = Mathf.Min(c1, c1 + dir * 0.12f), xb = Mathf.Max(c1, c1 + dir * 0.12f);
+        BB(xa, xb, y, top, za, dz - 0.55f, "Wall#D8CEB4", true);
+        BB(xa, xb, y, top, dz + 0.55f, zb, "Wall#D8CEB4", true);
+        BB(xa, xb, y + 2.1f, top, dz - 0.55f, dz + 0.55f, "Wall#D8CEB4", false);
+        Door(c1, dz - 0.55f, 270f, 1.0f, 2.1f, dir > 0 ? 96f : -96f, y);
+    }
+
+    // A window in the outer wall, the same one every room has.
+    static void OuterWindow(float outer, float y, float wz, float half)
+    {
+        float wa = outer < 0f ? outer - WT : outer, wb = outer < 0f ? outer : outer + WT;
+        BB(wa, wb, y + 0.95f, y + 2.05f, wz - half, wz + half, "Glass#22343D", false);
+        BB(wa, wb, y + 0.90f, y + 2.10f, wz - half - 0.06f, wz - half + 0.02f, "Cloth#B9A87E", false);
+    }
+
+    // ---------------------------------------------------------------- kitchen and bath
+    // A galley kitchen at the back of the flat: a counter with a marble top and a sink along the
+    // outer wall, a stove at the end of it, a fridge, shelves over the counter, and a window.
+    static void Kitchen(float x0, float x1, float z0, float z1, float y, int sd)
+    {
+        float od = Mathf.Sign(x1 - x0);                 // points at the outer wall
+        float inner = x0, outer = x1;
+        float wz = (z0 + z1) * 0.5f;
+        BB(x0, x1, y, y + 0.02f, z0, z1, "Tile#8E8878", false);
+        OuterWindow(outer, y, wz, 0.55f);
+        // the counter, its marble top, the sink sunk into it and the tap
+        float cIn = outer - od * 0.62f;
+        BB(cIn, outer, y, y + 0.88f, z0 + 0.16f, z1 - 0.16f, "Wood#7A5B39", true);
+        BB(outer - od * 0.66f, outer, y + 0.88f, y + 0.94f, z0 + 0.10f, z1 - 0.10f, "Trim#D8D2C4", true);
+        BB(outer - od * 0.54f, outer - od * 0.12f, y + 0.80f, y + 0.90f, wz - 0.34f, wz + 0.34f, "Metal#8E8E84", false);
+        BB(outer - od * 0.52f, outer - od * 0.44f, y + 0.94f, y + 1.22f, wz - 0.03f, wz + 0.03f, "Metal#B8B8AE", false);
+        BB(outer - od * 0.50f, outer - od * 0.30f, y + 1.18f, y + 1.22f, wz - 0.15f, wz + 0.15f, "Metal#B8B8AE", false);
+        // the stove at the far end of the counter, with four burners
+        float ez = z1 - 0.78f;
+        BB(outer - od * 0.64f, outer, y + 0.94f, y + 0.99f, ez - 0.36f, ez + 0.36f, "Metal#3A3A36", false);
+        for (int b = 0; b < 4; b++)
+        {
+            float bx = outer - od * (0.22f + 0.22f * (b % 2)), bzz = ez - 0.18f + 0.36f * (b / 2);
+            BB(bx - 0.08f, bx + 0.08f, y + 0.99f, y + 1.01f, bzz - 0.08f, bzz + 0.08f, "Dark#141210", false);
+        }
+        // the fridge against the corridor wall, the shelves over the counter, a bin in the corner
+        BB(inner + od * 0.16f, inner + od * 0.86f, y, y + 1.78f, z1 - 0.86f, z1 - 0.16f, "Trim#A8A092", true);
+        BB(inner + od * 0.18f, inner + od * 0.84f, y + 1.78f, y + 1.82f, z1 - 0.84f, z1 - 0.18f, "Metal#6A6A60", false);
+        for (int sh = 0; sh < 2; sh++)
+            BB(outer - od * 0.36f, outer - od * 0.06f, y + 1.52f + sh * 0.42f, y + 1.57f + sh * 0.42f,
+               z0 + 0.24f, z1 - 0.95f, "Wood#6B4E33", false);
+        BB(inner + od * 0.18f, inner + od * 0.50f, y, y + 0.55f, z0 + 0.16f, z0 + 0.48f, "Metal#5A5A52", true);
+        MapKit.Point(new Vector3((x0 + x1) * 0.5f, y + 2.35f, wz), 5f, 0.75f, new Color(1f, 0.9f, 0.72f));
+        MapKit.MR(Mathf.Min(x0, x1), Mathf.Max(x0, x1), z0, z1, 2, "KITCHEN");
+    }
+
+    // The bath: a toilet and a basin against the corridor wall, a shower in the far corner, a small
+    // window, and a bulb. Tiled floor, tiles up the wall behind the fittings.
+    static void Bath(float x0, float x1, float z0, float z1, float y, int sd)
+    {
+        float od = Mathf.Sign(x1 - x0);
+        float inner = x0, outer = x1;
+        BB(x0, x1, y, y + 0.02f, z0, z1, "Tile#7E8A8E", false);
+        OuterWindow(outer, y, (z0 + z1) * 0.5f, 0.40f);
+        BB(inner + od * 0.10f, inner + od * 0.14f, y, y + 1.90f, z0 + 0.10f, z1 - 0.10f, "Tile#9AA6AA", false);
+        // the toilet
+        float tz = z0 + 0.62f;
+        BB(inner + od * 0.14f, inner + od * 0.34f, y + 0.32f, y + 0.92f, tz - 0.22f, tz + 0.22f, "Trim#E6E2D6", true);
+        BB(inner + od * 0.30f, inner + od * 0.82f, y, y + 0.40f, tz - 0.21f, tz + 0.21f, "Trim#E6E2D6", true);
+        BB(inner + od * 0.28f, inner + od * 0.86f, y + 0.40f, y + 0.45f, tz - 0.23f, tz + 0.23f, "Trim#F2EEE2", false);
+        // the basin, with its mirror over it
+        float bz = z0 + 1.42f;
+        BB(inner + od * 0.14f, inner + od * 0.60f, y + 0.76f, y + 0.88f, bz - 0.30f, bz + 0.30f, "Trim#E6E2D6", true);
+        BB(inner + od * 0.20f, inner + od * 0.52f, y + 0.88f, y + 0.93f, bz - 0.17f, bz + 0.17f, "Metal#B8B8AE", false);
+        BB(inner + od * 0.12f, inner + od * 0.16f, y + 1.30f, y + 1.80f, bz - 0.26f, bz + 0.26f, "Glass#9AB0B8", false);
+        // the shower in the far corner: a tray, a glass screen and a head
+        BB(outer - od * 1.00f, outer, y, y + 0.06f, z1 - 1.00f, z1, "Tile#6E7A7E", false);
+        BB(outer - od * 1.00f, outer - od * 0.94f, y + 0.06f, y + 1.95f, z1 - 1.00f, z1, "Glass#8FA8B0", false);
+        BB(outer - od * 0.94f, outer - od * 0.06f, y + 0.06f, y + 1.95f, z1 - 1.00f, z1 - 0.94f, "Glass#8FA8B0", false);
+        BB(outer - od * 0.30f, outer - od * 0.20f, y + 1.85f, y + 2.02f, z1 - 0.65f, z1 - 0.55f, "Metal#B8B8AE", false);
+        // a towel on a rail, and the light
+        BB(inner + od * 0.12f, inner + od * 0.16f, y + 1.55f, y + 1.58f, z1 - 1.20f, z1 - 0.40f, "Metal#6A6A60", false);
+        BB(inner + od * 0.16f, inner + od * 0.24f, y + 1.05f, y + 1.55f, z1 - 1.10f, z1 - 0.50f, "Cloth#4A6B8A", false);
+        MapKit.Point(new Vector3((x0 + x1) * 0.5f, y + 2.35f, (z0 + z1) * 0.5f), 4f, 0.7f, new Color(1f, 0.95f, 0.85f));
+        MapKit.MR(Mathf.Min(x0, x1), Mathf.Max(x0, x1), z0, z1, 2, "BATH");
     }
 
     static void Room(float x0, float x1, float z0, float z1, float y, int sd)
