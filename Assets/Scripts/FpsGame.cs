@@ -1000,7 +1000,7 @@ public partial class FpsGame : MonoBehaviour
 
     void MuzzleFlash()
     {
-        if (muzzleLight != null) muzzleLight.intensity = 7f;
+        if (Look.MuzzleLight && muzzleLight != null) muzzleLight.intensity = 7f;
         flashT = 0.045f;
         if (flashQuad != null)
         {
@@ -4251,6 +4251,10 @@ public partial class FpsGame : MonoBehaviour
     }
     void EjectShell(Vector3 from, Vector3 dir)
     {
+        // the casings are the first thing a weak phone pays for: a cube, a renderer and a body each,
+        // so the look table decides whether they exist at all and how many may be alive
+        int cap = Look.CasingCap;
+        if (cap <= 0) return;
         var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
         var col = go.GetComponent<Collider>(); if (col) Destroy(col);
         go.name = "Shell"; go.transform.SetParent(null, false);
@@ -4260,6 +4264,11 @@ public partial class FpsGame : MonoBehaviour
         var s = new Shell { t = go.transform, life = 2.4f, spin = UnityEngine.Random.Range(280f, 620f) };
         s.v = dir * UnityEngine.Random.Range(1.6f, 2.6f) + cam.right * UnityEngine.Random.Range(0.8f, 1.9f) + Vector3.up * UnityEngine.Random.Range(0.6f, 1.4f);
         shells.Add(s);
+        while (shells.Count > cap)
+        {
+            var old = shells[0]; shells.RemoveAt(0);
+            if (old.t != null) Destroy(old.t.gameObject);
+        }
     }
     void UpdateShells(float dt)
     {
@@ -5126,7 +5135,8 @@ public partial class FpsGame : MonoBehaviour
         AnimateReload(rpr, dt);
         // aimed, a turn of the head barely moves the rifle: the same look input swings it a third as far
         float swLim = Mathf.Lerp(1f, 0.3f, ae);
-        float tx = Mathf.Clamp(-lookDelta.x * 0.05f, -5f, 5f) * swLim, ty = Mathf.Clamp(lookDelta.y * 0.05f, -4f, 4f) * swLim;
+        float sw = Look.Sway;
+        float tx = Mathf.Clamp(-lookDelta.x * 0.05f, -5f, 5f) * swLim * sw, ty = Mathf.Clamp(lookDelta.y * 0.05f, -4f, 4f) * swLim * sw;
         swayX = Mathf.Lerp(swayX, tx, Mathf.Clamp01(dt * 10f)); swayY = Mathf.Lerp(swayY, ty, Mathf.Clamp01(dt * 10f));
         float dyaw = Mathf.DeltaAngle(prevYaw, yaw), dpit = pitch - prevPitch;
         prevYaw = yaw; prevPitch = pitch;
@@ -5373,7 +5383,7 @@ public partial class FpsGame : MonoBehaviour
     void MeleeStab()
     {
         var w = wpns[curW];
-        fireCd = w.cd; shotIdx++; recoilIdxT = 0.2f; recoilVis += 0.5f;
+        fireCd = w.cd; shotIdx++; recoilIdxT = 0.2f; recoilVis += 0.5f * Look.Recoil;
         PlayFx(cHit, 1.15f);
         Vector3 origin = cam.position + cam.forward * 0.35f;
         RaycastHit hit;
