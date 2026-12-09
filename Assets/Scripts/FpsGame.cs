@@ -2572,7 +2572,10 @@ public partial class FpsGame : MonoBehaviour
                         // what tells him he is being shot at instead of just that something sparked.
                         // Within two metres of him, and one at a time: an automatic weapon puts six
                         // rounds a second past a man, and six whizzes stacked is a buzz, not a fight.
-                        if (isPlayer && Sfx.I != null && Time.time - whizzT > 0.12f)
+                        // The aim point is normally half a metre off his head, so the two metres is
+                        // almost always true; the quarter second between cracks is what makes it read
+                        // as rounds passing rather than a tone.
+                        if (isPlayer && Sfx.I != null && Time.time - whizzT > 0.35f)
                         {
                             float near = Vector3.Distance(aim, cc.transform.position + Vector3.up * 1.62f);
                             if (near < 2f) { whizzT = Time.time; Sfx.I.Whizz(); }
