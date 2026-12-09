@@ -2166,8 +2166,11 @@ public partial class FpsGame : MonoBehaviour
                 squadNext[e.team] = Time.time + Mathf.Lerp(6f, 2.5f, aiAggro) * UnityEngine.Random.Range(0.85f, 1.15f);
                 Enemy lead = null; float bestHp = -1f;
                 foreach (var o in enemies) if (o.hp > 0f && o.team == e.team && o.hp > bestHp) { bestHp = o.hp; lead = o; }
-                bool strong = mates >= foes;
-                squadOrder[e.team] = strong ? (UnityEngine.Random.value < 0.55f ? AIState.Advance : AIState.Flank) : AIState.Cover;
+                // one man short is still a squad that pushes: Cover is for being properly outnumbered
+                bool strong = mates + 1 >= foes;
+                squadOrder[e.team] = strong
+                    ? (UnityEngine.Random.value < Mathf.Lerp(0.45f, 0.82f, aiAggro) ? AIState.Advance : AIState.Flank)
+                    : AIState.Cover;
                 squadWave[e.team] = UnityEngine.Random.Range(2.5f, 4.5f);
                 if (lead != null) Say(lead, squadOrder[e.team] == AIState.Advance ? cCallMove : cCallCover, 0.9f, 0f);
             }
@@ -2188,8 +2191,8 @@ public partial class FpsGame : MonoBehaviour
                 else if (order == AIState.Flank)
                     next = canSee ? AIState.Suppress
                                   : (UnityEngine.Random.value < 0.5f ? AIState.Flank : AIState.Advance);
-                else if (canSee) next = outnumbered ? (UnityEngine.Random.value < 0.6f ? AIState.Cover : AIState.Suppress)
-                                                    : (UnityEngine.Random.value < 0.35f ? AIState.Cover : AIState.Advance);
+                else if (canSee) next = outnumbered ? (UnityEngine.Random.value < Mathf.Lerp(0.6f, 0.3f, aiAggro) ? AIState.Cover : AIState.Suppress)
+                                                    : (UnityEngine.Random.value < Mathf.Lerp(0.35f, 0.14f, aiAggro) ? AIState.Cover : AIState.Advance);
                 else if (e.lastSeen < 9f) next = UnityEngine.Random.value < 0.4f ? AIState.Flank : AIState.Advance;
                 else next = AIState.Advance;                     // nothing to hide from yet: he patrols
                 // a state that is overruled every second reads as a man who cannot make up his mind.
@@ -2717,7 +2720,12 @@ public partial class FpsGame : MonoBehaviour
     readonly List<DmgNum> dmgNums = new List<DmgNum>();
     // AI director: it reads how the player is actually doing (accuracy, health, kills) and moves the
     // whole enemy team between cautious and aggressive instead of running one fixed difficulty.
-    float aiAggro = 0.5f, aiDirT, dmgTaken; int shotsFired, shotsHit;
+    float aiAggro = 0.82f, aiDirT, dmgTaken; int shotsFired, shotsHit;
+    // He asked for the Call of Duty tempo: they come at you and get round you, and they still use
+    // cover instead of standing in the open. aiAggro is the one number that decides how far the team
+    // leans that way, and the floor is what keeps a director that reads a struggling player from
+    // quietly turning the squad back into men who shoot from a distance and never close.
+    const float AggroFloor = 0.62f;
     void UpdateDirector(float dt)
     {
         aiDirT -= dt;
@@ -2727,7 +2735,7 @@ public partial class FpsGame : MonoBehaviour
         float score = Mathf.Clamp01(acc * 0.45f + Mathf.Clamp01(health / 100f) * 0.35f + Mathf.Clamp01(kills / 12f) * 0.20f);
         aiAggro = Mathf.Lerp(aiAggro, score, 0.5f);
         float bias = FpsSettings.difficulty == 0 ? -0.14f : FpsSettings.difficulty == 2 ? 0.16f : 0f;
-        aiAggro = Mathf.Clamp01(aiAggro + bias);
+        aiAggro = Mathf.Clamp(aiAggro + bias, AggroFloor, 1f);
         shotsFired = 0; shotsHit = 0; dmgTaken = 0f;
     }
     readonly List<string> feedText = new List<string>(); readonly List<float> feedT = new List<float>();
