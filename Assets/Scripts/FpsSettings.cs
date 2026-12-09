@@ -207,17 +207,7 @@ public static class FpsSettings
         Application.targetFrameRate = fpsCap;
         QualitySettings.antiAliasing = msaa;
         QualitySettings.anisotropicFiltering = AnisotropicFiltering.ForceEnable;
-        QualitySettings.pixelLightCount = preset >= 3 ? 6 : 4;
-        switch (shadows)
-        {
-            case 0: QualitySettings.shadows = ShadowQuality.Disable; break;
-            // Four cascades is four passes over the same soldiers. Two covers the platform and the
-            // street above it and costs half as much, and the distance is what the eye actually
-            // reads, so it stays generous on high.
-            case 1: QualitySettings.shadows = ShadowQuality.HardOnly; QualitySettings.shadowResolution = ShadowResolution.Medium; QualitySettings.shadowCascades = 1; QualitySettings.shadowDistance = 24f; break;
-            case 2: QualitySettings.shadows = ShadowQuality.All; QualitySettings.shadowResolution = ShadowResolution.Medium; QualitySettings.shadowCascades = 2; QualitySettings.shadowDistance = 34f; break;
-            default: QualitySettings.shadows = ShadowQuality.All; QualitySettings.shadowResolution = ShadowResolution.High; QualitySettings.shadowCascades = 2; QualitySettings.shadowDistance = 48f; break;
-        }
+        ApplySceneShadows(mood);
         ApplyResolution();
         // HDR is what makes the bloom and the tone map read on a wide range instead of clipping at
         // white. It is on from the high preset up, and the build says out loud which preset the phone
@@ -226,6 +216,30 @@ public static class FpsSettings
         Debug.Log("PRESET: level=" + preset + " hdr=" + hdrOn + " shadows=" + shadows +
                   " shadowDistance=" + QualitySettings.shadowDistance + " pixelLights=" +
                   QualitySettings.pixelLightCount + " msaa=" + msaa + " cap=" + fpsCap);
+    }
+
+    // The scene asks for a mood; the quality level says what it can afford. Before this, map setup
+    // wrote shadow numbers of its own and won every argument with the preset, so choosing Ultra still
+    // left the yard on a 55 m shadow distance. The level is the authority now and the scene only
+    // picks between three moods.
+    public const int MoodDay = 0, MoodNight = 1, MoodPlain = 2;
+    public static int mood = MoodDay;
+
+    public static void ApplySceneShadows(int m)
+    {
+        mood = m;
+        if (shadows <= 0) { QualitySettings.shadows = ShadowQuality.Disable; return; }
+        QualitySettings.shadows = shadows == 1 ? ShadowQuality.HardOnly : ShadowQuality.All;
+        QualitySettings.shadowResolution = shadows >= 3 ? ShadowResolution.High : ShadowResolution.Medium;
+        // Four cascades is four passes over the same soldiers. Two covers the platform and the street
+        // above it and costs half as much, and the distance is what the eye actually reads.
+        QualitySettings.shadowCascades = shadows == 1 ? 1 : 2;
+        // night needs the moon's shadow to reach across the open yard, the plain path is the flat
+        // fallback with no stack behind it, and day sits between the two
+        float mul = m == MoodNight ? 1.6f : (m == MoodPlain ? 0.45f : 1f);
+        QualitySettings.shadowDistance = Mathf.Round((shadows == 1 ? 24f : shadows == 2 ? 34f : 48f) * mul);
+        int lights = preset >= 3 ? 6 : 4;
+        QualitySettings.pixelLightCount = m == MoodPlain ? Mathf.Min(2, lights) : lights;
     }
 
     public static void ApplyResolution()
