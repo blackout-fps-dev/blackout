@@ -3484,6 +3484,8 @@ public partial class FpsGame : MonoBehaviour
     public static readonly float[] GunLen = { 1.00f, 0.40f, 0.82f, 1.08f, 0f, 1.28f, 1.06f };
     float reloadTotal = 2f; int reloadStage;
     int shotIdx; float recoilIdxT, spreadAdd, spread = 0.5f, hitMarkerT; bool hitKill;
+    // how much of the world-holding beat on a kill is left to run, on unscaled time
+    float hitStopT;
     float suppressT;   // how long the player has been under fire, drives the spread penalty
     class DmgNum { public Vector3 p; public float v, t, head; }
     readonly List<DmgNum> dmgNums = new List<DmgNum>();
@@ -5341,6 +5343,14 @@ public partial class FpsGame : MonoBehaviour
         if (armsState != "idle") { armsT -= dt; if (armsT <= 0f) PlayArms("idle", 0f); }
         if (flashT > 0) { flashT -= dt; if (flashT <= 0) { muzzleLight.intensity = 0f; if (flashQuad != null) flashQuad.gameObject.SetActive(false); } }
         if (hitMarkerT > 0) hitMarkerT -= dt;
+        // the hold runs on unscaled time so it can never outlive itself, and it only puts the clock
+        // back when the game is actually playing: a pause that lands on the same frame has already
+        // set the scale to zero and has to keep it there
+        if (hitStopT > 0f)
+        {
+            hitStopT -= Time.unscaledDeltaTime;
+            if (hitStopT <= 0f) { hitStopT = 0f; if (state == St.Playing) Time.timeScale = 1f; }
+        }
         for (int i = dmgNums.Count - 1; i >= 0; i--) { dmgNums[i].t -= dt; dmgNums[i].p += Vector3.up * dt * 1.2f; if (dmgNums[i].t <= 0f) dmgNums.RemoveAt(i); }
 
         revT -= dt;
@@ -5486,6 +5496,19 @@ public partial class FpsGame : MonoBehaviour
         }
     }
 
+    // HIT STOP. On a kill, and on a headshot, the world holds for forty-five milliseconds. That is
+    // under three frames at sixty, which is the beat that makes a round read as landing on a body
+    // instead of passing through it. It is spent on those two hits only: on every shot at eight
+    // rounds a second the same dip stops reading as a rifle and starts reading as a stutter.
+    // PLAYTEST: 45 ms at 0.08 scale - if it reads as a hitch rather than a punch, this number is
+    // the one to move, and 0 here turns the whole thing off
+    void HitStop()
+    {
+        if (state != St.Playing) return;
+        hitStopT = 0.045f;
+        Time.timeScale = 0.08f;
+    }
+
     void MeleeStab()
     {
         var w = wpns[curW];
@@ -5509,7 +5532,7 @@ public partial class FpsGame : MonoBehaviour
                 BloodDecal(hit.point, hit.normal);
                 if (e.hp <= 0)
                 {
-                    kills++; matchKills++; if (Campaign.Running) stageKills++; streak++; if (streak > bestStreak) bestStreak = streak; hitKill = true; teamKills[TeamPlayer]++; Say(e, voiceDeath, 1f, 0f); Progress.AddKill(false);
+                    kills++; matchKills++; if (Campaign.Running) stageKills++; streak++; if (streak > bestStreak) bestStreak = streak; hitKill = true; teamKills[TeamPlayer]++; Say(e, voiceDeath, 1f, 0f); Progress.AddKill(false); HitStop();
                     if (Mission.Cur.kind == Scenario.Assault && ObjectiveKills >= Mission.Cur.kills) ObjectiveDone();
                     if (Sfx.I != null) { if (kills % 5 == 0) Sfx.I.Streak(); else if (kills % 3 == 0) Sfx.I.Reward(0.5f); }
                     if (e.h != null) { e.h.Die(); e.col.enabled = false; e.hcol.enabled = false; } else e.t.gameObject.SetActive(false);
@@ -5656,10 +5679,12 @@ public partial class FpsGame : MonoBehaviour
                 dmgNums.Add(new DmgNum { p = hit.point, v = head ? 100f : w.dmg, t = 0.9f, head = head ? 1f : 0f });
                 if (e.h != null && e.hp > 0) e.h.Play(Human.A.Hit); hitMarkerT = 0.18f; hitKill = false; PlayFx(cHit, 0.9f); BloodBurst(hit.point, dir, e.hp <= 0); BloodDecal(hit.point, hit.normal); shotsHit++;
                 Buzz(e.hp <= 0 ? 34 : (head ? 20 : 12));
+                // a headshot is worth the same beat a kill is, whether or not it kills
+                if (head) HitStop();
                 if (FpsSettings.blood > 0) { if (e.h != null) Human.Bloody(e.h.visual, 0.34f); else Human.Bloody(e.t, 0.34f); }
                 if (e.hp <= 0)
                 {
-                    kills++; matchKills++; if (Campaign.Running) stageKills++; streak++; if (streak > bestStreak) bestStreak = streak; hitKill = true; teamKills[TeamPlayer]++; Say(e, voiceDeath, 1f, 0f); Progress.AddKill(false);
+                    kills++; matchKills++; if (Campaign.Running) stageKills++; streak++; if (streak > bestStreak) bestStreak = streak; hitKill = true; teamKills[TeamPlayer]++; Say(e, voiceDeath, 1f, 0f); Progress.AddKill(false); HitStop();
                     if (Mission.Cur.kind == Scenario.Assault && ObjectiveKills >= Mission.Cur.kills) ObjectiveDone();
                     if (Sfx.I != null) { if (kills % 5 == 0) Sfx.I.Streak(); else if (kills % 3 == 0) Sfx.I.Reward(0.5f); }
                     if (e.h != null) { e.h.Die(); e.col.enabled = false; e.hcol.enabled = false; } else e.t.gameObject.SetActive(false);
