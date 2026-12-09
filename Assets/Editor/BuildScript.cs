@@ -313,15 +313,17 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         PlayerSettings.bundleVersion = "9";
         PlayerSettings.Android.bundleVersionCode = 9;
         PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
-        // Mono, not IL2CPP: the CI runner has 8 GB and the IL2CPP link step ran the box out of memory at
-        // lump 1063 of 1227 after twenty-two minutes. Mono has no link step at all, and for an apk that
-        // is installed by hand and played it is enough. NamedBuildTarget is the 6.3 API; the
-        // BuildTargetGroup overload of the same call is the old one and is not used anywhere else here.
-        PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Android, ScriptingImplementation.Mono2x);
-        // Both architectures, not ARM64 alone: with Mono an arm64-only target left the build with no
-        // architecture at all ("Target architecture not specified"), and the phone this has to install
-        // on first time is not known for certain. Size is not the constraint today.
-        PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARMv7 | AndroidArchitecture.ARM64;
+        // IL2CPP and ARM64: Mono on Android only ever produces armeabi-v7a (Unity's own note on Target
+        // Architectures says the setting applies only when the backend is IL2CPP), and a 32-bit apk does
+        // not install on a 64-bit-only phone. IL2CPP is what ran the 8 GB runner out of memory at lump
+        // 1063 of 1227, so these three settings take work off the linker before anyone reaches for a
+        // swap file: Release instead of Debug, engine code stripped, and the managed linker at Low.
+        PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
+        PlayerSettings.SetIl2CppCompilerConfiguration(UnityEditor.Build.NamedBuildTarget.Android, Il2CppCompilerConfiguration.Release);
+        PlayerSettings.stripEngineCode = true;
+        PlayerSettings.SetManagedStrippingLevel(UnityEditor.Build.NamedBuildTarget.Android, ManagedStrippingLevel.Low);
+        // ARM64 alone: it is half the work of both architectures, and every phone this ships to is arm64
+        PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
         PlayerSettings.Android.minSdkVersion = (AndroidSdkVersions)26;
         // Same value the proven football build uses (Android 16 page-size rules).
         PlayerSettings.Android.targetSdkVersion = (AndroidSdkVersions)33;
