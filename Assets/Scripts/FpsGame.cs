@@ -132,6 +132,7 @@ public partial class FpsGame : MonoBehaviour
     const float DeployGap = 0.75f;      // seconds between two men of the same side coming on
     const float DeployFirst = 0.45f;    // the first man of a match, so the field is not empty at frame 0
     const float DeadLinger = 3.0f;      // how long the body stays where it fell before he leaves the field
+    const float ReinforceBeat = 1.8f;   // a kill leaves a gap before that side puts the next man on
     const float ReinforceDelay = 4.5f;  // the earliest a dead man can be back
     const float ReinforceJitter = 3.5f; // and how much later than that he actually is
     // when each side is next allowed to put a man on, and when its last man arrived, so a group that
@@ -2455,6 +2456,10 @@ public partial class FpsGame : MonoBehaviour
             }
             if (e.hp <= 0)
             {
+                if (e.deadT <= 0f)
+                    // a short beat before his side may put the next man on, so a kill is felt as a gap
+                    // instead of a replacement standing in the same frame the body dropped
+                    teamDeployT[e.team] = Mathf.Max(teamDeployT[e.team], Time.time + ReinforceBeat);
                 e.deadT += dt;
                 // the body stays where it fell for a moment, then leaves the field and waits in the
                 // reserve. He used to count down 8 seconds of his own and revive, so every man who died
