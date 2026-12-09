@@ -11,7 +11,9 @@ namespace Blackout.Destruction
         public static BlackoutDecalPool Instance { get; private set; }
 
         [Header("Budget")]
-        [Tooltip("Hard cap on live decals. The oldest one is recycled when the pool is full.")]
+        [Tooltip("Take the cap from BlackoutDestructionSettings (48 / 96 / 144 per tier).")]
+        public bool useTierBudget = true;
+        [Tooltip("Hard cap on live decals when useTierBudget is off. The oldest one is recycled when full.")]
         public int capacity = 96;
         [Tooltip("Seconds a decal stays fully visible. 0 = no fade, recycled only when the pool is full.")]
         public float fadeAfter = 30f;
@@ -39,6 +41,7 @@ namespace Blackout.Destruction
         void Awake()
         {
             Instance = this;
+            if (useTierBudget) capacity = BlackoutDestructionSettings.DecalBudget;
             _quad = BuildQuad();
             _slots = new Slot[Mathf.Max(1, capacity)];
             for (int i = 0; i < _slots.Length; i++)

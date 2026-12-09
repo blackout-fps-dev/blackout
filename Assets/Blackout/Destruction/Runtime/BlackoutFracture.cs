@@ -1,5 +1,6 @@
-// BLACKOUT - break a prop into pre-fractured pieces instead of hiding it.
-// Pieces come from a fragment prefab (Blackout/Destruction/Fracture Selected Mesh builds one).
+// BLACKOUT - break a prop into pre-made shards instead of hiding it.
+// Shards come either from a fragment prefab or straight from Resources (the shard sets shipped
+// with the pack). No editor step is needed for the Resources route.
 using UnityEngine;
 
 namespace Blackout.Destruction
@@ -7,12 +8,14 @@ namespace Blackout.Destruction
     [RequireComponent(typeof(BlackoutHealth))]
     public class BlackoutFracture : MonoBehaviour
     {
-        [Header("Pieces")]
-        [Tooltip("Prefab whose children are the pre-fractured meshes.")]
+        [Header("Shards")]
+        [Tooltip("Resources folder with the shard meshes, e.g. Blackout/Shards/Barrier")]
+        public string shardResourceFolder = "Blackout/Shards/Barrier";
+        [Tooltip("Optional: prefab with one child mesh per shard. Used when set, instead of Resources.")]
         public GameObject fragmentPrefab;
-        [Tooltip("Optional override; otherwise each piece keeps its own material.")]
-        public Material debrisMaterial;
-        public int maxPieces = 6;
+        [Tooltip("Material for the shards. Leave empty to keep the prop's own material.")]
+        public Material shardMaterial;
+        [Range(1, 12)] public int shardsPerBreak = 6;
 
         [Header("Force")]
         public float impulse = 2.2f;
@@ -25,6 +28,7 @@ namespace Blackout.Destruction
         public AudioClip breakClip;
         public float destroyDelay = 0.05f;
 
+        Mesh[] _shards;
         BlackoutHealth _health;
         bool _broken;
 
@@ -32,6 +36,21 @@ namespace Blackout.Destruction
         {
             _health = GetComponent<BlackoutHealth>();
             _health.Died += OnDied;
+
+            if (fragmentPrefab == null && !string.IsNullOrEmpty(shardResourceFolder))
+            {
+                _shards = Resources.LoadAll<Mesh>(shardResourceFolder);
+                if (_shards == null || _shards.Length == 0)
+                {
+                    Debug.LogWarning("[Blackout] no shard meshes in Resources/" + shardResourceFolder +
+                                     " - this prop will just disappear. Check the folder name.", this);
+                    _shards = null;
+                }
+                else
+                {
+                    System.Array.Sort(_shards, (a, b) => string.CompareOrdinal(a.name, b.name));
+                }
+            }
         }
 
         void OnDestroy()
@@ -49,36 +68,37 @@ namespace Blackout.Destruction
             if (_broken) return;
             _broken = true;
 
-            if (fragmentPrefab != null && BlackoutDebrisPool.Instance != null)
+            Vector3 dir = info.direction.sqrMagnitude > 1e-4f ? info.direction.normalized : transform.up;
+            var mat = shardMaterial != null ? shardMaterial : DebrisMaterial();
+            var pool = BlackoutDebrisPool.Instance;
+
+            if (pool != null && mat != null)
             {
-                Vector3 dir = info.direction.sqrMagnitude > 1e-4f ? info.direction.normalized : transform.up;
-                var meshes = fragmentPrefab.GetComponentsInChildren<MeshFilter>(true);
-                int spawned = 0;
-
-                for (int i = 0; i < meshes.Length && spawned < maxPieces; i++)
+                if (_shards != null)
                 {
-                    var mf = meshes[i];
-                    if (mf.sharedMesh == null) continue;
-
-                    var mr = mf.GetComponent<MeshRenderer>();
-                    var mat = debrisMaterial != null ? debrisMaterial : (mr != null ? mr.sharedMaterial : null);
-                    if (mat == null) continue;
-
-                    Transform c = mf.transform;
-                    Vector3 worldPos = transform.TransformPoint(c.position);
-                    Quaternion worldRot = transform.rotation * c.rotation;
-                    Vector3 worldScale = Vector3.Scale(transform.lossyScale, c.lossyScale);
-
-                    Vector3 away = worldPos - info.point;
-                    if (away.sqrMagnitude < 1e-4f) away = Random.insideUnitSphere;
-                    away.Normalize();
-
-                    Vector3 vel = dir * impulse + away * spread + Vector3.up * upward
-                                  + Random.insideUnitSphere * 0.6f;
-                    Vector3 spin = Random.insideUnitSphere * randomSpin;
-
-                    BlackoutDebrisPool.Spawn(mf.sharedMesh, mat, worldPos, worldRot, worldScale, vel, spin);
-                    spawned++;
+                    // shard meshes live in the prop's own space: spawn them all at the prop transform
+                    int n = Mathf.Min(shardsPerBreak, _shards.Length);
+                    for (int i = 0; i < n; i++)
+                        SpawnShard(pool, _shards[i], mat, dir, Vector3.zero, info.point);
+                }
+                else if (fragmentPrefab != null)
+                {
+                    var meshes = fragmentPrefab.GetComponentsInChildren<MeshFilter>(true);
+                    int spawned = 0;
+                    for (int i = 0; i < meshes.Length && spawned < shardsPerBreak; i++)
+                    {
+                        var mf = meshes[i];
+                        if (mf.sharedMesh == null) continue;
+                        var mr = mf.GetComponent<MeshRenderer>();
+                        var m = shardMaterial != null ? shardMaterial : (mr != null ? mr.sharedMaterial : mat);
+                        if (m == null) continue;
+                        Transform c = mf.transform;
+                        Vector3 worldPos = transform.TransformPoint(c.position);
+                        Vector3 worldScale = Vector3.Scale(transform.lossyScale, c.lossyScale);
+                        SpawnShard(pool, mf.sharedMesh, m, dir, worldPos - transform.position,
+                                   info.point, transform.rotation * c.rotation, worldScale);
+                        spawned++;
+                    }
                 }
             }
 
@@ -95,6 +115,30 @@ namespace Blackout.Destruction
             if (breakClip != null) AudioSource.PlayClipAtPoint(breakClip, transform.position, 0.8f);
 
             Destroy(gameObject, Mathf.Max(0.01f, destroyDelay));
+        }
+
+        void SpawnShard(BlackoutDebrisPool pool, Mesh mesh, Material mat, Vector3 dir,
+                        Vector3 localOffset, Vector3 hitPoint,
+                        Quaternion? rotation = null, Vector3? scale = null)
+        {
+            Quaternion rot = rotation.HasValue ? rotation.Value : transform.rotation;
+            Vector3 scl = scale.HasValue ? scale.Value : transform.lossyScale;
+            Vector3 pos = transform.position + localOffset;
+
+            Vector3 away = pos - hitPoint;
+            if (away.sqrMagnitude < 1e-4f) away = Random.insideUnitSphere;
+            away.Normalize();
+
+            Vector3 vel = dir * impulse + away * spread + Vector3.up * upward + Random.insideUnitSphere * 0.6f;
+            Vector3 spin = Random.insideUnitSphere * randomSpin;
+
+            BlackoutDebrisPool.Spawn(mesh, mat, pos, rot, scl, vel, spin);
+        }
+
+        Material DebrisMaterial()
+        {
+            var r = GetComponentInChildren<Renderer>();
+            return r != null ? r.sharedMaterial : null;
         }
     }
 }

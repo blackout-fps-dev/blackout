@@ -1,0 +1,287 @@
+{
+  "note": "shard meshes are in the original object local space (pivot = object origin, y=0 at base)",
+  "objects": {
+    "barrier": {
+      "original_size_m": [
+        2.0,
+        0.9,
+        0.45
+      ],
+      "pivot": "centre of x/z, bottom of y",
+      "shards": [
+        {
+          "mesh": "barrier_shard_1",
+          "center": [
+            -0.0138,
+            0.2556,
+            0.0
+          ],
+          "size": [
+            0.8968,
+            0.5111,
+            0.45
+          ],
+          "triangles": 12
+        },
+        {
+          "mesh": "barrier_shard_2",
+          "center": [
+            0.6127,
+            0.2676,
+            0.0
+          ],
+          "size": [
+            0.7746,
+            0.5352,
+            0.45
+          ],
+          "triangles": 12
+        },
+        {
+          "mesh": "barrier_shard_3",
+          "center": [
+            -0.0138,
+            0.6707,
+            0.0
+          ],
+          "size": [
+            0.8968,
+            0.4586,
+            0.45
+          ],
+          "triangles": 12
+        },
+        {
+          "mesh": "barrier_shard_4",
+          "center": [
+            0.6127,
+            0.6599,
+            0.0
+          ],
+          "size": [
+            0.7746,
+            0.4802,
+            0.45
+          ],
+          "triangles": 12
+        },
+        {
+          "mesh": "barrier_shard_5",
+          "center": [
+            -0.6546,
+            0.2676,
+            0.0
+          ],
+          "size": [
+            0.6908,
+            0.5352,
+            0.45
+          ],
+          "triangles": 12
+        },
+        {
+          "mesh": "barrier_shard_6",
+          "center": [
+            -0.6546,
+            0.6599,
+            0.0
+          ],
+          "size": [
+            0.6908,
+            0.4802,
+            0.45
+          ],
+          "triangles": 12
+        }
+      ]
+    },
+    "door": {
+      "original_size_m": [
+        1.0,
+        2.1,
+        0.06
+      ],
+      "pivot": "centre of x/z, bottom of y",
+      "shards": [
+        {
+          "mesh": "door_shard_1",
+          "center": [
+            -0.2199,
+            1.0587,
+            0.0
+          ],
+          "size": [
+            0.5602,
+            0.805,
+            0.06
+          ],
+          "triangles": 12
+        },
+        {
+          "mesh": "door_shard_2",
+          "center": [
+            0.2253,
+            1.0587,
+            0.0
+          ],
+          "size": [
+            0.5494,
+            0.805,
+            0.06
+          ],
+          "triangles": 12
+        },
+        {
+          "mesh": "door_shard_3",
+          "center": [
+            -0.2199,
+            0.3452,
+            0.0
+          ],
+          "size": [
+            0.5602,
+            0.6904,
+            0.06
+          ],
+          "triangles": 12
+        },
+        {
+          "mesh": "door_shard_4",
+          "center": [
+            0.2253,
+            0.3452,
+            0.0
+          ],
+          "size": [
+            0.5494,
+            0.6904,
+            0.06
+          ],
+          "triangles": 12
+        },
+        {
+          "mesh": "door_shard_5",
+          "center": [
+            -0.222,
+            1.76,
+            0.0
+          ],
+          "size": [
+            0.556,
+            0.6801,
+            0.06
+          ],
+          "triangles": 12
+        },
+        {
+          "mesh": "door_shard_6",
+          "center": [
+            0.2274,
+            1.76,
+            0.0
+          ],
+          "size": [
+            0.5453,
+            0.6801,
+            0.06
+          ],
+          "triangles": 12
+        }
+      ]
+    },
+    "crate": {
+      "original_size_m": [
+        0.9,
+        0.9,
+        0.9
+      ],
+      "pivot": "centre of x/z, bottom of y",
+      "shards": [
+        {
+          "mesh": "crate_shard_1",
+          "center": [
+            0.1964,
+            0.7254,
+            0.0
+          ],
+          "size": [
+            0.5072,
+            0.3491,
+            0.9
+          ],
+          "triangles": 12
+        },
+        {
+          "mesh": "crate_shard_2",
+          "center": [
+            0.1952,
+            0.1682,
+            0.0
+          ],
+          "size": [
+            0.5096,
+            0.3363,
+            0.9
+          ],
+          "triangles": 12
+        },
+        {
+          "mesh": "crate_shard_3",
+          "center": [
+            0.2076,
+            0.4442,
+            0.0
+          ],
+          "size": [
+            0.4848,
+            0.3302,
+            0.9
+          ],
+          "triangles": 12
+        },
+        {
+          "mesh": "crate_shard_4",
+          "center": [
+            -0.2266,
+            0.7254,
+            0.0
+          ],
+          "size": [
+            0.4468,
+            0.3491,
+            0.9
+          ],
+          "triangles": 12
+        },
+        {
+          "mesh": "crate_shard_5",
+          "center": [
+            -0.2255,
+            0.1682,
+            0.0
+          ],
+          "size": [
+            0.4489,
+            0.3363,
+            0.9
+          ],
+          "triangles": 12
+        },
+        {
+          "mesh": "crate_shard_6",
+          "center": [
+            -0.2365,
+            0.4442,
+            0.0
+          ],
+          "size": [
+            0.427,
+            0.3302,
+            0.9
+          ],
+          "triangles": 12
+        }
+      ]
+    }
+  }
+}

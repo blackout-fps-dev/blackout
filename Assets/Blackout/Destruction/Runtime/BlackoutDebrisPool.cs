@@ -10,8 +10,10 @@ namespace Blackout.Destruction
         public static BlackoutDebrisPool Instance { get; private set; }
 
         [Header("Budget")]
-        [Tooltip("Hard cap on live pieces. The oldest piece is recycled when the pool is full.")]
-        public int capacity = 48;
+        [Tooltip("Take the cap from BlackoutDestructionSettings (12 / 24 / 48 per tier).")]
+        public bool useTierBudget = true;
+        [Tooltip("Hard cap on live pieces when useTierBudget is off. The oldest piece is recycled when full.")]
+        public int capacity = 24;
         [Tooltip("Seconds a piece lives before it despawns.")]
         public float lifetime = 7f;
         [Tooltip("Seconds a piece has to be almost still before physics is turned off.")]
@@ -42,6 +44,7 @@ namespace Blackout.Destruction
         void Awake()
         {
             Instance = this;
+            if (useTierBudget) capacity = BlackoutDestructionSettings.ShardBudget;
             Build();
         }
 

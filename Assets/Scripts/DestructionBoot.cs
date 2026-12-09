@@ -19,6 +19,11 @@ namespace Blackout.Destruction
             // the tier is read here, before the pools exist, so the caps are right the first time: a
             // pool builds its slots in Awake, and a cap set after that changes nothing
             Look.SetTierFromPreset(FpsSettings.preset);
+            // the pack keeps its own tier for the budgets it decides, so it is told the same thing: one
+            // switch, one tier, and the two tables cannot drift apart. The caps below are the numbers the
+            // user settled on and they win where the two disagree.
+            BlackoutDestructionSettings.Tier = Look.Tier >= 2 ? DestructionTier.High
+                                              : Look.Tier <= 0 ? DestructionTier.Low : DestructionTier.Medium;
 
             var go = new GameObject("BlackoutDestruction");
             // inactive while it is dressed: AddComponent runs Awake immediately, and Awake is where both
