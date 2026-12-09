@@ -2370,16 +2370,7 @@ public partial class FpsGame : MonoBehaviour
         // amount of extra behaviour behind it.
         // PLAYTEST: new - a hit used to be a white flash and a clip with no direction in it at all;
         // 0.28 s / 7 deg lean / 8 deg twist / 14 cm step back are first guesses
-        {
-            var push = v.t.InverseTransformDirection(dir); push.y = 0f;
-            if (push.sqrMagnitude < 0.0001f) push = Vector3.back;
-            push.Normalize();
-            float pow = v.kind == 1 ? 1.4f : 1f;
-            v.flinchDur = 0.28f; v.flinchT = 0f;
-            v.flinchPitch = Mathf.Clamp(push.z, -1f, 1f) * 7f * pow;
-            v.flinchRoll = -Mathf.Clamp(push.x, -1f, 1f) * 8f * pow;
-            v.flinchLocal = new Vector3(push.x, 0f, push.z) * (0.14f * pow);
-        }
+        Flinch(v, dir);
         v.hitFrom = by != null ? by.t.position : (cc != null ? cc.transform.position : v.t.position);
         v.aware = Mathf.Max(v.aware, 0.85f);
         v.react = Mathf.Max(v.react, 0.12f);
@@ -2535,7 +2526,7 @@ public partial class FpsGame : MonoBehaviour
             // applied after the animation has been evaluated, so it reads on top of whatever clip he
             // is in instead of fighting it, and taken from the model's own base every frame so the
             // offset can never accumulate
-            if (e.h != null && e.h.visual != null && e.flinchT < e.flinchDur)
+            if (e.h != null && e.h.visual != null && e.hp > 0f && e.flinchT < e.flinchDur)
             {
                 e.flinchT += dt;
                 float fu = Mathf.Clamp01(e.flinchT / e.flinchDur);
@@ -5502,6 +5493,26 @@ public partial class FpsGame : MonoBehaviour
     // rounds a second the same dip stops reading as a rifle and starts reading as a stutter.
     // PLAYTEST: 45 ms at 0.08 scale - if it reads as a hitch rather than a punch, this number is
     // the one to move, and 0 here turns the whole thing off
+    // THE ROUND LANDS ON HIM, not on a number. The hit clip is the same chest hit from every
+    // direction, so the direction the round came from is carried by the body instead: it rocks away
+    // from it, leans, twists, and takes a step back out of it, then settles. This is the one thing
+    // the player feels on every single hit, which is why every path that takes health off a soldier
+    // has to come through here - the player's own rounds included, which is where almost all of
+    // them come from.
+    // PLAYTEST: new - 0.28 s / 7 deg lean / 8 deg twist / 14 cm step back are first guesses
+    void Flinch(Enemy v, Vector3 dir)
+    {
+        if (v == null || v.t == null) return;
+        var push = v.t.InverseTransformDirection(dir); push.y = 0f;
+        if (push.sqrMagnitude < 0.0001f) push = Vector3.back;
+        push.Normalize();
+        float pow = v.kind == 1 ? 1.4f : 1f;
+        v.flinchDur = 0.28f; v.flinchT = 0f;
+        v.flinchPitch = Mathf.Clamp(push.z, -1f, 1f) * 7f * pow;
+        v.flinchRoll = -Mathf.Clamp(push.x, -1f, 1f) * 8f * pow;
+        v.flinchLocal = new Vector3(push.x, 0f, push.z) * (0.14f * pow);
+    }
+
     void HitStop()
     {
         if (state != St.Playing) return;
@@ -5522,7 +5533,7 @@ public partial class FpsGame : MonoBehaviour
             if (e != null && e.team == TeamPlayer) e = null;
             if (e != null && e.hp > 0)
             {
-                e.hp -= w.dmg; e.flash = 0.1f; e.alert = true;
+                e.hp -= w.dmg; e.flash = 0.1f; e.alert = true; Flinch(e, cam.forward);
                 if (Sfx.I != null) Sfx.I.Hit(2, e.hp <= 0);
                 dmgNums.Add(new DmgNum { p = hit.point, v = w.dmg, t = 0.9f, head = 0f });
                 if (e.h != null && e.hp > 0) e.h.Play(Human.A.Hit);
@@ -5674,7 +5685,7 @@ public partial class FpsGame : MonoBehaviour
             if (e != null && e.hp > 0)
             {
                 bool head = hit.collider.gameObject.name == "Head";
-                e.hp -= head ? 100f : w.dmg; e.flash = 0.08f; e.alert = true;
+                e.hp -= head ? 100f : w.dmg; e.flash = 0.08f; e.alert = true; Flinch(e, dir);
                 if (Sfx.I != null) Sfx.I.Hit(head ? 1 : 0, e.hp <= 0);
                 dmgNums.Add(new DmgNum { p = hit.point, v = head ? 100f : w.dmg, t = 0.9f, head = head ? 1f : 0f });
                 if (e.h != null && e.hp > 0) e.h.Play(Human.A.Hit); hitMarkerT = 0.18f; hitKill = false; PlayFx(cHit, 0.9f); BloodBurst(hit.point, dir, e.hp <= 0); BloodDecal(hit.point, hit.normal); shotsHit++;
