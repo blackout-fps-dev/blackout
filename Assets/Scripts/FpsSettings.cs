@@ -36,6 +36,10 @@ public static class FpsSettings
     public static readonly List<int> caps = new List<int>();
     static int appliedW = -1, appliedH = -1;
 
+    // The one thing the weapon code should read: IDEAL only when it was chosen AND the clips are
+    // really here, so a missing or renamed clip degrades to the shipped movement instead of nothing.
+    public static bool UseIdealWeaponAnim { get { return weaponAnim == 1 && WeaponAnimIdeal; } }
+
     // Is the authored pistol pair in this build? Probed once: the settings screen asks every frame.
     static int idealProbe = -1;
     public static bool WeaponAnimIdeal
@@ -76,6 +80,9 @@ public static class FpsSettings
         vignette = PlayerPrefs.GetInt("vignette", 1) == 1;
         showFps = PlayerPrefs.GetInt("showFps", 1) == 1;
         weaponAnim = PlayerPrefs.GetInt("weaponAnim", 0);
+        // a saved IDEAL that this build cannot honour falls back to FAST here, quietly: a setting
+        // that points at a clip the build does not carry must never leave a weapon unposed
+        if (weaponAnim == 1 && !WeaponAnimIdeal) weaponAnim = 0;
         master = PlayerPrefs.GetFloat("master", 0.9f); fx = PlayerPrefs.GetFloat("fx", 1f);
         music = PlayerPrefs.GetFloat("music", 0.5f); voice = PlayerPrefs.GetFloat("voice", 1f);
         sens = PlayerPrefs.GetFloat("sens", 1f); hud = PlayerPrefs.GetFloat("hud", 1f);
