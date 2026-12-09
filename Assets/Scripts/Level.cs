@@ -28,6 +28,8 @@ public static class Level
     public static GameObject Build()
     {
         var go = Cur.build();
+        // the minimap is a picture of the map that was just built, so it is baked here, once
+        FpsGame.BakeMiniMap();
         Debug.Log("LEVEL: " + Name + " (" + (Index + 1) + " of " + Maps.Count + ") spawns=" + Spawns.Count + " waypoints=" + Waypoints.Count + " killY=" + KillY);
         return go;
     }

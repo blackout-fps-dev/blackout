@@ -16,6 +16,10 @@ public static class MapKit
     public static List<Vector3> Spawns = new List<Vector3>();
     public static List<Vector3> Waypoints = new List<Vector3>();
     public static List<Light> Flicker = new List<Light>();
+    // Cover spots, collected while a map is built and merged into the navigation nodes at the end.
+    // The squad's cover search already walks those nodes and keeps the ones the threat cannot see
+    // into, so a node behind a stall IS the cover: nothing else has to be registered for the AI.
+    public static List<Vector3> Covers = new List<Vector3>();
 
     class MD { public List<Vector3> v = new List<Vector3>(), n = new List<Vector3>(); public List<Vector2> uv = new List<Vector2>(); public List<int> t = new List<int>(); public Material m; }
     static Dictionary<string, MD> md;
@@ -38,7 +42,7 @@ public static class MapKit
             {"Concrete", 4f}, {"Concrete2", 4f}, {"Asphalt", 5f}, {"Brick", 3f}, {"Metal", 2f},
             {"Wood", 2f}, {"Dark", 4f}, {"Lamp", 4f}, {"Glass", 4f}, {"Plaster", 4f}, {"Roof", 4f}
         };
-        Map.Clear(); Spawns.Clear(); Waypoints.Clear(); Flicker.Clear();
+        Map.Clear(); Spawns.Clear(); Waypoints.Clear(); Flicker.Clear(); Covers.Clear();
         var go = new GameObject(name + "Level");
         root = go.transform;
     }
@@ -451,6 +455,55 @@ public static class MapKit
     public static void Water(float x0, float x1, float z0, float z1, float y = -2.6f)
     {
         B(x0, x1, y - 0.1f, y, z0, z1, "Lamp#16333F", false, true);
+    }
+
+    // A place to stand that something solid is between you and the open side. Builders call this
+    // anywhere during the build, at any height; FlushCovers() folds them into the navigation nodes.
+    public static void Cover(float x, float z, float y = 0.1f)
+    {
+        for (int i = 0; i < Covers.Count; i++)
+        {
+            var c = Covers[i];
+            if (Mathf.Abs(c.y - y) < 0.6f && (c.x - x) * (c.x - x) + (c.z - z) * (c.z - z) < 2.25f) return;
+        }
+        Covers.Add(new Vector3(x, y, z));
+    }
+
+    // Cover on all four sides of a box: a car, a crate stack, a counter, a wall pier.
+    public static void CoverBox(float x0, float x1, float z0, float z1, float y = 0.1f, float gap = 0.9f)
+    {
+        float cx = (x0 + x1) * 0.5f, cz = (z0 + z1) * 0.5f;
+        Cover(cx, Mathf.Min(z0, z1) - gap, y);
+        Cover(cx, Mathf.Max(z0, z1) + gap, y);
+        Cover(Mathf.Min(x0, x1) - gap, cz, y);
+        Cover(Mathf.Max(x0, x1) + gap, cz, y);
+    }
+
+    // Two sides of a box, the long way round: the front and the back of a stall.
+    public static void CoverFrontBack(float x0, float x1, float z0, float z1, float y = 0.1f, float gap = 0.9f)
+    {
+        float cx = (x0 + x1) * 0.5f;
+        Cover(cx, Mathf.Min(z0, z1) - gap, y);
+        Cover(cx, Mathf.Max(z0, z1) + gap, y);
+    }
+
+    // Fold the cover spots into the navigation nodes the squad reads. Call it at the end of a map,
+    // after its Grid/GridAdd passes, which clear the node list.
+    public static void FlushCovers()
+    {
+        int added = 0;
+        for (int i = 0; i < Covers.Count; i++)
+        {
+            var c = Covers[i];
+            bool near = false;
+            for (int k = 0; k < Waypoints.Count && !near; k++)
+            {
+                var w = Waypoints[k];
+                if (Mathf.Abs(w.y - c.y) < 0.7f && (w.x - c.x) * (w.x - c.x) + (w.z - c.z) * (w.z - c.z) < 2.56f) near = true;
+            }
+            if (!near) { Waypoints.Add(c); added++; }
+        }
+        Debug.Log("COVER nodes=" + Covers.Count + " added=" + added + " total=" + Waypoints.Count);
     }
 
     // ---------------------------------------------------------------- lighting
