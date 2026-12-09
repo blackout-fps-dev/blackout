@@ -8,11 +8,11 @@ using UnityEngine;
 // triangles, because the city is where the risk is.
 //
 // It costs almost nothing: one subtraction per frame, and the expensive reads (memory, the counters)
-// happen twice a second. It is off until a tap in the top left corner turns it on, so it never sits
-// in the way of aiming.
+// happen twice a second. It is ON by default so a recording carries the numbers without anyone having
+// to find the corner tap first; the same tap turns it off.
 public static class PerfOverlay
 {
-    public static bool On;
+    public static bool On = true;
 
     // 0 the city alone, 1 the city with enemies, 2 everything. The point of the switch is that he can
     // stand in one place, change it, and read three numbers instead of waiting twenty minutes for a

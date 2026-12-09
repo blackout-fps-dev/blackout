@@ -692,11 +692,12 @@ public class BlackoutEgyptBlockBuilder : EditorWindow
     // ---------------------------------------------------------------- cars
     void BuildCars(float line)
     {
-        var src = Prop("mercedes_560sel", "Mercedes Benz 560 SEL");
+        // an invented car, not a licensed model: the Poly Haven covered car is CC0, sits in the kit we
+        // already ship, and a covered car on a corniche at night reads as a parked car
+        var src = Prop("covered_car");
         if (src == null)
         {
-            Debug.LogWarning("CITY: parked cars SKIPPED, no car model in the project. [BLACKOUT] mercedes_560sel not imported - skipping parked cars. " +
-                      "Copy the FBX from the CGTrader package into " + ModelDir + "/mercedes_560sel/ and rename it 'Mercedes Benz 560 SEL.fbx'.");
+            Debug.LogWarning("CITY: parked cars SKIPPED, covered_car is not in " + ModelDir + "/covered_car/");
             return;
         }
         var parent = new GameObject("Cars").transform; parent.SetParent(blockRoot, false);
@@ -708,7 +709,7 @@ public class BlackoutEgyptBlockBuilder : EditorWindow
             inst.transform.SetParent(parent, false);
             inst.transform.localPosition = new Vector3(xs[i], 0f, side * (line - 2.1f));
             inst.transform.localRotation = Quaternion.Euler(0f, side > 0 ? -90f : 90f, 0f);
-            inst.name = "Mercedes_560SEL_" + i;
+            inst.name = "ParkedCar_" + i;
         }
     }
 
