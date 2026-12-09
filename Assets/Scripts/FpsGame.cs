@@ -50,7 +50,7 @@ public partial class FpsGame : MonoBehaviour
 
     // ---- enemies ----
     enum AIState { Advance, Cover, Flank, Suppress, Retreat, Grenade, Alert, Escort }
-    class Enemy { public Animator anim; public float firedAt = -99f; public float footFix = 0.7f; public Transform t; public float hp; public float cd; public Renderer[] rs; public float flash; public Vector3 home; public bool alert; public float repath, shootCd = 1.5f; public int target = -1; public float gy; public float gunT; public float stepAcc; public Human h; public CapsuleCollider col; public SphereCollider hcol; public float deadT; public Vector3 lastPos; public int team; public AudioSource src; public float voiceCd; public int allySlot = -1; public float engagedAt;
+    class Enemy { public Animator anim; public float firedAt = -99f; public float footFix = 0.7f; public Transform t; public float hp; public float cd; public Renderer[] rs; public float flash; public Vector3 home; public bool alert; public float repath, shootCd = 1.5f; public int target = -1; public float gy; public float gunT; public float stepAcc; public Human h; public CapsuleCollider col; public SphereCollider hcol; public float deadT; public Vector3 lastPos; public int team; public AudioSource src; public float voiceCd; public int allySlot = -1; public float engagedAt; public float suppT;
         public float cur; public AIState st; public float stT, think, nadeCd, lastSeen; public Vector3 cover, lastKnown; public int flankSide; public int cls; public float spd = 3.4f; public string role = "RIFLEMAN"; public bool snap; public int navTo = -1;
         // perception: how sure he is that somebody is out there, where the last sound came from and
         // how loud it was. aware is the one number the rest of the AI reads: 0 is nothing at all, 1
@@ -2498,6 +2498,17 @@ public partial class FpsGame : MonoBehaviour
                     if ((next == AIState.Cover || next == AIState.Flank) && !e.pairShooter) SoldierVoice.Say(SoldierVoice.Line.Cover);
                 }
             }
+            // SUPPRESSION, THEIR SIDE. A man with rounds cracking past him does not stand in the open
+            // and aim: he gets behind something and stays there until the fire moves off. He loses his
+            // aim for a third of a second every frame he is under it, so a burst into a position is
+            // worth firing even when it hits nothing.
+            if (e.suppT > 0f)
+            {
+                e.suppT -= dt;
+                if (e.st != AIState.Retreat && e.st != AIState.Grenade)
+                { e.st = AIState.Cover; e.stT = 0f; e.cover = Vector3.zero; e.peek = Vector3.zero; }
+                e.aimT = Mathf.Max(e.aimT, 0.35f);
+            }
             Vector3 goal = ep; bool move = false; bool hunting = false;
             bool shootOk = canSee && e.st != AIState.Retreat && e.st != AIState.Grenade && e.st != AIState.Alert;
             switch (e.st)
@@ -2797,7 +2808,7 @@ public partial class FpsGame : MonoBehaviour
                         if (isPlayer && Sfx.I != null && Time.time - whizzT > 0.35f)
                         {
                             float near = Vector3.Distance(aim, cc.transform.position + Vector3.up * 1.62f);
-                            if (near < 2f) { whizzT = Time.time; Sfx.I.Whizz(); }
+                            if (near < 2f) { whizzT = Time.time; Sfx.I.Whizz(); suppressT = 0.9f; landDip -= 0.01f; }
                         }
                     }
                     // a burst ends and a magazine runs out, and both cost him time in which he is
@@ -3114,6 +3125,7 @@ public partial class FpsGame : MonoBehaviour
     public static readonly float[] GunLen = { 1.00f, 0.40f, 0.82f, 1.08f, 0f, 1.28f, 1.06f };
     float reloadTotal = 2f; int reloadStage;
     int shotIdx; float recoilIdxT, spreadAdd, spread = 0.5f, hitMarkerT; bool hitKill;
+    float suppressT;   // how long the player has been under fire, drives the spread penalty
     class DmgNum { public Vector3 p; public float v, t, head; }
     readonly List<DmgNum> dmgNums = new List<DmgNum>();
     // AI director: it reads how the player is actually doing (accuracy, health, kills) and moves the
@@ -4671,7 +4683,12 @@ public partial class FpsGame : MonoBehaviour
         // spread
         float targetSpread = w.spreadBase * (1f - 0.6f * ae) + hs * 0.12f * (1f - 0.5f * ae) + (grounded ? 0f : 2.5f) - 0.12f * crouchT;
         spreadAdd = Mathf.Max(0f, spreadAdd - dt * 2.2f);
-        spread = Mathf.Lerp(spread, Mathf.Max(0.05f, targetSpread) + spreadAdd, Mathf.Clamp01(dt * 14f));
+        // UNDER FIRE. Rounds cracking past widen his group by a third for as long as they keep
+        // coming, and the dip above is the flinch. Both are small on purpose: this is a phone screen,
+        // and a man who cannot aim at all while being shot at is not a fight, it is a punishment.
+        suppressT = Mathf.Max(0f, suppressT - dt);
+        float suppMul = suppressT > 0f ? 1.35f : 1f;
+        spread = Mathf.Lerp(spread, Mathf.Max(0.05f, targetSpread) * suppMul + spreadAdd, Mathf.Clamp01(dt * 14f));
 
         // weapon logic
         fireCd -= dt; recoilIdxT -= dt; if (recoilIdxT <= 0f) shotIdx = 0;
@@ -4981,6 +4998,17 @@ public partial class FpsGame : MonoBehaviour
                 got = Physics.Raycast(new Ray(origin, mdir), out hit, 120f, ~0, QueryTriggerInteraction.Ignore);
             }
             Vector3 end = got ? hit.point : origin + mdir * 120f;
+            // SUPPRESSION, THE PLAYER'S SIDE. A round that cracks past a man without touching him still
+            // tells him where it came from and how close it was. Anything inside two metres of the
+            // line of flight ducks and loses its aim for a moment.
+            foreach (var o in enemies)
+            {
+                if (o == null || o.hp <= 0f || o.team == TeamPlayer || !o.t.gameObject.activeSelf) continue;
+                var toE = o.t.position + Vector3.up * 1.2f - origin;
+                float along = Vector3.Dot(toE, mdir);
+                if (along <= 0f || along > 120f) continue;
+                if ((toE - mdir * along).magnitude < 2f) o.suppT = 1.6f;
+            }
             if (got)
             {
             var e = EnemyFrom(hit.collider.transform, enemies);
