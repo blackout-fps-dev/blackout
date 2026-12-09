@@ -35,6 +35,7 @@ public class PlayerBody : MonoBehaviour
     Human h;
     Transform follow;
     bool tickWarned;
+    float airHold;   // how long the controller has said he is off the ground
 
     public static PlayerBody Attach(GameObject player, FpsGame owner)
     {
@@ -72,6 +73,9 @@ public class PlayerBody : MonoBehaviour
 
         h.faceVelocity = false;   // face where he looks, not where he is moving
         h.speedBlend = true;      // idle, walk and jog crossfade on measured speed
+        // the legs have to know which way he is going: this body faces his aim, so walking sideways or
+        // backwards is a clip of its own rather than a forward walk sliding along the ground
+        h.dirBlend = true;
         h.SetVisible(true);
         if (FpsGame.LookGeared)
         {
@@ -84,12 +88,13 @@ public class PlayerBody : MonoBehaviour
         if (HideHead && h.headBone != null) h.headBone.localScale = Vector3.one * 0.001f;
 
         Debug.Log("PLAYERBODY ok: model=" + model + " soldier=" + h.soldierMode +
-                  " head=" + (h.headBone != null ? h.headBone.name : "none") + " hideHead=" + HideHead);
+                  " head=" + (h.headBone != null ? h.headBone.name : "none") + " hideHead=" + HideHead
+                  + " dirBlend=" + h.dirBlend);
     }
 
-    // Everything he is made of goes on one layer, and FpsGame.BuildPlayer takes that layer out of the
-    // first person camera's mask. The renderers stay enabled and keep casting shadows; they are simply
-    // not drawn by the camera that sits inside his own head.
+    // Everything he is made of goes on one layer. The first person camera draws that layer, so his own
+    // shoulders, chest and legs are in the frame when he looks down; the head is not on the mesh any
+    // more (see CutArms), which is what makes that safe. The renderers keep casting shadows either way.
     static void SetBodyLayer(Transform visual)
     {
         if (visual == null) { Debug.LogWarning("PLAYERBODY: no visual to put on layer " + BodyLayer); return; }
@@ -103,7 +108,7 @@ public class PlayerBody : MonoBehaviour
             if (first) { b = r.bounds; first = false; } else b.Encapsulate(r.bounds);
             n++;
         }
-        Debug.Log("PLAYERBODY: " + n + " renderer(s) on layer " + BodyLayer + ", the fps camera does not draw them"
+        Debug.Log("PLAYERBODY: " + n + " renderer(s) on layer " + BodyLayer + ", the fps camera draws them"
             + ", body bounds " + b.size.ToString("F2") + " m (a man is about 1.8 tall)");
     }
 
@@ -131,6 +136,11 @@ public class PlayerBody : MonoBehaviour
     // shoes, and the clip library has no rifle hold to pose them with, so the arm geometry comes off the
     // mesh itself. The arm bones stay and the animation still drives them: only the triangles whose
     // weights put them on an arm are removed, so what is left is a shoulder cap and no arm.
+    //
+    // The head comes off the same way and for the same reason the arms do: the camera sits at 1.62 m,
+    // inside a 1.82 m body's head, and a closed mesh seen from the inside fills the frame. Collapsing the
+    // head bone instead left a headless neck looking straight down, so the triangles go, not the bone:
+    // the neck and the shoulders stay and the head is simply not there to be inside of.
     static void CutArms(Transform visual)
     {
         if (visual == null) return;
@@ -146,13 +156,14 @@ public class PlayerBody : MonoBehaviour
                 {
                     // the editor build sets Read/Write on every model outside /Char/, so this is the
                     // exception rather than the rule, and it is logged rather than passed over
-                    Debug.LogWarning("PLAYERBODY: " + sr.name + " mesh is not readable, collapsing the arm bones instead");
+                    Debug.LogWarning("PLAYERBODY: " + sr.name + " mesh is not readable, collapsing the arm and head bones instead");
                     CollapseArms(visual); touched = true; continue;
                 }
 
                 var bones = sr.bones;
                 var arm = new bool[bones.Length];
-                int armBones = 0;
+                var head = new bool[bones.Length];
+                int armBones = 0, headBones = 0;
                 for (int i = 0; i < bones.Length; i++)
                 {
                     if (bones[i] == null) continue;
@@ -160,19 +171,22 @@ public class PlayerBody : MonoBehaviour
                     if (n.Contains("shoulder")) continue;   // the shoulder cap is the top of the torso, it stays
                     if (n.Contains("arm") || n.Contains("hand") || n.Contains("thumb") || n.Contains("finger"))
                     { arm[i] = true; armBones++; }
+                    // the neck stays: it is what is left under the jaw and it is what you see looking down
+                    else if (n.Contains("head") || n.Contains("jaw") || n.Contains("eye"))
+                    { head[i] = true; headBones++; }
                 }
-                if (armBones == 0) { Debug.LogWarning("PLAYERBODY: no arm bones in " + sr.name + ", the arms stay on"); continue; }
+                if (armBones == 0 && headBones == 0) { Debug.LogWarning("PLAYERBODY: no arm or head bones in " + sr.name + ", it is left whole"); continue; }
 
                 var bw = mesh.boneWeights;
                 if (bw == null || bw.Length != mesh.vertexCount)
                 {
-                    Debug.LogWarning("PLAYERBODY: " + sr.name + " has no usable bone weights, collapsing the arm bones instead");
+                    Debug.LogWarning("PLAYERBODY: " + sr.name + " has no usable bone weights, collapsing the arm and head bones instead");
                     CollapseArms(visual); touched = true; continue;
                 }
 
                 var copy = UnityEngine.Object.Instantiate(mesh);
                 copy.name = mesh.name + "_NoArms";
-                int dropped = 0, total = 0;
+                int droppedArm = 0, droppedHead = 0, total = 0;
                 for (int s = 0; s < mesh.subMeshCount; s++)
                 {
                     var tri = mesh.GetTriangles(s);
@@ -180,7 +194,8 @@ public class PlayerBody : MonoBehaviour
                     for (int t = 0; t + 2 < tri.Length; t += 3)
                     {
                         total++;
-                        if (IsArm(bw[tri[t]], arm) || IsArm(bw[tri[t + 1]], arm) || IsArm(bw[tri[t + 2]], arm)) { dropped++; continue; }
+                        if (Masked(bw[tri[t]], arm) || Masked(bw[tri[t + 1]], arm) || Masked(bw[tri[t + 2]], arm)) { droppedArm++; continue; }
+                        if (headBones > 0 && (Masked(bw[tri[t]], head) || Masked(bw[tri[t + 1]], head) || Masked(bw[tri[t + 2]], head))) { droppedHead++; continue; }
                         keep.Add(tri[t]); keep.Add(tri[t + 1]); keep.Add(tri[t + 2]);
                     }
                     copy.SetTriangles(keep, s);
@@ -188,40 +203,43 @@ public class PlayerBody : MonoBehaviour
                 copy.RecalculateBounds();
                 sr.sharedMesh = copy;
                 touched = true;
-                Debug.Log("PLAYERBODY arms cut: " + sr.name + " dropped " + dropped + " of " + total + " triangles");
+                Debug.Log("PLAYERBODY cut: " + sr.name + " dropped " + droppedArm + " arm and " + droppedHead
+                          + " head triangles of " + total);
             }
             catch (System.Exception ex)
             {
-                Debug.LogWarning("PLAYERBODY arm cut failed on " + sr.name + ": " + ex.Message);
+                Debug.LogWarning("PLAYERBODY cut failed on " + sr.name + ": " + ex.Message);
                 CollapseArms(visual); touched = true;
             }
         }
 
-        if (!touched) Debug.LogWarning("PLAYERBODY: no skinned mesh to cut the arms from");
+        if (!touched) Debug.LogWarning("PLAYERBODY: no skinned mesh to cut the arms and the head from");
     }
 
-    static bool IsArm(BoneWeight w, bool[] arm)
+    static bool Masked(BoneWeight w, bool[] mask)
     {
         float a = 0f;
-        if (w.boneIndex0 >= 0 && w.boneIndex0 < arm.Length && arm[w.boneIndex0]) a += w.weight0;
-        if (w.boneIndex1 >= 0 && w.boneIndex1 < arm.Length && arm[w.boneIndex1]) a += w.weight1;
-        if (w.boneIndex2 >= 0 && w.boneIndex2 < arm.Length && arm[w.boneIndex2]) a += w.weight2;
-        if (w.boneIndex3 >= 0 && w.boneIndex3 < arm.Length && arm[w.boneIndex3]) a += w.weight3;
+        if (w.boneIndex0 >= 0 && w.boneIndex0 < mask.Length && mask[w.boneIndex0]) a += w.weight0;
+        if (w.boneIndex1 >= 0 && w.boneIndex1 < mask.Length && mask[w.boneIndex1]) a += w.weight1;
+        if (w.boneIndex2 >= 0 && w.boneIndex2 < mask.Length && mask[w.boneIndex2]) a += w.weight2;
+        if (w.boneIndex3 >= 0 && w.boneIndex3 < mask.Length && mask[w.boneIndex3]) a += w.weight3;
         return a > 0.5f;
     }
 
     // Last resort when the mesh cannot be read: the arm bones collapse to a point at the shoulder and the
-    // arm skin comes in with them. Not as clean as dropping the triangles, and the log says which one ran.
+    // arm skin comes in with them, and the head does the same so the camera is not left inside a closed
+    // head. Not as clean as dropping the triangles, and the log says which one ran.
     static void CollapseArms(Transform visual)
     {
-        int n = 0;
+        int n = 0, heads = 0;
         foreach (var bone in visual.GetComponentsInChildren<Transform>(true))
         {
             string s = bone.name.ToLowerInvariant();
             if (s.Contains("shoulder")) continue;
             if (s.Contains("arm") || s.Contains("hand") || s.Contains("thumb") || s.Contains("finger")) { bone.localScale = Vector3.one * 0.001f; n++; }
+            else if (s.Contains("head") || s.Contains("jaw") || s.Contains("eye")) { bone.localScale = Vector3.one * 0.001f; heads++; }
         }
-        Debug.Log("PLAYERBODY: collapsed " + n + " arm bones");
+        Debug.Log("PLAYERBODY: collapsed " + n + " arm bones and " + heads + " head bones");
     }
 
     void LateUpdate()
@@ -237,7 +255,18 @@ public class PlayerBody : MonoBehaviour
         follow.rotation = Quaternion.Euler(0f, yaw, 0f);
 
         // the controller height is the crouch, measured rather than guessed: it lerps 1.8 to 1.15
-        if (cc != null) h.crouch = cc.height < 1.5f;
+        if (cc != null)
+        {
+            h.crouch = cc.height < 1.5f;
+            // The jump and the fall: the controller is the only thing that knows he left the ground. It
+            // also reports off the ground for a frame or two going down a step, and a body that plays a
+            // fall every time he walks down stairs is worse than no jump clip at all, so the flag has to
+            // hold for an eighth of a second before the legs believe it.
+            bool off = !cc.isGrounded && Mathf.Abs(cc.velocity.y) > 0.6f;
+            airHold = off ? airHold + dt : 0f;
+            h.verticalSpeed = cc.velocity.y;
+            h.airborne = airHold > 0.12f;
+        }
 
         try { h.Tick(dt); }
         catch (System.Exception ex)
