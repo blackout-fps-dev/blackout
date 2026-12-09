@@ -130,6 +130,25 @@ public partial class FpsGame
         GUI.DrawTextureWithTexCoords(new Rect(0, 0, Screen.width, Screen.height), scanTex, new Rect(0, 0, 1f, Screen.height / 4f));
     }
 
+    // amber on charcoal, the same family as the rest of the hud, in the top left where nothing is
+    // aimed at. Six short lines: the frame, the frame in milliseconds, memory, the heap, the draw calls
+    // and the triangles, plus which load level is running.
+    void DrawPerf(float W, float H)
+    {
+        float pw = W * 0.46f, ph = H * 0.20f;
+        float x = W * 0.012f, y = H * 0.012f;
+        Fill(new Rect(x, y, pw, ph), new Color(0.06f, 0.06f, 0.07f, 0.78f));
+        Color amber = new Color(1f, 0.72f, 0.25f);
+        float lh = ph / 7f;
+        int fs = FS(0.020f);
+        Txt(new Rect(x + W * 0.012f, y + lh * 0.2f, pw, lh), Mathf.RoundToInt(PerfOverlay.Fps) + " FPS", hSmall, fs, amber, TextAnchor.MiddleLeft);
+        Txt(new Rect(x + W * 0.012f, y + lh * 1.2f, pw, lh), PerfOverlay.Ms.ToString("0.0") + " ms", hSmall, fs, amber, TextAnchor.MiddleLeft);
+        Txt(new Rect(x + W * 0.012f, y + lh * 2.2f, pw, lh), "mem " + PerfOverlay.MemMb + " MB", hSmall, fs, amber, TextAnchor.MiddleLeft);
+        Txt(new Rect(x + W * 0.012f, y + lh * 3.2f, pw, lh), "heap " + PerfOverlay.HeapMb + " MB", hSmall, fs, amber, TextAnchor.MiddleLeft);
+        Txt(new Rect(x + W * 0.012f, y + lh * 4.2f, pw, lh), "dc " + DrawCalls + "  tri " + PerfOverlay.Triangles, hSmall, fs, amber, TextAnchor.MiddleLeft);
+        Txt(new Rect(x + W * 0.012f, y + lh * 5.2f, pw, lh), PerfOverlay.LoadName, hSmall, fs, new Color(0.75f, 1f, 0.8f), TextAnchor.MiddleLeft);
+    }
+
     void DrawTouchControlsThemed()
     {
         HStyles(); var HT = HudTheme.Cur;
@@ -337,6 +356,8 @@ public partial class FpsGame
         if (DevHud) Txt(new Rect(W * 0.012f, H * 0.008f, W * 0.6f, H * 0.03f), Version, hSmall, FS(0.02f), new Color(1, 1, 1, 0.35f), TextAnchor.MiddleLeft);
 
         DrawTouchControlsThemed();
+        PerfOverlay.Sample(Time.unscaledDeltaTime);
+        if (PerfOverlay.On) DrawPerf(W, H);
         if (dead)
         {
             Dim(0.6f);

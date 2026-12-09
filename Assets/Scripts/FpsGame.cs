@@ -3901,6 +3901,11 @@ public partial class FpsGame : MonoBehaviour
             Vector2 p = ToUi(new Vector2(t.position.x, H - t.position.y));
             if (t.phase == TouchPhase.Began)
             {
+                // two corner hotspots, above everything and away from the sticks: the top left turns the
+                // readout on and off, the top right walks the three load levels so he can stand still and
+                // read three numbers instead of waiting for a build
+                if (t.position.y > H * 0.86f && t.position.x < W * 0.18f) { PerfOverlay.On = !PerfOverlay.On; continue; }
+                if (t.position.y > H * 0.86f && t.position.x > W * 0.82f) { PerfOverlay.CycleLoad(); ApplyLoadMode(); continue; }
                 int b = HitBtn(p);
                 if (b >= 0 && btnFinger[b] == -1)
                 {
@@ -5459,9 +5464,24 @@ public partial class FpsGame : MonoBehaviour
                 // and the destruction pack gets the same ray: a vehicle takes damage and burns, a barrier
                 // or a door breaks, and a surface keeps its own impact mark. It decides for itself whether
                 // the collider is one of its own, so a hit on the world costs one dictionary miss.
-                Blackout.Destruction.BlackoutDamage.Apply(hit, w.dmg, 3f, gameObject);
+                if (PerfOverlay.DestructionOn) Blackout.Destruction.BlackoutDamage.Apply(hit, w.dmg, 3f, gameObject);
             }
         }
+    }
+
+    // the load switch behind the readout: the city stays, and the men and the destruction come and go so
+    // the same view can be measured three ways without a new build
+    void ApplyLoadMode()
+    {
+        bool men = PerfOverlay.LoadMode >= 1;
+        for (int i = 0; i < enemies.Count; i++)
+        {
+            var e = enemies[i];
+            if (e == null || e.t == null) continue;
+            if (e.t.gameObject.activeSelf != men) e.t.gameObject.SetActive(men);
+        }
+        Debug.Log("PERF: load mode " + PerfOverlay.LoadName + " enemies=" + (men ? "on" : "off") +
+                  " destruction=" + (PerfOverlay.DestructionOn ? "on" : "off"));
     }
 
     int LowAmmo() { return Mathf.Max(5, Mathf.RoundToInt(wpns[curW].mag * 0.25f)); }
