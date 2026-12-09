@@ -47,11 +47,19 @@ jobs:
             # from seeing more than two cores, so it cannot open more compile workers than those two.
             # Both are on purpose. A docker executor cannot swapon, so the ceiling is the resource class.
             UNITY="/opt/unity/Editor/Unity -batchmode -nographics -projectPath $PWD -executeMethod BuildScript.BuildAndroid -buildTarget Android -job-worker-count 1 -quit -logFile /tmp/u.log"
-            if command -v taskset >/dev/null 2>&1; then
+            # pinning is the goal, but a pin that cannot be applied must never cost the round: the
+            # first range that actually works is used, and the log says which one ran.
+            if ! command -v taskset >/dev/null 2>&1; then
+              echo "taskset: NOT present in this image, Unity running unpinned"
+              $UNITY
+            elif taskset -c 0-1 true 2>/dev/null; then
               echo "taskset: present, Unity pinned to cores 0-1"
               taskset -c 0-1 $UNITY
+            elif taskset -c 0 true 2>/dev/null; then
+              echo "taskset: cores 0-1 not usable here, Unity pinned to core 0"
+              taskset -c 0 $UNITY
             else
-              echo "taskset: NOT present in this image, Unity running unpinned"
+              echo "taskset: present but this container refuses the pin, Unity running unpinned"
               $UNITY
             fi
             code=$?
