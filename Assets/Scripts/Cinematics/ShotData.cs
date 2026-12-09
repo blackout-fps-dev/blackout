@@ -13,10 +13,19 @@ namespace Blackout.Cinematics
         public string faces;   // what the camera looks at, e.g. "the shop door"
     }
 
+    /// one impact on the frame: "at" seconds into the shot, "amp" in metres
+    [Serializable]
+    public class ShakeData
+    {
+        public float at;
+        public float amp;
+    }
+
     [Serializable]
     public class ShotData
     {
         public string id;
+        public string name;          // short label for the shot list and the debug log
         public string move;
         public float duration = 5f;
         public string anchor;
@@ -24,6 +33,13 @@ namespace Blackout.Cinematics
         public float fovFrom = 50f;
         public float fovTo = 50f;
         public float height = 1.6f;
+
+        // Battlefield-3 grammar fields
+        public bool firstPerson;     // true: the camera is Karim's own eyes, no anchor used
+        public float handheld;       // 0 = locked off, 0.02 = normal hand held drift
+        public ShakeData[] shake;    // impacts keyed to seconds inside the shot
+        public string light;         // the practical light that must be visible in the shot (Arabic note)
+
         public string line;
         public string lineEn;
         public string speaker;
@@ -35,6 +51,24 @@ namespace Blackout.Cinematics
         public float slowMoScale;
         public float slowMoSeconds;
         public float[] offset;
+    }
+
+    /// the chapter ending cinematic: closes on the bigger question
+    [Serializable]
+    public class EndingData
+    {
+        public string title;
+        public string question;
+        public ShotData[] shots;
+    }
+
+    /// one closing beat per campaign ending, inside epilogue.json
+    [Serializable]
+    public class EpilogueEnding
+    {
+        public string key;      // "A" | "B" | "C"
+        public string label;
+        public ShotData[] shots;
     }
 
     [Serializable]
@@ -51,5 +85,7 @@ namespace Blackout.Cinematics
         public AnchorData[] anchors;
         public ShotData[] shots;
         public ShotData[] moments;
+        public EndingData ending;          // null on mode_hay
+        public EpilogueEnding[] endings;   // only in epilogue.json
     }
 }

@@ -60,6 +60,11 @@ namespace Blackout.Cinematics
             }
             PlayerPrefs.DeleteKey("cs_seen_mode_hay");
             PlayerPrefs.DeleteKey("cs_seen_epilogue");
+            // the ending cinematics keep their own flags, one per chapter plus one per epilogue ending
+            for (int i = 1; i <= 6; i++) PlayerPrefs.DeleteKey("cs_seen_ch" + i + "_ending");
+            PlayerPrefs.DeleteKey("cs_seen_epilogue_end_A");
+            PlayerPrefs.DeleteKey("cs_seen_epilogue_end_B");
+            PlayerPrefs.DeleteKey("cs_seen_epilogue_end_C");
             PlayerPrefs.Save();
             Debug.Log("[CINEMA] seen flags cleared");
         }
@@ -86,6 +91,5 @@ namespace Blackout.Cinematics
             }
             Debug.Log("[CINEMA] cutscenes found: " + sceneToCutscene.Count);
         }
-
     }
 }

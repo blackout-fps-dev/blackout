@@ -26,6 +26,11 @@ namespace Blackout.Cinematics
         public static event Action<ShotData> ShotStarted;
         /// fires with the cutscene's music cue id at the start, and with an empty string at the end.
         public static event Action<string> MusicChanged;
+        /// the practical light the shot needs on screen (Arabic note from the shot list). Empty = none named.
+        public static event Action<string> LightChanged;
+
+        /// the shot on screen right now, null between cutscenes. Handy for debug overlays.
+        public static ShotData CurrentShot { get; private set; }
 
 
         Camera cam;
@@ -108,14 +113,49 @@ namespace Blackout.Cinematics
             return data;
         }
 
+        /// the chapter opening cutscene
         public static bool Play(string id, Action onDone = null)
         {
             CutsceneData data = Load(id);
             if (data == null || data.shots == null || data.shots.Length == 0) return false;
             if (Instance == null) CutsceneBootstrap.EnsureRig();
             if (Instance == null) return false;
-            Instance.StartCutscene(data, null, onDone);
+            Instance.StartCutscene(data, data.shots, false, "", onDone);
             return true;
+        }
+
+        /// the chapter ending cinematic: played when the chapter closes, after the last playable beat
+        public static bool PlayEnding(string id, Action onDone = null)
+        {
+            CutsceneData data = Load(id);
+            if (data == null || data.ending == null || data.ending.shots == null || data.ending.shots.Length == 0)
+            {
+                Debug.LogWarning("[CINEMA] no ending cinematic in " + id);
+                return false;
+            }
+            if (Instance == null) CutsceneBootstrap.EnsureRig();
+            if (Instance == null) return false;
+            Instance.StartCutscene(data, data.ending.shots, false, "_ending", onDone);
+            return true;
+        }
+
+        /// one closing beat of the epilogue, chosen by the campaign ending: key "A", "B" or "C"
+        public static bool PlayEpilogueEnding(string key, Action onDone = null)
+        {
+            CutsceneData data = Load("epilogue");
+            if (data == null || data.endings == null) return false;
+            for (int i = 0; i < data.endings.Length; i++)
+            {
+                EpilogueEnding e = data.endings[i];
+                if (e == null || e.key != key) continue;
+                if (e.shots == null || e.shots.Length == 0) return false;
+                if (Instance == null) CutsceneBootstrap.EnsureRig();
+                if (Instance == null) return false;
+                Instance.StartCutscene(data, e.shots, false, "_end_" + key, onDone);
+                return true;
+            }
+            Debug.LogWarning("[CINEMA] epilogue ending not found: " + key);
+            return false;
         }
 
         public static bool PlayMoment(string cutsceneId, string momentId, Action onDone = null)
@@ -128,7 +168,7 @@ namespace Blackout.Cinematics
                 if (m == null || m.id != momentId) continue;
                 if (Instance == null) CutsceneBootstrap.EnsureRig();
                 if (Instance == null) return false;
-                Instance.StartCutscene(data, m, onDone);
+                Instance.StartCutscene(data, new ShotData[] { m }, true, "", onDone);
                 return true;
             }
             Debug.LogWarning("[CINEMA] moment not found: " + cutsceneId + " / " + momentId);
@@ -148,13 +188,13 @@ namespace Blackout.Cinematics
             Instance.skipRequested = true;
         }
 
-        void StartCutscene(CutsceneData data, ShotData single, Action onDone)
+        void StartCutscene(CutsceneData data, ShotData[] shots, bool isMoment, string seenSuffix, Action onDone)
         {
             if (running != null) StopCoroutine(running);
-            running = StartCoroutine(Run(data, single, onDone));
+            running = StartCoroutine(Run(data, shots, isMoment, seenSuffix, onDone));
         }
 
-        IEnumerator Run(CutsceneData data, ShotData single, Action onDone)
+        IEnumerator Run(CutsceneData data, ShotData[] shots, bool isMoment, string seenSuffix, Action onDone)
         {
             cam = Camera.main;
             if (cam == null) cam = FindObjectOfType<Camera>();
@@ -175,25 +215,26 @@ namespace Blackout.Cinematics
             skipRequested = false;
             lastTapAt = -1f;
             if (CinematicStateChanged != null) CinematicStateChanged(true);
-            musicStarted = single == null;
+            musicStarted = !isMoment;
             if (musicStarted && MusicChanged != null) MusicChanged(data.music);
             Letterbox = data.letterbox;
             skipVisibleAt = Time.unscaledTime + Mathf.Max(0f, data.skipDelay);
-
-            ShotData[] shots = single != null ? new ShotData[] { single } : data.shots;
-            bool isMoment = single != null;
 
             for (int i = 0; i < shots.Length; i++)
             {
                 if (skipRequested) break;
                 ShotData shot = shots[i];
                 if (shot == null) continue;
+                CurrentShot = shot;
                 if (SubtitleChanged != null) SubtitleChanged(shot.line, shot.lineEn);
+                if (LightChanged != null) LightChanged(shot.light == null ? string.Empty : shot.light);
                 yield return StartCoroutine(RunShot(shot, isMoment));
             }
 
+            CurrentShot = null;
             Time.timeScale = 1f;
             if (SubtitleChanged != null) SubtitleChanged(string.Empty, string.Empty);
+            if (LightChanged != null) LightChanged(string.Empty);
             camT.position = savedPos;
             camT.rotation = savedRot;
             cam.fieldOfView = savedFov;
@@ -203,9 +244,9 @@ namespace Blackout.Cinematics
             IsPlaying = false;
             running = null;
 
-            if (single == null && !string.IsNullOrEmpty(data.seenKey))
+            if (!isMoment && !string.IsNullOrEmpty(data.seenKey))
             {
-                PlayerPrefs.SetInt(data.seenKey, 1);
+                PlayerPrefs.SetInt(data.seenKey + seenSuffix, 1);
                 PlayerPrefs.Save();
             }
 
@@ -233,75 +274,89 @@ namespace Blackout.Cinematics
             cam.fieldOfView = shot.fovFrom;
 
             float t = 0f;
+            float elapsed = 0f;
             float slowEnd = slow ? Time.unscaledTime + shot.slowMoSeconds : 0f;
 
             while (t < 1f)
             {
                 if (skipRequested) break;
 
-                t += Time.unscaledDeltaTime / dur;
+                float dt = Time.unscaledDeltaTime;
+                t += dt / dur;
+                elapsed += dt;
                 float e = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t));
                 Vector3 pos = fromPos;
                 Quaternion rot = LookRotation(fromPos);
 
-                switch (shot.move)
+                if (shot.firstPerson)
                 {
-                    case "dolly":
-                        pos = Vector3.Lerp(fromPos, toPos, e);
-                        rot = LookRotation(pos);
-                        break;
-
-                    case "crane":
-                        pos = Vector3.Lerp(fromPos, toPos, e);
-                        rot = LookRotation(pos);
-                        break;
-
-                    case "push":
-                        pos = fromPos;
-                        cam.fieldOfView = Mathf.Lerp(shot.fovFrom, shot.fovTo, e);
-                        rot = LookRotation(pos);
-                        break;
-
-                    case "orbit":
+                    // Karim's own eyes: no anchor, the camera sits in the player's head
+                    pos = EyePosition(elapsed);
+                    rot = LookRotation(pos);
+                }
+                else
+                {
+                    switch (shot.move)
                     {
-                        Vector3 pivot = PivotPoint();
-                        Vector3 arm = fromPos - pivot;
-                        pos = pivot + Quaternion.Euler(0f, orbitSweep * e, 0f) * arm;
-                        rot = Quaternion.LookRotation((pivot - pos).normalized, Vector3.up);
-                        break;
-                    }
+                        case "dolly":
+                            pos = Vector3.Lerp(fromPos, toPos, e);
+                            rot = LookRotation(pos);
+                            break;
 
-                    case "track":
-                    {
-                        if (lookTarget != null)
+                        case "crane":
+                            pos = Vector3.Lerp(fromPos, toPos, e);
+                            rot = LookRotation(pos);
+                            break;
+
+                        case "push":
+                            pos = fromPos;
+                            cam.fieldOfView = Mathf.Lerp(shot.fovFrom, shot.fovTo, e);
+                            rot = LookRotation(pos);
+                            break;
+
+                        case "orbit":
                         {
-                            Vector3 follow = fromPos + (lookTarget.position - toPos);
-                            pos = Vector3.Lerp(fromPos, follow, Mathf.Clamp01(t * 4f));
+                            Vector3 pivot = PivotPoint();
+                            Vector3 arm = fromPos - pivot;
+                            pos = pivot + Quaternion.Euler(0f, orbitSweep * e, 0f) * arm;
+                            rot = Quaternion.LookRotation((pivot - pos).normalized, Vector3.up);
+                            break;
                         }
-                        rot = LookRotation(pos);
-                        break;
-                    }
 
-                    case "whip":
-                    {
-                        pos = fromPos;
-                        float k = Mathf.Clamp01(t / 0.4f);
-                        Quaternion a = LookRotation(pos);
-                        Quaternion b = Quaternion.AngleAxis(60f, Vector3.up) * a;
-                        rot = Quaternion.Slerp(a, b, Mathf.SmoothStep(0f, 1f, k));
-                        break;
-                    }
+                        case "track":
+                        {
+                            if (lookTarget != null)
+                            {
+                                Vector3 follow = fromPos + (lookTarget.position - toPos);
+                                pos = Vector3.Lerp(fromPos, follow, Mathf.Clamp01(t * 4f));
+                            }
+                            rot = LookRotation(pos);
+                            break;
+                        }
 
-                    default: // handheld, and any unknown move, stays put with a light shake
-                    {
-                        pos = fromPos + new Vector3(
-                            (Mathf.PerlinNoise(Time.unscaledTime * 1.7f, 0.3f) - 0.5f) * 0.06f,
-                            (Mathf.PerlinNoise(0.7f, Time.unscaledTime * 1.9f) - 0.5f) * 0.06f,
-                            (Mathf.PerlinNoise(Time.unscaledTime * 1.3f, 0.9f) - 0.5f) * 0.06f);
-                        rot = LookRotation(pos);
-                        break;
+                        case "whip":
+                        {
+                            pos = fromPos;
+                            float k = Mathf.Clamp01(t / 0.4f);
+                            Quaternion a = LookRotation(pos);
+                            Quaternion b = Quaternion.AngleAxis(60f, Vector3.up) * a;
+                            rot = Quaternion.Slerp(a, b, Mathf.SmoothStep(0f, 1f, k));
+                            break;
+                        }
+
+                        default: // hand held, and any unknown move, holds the frame and drifts
+                            pos = fromPos;
+                            rot = LookRotation(pos);
+                            break;
                     }
                 }
+
+                // every shot is hand held in this grammar: drift, breathing, and the impact shake
+                pos += HandheldOffset(shot, elapsed);
+                Vector3 kick = ShakeOffset(shot, elapsed);
+                pos += kick;
+                if (kick.sqrMagnitude > 0f)
+                    rot = rot * Quaternion.Euler(-kick.y * 40f, kick.x * 40f, kick.z * 90f);
 
                 camT.position = pos;
                 camT.rotation = rot;
@@ -314,6 +369,46 @@ namespace Blackout.Cinematics
             cam.fieldOfView = shot.fovTo > 0f ? shot.fovTo : shot.fovFrom;
         }
 
+        /// hand held drift scaled by the shot's "handheld" value, with a slow breathing beat
+        Vector3 HandheldOffset(ShotData shot, float time)
+        {
+            float amount = Mathf.Clamp01(shot.handheld);
+            if (amount <= 0.0001f) return Vector3.zero;
+            float k = 0.015f + amount * 2.4f;
+            float breath = Mathf.Sin(time * 2.1f) * 0.3f;
+            return new Vector3(
+                (Mathf.PerlinNoise(time * 1.7f, 0.3f) - 0.5f) * k,
+                ((Mathf.PerlinNoise(0.7f, time * 1.9f) - 0.5f) + breath) * k,
+                (Mathf.PerlinNoise(time * 1.3f, 0.9f) - 0.5f) * k * 0.4f);
+        }
+
+        /// impacts written in the shot list: each entry kicks at its second and decays
+        Vector3 ShakeOffset(ShotData shot, float time)
+        {
+            if (shot.shake == null || shot.shake.Length == 0) return Vector3.zero;
+            Vector3 acc = Vector3.zero;
+            for (int i = 0; i < shot.shake.Length; i++)
+            {
+                ShakeData s = shot.shake[i];
+                if (s == null || time < s.at || s.amp <= 0f) continue;
+                float decay = Mathf.Exp(-(time - s.at) * 7f);
+                float amp = s.amp * decay;
+                acc += new Vector3(
+                    (Mathf.PerlinNoise(time * 42f, i * 3.1f) - 0.5f) * 2f,
+                    (Mathf.PerlinNoise(i * 5.7f, time * 47f) - 0.5f) * 2f,
+                    (Mathf.PerlinNoise(time * 31f, i * 7.3f) - 0.5f)) * amp;
+            }
+            return acc;
+        }
+
+        Vector3 EyePosition(float time)
+        {
+            if (player == null) return fromPos;
+            // a small walk bob so the insert reads as a body, not a floating camera
+            float bob = Mathf.Sin(time * 6.2f) * 0.012f;
+            return player.position + Vector3.up * 1.62f + Vector3.up * bob;
+        }
+
         void ResolveFrame(ShotData shot, bool isMoment)
         {
             fromAnchor = FindAnchor(shot.anchor);
@@ -321,6 +416,17 @@ namespace Blackout.Cinematics
             lookTarget = null;
             player = FindPlayer();
             float h = shot.height <= 0f ? 1.6f : shot.height;
+
+            if (shot.firstPerson)
+            {
+                // first person inserts bypass the third person anchors completely
+                fromPos = EyePosition(0f);
+                forwardDir = player != null ? player.forward : camT.forward;
+                if (toAnchor != null) lookTarget = toAnchor;
+                toPos = fromPos;
+                orbitSweep = 0f;
+                return;
+            }
 
             if (fromAnchor != null)
             {
@@ -412,6 +518,5 @@ namespace Blackout.Cinematics
             }
             pausedBehaviours.Clear();
         }
-
     }
 }
