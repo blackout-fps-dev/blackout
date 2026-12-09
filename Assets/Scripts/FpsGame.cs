@@ -219,6 +219,7 @@ public partial class FpsGame : MonoBehaviour
         Screen.sleepTimeout = SleepTimeout.NeverSleep;
 
         FpsSettings.Load(); LoadAtt(); Progress.Load(); FpsSettings.Apply(); Input.multiTouchEnabled = true;
+        StartPerfCounters();
         white = new Texture2D(1, 1); white.SetPixel(0, 0, Color.white); white.Apply();
 
         matGrey = LoadMat("Grey", new Color(0.55f, 0.56f, 0.58f), 0.1f);
@@ -3349,6 +3350,20 @@ public partial class FpsGame : MonoBehaviour
 
     // frame stats
     readonly float[] ft = new float[180]; int ftI; float statT, avgFps = 60f, lowFps = 60f, holdT; string holdWarn = "";
+    // The render counters the phone itself reports: without them "it feels slow" is the only
+    // measurement we have, and nobody can tell a draw-call problem from a shading one.
+    UnityEngine.Profiling.ProfilerRecorder drawCalls, setPasses;
+    void StartPerfCounters()
+    {
+        try
+        {
+            drawCalls = UnityEngine.Profiling.ProfilerRecorder.StartNew(UnityEngine.Profiling.ProfilerCategory.Render, "Draw Calls Count");
+            setPasses = UnityEngine.Profiling.ProfilerRecorder.StartNew(UnityEngine.Profiling.ProfilerCategory.Render, "SetPass Calls Count");
+        }
+        catch (System.Exception e) { Debug.LogWarning("PERF: render counters unavailable: " + e.Message); }
+    }
+    int DrawCalls { get { return drawCalls.Valid ? (int)drawCalls.LastValue : -1; } }
+    int SetPasses { get { return setPasses.Valid ? (int)setPasses.LastValue : -1; } }
 
     // audio
     readonly List<AudioClip> music = new List<AudioClip>(); int musicI;
@@ -4708,6 +4723,7 @@ public partial class FpsGame : MonoBehaviour
     void Update()
     {
         if (error != null || cc == null) return;
+        if (FpsSettings.viewDirty) { FpsSettings.viewDirty = false; ApplyViewDist(); }
         Progress.Tick();
         float raw = Time.unscaledDeltaTime;
         float dt = Mathf.Min(Time.deltaTime, 0.05f);
@@ -5031,7 +5047,8 @@ public partial class FpsGame : MonoBehaviour
             perfLogT = 0f;
             Debug.Log("PERF: fps=" + Mathf.RoundToInt(avgFps) + " low=" + Mathf.RoundToInt(lowFps) + " cap=" + FpsSettings.fpsCap +
                       " preset=" + FpsSettings.preset + " resScale=" + FpsSettings.resScale.ToString("0.00") +
-                      " shadowDistance=" + QualitySettings.shadowDistance + " msaa=" + FpsSettings.msaa);
+                      " shadowDistance=" + QualitySettings.shadowDistance + " msaa=" + FpsSettings.msaa +
+                      " draw=" + DrawCalls + " setpass=" + SetPasses + " view=" + FpsSettings.viewDist);
         }
         adaptT += dt; adaptCool -= dt;
         if (adaptT < 1.5f || adaptCool > 0f || avgFps < 2f) return;

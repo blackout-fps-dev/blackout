@@ -28,6 +28,10 @@ public static class FpsSettings
     public static int soldierVoice = 0;                  // 0 boy (default), 1 girl: which set of ten lines the squad speaks
     public static float hudOffX = 0f, hudOffY = 0f;      // -0.06..0.06 of the screen
     public static float viewDist = 120f;                 // metres before the fog closes
+    public static float particleBudget = 1f;             // share of the authored particles this level pays for
+    public static int movingCap = 24;                    // moving bodies the level keeps alive
+    public static int texLimit = 0;                      // mip levels dropped, 1 is half resolution
+    public static bool viewDirty;                        // a preset moved the view distance, the camera applies it
     public static float footsteps = 1f;
     public static int bloom = 1;            // 0 off, 1 low, 2 high
     public static int weaponAnim = 0;       // 0 FAST (shipped movement), 1 IDEAL (the authored pair, when it is in the build)
@@ -72,7 +76,7 @@ public static class FpsSettings
 
     public static void Load()
     {
-        preset = PlayerPrefs.GetInt("preset", 2);
+        preset = PlayerPrefs.GetInt("preset", 2); ApplyLevelTable(preset);
         fpsCap = PlayerPrefs.GetInt("fpsCap", 60);
         resScale = PlayerPrefs.GetFloat("resScale", 0.85f);
         shadows = PlayerPrefs.GetInt("shadows", 3);
@@ -192,6 +196,22 @@ public static class FpsSettings
             case 2: resScale = 0.85f; shadows = 3; msaa = 2; vignette = true; break;
             default: resScale = 1f; shadows = 3; msaa = 4; vignette = true; break;
         }
+        ApplyLevelTable(p);
+    }
+
+    // Everything a level owns besides resolution and shadows. It is one table on purpose: the four
+    // levels are a promise to the player, and a knob that lives somewhere else drifts away from it.
+    // Not persisted: the preset is what is stored, so these follow it every time it is read back.
+    public static void ApplyLevelTable(int p)
+    {
+        switch (p)
+        {
+            case 0: viewDist = 80f; bloom = 0; particleBudget = 0.40f; movingCap = 12; texLimit = 1; break;
+            case 1: viewDist = 120f; bloom = 1; particleBudget = 0.70f; movingCap = 16; texLimit = 0; break;
+            case 2: viewDist = 160f; bloom = 1; particleBudget = 1f; movingCap = 24; texLimit = 0; break;
+            default: viewDist = 220f; bloom = 2; particleBudget = 1f; movingCap = 32; texLimit = 0; break;
+        }
+        viewDirty = true;
     }
 
     // The scale the current preset asks for: the ceiling the adaptive scaler may climb back to once
@@ -208,6 +228,10 @@ public static class FpsSettings
         QualitySettings.antiAliasing = msaa;
         QualitySettings.anisotropicFiltering = AnisotropicFiltering.ForceEnable;
         ApplySceneShadows(mood);
+        // half the texture on the low level: the cheapest pixels a phone can buy, and the one the
+        // adaptive scaler never touches because it is a choice, not a reaction to heat
+        QualitySettings.globalTextureMipmapLimit = texLimit;
+        viewDirty = true;
         ApplyResolution();
         // HDR is what makes the bloom and the tone map read on a wide range instead of clipping at
         // white. It is on from the high preset up, and the build says out loud which preset the phone

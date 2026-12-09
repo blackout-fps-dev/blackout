@@ -312,7 +312,7 @@ public partial class FpsGame
             int cap = FpsSettings.fpsCap; bool ok = avgFps >= cap * 0.92f;
             // the counter the player turned on in settings: it was gated behind the dev overlay, so
             // SHOW FPS COUNTER could be ON and nothing was ever drawn
-            Txt(new Rect(W * 0.35f, H * 0.950f, W * 0.30f, H * 0.035f), Mathf.RoundToInt(avgFps) + " FPS  |  cap " + cap + "  |  low " + Mathf.RoundToInt(lowFps), hSmall, FS(0.022f), ok ? new Color(0.5f, 1f, 0.55f) : new Color(1f, 0.75f, 0.3f), TextAnchor.MiddleCenter);
+            Txt(new Rect(W * 0.35f, H * 0.950f, W * 0.30f, H * 0.035f), Mathf.RoundToInt(avgFps) + " FPS  |  cap " + cap + "  |  low " + Mathf.RoundToInt(lowFps) + "  |  dc " + DrawCalls, hSmall, FS(0.022f), ok ? new Color(0.5f, 1f, 0.55f) : new Color(1f, 0.75f, 0.3f), TextAnchor.MiddleCenter);
             if (DevHud && holdWarn.Length > 0) Txt(new Rect(W * 0.2f, H * 0.115f, W * 0.6f, H * 0.04f), holdWarn, hSmall, FS(0.024f), new Color(1f, 0.75f, 0.3f), TextAnchor.MiddleCenter);
         }
         if (DevHud) Txt(new Rect(W * 0.012f, H * 0.008f, W * 0.6f, H * 0.03f), Version, hSmall, FS(0.02f), new Color(1, 1, 1, 0.35f), TextAnchor.MiddleLeft);
