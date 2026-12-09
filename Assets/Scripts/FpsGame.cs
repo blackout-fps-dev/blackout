@@ -5676,7 +5676,9 @@ public partial class FpsGame : MonoBehaviour
             Brand(W * 0.5f, H * 0.5f, (Time.realtimeSinceStartup * 0.6f) % 1f, true, false);
             return;
         }
-        if (!Blackout.Cinematics.CinemaHooks.Active && (state == St.Playing || state == St.Paused)) DrawHudThemed();
+        // the hud belongs to the match only: drawing it behind a menu left the move stick, the ammo
+        // block and the map button poking out of the corners of every screen
+        if (!Blackout.Cinematics.CinemaHooks.Active && state == St.Playing) DrawHudThemed();
         switch (state)
         {
             case St.Splash: DrawSplash(); break;
@@ -6097,11 +6099,14 @@ public partial class FpsGame : MonoBehaviour
         if (MenuRow(new Rect(x, y + gap, rw, bh), "restart", Loc.T("pause.restart"), false)) StartGame();
         if (MenuRow(new Rect(x, y + gap * 2f, rw, bh), "gear", Loc.T("settings.title"), false)) { settingsFrom = St.Paused; SetState(St.Settings); }
         if (MenuRow(new Rect(x, y + gap * 3f, rw, bh), "exit", Loc.T("pause.quit"), false)) LeaveMatchToMenu();
-        if (ParaBtn(new Rect(W * 0.035f, H * 0.035f, W * 0.105f, H * 0.070f), Loc.T("pause.map"), false, false)) SetState(St.Map);
-        if (ParaBtn(new Rect(W * 0.035f, H * 0.118f, W * 0.105f, H * 0.070f), "MAPS", false, false)) SetState(St.MapPick);
+        // the map button sits in the menu column: at the top left corner it read as a piece of hud left
+        // on the screen. The second map button (MAPS, the picker) is gone: picking a map mid match only
+        // restarts it, and the main menu already offers that.
+        if (ParaBtn(new Rect(W * 0.5f - rw * 0.26f, y + gap * 4.15f, rw * 0.52f, bh * 0.78f), Loc.T("pause.map"), false, false)) SetState(St.Map);
         // the A/B switch for the lighting: same camera, same frame, the night stack off and then on,
-        // so two screenshots differ in nothing but the light. Hidden when the stack is not in the build.
-        if (NightFX.Active && ParaBtn(new Rect(W * 0.860f, H * 0.035f, W * 0.105f, H * 0.070f),
+        // so two screenshots differ in nothing but the light. A development tool, so a build does not
+        // draw it: DevHud is false there.
+        if (DevHud && NightFX.Active && ParaBtn(new Rect(W * 0.860f, H * 0.035f, W * 0.105f, H * 0.070f),
                 "A/B  FX " + (NightFX.ABOff ? "OFF" : "ON"), false, false))
         {
             NightFX.ToggleAB(); ApplyPost(); ApplyEnhance();

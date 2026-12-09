@@ -21,8 +21,11 @@ public partial class FpsGame
         new Color(0.33f, 0.33f, 0.30f),   // pale
     };
 
+    // ProjectSettings.asset is not in the repo, so Application.version arrives as 0 and the start
+    // screen read "BLACKOUT - v0". One number we own instead, bumped here.
+    const string BuildNumber = "0.6";
     // the long build string belongs in the log, not on a start screen
-    static string FrontVersion { get { return "BLACKOUT  -  v" + Application.version; } }
+    static string FrontVersion { get { return "BLACKOUT  -  v" + BuildNumber; } }
 
     static int lookModel, lookColor, lookGear, lookHelmet;
     static bool lookLoaded;

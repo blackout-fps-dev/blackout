@@ -40,7 +40,10 @@ public class MenuBackdrop : MonoBehaviour
             enabled = false;
             return;
         }
-        rt = new RenderTexture(RTW, RTH, 0, RenderTextureFormat.RGB565);
+        // ARGB32, not RGB565: five bits a channel, stretched by the bilinear filter, put green and red
+        // fringes round every bright edge of the blurred backdrop. The texture is 320x180, so the wider
+        // format costs nothing anyone can measure.
+        rt = new RenderTexture(RTW, RTH, 0, RenderTextureFormat.ARGB32);
         rt.filterMode = FilterMode.Bilinear;
         rt.wrapMode = TextureWrapMode.Clamp;
         rt.Create();
