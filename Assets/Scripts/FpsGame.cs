@@ -37,6 +37,7 @@ public partial class FpsGame : MonoBehaviour
     float health = 100f, hurtT, damageCd;
     // which way the last hit came from, for the direction indicator: 0 is straight ahead, +90 is right
     float hitDirDeg, hitDirT, regenDelay;
+    float whizzT;   // last time a round cracked past the player, so a burst does not stack into a buzz
     // grenade throw: 0 means no throw in progress, otherwise counts down through the wind-up
     float throwT; const float ThrowDur = 0.62f; Vector3 throwFrom; bool throwPin;
     int kills;
@@ -2564,7 +2565,19 @@ public partial class FpsGame : MonoBehaviour
                         if (isPlayer) Damage(clsDmg, e.t.position);
                         else if (ti >= 0) HitBot(enemies[ti], 14f, aim, (aim - eye).normalized, e);
                     }
-                    else Spark(aim);
+                    else
+                    {
+                        Spark(aim);
+                        // A round that misses still goes past the player's ear, and that crack is
+                        // what tells him he is being shot at instead of just that something sparked.
+                        // Within two metres of him, and one at a time: an automatic weapon puts six
+                        // rounds a second past a man, and six whizzes stacked is a buzz, not a fight.
+                        if (isPlayer && Sfx.I != null && Time.time - whizzT > 0.12f)
+                        {
+                            float near = Vector3.Distance(aim, cc.transform.position + Vector3.up * 1.62f);
+                            if (near < 2f) { whizzT = Time.time; Sfx.I.Whizz(); }
+                        }
+                    }
                     // a burst ends and a magazine runs out, and both cost him time in which he is
                     // not shooting at you: that pause is most of what makes a fight feel like one
                     e.mag--; e.burst--;
