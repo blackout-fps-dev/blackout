@@ -106,7 +106,7 @@ public partial class FpsGame : MonoBehaviour
     // He asked for the yard in daylight and for the soldiers to stop talking. Both are one switch so
     // either can be put back without hunting through the file.
     public static readonly bool DayLight = true;
-    const bool SoldierVoice = false;
+    const bool SquadVoiceOn = false;
     // how many soldiers a side has. This is the single most expensive thing on a phone, so it is
     // what the quality preset scales: 3 a side on the lowest, 6 on ultra. Set from FpsSettings.preset
     // before the squad is spawned.
@@ -1910,7 +1910,7 @@ public partial class FpsGame : MonoBehaviour
     {
         // He asked for the man's voice out of the fight. Weapon, footstep and explosion audio is
         // untouched; every vocal line goes through Say, so this one switch removes all of it.
-        if (!SoldierVoice) return;
+        if (!SquadVoiceOn) return;
         if (e == null || e.src == null || pool == null || pool.Length == 0) return;
         if (gap > 0f && Time.time < e.voiceCd) return;
         e.voiceCd = Time.time + gap + UnityEngine.Random.Range(0f, 1.5f);
@@ -1920,7 +1920,7 @@ public partial class FpsGame : MonoBehaviour
 
     void Say(Enemy e, AudioClip c, float vol, float gap)
     {
-        if (!SoldierVoice) return;
+        if (!SquadVoiceOn) return;
         if (e == null || e.src == null || c == null) return;
         if (gap > 0f && Time.time < e.voiceCd) return;
         e.voiceCd = Time.time + gap + UnityEngine.Random.Range(0f, 1.5f);
@@ -1936,7 +1936,7 @@ public partial class FpsGame : MonoBehaviour
     static int callLogs;
     void SquadCall(Enemy e, int kind)
     {
-        if (!SoldierVoice || e == null || e.src == null) return;
+        if (!SquadVoiceOn || e == null || e.src == null) return;
         if (e.team < 0 || e.team > 1) return;
         if (Time.time < callT[e.team]) return;
         AudioClip c = kind == 0 ? cCallContact : kind == 1 ? cCallCover : cCallMove;
@@ -2145,7 +2145,7 @@ public partial class FpsGame : MonoBehaviour
                 if (first) e.react = UnityEngine.Random.Range(0.14f, 0.30f) * (e.kind == 1 ? 0.72f : e.kind == 2 ? 1.3f : 1f);
                 e.lastSeen = 0f; e.lastKnown = tp;
                 e.aware = Mathf.Min(1f, e.aware + dt * 4.2f);
-                if (first) { Say(e, voiceShout, 0.85f, 3f); SquadCall(e, 0); }
+                if (first) { SoldierVoice.Say(SoldierVoice.Line.Spot); }
             }
             else
             {
@@ -2234,7 +2234,7 @@ public partial class FpsGame : MonoBehaviour
                     e.st = next; e.stT = 0f; e.cover = Vector3.zero; e.peek = Vector3.zero; e.flankSide = UnityEngine.Random.value < 0.5f ? -1 : 1;
                     e.supA = Vector3.zero; e.supB = Vector3.zero; e.supToB = false;
                     // the man who is about to run asks the one with the trigger to keep firing
-                    if ((next == AIState.Cover || next == AIState.Flank) && !e.pairShooter) SquadCall(e, 1);
+                    if ((next == AIState.Cover || next == AIState.Flank) && !e.pairShooter) SoldierVoice.Say(SoldierVoice.Line.Cover);
                 }
             }
             Vector3 goal = ep; bool move = false; bool hunting = false;
@@ -2322,7 +2322,7 @@ public partial class FpsGame : MonoBehaviour
                     {
                         Explode(e.lastKnown);
                         e.nadeCd = UnityEngine.Random.Range(18f, 30f);
-                        Say(e, cCallGrenade, 0.9f, 0f);
+                        SoldierVoice.Say(SoldierVoice.Line.Grenade);
                     }
                     if (e.stT > 1.2f) { e.st = AIState.Advance; e.stT = 0f; }
                     break;
@@ -2333,7 +2333,7 @@ public partial class FpsGame : MonoBehaviour
                     // "they are standing, they are not running" in the screenshot. With no contact for
                     // nine seconds he hunts now - the player's position, through the waypoint graph.
                     bool huntsNow = e.lastSeen > 9f && cc != null;
-                    if (huntsNow && !e.hunted) SquadCall(e, 2);
+                    if (huntsNow && !e.hunted) SoldierVoice.Say(SoldierVoice.Line.Backup);
                     e.hunted = huntsNow;
                     hunting = huntsNow;
                     var advGoal = hunting ? cc.transform.position : e.lastKnown;
@@ -2645,7 +2645,7 @@ public partial class FpsGame : MonoBehaviour
         Vector3 hd = from - cc.transform.position; hd.y = 0f;
         if (hd.sqrMagnitude > 0.01f) { hitDirDeg = Mathf.DeltaAngle(yaw, Mathf.Atan2(hd.x, hd.z) * Mathf.Rad2Deg); hitDirT = 1.4f; }
         if (FpsSettings.shake > 0) { shakeAmp = Mathf.Max(shakeAmp, FpsSettings.shake == 2 ? 0.55f : 0.3f); shakeT = Mathf.Max(shakeT, 0.16f); }
-        if (Sfx.I != null && SoldierVoice) Sfx.I.Pain(health);   // the player's own pain grunt too
+        SoldierVoice.Say(SoldierVoice.Line.Hurt);   // the player's own grunt when he is hit
         if (health <= 0 && !dead)
         {
             health = 0; dead = true; deadT = 0; Progress.EndRound(kills);
@@ -4366,7 +4366,7 @@ public partial class FpsGame : MonoBehaviour
     {
         reloadTotal = wpns[curW].reloadTime; reloadT = reloadTotal; reloadStage = 0; adsTarget = 0f;
         if (Sfx.I != null) Sfx.I.Reload();
-        if (sVoice != null && cCallReload != null) { sVoice.pitch = UnityEngine.Random.Range(0.94f, 1.04f); sVoice.PlayOneShot(cCallReload, 0.85f); }
+        SoldierVoice.Say(SoldierVoice.Line.Reloading);
     }
 
     void Footstep(float hs)
@@ -6249,6 +6249,8 @@ public partial class FpsGame : MonoBehaviour
             Row(lx, y, Loc.L("HUD SIZE")); int hz = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { Loc.L("SMALL"), Loc.L("MEDIUM"), Loc.L("LARGE") }, FpsSettings.hudSize);
             if (hz != FpsSettings.hudSize) { FpsSettings.hudSize = hz; changed = true; } y += rh * 1.14f;
             if (HudStyleRow(lx, y, cx, cw, rh)) changed = true; y += rh * 1.14f;
+            Row(lx, y, Loc.L("SOLDIER VOICE")); int sv = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { Loc.L("BOY"), Loc.L("GIRL") }, FpsSettings.soldierVoice);
+            if (sv != FpsSettings.soldierVoice) { FpsSettings.soldierVoice = sv; SoldierVoice.Apply(); changed = true; } y += rh * 1.14f;
             Row(lx, y, Loc.L("MINIMAP SIZE")); int mm = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { Loc.L("SMALL"), Loc.L("MEDIUM"), Loc.L("LARGE") }, FpsSettings.minimap);
             if (mm != FpsSettings.minimap) { FpsSettings.minimap = mm; changed = true; } y += rh * 1.14f;
             Row(lx, y, Loc.L("CROSSHAIR")); int cr = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { Loc.L("DOT"), Loc.L("CROSS"), Loc.L("DYNAMIC") }, FpsSettings.crosshair);
