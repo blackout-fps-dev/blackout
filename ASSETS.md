@@ -18,6 +18,7 @@ the "Replace before release" column is what has to be cleared before publishing.
 | Warfork free soundpacks, `cc0` folder (grenade throw/bounce/boom, ricochet, impact, jump, land, gibs, distant fire) | grenade and impact audio, movement | github.com/TeamForbiddenLLC/warfork-free-soundpacks | CC0 1.0 | no |
 | "War Theme" (Spring Spring), "The Final Battle" (skrjablin), "Epic March Loop" (Eldritch Grim) | the music rotation, alongside the owner's own track | opengameart.org | CC0 1.0 | no |
 | Night sky HDR | skybox | Poly Haven | CC0 | no |
+| Abu Selim character mesh, 2 textures and 7 animation clips (`Models/Char/abu_selim_noface`, `Models/Anim/AbuSelim/`) | a playable character | made for this project on a Mixamo humanoid rig | project-owned mesh and textures; clips authored on the Mixamo rig | no, but the Mixamo terms apply to the rig and must be checked before a public release |
 | Menu music and sprint recording | audio | recorded by the user | owned by the user | no |
 | Voice callouts | squad callouts | generated TTS for this project | generated for the user | no |
 | Camo uniform, helmet and gear materials | soldier look | generated in the game's own code | original work | no |
