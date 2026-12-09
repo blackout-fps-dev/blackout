@@ -1,0 +1,64 @@
+newmtl wood
+Ka 0 0 0
+Kd 0.440 0.310 0.190
+Ks 0.04 0.04 0.04
+Ns 20
+d 1
+illum 2
+
+newmtl wood2
+Ka 0 0 0
+Kd 0.560 0.410 0.250
+Ks 0.04 0.04 0.04
+Ns 20
+d 1
+illum 2
+
+newmtl wood3
+Ka 0 0 0
+Kd 0.340 0.230 0.140
+Ks 0.04 0.04 0.04
+Ns 20
+d 1
+illum 2
+
+newmtl fish
+Ka 0 0 0
+Kd 0.600 0.630 0.650
+Ks 0.04 0.04 0.04
+Ns 20
+d 1
+illum 2
+
+newmtl fish2
+Ka 0 0 0
+Kd 0.520 0.560 0.620
+Ks 0.04 0.04 0.04
+Ns 20
+d 1
+illum 2
+
+newmtl ice
+Ka 0 0 0
+Kd 0.800 0.870 0.890
+Ks 0.04 0.04 0.04
+Ns 20
+d 1
+illum 2
+
+newmtl dark
+Ka 0 0 0
+Kd 0.180 0.190 0.200
+Ks 0.04 0.04 0.04
+Ns 20
+d 1
+illum 2
+
+newmtl nail
+Ka 0 0 0
+Kd 0.350 0.350 0.360
+Ks 0.04 0.04 0.04
+Ns 20
+d 1
+illum 2
+

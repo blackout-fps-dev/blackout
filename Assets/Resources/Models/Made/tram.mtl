@@ -1,0 +1,56 @@
+newmtl blue
+Ka 0 0 0
+Kd 0.220 0.400 0.580
+Ks 0.04 0.04 0.04
+Ns 20
+d 1
+illum 2
+
+newmtl cream
+Ka 0 0 0
+Kd 0.840 0.810 0.720
+Ks 0.04 0.04 0.04
+Ns 20
+d 1
+illum 2
+
+newmtl dark
+Ka 0 0 0
+Kd 0.180 0.190 0.200
+Ks 0.04 0.04 0.04
+Ns 20
+d 1
+illum 2
+
+newmtl glass
+Ka 0 0 0
+Kd 0.200 0.240 0.280
+Ks 0.04 0.04 0.04
+Ns 20
+d 1
+illum 2
+
+newmtl steel
+Ka 0 0 0
+Kd 0.320 0.340 0.360
+Ks 0.04 0.04 0.04
+Ns 20
+d 1
+illum 2
+
+newmtl roof
+Ka 0 0 0
+Kd 0.720 0.710 0.660
+Ks 0.04 0.04 0.04
+Ns 20
+d 1
+illum 2
+
+newmtl light
+Ka 0 0 0
+Kd 0.920 0.900 0.780
+Ks 0.04 0.04 0.04
+Ns 20
+d 1
+illum 2
+

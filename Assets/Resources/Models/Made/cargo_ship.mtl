@@ -1,0 +1,88 @@
+newmtl hull
+Ka 0 0 0
+Kd 0.240 0.270 0.300
+Ks 0.04 0.04 0.04
+Ns 20
+d 1
+illum 2
+
+newmtl boot
+Ka 0 0 0
+Kd 0.420 0.180 0.160
+Ks 0.04 0.04 0.04
+Ns 20
+d 1
+illum 2
+
+newmtl deck
+Ka 0 0 0
+Kd 0.400 0.370 0.330
+Ks 0.04 0.04 0.04
+Ns 20
+d 1
+illum 2
+
+newmtl white
+Ka 0 0 0
+Kd 0.800 0.800 0.780
+Ks 0.04 0.04 0.04
+Ns 20
+d 1
+illum 2
+
+newmtl red
+Ka 0 0 0
+Kd 0.450 0.160 0.140
+Ks 0.04 0.04 0.04
+Ns 20
+d 1
+illum 2
+
+newmtl c1
+Ka 0 0 0
+Kd 0.520 0.280 0.180
+Ks 0.04 0.04 0.04
+Ns 20
+d 1
+illum 2
+
+newmtl c2
+Ka 0 0 0
+Kd 0.220 0.360 0.440
+Ks 0.04 0.04 0.04
+Ns 20
+d 1
+illum 2
+
+newmtl c3
+Ka 0 0 0
+Kd 0.280 0.400 0.280
+Ks 0.04 0.04 0.04
+Ns 20
+d 1
+illum 2
+
+newmtl c4
+Ka 0 0 0
+Kd 0.550 0.520 0.450
+Ks 0.04 0.04 0.04
+Ns 20
+d 1
+illum 2
+
+newmtl rail
+Ka 0 0 0
+Kd 0.620 0.600 0.560
+Ks 0.04 0.04 0.04
+Ns 20
+d 1
+illum 2
+
+newmtl dark
+Ka 0 0 0
+Kd 0.180 0.190 0.200
+Ks 0.04 0.04 0.04
+Ns 20
+d 1
+illum 2
+

@@ -1,0 +1,48 @@
+newmtl net
+Ka 0 0 0
+Kd 0.400 0.420 0.380
+Ks 0.04 0.04 0.04
+Ns 20
+d 1
+illum 2
+
+newmtl cork
+Ka 0 0 0
+Kd 0.540 0.410 0.250
+Ks 0.04 0.04 0.04
+Ns 20
+d 1
+illum 2
+
+newmtl float
+Ka 0 0 0
+Kd 0.720 0.360 0.160
+Ks 0.04 0.04 0.04
+Ns 20
+d 1
+illum 2
+
+newmtl steel
+Ka 0 0 0
+Kd 0.600 0.620 0.640
+Ks 0.04 0.04 0.04
+Ns 20
+d 1
+illum 2
+
+newmtl rope
+Ka 0 0 0
+Kd 0.500 0.430 0.300
+Ks 0.04 0.04 0.04
+Ns 20
+d 1
+illum 2
+
+newmtl knot
+Ka 0 0 0
+Kd 0.440 0.380 0.260
+Ks 0.04 0.04 0.04
+Ns 20
+d 1
+illum 2
+

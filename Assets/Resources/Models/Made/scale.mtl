@@ -1,0 +1,40 @@
+newmtl brass
+Ka 0 0 0
+Kd 0.580 0.440 0.210
+Ks 0.04 0.04 0.04
+Ns 20
+d 1
+illum 2
+
+newmtl brass2
+Ka 0 0 0
+Kd 0.700 0.550 0.280
+Ks 0.04 0.04 0.04
+Ns 20
+d 1
+illum 2
+
+newmtl steel
+Ka 0 0 0
+Kd 0.550 0.570 0.600
+Ks 0.04 0.04 0.04
+Ns 20
+d 1
+illum 2
+
+newmtl dark
+Ka 0 0 0
+Kd 0.180 0.190 0.200
+Ks 0.04 0.04 0.04
+Ns 20
+d 1
+illum 2
+
+newmtl wood
+Ka 0 0 0
+Kd 0.440 0.310 0.190
+Ks 0.04 0.04 0.04
+Ns 20
+d 1
+illum 2
+
