@@ -2713,6 +2713,9 @@ public partial class FpsGame : MonoBehaviour
                 {
                     if (actLogs < 160) { actLogs++; Debug.Log("SOLDIER ACT " + e.t.name + " " + e.role + " " + e.st + "->" + next + " seen=" + (canSee ? 1 : 0) + " aware=" + e.aware.ToString("0.00") + " d=" + d.ToString("0") + " mag=" + e.mag + " react=" + e.react.ToString("0.00")); }
                     e.st = next; e.stT = 0f; e.cover = Vector3.zero; e.peek = Vector3.zero;
+                    // a sweep budget belongs to one alert: left over, the next noise he hears would
+                    // be dropped on the first frame because the counter was already spent
+                    e.sweep = 0; e.sweepTo = Vector3.zero;
                     // fixed per man rather than rolled, so the two men of a pair split left and right
                     // and the same man always comes round the same side
                     e.flankSide = ((e.pair + e.kind) & 1) == 0 ? -1 : 1;
