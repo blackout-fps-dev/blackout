@@ -209,14 +209,6 @@ public class BlackoutEgyptBlockBuilder : EditorWindow
         const string src = PrefabDir + "/BlackoutEgyptBlock.prefab";
         const string dst = "Assets/Resources/Maps/BlackoutEgyptBlock.prefab";
         if (!File.Exists(src))
-        {
-            // the block is built earlier in the same session, so a missing prefab here means that
-            // build did not reach its save. Try once more before failing, and say what was missing.
-            Debug.LogWarning("CITY: " + src + " missing, rebuilding the street block once");
-            try { Build(); } catch (System.Exception e) { Debug.LogError("CITY: rebuild threw " + e); }
-            AssetDatabase.Refresh();
-        }
-        if (!File.Exists(src))
             throw new System.Exception("CITY: " + src + " was not written, refusing to build without the street block" +
                 " (facade kit " + (File.Exists(ModelDir + "/modular_urban_apartments_facade.fbx") ? "present" : "MISSING") +
                 ", Prefabs folder " + (AssetDatabase.IsValidFolder(PrefabDir) ? "ok" : "MISSING") + ")");
