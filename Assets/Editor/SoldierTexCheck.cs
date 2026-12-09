@@ -27,12 +27,12 @@ public static class SoldierTexCheck
                 mats++;
                 var tex = m.HasProperty("_MainTex") ? m.GetTexture("_MainTex") as Texture2D : null;
                 if (tex != null) maps++;
-                sb.Append(" [").Append(m.name).Append(':')
+                sb.Append(" [").Append(m.name).Append('/').Append(m.shader != null ? m.shader.name : "no shader").Append(':')
                   .Append(tex != null ? tex.name + " " + tex.width + "x" + tex.height : "no-map").Append(']');
             }
         }
         if (maps == 0)
-            Debug.LogWarning("SOLDIERTEX: " + mats + " material(s), no diffuse map on any of them: the soldier will render flat");
+            Debug.LogWarning("SOLDIERTEX: " + mats + " material(s), no diffuse map on any of them: the soldier will render flat" + sb.ToString());
         else
             Debug.Log("SOLDIERTEX: " + mats + " material(s), " + maps + " with a diffuse map" + sb.ToString());
     }
