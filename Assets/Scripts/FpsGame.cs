@@ -6133,13 +6133,13 @@ public partial class FpsGame : MonoBehaviour
         CrimsonBack(0.82f);
         if (UiBtn(new Rect(W * 0.03f, H * 0.04f, H * 0.11f, H * 0.11f), "", "back", false)) SetState(St.Menu);
         Txt(new Rect(0, H * 0.05f, W, H * 0.09f), "SELECT MAP", sBig, FS(0.055f), CInk, TextAnchor.MiddleCenter);
-        Txt(new Rect(0, H * 0.14f, W, H * 0.05f), Maps.DemoCount + " maps, all at the street's scale or bigger", sSmall, FS(0.021f), CDim, TextAnchor.MiddleCenter);
-        int n = Maps.DemoCount, cols = 2, rows = (n + cols - 1) / cols;
+        Txt(new Rect(0, H * 0.14f, W, H * 0.05f), Maps.Count + " maps, all at the street's scale or bigger", sSmall, FS(0.021f), CDim, TextAnchor.MiddleCenter);
+        int n = Maps.Count, cols = n > 8 ? 3 : 2, rows = (n + cols - 1) / cols;
         float gw = W * 0.90f, gh = H * 0.68f, cw = gw / cols, ch = gh / rows;
         float x0 = (W - gw) * 0.5f, y0 = H * 0.20f;
         for (int k = 0; k < n; k++)
         {
-            int i = Maps.DemoAt(k);
+            int i = Maps.PickerAt(k);
             int c = k % cols, r = k / cols;
             var rect = new Rect(x0 + c * cw + cw * 0.03f, y0 + r * ch + ch * 0.06f, cw * 0.94f, ch * 0.62f);
             if (ParaBtn(rect, Maps.All[i].name, i == Level.Index, false)) PickMap(i);

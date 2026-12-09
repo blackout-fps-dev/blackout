@@ -693,6 +693,34 @@ public static class Maps
         true,   // DISTRICT the Egyptian block
     };
 
+    // The picker used to show only the four demo maps. Every map in All is playable, so it now shows
+    // all of them, in an order that means something: the four the demo was built around first, then
+    // the street-level maps, then the interiors, then the vertical and industrial ones.
+    public static readonly int[] PickerOrder =
+    {
+        7,   // MARKET
+        11,  // BUILDING
+        12,  // CORNICHE
+        13,  // DISTRICT
+        1,   // STREET
+        5,   // SQUARE
+        2,   // EGYPT
+        4,   // METRO
+        6,   // WAREHOUSE
+        8,   // GARAGE
+        9,   // ROOFTOP
+        10,  // DEPOT
+        3,   // YARD
+        0,   // PORT
+    };
+
+    // k-th entry of the picker, as an index into All
+    public static int PickerAt(int k)
+    {
+        if (PickerOrder.Length == All.Length) return PickerOrder[Mathf.Clamp(k, 0, PickerOrder.Length - 1)];
+        return Mathf.Clamp(k, 0, All.Length - 1);
+    }
+
     public static int DemoCount
     {
         get
