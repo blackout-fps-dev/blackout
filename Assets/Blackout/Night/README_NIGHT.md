@@ -111,6 +111,25 @@ var rain = go.AddComponent<BlackoutRain>();   rain.follow = playerTransform; rai
 - شيدر الورق/القماش بياخد وزنه من `|v.vertex.y|`، فالبيفوت لازم يكون عند قاعدة النبتة أو عند الحد المعلّق للقماش.
 - مفيش ظلال من أضواء الشارع (تكلفة عالية على الموبايل)؛ الظل الوحيد من ضوء القمر.
 
+
+## البحر (BlackoutSea)
+
+سطح مية واحد بشيدر `Blackout/Water`: طبقتين نورمال بيتزحلقوا بسرعات مختلفة، لون عمق غامق،
+ولمعة عند زاوية النظر بدل الانعكاس، وسبيكولار حقيقي من القمر وأعمدة النور. صفر شغل في C# كل فريم
+(الشيدر بيقرأ `_Time` بنفسه)، وصفر انعكاسات: لا reflection probe ولا cubemap ولا planar.
+
+```csharp
+var sea = seaGo.AddComponent<BlackoutSea>();   // على GameObject فاضي عند منسوب المية
+sea.size = new Vector2(900f, 900f);
+sea.tileA = 14f; sea.tileB = 31f;              // متر لكل تكرار
+```
+
+المستوى: Low بيحوّله لسطح ساكن أوتوماتيك (`WaterMode.Still`)، Medium/High بيلفوا.
+**لو الشيدر طلع أغلى من جزء من المللي ثانية على الـLow:** خلي `BlackoutNightSettings.WaterMode`
+ترجع `Still` لكل المستويات — الكورنيش بيخسر الحركة بس.
+
+التكلفة: سطح lit واحد بيغطي قد ثلث الشاشة لما تبص للبحر، بلاي سترتينج + سبيكولار. مش باس إضافي.
+
 ## التكستشرات
 
 `T_Wet_Pavers_*` و `T_Wet_Concrete_*`: نسخة مبلولة من مواد المكتبة — ألبييدو أغمق 42%،
@@ -119,3 +138,4 @@ var rain = go.AddComponent<BlackoutRain>();   rain.follow = playerTransform; rai
 `T_Window_Glow_Cool/Warm`، `T_Shop_Glow_Cool`: خرائط إيميشِن للشبابيك والواجهات.
 `T_Leaf_Cluster`، `T_Cloth_Awning`: cutout للنبات والقماش.
 `T_Rain_Streak`: شكل قطرة المطر.
+`T_Water_Normal_A/B`: تموجات متكررة (14 م و31 م لكل تكرار) للبحر.

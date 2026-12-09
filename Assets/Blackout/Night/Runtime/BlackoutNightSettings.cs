@@ -106,6 +106,22 @@ namespace Blackout.Night
             }
         }
 
+        // ---- sea. Low tier goes to a still surface: if the scrolling water ever
+        // costs more than a fraction of a millisecond on the low tier, set
+        // WaterMode to Still for every tier and the corniche loses only the motion.
+        public static WaterMode WaterMode
+        {
+            get { return Tier == NightTier.Low ? WaterMode.Still : WaterMode.Scroll; }
+        }
+
+        public static float WaterSmoothness
+        {
+            get
+            {
+                switch (Tier) { case NightTier.Low: return 0.78f; case NightTier.High: return 0.90f; default: return 0.86f; }
+            }
+        }
+
         public static bool RainEnabled { get { return Tier != NightTier.Low; } }
         public static bool BreezeEnabled { get { return true; } }
     }
