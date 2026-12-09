@@ -4655,6 +4655,7 @@ public partial class FpsGame : MonoBehaviour
         float hk = Pat(curW, shotIdx) * 2.2f * ae + UnityEngine.Random.Range(-0.05f, 0.05f);
         idleT = 0f;
         pitch -= vk; yaw += hk; recoilVis += vk * 1.2f; recoil = 1f; spreadAdd += 0.22f;
+        if (handsRig != null) handsRig.Fire();
         MuzzleFlash();
         if (curW != 4)
         {

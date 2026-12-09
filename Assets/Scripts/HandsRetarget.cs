@@ -21,8 +21,8 @@ public class HandsRetarget
     GameObject sampler;
     Transform[] src, dst;
     Quaternion[] srcRest, dstRest;
-    AnimationClip idle, walk, run, reload;
-    float tIdle, tWalk, tRun, tReload;
+    AnimationClip idle, walk, run, reload, fire;
+    float tIdle, tWalk, tRun, tReload, tFire, fireLeft;
     Quaternion[] acc;
     public bool ok;
     public string why = "not built";
@@ -52,11 +52,12 @@ public class HandsRetarget
             dstRest[i] = dst[i].localRotation;
         }
 
-        idle = Clip("rifle_idle");
-        walk = Clip("rifle_walk");
-        run = Clip("rifle_run");
-        reload = Clip("reload");
-        if (idle == null) { why = "rifle_idle is not in Resources/Mixamo"; return; }
+        idle = Clip("fp_rifle_idle");
+        walk = Clip("fp_rifle_walk");
+        run = Clip("fp_rifle_run");
+        reload = Clip("fp_rifle_reload");
+        fire = Clip("fp_rifle_fire");
+        if (idle == null) { why = "fp_rifle_idle is not in Resources/Mixamo"; return; }
         // A clip whose bone paths do not match the sampler binds nothing and leaves every bone at its rest
         // pose, which would look exactly like the retarget quietly doing nothing. Sample it twice and make
         // sure the arm actually moves before switching it on.
@@ -64,12 +65,19 @@ public class HandsRetarget
         Quaternion a0 = src[0].localRotation;
         idle.SampleAnimation(sampler, Mathf.Max(0.02f, idle.length * 0.5f));
         float moved = Quaternion.Angle(a0, src[0].localRotation);
-        if (moved < 0.5f) { why = "rifle_idle binds nothing on the sampler, arm moved " + moved.ToString("F2") + " deg"; return; }
+        if (moved < 0.5f) { why = "fp_rifle_idle binds nothing on the sampler, arm moved " + moved.ToString("F2") + " deg"; return; }
         idle.SampleAnimation(sampler, 0f);
         acc = new Quaternion[SrcNames.Length];
         ok = true;
         why = "ok";
-        Debug.Log("HANDS: retarget on, clips idle=" + Len(idle) + " walk=" + Len(walk) + " run=" + Len(run) + " reload=" + Len(reload));
+        Debug.Log("HANDS: retarget on, clips idle=" + Len(idle) + " walk=" + Len(walk) + " run=" + Len(run)
+            + " reload=" + Len(reload) + " fire=" + Len(fire));
+    }
+
+    // one shot, restarted on every round so a burst keeps snapping
+    public void Fire()
+    {
+        if (fire != null) fireLeft = fire.length;
     }
 
     static string Len(AnimationClip c) { return c == null ? "none" : c.length.ToString("F2") + "s"; }
@@ -115,6 +123,13 @@ public class HandsRetarget
             Add(walk, Ref(ref tWalk, dt, walk), walkW, ref total);
             Add(run, Ref(ref tRun, dt, run), runW, ref total);
             if (total <= 0f) Add(idle, Ref(ref tIdle, dt, idle), 1f, ref total);   // never leave the arms unposed
+        }
+        // a shot rides on top of whatever the arms are doing, at a weight that wins but does not snap
+        if (fireLeft > 0f && fire != null)
+        {
+            fireLeft -= dt;
+            tFire = Mathf.Clamp(fire.length - fireLeft, 0f, fire.length);
+            Add(fire, tFire, 0.85f, ref total);
         }
         if (total <= 0f) return;
         for (int i = 0; i < dst.Length; i++)

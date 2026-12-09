@@ -308,6 +308,11 @@ public class HandsRig : MonoBehaviour
         rIdle = 1f - w; rWalk = w * (1f - r); rRun = w * r; rReload = reload01;
     }
 
+    public void Fire()
+    {
+        if (retarget != null && retarget.ok) retarget.Fire();
+    }
+
     // the gltf node names all carry an index suffix (PBody_058), so match on the stem
     static Transform BoneNamed(Transform t, string stem)
     {
