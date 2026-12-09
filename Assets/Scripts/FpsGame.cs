@@ -2760,7 +2760,7 @@ public partial class FpsGame : MonoBehaviour
         SoldierVoice.Say(SoldierVoice.Line.Hurt);   // the player's own grunt when he is hit
         // the round landing on him, not just the screen flashing red: a gasp that gets shorter and
         // louder the closer he is to going down
-        if (Sfx.I != null) Sfx.I.Pain(health);
+        if (Sfx.I != null) { Sfx.I.Pain(health); Sfx.I.HitArmor(); }   // his own gasp plus the round landing on the vest
         if (health <= 0 && !dead)
         {
             health = 0; dead = true; deadT = 0; Progress.EndRound(kills);
@@ -2775,17 +2775,19 @@ public partial class FpsGame : MonoBehaviour
     // with him: the knees give first, the head tips over to one side, the rifle drops out of frame,
     // and the last thing heard is his own gasp and the weight of him hitting the floor.
     Vector3 dCamPos0, dCamEul0, dWpnPos0, dWpnEul0;
+    bool dLanded;
     void BeginDeath()
     {
         dCamPos0 = camRig != null ? camRig.localPosition : Vector3.zero;
         dCamEul0 = camRig != null ? camRig.localRotation.eulerAngles : Vector3.zero;
         if (weapon != null) { dWpnPos0 = weapon.localPosition; dWpnEul0 = weapon.localRotation.eulerAngles; }
-        if (Sfx.I != null) { Sfx.I.Pain(0f); Sfx.I.Gibs(); }
+        dLanded = false;
         SoldierVoice.Say(SoldierVoice.Line.Hurt);
     }
 
     void TickDeath(float dt)
     {
+        if (!dLanded && deadT >= 1.02f) { dLanded = true; if (Sfx.I != null) Sfx.I.BodyFall(); }
         float k = Mathf.Clamp01(deadT / 1.15f);
         float e = 1f - Mathf.Pow(1f - k, 3f);            // fast at first, settling as he lands
         float roll = Mathf.Clamp01((deadT - 0.35f) / 0.8f);
