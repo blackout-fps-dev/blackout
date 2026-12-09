@@ -26,6 +26,14 @@ namespace Blackout.Cinematics
             { "AMB_WIND",        new[] { "amb_wind" } },
             { "SFX_CROWD_FAR",   new[] { "amb_city" } },
             { "SFX_FOOTSTEPS",   new[] { "step_asphalt1" } },
+            // the CC0 set delivered for the cutscenes: the first file is the one that plays, the
+            // alternates stay in the folder until a shot needs them
+            { "AMB_RAIN_LIGHT",     new[] { "SFX_Cutscene/rain_loop_xfade" } },
+            { "AMB_THUNDER_FAR",    new[] { "SFX_Cutscene/thunder_distant_rumble" } },
+            { "SFX_RADIO_STATIC",   new[] { "SFX_Cutscene/radio_static_crackle" } },
+            { "SFX_SIGN_CREAK",     new[] { "SFX_Cutscene/shop_sign_creak_wind" } },
+            { "SFX_TUKTUK",         new[] { "SFX_Cutscene/tuktuk_engine_idle", "SFX_Cutscene/tuktuk_passby" } },
+            { "SFX_BRAKE",          new[] { "SFX_Cutscene/brakes_squeal_stop", "SFX_Cutscene/brakes_decel_to_stop" } },
             // MUS_INTRO, and the three cut from it (MUS_EPILOGUE, MUS_TENSION, SFX_CASSETTE),
             // are bound as soon as the intro track's file name is settled: it is not guessed here.
         };
