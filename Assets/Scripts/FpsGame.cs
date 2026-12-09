@@ -98,7 +98,10 @@ public partial class FpsGame : MonoBehaviour
         // slice runs. A squad of twelve then costs a couple of rays a frame instead of twelve.
         public bool canSee; public float senseT; public Vector3 senseTp;
         // how long until he next checks whether he is crossing open ground
-        public float coverT; }
+        public float coverT;
+        // DEPLOYMENT: whether he is on the field at all, when he is allowed to come on, and which
+        // slot of the roster he is. A man who is off the field is waiting in the reserve, not dead.
+        public bool deployed; public float deployAt; public int slot; }
     readonly List<Enemy> enemies = new List<Enemy>();
     // how often the straight line to a goal was blocked, how often a side worked instead, and the
     // side angles that are tried. Numbers in the build log instead of "they look frozen".
@@ -118,6 +121,22 @@ public partial class FpsGame : MonoBehaviour
     // before the squad is spawned.
     static int PerTeam = 4;
     static int EnemyCount { get { return PerTeam * 2; } }
+    // ---------------------------------------------------------------- deployment
+    // Mohammed: "الموديلات بتترسبن كلهم مرة واحدة انا عايزها زي باتل فيلد". Everything here is about
+    // not putting a whole squad on the field in one frame. A side keeps part of its roster in reserve,
+    // men come on one at a time with a gap between them, they pick a spot that is not in the player's
+    // face and not on top of a mate, and a man who dies leaves the field and waits his turn instead of
+    // counting down his own timer to the same moment as everybody else.
+    // 0.7 a side on the field: 3 of 4 at the normal preset, 2 of 3 on the lowest, 5 of 6 on ultra.
+    static int DeployCap { get { return Mathf.Clamp(Mathf.CeilToInt(PerTeam * 0.7f), 2, Mathf.Max(2, PerTeam)); } }
+    const float DeployGap = 0.75f;      // seconds between two men of the same side coming on
+    const float DeployFirst = 0.45f;    // the first man of a match, so the field is not empty at frame 0
+    const float DeadLinger = 3.0f;      // how long the body stays where it fell before he leaves the field
+    const float ReinforceDelay = 4.5f;  // the earliest a dead man can be back
+    const float ReinforceJitter = 3.5f; // and how much later than that he actually is
+    // when each side is next allowed to put a man on, and when its last man arrived, so a group that
+    // arrives after a quiet gap counts as a new wave instead of more of the last one
+    readonly float[] teamDeployT = new float[2], teamLastIn = new float[2];
     static int SquadFor(int preset)
     {
         // he asked for more enemies and more teams, so the default is twelve soldiers on the field:
@@ -1308,6 +1327,11 @@ public partial class FpsGame : MonoBehaviour
         // his hips and his own two numbers for where his feet are, measured from the rig itself
         e.hips = DeepBone(root, "pelvis"); if (e.hips == null) e.hips = DeepBone(root, "Hips");
         FitEnemyModel(e);
+        // the roster is built at once, the field is not: he goes on when the deployment queue says so
+        e.slot = i;
+        e.deployed = false;
+        e.deployAt = Time.time + DeployFirst + i * DeployGap * 0.5f;
+        root.gameObject.SetActive(false);
         enemies.Add(e);
     }
 
@@ -1322,21 +1346,105 @@ public partial class FpsGame : MonoBehaviour
     // per squad, two trigger slots: riflemen, then the base of fire. Held for a moment by whoever fires.
     readonly float[] fireToken = new float[4];
 
+    // Repair, then wait. This used to place him on the field and switch him on, and every dead man ran
+    // his own 8 second timer to get here, so a squad that went down together came back together in one
+    // frame. Where he appears and when is the deployment queue's decision now.
     void ReviveEnemy(Enemy e)
     {
-        e.hp = 100; e.home = SpawnPoint(e.team, UnityEngine.Random.Range(0, 4)); e.t.position = e.home; e.alert = false; e.deadT = 0; e.lastPos = e.home;
-        // a respawn moves him to another level: take the new floor height with him instead of
-        // keeping the one he died on, which is how a soldier ends up buried in the ground
-        e.gy = e.home.y; e.snap = true; e.navTo = -1; e.stepAcc = 0f;
+        e.hp = 100; e.alert = false; e.deadT = 0; e.lastPos = e.t.position;
+        e.gy = e.t.position.y; e.snap = true; e.navTo = -1; e.stepAcc = 0f;
         e.st = AIState.Advance; e.stT = 0f; e.think = 0f; e.nadeCd = UnityEngine.Random.Range(6f, 16f); e.lastSeen = 99f; e.cover = Vector3.zero; e.lastKnown = e.home; e.flankSide = UnityEngine.Random.value < 0.5f ? -1 : 1;
         e.target = -1; e.shootCd = UnityEngine.Random.Range(0.6f, 1.6f); e.voiceCd = 0f;
         e.aware = 0f; e.hearT = -99f; e.hearLoud = 0f; e.react = 0f; e.canSee = false; e.senseT = 0f;
         e.mag = MagFor(e.cls); e.burst = BurstFor(e.cls); e.reloadT = 0f; e.burstGap = 0f;
-        e.wantCover = false; e.peek = Vector3.zero; e.lookAt = e.home;
+        e.wantCover = false; e.peek = Vector3.zero; e.lookAt = e.t.position;
         foreach (var r in e.rs) r.enabled = true;
-        e.t.gameObject.SetActive(true);
         if (e.h != null) { e.h.Revive(); }
         if (e.col != null) e.col.enabled = true; if (e.hcol != null) e.hcol.enabled = true;
+        // off the field, and due back no earlier than the reinforcement delay plus his own jitter, so
+        // two men who died in the same burst do not come back in the same frame either
+        e.deployed = false;
+        e.t.gameObject.SetActive(false);
+        e.deployAt = Time.time + ReinforceDelay + UnityEngine.Random.Range(0f, ReinforceJitter);
+    }
+
+    // Put one man on the field: the spot is chosen, the body is placed on that floor, and he is switched
+    // on. Everything the old revive did about position lives here now.
+    void Deploy(Enemy e)
+    {
+        e.home = DeployPoint(e.team, e.slot);
+        e.t.position = e.home;
+        e.gy = e.home.y; e.snap = true; e.navTo = -1; e.stepAcc = 0f;
+        e.lastPos = e.home; e.lastKnown = e.home; e.lookAt = e.home;
+        e.st = AIState.Advance; e.stT = 0f; e.think = 0f; e.lastSeen = 99f; e.aware = 0f;
+        e.canSee = false; e.senseT = 0f; e.react = 0f; e.alert = false; e.cover = Vector3.zero;
+        e.target = -1; e.holdFire = 0f; e.aimT = 0f; e.aimed = false;
+        e.t.gameObject.SetActive(true);
+        e.deployed = true;
+        float d = Vector3.Distance(e.t.position, cc != null ? cc.transform.position : Level.PlayerStart);
+        Debug.Log("DEPLOY " + e.t.name + " team=" + e.team + " " + e.role + " at " + e.home.ToString("F1")
+            + " " + d.ToString("0") + " m from the player, alive on his side " + Alive(e.team) + "/" + PerTeam
+            + " cap " + DeployCap + ", wave " + WaveNumber);
+    }
+
+    // Where a man comes on. Scattered rather than one point: twelve candidates from his side's own pool,
+    // scored for far away, out of the player's line of sight and clear of the men already standing there,
+    // plus a little noise so two deployments never pick the same spot.
+    Vector3 DeployPoint(int team, int slot)
+    {
+        SplitSpawns();
+        Vector3 origin = cc != null ? cc.transform.position : Level.PlayerStart;
+        Vector3 fwd = cam != null ? cam.forward : Vector3.forward; fwd.y = 0f; fwd.Normalize();
+        Vector3 best = SpawnPoint(team, slot);
+        float bestScore = -1e9f;
+        for (int k = 0; k < 12; k++)
+        {
+            Vector3 c = SpawnPoint(team, slot + k * 3 + k);
+            float d = Vector3.Distance(c, origin);
+            Vector3 to = c - origin; to.y = 0f;
+            float facing = to.sqrMagnitude > 0.04f ? Vector3.Dot(to.normalized, fwd) : 1f;
+            float nearest = 99f;
+            for (int i = 0; i < enemies.Count; i++)
+            {
+                var o = enemies[i];
+                if (o == null || !o.deployed || o.hp <= 0f) continue;
+                nearest = Mathf.Min(nearest, Vector3.Distance(o.t.position, c));
+            }
+            // far is good, in front of him is bad, standing on a mate is bad
+            float score = Mathf.Min(d, 45f) * 0.40f - facing * 16f + Mathf.Min(nearest, 12f) * 0.70f
+                        + UnityEngine.Random.Range(0f, 3.5f);
+            if (d < 12f) score -= 70f;              // never inside his face
+            if (score > bestScore) { bestScore = score; best = c; }
+        }
+        return best;
+    }
+
+    // One man per side per gap, and only while that side is under its cap. This is the whole of the
+    // staggering: no batch, no shared timer, one arrival at a time.
+    void DeployTick(float dt)
+    {
+        if (enemies == null || enemies.Count == 0) return;
+        int cap = DeployCap;
+        for (int team = 0; team < 2; team++)
+        {
+            if (Time.time < teamDeployT[team]) continue;
+            if (Alive(team) >= cap) continue;
+            Enemy pick = null;
+            for (int i = 0; i < enemies.Count; i++)
+            {
+                var e = enemies[i];
+                if (e == null || e.t == null || e.deployed || e.team != team) continue;
+                if (e.hp <= 0f || e.deployAt > Time.time) continue;
+                if (pick == null || e.deployAt < pick.deployAt) pick = e;
+            }
+            if (pick == null) continue;
+            // a group that starts arriving after a quiet gap is a new wave, which is what the audio side
+            // and the mission line read
+            if (Time.time - teamLastIn[team] > 4f) { WaveNumber++; Debug.Log("DEPLOY wave " + WaveNumber + " team " + team + " begins"); }
+            teamLastIn[team] = Time.time;
+            teamDeployT[team] = Time.time + DeployGap * UnityEngine.Random.Range(0.8f, 1.4f);
+            Deploy(pick);
+        }
     }
 
     static Enemy EnemyFrom(Transform hit, List<Enemy> list)
@@ -1795,7 +1903,7 @@ public partial class FpsGame : MonoBehaviour
         for (int i = 0; i < enemies.Count; i++)
         {
             var e = enemies[i];
-            if (e == null || e.t == null || e.hp <= 0f) continue;
+            if (e == null || e.t == null || e.hp <= 0f || !e.t.gameObject.activeSelf) continue;
             float d = Vector3.Distance(e.t.position, p);
             if (d > radius) continue;
             float k = 1f - Mathf.Clamp01(d / radius);
@@ -1892,10 +2000,13 @@ public partial class FpsGame : MonoBehaviour
         // St.Playing, and gating this on the state is what left every soldier buried in the stills
         if (enemies == null || enemies.Count == 0) return;
         float dt = Time.deltaTime;
+        // runs in every state, like the feet below it, so the capture passes still see a squad
+        DeployTick(dt);
         for (int i = 0; i < enemies.Count; i++)
         {
             var e = enemies[i];
             if (e == null || e.t == null || e.h == null) continue;
+            if (!e.t.gameObject.activeSelf) continue;
             if (e.hp <= 0f) { GroundDead(e, dt); continue; }
             FeetAlign(e, dt);
             HeadLook(e, dt);
@@ -2345,7 +2456,10 @@ public partial class FpsGame : MonoBehaviour
             if (e.hp <= 0)
             {
                 e.deadT += dt;
-                if (e.deadT > 8f) ReviveEnemy(e);
+                // the body stays where it fell for a moment, then leaves the field and waits in the
+                // reserve. He used to count down 8 seconds of his own and revive, so every man who died
+                // in the same burst came back in the same frame.
+                if (e.deadT > DeadLinger) ReviveEnemy(e);
                 continue;
             }
             var ep = e.t.position;
@@ -5627,9 +5741,16 @@ public partial class FpsGame : MonoBehaviour
         }
         else if (m.kind == Scenario.Defend)
         {
-            int alive = 0;
-            for (int i = 0; i < enemies.Count; i++) if (enemies[i].hp > 0) alive++;
-            if (alive == 0)
+            // with a roster that rotates, "the wave is clear" cannot mean "nobody is standing": the men
+            // waiting in the reserve are not dead, and counting them as alive would stop the wave from
+            // ever ending. The wave is clear when nobody is on the field AND nobody is waiting.
+            int alive = 0, waiting = 0;
+            for (int i = 0; i < enemies.Count; i++)
+            {
+                if (enemies[i].hp <= 0f) continue;
+                if (enemies[i].t != null && enemies[i].t.gameObject.activeSelf) alive++; else waiting++;
+            }
+            if (alive == 0 && waiting == 0)
             {
                 objWaves++; WaveNumber = objWaves; WaveTotal = m.waves;
                 Debug.Log("SOLDIER WAVE " + objWaves + "/" + m.waves);
