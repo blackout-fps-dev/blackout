@@ -86,7 +86,10 @@ public partial class FpsGame : MonoBehaviour
         // trigger this couple of seconds or the one who runs while his partner fires
         public int pair; public bool pairShooter; public bool hunted;
         // the beat at the edge of cover: he stands still, aims, and only then fires
-        public float aimT; public bool aimed; }
+        public float aimT; public bool aimed;
+        // perception is time sliced: canSee is what the last slice saw, and senseT is when the next
+        // slice runs. A squad of twelve then costs a couple of rays a frame instead of twelve.
+        public bool canSee; public float senseT; public Vector3 senseTp; }
     readonly List<Enemy> enemies = new List<Enemy>();
     // how often the straight line to a goal was blocked, how often a side worked instead, and the
     // side angles that are tried. Numbers in the build log instead of "they look frozen".
@@ -1256,6 +1259,11 @@ public partial class FpsGame : MonoBehaviour
     static int MagFor(int cls) { return cls == 1 ? 5 : cls == 2 ? 75 : 30; }
     static int BurstFor(int cls) { return cls == 1 ? 1 : cls == 2 ? 12 : cls == 3 ? 5 : 4; }
     int actLogs, fireLogs; float fireLogT;
+    // what the AI is actually doing, in the build log, every few seconds: without it "the soldiers
+    // do nothing" is the only thing a play test can report.
+    float aiReportT;
+    // when each team last put a round down range, so a squad that can see the player cannot go quiet
+    readonly float[] teamLastShot = new float[2];
     // per squad, two trigger slots: riflemen, then the base of fire. Held for a moment by whoever fires.
     readonly float[] fireToken = new float[4];
 
@@ -1267,7 +1275,7 @@ public partial class FpsGame : MonoBehaviour
         e.gy = e.home.y; e.snap = true; e.navTo = -1; e.stepAcc = 0f;
         e.st = AIState.Advance; e.stT = 0f; e.think = 0f; e.nadeCd = UnityEngine.Random.Range(6f, 16f); e.lastSeen = 99f; e.cover = Vector3.zero; e.lastKnown = e.home; e.flankSide = UnityEngine.Random.value < 0.5f ? -1 : 1;
         e.target = -1; e.shootCd = UnityEngine.Random.Range(0.6f, 1.6f); e.voiceCd = 0f;
-        e.aware = 0f; e.hearT = -99f; e.hearLoud = 0f; e.react = 0f;
+        e.aware = 0f; e.hearT = -99f; e.hearLoud = 0f; e.react = 0f; e.canSee = false; e.senseT = 0f;
         e.mag = MagFor(e.cls); e.burst = BurstFor(e.cls); e.reloadT = 0f; e.burstGap = 0f;
         e.wantCover = false; e.peek = Vector3.zero; e.lookAt = e.home;
         foreach (var r in e.rs) r.enabled = true;
@@ -1558,7 +1566,31 @@ public partial class FpsGame : MonoBehaviour
         if (flat.sqrMagnitude > 0.09f && Vector3.Dot(e.t.forward, flat.normalized) < Mathf.Cos(halfAngleDeg * Mathf.Deg2Rad)) return false;
         RaycastHit hit;
         if (!Physics.Raycast(eye, d / len, out hit, len, NavMask, QueryTriggerInteraction.Ignore)) return true;
-        return target != null && RootOf(hit.collider) == target;
+        return target != null && SameActor(hit.collider, target);
+    }
+
+    // The player is three transforms on one body: the object the game moves, his CharacterController
+    // and the capsule that takes his hits. A ray that lands on one of them and is compared against
+    // another reads as "nothing there", which is how a squad stares through a man in the open.
+    bool SeesFree(Vector3 eye, Vector3 aim, Enemy e, float range, float halfAngleDeg)
+    {
+        if (cc == null) return false;
+        var d = aim - eye; float len = d.magnitude;
+        if (len > range || len < 0.05f) return false;
+        var flat = aim - e.t.position; flat.y = 0f;
+        if (flat.sqrMagnitude > 0.09f && Vector3.Dot(e.t.forward, flat.normalized) < Mathf.Cos(halfAngleDeg * Mathf.Deg2Rad)) return false;
+        RaycastHit hit;
+        if (!Physics.Raycast(eye, d / len, out hit, len, ~0, QueryTriggerInteraction.Ignore)) return true;
+        return SameActor(hit.collider, cc.transform);
+    }
+
+    static bool SameActor(Collider c, Transform target)
+    {
+        if (c == null || target == null) return false;
+        var t = c.transform;
+        if (t == target || t.IsChildOf(target)) return true;
+        var r = RootOf(c);
+        return r == target || r.IsChildOf(target) || target.IsChildOf(r);
     }
 
     static Transform RootOf(Collider c)
@@ -2034,6 +2066,21 @@ public partial class FpsGame : MonoBehaviour
         var pp = cc.transform.position;
         HearPlayer(dt, pp);
         PairTick();
+        if (Time.time > aiReportT)
+        {
+            aiReportT = Time.time + 3f;
+            int alive = 0, see = 0, shots = 0; float near = 999f;
+            foreach (var e0 in enemies)
+            {
+                if (e0.hp <= 0f || !e0.t.gameObject.activeSelf) continue;
+                alive++;
+                if (e0.canSee) see++;
+                if (Time.time - e0.firedAt < 3f) shots++;
+                near = Mathf.Min(near, Vector3.Distance(e0.t.position, pp));
+            }
+            Debug.Log("AI REPORT alive=" + alive + " seePlayer=" + see + " shots3s=" + shots +
+                      " nearest=" + near.ToString("0") + " hp=" + health.ToString("0"));
+        }
         foreach (var e in enemies)
         {
             if (!e.t.gameObject.activeSelf) continue;
@@ -2069,7 +2116,22 @@ public partial class FpsGame : MonoBehaviour
             // and ears. What comes out is one number, aware, and everything below reads that instead
             // of a raw line-of-sight flag.
             var tgt = isPlayer ? cc.transform : (ti >= 0 ? enemies[ti].t : null);
-            bool canSee = Sees(e, eye, tp + Vector3.up * 1.15f, tgt, e.alert ? 70f : 58f, e.alert ? 85f : 64f);
+            // PERCEPTION IS TIME SLICED. The cone and the ray are the expensive part, and they do
+            // not need to run for every soldier on every frame: each man re-checks on his own
+            // offset, so twelve of them cost a couple of rays a frame instead of twelve.
+            e.senseT -= dt;
+            if (e.senseT <= 0f)
+            {
+                e.senseT = UnityEngine.Random.Range(0.09f, 0.16f);
+                var seen = Sees(e, eye, tp + Vector3.up * 1.15f, tgt, e.alert ? 70f : 58f, e.alert ? 85f : 64f);
+                // The player is not a navmesh object. A ray filtered by the nav mask passes straight
+                // through him when his capsule sits on a layer that mask does not carry, and the
+                // squad then walks around a man it never saw. For him only, the ray is unfiltered.
+                if (!seen && isPlayer) seen = SeesFree(eye, tp + Vector3.up * 1.15f, e, e.alert ? 70f : 58f, e.alert ? 85f : 64f);
+                e.canSee = seen;
+                e.senseTp = tp;
+            }
+            bool canSee = e.canSee;
             if (canSee)
             {
                 bool first = !e.alert;
@@ -2317,6 +2379,9 @@ public partial class FpsGame : MonoBehaviour
                 // is taken anyway, so a squad can never go silent.
                 int slot = (e.team == 0 ? 0 : 2) + (e.st == AIState.Suppress ? 1 : 0);
                 bool mayFire = e.pairShooter && Time.time >= fireToken[slot];
+                // a squad that can see the player and has not put a round down range for a second is
+                // not doing fire discipline, it is doing nothing: the man with the trigger fires
+                if (!mayFire && isPlayer && e.pairShooter && Time.time - teamLastShot[e.team] > 1f) mayFire = true;
                 if (mayFire) e.holdFire = 0f;
                 // only a man whose pair gave him the trigger gets the silence escape; the man who
                 // is meant to be running does not steal it back after two and a half seconds
@@ -2330,9 +2395,10 @@ public partial class FpsGame : MonoBehaviour
                 else if (e.burstGap > 0f) e.burstGap -= dt;
                 else if (!mayFire)
                 {
-                    // his mate has the trigger, so he bounds instead of adding a second muzzle to
-                    // the same shot: a man in cover steps out and runs while the other man fires.
-                    if (e.stT > 0.9f && e.st != AIState.Advance && e.st != AIState.Flank && e.st != AIState.Retreat)
+                    // his mate has the trigger, so he does not add a second muzzle to the same shot.
+                    // But a man who can see you and is close enough to shoot stands his ground and
+                    // aims: running a lap in front of you is what reads as a soldier with no idea.
+                    if (!(canSee && d < 18f) && e.stT > 0.9f && e.st != AIState.Advance && e.st != AIState.Flank && e.st != AIState.Retreat)
                     { e.st = AIState.Flank; e.stT = 0f; e.cover = Vector3.zero; e.peek = Vector3.zero; }
                 }
                 else if (e.shootCd <= 0f && e.react <= 0f && e.aimT <= 0f)
@@ -2343,6 +2409,7 @@ public partial class FpsGame : MonoBehaviour
                     float spread = clsSpread * Mathf.Lerp(1.3f, 0.75f, aiAggro);
                     var aim = tp + Vector3.up * 1.15f + new Vector3(UnityEngine.Random.Range(-spread, spread), UnityEngine.Random.Range(-0.35f, 0.35f), UnityEngine.Random.Range(-spread, spread));
                     e.firedAt = Time.time;
+                    teamLastShot[e.team] = Time.time;
                     fireToken[slot] = Time.time + 0.45f;
                     if (fireLogs < 120 && Time.time > fireLogT)
                     {
