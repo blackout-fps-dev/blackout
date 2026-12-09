@@ -15,6 +15,9 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         ApplySettings();
         // humanoid clips on the humanoid soldier, retargeted by Unity at play time; must follow the model pass in ApplySettings
         try { HayyHumanoid.Run(); } catch (System.Exception e) { Debug.LogWarning("HAYYHUMAN: " + e.Message); }
+        // after HayyHumanoid, because it writes Assets/Resources/Models/Soldier/UAL1_Standard.fbx during the
+        // build and that generated fbx is the largest model in the project.
+        CompressModels();
     }
 
     static void MakeMat(string name, Color c, float gloss)
@@ -453,6 +456,44 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
     // and the memory at once. Six-by-six blocks at 512 is the mobile default and the difference on a
     // phone screen is small; normals also get marked as normal maps, because a bump map imported as a
     // colour texture is both wrong on screen and bigger than it needs to be.
+    // The other half of the apk is meshes and animations: 98 MB of fbx under Resources, and nothing in
+    // the project ever set their import options. Medium mesh compression plus both mesh optimisations,
+    // and Optimal animation compression. isReadable is left exactly as the rest of the build sets it:
+    // PlayerBody.CutArms reads the soldier mesh, so a mesh the code reads has to stay readable.
+    static void CompressModels()
+    {
+        var paths = new System.Collections.Generic.List<string>();
+        foreach (var root in new[] { "Assets/Resources" })
+        {
+            if (!Directory.Exists(root)) continue;
+            foreach (var f in Directory.GetFiles(root, "*", SearchOption.AllDirectories))
+            {
+                string ext = Path.GetExtension(f).ToLowerInvariant();
+                if (ext == ".fbx" || ext == ".obj" || ext == ".glb" || ext == ".gltf")
+                    paths.Add(f.Replace('\\', '/'));
+            }
+        }
+
+        int done = 0, failed = 0;
+        foreach (var path in paths)
+        {
+            var mi = AssetImporter.GetAtPath(path) as ModelImporter;
+            if (mi == null) continue;
+            try
+            {
+                mi.meshCompression = ModelImporterMeshCompression.Medium;
+                mi.optimizeMeshVertices = true;
+                mi.optimizeMeshPolygons = true;
+                mi.animationCompression = ModelImporterAnimationCompression.Optimal;
+                mi.SaveAndReimport();
+                done++;
+            }
+            catch (System.Exception e) { failed++; Debug.LogWarning("FPSPREP model " + path + ": " + e.Message); }
+        }
+        Debug.Log("FPSPREP models: " + done + " of " + paths.Count +
+                  " at mesh compression Medium + optimal animation (failed " + failed + ")");
+    }
+
     static void CompressTextures()
     {
         string[] roots = { "Assets/Resources", "Assets/BlackoutCity" };
