@@ -83,7 +83,9 @@ jobs:
             xvfb-run -a /opt/unity/Editor/Unity -batchmode -force-glcore -projectPath /project \
               -executeMethod BuildScript.CaptureOnly -logFile /tmp/capture-step.log || true
             cp /tmp/capture-step.log capture-step.log 2>/dev/null || true
-            grep -aE "SHOTS:|TRAILER:|ARMS:|HANDS:|SOLDIER|error CS" /tmp/capture-step.log | tail -60 || true
+            # the runtime lines that answer the questions the frames cannot: the body the camera
+            # sits in, the camera mask, the soldier textures, the cutscene wiring and its anchors
+            grep -aE "SHOTS:|TRAILER:|ARMS:|HANDS:|SOLDIER|PLAYERBODY|CAM:|CINEMA|SOUQ: anchor|LEVEL |INTRO:|error CS" /tmp/capture-step.log | tail -140 || true
             ls -lR Builds 2>/dev/null | head -30 || true
       # The capture pass writes numbered JPEGs. A minute of 30 fps is 1800 of them, which is a few
       # hundred megabytes of artifacts for one clip, so the frames are encoded here and only the mp4
@@ -124,6 +126,12 @@ jobs:
       - store_artifacts:
           path: android-build.log
           destination: unity-log
+          when: always
+      # the capture pass is where the game actually runs, so its log is the only place the
+      # runtime lines exist: body size, camera mask, cutscene anchors, hand rig state
+      - store_artifacts:
+          path: capture-step.log
+          destination: capture-log
           when: always
 
 workflows:
