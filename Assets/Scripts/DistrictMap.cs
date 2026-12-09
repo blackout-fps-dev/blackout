@@ -422,6 +422,10 @@ public static class DistrictMap
     static void Roof(DistrictPlan.Block b)
     {
         float H = b.Height;
+        // a generator on one roof in three. It is a positional loop and not another flat bed, so the
+        // street changes as he walks under it and a wall between them is audible
+        if ((((int)b.x0 + (int)b.z0) % 3) == 0)
+            Ambience.AddLoop("amb_generator", new Vector3(b.CX, H + 0.7f, (b.z0 + b.z1) * 0.5f), 0.26f, 26f);
         float zA = Mathf.Min(b.z0, b.z1), zB = Mathf.Max(b.z0, b.z1);
         // parapet, four strips
         MapKit.B(b.x0, b.x1, H, H + 0.75f, zA, zA + 0.3f, Kerb, false);

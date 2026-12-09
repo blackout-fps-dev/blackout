@@ -251,6 +251,8 @@ public partial class FpsGame : MonoBehaviour
         BuildLighting();
         batchBefore = DrawCalls;
         BatchShell(Level.Build());
+        // and the city's own sources: the map registered them while it was built, this turns them on
+        Ambience.Build();
         // does the yard actually have a floor collider everywhere a soldier can stand? A miss here is a
         // hole in the level, and it is the one thing that would leave a soldier with no floor to find.
         Physics.SyncTransforms();
