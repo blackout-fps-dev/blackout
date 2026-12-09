@@ -302,7 +302,9 @@ public static class CornicheMap
         B(CX0, CX1, CH + 0.3f, CH + 1.1f, CZ0, CZ0 + 0.18f, "Wall#B0A48C", false);
         B(CX0, CX1, CH + 0.3f, CH + 1.1f, CZ1 - 0.18f, CZ1, "Wall#B0A48C", false);
         B(CX0, CX0 + 0.18f, CH + 0.3f, CH + 1.1f, CZ0, CZ1, "Wall#B0A48C", false);
-        B(CX1 - 0.18f, CX1, CH + 0.3f, CH + 1.1f, CZ0, CZ1, "Wall#B0A48C", false);
+        // the east parapet is in two runs: the gap between them is where the outside stair comes up
+        B(CX1 - 0.18f, CX1, CH + 0.3f, CH + 1.1f, CZ0, 6.8f, "Wall#B0A48C", false);
+        B(CX1 - 0.18f, CX1, CH + 0.3f, CH + 1.1f, 8.7f, CZ1, "Wall#B0A48C", false);
         // the counter along the back wall, with the coffee machine and the shelves of glasses
         B(CX0 + 0.6f, CX1 - 0.6f, 0f, 1.05f, CZ1 - 1.5f, CZ1 - 0.9f, "Wood#7A5B39", true);
         B(CX0 + 0.5f, CX1 - 0.5f, 1.05f, 1.12f, CZ1 - 1.6f, CZ1 - 0.8f, "Trim#D8D2C4", true);
@@ -311,6 +313,7 @@ public static class CornicheMap
             B(CX0 + 0.8f, CX1 - 4.0f, 1.75f + s * 0.5f, 1.80f + s * 0.5f, CZ1 - 0.95f, CZ1 - 0.85f, "Wood#6B4E33", false);
         // the kitchen at the east end, behind its door
         B(CX1 - 4.4f, CX1 - 4.1f, 0f, CH, CZ0 + 0.35f, CZ1 - 1.6f, "Wall#D8CEB4", true);
+        B(CX1 - 4.4f, CX1 - 1.8f, 0f, CH, CZ0, CZ0 + 0.35f, "Wall#C6BBA2", true);   // and shut off the street
         CafeDoor(CX1 - 4.4f, CZ1 - 3.2f);
         // five tables in two rows, each with its chairs
         for (int i = 0; i < 3; i++) CafeTable(CX0 + 3.6f + i * 4.4f, CZ0 + 3.2f);
@@ -418,6 +421,7 @@ public static class CornicheMap
 
         // the map picture, in the order the minimap draws it: water, then the walk, then the blocks
         MapKit.MR(X0, X1, WallZ - 12f, WallZ - 1.4f, 9, "SEA");
+        MapKit.MR(X0, X1, WallZ - 2.4f, PromZ, 1, null);   // the wall and the rocks under it
         MapKit.MR(X0, X1, PromZ, PromEndZ, 5, null);
         MapKit.MR(X0, X1, RoadZ0, RoadZ1, 1, null);
         MapKit.MR(X0, X1, KerbZ, BuildZ0, 1, null);
@@ -427,6 +431,10 @@ public static class CornicheMap
         MapKit.MR(25f, 44f, BuildZ0, BuildZ1, 0, null);
         MapKit.MR(47f, X1 + 2f, BuildZ0, BuildZ1, 0, null);
         MapKit.MR(CX0, CX1, CZ0, CZ1, 7, "CAFE");
+        // the terrace over the cafe is its own floor on the map, the way the building's floors are,
+        // so standing up there shows the terrace and not the room below it
+        MapKit.OnFloor(1, CH + 0.3f, "TERRACE");
+        MapKit.MR(CX0, CX1, CZ0, CZ1, 5, "TERRACE");
         MapKit.MR(-3.6f, -0.4f, -11.8f, -9.4f, 7, null);
         MapKit.MR(32.4f, 35.6f, -11.8f, -9.4f, 7, null);
         MapKit.MR(12f, 16f, -11.5f, -10.1f, 6, null);
