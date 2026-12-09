@@ -162,6 +162,7 @@ public partial class FpsGame : MonoBehaviour
     // the CC0 template arms: a finished first person viewmodel with its own idle animation, parked in
     // front of the camera at a fixed offset instead of being solved with IK every frame
     bool armsAnim;
+    Animator armsAnimator; string armsState = "idle"; float armsT, shootLen = 0.35f, reloadLen = 1.2f;
     Vector3 armAnimPos = new Vector3(0.02f, -0.18f, 0.42f), armAnimEul = Vector3.zero;
     float armAnimScale = 1f;
     bool armHandAuthored;
@@ -253,6 +254,15 @@ public partial class FpsGame : MonoBehaviour
     public void CapLook(float yawDeg, float pitchDeg) { yaw = yawDeg; pitch = pitchDeg; }
     bool capGren;
     public void CapGrenade() { capGren = true; }
+    // Capture only: force a reload so a frame can be taken partway through it. A match starts with a
+    // full magazine, and a full magazine cannot be reloaded, so a few rounds come out first.
+    public void CapReload()
+    {
+        if (reloadT > 0f) return;
+        if (ammo >= mag) ammo = Mathf.Max(0, mag - 6);
+        if (reserve <= 0) reserve = 30;
+        StartReload();
+    }
     // Capture only: the nearest car to the camera, so a clip can frame one before blowing it up.
     public Vector3 CapNearestCar(float maxDist)
     {
@@ -3507,6 +3517,19 @@ public partial class FpsGame : MonoBehaviour
             var an = tinst.GetComponentInChildren<Animator>();
             if (an == null) an = tinst.AddComponent<Animator>();
             if (ac != null) { an.runtimeAnimatorController = ac; an.applyRootMotion = false; }
+            // The two clip lengths come from the controller, not from the fbx: the clips live inside the
+            // model file and Resources does not hand out a model's sub-assets at run time.
+            armsAnimator = ac != null ? an : null;
+            if (ac != null) foreach (var c0 in ac.animationClips)
+            {
+                string n0 = c0.name.ToLower();
+                if (n0.Contains("shoot")) shootLen = Mathf.Max(0.08f, c0.length);
+                else if (n0.Contains("reload")) reloadLen = Mathf.Max(0.2f, c0.length);
+            }
+            armsState = "idle"; armsT = 0f;
+            if (armsAnimator != null) armsAnimator.Play("idle", 0, 0f);
+            Debug.Log("ARMS: states idle/shoot/reload, shoot " + shootLen.ToString("F2") + "s reload " +
+                      reloadLen.ToString("F2") + "s, controller " + (ac != null ? ac.name : "none"));
             foreach (var smr0 in tinst.GetComponentsInChildren<SkinnedMeshRenderer>())
             {
                 smr0.updateWhenOffscreen = true;
@@ -4249,10 +4272,12 @@ public partial class FpsGame : MonoBehaviour
             bool trig = w.auto ? fireHeld : fireEdge;
             if (trig && fireCd <= 0f)
             {
-                if (ammo > 0) Shoot();
+                if (ammo > 0) { Shoot(); PlayArms("shoot", shootLen); }
                 else { fireCd = 0.25f; PlayFx(cEmpty, 1f); if (Sfx.I != null) Sfx.I.Dry(); if (reserve > 0) StartReload(); }
             }
         }
+        // back to idle when the one shot or the one reload has played out; nothing else drives the arms
+        if (armsState != "idle") { armsT -= dt; if (armsT <= 0f) PlayArms("idle", 0f); }
         if (flashT > 0) { flashT -= dt; if (flashT <= 0) { muzzleLight.intensity = 0f; if (flashQuad != null) flashQuad.gameObject.SetActive(false); } }
         if (hitMarkerT > 0) hitMarkerT -= dt;
         for (int i = dmgNums.Count - 1; i >= 0; i--) { dmgNums[i].t -= dt; dmgNums[i].p += Vector3.up * dt * 1.2f; if (dmgNums[i].t <= 0f) dmgNums.RemoveAt(i); }
@@ -4367,6 +4392,18 @@ public partial class FpsGame : MonoBehaviour
         reloadTotal = wpns[curW].reloadTime; reloadT = reloadTotal; reloadStage = 0; adsTarget = 0f;
         if (Sfx.I != null) Sfx.I.Reload();
         SoldierVoice.Say(SoldierVoice.Line.Reloading);
+        PlayArms("reload", reloadLen);
+    }
+
+    // Three named states and no transitions, so the code decides when each one starts: a transition
+    // graph in a generated controller is the part that cannot be inspected before a build, and a
+    // state nothing transitions to is never entered. A shot always wins; a reload never cuts a shot.
+    void PlayArms(string st, float len)
+    {
+        if (armsAnimator == null) return;
+        if (st == "reload" && armsState == "shoot" && armsT > 0f) return;
+        armsAnimator.Play(st, 0, 0f);
+        armsState = st; armsT = len;
     }
 
     void Footstep(float hs)

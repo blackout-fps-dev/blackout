@@ -97,7 +97,7 @@ public static class ShotCapture
         return e.GetType().Name + ": " + e.Message + " @ " + st.Trim();
     }
 
-    class Shot { public string name; public Vector3 pos; public float yaw, pitch, ads; public int weapon = -1, lookEnemy = -1; public int grip = -1, off = -1, size = -1; public bool lookMid, fire, noView; public float follow, frame; }
+    class Shot { public string name; public Vector3 pos; public float yaw, pitch, ads; public int weapon = -1, lookEnemy = -1; public int grip = -1, off = -1, size = -1; public bool lookMid, fire, noView, reload; public float follow, frame, waitSec; }
 
     static IEnumerator Sequence()
     {
@@ -216,6 +216,9 @@ public static class ShotCapture
         // his complaint is a floating rifle, so one frame has to catch the hands with the weapon
         // actually going off rather than sitting still
         shots.Add(new Shot { name = "09_viewmodel_fire", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 0, fire = true });
+        // the other half of the same complaint: the rifle has to stay in the hands while they reload it,
+        // so one frame is taken 0.7 s into a reload, which is past the magazine coming out
+        shots.Add(new Shot { name = "10_viewmodel_reload", pos = st, yaw = yaw0, pitch = 0f, ads = 0f, weapon = 0, reload = true, waitSec = 0.7f });
         for (int w = 0; w < FpsGame.GunModel.Length; w++)
             shots.Add(new Shot { name = "08_weapon_" + w + "_" + (w == 4 ? "knife" : FpsGame.GunModel[w]), pos = st, yaw = yaw0, pitch = 0f, ads = 0.35f, weapon = w });
 
@@ -224,7 +227,10 @@ public static class ShotCapture
             int wait = 6;
             err = PrepShot(s, ref wait);
             if (err != null) { Debug.LogWarning("SHOTS: prep " + s.name + " failed " + err); continue; }
-            foreach (var f in Frames(wait)) yield return null;
+            // a shot that needs time to reach its moment (halfway through a reload, say) waits in
+            // seconds; the rest count frames, which is what the pose solver needs to settle
+            if (s.waitSec > 0f) yield return WaitSec(s.waitSec);
+            else foreach (var f in Frames(wait)) yield return null;
             // the game puts the weapon back in the hands every frame it draws, so the rifle has to be
             // taken out of the picture again right before the frame is rendered
             if (s.noView) { try { game.CapView(false); } catch { } }
@@ -624,6 +630,8 @@ public static class ShotCapture
             game.CapPose(s.pos, yaw, pitch, s.ads);
             // a frame taken while the weapon is firing, so the hands can be judged with the recoil on
             game.CapInput(s.fire, false, s.ads, s.fire);
+            // a frame taken partway through a reload, so the hands can be judged while they work
+            if (s.reload) { try { game.CapReload(); } catch (System.Exception e) { return One(e); } }
             return null;
         }
         catch (System.Exception e) { return One(e); }

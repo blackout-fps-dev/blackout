@@ -127,18 +127,24 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
             else if (reload == null && n.Contains("assaultrifle_reload")) reload = c;
         }
         if (idle == null) { Debug.Log("TPLARMS: no assault rifle idle clip in the fbx"); return; }
+        // Rebuilt every time, not kept if it exists: the states are named now, and a controller left over
+        // from an older pass would have the old unnamed states and the player would ask for names that
+        // are not in it. It is a generated asset, so nothing is lost by replacing it.
         var existing = AssetDatabase.LoadAssetAtPath<UnityEditor.Animations.AnimatorController>(path);
-        if (existing != null)
-        {
-            Debug.Log("TPLARMS: controller already there, idle " + idle.name);
-            return;
-        }
+        if (existing != null) AssetDatabase.DeleteAsset(path);
         var ac = UnityEditor.Animations.AnimatorController.CreateAnimatorControllerAtPath(path);
-        ac.AddMotion(idle);
-        if (shoot != null) ac.AddMotion(shoot);
-        if (reload != null) ac.AddMotion(reload);
+        var sm = ac.layers[0].stateMachine;
+        // Named states and no transitions on purpose. The player enters each one by name, so there is
+        // nothing to blend and nothing to get stuck in: AddMotion on its own left the shoot and reload
+        // states unreachable, because a state with no transition is never entered.
+        var idleState = sm.AddState("idle");
+        idleState.motion = idle;
+        sm.defaultState = idleState;
+        if (shoot != null) { var s2 = sm.AddState("shoot"); s2.motion = shoot; }
+        if (reload != null) { var s3 = sm.AddState("reload"); s3.motion = reload; }
         AssetDatabase.SaveAssets();
-        Debug.Log("TPLARMS: controller written with idle " + idle.name);
+        Debug.Log("TPLARMS: controller written, states idle" + (shoot != null ? ", shoot" : "") +
+                  (reload != null ? ", reload" : "") + " from " + idle.name);
     }
 
     // The PSX arms model carries its takes (finger_gun_idle, grab.L/R ...) inside the fbx, and
