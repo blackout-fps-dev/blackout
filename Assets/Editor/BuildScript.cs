@@ -661,10 +661,17 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
             if (!File.Exists(unity)) { Debug.Log("SHOTS: no editor at " + unity); return; }
             if (!Sh("which xvfb-run").Contains("xvfb-run")) { Debug.Log("SHOTS: xvfb-run is not installed, cannot render headless"); return; }
             const string dst = "/tmp/fpscap";
+            // The project's own path, not a guess. The CI image keeps the repo at /root/project while
+            // this file said /project, so the capture editor died before it opened anything
+            // ("Couldn't set project path to: /root/project/project"): no frames, no clip, and a
+            // capture log with nothing in it but the engine banner. The build step never had this
+            // problem because it passes $PWD; the capture step and these two paths did.
+            string proj = Path.GetDirectoryName(Application.dataPath);
+            const string capLog = "/tmp/capture.log";
             if (!Directory.Exists(dst + "/Assets"))
             {
                 Debug.Log("SHOTS: copying the project to " + dst);
-                Sh("cp -a /project " + dst);
+                Sh("cp -a \"" + proj + "\" " + dst);
             }
             if (!Directory.Exists(dst + "/Assets")) { Debug.Log("SHOTS: project copy failed"); return; }
             // no -quit: the capture is driven by EditorApplication.update and exits the editor itself
@@ -685,7 +692,7 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
                 string env = pass == "city" ? "BLACKOUT_CITY=1 " : "BLACKOUT_TRAILER=1 ";
                 Debug.Log("SHOTS: capture pass " + pass);
                 string cmd = env + "timeout 2400 xvfb-run -a " + unity + " -batchmode -force-glcore -projectPath " + dst
-                    + " -executeMethod ShotCapture.Run -logFile /project/capture.log";
+                    + " -executeMethod ShotCapture.Run -logFile " + capLog;
                 Debug.Log("SHOTS: starting " + cmd);
                 Debug.Log(Sh(cmd));
                 // the capture process writes its frames inside the project copy, so the clip frames have
@@ -707,7 +714,7 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
                 }
                 catch (System.Exception e) { Debug.LogWarning("SHOTS: " + pass + " frame copy failed " + e.Message); }
                 string log = "";
-                try { log = File.ReadAllText("/project/capture.log"); } catch { }
+                try { log = File.ReadAllText(capLog); } catch { }
                 foreach (var line in log.Split('\n'))
                     if (line.Contains("SHOTS:") || line.Contains("SHOTLINK") || line.Contains("SHOT ") || line.Contains("SHOTB64 ")
                         || line.Contains("ARMS:") || line.Contains("SOLDIER") || line.Contains("ANIMCHECK") || line.Contains("VIEWMODEL:")

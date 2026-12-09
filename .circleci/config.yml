@@ -80,7 +80,9 @@ jobs:
             export BLACKOUT_CAPTURE=all
             export BLACKOUT_TRAILER_SECS=60
             mkdir -p Builds
-            xvfb-run -a /opt/unity/Editor/Unity -batchmode -force-glcore -projectPath /project \
+            # $PWD, not /project: the image keeps the repo at /root/project, and the hardcoded path
+            # made the capture editor quit before it opened the project, so every build shipped no clip
+            xvfb-run -a /opt/unity/Editor/Unity -batchmode -force-glcore -projectPath "$PWD" \
               -executeMethod BuildScript.CaptureOnly -logFile /tmp/capture-step.log || true
             cp /tmp/capture-step.log capture-step.log 2>/dev/null || true
             # the runtime lines that answer the questions the frames cannot: the body the camera
