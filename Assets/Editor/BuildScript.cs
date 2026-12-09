@@ -375,32 +375,23 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
     // background on it instead of leaving a black frame with Unity's.
     static void ApplySplash()
     {
-        // ONE WORDMARK. The engine splash is the first thing the phone draws, three seconds before
-        // the game draws its own, and on the phone that read as the logo coming up twice. So the
-        // engine splash is turned off when this licence allows it, and the game's own screen is the
-        // only brand moment. If the licence refuses, the value reads back true, the log says so, and
-        // the code below puts our mark on the engine splash instead - never a build failure, because
-        // a splash is not worth losing a build over.
-        try
-        {
-            PlayerSettings.SplashScreen.show = false;
-            if (!PlayerSettings.SplashScreen.show)
-            {
-                Debug.Log("SPLASH: engine splash off, the game's own screen is the only wordmark");
-                return;
-            }
-            Debug.Log("SPLASH: this licence keeps the engine splash on, our logo goes on it instead");
-        }
-        catch (System.Exception e) { Debug.LogWarning("SPLASH: cannot turn the engine splash off, keeping it: " + e.Message); }
+        // ONE WORDMARK, and it is the title screen's. The engine splash used to carry our mark for
+        // three seconds before the game drew its own a second later, which on the phone read as the
+        // logo coming up twice. The engine splash itself stays on, because it covers the black window
+        // while the engine loads and he has already called that window a broken game twice; but it
+        // now carries only our background colour and no logo at all, ours or Unity's. The game's own
+        // boot and splash screens show the bar and the tagline without the word, so BLACKOUT is drawn
+        // once, on the title. The brand png is still the master for the launcher icons and is not
+        // touched here.
         try
         {
             PlayerSettings.SplashScreen.show = true;
             PlayerSettings.SplashScreen.backgroundColor = new Color(0.018f, 0.020f, 0.026f);
-            var logo = SplashLogo();
-            if (logo == null) { Debug.LogWarning("SPLASH: no logo sprite, the Unity mark stays on our background"); return; }
             try { PlayerSettings.SplashScreen.showUnityLogo = false; } catch (System.Exception e) { Debug.LogWarning("SPLASH: cannot hide the Unity mark: " + e.Message); }
-            PlayerSettings.SplashScreen.logos = new[] { PlayerSettings.SplashScreenLogo.Create(3f, logo) };
-            Debug.Log("SPLASH: background set, our logo on the splash, unityLogo=" + PlayerSettings.SplashScreen.showUnityLogo);
+            PlayerSettings.SplashScreen.logos = new PlayerSettings.SplashScreenLogo[0];
+            // read it back and say what actually took: an empty array is the whole point of this
+            var back = PlayerSettings.SplashScreen.logos;
+            Debug.Log("SPLASH: engine splash on, our background, no logo (logos=" + (back == null ? "null" : back.Length.ToString()) + ", unityLogo=" + PlayerSettings.SplashScreen.showUnityLogo + ")");
         }
         catch (System.Exception e) { Debug.LogWarning("SPLASH: " + e.Message); }
     }
@@ -410,6 +401,8 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
     // together with the icon, so the system splash on Android 12 and the frames after it carry one
     // brand instead of the wordmark followed by the old helmet. The helmet stays only as the
     // launcher icon's fallback.
+    // Not called today: the engine splash carries no logo at all now. Kept because it is the only
+    // path that can put a sprite on the engine splash, and that is the day someone wants one again.
     static Sprite SplashLogo()
     {
         const string src = "Assets/Branding/logo_transparent_2560x960.png", dst = "Assets/AppIcons/splash_logo.png";
