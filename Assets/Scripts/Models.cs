@@ -280,7 +280,11 @@ public class Human
     Vector3 lastRootPos; bool haveLastPos;
     // CLIPRATE: the locomotion clips play faster or slower with the measured ground speed, within
     // these limits, so the feet keep pace with the ground
-    public float clipRateMin = 0.75f, clipRateMax = 1.3f;
+    // clipRateMax is the ceiling on how fast a clip may play before the feet stop keeping up with
+    // the ground. At 1.3 the jog clip tops out at JogSpeed * 1.3 = 4.4 m/s, and the AI runs at up to
+    // 5.0 (3.7 * 1.35), so the fastest men slid. 1.6 lets the clip follow a man up to 5.4 m/s, which
+    // covers every soldier class, and the AI is capped at the same number from its side.
+    public float clipRateMin = 0.75f, clipRateMax = 1.6f;
     public float groundSpeed;              // measured from root movement, m/s
     // CROUCH: set by the caller. While true and he is just standing or moving (not aiming, firing, hit
     // or dead) the Crouch_Idle_Loop and Crouch_Fwd_Loop clips from the same clip library replace the

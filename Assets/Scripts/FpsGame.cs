@@ -2618,9 +2618,13 @@ public partial class FpsGame : MonoBehaviour
                         // SPEED BY DISTANCE. Far away he runs, in the middle he jogs, close he
                         // walks with the weapon up. One speed for every situation is what made the
                         // whole squad look like it was on rails.
+                        // capped at 5.4 m/s: the walk and jog clips may play at most 1.6x their
+                        // authored speed (JogSpeed is 3.4), so a man sent faster than that is a man
+                        // whose feet are skating. The pusher class is 3.7 * 1.35 = 5.0, which fits.
+                        float runSpd = Mathf.Min(e.spd * 1.35f, 5.4f);
                         wantSpeed = e.st == AIState.Alert ? e.spd * 0.55f
-                                 : hunting ? e.spd * 1.35f
-                                 : (d > 20f ? e.spd * 1.35f : d > 8f ? e.spd * 1.05f : e.spd * 0.65f);
+                                 : hunting ? runSpd
+                                 : (d > 20f ? runSpd : d > 8f ? e.spd * 1.05f : e.spd * 0.65f);
                     if (!canSee && !faceThreat)
                     {
                         float turn = e.cur > 2.5f ? 4.5f : 7f;
