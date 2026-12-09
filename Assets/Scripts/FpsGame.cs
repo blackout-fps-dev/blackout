@@ -3495,13 +3495,13 @@ public partial class FpsGame : MonoBehaviour
     readonly float[] ft = new float[180]; int ftI; float statT, avgFps = 60f, lowFps = 60f, holdT; string holdWarn = "";
     // The render counters the phone itself reports: without them "it feels slow" is the only
     // measurement we have, and nobody can tell a draw-call problem from a shading one.
-    UnityEngine.Profiling.ProfilerRecorder drawCalls, setPasses;
+    Unity.Profiling.ProfilerRecorder drawCalls, setPasses;
     void StartPerfCounters()
     {
         try
         {
-            drawCalls = UnityEngine.Profiling.ProfilerRecorder.StartNew(UnityEngine.Profiling.ProfilerCategory.Render, "Draw Calls Count");
-            setPasses = UnityEngine.Profiling.ProfilerRecorder.StartNew(UnityEngine.Profiling.ProfilerCategory.Render, "SetPass Calls Count");
+            drawCalls = Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Render, "Draw Calls Count");
+            setPasses = Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Render, "SetPass Calls Count");
         }
         catch (System.Exception e) { Debug.LogWarning("PERF: render counters unavailable: " + e.Message); }
     }
