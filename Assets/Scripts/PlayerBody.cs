@@ -22,7 +22,9 @@ public class PlayerBody : MonoBehaviour
     // The camera sits at 1.62 m, which is inside the head of a 1.82 m body. "A closed mesh seen from
     // the inside is culled" was the assumption that put his own shoulders across the whole frame on
     // his phone: back face culling does not save you when the surface in front of the lens faces you.
-    // The body now lives on a layer of its own and the first person camera does not draw that layer,
+    // The body lives on a layer of its own and the first person camera DOES draw that layer, on purpose,
+    // so looking down shows his chest, legs and boots. The arms and the head are cut out of the mesh in
+    // Build, which is what keeps anything from reaching the lens; the layer is not a hiding place.
     // so no triangle of his own body can reach the lens, and the shadow he casts stays.
     public const int BodyLayer = 9;
 
@@ -40,6 +42,10 @@ public class PlayerBody : MonoBehaviour
     public static PlayerBody Attach(GameObject player, FpsGame owner)
     {
         if (player == null) return null;
+        // a second Attach on the same player would stack components, and two bodies fighting over one
+        // transform is a body that jitters
+        var existing = player.GetComponent<PlayerBody>();
+        if (existing != null) return existing;
         var pb = player.AddComponent<PlayerBody>();
         pb.game = owner;
         return pb;
@@ -245,6 +251,9 @@ public class PlayerBody : MonoBehaviour
     void LateUpdate()
     {
         if (h == null) return;
+        // Human is a plain class, so a null check on it says nothing about the transforms it drives: a
+        // body whose follow object was destroyed throws on every frame from here on. Bail out instead.
+        if (follow == null || transform == null) return;
         float dt = Time.deltaTime;
         if (dt <= 0f) return;
 

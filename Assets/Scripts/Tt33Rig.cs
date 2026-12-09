@@ -86,8 +86,14 @@ public class Tt33Rig : MonoBehaviour
         if (camNode != null && cam != null)
         {
             var p = transform;
+            // rotate first, then translate so the package's camera node lands on the camera. The old line
+            // multiplied the offset by zero, which parked the rig exactly at the camera position and left
+            // camNode unused: the pistol sat in the lens.
+            // the offset from the rig root to the camera node, taken in the rig's own space before the
+            // rotation is applied, so this does not depend on Unity having propagated the new rotation
+            Vector3 offLocal = p.InverseTransformPoint(camNode.position);
             p.rotation = cam.rotation * Quaternion.Inverse(camNode.rotation);
-            p.position = cam.position - (camNode.position - p.position) * 0f;
+            p.position = cam.position - p.rotation * offLocal;
         }
         anim = inst.GetComponentInChildren<Animator>();
         if (anim == null) anim = inst.AddComponent<Animator>();
