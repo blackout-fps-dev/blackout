@@ -2617,6 +2617,7 @@ public partial class FpsGame : MonoBehaviour
                         if (e.steerT > 0f) clear = true;
                     }
                     if (clear)
+                    {
                         // a squad that is hunting the player moves at a jog, which is what puts a run
                         // in the animation and closes the map instead of strolling across it
                         // SPEED BY DISTANCE. Far away he runs, in the middle he jogs, close he
@@ -2625,10 +2626,13 @@ public partial class FpsGame : MonoBehaviour
                         // capped at 5.4 m/s: the walk and jog clips may play at most 1.6x their
                         // authored speed (JogSpeed is 3.4), so a man sent faster than that is a man
                         // whose feet are skating. The pusher class is 3.7 * 1.35 = 5.0, which fits.
+                        // the declaration needs the braces: C# refuses a declaration as the single
+                        // statement of an if, and that is what broke the build on 0a0cee6.
                         float runSpd = Mathf.Min(e.spd * 1.35f, 5.4f);
                         wantSpeed = e.st == AIState.Alert ? e.spd * 0.55f
                                  : hunting ? runSpd
                                  : (d > 20f ? runSpd : d > 8f ? e.spd * 1.05f : e.spd * 0.65f);
+                    }
                     if (!canSee && !faceThreat)
                     {
                         float turn = e.cur > 2.5f ? 4.5f : 7f;
