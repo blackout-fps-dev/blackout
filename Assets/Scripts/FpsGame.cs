@@ -237,7 +237,8 @@ public partial class FpsGame : MonoBehaviour
         matSmoke = FxMat("Shaders/Smoke", new Color(0.52f, 0.50f, 0.47f, 0.55f), false);
 
         BuildLighting();
-        Level.Build();
+        batchBefore = DrawCalls;
+        BatchShell(Level.Build());
         // does the yard actually have a floor collider everywhere a soldier can stand? A miss here is a
         // hole in the level, and it is the one thing that would leave a soldier with no floor to find.
         Physics.SyncTransforms();
@@ -3363,6 +3364,40 @@ public partial class FpsGame : MonoBehaviour
         catch (System.Exception e) { Debug.LogWarning("PERF: render counters unavailable: " + e.Message); }
     }
     int DrawCalls { get { return drawCalls.Valid ? (int)drawCalls.LastValue : -1; } }
+
+    // ---- static batching of the map shell
+    // A street built in code is hundreds of separate meshes and every one of them is a draw call.
+    // The shell can be merged into one; anything that moves or breaks cannot, because a merged mesh
+    // cannot lose a piece or turn on a hinge. So the rule is: only renderers the map already marked
+    // static, with no behaviour of any kind on them or above them, and never a breakable.
+    int batchBefore = -1;
+    void BatchShell(GameObject root)
+    {
+        if (root == null) return;
+        var keep = new List<GameObject>();
+        int left = 0;
+        foreach (var r in root.GetComponentsInChildren<MeshRenderer>())
+        {
+            var go = r.gameObject;
+            var mf = r.GetComponent<MeshFilter>();
+            if (!go.isStatic || mf == null || mf.sharedMesh == null) { left++; continue; }
+            if (go.name.StartsWith("Break") || go.name.IndexOf("Door", System.StringComparison.OrdinalIgnoreCase) >= 0) { left++; continue; }
+            if (HasBehaviour(r.transform, root.transform)) { left++; continue; }
+            keep.Add(go);
+        }
+        try { StaticBatchingUtility.Combine(keep.ToArray(), root); }
+        catch (System.Exception e) { Debug.LogWarning("BATCH: skipped, " + e.Message); return; }
+        Debug.Log("BATCH: combined " + keep.Count + " static renderers, left " + left + " alone (breakables, doors, anything with a behaviour)");
+    }
+
+    // True when anything from this transform up to the map root carries a script. A door, a lift, a
+    // spinning fan: they all have one, and merging their mesh would freeze them.
+    static bool HasBehaviour(Transform t, Transform stop)
+    {
+        for (var c = t; c != null && c != stop; c = c.parent)
+            foreach (var mb in c.GetComponents<MonoBehaviour>()) if (mb != null) return true;
+        return false;
+    }
     int SetPasses { get { return setPasses.Valid ? (int)setPasses.LastValue : -1; } }
 
     // audio
@@ -4724,6 +4759,13 @@ public partial class FpsGame : MonoBehaviour
     {
         if (error != null || cc == null) return;
         if (FpsSettings.viewDirty) { FpsSettings.viewDirty = false; ApplyViewDist(); }
+        // the render counter reports the frame that just finished, so the "after" number is only
+        // honest one frame past the merge
+        if (batchBefore >= 0 && DrawCalls > 0)
+        {
+            Debug.Log("BATCH: draw calls " + batchBefore + " before the merge, " + DrawCalls + " after");
+            batchBefore = -1;
+        }
         Progress.Tick();
         float raw = Time.unscaledDeltaTime;
         float dt = Mathf.Min(Time.deltaTime, 0.05f);
