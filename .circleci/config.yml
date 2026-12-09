@@ -81,10 +81,10 @@ jobs:
             # Eight passes, one editor process each, one folder each: street at ground level, the souq
             # alleys, the block from the door in, inside a flat, the roof, the underground corridor, the
             # corniche, and the street from above. map:route:secs, routes are all|ground|upper|inside|
-            # roof|above|start (see ShotCapture.RoutePath). Seconds is the length of that clip: 20 s x 8
-            # is 160 s of footage for a 60 s cut. Drop to 12 to save disk; 600 frames at 2400x1080 PNG is
-            # about 2 GB per pass while the job runs.
-            export BLACKOUT_CAPTURE_PASSES="STREET:ground:20,MARKET:all:20,BUILDING:start:20,BUILDING:inside:20,ROOFTOP:all:20,METRO:all:20,CORNICHE:ground:20,DISTRICT:above:20"
+            # roof|above|start (see ShotCapture.RoutePath). Seconds is the length of that clip: 14 s x 8
+            # is 112 s of footage for a 60 s cut, and about 12.6 GB peak on disk (420 frames at
+            # 2400x1080 PNG per pass, roughly 3 MB each) before the encode removes the frames.
+            export BLACKOUT_CAPTURE_PASSES="STREET:ground:14,MARKET:all:14,BUILDING:start:14,BUILDING:inside:14,ROOFTOP:all:14,METRO:all:14,CORNICHE:ground:14,DISTRICT:above:14"
             export BLACKOUT_TRAILER_SECS=20
             mkdir -p Builds
             # $PWD, not /project: the image keeps the repo at /root/project, and the hardcoded path
