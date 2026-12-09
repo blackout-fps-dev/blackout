@@ -69,7 +69,14 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
             try { CarPrototypeBuild.Prepare(); } catch (System.Exception e) { Debug.LogError("CARPREP failed: " + e); }
             return;
         }
-        try { Prepare(); } catch (System.Exception e) { Debug.LogError("FPSPREP failed: " + e); }
+        // A prep step that fails and lets the build continue produces a green APK that is quietly
+        // missing content, which is worse than a build that stops. In batch mode the failure is fatal.
+        try { Prepare(); }
+        catch (System.Exception e)
+        {
+            Debug.LogError("FPSPREP failed: " + e);
+            if (Application.isBatchMode) { EditorApplication.Exit(1); }
+        }
     }
 
     public static void Prepare()
