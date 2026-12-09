@@ -71,6 +71,9 @@ public partial class FpsGame : MonoBehaviour
         // less and comes at you, and an armoured one who soaks a burst and keeps walking. kind is
         // what he is, cls is what he is holding.
         public int kind; public float dmgTake = 1f;
+        // TEMPERAMENT: 0 is a pusher, 1 is careful. It is picked at spawn and never changes, so the
+        // squad has two characters in it for the whole round instead of one mood for everybody.
+        public int temper;
         // where his head is pointed, which is not always where his body is
         public Vector3 lookAt;
         // the fit is measured twice: once at spawn, which is the model as it was loaded, and once a
@@ -1188,6 +1191,10 @@ public partial class FpsGame : MonoBehaviour
         // every squad has all three on the field at once instead of twelve copies of one soldier
         int kind = (i % 4) == 3 ? 2 : (i % 4) == 1 ? 1 : 0;
         e.kind = kind;
+        // the split is made per squad, not across the field, so each side has both characters in it
+        int teamIdx = e.team == TeamPlayer ? i : i - PerTeam;
+        e.temper = teamIdx < Mathf.RoundToInt(PerTeam * AggressiveShare) ? 0 : 1;
+        e.spd = e.temper == 0 ? 3.7f : 3.05f;
         Human hm = null;
         try
         {
@@ -2207,6 +2214,20 @@ public partial class FpsGame : MonoBehaviour
                 // man would rather stand and keep firing than duck behind something
                 if (e.kind == 1 && next == AIState.Advance && UnityEngine.Random.value < 0.45f) next = AIState.Flank;
                 if (e.kind == 2 && next == AIState.Cover && UnityEngine.Random.value < 0.5f) next = AIState.Suppress;
+                // TEMPERAMENT. The pusher treats cover as a step on the way in; the careful man treats
+                // an advance as something to do from behind something and never walks into your face.
+                // Both still use cover, which is the line he drew.
+                if (e.temper == 0)
+                {
+                    if (next == AIState.Cover && canSee && !hurt && UnityEngine.Random.value < 0.55f)
+                        next = UnityEngine.Random.value < 0.5f ? AIState.Advance : AIState.Flank;
+                }
+                else
+                {
+                    if (next == AIState.Advance && !hurt)
+                        next = UnityEngine.Random.value < 0.65f ? AIState.Suppress : AIState.Cover;
+                    if (canSee && d < 9f && !hurt) next = AIState.Cover;
+                }
                 if (next != e.st)
                 {
                     if (actLogs < 160) { actLogs++; Debug.Log("SOLDIER ACT " + e.t.name + " " + e.role + " " + e.st + "->" + next + " seen=" + (canSee ? 1 : 0) + " aware=" + e.aware.ToString("0.00") + " d=" + d.ToString("0") + " mag=" + e.mag + " react=" + e.react.ToString("0.00")); }
@@ -2407,7 +2428,7 @@ public partial class FpsGame : MonoBehaviour
                 else if (e.shootCd <= 0f && e.react <= 0f && e.aimT <= 0f)
                 {
                     float baseCd = e.cls == 1 ? UnityEngine.Random.Range(1.8f, 2.8f) : e.cls == 2 ? UnityEngine.Random.Range(0.11f, 0.18f) : e.cls == 3 ? UnityEngine.Random.Range(0.32f, 0.55f) : (e.st == AIState.Suppress ? UnityEngine.Random.Range(0.3f, 0.6f) : UnityEngine.Random.Range(0.45f, 1.05f));
-                    e.shootCd = baseCd * Mathf.Lerp(1.35f, 0.72f, aiAggro);
+                    e.shootCd = baseCd * Mathf.Lerp(1.35f, 0.72f, aiAggro) * (e.temper == 0 ? 0.85f : 1.18f);
                     float clsSpread = e.cls == 1 ? 0.12f : e.cls == 2 ? 0.85f : e.cls == 3 ? 0.75f : (e.st == AIState.Suppress ? 0.9f : 0.45f);
                     float spread = clsSpread * Mathf.Lerp(1.3f, 0.75f, aiAggro);
                     var aim = tp + Vector3.up * 1.15f + new Vector3(UnityEngine.Random.Range(-spread, spread), UnityEngine.Random.Range(-0.35f, 0.35f), UnityEngine.Random.Range(-spread, spread));
@@ -2726,6 +2747,9 @@ public partial class FpsGame : MonoBehaviour
     // leans that way, and the floor is what keeps a director that reads a struggling player from
     // quietly turning the squad back into men who shoot from a distance and never close.
     const float AggroFloor = 0.62f;
+    // how much of each squad pushes: half of six a side is three men coming at you and three holding
+    // a corner and covering them. This is the number to move if the mix feels wrong in play.
+    const float AggressiveShare = 0.5f;
     void UpdateDirector(float dt)
     {
         aiDirT -= dt;
