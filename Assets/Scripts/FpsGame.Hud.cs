@@ -214,8 +214,15 @@ public partial class FpsGame
                 float w2 = W * 0.16f, h2 = H * 0.05f;
                 Txt(new Rect(sp.x - w2 / 2f, H - sp.y - h2 / 2f, w2, h2), Mathf.RoundToInt(dn.v).ToString() + (dn.head > 0.5f ? "!" : ""), hBig, FS(sc), dc, TextAnchor.MiddleCenter);
             }
-        if (hurtT > 0 && FpsSettings.vignette) Fill(new Rect(0, 0, W, H), new Color(0.8f, 0, 0, hurtT * 0.6f));
-        else if (hurtT > 0) Fill(new Rect(0, 0, W, H), new Color(0.8f, 0, 0, hurtT * 0.25f));
+        // hit flash: the same edge vignette the low-health warning uses, at low alpha. A full-screen
+        // fill at 0.6 alpha turned the whole view red and hid the fight behind it.
+        if (hurtT > 0)
+        {
+            if (vigTex == null) vigTex = MakeVignette();
+            float fhA = Mathf.Clamp01(hurtT / 0.35f) * (FpsSettings.vignette ? 0.45f : 0.22f);
+            var fhO = GUI.color; GUI.color = new Color(1f, 0.10f, 0.08f, fhA);
+            GUI.DrawTexture(new Rect(0, 0, W, H), vigTex); GUI.color = fhO;
+        }
 
         // blood vignette: a red edge that stays while health is low and pulses faster as it drops
         if (!dead && health > 0f && health < 40f)
