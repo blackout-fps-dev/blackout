@@ -22,6 +22,7 @@ public partial class FpsGame
         new CharDef { id = "salma",  name = "سلمى",   role = "شريكة في التحقيق", model = 1, color = 1, gear = 0, helmet = 0, ready = true  },
         new CharDef { id = "adam",   name = "آدم",    role = "أخو كريم، غايب",   model = 0, color = 4, gear = 0, helmet = 1, ready = true  },
         new CharDef { id = "ghorab", name = "الغراب", role = "الخصم",            model = 1, color = 5, gear = 0, helmet = 0, ready = false },
+        new CharDef { id = "abusaleem", name = "أبو سليم", role = "تخين وأصلع",     model = 0, color = 3, gear = 0, helmet = 0, ready = false },
     };
 
     static int charSel = -1;
@@ -93,19 +94,23 @@ public partial class FpsGame
         if (e.type == EventType.MouseUp && activeSlider == 74) activeSlider = 0;
 
         // ---------------------------------------------------------------- the cards
-        // The grid follows the roster instead of being a fixed 2x2: four characters fill two columns,
-        // three or fewer stand in one column in the middle of the free space, so a short roster never
-        // leaves half the screen empty.
+        // The grid follows the roster instead of being a fixed 2x2: up to three characters stand in one
+        // column in the middle of the free space, four make a 2x2, and five or more go three across so a
+        // card keeps a card's shape instead of stretching into a wide strip. rows is counted from the
+        // real number of cards, which is what stops a fifth card from being drawn below the band and
+        // over the SELECT button - the old fixed two rows would have put it there.
         int ready = 0;
         for (int i = 0; i < Chars.Length; i++) if (Chars[i].ready) ready++;
-        int cols = ready >= 4 ? 2 : 1;
-        int rows = cols == 2 ? 2 : Mathf.Max(1, ready);
+        int cols = ready >= 5 ? 3 : ready >= 4 ? 2 : 1;
+        int rows = Mathf.Max(1, (ready + cols - 1) / cols);
 
         float gx = W * 0.035f, gw = W * 0.650f;
         float bandTop = H * 0.185f, bandH = H * 0.630f;
         float hgap = W * 0.011f, vgap = H * 0.028f;
         float chh = Mathf.Min(H * 0.340f, (bandH - (rows - 1) * vgap) / rows);
-        float cw = cols == 2 ? (gw - hgap) * 0.5f : Mathf.Min(gw * 0.52f, chh * 2.36f);
+        // one column keeps a portrait card in the middle; two or three share the band evenly, so a third
+        // column is the same width as the other two rather than a different shape on the same screen
+        float cw = cols == 1 ? Mathf.Min(gw * 0.52f, chh * 2.36f) : (gw - (cols - 1) * hgap) / cols;
         float blockH = rows * chh + (rows - 1) * vgap;
         float y0 = bandTop + (bandH - blockH) * 0.5f;
         float xRight = gx + gw - cw;            // the first card sits on the right
@@ -117,7 +122,10 @@ public partial class FpsGame
             if (!Chars[i].ready) continue;
             int col = slot % cols, row = slot / cols;
             slot++;
-            var cr = new Rect(cols == 2 ? xRight - col * (cw + hgap) : xMid, y0 + row * (chh + vgap), cw, chh);
+            // A row that is not full keeps starting from the right, the side this language reads from.
+            // Centring it was tried and pushed the last row into the stage: the stage owns the right
+            // edge of the screen, so the free cell belongs at the far end of the row, not split.
+            var cr = new Rect(cols == 1 ? xMid : xRight - col * (cw + hgap), y0 + row * (chh + vgap), cw, chh);
             bool sel = i == charSel;
             if (sel) RBox(new Rect(cr.x - 4f, cr.y - 4f, cr.width + 8f, cr.height + 8f), CRedHot, 10);
             RBox(cr, new Color(0.066f, 0.066f, 0.086f), 8);
