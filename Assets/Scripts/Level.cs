@@ -2,11 +2,11 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // Which map a match is played on. Every map lives in Maps.All with the same eight members, so
-// switching a map is one index and adding a map is one entry there. Index 1 (YARD) is the default
-// because it is the map he picked and the one that has been played most.
+// switching a map is one index and adding a map is one entry there. The demo build opens on the
+// souq, which is the first of the four maps the picker shows (see Maps.Demo).
 public static class Level
 {
-    public static int Index = 0;   // the port is the map the game opens on
+    public static int Index = 7;   // MARKET, the souq: the map the demo build opens on
 
     public static int Count { get { return Maps.Count; } }
     public static string Name { get { return Maps.Name(Index); } }

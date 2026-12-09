@@ -320,75 +320,6 @@ public static class WarehouseMap
     }
 }
 
-// ============================================================ MAP 5  MARKET ALLEY
-// A zigzag: 140 x 80 m, buildings down both sides, one long wall splitting the space into two
-// alleys joined at alternate ends. Short sightlines, stalls as cover, a well at the crossing.
-public static class MarketMap
-{
-    public static Vector3 PlayerStart = new Vector3(-62f, 0.1f, -24f);
-    public static float PlayerYaw = 90f;
-    public static Bounds Walkable = new Bounds(Vector3.zero, new Vector3(148f, 26f, 88f));
-    public static List<MapRect> Map { get { return MapKit.Map; } }
-    public static List<Vector3> Spawns { get { return MapKit.Spawns; } }
-    public static List<Vector3> Waypoints { get { return MapKit.Waypoints; } }
-    public static List<Light> Flicker { get { return MapKit.Flicker; } }
-
-    const float HX = 70f, HZ = 40f;
-
-    public static GameObject Build()
-    {
-        MapKit.Begin("MARKET");
-        MapKit.Slab(-HX, HX, -HZ, HZ, "Concrete");
-        for (float z = -HZ; z < HZ; z += 8f) MapKit.B(-HX, HX, 0f, 0.02f, z, z + 4f, "Concrete2", false);
-        // buildings down both long sides: the edges of the market
-        for (float x = -HX; x < HX; x += 20f)
-        {
-            MapKit.Building(x + 0.5f, x + 19f, HZ - 8f, HZ, 13f + ((int)(x + HX) % 3) * 4f, "Plaster#8A7E6E");
-            MapKit.Building(x + 0.5f, x + 19f, -HZ, -HZ + 8f, 12f + ((int)(x + HX) % 2) * 6f, "Brick#6B4A3A");
-        }
-        // the splitting wall, with a 14 m gap at alternate ends so the map zigzags
-        MapKit.Wall(-HX, -8f, -1.6f, 1.6f, 5.5f, "Brick#5E4A3E");
-        MapKit.Wall(8f, HX, -1.6f, 1.6f, 5.5f, "Brick#5E4A3E");
-        MapKit.B(-HX, -8f, 5.5f, 6.1f, -1.8f, 1.8f, "Roof", false);
-        MapKit.B(8f, HX, 5.5f, 6.1f, -1.8f, 1.8f, "Roof", false);
-        // the well at the crossing: the one round piece, and the map's centre
-        for (int i = 0; i < 12; i++)
-        {
-            float a = i * Mathf.PI * 2f / 12f;
-            MapKit.Box(new Vector3(Mathf.Cos(a) * 3.4f, 0.4f, Mathf.Sin(a) * 3.4f), new Vector3(1.9f, 0.8f, 1.0f), "Concrete", Quaternion.Euler(0f, -a * Mathf.Rad2Deg, 0f));
-        }
-        // stalls: a counter with an awning, in rows down both alleys
-        for (int i = 0; i < 9; i++)
-        {
-            float x = -60f + i * 13f;
-            foreach (float s in new[] { -1f, 1f })
-            {
-                float z = s * (12f + (i % 2) * 5f);
-                MapKit.B(x - 2.4f, x + 2.4f, 0f, 1.05f, z - 1.2f, z + 1.2f, "Wood");
-                MapKit.B(x - 2.2f, x + 2.2f, 1.05f, 1.15f, z - 1.0f, z + 1.0f, "Brick#4A3B2E", false);
-                foreach (float px in new[] { x - 2.2f, x + 2.2f })
-                    MapKit.B(px - 0.08f, px + 0.08f, 1.15f, 2.9f, z - 0.08f, z + 0.08f, "Metal");
-                MapKit.B(x - 2.6f, x + 2.6f, 2.9f, 3.05f, z - 1.5f, z + 1.5f, (i % 3 == 0) ? "Metal#8C3A2E" : (i % 3 == 1 ? "Metal#2E6B3F" : "Metal#2E4A6B"), false);
-                if (i % 2 == 0) MapKit.Crate(x + 3.4f, z + 2.2f, 0.55f);
-            }
-        }
-        // hanging cables across the alleys and lamp posts: the market's ceiling
-        for (float x = -56f; x <= 56f; x += 14f)
-        {
-            MapKit.B(x - 0.05f, x + 0.05f, 6.2f, 6.3f, -HZ + 8f, HZ - 8f, "Dark", false);
-            MapKit.Lamp(x, -6f, 6f);
-        }
-        MapKit.Barrels(-64f, 6f, 4, false); MapKit.Barrels(62f, -6f, 4, false);
-        MapKit.Grid(-HX + 3f, HX - 3f, -HZ + 9f, HZ - 9f, 8f);
-        MapKit.MR(-HX, HX, -HZ + 8f, HZ - 8f, 1, "MARKET");
-        MapKit.MR(-HX, HX, HZ - 8f, HZ, 0, "BUILDINGS");
-        MapKit.MR(-HX, HX, -HZ, -HZ + 8f, 0, "BUILDINGS");
-        MapKit.Spawn(-64f, 22f); MapKit.Spawn(-40f, -22f); MapKit.Spawn(-16f, 24f);
-        MapKit.Spawn(12f, -24f); MapKit.Spawn(40f, 22f); MapKit.Spawn(64f, -20f);
-        return MapKit.End();
-    }
-}
-
 // ============================================================ MAP 6  PARKING GARAGE
 // A column grid with cars in the bays, 110 x 70 m, and a ramp up to a partial upper deck. Ground
 // floor is open and fast; the deck is high ground over the middle of the map.
@@ -793,9 +724,9 @@ public static class Maps
         I("WAREHOUSE", "one shed, six aisles, a catwalk", WarehouseMap.Build,
           () => WarehouseMap.PlayerStart, () => WarehouseMap.PlayerYaw, () => WarehouseMap.Spawns, () => WarehouseMap.Waypoints,
           () => WarehouseMap.Map, () => WarehouseMap.Flicker, () => WarehouseMap.Walkable, -2f),
-        I("MARKET", "zigzag alleys, stalls, a well", MarketMap.Build,
-          () => MarketMap.PlayerStart, () => MarketMap.PlayerYaw, () => MarketMap.Spawns, () => MarketMap.Waypoints,
-          () => MarketMap.Map, () => MarketMap.Flicker, () => MarketMap.Walkable, -2f),
+        I("MARKET", "the souq: four alleys, stalls, shops you can walk into", SouqMap.Build,
+          () => SouqMap.PlayerStart, () => SouqMap.PlayerYaw, () => SouqMap.Spawns, () => SouqMap.Waypoints,
+          () => SouqMap.Map, () => SouqMap.Flicker, () => SouqMap.Walkable, -2f),
         I("GARAGE", "column grid, cars, a ramp to the deck", GarageMap.Build,
           () => GarageMap.PlayerStart, () => GarageMap.PlayerYaw, () => GarageMap.Spawns, () => GarageMap.Waypoints,
           () => GarageMap.Map, () => GarageMap.Flicker, () => GarageMap.Walkable, -2f),
@@ -818,4 +749,48 @@ public static class Maps
 
     public static int Count { get { return All.Length; } }
     public static string Name(int i) { return All[Mathf.Clamp(i, 0, All.Length - 1)].name; }
+
+    // The demo build shows four maps, not fourteen. Everything stays in All so Missions and
+    // Level.Index keep their order; this is only the list the map picker draws and the game opens on.
+    // One flag per entry of All, in the same order: MARKET and DISTRICT today, CORNICHE and the
+    // building interior when they land.
+    public static readonly bool[] Demo =
+    {
+        false,  // PORT
+        false,  // STREET
+        false,  // EGYPT
+        false,  // YARD
+        false,  // METRO
+        false,  // SQUARE
+        false,  // WAREHOUSE
+        true,   // MARKET   the souq
+        false,  // GARAGE
+        false,  // ROOFTOP
+        false,  // DEPOT
+        false,  // APARTMENT
+        false,  // BRIDGE
+        true,   // DISTRICT the Egyptian block
+    };
+
+    public static int DemoCount
+    {
+        get
+        {
+            int n = 0;
+            for (int i = 0; i < Demo.Length && i < All.Length; i++) if (Demo[i]) n++;
+            return n;
+        }
+    }
+
+    // the All index of the k-th demo map
+    public static int DemoAt(int k)
+    {
+        for (int i = 0; i < Demo.Length && i < All.Length; i++)
+        {
+            if (!Demo[i]) continue;
+            if (k == 0) return i;
+            k--;
+        }
+        return Mathf.Clamp(k, 0, All.Length - 1);
+    }
 }

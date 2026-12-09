@@ -22,6 +22,7 @@ public static class MapKit
     static int builtVerts, builtTris, builtGroups, builtCols, builtLights;
     static Transform root;
     static Dictionary<string, Material> mats;
+    static Dictionary<string, Texture2D> texOf;
     static Dictionary<string, float> tile;
     static string tagName = "MAP";
 
@@ -32,6 +33,7 @@ public static class MapKit
         md = new Dictionary<string, MD>();
         builtVerts = 0; builtTris = 0; builtGroups = 0; builtCols = 0; builtLights = 0;
         mats = new Dictionary<string, Material>();
+        texOf = new Dictionary<string, Texture2D>();
         tile = new Dictionary<string, float> {
             {"Concrete", 4f}, {"Concrete2", 4f}, {"Asphalt", 5f}, {"Brick", 3f}, {"Metal", 2f},
             {"Wood", 2f}, {"Dark", 4f}, {"Lamp", 4f}, {"Glass", 4f}, {"Plaster", 4f}, {"Roof", 4f}
@@ -56,6 +58,14 @@ public static class MapKit
     public static Transform Root { get { return root; } }
 
     // ---------------------------------------------------------------- materials
+    // A texture for one material key, registered before the geometry goes up. The key keeps its
+    // name, so a map can dress "Wall" or "Ground" without changing anything that already uses it.
+    public static void SetTexture(string key, Texture2D t)
+    {
+        if (texOf == null) texOf = new Dictionary<string, Texture2D>();
+        if (t != null) texOf[key] = t;
+    }
+
     static Material M(string key)
     {
         Material m;
@@ -75,6 +85,14 @@ public static class MapKit
         m = Resources.Load<Material>("FpsMats/" + key);
         if (m == null) m = Resources.Load<Material>("FpsMats/Grey");
         if (m == null) { var sh = Shader.Find("Standard"); if (sh == null) sh = Shader.Find("Sprites/Default"); m = new Material(sh); m.color = Color.gray; }
+        Texture2D tx;
+        if (texOf != null && texOf.TryGetValue(key, out tx) && tx != null)
+        {
+            m = new Material(m);            // never write into a material another map is using
+            m.mainTexture = tx;
+            m.color = Color.white;
+            if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.12f);
+        }
         mats[key] = m;
         return m;
     }
