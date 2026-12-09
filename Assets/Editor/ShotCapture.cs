@@ -19,7 +19,7 @@ using UnityEngine;
 [InitializeOnLoad]
 public static class ShotCapture
 {
-    const int W = 1280, H = 720;
+    const int W = 2400, H = 1080;
     const string ACTIVE = "SHOTS_ACTIVE";
     static FpsGame game;
     static IEnumerator seq;
@@ -812,7 +812,7 @@ public static class ShotCapture
     static IEnumerator VideoPass(Vector3 st, float yaw0)
     {
         const int FPS = 30;
-        const int SECONDS = 14;
+        const int SECONDS = 60;
         Directory.CreateDirectory("Shots/vid");
         game.CapWeapon(0);
         game.CapPose(st, yaw0, 0f, 0f);
@@ -881,7 +881,7 @@ public static class ShotCapture
                 tex.Apply();
                 cam.targetTexture = null;
                 RenderTexture.active = null;
-                File.WriteAllBytes("Shots/vid/f" + written.ToString("D4") + ".jpg", tex.EncodeToJPG(85));
+                File.WriteAllBytes("Shots/vid/f" + written.ToString("D4") + ".png", tex.EncodeToPNG());
                 written++;
             }
             catch (System.Exception e) { Debug.LogWarning("SHOTS: video frame failed " + e.Message); }
@@ -998,7 +998,7 @@ public static class ShotCapture
                 tex.Apply();
                 cam.targetTexture = null;
                 RenderTexture.active = null;
-                File.WriteAllBytes("Shots/vid/f" + written.ToString("D4") + ".jpg", tex.EncodeToJPG(85));
+                File.WriteAllBytes("Shots/vid/f" + written.ToString("D4") + ".png", tex.EncodeToPNG());
                 written++;
             }
             catch (System.Exception e) { Debug.LogWarning("TRAILER: frame failed " + e.Message); }
@@ -1068,7 +1068,7 @@ public static class ShotCapture
                 tex.Apply();
                 cam.targetTexture = null;
                 RenderTexture.active = null;
-                File.WriteAllBytes("Shots/vid/f" + written.ToString("D4") + ".jpg", tex.EncodeToJPG(85));
+                File.WriteAllBytes("Shots/vid/f" + written.ToString("D4") + ".png", tex.EncodeToPNG());
                 written++;
             }
             catch (System.Exception e) { Debug.LogWarning("PROBE: frame failed " + e.Message); }

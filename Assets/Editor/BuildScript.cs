@@ -704,7 +704,7 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
                     if (Directory.Exists(srcVid))
                     {
                         Directory.CreateDirectory(sub);
-                        var files = Directory.GetFiles(srcVid, "*.jpg");
+                        var files = Directory.GetFiles(srcVid, "*.png");
                         System.Array.Sort(files);
                         foreach (var f in files) File.Copy(f, sub + "/" + Path.GetFileName(f), true);
                         Debug.Log("SHOTS: " + pass + " wrote " + files.Length + " frames, copied to " + sub);

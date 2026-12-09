@@ -98,7 +98,7 @@ jobs:
           when: always
           no_output_timeout: 20m
           command: |
-            if ! ls Builds/vidframes/*.jpg Builds/cityframes/*.jpg >/dev/null 2>&1; then
+            if ! ls Builds/vidframes/*.png Builds/cityframes/*.png >/dev/null 2>&1; then
               echo "TRAILER: no frames in Builds, nothing to encode"; exit 0
             fi
             if ! command -v ffmpeg >/dev/null 2>&1; then
@@ -110,9 +110,9 @@ jobs:
               exit 0
             fi
             for d in vidframes cityframes; do
-              if ! ls Builds/$d/*.jpg >/dev/null 2>&1; then echo "TRAILER: no frames in Builds/$d"; continue; fi
+              if ! ls Builds/$d/*.png >/dev/null 2>&1; then echo "TRAILER: no frames in Builds/$d"; continue; fi
               echo "TRAILER: encoding Builds/$d"
-              ffmpeg -y -framerate 30 -i Builds/$d/f%04d.jpg -c:v libx264 -pix_fmt yuv420p -crf 23 -movflags +faststart Builds/$d.mp4 2>&1 | tail -4
+              ffmpeg -y -framerate 30 -i Builds/$d/f%04d.png -c:v libx264 -pix_fmt yuv420p -crf 18 -movflags +faststart Builds/$d.mp4 2>&1 | tail -4
               if [ -s Builds/$d.mp4 ]; then
                 ls -l Builds/$d.mp4
                 rm -rf Builds/$d
