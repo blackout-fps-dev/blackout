@@ -618,7 +618,23 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
     // with this token, so the only route is to open a copy of the project under a virtual display.
     // Best effort only: it runs after the APK is finished, under a hard timeout, and never fails the
     // build. The links it prints are read from the job log.
+    // The capture runs as its own CI step now: it is a second editor process, and two editor runs
+    // inside the build step cannot both fit that step's timeout. An inline call only happens when the
+    // job asks for it with BLACKOUT_CAPTURE_INLINE=1.
     public static void CaptureShots()
+    {
+        if (System.Environment.GetEnvironmentVariable("BLACKOUT_CAPTURE_INLINE") != "1")
+        {
+            Debug.Log("SHOTS: inline capture off, the capture step runs it");
+            return;
+        }
+        RunCapture();
+    }
+
+    // Entry point for the capture step: this process does nothing but the capture.
+    public static void CaptureOnly() { RunCapture(); }
+
+    static void RunCapture()
     {
         try
         {
@@ -640,47 +656,58 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
             if (!Directory.Exists(dst + "/Assets")) { Debug.Log("SHOTS: project copy failed"); return; }
             // no -quit: the capture is driven by EditorApplication.update and exits the editor itself
             // when the last frame is out. -quit would end the process the moment Run() returned.
-            // which pass the capture runs is the job's choice, not this file's: the city pass films the
-            // street block on its own, the other two start the game and can run the stills and the
-            // trailer in one editor process
+            // which passes the capture runs is the job's choice, not this file's. city films the street
+            // block on its own; trailer starts the game and runs the stills and then the trailer clip in
+            // one editor process; all runs both. Every pass writes Shots/vid/f0000.jpg inside the copy,
+            // so each one is copied out to its own folder before the next starts.
             string mode = System.Environment.GetEnvironmentVariable("BLACKOUT_CAPTURE");
             if (string.IsNullOrEmpty(mode)) mode = "city";
-            string env = mode == "city" ? "BLACKOUT_CITY=1 " : "BLACKOUT_TRAILER=1 ";
-            Debug.Log("SHOTS: capture mode " + mode);
-            string cmd = env + "timeout 2400 xvfb-run -a " + unity + " -batchmode -force-glcore -projectPath " + dst
-                + " -executeMethod ShotCapture.Run -logFile /project/capture.log";
-            Debug.Log("SHOTS: starting " + cmd);
-            Debug.Log(Sh(cmd));
-            // the capture process writes its frames inside the project copy, so the clip frames have
-            // to be brought back out where the workflow can encode them
-            try
+            var passes = new System.Collections.Generic.List<string>();
+            if (mode == "all") { passes.Add("city"); passes.Add("trailer"); }
+            else passes.Add(mode);
+            foreach (string pass in passes)
             {
-                const string srcVid = "/tmp/fpscap/Shots/vid";
-                if (Directory.Exists(srcVid))
+                double spent = (System.DateTime.Now - System.Diagnostics.Process.GetCurrentProcess().StartTime).TotalMinutes;
+                if (spent > 150) { Debug.Log("SHOTS: " + pass + " skipped, " + spent.ToString("F0") + " min into the job"); continue; }
+                string env = pass == "city" ? "BLACKOUT_CITY=1 " : "BLACKOUT_TRAILER=1 ";
+                Debug.Log("SHOTS: capture pass " + pass);
+                string cmd = env + "timeout 2400 xvfb-run -a " + unity + " -batchmode -force-glcore -projectPath " + dst
+                    + " -executeMethod ShotCapture.Run -logFile /project/capture.log";
+                Debug.Log("SHOTS: starting " + cmd);
+                Debug.Log(Sh(cmd));
+                // the capture process writes its frames inside the project copy, so the clip frames have
+                // to be brought back out where the workflow can encode them
+                string sub = pass == "city" ? "Builds/cityframes" : "Builds/vidframes";
+                try
                 {
-                    Directory.CreateDirectory("Builds/vidframes");
-                    var files = Directory.GetFiles(srcVid, "*.jpg");
-                    System.Array.Sort(files);
-                    foreach (var f in files) File.Copy(f, "Builds/vidframes/" + Path.GetFileName(f), true);
-                    Debug.Log("SHOTS: copied " + files.Length + " video frames to Builds/vidframes");
+                    const string srcVid = "/tmp/fpscap/Shots/vid";
+                    if (Directory.Exists(srcVid))
+                    {
+                        Directory.CreateDirectory(sub);
+                        var files = Directory.GetFiles(srcVid, "*.jpg");
+                        System.Array.Sort(files);
+                        foreach (var f in files) File.Copy(f, sub + "/" + Path.GetFileName(f), true);
+                        Debug.Log("SHOTS: " + pass + " wrote " + files.Length + " frames, copied to " + sub);
+                        try { Directory.Delete(srcVid, true); } catch { }
+                    }
+                    else Debug.Log("SHOTS: " + pass + " wrote no video frames");
                 }
-                else Debug.Log("SHOTS: no video frames were written");
+                catch (System.Exception e) { Debug.LogWarning("SHOTS: " + pass + " frame copy failed " + e.Message); }
+                string log = "";
+                try { log = File.ReadAllText("/project/capture.log"); } catch { }
+                foreach (var line in log.Split('\n'))
+                    if (line.Contains("SHOTS:") || line.Contains("SHOTLINK") || line.Contains("SHOT ") || line.Contains("SHOTB64 ")
+                        || line.Contains("ARMS:") || line.Contains("SOLDIER") || line.Contains("ANIMCHECK") || line.Contains("VIEWMODEL:")
+                        || line.Contains("FEETBONES") || line.Contains("GROUNDSPAWN") || line.Contains("ENHTIME")
+                        || line.Contains("ENHANCE") || line.Contains("GRENADE") || line.Contains("TRAILER:")
+                        || line.Contains("HANDS:") || line.Contains("CITY:") || line.Contains("[BLACKOUT]") || line.Contains("HAYYHUMAN") || line.Contains("HUMANGUN")) Debug.Log("[" + pass + "] " + line.Trim());
+                // when nothing above matched, the editor died before it could say anything: the tail of
+                // its own log is the only thing that explains why
+                var all = log.Split('\n');
+                int from = Mathf.Max(0, all.Length - 60);
+                Debug.Log("SHOTS: " + pass + " capture.log tail, " + all.Length + " lines");
+                for (int i = from; i < all.Length; i++) Debug.Log("[tail] " + all[i].Trim());
             }
-            catch (System.Exception e) { Debug.LogWarning("SHOTS: video frame copy failed " + e.Message); }
-            string log = "";
-            try { log = File.ReadAllText("/project/capture.log"); } catch { }
-            foreach (var line in log.Split('\n'))
-                if (line.Contains("SHOTS:") || line.Contains("SHOTLINK") || line.Contains("SHOT ") || line.Contains("SHOTB64 ")
-                    || line.Contains("ARMS:") || line.Contains("SOLDIER") || line.Contains("ANIMCHECK") || line.Contains("VIEWMODEL:")
-                    || line.Contains("FEETBONES") || line.Contains("GROUNDSPAWN") || line.Contains("ENHTIME")
-                    || line.Contains("ENHANCE") || line.Contains("GRENADE")
-                    || line.Contains("HANDS:") || line.Contains("CITY:") || line.Contains("[BLACKOUT]") || line.Contains("HAYYHUMAN") || line.Contains("HUMANGUN")) Debug.Log("[capture] " + line.Trim());
-            // when nothing above matched, the editor died before it could say anything: the tail of
-            // its own log is the only thing that explains why
-            var all = log.Split('\n');
-            int from = Mathf.Max(0, all.Length - 60);
-            Debug.Log("SHOTS: capture.log tail, " + all.Length + " lines");
-            for (int i = from; i < all.Length; i++) Debug.Log("[tail] " + all[i].Trim());
         }
         catch (System.Exception e)
         {
