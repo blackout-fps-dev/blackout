@@ -3225,6 +3225,18 @@ public partial class FpsGame : MonoBehaviour
     public const int DistrictWaves = 5;
     const float BuildingMaxHp = 100f, BuildingRadius = 14f, BuildingDrain = 0.35f;
     float buildingHp = BuildingMaxHp; Vector3 buildingPos;
+
+    // ---- decisions inside the fight.
+    // Three moments in the district where the player chooses instead of being told. The panel never
+    // stops the game: the clock runs, the men keep coming, and letting the window close means the
+    // third answer. What he picks changes the next wave for real: how long the pause before it lasts,
+    // how tough it is, and how fast it takes the building down. The word stays on the hud after.
+    int decisionStage;            // 0 nothing offered yet, 1..3 the moment that was offered
+    float decisionOpenT;          // seconds left on the open panel
+    int decisionPick = -1;        // what was chosen at the open moment
+    string decisionTag = "", decisionTitle = "";
+    float wavePrepT, waveDelayMul = 1f, waveHpMul = 1f, waveDrainMul = 1f;
+    const float WavePrepBase = 9f, DecisionWindow = 14f;
     int lives = LivesMax, matchKills;
     // what the end screen reports: how long the match ran, and the longest run of kills without
     // going down. Both are reset with the match.
@@ -3645,6 +3657,8 @@ public partial class FpsGame : MonoBehaviour
         WaveNumber = 0; WaveTotal = 0; lives = LivesMax; matchKills = 0; matchT = 0f; streak = 0; bestStreak = 0; matchWon = false; objT = 0f; objWaves = 0; stageKills = 0;
         // the building he is defending is the one he starts in front of
         buildingHp = BuildingMaxHp; buildingPos = Level.PlayerStart;
+        decisionStage = 0; decisionOpenT = 0f; decisionPick = -1; decisionTag = ""; decisionTitle = "";
+        wavePrepT = 0f; waveDelayMul = 1f; waveHpMul = 1f; waveDrainMul = 1f;
         if (matchMode == Mode.District) Debug.Log("DISTRICT: 5 waves, building at " + buildingPos.ToString("F1") + ", " + BuildingMaxHp + " hp, radius " + BuildingRadius + " m");
         // the campaign builds its structure for the map being played; every other mode has none
         if (InCampaign) Campaign.Begin(Level.Index); else Campaign.Stop();
@@ -5938,18 +5952,14 @@ public partial class FpsGame : MonoBehaviour
             }
             if (alive == 0 && waiting == 0)
             {
+                // the district has a pause between waves, and the player's own decision sets how long
+                // it lasts, so the field being empty is not the same thing as the next wave starting
+                if (matchMode == Mode.District && wavePrepT > 0f) return;
                 objWaves++; WaveNumber = objWaves; WaveTotal = m.waves;
                 Debug.Log("SOLDIER WAVE " + objWaves + "/" + m.waves);
                 if (objWaves >= m.waves) { ObjectiveDone(); return; }
-                for (int i = 0; i < enemies.Count; i++) if (enemies[i].hp <= 0) ReviveEnemy(enemies[i]);
-                if (matchMode == Mode.District)
-                {
-                    // same men, harder to put down: the wave gets longer without the phone having to
-                    // draw one more soldier
-                    float tough = 1f + 0.25f * objWaves;
-                    for (int i = 0; i < enemies.Count; i++) if (enemies[i].hp > 0f) enemies[i].hp = 100f * tough;
-                    Debug.Log("DISTRICT: wave " + objWaves + "/" + DistrictWaves + ", enemy hp x" + tough.ToString("F2") + ", building " + Mathf.RoundToInt(buildingHp));
-                }
+                if (matchMode == Mode.District) wavePrepT = WavePrepBase * waveDelayMul;
+                else for (int i = 0; i < enemies.Count; i++) if (enemies[i].hp <= 0) ReviveEnemy(enemies[i]);
             }
         }
         else if (m.kind == Scenario.Extract)
@@ -5966,16 +5976,65 @@ public partial class FpsGame : MonoBehaviour
     void DistrictTick(float dt)
     {
         if (state != St.Playing) return;
+        if (wavePrepT > 0f)
+        {
+            wavePrepT = Mathf.Max(0f, wavePrepT - dt);
+            if (wavePrepT <= 0f) StartWave();
+        }
+        // the three moments: the opening, the building half down, and the last wave
+        if (decisionOpenT > 0f)
+        {
+            decisionOpenT -= dt;
+            if (decisionOpenT <= 0f) ApplyDecision(2);          // nobody chose, so he waits
+        }
+        else if (decisionStage == 0 && matchT > 3f) OfferDecision(1);
+        else if (decisionStage == 1 && buildingHp <= BuildingMaxHp * 0.5f) OfferDecision(2);
+        else if (decisionStage == 2 && objWaves >= DistrictWaves - 1) OfferDecision(3);
         float drain = 0f, r2 = BuildingRadius * BuildingRadius;
         for (int i = 0; i < enemies.Count; i++)
         {
             var e = enemies[i];
             if (e == null || e.t == null || e.hp <= 0f || !e.t.gameObject.activeSelf) continue;
-            if ((e.t.position - buildingPos).sqrMagnitude <= r2) drain += BuildingDrain * (1f + 0.15f * objWaves);
+            if ((e.t.position - buildingPos).sqrMagnitude <= r2) drain += BuildingDrain * waveDrainMul * (1f + 0.15f * objWaves);
         }
         if (drain <= 0f) return;
         buildingHp = Mathf.Max(0f, buildingHp - drain * dt);
         if (buildingHp <= 0f) { Debug.Log("DISTRICT: the building fell on wave " + objWaves); Lose(); }
+    }
+
+    void OfferDecision(int stage)
+    {
+        decisionStage = stage; decisionOpenT = DecisionWindow; decisionPick = -1;
+        decisionTitle = stage == 1 ? "الموجة جاية، تعمل إيه؟"
+                      : stage == 2 ? "العمارة نصها راح، تعمل إيه؟"
+                      : "دي آخر موجة، تعمل إيه؟";
+        Debug.Log("DISTRICT: decision " + stage + " offered");
+    }
+
+    // 0 attack, 1 fall back, 2 wait. Each one moves all three levers, so no choice is a free upgrade:
+    // attacking brings the wave early and angrier at the building, falling back buys time but the wave
+    // arrives stronger, waiting keeps the timing and slows how fast the building is worn down.
+    void ApplyDecision(int pick)
+    {
+        if (decisionOpenT <= 0f && decisionPick >= 0) return;
+        decisionPick = Mathf.Clamp(pick, 0, 2); decisionOpenT = 0f;
+        if (decisionPick == 0) { waveDelayMul = 0.45f; waveHpMul = 0.90f; waveDrainMul = 1.15f; decisionTag = "اهجم"; }
+        else if (decisionPick == 1) { waveDelayMul = 1.60f; waveHpMul = 1.10f; waveDrainMul = 0.85f; decisionTag = "انسحب"; }
+        else { waveDelayMul = 1.15f; waveHpMul = 1f; waveDrainMul = 0.70f; decisionTag = "استنى"; }
+        Debug.Log("DISTRICT: decision " + decisionStage + " = " + decisionTag + " (prep x" + waveDelayMul + ", hp x" + waveHpMul + ", drain x" + waveDrainMul + ")");
+    }
+
+    // The next wave arrives: same roster, harder to put down, and the player's choice spent.
+    void StartWave()
+    {
+        float tough = (1f + 0.25f * objWaves) * waveHpMul;
+        for (int i = 0; i < enemies.Count; i++)
+        {
+            if (enemies[i].hp <= 0f) ReviveEnemy(enemies[i]);
+            if (enemies[i].hp > 0f) enemies[i].hp = 100f * tough;
+        }
+        Debug.Log("DISTRICT: wave " + objWaves + "/" + DistrictWaves + " starts, hp x" + tough.ToString("F2") + ", after " + decisionTag);
+        waveDelayMul = 1f; waveHpMul = 1f; waveDrainMul = 1f;
     }
 
     // An objective is done. In the campaign that closes one sub-stage and opens the next, with its own

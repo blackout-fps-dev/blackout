@@ -298,7 +298,7 @@ public partial class FpsGame
         // the district's second number: the building is the thing that can be lost, so it is on the
         // hud next to the wave count rather than hidden in a menu
         if (matchMode == Mode.District)
-            Txt(new Rect(mmX, mmY - H * 0.114f, mmS * 2.6f, H * 0.026f), "العمارة " + Mathf.RoundToInt(buildingHp) + "%  |  موجة " + Mathf.Min(objWaves + 1, DistrictWaves) + "/" + DistrictWaves, hSmall, FS(0.019f),
+            Txt(new Rect(mmX, mmY - H * 0.114f, mmS * 2.6f, H * 0.026f), "العمارة " + Mathf.RoundToInt(buildingHp) + "%  |  موجة " + Mathf.Min(objWaves + 1, DistrictWaves) + "/" + DistrictWaves + (decisionTag.Length > 0 ? "  |  " + decisionTag : ""), hSmall, FS(0.019f),
                 buildingHp > 40f ? new Color(0.6f, 1f, 0.6f, 0.7f) : new Color(1f, 0.55f, 0.4f, 0.9f), TextAnchor.MiddleLeft);
         CompassThemed(new Rect(mmX, mmY - H * 0.040f, mmS, H * 0.028f));
         DrawMiniMapThemed(new Rect(mmX, mmY, mmS, mmS));
@@ -311,6 +311,21 @@ public partial class FpsGame
             Txt(new Rect(W * 0.02f, H * 0.20f - H * 0.024f, W * 0.6f, H * 0.022f), "GROUND CHECK (temporary, 15 s)", hSmall, FS(0.016f), new Color(1f, 0.6f, 0.3f, 0.9f), TextAnchor.MiddleLeft);
         }
 
+        // the decision panel: three answers, the fight still running underneath it. It sits above the
+        // compass where a thumb is not already resting on a control.
+        if (matchMode == Mode.District && decisionOpenT > 0f)
+        {
+            float pw = Mathf.Min(W * 0.62f, H * 1.10f), ph = H * 0.195f;
+            float px = W * 0.5f - pw * 0.5f, py = H * 0.135f;
+            Fill(new Rect(px, py, pw, ph), new Color(0.03f, 0.03f, 0.045f, 0.84f));
+            Fill(new Rect(px, py, pw, Mathf.Max(2f, H * 0.004f)), CRedHot);
+            Txt(new Rect(px, py + ph * 0.055f, pw, ph * 0.26f), decisionTitle, sSmall, FS(0.026f), CInk, TextAnchor.MiddleCenter);
+            string[] lbl = { "اهجم", "انسحب", "استنى" };
+            float pad = ph * 0.07f, bw2 = (pw - pad * 4f) / 3f, bh2 = ph * 0.34f, by = py + ph * 0.40f;
+            for (int i = 0; i < 3; i++)
+                if (ParaBtn(new Rect(px + pad + i * (bw2 + pad), by, bw2, bh2), lbl[i], i == 0, false)) ApplyDecision(i);
+            Txt(new Rect(px, py + ph * 0.80f, pw, ph * 0.16f), "لو سبتها، تتحسب استنى", hSmall, FS(0.016f), CDim, TextAnchor.MiddleCenter);
+        }
         // fps overlay
         if (FpsSettings.showFps)
         {
