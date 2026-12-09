@@ -130,6 +130,8 @@ public partial class FpsGame : MonoBehaviour
         return 6;
     }
     readonly int[] teamKills = new int[2];
+    readonly int[] teamDown = new int[2];      // men lost since the squad last reformed
+    readonly float[] regroupT = new float[2];  // when the survivors are allowed to push again
     // buddy pairs: when the two roles in a pair swap, and which way round they are now
     readonly float[] pairSwapT = new float[2];
     readonly bool[] pairFlip = new bool[2];
@@ -2189,6 +2191,11 @@ public partial class FpsGame : MonoBehaviour
         BloodBurst(point, dir, v.hp <= 0);
         if (v.hp > 0) { if (v.h != null) v.h.Play(Human.A.Hit); Say(v, voicePain, 0.8f, 1.2f); Say(v, cCallFire, 0.9f, 0f); return; }
         if (by != null) teamKills[by.team]++;
+        // REGROUP, first half: two men down and the survivors break contact instead of walking into
+        // the same doorway one at a time until the last of them is dead.
+        teamDown[v.team]++;
+        if (teamDown[v.team] >= 2 && regroupT[v.team] <= 0f)
+            regroupT[v.team] = Time.time + UnityEngine.Random.Range(5f, 7f);
         if (v.h != null) { v.h.Die(); v.col.enabled = false; v.hcol.enabled = false; } else v.t.gameObject.SetActive(false);
         Say(v, voiceDeath, 1f, 0f);
         if (by != null) Say(by, cCallKill, 1f, 3f);
@@ -2415,6 +2422,9 @@ public partial class FpsGame : MonoBehaviour
                 if (lead != null) Say(lead, squadOrder[e.team] == AIState.Advance ? cCallMove : cCallCover, 0.9f, 0f);
             }
             AIState order = squadOrder[e.team];
+            // REGROUP, second half: once the clock runs out the survivors have had their five seconds
+            // out of contact, and the count starts again from zero.
+            if (regroupT[e.team] > 0f && Time.time > regroupT[e.team]) { teamDown[e.team] = 0; regroupT[e.team] = 0f; }
             if (e.think <= 0f)
             {
                 // a man forty metres away is not the fight: he thinks less often, which is the
@@ -2425,6 +2435,7 @@ public partial class FpsGame : MonoBehaviour
                 bool alone = mateNear > 14f;
                 if (e.wantCover && !hurt) { next = AIState.Cover; e.wantCover = false; e.cover = Vector3.zero; e.peek = Vector3.zero; }
                 else if (hurt) next = AIState.Retreat;
+                else if (teamDown[e.team] >= 2 && Time.time < regroupT[e.team]) next = AIState.Retreat;   // pull out and reform
                 else if (!canSee && e.aware > 0.2f && e.lastSeen > 0.5f && e.lastSeen < 7f) next = AIState.Alert;
                 else if (e.nadeCd <= 0f && !canSee && e.lastSeen < 4f && d > 9f && d < 26f) next = AIState.Grenade;
                 else if (alone && !canSee) next = AIState.Cover;                    // regroup, never wander off alone
