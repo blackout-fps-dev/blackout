@@ -9,13 +9,16 @@
 
 version: 2.1
 
-# A verdict build exists to answer one question fast: does it compile, and where does the barrel
-# point. The capture step is 60-75 minutes of rendering, so it is opt-in: "off" builds the APK and
-# stops, "all" runs the eight passes. A capture build needs no APK at all (BuildScript.CaptureOnly).
+# What this build is for. A verdict build answers one question fast: does it compile, and does the
+# APK come out. The capture is 60-75 minutes of rendering on top of that, so it is its own mode and
+# needs no APK at all (BuildScript.CaptureOnly runs the game, it does not build it).
+#   verdict  APK + log, no capture      (~50 min)
+#   capture  the eight passes, no APK   (~15 min)
+#   both     APK then the eight passes
 parameters:
-  capture:
+  mode:
     type: string
-    default: "off"
+    default: "capture"
 
 jobs:
   android:
@@ -48,6 +51,8 @@ jobs:
           name: Build Android APK
           no_output_timeout: 90m
           command: |
+            MODE="<< pipeline.parameters.mode >>"
+            if [ "$MODE" = "capture" ]; then echo "APK: skipped, this build is capture only (mode=$MODE)"; exit 0; fi
             free -m || true
             set +e
             # The four IL2CPP runs died in Bee's C++ compile stage (MakeLump 1063 of 1227), not in
@@ -99,8 +104,9 @@ jobs:
           when: on_success
           no_output_timeout: 300m
           command: |
-            if [ "<< pipeline.parameters.capture >>" != "all" ]; then
-              echo "CAPTURE: off for this build (capture=<< pipeline.parameters.capture >>), APK and log only"
+            MODE="<< pipeline.parameters.mode >>"
+            if [ "$MODE" != "capture" ] && [ "$MODE" != "both" ]; then
+              echo "CAPTURE: off for this build (mode=$MODE), APK and log only"
               exit 0
             fi
             export BLACKOUT_CAPTURE=all
