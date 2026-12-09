@@ -39,21 +39,21 @@ public partial class FpsGame
     static readonly float[] SkySunAz = { -35f, -25f, -5f, 14f, 26f, 30f, 32f };
     static readonly Color[] SkyAmbSky =
     {
-        new Color(0.12f, 0.105f, 0.13f), new Color(0.28f, 0.24f, 0.26f), new Color(0.42f, 0.36f, 0.34f),
-        new Color(0.54f, 0.48f, 0.47f), new Color(0.60f, 0.55f, 0.55f), new Color(0.63f, 0.57f, 0.57f),
-        new Color(0.64f, 0.58f, 0.58f)
+        new Color(0.13f, 0.115f, 0.14f), new Color(0.31f, 0.27f, 0.29f), new Color(0.47f, 0.40f, 0.38f),
+        new Color(0.60f, 0.54f, 0.53f), new Color(0.67f, 0.62f, 0.62f), new Color(0.70f, 0.64f, 0.64f),
+        new Color(0.72f, 0.65f, 0.65f)
     };
     static readonly Color[] SkyAmbEq =
     {
-        new Color(0.115f, 0.085f, 0.085f), new Color(0.24f, 0.19f, 0.17f), new Color(0.36f, 0.30f, 0.27f),
-        new Color(0.46f, 0.41f, 0.39f), new Color(0.52f, 0.47f, 0.45f), new Color(0.54f, 0.49f, 0.47f),
-        new Color(0.55f, 0.50f, 0.48f)
+        new Color(0.14f, 0.10f, 0.10f), new Color(0.29f, 0.23f, 0.21f), new Color(0.44f, 0.37f, 0.33f),
+        new Color(0.56f, 0.50f, 0.48f), new Color(0.63f, 0.57f, 0.55f), new Color(0.66f, 0.60f, 0.57f),
+        new Color(0.67f, 0.61f, 0.59f)
     };
     static readonly Color[] SkyAmbGnd =
     {
-        new Color(0.085f, 0.05f, 0.048f), new Color(0.15f, 0.11f, 0.09f), new Color(0.22f, 0.17f, 0.14f),
-        new Color(0.28f, 0.22f, 0.19f), new Color(0.31f, 0.25f, 0.22f), new Color(0.32f, 0.26f, 0.23f),
-        new Color(0.33f, 0.27f, 0.24f)
+        new Color(0.11f, 0.06f, 0.06f), new Color(0.19f, 0.14f, 0.11f), new Color(0.28f, 0.21f, 0.18f),
+        new Color(0.35f, 0.28f, 0.24f), new Color(0.39f, 0.31f, 0.28f), new Color(0.40f, 0.33f, 0.29f),
+        new Color(0.41f, 0.34f, 0.30f)
     };
     static readonly Color[] SkyFog =
     {
@@ -69,7 +69,9 @@ public partial class FpsGame
         new Color(0.52f, 0.56f, 0.64f), new Color(0.52f, 0.60f, 0.72f), new Color(0.52f, 0.60f, 0.72f),
         new Color(0.52f, 0.60f, 0.72f)
     };
-    static readonly float[] SkyExposure = { 0.55f, 0.75f, 0.90f, 1.05f, 1.12f, 1.15f, 1.15f };
+    // the top of the day used to clip the sky and every lit face to white; the ambient terms below
+    // carry the shaded interiors instead, which is where the market was a black hole
+    static readonly float[] SkyExposure = { 0.50f, 0.66f, 0.78f, 0.88f, 0.92f, 0.94f, 0.94f };
     static readonly Color[] SkyCamBg =
     {
         new Color(0.05f, 0.05f, 0.07f), new Color(0.12f, 0.10f, 0.11f), new Color(0.20f, 0.17f, 0.17f),
