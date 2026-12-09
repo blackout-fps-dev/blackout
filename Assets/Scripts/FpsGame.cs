@@ -263,14 +263,15 @@ public partial class FpsGame : MonoBehaviour
         ApplyRedLights();
         SetState(St.Splash);
         PerTeam = SquadFor(FpsSettings.preset);
-        Debug.Log("SQUAD: preset=" + FpsSettings.preset + " perTeam=" + PerTeam + " total=" + EnemyCount);
-        for (int i = 0; i < EnemyCount; i++) SpawnEnemy(i);
+        Debug.Log("SQUAD: preset=" + FpsSettings.preset + " perTeam=" + PerTeam + " police=" + PoliceCount + " on the field=" + (AllyCount + PerTeam));
+        for (int i = 0; i < AllyCount + PerTeam; i++) SpawnEnemy(i);
+        Debug.Log("SQUAD: squad=" + PerTeam + " police=" + PoliceCount + " allies=" + AllyCount + " rivals=" + PerTeam);
         // two of the player's side are the street police. They are not a new body: they are allies
         // whose post is fixed, so the squad, the spawn and the fight are all untouched.
         for (int i = 0, marked = 0; i < enemies.Count && marked < PoliceCount; i++)
         {
             var pe = enemies[i];
-            if (pe == null || pe.team != TeamPlayer || pe.allySlot < PerTeam - PoliceCount) continue;
+            if (pe == null || pe.team != TeamPlayer || pe.allySlot < PerTeam) continue;
             pe.police = true; pe.postPos = pe.home; marked++;
             Debug.Log("POLICE: " + pe.t.name + " holds a post at " + pe.postPos.ToString("F1"));
         }
@@ -1275,8 +1276,8 @@ public partial class FpsGame : MonoBehaviour
     void SpawnEnemy(int i)
     {
         var e = new Enemy();
-        e.team = i < PerTeam ? TeamPlayer : TeamRival;
-        e.allySlot = e.team == TeamPlayer ? (i & 3) : -1;
+        e.team = i < AllyCount ? TeamPlayer : TeamRival;
+        e.allySlot = e.team == TeamPlayer ? i : -1;
         var root = new GameObject("Enemy" + i).transform;
         charRoots.Add(root);
         e.home = SpawnPoint(e.team, i);
@@ -1286,7 +1287,7 @@ public partial class FpsGame : MonoBehaviour
         int kind = (i % 4) == 3 ? 2 : (i % 4) == 1 ? 1 : 0;
         e.kind = kind;
         // the split is made per squad, not across the field, so each side has both characters in it
-        int teamIdx = e.team == TeamPlayer ? i : i - PerTeam;
+        int teamIdx = e.team == TeamPlayer ? i : i - AllyCount;
         e.temper = teamIdx < Mathf.RoundToInt(PerTeam * AggressiveShare) ? 0 : 1;
         e.spd = e.temper == 0 ? 3.7f : 3.05f;
         Human hm = null;
@@ -5986,8 +5987,12 @@ public partial class FpsGame : MonoBehaviour
     // Gunfire is what wakes them, not sight: a shot anywhere within hearing of the post brings them
     // running, which is what a policeman on a corner actually reacts to. The record is one shot deep
     // because that is all the behaviour needs: where the last round went off and when.
-    const int PoliceCount = 2;
-    const float PoliceHear = 45f;
+    // two knobs, one line each: how many policemen are on top of the squad, and how far they hear
+    static int PoliceCount = 2;
+    static float PoliceHear = 45f;
+    // the squad the player fights beside, plus the police: the police are extra men, not taken out of
+    // the squad, so the ally side is PerTeam + PoliceCount and the rival side is still PerTeam
+    static int AllyCount { get { return PerTeam + PoliceCount; } }
     float shotT = -99f; Vector3 shotPos;
     void ShotHeard(Vector3 p) { shotT = Time.time; shotPos = p; }
 
@@ -6695,7 +6700,7 @@ public partial class FpsGame : MonoBehaviour
         Fill(new Rect(tx0 + 10, ty0 + th0 - Mathf.Max(2f, H * 0.0035f), tw * 0.5f - hgap - 20, Mathf.Max(2f, H * 0.0035f)), CRedHot);
         RBox(new Rect(tx0 + tw * 0.5f + hgap, ty0, tw * 0.5f - hgap, th0), new Color(0.015f, 0.017f, 0.022f, 0.74f), th0 * 0.16f);
         Txt(new Rect(tx0, ty0, tw * 0.5f - hgap, th0 * 0.62f), Loc.F("hud.metro", teamKills[TeamPlayer]), sBig, FS(0.040f), Color.white, TextAnchor.MiddleCenter);
-        Txt(new Rect(tx0, ty0 + th0 * 0.58f, tw * 0.5f - hgap, th0 * 0.40f), a0 + " / " + PerTeam + " ALIVE", sSmall, FS(0.019f), new Color(1, 1, 1, 0.75f), TextAnchor.MiddleCenter);
+        Txt(new Rect(tx0, ty0 + th0 * 0.58f, tw * 0.5f - hgap, th0 * 0.40f), a0 + " / " + AllyCount + " ALIVE", sSmall, FS(0.019f), new Color(1, 1, 1, 0.75f), TextAnchor.MiddleCenter);
         Txt(new Rect(tx0 + tw * 0.5f + hgap, ty0, tw * 0.5f - hgap, th0 * 0.62f), Loc.F("hud.street", teamKills[TeamRival]), sBig, FS(0.040f), Color.white, TextAnchor.MiddleCenter);
         Txt(new Rect(tx0 + tw * 0.5f + hgap, ty0 + th0 * 0.58f, tw * 0.5f - hgap, th0 * 0.40f), a1 + " / " + PerTeam + " ALIVE", sSmall, FS(0.019f), new Color(1, 1, 1, 0.75f), TextAnchor.MiddleCenter);
 
