@@ -519,85 +519,6 @@ public static class DepotMap
     }
 }
 
-// ============================================================ MAP 9  APARTMENT BLOCK
-// Rooms and corridors at game scale: 100 x 70 m, rooms 9 to 14 m, corridors 6 m, doorways 3 m. A
-// real flat is 4 m across and the squad's navigation grid would put every node inside a wall, so the
-// rooms are bigger than a real flat on purpose. It still reads as rooms, corridors and a stairwell.
-public static class ApartmentMap
-{
-    public static Vector3 PlayerStart = new Vector3(-44f, 0.1f, 0f);
-    public static float PlayerYaw = 90f;
-    public static Bounds Walkable = new Bounds(Vector3.zero, new Vector3(108f, 26f, 78f));
-    public static List<MapRect> Map { get { return MapKit.Map; } }
-    public static List<Vector3> Spawns { get { return MapKit.Spawns; } }
-    public static List<Vector3> Waypoints { get { return MapKit.Waypoints; } }
-    public static List<Light> Flicker { get { return MapKit.Flicker; } }
-
-    const float HX = 50f, HZ = 35f;
-
-    // a wall with a doorway in the middle: two boxes and a gap, so every room has one way in
-    static void DoorWallX(float x0, float x1, float z, float door = 3f, float h = 3.2f)
-    {
-        float m = (x0 + x1) * 0.5f;
-        MapKit.B(x0, m - door * 0.5f, 0f, h, z - 0.35f, z + 0.35f, "Plaster#B8AFA2");
-        MapKit.B(m + door * 0.5f, x1, 0f, h, z - 0.35f, z + 0.35f, "Plaster#B8AFA2");
-        MapKit.B(m - door * 0.5f, m + door * 0.5f, 2.4f, h, z - 0.35f, z + 0.35f, "Plaster#B8AFA2", false);
-    }
-
-    public static GameObject Build()
-    {
-        MapKit.Begin("APARTMENT");
-        MapKit.Slab(-HX, HX, -HZ, HZ, "Wood");
-        // outer shell
-        MapKit.B(-HX, HX, 0f, 3.6f, HZ - 0.5f, HZ, "Brick");
-        MapKit.B(-HX, HX, 0f, 3.6f, -HZ, -HZ + 0.5f, "Brick");
-        MapKit.B(-HX, -HX + 0.5f, 0f, 3.6f, -HZ, HZ, "Brick");
-        MapKit.B(HX - 0.5f, HX, 0f, 3.6f, -HZ, HZ, "Brick");
-        MapKit.B(-HX, HX, 3.6f, 3.9f, -HZ, HZ, "Roof");
-        // the spine corridor, 6 m wide: the main route through the block
-        MapKit.Wall(-HX, -6f, -3.5f, -3f, 3.2f, "Plaster#B8AFA2");
-        MapKit.Wall(-HX, -6f, 3f, 3.5f, 3.2f, "Plaster#B8AFA2");
-        MapKit.Wall(6f, HX, -3.5f, -3f, 3.2f, "Plaster#B8AFA2");
-        MapKit.Wall(6f, HX, 3f, 3.5f, 3.2f, "Plaster#B8AFA2");
-        // rooms: three on each side of each corridor half, each with one doorway
-        foreach (float side in new[] { -1f, 1f })
-            for (int i = 0; i < 3; i++)
-            {
-                float x0 = -HX + 1f + i * 15f, x1 = x0 + 14f;
-                if (side < 0)
-                {
-                    DoorWallX(x0, x1, -12f);
-                    DoorWallX(x0, x1, -24f);
-                    MapKit.B(x0, x0 + 0.7f, 0f, 3.2f, -HZ, -12f, "Plaster#B8AFA2");
-                }
-                else
-                {
-                    DoorWallX(x0, x1, 12f);
-                    DoorWallX(x0, x1, 24f);
-                    MapKit.B(x0, x0 + 0.7f, 0f, 3.2f, 12f, HZ, "Plaster#B8AFA2");
-                }
-                // furniture: a bed-sized block and a table, cover in every room
-                MapKit.B(x0 + 1.5f, x0 + 4.5f, 0f, 0.6f, side * 15f, side * 17f, "Wood");
-                MapKit.B(x0 + 8f, x0 + 10f, 0f, 0.8f, side * 20f, side * 21.5f, "Wood");
-            }
-        // the stairwell at the east end: a walled landing and a flight of stairs
-        MapKit.B(38f, 44f, 0f, 3.2f, -HZ + 2f, -3.5f, "Plaster#B8AFA2");
-        MapKit.Stairs(40f, 43f, -6f, 2f, 0f, 3.2f, 10, "Concrete");
-        MapKit.B(44f, HX - 1f, 0f, 3.2f, -HZ + 2f, -12f, "Plaster#B8AFA2");
-        // furniture barricades in the corridor: the middle of the map is the fight
-        MapKit.B(-2f, 4f, 0f, 1.1f, -2.4f, 2.4f, "Wood");
-        MapKit.B(-14f, -10f, 0f, 1.0f, -2f, 2f, "Wood");
-        MapKit.B(12f, 16f, 0f, 1.0f, -2f, 2f, "Wood");
-        MapKit.Grid(-HX + 2f, HX - 2f, -HZ + 2f, HZ - 2f, 4f);
-        MapKit.MR(-HX, HX, -3.5f, 3.5f, 1, "CORRIDOR");
-        MapKit.MR(-HX, HX, -HZ, -3.5f, 1, "ROOMS");
-        MapKit.MR(-HX, HX, 3.5f, HZ, 1, "ROOMS");
-        MapKit.Spawn(-44f, 20f); MapKit.Spawn(-30f, -18f); MapKit.Spawn(-12f, 22f);
-        MapKit.Spawn(6f, -20f); MapKit.Spawn(24f, 18f); MapKit.Spawn(44f, -26f);
-        return MapKit.End();
-    }
-}
-
 // ============================================================ MAP 10  HIGHWAY BRIDGE
 // The long one: 200 x 24 m of elevated deck, four spans with real gaps between them, barriers along
 // both edges, cable pylons. Long-range fights down the deck, and gaps you have to go round.
@@ -736,9 +657,9 @@ public static class Maps
         I("DEPOT", "container rows, a gate, a kiosk", DepotMap.Build,
           () => DepotMap.PlayerStart, () => DepotMap.PlayerYaw, () => DepotMap.Spawns, () => DepotMap.Waypoints,
           () => DepotMap.Map, () => DepotMap.Flicker, () => DepotMap.Walkable, -2f),
-        I("APARTMENT", "rooms, corridors, a stairwell", ApartmentMap.Build,
-          () => ApartmentMap.PlayerStart, () => ApartmentMap.PlayerYaw, () => ApartmentMap.Spawns, () => ApartmentMap.Waypoints,
-          () => ApartmentMap.Map, () => ApartmentMap.Flicker, () => ApartmentMap.Walkable, -2f),
+        I("BUILDING", "the block from inside: lobby, stairwell, six flats, the roof", BuildingMap.Build,
+          () => BuildingMap.PlayerStart, () => BuildingMap.PlayerYaw, () => BuildingMap.Spawns, () => BuildingMap.Waypoints,
+          () => BuildingMap.Map, () => BuildingMap.Flicker, () => BuildingMap.Walkable, -2f),
         I("BRIDGE", "200 m of deck with gaps you can fall in", BridgeMap.Build,
           () => BridgeMap.PlayerStart, () => BridgeMap.PlayerYaw, () => BridgeMap.Spawns, () => BridgeMap.Waypoints,
           () => BridgeMap.Map, () => BridgeMap.Flicker, () => BridgeMap.Walkable, -2f),
@@ -767,7 +688,7 @@ public static class Maps
         false,  // GARAGE
         false,  // ROOFTOP
         false,  // DEPOT
-        false,  // APARTMENT
+        true,   // BUILDING the apartment block from inside
         false,  // BRIDGE
         true,   // DISTRICT the Egyptian block
     };

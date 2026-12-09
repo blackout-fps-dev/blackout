@@ -54,6 +54,7 @@ public static class SouqMap
         Block(SF, SB, SH, 1f, 47);           // the south block
         Hall();
         StallRows();
+        WallCover();
         BackAlleys();
         CrossAlleys();
         Cars();
@@ -429,6 +430,8 @@ public static class SouqMap
         }
         else
             BB(xa - 0.8f, xa - 0.1f, 0f, 0.7f, zFront - face * 0.3f, zFront - face * 1.2f, "Cloth#9A8B62", true);
+        // cover: the two long sides of the stall, so a fighter has something to get behind
+        MapKit.CoverFrontBack(x - 1.05f, x + 1.05f, zFront, zb);
         // on the map picture a stall is one coloured square
         MapKit.MR(x - 1.05f, x + 1.05f, zFront, zb, 6, null);
         // the seller's stool, behind the counter
@@ -585,6 +588,19 @@ public static class SouqMap
         Car(za < 0 ? -8f : 30f, zc, 90f, "NormalCar2", new Color(0.62f, 0.6f, 0.52f), 4.4f);
     }
 
+    // The walls of the two blocks are cover too: a node every eight metres along each shop front,
+    // close enough to the wall to be behind it, clear enough to step out from.
+    static void WallCover()
+    {
+        for (float x = -46f; x <= 46f; x += 8f)
+        {
+            MapKit.Cover(x, A1a + 0.95f);
+            MapKit.Cover(x, A4b - 0.95f);
+        }
+        // the well in the middle of the hall
+        MapKit.CoverBox(-1.05f, 1.05f, -1.05f, 1.05f, 0.1f, 1.5f);
+    }
+
     static void CrossAlleys()
     {
         // the well: the one landmark the market is known by, in the middle of the hall
@@ -644,6 +660,7 @@ public static class SouqMap
     static void Car(float x, float z, float yaw, string model, Color paint, float len)
     {
         var c = Models.Car(model, new Vector3(x, 0.02f, z), yaw, paint, len, MapKit.Root);
+        MapKit.CoverBox(x - len * 0.5f, x + len * 0.5f, z - 1.1f, z + 1.1f, 0.1f);
         if (c == null) Debug.LogWarning("SOUQ: car model missing " + model);
     }
 
@@ -685,6 +702,8 @@ public static class SouqMap
         // the roofs, which run the length of each block
         MapKit.GridAdd(MinX + 4f, MaxX - 4f, NB + 2.5f, NF - 1.5f, 5f, NH + 0.2f);
         MapKit.GridAdd(MinX + 4f, MaxX - 4f, SF + 1.5f, SB - 2.5f, 5f, SH + 0.2f);
+        // the cover spots collected during the build become navigation nodes the squad can use
+        MapKit.FlushCovers();
         // the stair chains, so a squad can come over the top and drop into the market
         StairChain(MinX + 26f * 0.28f, NF, -1f, NH, 21);
         StairChain(0f + 26f * 0.28f, SF, 1f, SH, 47);
