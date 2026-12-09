@@ -306,17 +306,25 @@ public static class CornicheMap
         B(CX1 - 0.18f, CX1, CH + 0.3f, CH + 1.1f, CZ0, 6.8f, "Wall#B0A48C", false);
         B(CX1 - 0.18f, CX1, CH + 0.3f, CH + 1.1f, 8.7f, CZ1, "Wall#B0A48C", false);
         // the counter along the back wall, with the coffee machine and the shelves of glasses
-        B(CX0 + 0.6f, CX1 - 0.6f, 0f, 1.05f, CZ1 - 1.5f, CZ1 - 0.9f, "Wood#7A5B39", true);
-        B(CX0 + 0.5f, CX1 - 0.5f, 1.05f, 1.12f, CZ1 - 1.6f, CZ1 - 0.8f, "Trim#D8D2C4", true);
-        B(CX1 - 3.2f, CX1 - 1.8f, 1.12f, 1.75f, CZ1 - 1.45f, CZ1 - 1.0f, "Metal#9AA0A6", false);
+        B(CX0 + 0.6f, CX1 - 4.4f, 0f, 1.05f, CZ1 - 1.5f, CZ1 - 0.9f, "Wood#7A5B39", true);
+        B(CX0 + 0.5f, CX1 - 4.3f, 1.05f, 1.12f, CZ1 - 1.6f, CZ1 - 0.8f, "Trim#D8D2C4", true);
+        B(CX1 - 6.4f, CX1 - 5.0f, 1.12f, 1.75f, CZ1 - 1.45f, CZ1 - 1.0f, "Metal#9AA0A6", false);
         for (int s = 0; s < 2; s++)
             B(CX0 + 0.8f, CX1 - 4.0f, 1.75f + s * 0.5f, 1.80f + s * 0.5f, CZ1 - 0.95f, CZ1 - 0.85f, "Wood#6B4E33", false);
         // the kitchen at the east end, behind its door
-        B(CX1 - 4.4f, CX1 - 4.1f, 0f, CH, CZ0 + 0.35f, CZ1 - 1.6f, "Wall#D8CEB4", true);
+        // the kitchen wall, in two runs with the door's gap between them
+        B(CX1 - 4.4f, CX1 - 4.1f, 0f, CH, CZ0 + 0.35f, CZ1 - 3.8f, "Wall#D8CEB4", true);
+        B(CX1 - 4.4f, CX1 - 4.1f, 0f, CH, CZ1 - 2.6f, CZ1 - 1.6f, "Wall#D8CEB4", true);
         B(CX1 - 4.4f, CX1 - 1.8f, 0f, CH, CZ0, CZ0 + 0.35f, "Wall#C6BBA2", true);   // and shut off the street
         CafeDoor(CX1 - 4.4f, CZ1 - 3.2f);
+        // and the kitchen itself: a worktop down the east wall, a fridge, a stove and a shelf
+        B(CX1 - 1.0f, CX1 - 0.4f, 0f, 0.9f, CZ0 + 0.6f, CZ1 - 2.0f, "Wood#7A5B39", true);
+        B(CX1 - 1.0f, CX1 - 0.4f, 0.9f, 0.96f, CZ0 + 0.5f, CZ1 - 1.9f, "Trim#D8D2C4", true);
+        B(CX1 - 2.0f, CX1 - 1.1f, 0f, 1.9f, CZ1 - 2.4f, CZ1 - 1.7f, "Metal#B9BDC0", true);
+        B(CX1 - 2.1f, CX1 - 1.2f, 0f, 0.85f, CZ0 + 0.7f, CZ0 + 1.6f, "Metal#8E9296", true);
+        B(CX1 - 3.4f, CX1 - 1.2f, 1.6f, 1.75f, CZ0 + 0.5f, CZ0 + 0.9f, "Wood#6B4E33", false);
         // five tables in two rows, each with its chairs
-        for (int i = 0; i < 3; i++) CafeTable(CX0 + 3.6f + i * 4.4f, CZ0 + 3.2f);
+        for (int i = 0; i < 3; i++) CafeTable(CX0 + 3.6f + i * 3.4f, CZ0 + 3.2f);
         for (int i = 0; i < 2; i++) CafeTable(CX0 + 5.8f + i * 4.4f, CZ0 + 6.0f);
         // two fans, three lights, and the warm wash over the counter
         for (int i = 0; i < 2; i++)
