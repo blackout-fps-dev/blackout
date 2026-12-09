@@ -404,7 +404,7 @@ public static class BuildingMap
         d.openAngle = open;
     }
 
-    static void Sign(string tex, float x, float y, float z, float w, float h, float yaw)
+    internal static void Sign(string tex, float x, float y, float z, float w, float h, float yaw)
     {
         if (MapKit.Root == null) return;
         var g = new GameObject("Sign_" + tex);

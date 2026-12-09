@@ -34,6 +34,7 @@ public partial class FpsGame
     static readonly Color32 MMC_Shop = new Color32(196, 176, 120, 255);     // a shop you can walk into
     static readonly Color32 MMC_Roof = new Color32(146, 126, 96, 255);      // the roof, in the sun
     static readonly Color32 MMC_Edge = new Color32(20, 19, 16, 255);        // the line round a room
+    static readonly Color32 MMC_Water = new Color32(33, 69, 90, 255);       // the sea
     static readonly Color32[] MMC_Stall =
     {
         new Color32(62, 107, 78, 255), new Color32(138, 90, 58, 255), new Color32(46, 90, 114, 255),
@@ -170,6 +171,7 @@ public partial class FpsGame
             case 6: return MMC_Stall[Mathf.Abs(px * 7 + pz * 13) % MMC_Stall.Length];   // a stall
             case 7: return MMC_Shop;
             case 8: return MMC_Roof;
+            case 9: return MMC_Water;
             default: return MMC_Block;
         }
     }

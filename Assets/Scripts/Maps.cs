@@ -660,9 +660,9 @@ public static class Maps
         I("BUILDING", "the block from inside: lobby, stairwell, six flats, the roof", BuildingMap.Build,
           () => BuildingMap.PlayerStart, () => BuildingMap.PlayerYaw, () => BuildingMap.Spawns, () => BuildingMap.Waypoints,
           () => BuildingMap.Map, () => BuildingMap.Flicker, () => BuildingMap.Walkable, -2f),
-        I("BRIDGE", "200 m of deck with gaps you can fall in", BridgeMap.Build,
-          () => BridgeMap.PlayerStart, () => BridgeMap.PlayerYaw, () => BridgeMap.Spawns, () => BridgeMap.Waypoints,
-          () => BridgeMap.Map, () => BridgeMap.Flicker, () => BridgeMap.Walkable, -2f),
+        I("CORNICHE", "the sea wall, the walk, the road and a cafe you can sit in", CornicheMap.Build,
+          () => CornicheMap.PlayerStart, () => CornicheMap.PlayerYaw, () => CornicheMap.Spawns, () => CornicheMap.Waypoints,
+          () => CornicheMap.Map, () => CornicheMap.Flicker, () => CornicheMap.Walkable, -2.4f),
         I("DISTRICT", "egyptian neighbourhood, shops you can walk into", DistrictMap.Build,
           () => DistrictMap.PlayerStart, () => DistrictMap.PlayerYaw, () => DistrictMap.Spawns, () => DistrictMap.Waypoints,
           () => DistrictMap.Map, () => DistrictMap.Flicker, () => DistrictMap.Walkable, -2f),
@@ -673,8 +673,8 @@ public static class Maps
 
     // The demo build shows four maps, not fourteen. Everything stays in All so Missions and
     // Level.Index keep their order; this is only the list the map picker draws and the game opens on.
-    // One flag per entry of All, in the same order: MARKET and DISTRICT today, CORNICHE and the
-    // building interior when they land.
+    // One flag per entry of All, in the same order: the four maps of the demo are MARKET, BUILDING,
+    // CORNICHE and DISTRICT.
     public static readonly bool[] Demo =
     {
         false,  // PORT
@@ -689,7 +689,7 @@ public static class Maps
         false,  // ROOFTOP
         false,  // DEPOT
         true,   // BUILDING the apartment block from inside
-        false,  // BRIDGE
+        true,   // CORNICHE the sea wall, the walk, the road, the cafe
         true,   // DISTRICT the Egyptian block
     };
 
