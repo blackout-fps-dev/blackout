@@ -1122,7 +1122,21 @@ public class Human
         if (soldierMode) return soldierClips[Mathf.Clamp(i, 0, soldierClips.Length - 1)];
         return clips[Mathf.Clamp(i, 0, clips.Length - 1)];
     }
-    public void Die() { if (dead) return; dead = true; tm[(int)A.Death] = 0; deadHold = 0; }
+    // HOW THIS MAN GOES DOWN. Every body used to fall the same way: forward, eighty-two degrees, in
+    // the same seven tenths of a second. Eight men dropping identically reads as one animation
+    // played eight times, not as eight men. The direction is now picked per man at the moment he
+    // dies - forward, backward, onto either shoulder, or somewhere between - with a little yaw.
+    // PLAYTEST: new - the fall used to be one fixed forward rotation for every man
+    public float fallPitch = -82f, fallRoll, fallYaw;
+    public void Die()
+    {
+        if (dead) return;
+        dead = true; tm[(int)A.Death] = 0; deadHold = 0;
+        int fd = UnityEngine.Random.Range(0, 4);
+        fallPitch = fd == 0 ? -82f : fd == 1 ? 76f : UnityEngine.Random.Range(-24f, 24f);
+        fallRoll = fd == 2 ? -68f : fd == 3 ? 68f : UnityEngine.Random.Range(-14f, 14f);
+        fallYaw = UnityEngine.Random.Range(-28f, 28f);
+    }
     public void Revive() { dead = false; baseA = A.Idle; oneT = 0; for (int i = 0; i < tm.Length; i++) tm[i] = 0; if (gun) gun.SetActive(true); if (soldierMode && visual != null) { visual.localRotation = visualBaseRot; visual.localPosition = visualBase; } }
 
     // called every frame
@@ -1272,9 +1286,15 @@ public class Human
             if (dead)
             {
                 moveYawDeg = 0f;
+                // gravity, not a linear slide: he accelerates into the floor over the first seven
+                // tenths of a second, and then settles a few degrees further, which is the part a
+                // body does and an animation does not
                 float k = Mathf.Clamp01(deadHold / 0.7f);
-                visual.localRotation = Quaternion.Slerp(visualBaseRot, visualBaseRot * Quaternion.Euler(-82f, 0f, 0f), k);
-                visual.localPosition = visualBase + Vector3.down * (0.35f * k);
+                float fk = k * k;
+                float settle = Mathf.Clamp01((deadHold - 0.6f) / 0.4f);
+                visual.localRotation = Quaternion.Slerp(visualBaseRot,
+                    visualBaseRot * Quaternion.Euler(fallPitch, fallYaw, fallRoll + settle * 5f), fk);
+                visual.localPosition = visualBase + Vector3.down * (0.35f * fk + 0.03f * settle);
             }
         }
         // head hit box and gun follow
