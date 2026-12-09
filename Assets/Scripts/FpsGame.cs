@@ -60,6 +60,9 @@ public partial class FpsGame : MonoBehaviour
         // how loud it was. aware is the one number the rest of the AI reads: 0 is nothing at all, 1
         // is looking straight at you. hips and baseVisY are for putting the model on the floor.
         public float aware; public Vector3 hearPos; public float hearT = -99f, hearLoud; public Transform hips; public float baseVisY; public float footDelta;
+        // a man who walks to a noise and finds nothing there sweeps the ground around it before
+        // he gives up: where he is sweeping to, and how many sweeps he has spent
+        public Vector3 sweepTo; public int sweep;
         // the beat between seeing you and pulling the trigger. Without it a squad that spots you at
         // the same moment puts six rounds in you on the same frame, which reads as a machine.
         public float react;
@@ -1945,9 +1948,19 @@ public partial class FpsGame : MonoBehaviour
     Vector3 stepFrom; float stepT;
     // Read from the player's own state rather than hooked into the weapon: the game already stamps
     // the frame a round left his barrel, and his speed says whether his boots are making noise.
+    // HOW LOUD IS A BOOT. One radius for every way of moving was the reason a squad could be
+    // walked past: a sprint down an open street and a crouched creep along a wall carried the same
+    // fifteen metres. Now a sprint carries twenty-six, a walk thirteen, a crouched creep five, and
+    // standing still carries nothing. A landing is its own noise - it is the one beat where the
+    // player cannot help making some - so dropping off a wall or down a stairwell is heard at
+    // twelve metres even if he was silent the whole way there.
+    bool hearAir;
     void HearPlayer(float dt, Vector3 pp)
     {
         if (Time.time - lastShotT < 0.06f) HearNoise(pp, 48f, 1f);
+        bool air = cc != null && !cc.isGrounded;
+        if (air) hearAir = true;
+        else if (hearAir) { hearAir = false; HearNoise(pp, 12f, 0.6f); }   // PLAYTEST: new sound, a landing at 12 m / 0.6
         var a = new Vector3(pp.x, 0f, pp.z); var b = new Vector3(stepFrom.x, 0f, stepFrom.z);
         float moved = Vector3.Distance(a, b);
         stepT += dt;
@@ -1955,7 +1968,12 @@ public partial class FpsGame : MonoBehaviour
         {
             float sp = moved / Mathf.Max(stepT, 0.0001f);
             stepFrom = pp; stepT = 0f;
-            if (sp > 2.6f && crouchT < 0.5f) HearNoise(pp, 15f, 0.5f);
+            // PLAYTEST: crouched movement was silent, now heard at 5 m / 0.25
+            if (crouchT >= 0.5f) HearNoise(pp, 5f, 0.25f);
+            // PLAYTEST: any movement over 2.6 m/s was one radius of 15 m / 0.5, now a sprint is 26 m / 0.75
+            else if (sp > 4f) HearNoise(pp, 26f, 0.75f);
+            // PLAYTEST: a walk under 4 m/s used to be the same 15 m, now 13 m / 0.45
+            else if (sp > 1.6f) HearNoise(pp, 13f, 0.45f);
         }
         else if (stepT > 1f) { stepFrom = pp; stepT = 0f; }
     }
@@ -2534,7 +2552,7 @@ public partial class FpsGame : MonoBehaviour
                 // and 150-300 at the top, the scout is quicker than that and the armoured man slower,
                 // so the same squad reads as fair on easy and sharp on hard.
                 if (first) e.react = UnityEngine.Random.Range(0.20f, 0.40f) * (e.kind == 1 ? 0.75f : e.kind == 2 ? 1.25f : 1f) * Mathf.Lerp(1.25f, 0.75f, aiAggro);
-                e.lastSeen = 0f; e.lastKnown = tp;
+                e.lastSeen = 0f; e.lastKnown = tp; e.sweep = 0; e.sweepTo = Vector3.zero;
                 e.aware = Mathf.Min(1f, e.aware + dt * 4.2f);
                 if (first) { SoldierVoice.Say(SoldierVoice.Line.Spot); }
             }
@@ -2692,9 +2710,24 @@ public partial class FpsGame : MonoBehaviour
                     break;
                 case AIState.Alert:
                     // he heard something or half saw it. He walks to the spot at a walk, head
-                    // sweeping, and commits to nothing until he finds a body there.
-                    goal = e.lastKnown; move = Vector3.Distance(ep, e.lastKnown) > 1.6f;
-                    if (e.stT > 6f) { e.st = AIState.Advance; e.stT = 0f; }
+                    // sweeping, and commits to nothing until he finds a body there. Standing on the
+                    // spot and giving up is what a noise is worth if he does nothing with it, so he
+                    // walks two six-metre sweeps around it before he lets it go.
+                    // PLAYTEST: was 0 sweeps (he stood on the spot for 6 s), now 2 sweeps of 3-6 m
+                    if (e.sweepTo == Vector3.zero && e.sweep < 2 && Vector3.Distance(ep, e.lastKnown) < 1.8f)
+                    {
+                        e.sweep++;
+                        var sd = UnityEngine.Random.insideUnitCircle.normalized;
+                        var sc = e.lastKnown + new Vector3(sd.x, 0f, sd.y) * UnityEngine.Random.Range(3f, 6f);
+                        RaycastHit sg;
+                        e.sweepTo = Physics.Raycast(sc + Vector3.up * 4f, Vector3.down, out sg, 9f, NavMask) ? sg.point : sc;
+                        e.stT = 0f;
+                    }
+                    goal = e.sweepTo != Vector3.zero ? e.sweepTo : e.lastKnown;
+                    move = Vector3.Distance(ep, goal) > 1.6f;
+                    if (e.sweepTo != Vector3.zero && !move) { e.sweepTo = Vector3.zero; e.stT = 0f; }
+                    if (e.stT > 6f || (e.sweep >= 2 && e.sweepTo == Vector3.zero))
+                    { e.st = AIState.Advance; e.stT = 0f; e.sweepTo = Vector3.zero; e.sweep = 0; }
                     break;
                 case AIState.Cover:
                     if (e.cover == Vector3.zero) e.cover = FindCover(ep, tp, 10f);
