@@ -4483,9 +4483,9 @@ public partial class FpsGame : MonoBehaviour
             float pr = 1f - reloadT / reloadTotal;
             // the three stages the animation already has, now with the recorded foley: magazine out,
             // magazine in, then the bolt. The generated tones stay as the fallback when Sfx is missing.
-            if (reloadStage == 0 && pr > 0.14f) { reloadStage = 1; if (Sfx.I != null) Sfx.I.ReloadStage(0); else PlayFx(cMagOut, 1.2f); }
-            if (reloadStage == 1 && pr > 0.58f) { reloadStage = 2; if (Sfx.I != null) Sfx.I.ReloadStage(1); else PlayFx(cMagIn, 1.25f); }
-            if (reloadStage == 2 && pr > 0.80f) { reloadStage = 3; if (Sfx.I != null) Sfx.I.ReloadStage(2); else PlayFx(cCharge, 1.15f); }
+            if (reloadStage == 0 && pr > 0.14f) { reloadStage = 1; if (Sfx.I != null) Sfx.I.ReloadStage(0, curW); else PlayFx(cMagOut, 1.2f); }
+            if (reloadStage == 1 && pr > 0.58f) { reloadStage = 2; if (Sfx.I != null) Sfx.I.ReloadStage(1, curW); else PlayFx(cMagIn, 1.25f); }
+            if (reloadStage == 2 && pr > 0.80f) { reloadStage = 3; if (Sfx.I != null) Sfx.I.ReloadStage(2, curW); else PlayFx(cCharge, 1.15f); }
             if (reloadT <= 0)
             {
                 int need = mag - ammo, take = Mathf.Min(need, reserve);

@@ -219,6 +219,38 @@ public class Sfx : MonoBehaviour
         var y = chargeHandle; if (y != null && y[0] != null) Shot(y[Pick(y.Length, -1)], 0.6f, Random.Range(0.96f, 1.05f));
     }
 
+    // The same foley, routed by weapon. No new recordings: a pistol has a slide, a shotgun has a
+    // pump, a sniper has a bolt and the magazine-fed guns have a magazine, so the difference is which
+    // of the existing takes plays, how loud and how high it sits.
+    //   0 RIFLE, 1 PISTOL, 2 SMG, 3 SHOTGUN, 4 KNIFE, 5 SNIPER, 6 LMG
+    public void ReloadStage(int stage, int weapon)
+    {
+        if (weapon == 3)
+        {
+            // no magazine to change: the pump is the whole reload, softer while the shells go in
+            var p = chargeHandle;
+            if (p != null && p[0] != null) Shot(p[Pick(p.Length, -1)], stage <= 1 ? 0.34f : 0.6f, Random.Range(0.86f, 0.93f));
+            return;
+        }
+        if (weapon == 1)
+        {
+            // pistol: magazine out, magazine in, then the slide going home
+            if (stage == 0) { var x = magOutLong; if (x != null && x[0] != null) Shot(x[Pick(x.Length, -1)], 0.5f, Random.Range(1.05f, 1.12f)); return; }
+            if (stage == 1) { Shot(L("magin"), 0.5f, Random.Range(1.04f, 1.12f)); return; }
+            var sl = chargeHandle;
+            if (sl != null && sl[0] != null) Shot(sl[Pick(sl.Length, -1)], 0.55f, Random.Range(1.10f, 1.18f));
+            return;
+        }
+        if (weapon == 5 && stage >= 2)
+        {
+            // sniper: a bolt, not a charging handle
+            var b = boltPull;
+            if (b != null && b[0] != null) Shot(b[Pick(b.Length, -1)], 0.6f, Random.Range(0.98f, 1.04f));
+            return;
+        }
+        ReloadStage(stage);
+    }
+
     public void WeaponSwitch() { if (weaponSwitch != null && weaponSwitch[0] != null) Shot(weaponSwitch[Pick(weaponSwitch.Length, -1)], 0.5f, Random.Range(0.95f, 1.07f)); }
     public void WeaponReady() { if (weaponReady != null && weaponReady[0] != null) Shot(weaponReady[Pick(weaponReady.Length, -1)], 0.5f, Random.Range(0.96f, 1.05f)); }
     public void Gear() { if (gearC != null && gearC[0] != null) Shot(gearC[Pick(gearC.Length, -1)], 0.35f, Random.Range(0.92f, 1.1f)); }
