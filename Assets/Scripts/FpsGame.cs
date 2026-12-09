@@ -98,7 +98,7 @@ public partial class FpsGame : MonoBehaviour
         public float poseAge; public bool poseFixed; public float bindHip, bindHead;
         // straight-line blocked: the direction he slides along the wall with and how long it stays
         // valid, so he does not re-probe and twitch between two sides every frame
-        public Vector3 steer; public float steerT;
+        public Vector3 steer; public float steerT; public float stuckT;
         // a base of fire that stands still is a target. He fires from A, walks to B while his mate
         // moves, and fires again from there, so the man covering you is a man you can see moving.
         public Vector3 supA, supB; public bool supToB;
@@ -1183,6 +1183,7 @@ public partial class FpsGame : MonoBehaviour
         c.allowHDR = FpsSettings.hdrOn;
         camGo.AddComponent<AudioListener>();
         cam = camGo.transform;
+        camComp = camGo.GetComponent<Camera>();
         post = camGo.AddComponent<PostFX>();
         // the night stack: bloom, occlusion, tone map, grade, vignette, grain. It is attached here
         // because this game builds its camera in code, and it says in the log whether it came up.
@@ -2279,8 +2280,30 @@ public partial class FpsGame : MonoBehaviour
             if (dir2.sqrMagnitude > 0.04f)
             {
                 var step = dir2.normalized * e.cur * dt;
-                if (HasFloor(e.t.position + step, e.t.position.y)) e.t.position += step;
-                else if (!EdgeTurn(e, dir2, step.magnitude)) e.cur = 0f;
+                bool moved = false;
+                if (HasFloor(e.t.position + step, e.t.position.y)) { e.t.position += step; moved = true; }
+                else if (EdgeTurn(e, dir2, step.magnitude)) moved = true;
+                else e.cur = 0f;
+                // A man with no floor ahead and no edge turn that works had no limit before this: he
+                // stood still for the rest of the match, retesting the same wall every frame. Now the
+                // failure is counted, and a man who has not moved for a second and a half picks a new
+                // goal instead of leaning on the same one.
+                if (moved) e.stuckT = 0f;
+                else
+                {
+                    e.stuckT += dt;
+                    if (e.stuckT > 1.5f)
+                    {
+                        e.stuckT = 0f;
+                        e.steerT = 0f;
+                        e.cover = Vector3.zero;
+                        e.repath = 0f;
+                        // a fresh route from where he actually stands, back toward his own anchor: the
+                        // old one was picked from a position he never reached
+                        e.navTo = PathStep(ep, e.home);
+                        e.lastKnown = e.home;
+                    }
+                }
             }
         }
 
@@ -3402,6 +3425,7 @@ public partial class FpsGame : MonoBehaviour
     public static int WaveTotal { get; private set; }
 
     // locomotion
+    Camera camComp;
     Vector3 hvel; float stamina = 1f, staminaDelay, crouchT, stridePhase, landDip, adsT, adsTarget, rollT, sprintT, bobBlend, airT;
     bool sprinting, crouchToggle, staminaLock, wasGrounded = true, firePrev, swapPressed, pausePressed, mapPressed;
     float fallSpeed, swayX, swayY; Vector2 lookDelta;
@@ -4143,7 +4167,7 @@ public partial class FpsGame : MonoBehaviour
     void CenterSight(float ae)
     {
         if (cam == null || weapon == null || curW < 0 || curW >= SightRise.Length || curW == 4) return;  // 4 is the knife: no sight
-        var camc = cam.GetComponent<Camera>();
+        var camc = camComp != null ? camComp : (camComp = cam.GetComponent<Camera>());
         if (camc == null) return;
         Vector3 sightLocal = gripNow + new Vector3(0f, SightRise[curW], SightAhead[curW]);
         Vector3 vp = camc.WorldToViewportPoint(weapon.TransformPoint(sightLocal));
@@ -4816,11 +4840,16 @@ public partial class FpsGame : MonoBehaviour
         // those arms are not in this build there is nothing to step aside FOR, and the player spends the
         // match with no hands and no weapon in frame: the rig stays, holding the AK, rather than nothing.
         bool armsMissing = !armsReady;
-        // The pistol ships its own two arms, and the TT-33 block below switches the rifle rig off while it
-        // is in hand. With armsMissing true this line used to switch the rig ON first, so the rig's
-        // OnEnable and OnDisable ran against each other every frame; and when Tt33Rig.Attach failed the
-        // block was skipped entirely, leaving the rifle rig holding an AK next to the pistol.
-        bool useRig = rigOk && (curW == 0 || (armsMissing && curW != 1));
+        // the reload progress, needed by both rigs, so it is computed once before either of them runs
+        float rp01 = (reloadT > 0f && reloadTotal > 0.01f) ? 1f - reloadT / reloadTotal : -1f;
+        // The pistol owns the frame whenever it is in hand, and its rig is attached BEFORE the decision
+        // below. The other way round the pistol code could only be reached by switching the rifle rig on
+        // first, so the two fought over SetActive every frame; and when Attach failed the rifle rig was
+        // left holding an AK beside the pistol. If the package does not load, tt33 stays null and the
+        // rifle rig is the fallback rather than an empty frame.
+        bool tt = curW == 1;
+        if (tt && tt33 == null) tt33 = Tt33Rig.Attach(cam, cam, LookUniform);
+        bool useRig = rigOk && (curW == 0 || (armsMissing && (curW != 1 || tt33 == null)));
         rigInUse = useRig;
         if (rigOk)
         {
@@ -4843,6 +4872,36 @@ public partial class FpsGame : MonoBehaviour
                 wpnRend = weapon != null ? weapon.GetComponentsInChildren<Renderer>(true) : null;
             if (wpnRend != null) for (int i = 0; i < wpnRend.Length; i++) if (wpnRend[i] != null) wpnRend[i].enabled = true;
         }
+        // The TT-33 ships its own two arms holding it, so with the pistol in hand the rifle rig is hidden
+        // and the package's rig is driven instead. A pistol in a rifle hold is what this replaces: the old
+        // code played the AK's pistol pose, which is a rifle grip with the rifle hidden, and the fingers
+        // were never on the pistol's grip. This runs whether or not the rifle rig is in use, because the
+        // pistol is the weapon in hand and nothing about the rifle rig may decide whether it appears.
+        if (tt33 != null)
+        {
+            if (tt33.gameObject.activeSelf != tt) tt33.gameObject.SetActive(tt);
+            if (handsRig != null && handsRig.gameObject.activeSelf == tt) handsRig.gameObject.SetActive(!tt);
+            // the weapon is rebuilt on every swap, so the renderer list can be stale: gather it again
+            // before touching it, or this hides the renderers of a gun that no longer exists
+            if (wpnRend == null || wpnRend.Length == 0 || wpnRend[0] == null)
+                wpnRend = weapon != null ? weapon.GetComponentsInChildren<Renderer>(true) : null;
+            // the code-built pistol that used to stand in this slot is not the gun on screen any
+            // more, so its renderers go off while the package is drawn and come back when it is not
+            if (wpnRend != null)
+                for (int i = 0; i < wpnRend.Length; i++)
+                    if (wpnRend[i] != null && wpnRend[i].enabled == tt) wpnRend[i].enabled = !tt;
+            if (tt)
+            {
+                tt33.Drive(dt, ae, rp01, sprintT, bobBlend, stridePhase);
+                // the flash, the smoke and the tracer all leave from this transform, so it is put
+                // on the package's own bore rather than on the stand-in weapon's guessed offset
+                if (muzzle != null && tt33.MuzzlePoint != null)
+                {
+                    muzzle.position = tt33.MuzzlePoint.position;
+                    muzzle.rotation = tt33.MuzzlePoint.rotation;
+                }
+            }
+        }
         if (useRig)
         {
             if (handsGripOverride < 0)
@@ -4850,41 +4909,11 @@ public partial class FpsGame : MonoBehaviour
             handsRig.SetAim(ae);
             // the step phase as 0..1 through one stride, so the walk clip is on his feet. The reload goes in
             // as how far through it we are (-1 when not reloading) so the reload clip runs with the real timer.
-            float rp01 = (reloadT > 0f && reloadTotal > 0.01f) ? 1f - reloadT / reloadTotal : -1f;
             handsRig.DrivePose(dt, bobBlend, stridePhase / (Mathf.PI * 2f), rp01, sprintT);
             // The AK that lives inside the rig is drawn only while the AK is the weapon in hand. With
             // any other weapon it was a second rifle in the frame and the hands were holding that one
             // while the game's own mesh floated beside it.
             handsRig.SetModelRifle(curW == 0 || armsMissing);
-            // The TT-33 ships its own two arms holding it, so with the pistol in hand the rifle rig is
-            // hidden and the package's rig is driven instead. A pistol in a rifle hold is what this
-            // replaces: the old code played the AK's pistol pose, which is a rifle grip with the rifle
-            // hidden, and the fingers were never on the pistol's grip.
-            bool tt = curW == 1;
-            // parented to the camera, the way the rifle rig is: a view model under the player root
-            // would stay put while the head turned
-            if (tt && tt33 == null) tt33 = Tt33Rig.Attach(cam, cam, LookUniform);
-            if (tt33 != null)
-            {
-                if (tt33.gameObject.activeSelf != tt) tt33.gameObject.SetActive(tt);
-                if (handsRig != null && handsRig.gameObject.activeSelf == tt) handsRig.gameObject.SetActive(!tt);
-                // the code-built pistol that used to stand in this slot is not the gun on screen any
-                // more, so its renderers go off while the package is drawn and come back when it is not
-                if (wpnRend != null)
-                    for (int i = 0; i < wpnRend.Length; i++)
-                        if (wpnRend[i] != null && wpnRend[i].enabled == tt) wpnRend[i].enabled = !tt;
-                if (tt)
-                {
-                    tt33.Drive(dt, ae, rp01, sprintT, bobBlend, stridePhase);
-                    // the flash, the smoke and the tracer all leave from this transform, so it is put
-                    // on the package's own bore rather than on the stand-in weapon's guessed offset
-                    if (muzzle != null && tt33.MuzzlePoint != null)
-                    {
-                        muzzle.position = tt33.MuzzlePoint.position;
-                        muzzle.rotation = tt33.MuzzlePoint.rotation;
-                    }
-                }
-            }
             // and the support hand is solved onto the foregrip of the weapon that is actually held.
             // The AK keeps its authored grip: that one was made by the artist on that rifle.
             if (curW == 0 || curW == 4) handsRig.SetSupport(false, Vector3.zero);
@@ -4903,7 +4932,11 @@ public partial class FpsGame : MonoBehaviour
             if (wpnRend == null || wpnRend.Length == 0 || wpnRend[0] == null)
             {
                 wpnRend = weapon != null ? weapon.GetComponentsInChildren<Renderer>(true) : null;
-                modelRifleOn = !useModelRifle;
+                // apply the state to the new renderers, then record it. Recording first made the
+                // comparison below find them already equal and skip the work, so a rebuilt weapon came
+                // back visible next to the model's rifle
+                if (wpnRend != null) for (int i = 0; i < wpnRend.Length; i++) if (wpnRend[i] != null) wpnRend[i].enabled = !useModelRifle;
+                modelRifleOn = useModelRifle;
             }
             if (useModelRifle != modelRifleOn)
             {
@@ -5206,7 +5239,8 @@ public partial class FpsGame : MonoBehaviour
         // 72 hip reads as 51 aimed and the ratio does not drift with the player's FOV setting
         float fovAds = attScope ? FeelConfig.ScopeFov * (fovBase / 65f) : fovBase / FeelConfig.AdsZoom;
         float fovT = Mathf.Lerp(fovBase + (sprinting ? FeelConfig.SprintFovAdd : 0f), fovAds, Mathf.SmoothStep(0, 1, adsT));
-        cam.GetComponent<Camera>().fieldOfView = Mathf.Lerp(cam.GetComponent<Camera>().fieldOfView, fovT, Mathf.Clamp01(dt * FeelConfig.FovLerp));
+        if (camComp == null && cam != null) camComp = cam.GetComponent<Camera>();
+        if (camComp != null) camComp.fieldOfView = Mathf.Lerp(camComp.fieldOfView, fovT, Mathf.Clamp01(dt * FeelConfig.FovLerp));
 
         // weapon pose: hip, ads, sprint, bob, sway, recoil, reload
         // the aiming pose sat 0.34 m from the eye, so the receiver filled the middle of the screen as a
