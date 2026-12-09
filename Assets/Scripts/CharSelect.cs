@@ -12,12 +12,13 @@ public partial class FpsGame
     // weapon. A character whose model does not exist yet carries ready = false and gets no card at
     // all, so the grid only ever shows people the build can draw.
     //
-    // model is the index Human.Create takes: 0 is the geared soldier, 1 is the superhero body.
-    // When a real character model lands, that row changes to its new index and ready becomes true.
+    // model is the index Human.Create takes: 0 is the geared soldier, 1 is the superhero body, 2 is
+    // Karim's own mesh. When a real character model lands, that row changes to its new index and ready
+    // becomes true.
     struct CharDef { public string id, name, role; public int model, color, gear, helmet; public bool ready; }
 
     static readonly CharDef[] Chars = {
-        new CharDef { id = "karim",  name = "كريم",   role = "المفتش",           model = 0, color = 0, gear = 0, helmet = 1, ready = false },
+        new CharDef { id = "karim",  name = "كريم",   role = "المفتش",           model = 2, color = 0, gear = 0, helmet = 1, ready = true  },
         new CharDef { id = "salma",  name = "سلمى",   role = "شريكة في التحقيق", model = 1, color = 1, gear = 0, helmet = 0, ready = true  },
         new CharDef { id = "adam",   name = "آدم",    role = "أخو كريم، غايب",   model = 0, color = 4, gear = 0, helmet = 1, ready = true  },
         new CharDef { id = "ghorab", name = "الغراب", role = "الخصم",            model = 1, color = 5, gear = 0, helmet = 0, ready = false },

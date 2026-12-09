@@ -46,7 +46,9 @@ public partial class FpsGame
     {
         if (lookLoaded) return;
         lookLoaded = true;
-        lookModel = Mathf.Clamp(PlayerPrefs.GetInt("bl_look_model", 0), 0, 1);
+        // 0 soldier, 1 superhero body, 2 Karim's own mesh: the clamp has to reach the last one or a
+        // saved choice comes back as the soldier
+        lookModel = Mathf.Clamp(PlayerPrefs.GetInt("bl_look_model", 0), 0, 2);
         lookColor = Mathf.Clamp(PlayerPrefs.GetInt("bl_look_color", 0), 0, LookColors.Length - 1);
         lookGear = Mathf.Clamp(PlayerPrefs.GetInt("bl_look_gear", 0), 0, 1);
         lookHelmet = PlayerPrefs.GetInt("bl_look_helmet", 1) == 1 ? 1 : 0;

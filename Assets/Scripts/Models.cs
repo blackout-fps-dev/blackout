@@ -266,6 +266,11 @@ public class Human
     static readonly bool[] looped = { true, true, true, true, false, false, false, true, true };
     static AnimationClip[] clips; static GameObject proto; static bool loaded;
     static GameObject protoSoldier; static AnimationClip[] soldierClips; static bool soldierTried;
+    // Karim's own mesh: a realistic character on the same mixamorig skeleton as the soldier, so the
+    // retargeted clips bind to it by bone path with no remap. Checked the same way the SWAT model is,
+    // because a rig without a human avatar stands in bind pose and that reads worse than the body it
+    // replaced.
+    static GameObject protoJosh;
     static bool swatModel;   // the loaded soldier is the SWAT rig, not the old CC0 one
     public bool soldierMode; Vector3 visualBase; Quaternion visualBaseRot;
 
@@ -391,6 +396,14 @@ public class Human
     {
         if (loaded) return; loaded = true;
         LoadSoldier();
+        {
+            var josh = Resources.Load<GameObject>("Models/Karim/josh_final");
+            string why = "";
+            if (josh != null && SwatUsable(josh, out why)) protoJosh = josh;
+            else if (josh != null) Debug.LogWarning("JOSHFALLBACK reason=" + why);
+            Debug.Log("KARIM: model=" + (protoJosh != null ? protoJosh.name : "none")
+                      + " clips=" + (soldierClips != null && soldierClips[0] != null ? "soldier library" : "none"));
+        }
         proto = Resources.Load<GameObject>("Models/Char/Superhero_Male_FullBody");
         var all = Resources.LoadAll<AnimationClip>("Models/Anim/UAL1_Standard");
         clips = new AnimationClip[clipNames.Length];
@@ -412,18 +425,25 @@ public class Human
     {
         Load();
         // model: -1 keeps the old behaviour (whichever the build has), 0 asks for the geared soldier,
-        // 1 for the second model. A build missing the geared soldier still gets the other one.
+        // 1 for the second model, 2 for Karim's own mesh. A build missing the model that was asked for
+        // still gets a character that moves, and the log names which one it fell back to.
         bool soldierOk = protoSoldier != null && soldierClips != null && soldierClips[0] != null;
         bool heroOk = proto != null && clips != null;
         if (heroOk) for (int i = 0; i < clips.Length; i++) if (clips[i] == null) { heroOk = false; break; }
+        // Karim needs the soldier's clip library: his own mesh carries no animation
+        bool joshOk = protoJosh != null && soldierClips != null && soldierClips[0] != null;
+        bool useJosh = model == 2 && joshOk;
         bool useSoldier = soldierOk;
         if (model == 0) useSoldier = true;
         else if (model == 1) useSoldier = !heroOk;
-        var src = useSoldier ? protoSoldier : proto;
+        else if (model == 2) useSoldier = !joshOk;
+        // rigged: a mixamo model that plays the soldier clip library rather than the superhero one
+        bool rigged = useSoldier || useJosh;
+        var src = useJosh ? protoJosh : (useSoldier ? protoSoldier : proto);
         if (src == null) return null;
-        if (!useSoldier) for (int i = 0; i < clips.Length; i++) if (clips[i] == null) return null;
-        int variant = useSoldier ? soldierSeq++ % 3 : 0;
-        var h = new Human(); h.root = parent; h.soldierMode = useSoldier;
+        if (!rigged) for (int i = 0; i < clips.Length; i++) if (clips[i] == null) return null;
+        int variant = rigged ? soldierSeq++ % 3 : 0;
+        var h = new Human(); h.root = parent; h.soldierMode = rigged;
         var inst = UnityEngine.Object.Instantiate(src, parent, false); inst.name = "Visual";
         h.visual = inst.transform; h.visual.localPosition = Vector3.zero; h.visual.localRotation = Quaternion.identity; h.visual.localScale = Vector3.one;
         // facing: toes ahead of the ankle
@@ -472,7 +492,7 @@ public class Human
         Debug.Log("FEETBONES " + parent.name + " footL=" + (h.footL != null) + " footR=" + (h.footR != null) +
                   " toeL=" + (h.toeL != null) + " sole=" + h.sole.ToString("0.000"));
         AnimationClip[] useClips = clips;
-        if (useSoldier)
+        if (rigged)
         {
             useClips = new AnimationClip[soldierClips.Length];
             for (int i = 0; i < soldierClips.Length; i++) useClips[i] = soldierClips[i];
@@ -484,7 +504,7 @@ public class Human
         var bodyMat = pbrMat != null ? DyeMat(pbrMat, tint) : null;
         foreach (var r in inst.GetComponentsInChildren<Renderer>())
         {
-            if (useSoldier && swatModel)
+            if (rigged && (swatModel || useJosh))
             {
                 // The SWAT model brings its own surface, and the soldier atlas is not its UV layout:
                 // it keeps its own material and takes the chosen colour as a tint on it. The tint is
@@ -528,7 +548,7 @@ public class Human
         // keeps the same silhouette and lets both the mesh and the skeleton be culled.
         foreach (var s in srs) { s.updateWhenOffscreen = false; var lb = s.localBounds; lb.size = lb.size * 1.8f; s.localBounds = lb; }
         h.rs = inst.GetComponentsInChildren<Renderer>();
-        h.headBone = useSoldier ? FindLike(inst.transform, "Head") : Find(inst.transform, "Head");
+        h.headBone = rigged ? FindLike(inst.transform, "Head") : Find(inst.transform, "Head");
         // THE RIGHT HAND, by every name the rigs in this project use. The old fallback was a bare
         // "hand", which matches LeftHand first in hierarchy order on most rigs and hangs the rifle
         // off the wrong arm: the weapon is then either hidden behind the body or floating beside the

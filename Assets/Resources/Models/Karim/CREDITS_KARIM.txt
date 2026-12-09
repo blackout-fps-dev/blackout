@@ -1,0 +1,6 @@
+Josh (Karim) - character model from Mixamo (Adobe), used under the Mixamo licence:
+free to use in a project, no attribution required, may not be redistributed as a standalone asset.
+Downloaded as josh_final.fbx. Textures: Ch23_1001_Diffuse/Specular/Glossiness/Normal and
+Ch23_1002_Diffuse, carried inside the FBX and also placed next to it because Unity's model
+importer does not read media embedded in an FBX; it resolves them by the relative filename.
+Skeleton: 65 mixamorig bones, same naming as the soldier rig, so the retargeted clips bind by path.

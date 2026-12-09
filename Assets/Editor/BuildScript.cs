@@ -270,6 +270,15 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
             mi.importAnimation = anim;
             mi.importBlendShapes = false; mi.importCameras = false; mi.importLights = false;
             if (path.Contains("/Char/") || anim) mi.animationType = ModelImporterAnimationType.Generic;
+            // Karim's own mesh is a humanoid character, not a prop: the avatar has to be built from its
+            // own bone names or it cannot carry the soldier's humanoid clips at all, and it stands in
+            // bind pose with no other symptom. This sits after the rule above because the mesh must not
+            // be swept into the Generic branch.
+            if (path.Contains("/Karim/"))
+            {
+                mi.animationType = ModelImporterAnimationType.Human;
+                mi.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+            }
             mi.SaveAndReimport();
         }
         foreach (var f in Directory.GetFiles("Assets/Resources/Models/BldTex", "*Normal.png"))
@@ -278,6 +287,12 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
             if (ti != null && ti.textureType != TextureImporterType.NormalMap) { ti.textureType = TextureImporterType.NormalMap; ti.SaveAndReimport(); }
         }
         foreach (var f in Directory.GetFiles("Assets/Resources/Models/Char", "*Normal.png"))
+        {
+            var ti = AssetImporter.GetAtPath(f.Replace('\\', '/')) as TextureImporter;
+            if (ti != null && ti.textureType != TextureImporterType.NormalMap) { ti.textureType = TextureImporterType.NormalMap; ti.SaveAndReimport(); }
+        }
+        // Karim's normal map is named like the rest of its set, not *Normal, so the rule above misses it
+        foreach (var f in Directory.GetFiles("Assets/Resources/Models/Karim", "*_Normal.png"))
         {
             var ti = AssetImporter.GetAtPath(f.Replace('\\', '/')) as TextureImporter;
             if (ti != null && ti.textureType != TextureImporterType.NormalMap) { ti.textureType = TextureImporterType.NormalMap; ti.SaveAndReimport(); }
