@@ -4135,6 +4135,8 @@ public partial class FpsGame : MonoBehaviour
         }
         }
         if (state != St.Playing) return;
+        // a cutscene owns the camera: no input, no AI, no mission ticking until it ends
+        if (Blackout.Cinematics.CinemaHooks.Active) return;
 
         if (dead)
         {
@@ -5509,7 +5511,7 @@ public partial class FpsGame : MonoBehaviour
             Txt(new Rect(W * 0.06f, H * 0.59f, W * 0.5f, H * 0.06f), Loc.T("hud.preparing"), sSmall, FS(0.032f), new Color(1, 1, 1, 0.6f), TextAnchor.MiddleLeft);
             return;
         }
-        if (state == St.Playing || state == St.Paused) DrawHudThemed();
+        if (!Blackout.Cinematics.CinemaHooks.Active && (state == St.Playing || state == St.Paused)) DrawHudThemed();
         switch (state)
         {
             case St.Splash: DrawSplash(); break;
@@ -5525,6 +5527,7 @@ public partial class FpsGame : MonoBehaviour
             case St.Loadout: DrawLoadout(); break;
             case St.Over: DrawOver(); break;
         }
+        if (Blackout.Cinematics.CinemaHooks.Active) DrawCineSub();
     }
 
     // the end of a match: what happened, the two numbers that decided it, and the way out
