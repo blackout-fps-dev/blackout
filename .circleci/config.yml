@@ -42,10 +42,18 @@ jobs:
           command: |
             free -m || true
             set +e
-            # one job worker: the IL2CPP C++ conversion is what ran this runner out of memory, and the
-            # build script also passes --jobs=1 to il2cpp itself. A docker executor cannot swapon, so
-            # the memory ceiling here is the resource_class, not a swap file.
-            /opt/unity/Editor/Unity -batchmode -nographics -projectPath "$PWD" -executeMethod BuildScript.BuildAndroid -buildTarget Android -job-worker-count 1 -quit -logFile /tmp/u.log
+            # The four IL2CPP runs died in Bee's C++ compile stage (MakeLump 1063 of 1227), not in
+            # il2cpp's code conversion. -job-worker-count caps Unity's JobQueue, and taskset keeps Bee
+            # from seeing more than two cores, so it cannot open more compile workers than those two.
+            # Both are on purpose. A docker executor cannot swapon, so the ceiling is the resource class.
+            UNITY="/opt/unity/Editor/Unity -batchmode -nographics -projectPath $PWD -executeMethod BuildScript.BuildAndroid -buildTarget Android -job-worker-count 1 -quit -logFile /tmp/u.log"
+            if command -v taskset >/dev/null 2>&1; then
+              echo "taskset: present, Unity pinned to cores 0-1"
+              taskset -c 0-1 $UNITY
+            else
+              echo "taskset: NOT present in this image, Unity running unpinned"
+              $UNITY
+            fi
             code=$?
             cp /tmp/u.log "$PWD/android-build.log" 2>/dev/null || true
             grep -aE "error CS|Scripts have compiler errors|SIGNING:|FPSPREP failed|BUILD RESULT|Exception" /tmp/u.log | sort -u | head -40 || true

@@ -15,9 +15,6 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         ApplySettings();
         // humanoid clips on the humanoid soldier, retargeted by Unity at play time; must follow the model pass in ApplySettings
         try { HayyHumanoid.Run(); } catch (System.Exception e) { Debug.LogWarning("HAYYHUMAN: " + e.Message); }
-        // after HayyHumanoid, because it writes Assets/Resources/Models/Soldier/UAL1_Standard.fbx during the
-        // build and that generated fbx is the largest model in the project.
-        CompressModels();
     }
 
     static void MakeMat(string name, Color c, float gloss)
@@ -316,20 +313,12 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         PlayerSettings.bundleVersion = "9";
         PlayerSettings.Android.bundleVersionCode = 9;
         PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
-        // Mono, not IL2CPP: four IL2CPP attempts on the 8 GB CI runner died with no error at the same
-        // point (1063 of 1227) which is the runner running out of memory, not a code failure. Mono is the
-        // backend that has already produced a working apk here, and an apk that installs tonight beats an
-        // ARM64 build nobody can run. ARM64 needs IL2CPP and a bigger runner; that is a later job.
-        // stripEngineCode stays off on purpose: it removes engine modules that are only reached through
-        // reflection, and the intro video (VideoPlayer) and the post-processing stack are exactly that
-        // shape, so the memory it saves is not worth a black screen on the first run.
         // ARM64 alone, and on Android that means IL2CPP: the 32-bit apk was refused by the phone
         // ("app isn't compatible with your phone"), so the architecture stopped being optional.
-        // IL2CPP ran the 8 GB runner out of memory four times at the same lump. The memory goes on the
-        // C++ code conversion, and --jobs=1 is the supported way to stop it converting in parallel
-        // (PlayerSettings.SetAdditionalIl2CppArgs passes it through to il2cpp). Managed stripping at
-        // High also cuts the generated C++: fewer methods to convert, fewer lumps. Build time is the
-        // price and a build that finishes is worth it.
+        // IL2CPP ran the 8 GB runner out of memory four times at the same lump. That was Bee's C++
+        // compile stage, not il2cpp's code conversion, so CI pins Unity to two cores with taskset and
+        // this script serialises the conversion with --jobs=1. Managed stripping at High cuts the
+        // generated C++ in the first place. Build time is the price and a build that finishes is worth it.
         PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
         PlayerSettings.SetIl2CppCompilerConfiguration(UnityEditor.Build.NamedBuildTarget.Android, Il2CppCompilerConfiguration.Release);
         PlayerSettings.SetManagedStrippingLevel(UnityEditor.Build.NamedBuildTarget.Android, ManagedStrippingLevel.High);
@@ -465,65 +454,6 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
     // and the memory at once. Six-by-six blocks at 512 is the mobile default and the difference on a
     // phone screen is small; normals also get marked as normal maps, because a bump map imported as a
     // colour texture is both wrong on screen and bigger than it needs to be.
-    // The other half of the apk is meshes and animations: 98 MB of fbx under Resources, and nothing in
-    // the project ever set their import options. Medium mesh compression plus both mesh optimisations,
-    // and Optimal animation compression. isReadable is left exactly as the rest of the build sets it:
-    // PlayerBody.CutArms reads the soldier mesh, so a mesh the code reads has to stay readable.
-    // the only clips the game asks for by name: Models.clipNames and Retarget.Want. The library fbx
-    // carries far more than that and everything under Resources ships whether it is used or not.
-    static readonly string[] KeptClips = { "Pistol_Idle_Loop", "Walk_Loop", "Jog_Fwd_Loop", "Pistol_Aim_Neutral",
-                                           "Pistol_Shoot", "Hit_Chest", "Death01", "Crouch_Idle_Loop", "Crouch_Fwd_Loop" };
-
-    static void CompressModels()
-    {
-        var paths = new System.Collections.Generic.List<string>();
-        foreach (var root in new[] { "Assets/Resources" })
-        {
-            if (!Directory.Exists(root)) continue;
-            foreach (var f in Directory.GetFiles(root, "*", SearchOption.AllDirectories))
-            {
-                string ext = Path.GetExtension(f).ToLowerInvariant();
-                if (ext == ".fbx" || ext == ".obj" || ext == ".glb" || ext == ".gltf")
-                    paths.Add(f.Replace('\\', '/'));
-            }
-        }
-
-        int done = 0, failed = 0;
-        foreach (var path in paths)
-        {
-            var mi = AssetImporter.GetAtPath(path) as ModelImporter;
-            if (mi == null) continue;
-            try
-            {
-                mi.meshCompression = ModelImporterMeshCompression.Medium;
-                mi.optimizeMeshVertices = true;
-                mi.optimizeMeshPolygons = true;
-                mi.animationCompression = ModelImporterAnimationCompression.Optimal;
-                if (path.Contains("UAL1_Standard"))
-                {
-                    // clipAnimations is the list of clips the importer creates, so handing it only the ones
-                    // the game names is what stops the rest from shipping. ModelImporterClipAnimation has
-                    // no per-clip import flag in Unity 6, so the list itself is the filter.
-                    var defs = mi.defaultClipAnimations;
-                    var keep = new System.Collections.Generic.List<ModelImporterClipAnimation>();
-                    foreach (var d in defs)
-                    {
-                        foreach (var k in KeptClips)
-                            if (d.name == k || d.name.EndsWith("|" + k)) { keep.Add(d); break; }
-                    }
-                    // never hand over an empty list: that would import no animation at all
-                    if (defs.Length > 0 && keep.Count > 0) mi.clipAnimations = keep.ToArray();
-                    Debug.Log("FPSPREP clips " + path + ": kept " + keep.Count + " of " + defs.Length);
-                }
-                mi.SaveAndReimport();
-                done++;
-            }
-            catch (System.Exception e) { failed++; Debug.LogWarning("FPSPREP model " + path + ": " + e.Message); }
-        }
-        Debug.Log("FPSPREP models: " + done + " of " + paths.Count +
-                  " at mesh compression Medium + optimal animation (failed " + failed + ")");
-    }
-
     static void CompressTextures()
     {
         string[] roots = { "Assets/Resources", "Assets/BlackoutCity" };
