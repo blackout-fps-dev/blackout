@@ -178,6 +178,11 @@ public partial class FpsGame
     {
         if (mmAbove != null && mmBakedFor == Level.Index) return;
         BakeMiniMap();
+        // The minimap slot drew an empty themed frame for a whole build and nothing in the log said why.
+        // One line per bake names what came out of it.
+        Debug.Log("MINIMAP: baked level=" + Level.Index + " floors=" + mmFloorCount
+            + " above=" + (mmAbove != null) + " under=" + (mmUnder != null)
+            + " floor0=" + (mmFloorTex != null && mmFloorTex.Length > 0 && mmFloorTex[0] != null));
     }
 
     // The picture itself: the map (or the floor he is on), north up, fitted into the box, with his
@@ -192,14 +197,14 @@ public partial class FpsGame
             fl = Mathf.Clamp(MapKit.FloorAt(p.y), 0, mmFloorCount - 1);
             tex = mmFloorTex[fl];
             if (tex == null) { fl = 0; tex = mmFloorTex[0]; }
-            if (tex == null) return;
+            if (tex == null) { NoMap(r); return; }
             bx0 = mmFa[fl]; bz0 = mmFc[fl]; bx1 = mmFb[fl]; bz1 = mmFd[fl];
         }
         else
         {
             bool under = p.y < -1.2f;
             tex = (under && mmUnder != null) ? mmUnder : mmAbove;
-            if (tex == null) return;
+            if (tex == null) { NoMap(r); return; }
             bx0 = mmX0; bz0 = mmZ0; bx1 = mmX1; bz1 = mmZ1;
         }
         float mw = Mathf.Max(1f, bx1 - bx0), mh = Mathf.Max(1f, bz1 - bz0);
@@ -216,6 +221,21 @@ public partial class FpsGame
         GUIUtility.RotateAroundPivot(yaw, new Vector2(ax, ay));
         Icon(new Rect(ax - a, ay - a, a * 2f, a * 2f), "arrow", arrow);
         GUI.matrix = mm;
+    }
+
+    // No picture: say so. An empty themed frame reads as a purple bar and hides the bug; this block
+    // names the floor and points north, so a missing map is visible as a missing map.
+    void NoMap(Rect r)
+    {
+        RBox(r, new Color(0.05f, 0.05f, 0.06f, 0.92f), 8);
+        Txt(new Rect(r.x + 4, r.y + r.height * 0.22f, r.width - 8, FS(0.03f)), "NO MAP", sSmall, FS(0.017f), new Color(1f, 0.45f, 0.35f, 1f), TextAnchor.MiddleCenter);
+        string fl = mmFloorCount > 1
+            ? MapKit.FloorAt(cc.transform.position.y).ToString()
+            : (Level.Name != null ? Level.Name : "-");
+        Txt(new Rect(r.x + 4, r.y + r.height * 0.40f, r.width - 8, FS(0.03f)), fl, sSmall, FS(0.016f), new Color(0.88f, 0.88f, 0.84f, 0.95f), TextAnchor.MiddleCenter);
+        Txt(new Rect(r.x + 4, r.y + r.height * 0.56f, r.width - 8, FS(0.03f)), "NORTH", sSmall, FS(0.014f), new Color(0.62f, 0.80f, 1f, 0.9f), TextAnchor.MiddleCenter);
+        float a = Mathf.Max(r.width, r.height) * 0.10f;
+        Icon(new Rect(r.x + r.width * 0.5f - a, r.y + r.height * 0.70f, a * 2f, a * 2f), "arrow", new Color(0.62f, 0.80f, 1f, 0.95f));
     }
 
     // The doors and the room names of the floor he is standing on.
