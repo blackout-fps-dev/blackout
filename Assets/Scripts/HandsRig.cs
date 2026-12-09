@@ -43,7 +43,9 @@ public class HandsRig : MonoBehaviour
     float blendT = 1f, aim, shootLen = 0.2f, reloadLen = 1f, backT;
     // 0.35 is the size the capture picked: at life size the rifle covered half the screen, and 0.28
     // made it too small to read. The rest of the fields are the capture's, judged in one build.
-    Vector3 bias, biasEul; float biasScale = 1f, alignLogT;
+    // The live build ran at 1 because only the capture-only SetBias ever wrote this field, and the phone
+    // showed what the capture saw at life size: the rifle over half the frame, no hands in view.
+    Vector3 bias, biasEul; float biasScale = 0.35f, alignLogT;
     Quaternion alignLocal = Quaternion.identity; bool alignKept; int alignFrames;
     // sight geometry, measured from the model itself at bind pose (see BindSights)
     Transform handBoneR;
@@ -184,7 +186,7 @@ public class HandsRig : MonoBehaviour
         // across, so the rig is left at life size. Measuring the renderer bounds at runtime is not a safe
         // scale source either: a skinned mesh reports a tiny bind pose box, which made the first attempt
         // scale the whole rig up and put the camera inside the arm.
-        Debug.Log("HANDS: rig left at life size, rifle renderers " + gunRenderers.Length);
+        Debug.Log("HANDS: rig scale " + biasScale.ToString("F2") + " (0.35 is the size the capture picked, 1 is life size), rifle renderers " + gunRenderers.Length);
         BindSights();
         Apply(want, true);
         ready = true;
