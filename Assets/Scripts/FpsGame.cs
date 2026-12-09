@@ -66,6 +66,8 @@ public partial class FpsGame : MonoBehaviour
         // when he last told his mates where the player is, so the same pair of eyes does not
         // re-broadcast the same body every frame
         public float sharedT;
+        // how long he is still reacting to a mate going down in front of him
+        public float rageT;
         // the beat between seeing you and pulling the trigger. Without it a squad that spots you at
         // the same moment puts six rounds in you on the same frame, which reads as a machine.
         public float react;
@@ -2382,7 +2384,15 @@ public partial class FpsGame : MonoBehaviour
             ally.lastKnown = v.hitFrom;
             ally.lookAt = v.hitFrom;
             ally.react = Mathf.Max(ally.react, 0.22f);
+            // A body changes two men in two different ways, and before this it changed them in the
+            // same one: everybody ducked. The aggressive man (temper 0) takes it as a reason to
+            // push - six seconds of faster, tighter fire with no ducking at all - while the careful
+            // man behind him does what he already did and gets behind something.
+            // PLAYTEST: new - the push used to be identical to the duck, so 6 s / 0.75 fire interval
+            // / +10% accuracy are first guesses
+            if (ally.temper == 0) ally.rageT = 6f;
             if (ally.hp < 45f) { ally.st = AIState.Retreat; ally.stT = 0f; ally.cover = Vector3.zero; }
+            else if (ally.rageT > 0f) { ally.wantCover = false; ally.aware = 1f; }
             else ally.wantCover = true;
             Say(ally, cCallDown, 0.9f, 4f);
         }
@@ -2606,6 +2616,7 @@ public partial class FpsGame : MonoBehaviour
             }
             UpdateDirector(dt);
             e.stT += dt; e.think -= dt; e.nadeCd -= dt; e.aimT = Mathf.Max(0f, e.aimT - dt);
+            e.rageT = Mathf.Max(0f, e.rageT - dt);
             if (Time.time > squadNext[e.team])
             {
                 squadNext[e.team] = Time.time + Mathf.Lerp(6f, 2.5f, aiAggro) * UnityEngine.Random.Range(0.85f, 1.15f);
@@ -2968,7 +2979,8 @@ public partial class FpsGame : MonoBehaviour
                 else if (e.shootCd <= 0f && e.react <= 0f && e.aimT <= 0f && (d < 50f || e.cls == 1))
                 {
                     float baseCd = e.cls == 1 ? UnityEngine.Random.Range(1.8f, 2.8f) : e.cls == 2 ? UnityEngine.Random.Range(0.11f, 0.18f) : e.cls == 3 ? UnityEngine.Random.Range(0.32f, 0.55f) : (e.st == AIState.Suppress ? UnityEngine.Random.Range(0.3f, 0.6f) : UnityEngine.Random.Range(0.45f, 1.05f));
-                    e.shootCd = baseCd * Mathf.Lerp(1.35f, 0.72f, aiAggro) * (e.temper == 0 ? 0.85f : 1.18f);
+                    // PLAYTEST: a man whose mate just dropped fires on his normal interval, now 0.75x
+                    e.shootCd = baseCd * Mathf.Lerp(1.35f, 0.72f, aiAggro) * (e.temper == 0 ? 0.85f : 1.18f) * (e.rageT > 0f ? 0.75f : 1f);
                     float clsSpread = e.cls == 1 ? 0.12f : e.cls == 2 ? 0.85f : e.cls == 3 ? 0.75f : (e.st == AIState.Suppress ? 0.9f : 0.45f);
                     float spread = clsSpread * Mathf.Lerp(1.3f, 0.75f, aiAggro);
                     var aim = tp + Vector3.up * 1.15f + new Vector3(UnityEngine.Random.Range(-spread, spread), UnityEngine.Random.Range(-0.35f, 0.35f), UnityEngine.Random.Range(-spread, spread));
@@ -3030,6 +3042,8 @@ public partial class FpsGame : MonoBehaviour
                     // open for three seconds still dies - this is not a survival game - but he is not
                     // killed by the first man who comes round a corner.
                     hitP *= Mathf.Lerp(0.35f, 1f, Mathf.Clamp01((Time.time - e.engagedAt) / 1.4f));
+                    // PLAYTEST: new - the rage window is 10% tighter than normal, was 1.0x
+                    if (e.rageT > 0f) hitP *= 1.1f;
                     if (UnityEngine.Random.value < hitP)
                     {
                         float clsDmg = e.cls == 1 ? 32f : e.cls == 2 ? 6f : e.cls == 3 ? 11f : 8f;
