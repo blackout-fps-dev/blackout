@@ -13,6 +13,8 @@ public class MenuBackdrop : MonoBehaviour
 {
     const string ClipPath = "intro";
     const int RTW = 320, RTH = 180;
+    // seconds into the clip where its own wordmark starts; the backdrop never plays past it
+    const float BackdropEnd = 4.8f;
 
     static MenuBackdrop inst;
     VideoPlayer vp;
@@ -71,6 +73,9 @@ public class MenuBackdrop : MonoBehaviour
     public static bool Draw(Rect r, float dim)
     {
         if (inst == null || !inst.ready || inst.rt == null) return false;
+        // The clip ends on its own BLACKOUT title card. Behind a screen that already draws the
+        // wordmark that card reads as the logo drawn twice, so the backdrop loops before it starts.
+        if (inst.vp != null && inst.vp.time > BackdropEnd) inst.vp.time = 0.1f;
         var o = GUI.color;
         GUI.color = Color.white;
         GUI.DrawTexture(r, inst.rt, ScaleMode.StretchToFill, false);

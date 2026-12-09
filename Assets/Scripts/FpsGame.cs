@@ -5404,10 +5404,50 @@ public partial class FpsGame : MonoBehaviour
 
     void Divider(float cx, float y, float w, float th, Color c) { Fill(new Rect(cx - w * 0.5f, y, w, th), c); }
 
+    // the background the Unity splash is set to, so the engine's frame and the game's first frame are
+    // one continuous black instead of two different darks
+    static readonly Color SplashBg = new Color(0.018f, 0.020f, 0.026f);
+
+    // How wide the mark plus the word really is. The old label rect was a guess (h * 7) and the style
+    // clips, so on a wide screen the last letter was cut off - the chopped edge. Measuring it lets the
+    // word be centred and means it can never be clipped.
+    float LogoW(float h)
+    {
+        int sz = Mathf.RoundToInt(h * 0.40f);
+        var st = new GUIStyle(sBig); st.fontSize = sz;
+        return h * 0.62f + st.CalcSize(new GUIContent("BLACKOUT")).x;
+    }
+
     void Logo(float x, float y, float h)
     {
         ParaFill(new Rect(x, y + h * 0.10f, h * 0.42f, h * 0.42f), 0.55f, CRedHot);
-        Txt(new Rect(x + h * 0.62f, y, h * 7f, h * 0.55f), "BLACKOUT", sBig, Mathf.RoundToInt(h * 0.40f), CInk, TextAnchor.MiddleLeft);
+        Txt(new Rect(x + h * 0.62f, y, h * 14f, h * 0.55f), "BLACKOUT", sBig, Mathf.RoundToInt(h * 0.40f), CInk, TextAnchor.MiddleLeft);
+    }
+
+    // One brand moment, used by the boot screen and by the splash. The mark, the word, the tagline
+    // under it and the bar under that all hang off one centre and the word's measured width, so
+    // nothing drifts out of line and nothing runs off the edge of a 20:9 phone.
+    void Brand(float cx, float cy, float k, bool tagline)
+    {
+        float W = Screen.width, H = Screen.height;
+        float h = Mathf.Min(H * 0.250f, W * 0.100f);
+        float w = LogoW(h);
+        float wordH = h * 0.62f;
+        float tagH = tagline ? H * 0.055f : 0f;
+        float gap = tagline ? H * 0.030f : H * 0.045f;
+        float bh = Mathf.Max(4f, H * 0.005f);
+        float top = cy - (wordH + tagH + gap + bh) * 0.5f;
+        Logo(cx - w * 0.5f, top, h);
+        float y = top + wordH;
+        if (tagline)
+        {
+            Txt(new Rect(cx - W * 0.45f, y, W * 0.9f, tagH), Loc.T("hud.preparing"), sSmall,
+                FS(0.030f), new Color(1f, 1f, 1f, 0.60f), TextAnchor.MiddleCenter);
+            y += tagH + gap;
+        }
+        float bx = cx - w * 0.5f;
+        RBox(new Rect(bx, y, w, bh), new Color(1f, 1f, 1f, 0.16f), bh * 0.5f);
+        if (k > 0.001f) RBox(new Rect(bx, y, w * Mathf.Clamp01(k), bh), CRedHot, bh * 0.5f);
     }
 
     // dimmed game view + the red edge slashes of the approved art
@@ -5620,12 +5660,11 @@ public partial class FpsGame : MonoBehaviour
         }
         if (cc == null)
         {
-            Fill(new Rect(0, 0, W, H), new Color(0.03f, 0.04f, 0.06f));
-            Txt(new Rect(W * 0.06f, H * 0.36f, W * 0.8f, H * 0.14f), "BLACKOUT", sBig, FS(0.12f), CInk, TextAnchor.MiddleLeft);
-            float p = (Time.realtimeSinceStartup * 0.6f) % 1f;
-            Fill(new Rect(W * 0.06f, H * 0.56f, W * 0.4f, H * 0.012f), new Color(1, 1, 1, 0.12f));
-            Fill(new Rect(W * 0.06f + W * 0.4f * p * 0.8f, H * 0.56f, W * 0.08f, H * 0.012f), Accent);
-            Txt(new Rect(W * 0.06f, H * 0.59f, W * 0.5f, H * 0.06f), Loc.T("hud.preparing"), sSmall, FS(0.032f), new Color(1, 1, 1, 0.6f), TextAnchor.MiddleLeft);
+            // The boot screen and the splash are the same brand moment: one wordmark, one centre,
+            // the tagline and the bar hanging off the word's own measured width. Two different marks
+            // a second apart is what reads as the logo drawn twice.
+            Fill(new Rect(0, 0, W, H), SplashBg);
+            Brand(W * 0.5f, H * 0.5f, (Time.realtimeSinceStartup * 0.6f) % 1f, true);
             return;
         }
         if (!Blackout.Cinematics.CinemaHooks.Active && (state == St.Playing || state == St.Paused)) DrawHudThemed();
@@ -5992,15 +6031,10 @@ public partial class FpsGame : MonoBehaviour
     {
         float W = Screen.width, H = Screen.height;
         if (splashT0 < 0f) splashT0 = Time.unscaledTime;
-        Fill(new Rect(0, 0, W, H), new Color(0.018f, 0.020f, 0.026f, 1f));
-        float h = H * 0.17f;
-        // Logo() draws the mark plus the wordmark to its right, so the pair is centred by offsetting
-        // roughly half of that whole width, not half of the mark
-        Logo(W * 0.5f - h * 1.45f, H * 0.42f, h);
+        Fill(new Rect(0, 0, W, H), SplashBg);
         float k = Mathf.Clamp01((Time.unscaledTime - splashT0) / 1.5f);
-        float bw = W * 0.46f, bx = W * 0.5f - bw * 0.5f, by = H * 0.625f, bh = Mathf.Max(4f, H * 0.006f);
-        RBox(new Rect(bx, by, bw, bh), new Color(1f, 1f, 1f, 0.12f), bh * 0.5f);
-        RBox(new Rect(bx, by, bw * k, bh), CRedHot, bh * 0.5f);
+        // one mark, centred by its measured width, with the tagline and the bar on that same centre
+        Brand(W * 0.5f, H * 0.5f, k, true);
         if (Time.unscaledTime - splashT0 >= 1.5f) SetState(St.Title);
     }
 
