@@ -1,0 +1,64 @@
+using UnityEngine;
+
+// The lamp posts a map draws have an emissive head and nothing else. The street under them was lit by
+// the flat ambient, which is exactly what reads as "the dark is a grey wall": no pool of light, no
+// distance, nothing for a man to step into or out of.
+//
+// A point light on every post would be dozens of lights on a phone. Instead a small pool follows the
+// nearest posts: six lights, reassigned twice a second, each one only enabled while its post is close
+// enough to matter. Nothing is created per frame and nothing is destroyed, so the cost is fixed.
+public static class StreetLights
+{
+    const int Pool = 6;
+    const float Range = 11f;
+    const float ReachSq = 45f * 45f;
+
+    static Light[] lights;
+    static bool[] used;
+    static float t;
+
+    public static void Attach()
+    {
+        if (lights != null) return;
+        var root = new GameObject("StreetLights").transform;
+        lights = new Light[Pool];
+        for (int i = 0; i < Pool; i++)
+        {
+            var go = new GameObject("StreetLight" + i);
+            go.transform.SetParent(root, false);
+            var l = go.AddComponent<Light>();
+            l.type = LightType.Point;
+            l.range = Range;
+            l.intensity = 1.7f;
+            l.color = new Color(1f, 0.72f, 0.42f);
+            l.shadows = LightShadows.None;
+            l.enabled = false;
+            lights[i] = l;
+        }
+    }
+
+    public static void Tick(float dt, Vector3 at)
+    {
+        if (lights == null) return;
+        t += dt;
+        if (t < 0.5f) return;
+        t = 0f;
+        var lamps = MapKit.Lamps;
+        if (used == null || used.Length != lamps.Count) used = new bool[lamps.Count];
+        for (int i = 0; i < used.Length; i++) used[i] = false;
+        for (int k = 0; k < lights.Length; k++)
+        {
+            int best = -1; float bestD = float.MaxValue;
+            for (int i = 0; i < lamps.Count; i++)
+            {
+                if (used[i]) continue;
+                float d = (lamps[i] - at).sqrMagnitude;
+                if (d < bestD) { bestD = d; best = i; }
+            }
+            if (best < 0) { lights[k].enabled = false; continue; }
+            used[best] = true;
+            lights[k].transform.position = lamps[best];
+            lights[k].enabled = bestD < ReachSq;
+        }
+    }
+}

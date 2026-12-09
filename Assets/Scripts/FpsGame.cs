@@ -3191,6 +3191,8 @@ public partial class FpsGame : MonoBehaviour
         // middle one, ultra the full one. This is the in-game switch that turns the heavy parts off
         // on a phone that cannot hold them, and the A/B button in the pause menu bypasses it.
         if (NightFX.Active) NightFX.SetTier(FpsSettings.preset == 0 ? 0 : FpsSettings.preset == 1 ? 1 : 2);
+        // the lamp posts the map just built get real light, not only an emissive head
+        StreetLights.Attach();
         // one grade, not two: when the stack is drawing, the game's own pass is switched off entirely
         // instead of being layered under it, which would double the bloom and crush the shadows
         post.enabled = !NightFX.EffectiveOn;
@@ -4258,6 +4260,7 @@ public partial class FpsGame : MonoBehaviour
         float raw = Time.unscaledDeltaTime;
         float dt = Mathf.Min(Time.deltaTime, 0.05f);
         if (state == St.Playing) matchT += dt;
+        if (state == St.Playing && cc != null) StreetLights.Tick(dt, cc.transform.position);
         FrameStats(raw);
         fpsSmooth = avgFps;
         MenuBackdrop.Ensure(transform);

@@ -16,6 +16,8 @@ public static class MapKit
     public static List<Vector3> Spawns = new List<Vector3>();
     public static List<Vector3> Waypoints = new List<Vector3>();
     public static List<Light> Flicker = new List<Light>();
+    // Lamp head positions, so StreetLights can put a pool of point lights on the nearest posts.
+    public static List<Vector3> Lamps = new List<Vector3>();
     // Cover spots, collected while a map is built and merged into the navigation nodes at the end.
     // The squad's cover search already walks those nodes and keeps the ones the threat cannot see
     // into, so a node behind a stall IS the cover: nothing else has to be registered for the AI.
@@ -65,7 +67,7 @@ public static class MapKit
             {"Concrete", 4f}, {"Concrete2", 4f}, {"Asphalt", 5f}, {"Brick", 3f}, {"Metal", 2f},
             {"Wood", 2f}, {"Dark", 4f}, {"Lamp", 4f}, {"Glass", 4f}, {"Plaster", 4f}, {"Roof", 4f}
         };
-        Map.Clear(); Spawns.Clear(); Waypoints.Clear(); Flicker.Clear(); Covers.Clear();
+        Map.Clear(); Spawns.Clear(); Waypoints.Clear(); Flicker.Clear(); Covers.Clear(); Lamps.Clear();
         Floor = 0; FloorY.Clear(); FloorName.Clear(); Doors.Clear();
         var go = new GameObject(name + "Level");
         root = go.transform;
@@ -455,6 +457,8 @@ public static class MapKit
         B(x - 0.08f, x + 0.08f, 0.5f, h, z - 0.08f, z + 0.08f, "Plaster#2D3A40");
         B(x - 0.5f, x + 0.5f, h - 0.1f, h + 0.05f, z - 0.05f, z + 0.05f, "Plaster#2D3A40", false);
         B(x - 0.45f, x + 0.45f, h - 0.22f, h - 0.1f, z - 0.22f, z + 0.22f, "Lamp#FFB45A", false);
+        // the head is drawn, but nothing lit the street under it: StreetLights reads this list
+        Lamps.Add(new Vector3(x, h - 0.16f, z));
     }
 
     public static void Fence(float x0, float x1, float z, float h = 2.3f)
