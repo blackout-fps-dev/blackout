@@ -450,7 +450,7 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
     // Everything under Resources ships in the apk whether or not a scene points at it, and these were
     // arriving on the phone uncompressed: 305 MB of assets became a 130 MB apk, and the GPU paid for the
     // same thing again at run time. ASTC is compressed in hardware, so one pass here cuts the download
-    // and the memory at once. Six-by-six blocks at 1024 is the mobile default and the difference on a
+    // and the memory at once. Six-by-six blocks at 512 is the mobile default and the difference on a
     // phone screen is small; normals also get marked as normal maps, because a bump map imported as a
     // colour texture is both wrong on screen and bigger than it needs to be.
     static void CompressTextures()
@@ -479,7 +479,7 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
                 string low = path.ToLowerInvariant();
                 bool isNormal = low.Contains("_normal") || low.Contains("_bump");
                 bool isUi = low.Contains("/ui/") || low.Contains("/icons/") || low.Contains("/branding/");
-                int max = isUi ? 512 : 1024;
+                int max = isUi ? 256 : 512;
 
                 if (isNormal && ti.textureType != TextureImporterType.NormalMap)
                 {
@@ -508,8 +508,8 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
             }
         }
 
-        Debug.Log("FPSPREP textures: " + done + " of " + paths.Count + " set to ASTC 6x6 at 1024" +
-                  " (normals marked " + normals + ", ui at 512 " + ui + ", failed " + failed +
+        Debug.Log("FPSPREP textures: " + done + " of " + paths.Count + " set to ASTC 6x6 at 512" +
+                  " (normals marked " + normals + ", ui at 256 " + ui + ", failed " + failed +
                   "), source " + (sourceBytes / 1048576) + " MB");
     }
 
