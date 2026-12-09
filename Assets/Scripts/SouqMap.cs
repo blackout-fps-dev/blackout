@@ -148,6 +148,8 @@ public static class SouqMap
             // the shop floor, a step above the alley
             BB(a, b, 0f, 0.16f, zF, zShop, "Tile#8E8878", false);
             Shop(a, b, cx, zF, zShop, inw, outward, sd + k, shopNo);
+            // a shop you can walk into shows as a bright bay on the block
+            MapKit.MR(a, b, zF, zShop, 7, null);
             shopNo++;
             // the sign over the opening
             Sign(cx, 3.42f, zF, outward, SignTex[(sd + k * 5) % SignTex.Length], Mathf.Min(bw - 0.9f, 3.4f), 0.82f);
@@ -427,6 +429,8 @@ public static class SouqMap
         }
         else
             BB(xa - 0.8f, xa - 0.1f, 0f, 0.7f, zFront - face * 0.3f, zFront - face * 1.2f, "Cloth#9A8B62", true);
+        // on the map picture a stall is one coloured square
+        MapKit.MR(x - 1.05f, x + 1.05f, zFront, zb, 6, null);
         // the seller's stool, behind the counter
         BB(x + 0.6f, x + 1.0f, 0f, 0.42f, zFront - face * 1.35f, zFront - face * 1.75f, "Metal#5A5A52", false);
     }
@@ -723,8 +727,8 @@ public static class SouqMap
         MapKit.MR(-50f, 50f, HLa, HLb, 2, "MARKET");
         MapKit.MR(MinX, MaxX, NB, NF, 0, "MARKET");
         MapKit.MR(MinX, MaxX, SF, SB, 0, "MARKET");
-        MapKit.MR(MinX + 3f, MaxX - 3f, B1a, B1b, 0, "MARKET");
-        MapKit.MR(MinX + 3f, MaxX - 3f, B3a, B3b, 0, "MARKET");
+        MapKit.MR(MinX + 3f, MaxX - 3f, B1a, B1b, 5, "MARKET");
+        MapKit.MR(MinX + 3f, MaxX - 3f, B3a, B3b, 5, "MARKET");
     }
 
     // ---------------------------------------------------------------- small helpers

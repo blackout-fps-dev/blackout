@@ -5667,12 +5667,14 @@ public partial class FpsGame : MonoBehaviour
 
     // ---------------------------------------------------------------- map
     static readonly Color[] MapCol = {
-        new Color(0.34f, 0.36f, 0.42f, 1f),   // house block
-        new Color(0.15f, 0.16f, 0.19f, 1f),   // street
-        new Color(0.30f, 0.42f, 0.55f, 1f),   // hall / room
-        new Color(0.40f, 0.52f, 0.45f, 1f),   // passage / stairs
-        new Color(0.25f, 0.20f, 0.18f, 1f),   // tracks
-        new Color(0.18f, 0.2f, 0.24f, 1f) };  // plaza
+        new Color(0.41f, 0.38f, 0.31f, 1f),   // 0 building mass
+        new Color(0.29f, 0.27f, 0.24f, 1f),   // 1 paved alley
+        new Color(0.34f, 0.31f, 0.26f, 1f),   // 2 covered hall / room
+        new Color(0.47f, 0.44f, 0.36f, 1f),   // 3 passage / stairs
+        new Color(0.23f, 0.20f, 0.17f, 1f),   // 4 tracks
+        new Color(0.26f, 0.24f, 0.20f, 1f),   // 5 plaza
+        new Color(0.24f, 0.42f, 0.31f, 1f),   // 6 a stall
+        new Color(0.77f, 0.69f, 0.47f, 1f) }; // 7 a shop you can walk into  // plaza
 
     void DrawMapLayer(bool under, Vector2 center, float s, bool labels)
     {
@@ -5709,57 +5711,6 @@ public partial class FpsGame : MonoBehaviour
             if (card) Txt(new Rect(x - r.width * 0.09f, r.y, r.width * 0.18f, r.height * 0.72f), names[deg / 90], sSmall, FS(0.019f), new Color(1, 1, 1, 0.9f), TextAnchor.MiddleCenter);
         }
         Fill(new Rect(r.x + r.width * 0.5f - Mathf.Max(1f, r.width * 0.003f), r.y, Mathf.Max(2f, r.width * 0.006f), r.height), Accent);
-    }
-
-    void DrawMiniMap(Rect r)
-    {
-        bool under = cc.transform.position.y < -1.2f;
-        float s = r.width / 70f;   // 70 m across
-        RBox(r, new Color(0.02f, 0.03f, 0.05f, 0.72f), 10);
-        GUI.BeginGroup(r);
-        var pc = new Vector2(r.width / 2f, r.height / 2f);
-        var m = GUI.matrix;
-        GUIUtility.RotateAroundPivot(-yaw, pc);
-        GUI.BeginGroup(new Rect(pc.x, pc.y, 1, 1));   // origin = player position
-        var p3 = cc.transform.position; DrawMapLayer(under, new Vector2(p3.x, p3.z), s, false);
-        // Hostiles, live: one small red diamond per living enemy inside the map's radius. They are
-        // drawn in the same rotated frame as the map, so they move with it and cost nothing beyond a
-        // handful of quads - no per-frame allocation, no raycast, no texture.
-        for (int i = 0; i < enemies.Count; i++)
-        {
-            var e = enemies[i];
-            if (e == null || e.hp <= 0f || e.t == null) continue;
-            Vector3 d = e.t.position - p3;
-            float ex = d.x * s, ey = -d.z * s;
-            bool off = Mathf.Abs(ex) > r.width * 0.5f || Mathf.Abs(ey) > r.height * 0.5f;
-            float since = Time.time - e.firedAt;
-            if (since < 4f)
-            {
-                // he just fired: a blip that stays on the map for four seconds, even outside the 35 m,
-                // with a ring that pulses so it is obvious rather than a dot among dots
-                float ax = ex, ay = ey;
-                if (off) { float m2 = Mathf.Max(Mathf.Abs(ex) / (r.width * 0.5f), Mathf.Abs(ey) / (r.height * 0.5f)); ax /= m2; ay /= m2; }
-                float pulse = 1f + 0.5f * Mathf.Sin(Time.time * 16f), q = 26f * pulse, al = 1f - since / 4f;
-                Fill(new Rect(ax - q / 2f, ay - q / 2f, q, q), new Color(1f, 0.15f, 0.1f, 0.30f + 0.45f * al));
-                Fill(new Rect(ax - 7, ay - 7, 14, 14), new Color(1f, 0.95f, 0.4f, 1f));
-            }
-            if (off)
-            {
-                // outside the 35 m the map covers: pin him to the rim, pointing which way to turn
-                float mm = Mathf.Max(Mathf.Abs(ex) / (r.width * 0.5f), Mathf.Abs(ey) / (r.height * 0.5f));
-                ex /= mm; ey /= mm;
-                Fill(new Rect(ex - 3, ey - 3, 6, 6), new Color(1f, 0.30f, 0.24f, 0.55f));
-                continue;
-            }
-            Fill(new Rect(ex - 4, ey - 4, 8, 8), new Color(1f, 0.28f, 0.22f, 0.95f));
-            Fill(new Rect(ex - 1, ey - 1, 2, 2), new Color(0f, 0f, 0f, 0.85f));
-        }
-        GUI.EndGroup();
-        GUI.matrix = m;
-        // player marker (fixed, always pointing up)
-        Icon(new Rect(pc.x - r.height * 0.08f, pc.y - r.height * 0.08f, r.height * 0.16f, r.height * 0.16f), "arrow", Accent);
-        GUI.EndGroup();
-        Txt(new Rect(r.x + 6, r.y + 2, r.width - 12, FS(0.03f)), !Level.HasUnderground ? "YARD" : under ? Loc.T("map.underground") : Loc.T("map.street"), sSmall, FS(0.020f), new Color(1, 1, 1, 0.55f), TextAnchor.MiddleLeft);
     }
 
     void DrawFullMap()
