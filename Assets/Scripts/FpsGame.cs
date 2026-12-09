@@ -2517,7 +2517,13 @@ public partial class FpsGame : MonoBehaviour
             {
                 e.suppT -= dt;
                 if (e.st != AIState.Retreat && e.st != AIState.Grenade)
-                { e.st = AIState.Cover; e.stT = 0f; e.cover = Vector3.zero; e.peek = Vector3.zero; }
+                {
+                    // the cover point is chosen ONCE, on the frame he goes down, and then kept: picking
+                    // it every frame re-rolled the random term in FindCover and walked him from spot to
+                    // spot in the middle of the burst he is trying to escape
+                    if (e.st != AIState.Cover) { e.cover = Vector3.zero; e.peek = Vector3.zero; }
+                    e.st = AIState.Cover; e.stT = 0f;
+                }
                 e.aimT = Mathf.Max(e.aimT, 0.35f);
             }
             Vector3 goal = ep; bool move = false; bool hunting = false;
