@@ -44,6 +44,7 @@ public class HandsRig : MonoBehaviour
     // 0.35 is the size the capture picked: at life size the rifle covered half the screen, and 0.28
     // made it too small to read. The rest of the fields are the capture's, judged in one build.
     Vector3 bias, biasEul; float biasScale = 0.35f, alignLogT;
+    Quaternion alignLocal = Quaternion.identity; bool alignKept; int alignFrames;
     bool ready;
     // the model's own rifle is drawn only while the AK is the weapon in hand. Every other weapon is
     // the game's own mesh, so a second rifle on screen was the whole reason the grip read wrong.
@@ -245,16 +246,25 @@ public class HandsRig : MonoBehaviour
             Vector3 barrel = muzzleT.position - from;
             if (barrel.sqrMagnitude > 0.0001f)
             {
-                Quaternion delta = Quaternion.FromToRotation(barrel.normalized, camT.forward);
-                // turn about the grip, not about the model's own origin: turning about the origin swings
-                // the whole rifle towards the lens, which is why the last build looked down its barrel
-                Vector3 gripBefore = root.position;
-                transform.rotation = delta * transform.rotation;
-                transform.position += gripBefore - root.position;
-                if (alignLogT <= 0f)
+                // The barrel is measured ONCE, a few frames in, and the turn is kept as a fixed turn
+                // relative to the camera. Measuring every frame made the clip's own movement (idle sway,
+                // the shot, the reload) get cancelled and re-applied about a pivot far from the rifle,
+                // which is the whole weapon shaking and hunting in the frame.
+                alignFrames++;
+                if (!alignKept && alignFrames >= 4)
                 {
-                    alignLogT = 2f;
-                    Debug.Log("HANDS: barrel " + barrel.normalized.ToString("F2") + " aligned to the camera, delta euler " + delta.eulerAngles.ToString("F1"));
+                    Quaternion d0 = Quaternion.FromToRotation(barrel.normalized, camT.forward);
+                    alignLocal = Quaternion.Inverse(camT.rotation) * d0 * camT.rotation;
+                    alignKept = true;
+                    Debug.Log("HANDS: barrel measured once " + barrel.normalized.ToString("F2") + ", fixed turn euler " + d0.eulerAngles.ToString("F1"));
+                }
+                if (alignKept)
+                {
+                    Quaternion delta = camT.rotation * alignLocal * Quaternion.Inverse(camT.rotation);
+                    // turn about the receiver, which is where the hands are, so the rifle stays put
+                    Vector3 pivot = from;
+                    transform.rotation = delta * transform.rotation;
+                    transform.position += pivot - (rifleBody != null ? rifleBody.position : root.position);
                 }
             }
         }
