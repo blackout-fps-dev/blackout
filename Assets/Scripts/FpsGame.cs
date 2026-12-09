@@ -394,6 +394,8 @@ public partial class FpsGame : MonoBehaviour
             if (c != null) c.clearFlags = CameraClearFlags.SolidColor;
             if (post != null) { post.grade = false; post.bloom = 0; post.vignette = 0f; }
         }
+        // the hour, applied after the enhance path so the sky it just built is the sky that is tinted
+        ApplySky();
         Debug.Log("ENHANCE " + (EnhanceOn ? "on" : "off") + " fx=" + fx
             + " stack=" + (NightFX.Active ? (NightFX.EffectiveOn ? "on tier " + NightFX.Tier : "off") : "n/a")
             + " shadowDist=" + QualitySettings.shadowDistance.ToString("F0")
@@ -1022,6 +1024,8 @@ public partial class FpsGame : MonoBehaviour
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.Linear;
         sun.shadows = LightShadows.Soft;
+        // the one directional light, kept: the time of day moves this light rather than making another
+        sunLight = sun;
         // pixel light count belongs to the quality preset (FpsSettings), which runs before this and
         // would otherwise be overwritten here, pinning every phone to eight lights.
     }
@@ -4168,6 +4172,7 @@ public partial class FpsGame : MonoBehaviour
         if (state != St.Playing) return;
         // a cutscene owns the camera: no input, no AI, no mission ticking until it ends
         if (Blackout.Cinematics.CinemaHooks.Active) return;
+        TickSky(dt);
 
         if (dead)
         {

@@ -1,0 +1,182 @@
+using UnityEngine;
+
+// SKY: one number, the time of day, drives the light the scene is lit with.
+//
+// TimeOfDay = 1 is the daylight he asked for, and at 1 nothing in this file runs: every value the
+// day path sets stays exactly as BuildLighting and ApplyEnhance set it, so switching this on cannot
+// change the look of the map as it is today. Below 1 the same scene walks back through the
+// afternoon, a low sun and then night, off one set of keys, instead of a second lighting rig with
+// its own numbers to keep in step.
+//
+// The float is off by default. Nothing calls it until something switches it on, so this is a
+// capability, not a change to the match.
+public partial class FpsGame
+{
+    // 1 = day. Below that the sun drops, the ambient goes cold and the haze thickens.
+    public static float TimeOfDay = 1f;
+    // the float: the light walks from day towards dusk over a round. Off, so today's look is today's.
+    public static bool TimeFloat = false;
+    public static float TimeFloatMinutes = 12f;
+    // where the float stops: below this it is night and there is nothing left to walk towards
+    public const float TimeFloatFloor = 0.2f;
+
+    Light sunLight;      // the one directional light BuildLighting makes
+    Light flashLight;    // a spot on the camera, built the first time it is needed
+    bool flashOn;
+    float skyRefresh;
+
+    // the keys. Seven points, day at the end, night at the start.
+    static readonly float[] SkyT = { 0f, 0.15f, 0.30f, 0.50f, 0.72f, 0.88f, 1f };
+    static readonly Color[] SkySun =
+    {
+        new Color(0.50f, 0.55f, 0.68f), new Color(0.86f, 0.56f, 0.42f), new Color(1.00f, 0.72f, 0.50f),
+        new Color(1.00f, 0.86f, 0.74f), new Color(1.00f, 0.92f, 0.84f), new Color(1.00f, 0.93f, 0.86f),
+        new Color(1.00f, 0.93f, 0.86f)
+    };
+    static readonly float[] SkySunInt = { 0.42f, 0.58f, 0.82f, 0.98f, 1.08f, 1.12f, 1.12f };
+    static readonly float[] SkySunShadow = { 0.85f, 0.80f, 0.76f, 0.73f, 0.72f, 0.72f, 0.72f };
+    static readonly float[] SkySunEl = { 52f, 12f, 18f, 34f, 52f, 56f, 58f };
+    static readonly float[] SkySunAz = { -35f, -25f, -5f, 14f, 26f, 30f, 32f };
+    static readonly Color[] SkyAmbSky =
+    {
+        new Color(0.12f, 0.105f, 0.13f), new Color(0.28f, 0.24f, 0.26f), new Color(0.42f, 0.36f, 0.34f),
+        new Color(0.54f, 0.48f, 0.47f), new Color(0.60f, 0.55f, 0.55f), new Color(0.63f, 0.57f, 0.57f),
+        new Color(0.64f, 0.58f, 0.58f)
+    };
+    static readonly Color[] SkyAmbEq =
+    {
+        new Color(0.115f, 0.085f, 0.085f), new Color(0.24f, 0.19f, 0.17f), new Color(0.36f, 0.30f, 0.27f),
+        new Color(0.46f, 0.41f, 0.39f), new Color(0.52f, 0.47f, 0.45f), new Color(0.54f, 0.49f, 0.47f),
+        new Color(0.55f, 0.50f, 0.48f)
+    };
+    static readonly Color[] SkyAmbGnd =
+    {
+        new Color(0.085f, 0.05f, 0.048f), new Color(0.15f, 0.11f, 0.09f), new Color(0.22f, 0.17f, 0.14f),
+        new Color(0.28f, 0.22f, 0.19f), new Color(0.31f, 0.25f, 0.22f), new Color(0.32f, 0.26f, 0.23f),
+        new Color(0.33f, 0.27f, 0.24f)
+    };
+    static readonly Color[] SkyFog =
+    {
+        new Color(0.075f, 0.048f, 0.050f), new Color(0.22f, 0.16f, 0.16f), new Color(0.34f, 0.27f, 0.25f),
+        new Color(0.42f, 0.36f, 0.34f), new Color(0.45f, 0.39f, 0.38f), new Color(0.46f, 0.40f, 0.39f),
+        new Color(0.46f, 0.40f, 0.39f)
+    };
+    static readonly float[] SkyFogStart = { 35f, 45f, 55f, 62f, 68f, 70f, 70f };
+    static readonly float[] SkyFogEnd = { 115f, 130f, 140f, 145f, 147f, 148f, 148f };
+    static readonly Color[] SkyTint =
+    {
+        new Color(0.30f, 0.34f, 0.46f), new Color(0.48f, 0.44f, 0.50f), new Color(0.58f, 0.52f, 0.54f),
+        new Color(0.52f, 0.56f, 0.64f), new Color(0.52f, 0.60f, 0.72f), new Color(0.52f, 0.60f, 0.72f),
+        new Color(0.52f, 0.60f, 0.72f)
+    };
+    static readonly float[] SkyExposure = { 0.55f, 0.75f, 0.90f, 1.05f, 1.12f, 1.15f, 1.15f };
+    static readonly Color[] SkyCamBg =
+    {
+        new Color(0.05f, 0.05f, 0.07f), new Color(0.12f, 0.10f, 0.11f), new Color(0.20f, 0.17f, 0.17f),
+        new Color(0.30f, 0.30f, 0.33f), new Color(0.38f, 0.40f, 0.44f), new Color(0.40f, 0.42f, 0.46f),
+        new Color(0.40f, 0.42f, 0.46f)
+    };
+
+    // the two samplers: one for a number, one for a colour, both on the same key times
+    static float KeyF(float x, float[] v)
+    {
+        float[] t = SkyT;
+        if (x <= t[0]) return v[0];
+        for (int i = 1; i < t.Length; i++)
+            if (x <= t[i])
+            {
+                float k = (x - t[i - 1]) / Mathf.Max(0.0001f, t[i] - t[i - 1]);
+                return Mathf.Lerp(v[i - 1], v[i], k);
+            }
+        return v[v.Length - 1];
+    }
+
+    static Color KeyC(float x, Color[] v)
+    {
+        float[] t = SkyT;
+        if (x <= t[0]) return v[0];
+        for (int i = 1; i < t.Length; i++)
+            if (x <= t[i])
+            {
+                float k = (x - t[i - 1]) / Mathf.Max(0.0001f, t[i] - t[i - 1]);
+                return Color.Lerp(v[i - 1], v[i], k);
+            }
+        return v[v.Length - 1];
+    }
+
+    // Everything the light is made of, from the one number. At 1 it does nothing at all.
+    void ApplySky()
+    {
+        float t = Mathf.Clamp01(TimeOfDay);
+        if (t >= 0.999f) return;
+        if (sunLight != null)
+        {
+            sunLight.color = KeyC(t, SkySun);
+            sunLight.intensity = KeyF(t, SkySunInt);
+            sunLight.shadowStrength = KeyF(t, SkySunShadow);
+            sunLight.transform.rotation = Quaternion.Euler(KeyF(t, SkySunEl), KeyF(t, SkySunAz), 0f);
+        }
+        RenderSettings.ambientSkyColor = KeyC(t, SkyAmbSky);
+        RenderSettings.ambientEquatorColor = KeyC(t, SkyAmbEq);
+        RenderSettings.ambientGroundColor = KeyC(t, SkyAmbGnd);
+        RenderSettings.fogColor = KeyC(t, SkyFog);
+        RenderSettings.fogStartDistance = KeyF(t, SkyFogStart);
+        RenderSettings.fogEndDistance = KeyF(t, SkyFogEnd);
+        // the sky the enhance path builds is a procedural one, so its tint and exposure are the two
+        // numbers that decide what colour the sky is at that hour
+        var sky = RenderSettings.skybox;
+        if (sky != null)
+        {
+            if (sky.HasProperty("_SkyTint")) sky.SetColor("_SkyTint", KeyC(t, SkyTint));
+            if (sky.HasProperty("_Exposure")) sky.SetFloat("_Exposure", KeyF(t, SkyExposure));
+        }
+        var c = cam != null ? cam.GetComponent<Camera>() : null;
+        if (c != null && c.clearFlags == CameraClearFlags.SolidColor) c.backgroundColor = KeyC(t, SkyCamBg);
+        skyRefresh = 0f;
+    }
+
+    // The lamp: a spot on the camera, built the first time it is asked for. No shadows on it, because
+    // a second shadow casting light on a phone is the most expensive thing in the frame and the
+    // flashlight is a light for finding the room, not a second sun.
+    void TickFlash()
+    {
+        if (flashLight == null)
+        {
+            if (cam == null) return;
+            var go = new GameObject("Flashlight");
+            go.transform.SetParent(cam, false);
+            go.transform.localPosition = new Vector3(0.09f, -0.07f, 0.06f);
+            go.transform.localRotation = Quaternion.identity;
+            flashLight = go.AddComponent<Light>();
+            flashLight.type = LightType.Spot;
+            flashLight.range = 26f;
+            flashLight.spotAngle = 58f;
+            flashLight.intensity = 2.2f;
+            flashLight.color = new Color(1f, 0.96f, 0.86f);
+            flashLight.shadows = LightShadows.None;
+            flashLight.renderMode = LightRenderMode.ForcePixel;
+            flashLight.enabled = false;
+            Debug.Log("FLASH: built on the camera, off");
+        }
+        if (Input.GetKeyDown(KeyCode.F)) { flashOn = !flashOn; Debug.Log("FLASH: " + (flashOn ? "on" : "off") + " at time " + TimeOfDay.ToString("F2")); }
+        // it only exists below dusk: in daylight a torch on the lens is a white smear, not a light
+        bool want = flashOn && TimeOfDay < 0.6f;
+        if (flashLight.enabled != want) flashLight.enabled = want;
+    }
+
+    void TickSky(float dt)
+    {
+        if (TimeFloat && TimeOfDay > TimeFloatFloor)
+        {
+            float span = Mathf.Max(30f, TimeFloatMinutes * 60f);
+            // the walk covers the range from 1 down to the floor over one span
+            TimeOfDay = Mathf.Max(TimeFloatFloor, TimeOfDay - dt * (1f - TimeFloatFloor) / span);
+            skyRefresh -= dt;
+            if (skyRefresh <= 0f) { ApplySky(); skyRefresh = 0.5f; }
+        }
+        TickFlash();
+    }
+
+    // For a menu row or a cinematic: set the hour outright.
+    public static void SetTimeOfDay(float t) { TimeOfDay = Mathf.Clamp01(t); }
+}
