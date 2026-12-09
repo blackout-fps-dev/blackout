@@ -16,6 +16,8 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         ApplySettings();
         // humanoid clips on the humanoid soldier, retargeted by Unity at play time; must follow the model pass in ApplySettings
         try { HayyHumanoid.Run(); } catch (System.Exception e) { Debug.LogWarning("HAYYHUMAN: " + e.Message); }
+        // the soldier maps are embedded in the fbx: put the import result in the log, where it can be read
+        try { SoldierTexCheck.Run(); } catch (System.Exception e) { Debug.LogWarning("SOLDIERTEX: " + e.Message); }
     }
 
     static void MakeMat(string name, Color c, float gloss)
@@ -75,6 +77,8 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         if (!File.Exists("Assets/Scenes/Fps.unity") || !File.Exists("Assets/Resources/FpsMats/Fx.mat") || !File.Exists("Assets/Resources/FpsMats/Concrete.mat") || !File.Exists("Assets/Resources/FpsMats/Sky.mat")) MakeAssets();
         ApplySettings();
         try { HayyHumanoid.Run(); } catch (System.Exception e) { Debug.LogWarning("HAYYHUMAN: " + e.Message); }
+        // the soldier maps are embedded in the fbx: put the import result in the log, where it can be read
+        try { SoldierTexCheck.Run(); } catch (System.Exception e) { Debug.LogWarning("SOLDIERTEX: " + e.Message); }
         // the night look from the BLACKOUT graphics pack: low ambient, a single directional light and
         // exponential fog. Guarded, because a graphics pass must never be able to fail the build.
         try { BlackoutNightSetup.SetupNight(); Debug.Log("GFX: night lighting applied"); }

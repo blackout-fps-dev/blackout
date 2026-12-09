@@ -254,6 +254,7 @@ public class Human
     static readonly bool[] looped = { true, true, true, true, false, false, false, true, true };
     static AnimationClip[] clips; static GameObject proto; static bool loaded;
     static GameObject protoSoldier; static AnimationClip[] soldierClips; static bool soldierTried;
+    static bool swatModel;   // the loaded soldier is the SWAT rig, not the old CC0 one
     public bool soldierMode; Vector3 visualBase; Quaternion visualBaseRot;
 
     public Transform root, visual, headBone, handBone; public GameObject gun; public Transform head;
@@ -295,10 +296,44 @@ public class Human
         return null;
     }
 
+    // A humanoid clip only retargets onto a model whose own avatar is valid and human. Anything else
+    // and the model stands in bind pose with no other symptom, so the check is made once, here.
+    static bool SwatUsable(GameObject go, out string reason)
+    {
+        reason = "";
+        if (go == null) { reason = "no-model"; return false; }
+        var an = go.GetComponentInChildren<Animator>();
+        if (an == null) { reason = "no-animator"; return false; }
+        var av = an.avatar;
+        if (av == null) { reason = "no-avatar"; return false; }
+        if (!av.isValid) { reason = "avatar-invalid"; return false; }
+        if (!av.isHuman) { reason = "avatar-not-human"; return false; }
+        return true;
+    }
+
     static void LoadSoldier()
     {
         if (soldierTried) return; soldierTried = true;
-        protoSoldier = Resources.Load<GameObject>("Models/Soldier/soldier");
+        // The SWAT model is the soldier now. It carries the standard Mixamo skeleton, which is what
+        // the clip library retargets onto, and the bone names Dress and Pack look for.
+        //
+        // It is only taken when its own humanoid avatar is real. A model whose avatar is missing,
+        // invalid or not human cannot carry a humanoid clip: it stands in bind pose, which is worse
+        // than the model it replaced. In that case the old CC0 soldier is loaded instead and the log
+        // says why, so a build always ships a soldier that moves.
+        var swat = Resources.Load<GameObject>("Models/Soldier/swat_guy_clean");
+        string swatWhy = "";
+        if (swat != null && SwatUsable(swat, out swatWhy))
+        {
+            protoSoldier = swat; swatModel = true;
+            Debug.Log("SOLDIER: the SWAT model is in use");
+        }
+        else
+        {
+            if (swat != null) Debug.LogWarning("SWATFALLBACK reason=" + swatWhy);
+            protoSoldier = Resources.Load<GameObject>("Models/Soldier/soldier");
+            swatModel = false;
+        }
         if (protoSoldier == null)
         {
             // glTFast may name the imported prefab after the file; take any rigged object in the folder
@@ -433,6 +468,18 @@ public class Human
         var bodyMat = pbrMat != null ? DyeMat(pbrMat, tint) : null;
         foreach (var r in inst.GetComponentsInChildren<Renderer>())
         {
+            if (useSoldier && swatModel)
+            {
+                // The SWAT model brings its own surface, and the soldier atlas is not its UV layout:
+                // it keeps its own material and takes the chosen colour as a tint on it. The tint is
+                // cached per material and colour, so a squad of eight does not build eight materials
+                // for the same two colours.
+                var sm = r.sharedMaterials; var sc = new Material[sm.Length];
+                for (int i = 0; i < sm.Length; i++) sc[i] = TintMat(sm[i], tint);
+                r.sharedMaterials = sc;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+                continue;
+            }
             if (useSoldier && bodyMat != null)
             {
                 var pm = new Material[Mathf.Max(1, r.sharedMaterials.Length)];
@@ -600,6 +647,34 @@ public class Human
     }
 
     static readonly Dictionary<string, Material> dyeMats = new Dictionary<string, Material>();
+    static readonly Dictionary<string, Material> tintMats = new Dictionary<string, Material>();
+
+    // The chosen colour on a model that brings its own material: a copy with the colour multiplied
+    // in, cached by the source material and the colour.
+    // Only when the material has a texture for the colour to sit under: with no map the material
+    // colour is the whole body, face included, and a tint would colour his face. The SWAT model
+    // carries two maps, one for the body and one for the head, so the head is left alone and the
+    // chosen colour lands on the uniform.
+    static Material TintMat(Material src, Color team)
+    {
+        if (src == null) return SoldierMat("Body", team, 0);
+        var tex = src.HasProperty("_MainTex") ? src.GetTexture("_MainTex") : null;
+        if (tex == null) return src;
+        // The head is its own material and its own map, so the face keeps its own colour and the
+        // uniform takes his: the colour goes on the cloth and nothing else.
+        string id = ((src.name ?? "") + " " + (tex.name ?? "")).ToLowerInvariant();
+        if (id.Contains("head") || id.Contains("face") || id.Contains("skin")) return src;
+        const float k = 0.35f;
+        string key = src.name + "#" + ColorUtility.ToHtmlStringRGB(team) + "#" + k;
+        Material m;
+        if (tintMats.TryGetValue(key, out m) && m != null) return m;
+        m = new Material(src);
+        m.name = "Tint_" + key;
+        if (m.HasProperty("_Color"))
+            m.color = Color.Lerp(Color.white, new Color(team.r, team.g, team.b, 1f), k);
+        tintMats[key] = m;
+        return m;
+    }
 
     // A copy of the soldier's PBR material with the chosen colour on it. The dye goes through the
     // atlas and only the green side takes it, so the uniform changes and the face does not.
@@ -737,14 +812,14 @@ public class Human
         var gear = GearMat(new Color(uniform.r * 0.55f, uniform.g * 0.55f, uniform.b * 0.6f, 1f), 0.18f);
         var boot = GearMat(new Color(0.055f, 0.055f, 0.06f, 1f), 0.3f);
         var accent = GearMat(new Color(Mathf.Clamp01(uniform.r * 1.9f), Mathf.Clamp01(uniform.g * 1.9f), Mathf.Clamp01(uniform.b * 1.9f), 1f), 0.1f);
-        var head = Find(visual, "Head");
-        var spine = Find(visual, "spine_03") ?? Find(visual, "spine_02");
-        var pelvis = Find(visual, "pelvis");
-        var armL = Find(visual, "upperarm_l"); var armR = Find(visual, "upperarm_r");
-        var handL = Find(visual, "hand_l"); var handR = Find(visual, "hand_r");
-        var footL = Find(visual, "foot_l"); var footR = Find(visual, "foot_r");
-        var calfL = Find(visual, "calf_l"); var calfR = Find(visual, "calf_r");
-        var thighL = Find(visual, "thigh_l"); var thighR = Find(visual, "thigh_r");
+        var head = Bone(visual, "Head");
+        var spine = Bone(visual, "spine_03", "Spine2", "spine_02", "Spine1", "Spine");
+        var pelvis = Bone(visual, "pelvis", "Hips");
+        var armL = Bone(visual, "upperarm_l", "LeftArm"); var armR = Bone(visual, "upperarm_r", "RightArm");
+        var handL = Bone(visual, "hand_l", "LeftHand"); var handR = Bone(visual, "hand_r", "RightHand");
+        var footL = Bone(visual, "foot_l", "LeftFoot"); var footR = Bone(visual, "foot_r", "RightFoot");
+        var calfL = Bone(visual, "calf_l", "LeftLeg"); var calfR = Bone(visual, "calf_r", "RightLeg");
+        var thighL = Bone(visual, "thigh_l", "LeftUpLeg"); var thighR = Bone(visual, "thigh_r", "RightUpLeg");
         // helmet + brim + side rails
         Kit(head, "Helmet", new Vector3(0.235f, 0.155f, 0.255f), new Vector3(0f, 0.075f, 0.005f), gear, Vector3.zero);
         Kit(head, "HelmetBrim", new Vector3(0.25f, 0.028f, 0.30f), new Vector3(0f, 0.008f, 0.02f), gear, Vector3.zero);

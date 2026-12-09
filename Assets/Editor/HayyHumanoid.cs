@@ -15,7 +15,10 @@ using UnityEngine;
 public static class HayyHumanoid
 {
     const string Src = "Assets/Resources/Models/Anim/UAL1_Standard.fbx";
-    const string Dst = "Assets/Resources/Models/Soldier/soldier.fbx";
+    // The SWAT model is the soldier now: it is the one Human.LoadSoldier asks for, so it is the one
+    // that has to be humanoid for the clip library to retarget onto it. The old CC0 soldier is only
+    // the loader's fallback and keeps its own import settings.
+    const string Dst = "Assets/Resources/Models/Soldier/swat_guy_clean.fbx";
     // Human.LoadSoldier reads the soldier's clips out of its own Resources folder, so the clip library
     // is copied in beside it with the same humanoid import. Copying leaves the original path the other
     // builder reads untouched.

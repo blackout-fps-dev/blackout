@@ -15,7 +15,9 @@ public static class MixamoImport
 {
     const string Root = "Assets/Mixamo";
 
-    static readonly string[] Characters = { "swat_guy_clean", "gas_mask_clean", "morak_clean" };
+    // swat_guy_clean is the soldier now: it lives under Resources/Models/Soldier, and Retarget owns
+    // its import settings (humanoid, no imported animation) and bakes the clips onto it.
+    static readonly string[] Characters = { "gas_mask_clean", "morak_clean" };
 
     static readonly string[] Clips =
     {
