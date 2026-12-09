@@ -48,7 +48,8 @@ public static class ShotCapture
             game = go.AddComponent<FpsGame>();
             SessionState.SetBool(ACTIVE, true);
             bool probe = System.Environment.GetEnvironmentVariable("FPS_PROBE") == "1";
-            seq = probe ? ProbePass() : Sequence();
+            bool trailer = System.Environment.GetEnvironmentVariable("BLACKOUT_TRAILER") == "1";
+            seq = trailer ? ShotsThenTrailer() : (probe ? ProbePass() : Sequence());
             t0 = EditorApplication.timeSinceStartup;
             EditorApplication.update += Tick;
             Debug.Log("SHOTS: entering play mode");
@@ -890,6 +891,135 @@ public static class ShotCapture
         Object.DestroyImmediate(tex);
         rt.Release();
         Debug.Log("SHOTS: video wrote " + written + " frames at " + FPS + " fps");
+    }
+
+    // One editor process, two passes: the stills that prove the hands and the weapon, then the
+    // trailer. They share the cost of starting the game and building the map, which is most of what
+    // a second process would pay for again.
+    static IEnumerator ShotsThenTrailer()
+    {
+        var stills = Sequence();
+        while (stills.MoveNext()) yield return stills.Current;
+        var clip = TrailerPass();
+        while (clip.MoveNext()) yield return clip.Current;
+    }
+
+    // The trailer: one continuous camera move through the map the build actually loaded, rendered at
+    // 30 fps and written as numbered JPEGs the job turns into an MP4. No stills, no weapon in frame.
+    // The route is the map's own waypoint list in the order the map built it, so nothing here is a
+    // coordinate guessed from outside the map; if the list is empty the spawn points are used instead.
+    static IEnumerator TrailerPass()
+    {
+        const int FPS = 30;
+        int secs = 60;
+        string es = System.Environment.GetEnvironmentVariable("BLACKOUT_TRAILER_SECS");
+        int parsed;
+        if (!string.IsNullOrEmpty(es) && int.TryParse(es, out parsed) && parsed >= 5) secs = parsed;
+        var path = new List<Vector3>();
+        try
+        {
+            Vector3 st = game.CapPlayerPos; st.y = 0.3f; path.Add(st);
+            for (int i = 0; i < MapKit.Waypoints.Count; i++)
+            {
+                var w = MapKit.Waypoints[i];
+                if (w.y < 40f && (path.Count == 0 || Vector3.Distance(path[path.Count - 1], w) > 0.4f)) path.Add(w);
+            }
+            if (path.Count < 3)
+                for (int i = 0; i < MapKit.Spawns.Count; i++) path.Add(MapKit.Spawns[i]);
+        }
+        catch (System.Exception e) { Debug.LogWarning("TRAILER: route failed " + One(e)); }
+        if (path.Count < 2) { Debug.LogWarning("TRAILER: not enough route points to move a camera along"); yield break; }
+        var cum = new float[path.Count];
+        for (int i = 1; i < path.Count; i++) cum[i] = cum[i - 1] + Vector3.Distance(path[i - 1], path[i]);
+        float total = cum[cum.Length - 1];
+        Debug.Log("TRAILER: route " + path.Count + " points, " + total.ToString("F1") + " m, " + secs + "s at " + FPS + " fps = " + (secs * FPS) + " frames");
+        if (total < 5f) { Debug.LogWarning("TRAILER: route is only " + total.ToString("F1") + " m long, no move to film"); yield break; }
+
+        try { game.CapWeapon(0); game.CapView(false); } catch (System.Exception e) { Debug.LogWarning("TRAILER: hide view " + One(e)); }
+        Directory.CreateDirectory("Shots/vid");
+        var cam = game.CapCam != null ? game.CapCam.GetComponent<Camera>() : null;
+        if (cam == null) { Debug.LogWarning("TRAILER: no camera"); yield break; }
+        int saved = Time.captureFramerate;
+        Time.captureFramerate = FPS;
+        var rt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32);
+        var tex = new Texture2D(W, H, TextureFormat.RGB24, false);
+        int frames = secs * FPS, written = 0;
+        int grenFrame = Mathf.RoundToInt(secs * 0.35f * FPS);
+        int boomFrame = Mathf.RoundToInt(secs * 0.72f * FPS);
+        float walkEnd = secs * 0.66f;
+        float yawNow = game.CapYaw, pitchNow = 0f;
+        bool boomed = false, framed = false;
+        for (int i = 0; i < frames; i++)
+        {
+            float t = i / (float)FPS;
+            float d = Mathf.Clamp01(t / walkEnd) * total;
+            Vector3 pos = TrailerAt(path, cum, d);
+            Vector3 ahead = TrailerAt(path, cum, Mathf.Min(total, d + 6f));
+            if ((ahead - pos).sqrMagnitude < 0.01f) ahead = pos + Vector3.forward;
+            float dd = Mathf.Max(1f, Vector3.Distance(pos, ahead));
+            float wantYaw = YawTo(pos, ahead);
+            float wantPitch = Mathf.Atan2(ahead.y - pos.y, dd) * Mathf.Rad2Deg;
+            if (i == grenFrame) { game.CapGrenade(); Debug.Log("TRAILER: grenade at " + t.ToString("F1") + "s"); }
+            if (i == boomFrame && !boomed)
+            {
+                Vector3 carPos = game.CapNearestCar(400f);
+                if (carPos == Vector3.zero && game.CapSpawnCar()) carPos = game.CapNearestCar(400f);
+                if (carPos != Vector3.zero)
+                {
+                    Vector3 off = new Vector3(0.72f, 0f, 0.69f).normalized * 7f;
+                    Vector3 cp = carPos + off; cp.y = carPos.y + 2.2f;
+                    game.CapPose(cp, YawTo(cp, carPos), -8f, 0f);
+                    yawNow = YawTo(cp, carPos); pitchNow = -8f; framed = true;
+                    boomed = game.CapBoomNearestCar(400f);
+                    Debug.Log("TRAILER: car framed at " + carPos.ToString("F1") + ", boom " + boomed);
+                }
+                else Debug.LogWarning("TRAILER: no car to blow up");
+            }
+            if (!framed)
+            {
+                yawNow = Mathf.MoveTowardsAngle(yawNow, wantYaw, 60f / FPS);
+                pitchNow = Mathf.MoveTowards(pitchNow, Mathf.Clamp(wantPitch, -20f, 20f), 30f / FPS);
+                pos.y = Mathf.Max(pos.y + 1.62f, 1.7f);
+                game.CapPose(pos, yawNow, pitchNow, 0f);
+            }
+            else
+            {
+                pitchNow = Mathf.MoveTowards(pitchNow, -10f, 6f / FPS);
+                game.CapLook(yawNow, pitchNow);
+            }
+            game.CapInput(false, false, 0f, false);
+            yield return null;
+            try
+            {
+                cam.targetTexture = rt;
+                cam.Render();
+                RenderTexture.active = rt;
+                tex.ReadPixels(new Rect(0, 0, W, H), 0, 0);
+                tex.Apply();
+                cam.targetTexture = null;
+                RenderTexture.active = null;
+                File.WriteAllBytes("Shots/vid/f" + written.ToString("D4") + ".jpg", tex.EncodeToJPG(85));
+                written++;
+            }
+            catch (System.Exception e) { Debug.LogWarning("TRAILER: frame failed " + e.Message); }
+        }
+        Time.captureFramerate = saved;
+        Object.DestroyImmediate(tex);
+        rt.Release();
+        Debug.Log("TRAILER: wrote " + written + " of " + frames + " frames at " + FPS + " fps");
+    }
+
+    // Position along the route at a distance, so the camera moves at a steady speed instead of
+    // jumping from point to point wherever the map happened to space them.
+    static Vector3 TrailerAt(List<Vector3> p, float[] cum, float d)
+    {
+        if (d <= 0f) return p[0];
+        if (d >= cum[cum.Length - 1]) return p[p.Count - 1];
+        int i = 1;
+        while (i < cum.Length - 1 && cum[i] < d) i++;
+        float seg = cum[i] - cum[i - 1];
+        float k = seg > 0.0001f ? (d - cum[i - 1]) / seg : 0f;
+        return Vector3.Lerp(p[i - 1], p[i], k);
     }
 
     // A few seconds of proof, no APK: find or spawn a car, frame it, blow it up, write frames the

@@ -640,7 +640,14 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
             if (!Directory.Exists(dst + "/Assets")) { Debug.Log("SHOTS: project copy failed"); return; }
             // no -quit: the capture is driven by EditorApplication.update and exits the editor itself
             // when the last frame is out. -quit would end the process the moment Run() returned.
-            string cmd = "BLACKOUT_CITY=1 timeout 2400 xvfb-run -a " + unity + " -batchmode -force-glcore -projectPath " + dst
+            // which pass the capture runs is the job's choice, not this file's: the city pass films the
+            // street block on its own, the other two start the game and can run the stills and the
+            // trailer in one editor process
+            string mode = System.Environment.GetEnvironmentVariable("BLACKOUT_CAPTURE");
+            if (string.IsNullOrEmpty(mode)) mode = "city";
+            string env = mode == "city" ? "BLACKOUT_CITY=1 " : "BLACKOUT_TRAILER=1 ";
+            Debug.Log("SHOTS: capture mode " + mode);
+            string cmd = env + "timeout 2400 xvfb-run -a " + unity + " -batchmode -force-glcore -projectPath " + dst
                 + " -executeMethod ShotCapture.Run -logFile /project/capture.log";
             Debug.Log("SHOTS: starting " + cmd);
             Debug.Log(Sh(cmd));

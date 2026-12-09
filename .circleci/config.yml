@@ -40,6 +40,10 @@ jobs:
           name: Build Android APK
           no_output_timeout: 90m
           command: |
+            # The capture pass at the end of the build. city films the street block on its own;
+            # trailer starts the game and runs the stills that prove the hands and then the trailer
+            # clip. Unset means city, so a normal build is unchanged.
+            export BLACKOUT_CAPTURE=trailer
             free -m || true
             set +e
             # The four IL2CPP runs died in Bee's C++ compile stage (MakeLump 1063 of 1227), not in
@@ -69,6 +73,34 @@ jobs:
             if [ "$code" -ne 0 ]; then echo "UNITY EXIT $code"; exit 1; fi
             if grep -qaE "error CS|Scripts have compiler errors" /tmp/u.log; then echo "COMPILE FAILED"; exit 1; fi
             ls Builds/*.apk >/dev/null 2>&1 || { echo "NO APK PRODUCED"; exit 1; }
+      # The capture pass writes numbered JPEGs. A minute of 30 fps is 1800 of them, which is a few
+      # hundred megabytes of artifacts for one clip, so the frames are encoded here and only the mp4
+      # is stored. When there are no frames - a build that skipped the capture - the step says so and
+      # the job carries on.
+      - run:
+          name: Encode the captured frames to one mp4
+          when: always
+          no_output_timeout: 20m
+          command: |
+            if ! ls Builds/vidframes/*.jpg >/dev/null 2>&1; then
+              echo "TRAILER: no frames in Builds/vidframes, nothing to encode"; exit 0
+            fi
+            if ! command -v ffmpeg >/dev/null 2>&1; then
+              echo "TRAILER: ffmpeg not in the image, installing it"
+              (apt-get update -qq && apt-get install -y -qq ffmpeg) || true
+            fi
+            if ! command -v ffmpeg >/dev/null 2>&1; then
+              echo "TRAILER: ffmpeg could not be installed, the frames stay as they are"
+              exit 0
+            fi
+            ffmpeg -y -framerate 30 -i Builds/vidframes/f%04d.jpg -c:v libx264 -pix_fmt yuv420p -crf 23 -movflags +faststart Builds/trailer.mp4 2>&1 | tail -6
+            if [ -s Builds/trailer.mp4 ]; then
+              ls -l Builds/trailer.mp4
+              rm -rf Builds/vidframes
+              echo "TRAILER: mp4 written, frames removed so only the clip is stored"
+            else
+              echo "TRAILER: ffmpeg produced nothing, the frames stay as they are"
+            fi
       - store_artifacts:
           path: Builds
           destination: apk
