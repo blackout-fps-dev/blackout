@@ -30,7 +30,8 @@ public partial class FpsGame : MonoBehaviour
     // the jump arc lives in one place: how high the jump goes, and how hard gravity pulls.
     // launch speed is derived from the two, so raising gravity makes the jump snappier without
     // making it shorter. 1.07 m is the arc we already shipped (6.2 m/s against 18 m/s2).
-    const float JumpHeight = 1.07f;
+    // the jump height is a feel value now: the switch in the settings moves it with everything else
+    static float JumpHeight { get { return FeelConfig.JumpHeight; } }
     const float Gravity = FeelConfig.Gravity;
     int ammo = 30, mag = 30, reserve = 120;
     float health = 100f, hurtT, damageCd;
@@ -3170,7 +3171,7 @@ public partial class FpsGame : MonoBehaviour
     void ApplyLook(Vector2 d)
     {
         float dpi = Screen.dpi > 0 ? Mathf.Clamp(420f / Screen.dpi, 0.5f, 2f) : 1f;
-        float k = 0.085f * FpsSettings.sens * FpsSettings.touchSens * dpi * (1f - (1f - 0.55f * FpsSettings.adsSens) * adsT);
+        float k = FeelConfig.TouchSens * FpsSettings.sens * FpsSettings.touchSens * dpi * (1f - (1f - 0.55f * FpsSettings.adsSens) * adsT);
         yaw += d.x * k; pitch += d.y * k;
         lookDelta += d;
     }
@@ -4210,21 +4211,22 @@ public partial class FpsGame : MonoBehaviour
         float mvMag = moveVec.magnitude;
         bool want = moveVec.y > 0.75f && mvMag > 0.9f && !wantCrouch && adsT < 0.2f && !fireHeld && reloadT <= 0f && !staminaLock;
         sprinting = want && stamina > 0.02f;
-        if (sprinting) { stamina = Mathf.Max(0f, stamina - dt * 0.22f); staminaDelay = 1f; if (stamina <= 0.02f) staminaLock = true; adsTarget = 0f; }
-        else { staminaDelay -= dt; if (staminaDelay <= 0f) stamina = Mathf.Min(1f, stamina + dt * 0.30f); }
+        if (sprinting) { stamina = Mathf.Max(0f, stamina - dt * FeelConfig.SprintDrain); staminaDelay = 1f; if (stamina <= 0.02f) staminaLock = true; adsTarget = 0f; }
+        else { staminaDelay -= dt; if (staminaDelay <= 0f) stamina = Mathf.Min(1f, stamina + dt * FeelConfig.StaminaRegen); }
         if (staminaLock && stamina > 0.3f) staminaLock = false;
 
         // speed with acceleration
         float mm = Mathf.Clamp01(mvMag);
-        float tgt = mm < 0.55f ? mm / 0.55f * 3.2f : Mathf.Lerp(3.2f, 5.4f, (mm - 0.55f) / 0.45f);
-        if (sprinting) tgt = 6.9f;
+        float tgt = mm < 0.55f ? mm / 0.55f * FeelConfig.WalkTop : Mathf.Lerp(FeelConfig.WalkTop, FeelConfig.RunTop, (mm - 0.55f) / 0.45f);
+        if (sprinting) tgt = FeelConfig.SprintTop;
         if (crouchT > 0.5f) tgt *= 0.55f;
-        if (adsT > 0.5f) tgt *= 0.55f;
+        if (adsT > 0.5f) tgt *= FeelConfig.AdsMove;
         if (moveVec.y < -0.2f) tgt *= 0.75f;
         Vector3 wish = cc.transform.right * moveVec.x + cc.transform.forward * moveVec.y;
         wish = wish.sqrMagnitude > 0.0001f ? wish.normalized * tgt : Vector3.zero;
         bool grounded = cc.isGrounded;
-        float acc = wish.sqrMagnitude > 0f ? (sprinting ? 11f : 20f) : 26f; if (!grounded) acc *= 0.25f;
+        float acc = wish.sqrMagnitude > 0f ? (sprinting ? FeelConfig.AccelSprint : FeelConfig.AccelRun) : FeelConfig.AccelStop;
+        if (!grounded) acc *= FeelConfig.AirControl;
         hvel = Vector3.MoveTowards(hvel, wish, acc * dt);
 
         // vertical, jump and landing
@@ -4247,13 +4249,13 @@ public partial class FpsGame : MonoBehaviour
         int stepIdx = Mathf.FloorToInt(stridePhase / Mathf.PI);
         if (stepIdx != lastStepIdx) { lastStepIdx = stepIdx; if (moving && !(sprinting && runClip != null)) Footstep(hs); }
         if (sRun != null) sRun.volume = Mathf.MoveTowards(sRun.volume, (moving && sprinting) ? FpsSettings.fx * 0.75f : 0f, dt * 7f);
-        float amp = Mathf.Lerp(0.012f, 0.045f, Mathf.InverseLerp(2f, 7.4f, hs)) * (1f - 0.7f * adsT) * Mathf.Lerp(1f, 0.6f, crouchT);
+        float amp = Mathf.Lerp(FeelConfig.BobLow, FeelConfig.BobHigh, Mathf.InverseLerp(2f, 7.4f, hs)) * (1f - 0.7f * adsT) * Mathf.Lerp(1f, 0.6f, crouchT);
         float bobY = -Mathf.Abs(Mathf.Cos(stridePhase)) * amp * bobBlend, bobX = Mathf.Sin(stridePhase) * amp * 0.7f * bobBlend;
         landDip = Mathf.Lerp(landDip, 0f, dt * 7f);
         breathT += dt;
         float breath = Mathf.Sin(breathT * 1.3f) * 0.12f * (1f - bobBlend) * (1f - 0.6f * adsT);
         camRig.localPosition = new Vector3(bobX, Mathf.Lerp(1.62f, 1.12f, crouchT) + bobY + landDip, 0f);
-        rollT = Mathf.Lerp(rollT, -moveVec.x * 1.6f * (sprinting ? 1.5f : 1f), dt * 8f);
+        rollT = Mathf.Lerp(rollT, -moveVec.x * FeelConfig.RollMul * (sprinting ? 1.5f : 1f), dt * 8f);
         camRig.localRotation = Quaternion.Euler(pitch - recoilVis + breath, 0, rollT);
         if (shakeT > 0f)
         {
@@ -4263,10 +4265,11 @@ public partial class FpsGame : MonoBehaviour
         }
 
         // ads and fov
-        adsT = Mathf.MoveTowards(adsT, adsTarget, dt * 5.5f);
+        adsT = Mathf.MoveTowards(adsT, adsTarget, dt * FeelConfig.AdsSpeed);
         sprintT = Mathf.MoveTowards(sprintT, sprinting ? 1f : 0f, dt * 6f);
-        float fovT = Mathf.Lerp(FpsSettings.fov + (sprinting ? 5f : 0f), (attScope ? 28f : 42f) * (FpsSettings.fov / 65f), Mathf.SmoothStep(0, 1, adsT));
-        cam.GetComponent<Camera>().fieldOfView = Mathf.Lerp(cam.GetComponent<Camera>().fieldOfView, fovT, Mathf.Clamp01(dt * 12f));
+        float fovBase = FpsSettings.fov + FeelConfig.FovAdd;
+        float fovT = Mathf.Lerp(fovBase + (sprinting ? FeelConfig.SprintFovAdd : 0f), (attScope ? 28f : FeelConfig.AdsFov) * (fovBase / 65f), Mathf.SmoothStep(0, 1, adsT));
+        cam.GetComponent<Camera>().fieldOfView = Mathf.Lerp(cam.GetComponent<Camera>().fieldOfView, fovT, Mathf.Clamp01(dt * FeelConfig.FovLerp));
 
         // weapon pose: hip, ads, sprint, bob, sway, recoil, reload
         // the aiming pose sat 0.34 m from the eye, so the receiver filled the middle of the screen as a
@@ -6214,6 +6217,11 @@ public partial class FpsGame : MonoBehaviour
 
             Row(lx, y, Loc.L("INVERT VERTICAL LOOK")); int iv = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { Loc.L("OFF"), Loc.L("ON") }, FpsSettings.invertY ? 1 : 0);
             if ((iv == 1) != FpsSettings.invertY) { FpsSettings.invertY = iv == 1; changed = true; }
+            y += rh * 1.14f;
+
+            // the two feels side by side in one build, so he can walk a lap, switch, and walk it again
+            Row(lx, y, Loc.L("MOVEMENT FEEL")); int mf = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { Loc.L("CURRENT"), Loc.L("NEW") }, FpsSettings.motionFeel);
+            if (mf != FpsSettings.motionFeel) { FpsSettings.motionFeel = mf; changed = true; }
             y += rh * 1.14f;
 
             Row(lx, y, Loc.L("BUTTON SIZE")); float hs = FpsSettings.hud;

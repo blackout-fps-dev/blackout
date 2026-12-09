@@ -24,6 +24,7 @@ public static class FpsSettings
     // touch layout, draw distance and the footstep bus
     public static int hudLayout = 0;                     // 0 right handed, 1 left handed
     public static int hudStyle = 0;                      // 0 NEON ALEX (default), 1 HAZARD, 2 CRT GREEN, 3 KHAT
+    public static int motionFeel = 0;                    // 0 the shipped movement feel, 1 the lighter one
     public static int soldierVoice = 0;                  // 0 boy (default), 1 girl: which set of ten lines the squad speaks
     public static float hudOffX = 0f, hudOffY = 0f;      // -0.06..0.06 of the screen
     public static float viewDist = 120f;                 // metres before the fog closes
@@ -78,6 +79,7 @@ public static class FpsSettings
         invertY = PlayerPrefs.GetInt("invertY", 0) == 1; showHitDir = PlayerPrefs.GetInt("showHitDir", 1) == 1;
         hudLayout = PlayerPrefs.GetInt("hudLayout", 0);
         hudStyle = Mathf.Clamp(PlayerPrefs.GetInt("hudStyle", 0), 0, HudTheme.All.Length - 1);
+        motionFeel = Mathf.Clamp(PlayerPrefs.GetInt("motionFeel", 0), 0, 1);
         soldierVoice = Mathf.Clamp(PlayerPrefs.GetInt("soldierVoice", 0), 0, 1); SoldierVoice.Apply();
         hudOffX = PlayerPrefs.GetFloat("hudOffX", 0f); hudOffY = PlayerPrefs.GetFloat("hudOffY", 0f);
         viewDist = PlayerPrefs.GetFloat("viewDist", 120f); footsteps = PlayerPrefs.GetFloat("footsteps", 1f);
@@ -103,6 +105,7 @@ public static class FpsSettings
         PlayerPrefs.SetFloat("fov", fov); PlayerPrefs.SetFloat("brightness", brightness);
         PlayerPrefs.SetInt("invertY", invertY ? 1 : 0); PlayerPrefs.SetInt("showHitDir", showHitDir ? 1 : 0);
         PlayerPrefs.SetInt("hudLayout", hudLayout); PlayerPrefs.SetInt("hudStyle", hudStyle);
+        PlayerPrefs.SetInt("motionFeel", motionFeel);
         PlayerPrefs.SetInt("soldierVoice", soldierVoice);
         PlayerPrefs.SetFloat("hudOffX", hudOffX); PlayerPrefs.SetFloat("hudOffY", hudOffY);
         PlayerPrefs.SetFloat("viewDist", viewDist); PlayerPrefs.SetFloat("footsteps", footsteps);
@@ -152,7 +155,7 @@ public static class FpsSettings
         colorblind = 0; subtitles = 1; vibration = 1; language = 0; subtitleLang = 0;
         fontScale = 1f; contrast = 1f; adsSens = 1f; touchSens = 1f; fov = 65f; brightness = 1f;
         invertY = false; showHitDir = true; perfMode = 1; sens = 1f; hud = 1f;
-        hudLayout = 0; hudStyle = 0; hudOffX = 0f; hudOffY = 0f; viewDist = 120f; footsteps = 1f; bloom = 1; grade = true;
+        hudLayout = 0; hudStyle = 0; motionFeel = 0; hudOffX = 0f; hudOffY = 0f; viewDist = 120f; footsteps = 1f; bloom = 1; grade = true;
         soldierVoice = 0; SoldierVoice.Apply();
         master = 0.9f; fx = 1f; music = 0.5f; voice = 1f; showFps = true; vignette = true;
         ApplyPreset(2); Apply(); Save();

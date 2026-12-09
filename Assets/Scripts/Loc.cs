@@ -268,7 +268,8 @@ public static class Loc
         {"SUBTITLES","الترجمة"},{"SUBTITLE LANGUAGE","لغة الترجمة"},{"RESET TO DEFAULTS","إعادة الضبط"},
         {"RUN 8 SECOND TEST","اختبار ٨ ثوان"},{"BLOOM","توهج الإضاءة"},{"COLOR GRADE","تدريج الألوان"},{"measuring...","بيقس..."},{"avg","متوسط"},{"lowest","أقل"},
         {"FIRE","نار"},{"AIM","تصويب"},{"JUMP","نطة"},{"CROUCH","جلوس"},
-        {"RELOAD","تلقيم"},{"SWAP","تبديل"},{"PAUSE","إيقاف"},{"GRENADE","قنبلة"},{"OPEN","افتح"}
+        {"RELOAD","تلقيم"},{"SWAP","تبديل"},{"PAUSE","إيقاف"},{"GRENADE","قنبلة"},{"OPEN","افتح"},
+        {"MOVEMENT FEEL","إحساس الحركة"},{"CURRENT","الحالي"},{"NEW","الجديد"}
     };
 
     public static string L(string en)
