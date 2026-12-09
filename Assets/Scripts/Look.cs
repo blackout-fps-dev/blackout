@@ -1,0 +1,68 @@
+using UnityEngine;
+
+// One place for the look of the frame, and one switch that turns the lot off.
+//
+// The reference is Battlefield 3: a cold desaturated grade, light bloom, a vignette, a little grain,
+// and fog in the depth so a street has air in it. None of that is free on a phone, so every part of it
+// has a tier instead of an on/off: 0 is the weakest phone with all of it off and the game still
+// playable, 1 is the middle device, 2 is the top. FpsSettings.preset picks the tier; Look.Enabled is
+// the one switch that kills everything regardless of tier.
+//
+// The night stack (NightFX, the post processing package) already owns bloom, occlusion, SMAA, vignette
+// and grain at its own tiers. What this class adds is the part the package does not do - fog in the
+// depth, and the cold grade in the daylight path, where the game draws its own pass - and the one
+// table that says what each tier gets, so a value is changed in one place and not in four.
+public static class Look
+{
+    public static bool Enabled = true;
+    public static int Tier = 1;
+
+    // ---- post-processing ----------------------------------------------------
+    public static bool Grade { get { return Enabled && Tier >= 1; } }
+    public static int Bloom { get { return !Enabled ? 0 : Tier >= 2 ? 2 : 1; } }
+    public static float Vignette { get { return !Enabled ? 0f : Tier >= 2 ? 0.70f : 0.52f; } }
+    public static float Grain { get { return !Enabled || Tier < 2 ? 0f : 0.028f; } }
+    public static float Contrast { get { return Enabled ? 1.10f : 1.06f; } }
+    public static float Saturation { get { return Enabled ? (Tier >= 2 ? 0.94f : 1.00f) : 1.06f; } }
+    // the shader reads tint as -1 cold .. +1 warm, so the cold grade is a negative number
+    public static float Tint { get { return Enabled ? -0.42f : 0.03f; } }
+
+    // ---- fog in the depth ---------------------------------------------------
+    public static bool Fog { get { return Enabled && Tier >= 1; } }
+    public static float FogDensity { get { return Tier >= 2 ? 0.020f : 0.011f; } }
+    public static readonly Color FogColor = new Color(0.40f, 0.46f, 0.55f);
+
+    // ---- particles and weapon feel, read by the other two passes ------------
+    public static bool MuzzleLight { get { return Enabled && Tier >= 1; } }
+    public static bool ImpactDecals { get { return Enabled && Tier >= 1; } }
+    public static bool Tracers { get { return Enabled; } }
+    public static int CasingCap { get { return !Enabled ? 0 : Tier >= 2 ? 24 : 12; } }
+    public static float Sway { get { return !Enabled ? 0f : Tier >= 2 ? 1f : 0.7f; } }
+    public static float Recoil { get { return !Enabled ? 0f : 1f; } }
+
+    // the tier follows the quality preset, which is the switch the player already has
+    public static void SetTierFromPreset(int preset)
+    {
+        Tier = preset <= 0 ? 0 : preset == 1 ? 1 : 2;
+    }
+
+    // The game's own pass is only drawn in daylight; at night NightFX draws instead. Everything set
+    // here is a value the pass already had a field for, so nothing new runs on the GPU.
+    public static void Apply(PostFX p)
+    {
+        RenderSettings.fog = Fog;
+        if (Fog)
+        {
+            RenderSettings.fogMode = FogMode.ExponentialSquared;
+            RenderSettings.fogDensity = FogDensity;
+            RenderSettings.fogColor = FogColor;
+        }
+        if (p == null) return;
+        p.bloom = Bloom;
+        p.grade = Grade;
+        p.vignette = Vignette;
+        p.contrast = Contrast;
+        p.saturation = Saturation;
+        p.tint = Tint;
+    }
+}

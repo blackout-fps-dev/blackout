@@ -3803,6 +3803,10 @@ public partial class FpsGame : MonoBehaviour
         post.brightness = FpsSettings.brightness;
         post.vignette = FpsSettings.vignette ? 0.55f : 0f;
         post.contrast = 1.06f; post.saturation = DayLight ? 1.06f : 1.14f; post.tint = DayLight ? 0.03f : 0.12f;
+        // and then the look table has the last word: one place for the grade, the vignette, the bloom
+        // level and the fog, one tier per quality preset, one switch that turns all of it off
+        Look.SetTierFromPreset(FpsSettings.preset);
+        Look.Apply(post);
         var c = cam != null ? cam.GetComponent<Camera>() : null;
         // HDR costs bandwidth; the two lower presets stay in LDR and keep the cheaper path
         if (c != null) c.allowHDR = FpsSettings.preset >= 2;
