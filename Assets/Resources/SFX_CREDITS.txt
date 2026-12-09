@@ -1,0 +1,64 @@
+SOUND EFFECTS - CREDITS AND LICENCES
+====================================
+Six sound effects downloaded from Freesound.org. Each file below is the public
+high-quality preview MP3 of the listed sound (the original upload needs a
+signed-in account; see NOTE at the bottom). Licence and attribution as stated
+on each sound's page.
+
+1) gunshot_rifle_484036.mp3
+   Title:  "Rifle Gun Shot 02.wav"
+   Author: LilMati
+   Source: https://freesound.org/people/LilMati/sounds/484036/
+   Licence: Creative Commons 0 (CC0 1.0) - public domain
+            https://creativecommons.org/publicdomain/zero/1.0/
+
+2) gunshot_machinegun_212601.mp3
+   Title:  "Machine Gun 001 - single shot.ogg"
+   Author: pgi
+   Source: https://freesound.org/people/pgi/sounds/212601/
+   Licence: Creative Commons 0 (CC0 1.0) - public domain
+            https://creativecommons.org/publicdomain/zero/1.0/
+
+3) explosion_156031.mp3
+   Title:  "Explosion"
+   Author: Iwiploppenisse
+   Source: https://freesound.org/people/Iwiploppenisse/sounds/156031/
+   Licence: Creative Commons Attribution 4.0 (CC BY 4.0)
+            https://creativecommons.org/licenses/by/4.0/
+   Credit line: "Explosion" by Iwiploppenisse, freesound.org/s/156031/, CC BY 4.0
+
+4) bullet_flyby_90782.mp3
+   Title:  "Bullet_Flyby_2.wav"
+   Author: kMoon
+   Source: https://freesound.org/people/kMoon/sounds/90782/
+   Licence: Creative Commons Attribution 3.0 (CC BY 3.0)
+            https://creativecommons.org/licenses/by/3.0/
+   Credit line: "Bullet_Flyby_2.wav" by kMoon, freesound.org/s/90782/, CC BY 3.0
+
+5) footsteps_concrete_455056.mp3
+   Title:  "footsteps-concrete-asphalt.wav"
+   Author: audioninja001
+   Source: https://freesound.org/people/audioninja001/sounds/455056/
+   Licence: Creative Commons 0 (CC0 1.0) - public domain
+            https://creativecommons.org/publicdomain/zero/1.0/
+
+6) pistol_reload_169194.mp3
+   Title:  "Berretta 9mm Quick Reload & Single Cock.wav"
+   Author: Paul368
+   Source: https://freesound.org/people/Paul368/sounds/169194/
+   Licence: Creative Commons Attribution 4.0 (CC BY 4.0)
+            https://creativecommons.org/licenses/by/4.0/
+   Credit line: "Berretta 9mm Quick Reload & Single Cock.wav" by Paul368,
+                freesound.org/s/169194/, CC BY 4.0
+
+NOTE ON THE FILES
+-----------------
+Freesound only serves original uploads (WAV/OGG) to signed-in accounts. The
+files here are the public HQ preview MP3s of the same recordings: full length,
+mono/stereo MP3 at 142-216 kbps. Unity imports MP3 directly. If lossless
+originals are required, either sign in on Freesound and download them, or ask
+for a swap to a CC0 source that offers direct WAV downloads.
+
+All six are cleared for commercial use inside a game. CC0 files need no
+attribution but crediting is good practice; CC BY files require the credit
+lines above to appear in the game's credits.

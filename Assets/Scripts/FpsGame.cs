@@ -5438,8 +5438,12 @@ public partial class FpsGame : MonoBehaviour
         }
         if (sOut == null) sOut = gunC[0];
         if (Roofed() && sIn != null) sOut = sIn;
-        // the pistol has its own bang in the package, and its own muzzle flip in the same clip
+        // the pistol has its own bang in the package, and its own muzzle flip in the same clip; the
+        // rifle and the machine gun use the freesound takes when they are in the build; everything
+        // else keeps the generated sound it already had
+        var fsGun = Sfx.I != null ? Sfx.I.FsGun(curW) : null;
         if (curW == 1 && tt33 != null) tt33.Fire();
+        else if (fsGun != null) Sfx.I.PlayRaw(fsGun, gv);
         else if (curW == 3) PlayGun(sOut, gv);
         else if (curW == 5) PlayGun(sOut, gv * 1.15f);
         else if (curW == 6) PlayGun(sOut, gv * 0.95f);
@@ -7218,7 +7222,12 @@ public partial class FpsGame : MonoBehaviour
         Txt(new Rect(W * 0.03f + H * 0.14f, H * 0.04f, W * 0.5f, H * 0.11f), Loc.T("credits.title"), sBig, FS(0.075f), Ink, TextAnchor.MiddleLeft);
         string t = "Textures: ambientCG (CC0): Tiles138, Tiles074, Concrete034, Concrete047A, Concrete031, PaintedPlaster017,\nPlaster003, Bricks105, Asphalt031, DiamondPlate009.  https://ambientcg.com\nNight sky: Poly Haven HDRI 'Moonless Golf' (CC0).  https://polyhaven.com\n\n" +
                    "Models (CC0, by Quaternius): Universal Base Characters, Universal Animation Library, Ultimate Gun Pack, Realistic Car Pack, Downtown City MegaKit (buildings).  https://quaternius.com\n\nGun and reload sounds: OpenGameArt CC0 (Free Firearm Sound Library and reload packs).\nGrenade, ricochet, impact and movement sounds: Warfork free soundpacks, CC0, Team Forbidden LLC.\nMusic: 'War Theme' by Spring Spring, 'The Final Battle' by skrjablin, 'Epic March Loop' by Eldritch Grim, all CC0 from OpenGameArt.\nBackground music and sprint sound: the owner's own recordings.\n\nPlanned, not yet in this build: AK model by adeniky (CGTrader, free licence, credit required),\nPoly Haven CC0 props, CC0 audio.\n\n" +
-                   "Audio in this build is generated in code as a placeholder.\nLevel layout: reference prototype, to be replaced with an original design before any release.\n\nMade with Unity.";
+                   "Sound effects from Freesound (full licence text ships as Resources/SFX_CREDITS.txt):\n"
+                   + "  \"Explosion\" by Iwiploppenisse, freesound.org/s/156031/, CC BY 4.0\n"
+                   + "  \"Bullet_Flyby_2.wav\" by kMoon, freesound.org/s/90782/, CC BY 3.0\n"
+                   + "  \"Berretta 9mm Quick Reload & Single Cock.wav\" by Paul368, freesound.org/s/169194/, CC BY 4.0\n"
+                   + "  Rifle shot by LilMati, machine gun by pgi, footsteps by audioninja001 - all CC0.\n\n"
+                   + "Audio in this build is generated in code as a placeholder.\nLevel layout: reference prototype, to be replaced with an original design before any release.\n\nMade with Unity.";
         Txt(new Rect(W * 0.06f, H * 0.2f, W * 0.88f, H * 0.7f), t, sSmall, FS(0.03f), Ink, TextAnchor.UpperLeft);
     }
 

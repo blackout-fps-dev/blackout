@@ -172,6 +172,33 @@ public class Sfx : MonoBehaviour
     public void Pickup() { Shot(pickup, 0.7f, Random.Range(0.97f, 1.04f)); }
     public void Reload() { Shot(reloadC, 0.6f, 1f); }
 
+    // Six takes from Freesound, credited in Resources/SFX_CREDITS.txt and on the credits screen: a
+    // rifle shot, a machine gun shot, an explosion, a bullet passing the ear, footsteps on asphalt and
+    // a pistol reload. Three of them are CC BY, so the credit is part of using them, not a courtesy.
+    AudioClip fsRifle, fsSmg, fsExplosion, fsFlyby, fsStepAsphalt, fsPistolReload;
+    bool fsTried;
+    void LoadFs()
+    {
+        if (fsTried) return;
+        fsTried = true;
+        fsRifle = L("fs_gun_rifle"); fsSmg = L("fs_gun_smg"); fsExplosion = L("fs_explosion");
+        fsFlyby = L("fs_bullet_flyby"); fsStepAsphalt = L("fs_step_asphalt"); fsPistolReload = L("fs_pistol_reload");
+        int n = 0;
+        if (fsRifle != null) n++; if (fsSmg != null) n++; if (fsExplosion != null) n++;
+        if (fsFlyby != null) n++; if (fsStepAsphalt != null) n++; if (fsPistolReload != null) n++;
+        Debug.Log("SFX: freesound takes present=" + n + " of 6");
+    }
+    // the rifle and the SMG use the new takes when they are in the build; every other weapon keeps
+    // the sound it already had
+    public AudioClip FsGun(int w)
+    {
+        LoadFs();
+        return w == 0 ? fsRifle : w == 2 ? fsSmg : null;
+    }
+    public void PlayRaw(AudioClip c, float v) { if (c != null) Shot(c, v, Random.Range(0.97f, 1.03f)); }
+    public void FsPistolReload() { LoadFs(); Shot(fsPistolReload, 0.7f, 1f); }
+    public void FsStep() { LoadFs(); Shot(fsStepAsphalt, 0.32f, Random.Range(0.94f, 1.08f)); }
+
     // The TT-33 package's own five sounds, played on the cues its timings.csv names. Kept apart from
     // the shared reload set above so the rifle's cues are not recoloured by the pistol's.
     AudioClip tt33Fire, tt33MagOut, tt33MagIn, tt33SlideBack, tt33SlideFwd;
@@ -188,7 +215,14 @@ public class Sfx : MonoBehaviour
 
     public void GrenadeThrow() { Shot(grenThrow, 0.6f, Random.Range(0.96f, 1.04f)); }
     public void GrenadeBounce() { Shot(grenBounce[Pick(grenBounce.Length, -1)], 0.45f, Random.Range(0.9f, 1.12f)); }
-    public void GrenadeBoom() { Shot(grenBoom[Pick(grenBoom.Length, -1)], 1.0f, Random.Range(0.94f, 1.06f)); }
+    public void GrenadeBoom()
+    {
+        // the freesound explosion is the loudest and the most real of the takes, so it leads and the
+        // generated ones stay behind it for variety
+        LoadFs();
+        if (fsExplosion != null && Random.value < 0.6f) { Shot(fsExplosion, 1.0f, Random.Range(0.94f, 1.06f)); return; }
+        Shot(grenBoom[Pick(grenBoom.Length, -1)], 1.0f, Random.Range(0.94f, 1.06f));
+    }
     public void Ricochet()
     {
         var r = (ricC != null && ricC.Length > 0 && ricC[0] != null) ? ricC : ric;
@@ -330,7 +364,13 @@ public class Sfx : MonoBehaviour
         else { if (i == lastHard) i = (i + 1) % arr.Length; lastHard = i; }
         Shot(arr[i], v, Random.Range(0.93f, 1.07f));
     }
-    public void Whizz() { var v = whizzC2 != null && whizzC2[0] != null ? whizzC2 : whizzC; if (v != null && v[0] != null) Shot(v[Pick(v.Length, -1)], 0.62f, Random.Range(0.95f, 1.08f)); }
+    public void Whizz()
+    {
+        LoadFs();
+        if (fsFlyby != null && Random.value < 0.5f) { Shot(fsFlyby, 0.62f, Random.Range(0.95f, 1.08f)); return; }
+        var v = whizzC2 != null && whizzC2[0] != null ? whizzC2 : whizzC;
+        if (v != null && v[0] != null) Shot(v[Pick(v.Length, -1)], 0.62f, Random.Range(0.95f, 1.08f));
+    }
     public void BodyFall() { var v = bodyC != null && bodyC[0] != null ? bodyC : bodyFallC; if (v != null && v[0] != null) Shot(v[Pick(v.Length, -1)], 0.8f, Random.Range(0.94f, 1.05f)); }
     public void HitArmor() { var v = armorC != null && armorC[0] != null ? armorC : hitArmor; if (v != null && v[0] != null) Shot(v[Pick(v.Length, -1)], 0.85f, Random.Range(0.95f, 1.06f)); }
     public void GlassBreak() { if (glassC != null && glassC[0] != null) Shot(glassC[Pick(3, -1)], 0.7f, Random.Range(0.93f, 1.07f)); }
