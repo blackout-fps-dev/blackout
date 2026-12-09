@@ -1,0 +1,187 @@
+{
+  "id": "chapter_04",
+  "title": "كورنيش النوّة",
+  "scene": "CornicheScene",
+  "seenKey": "cs_seen_ch4",
+  "skippable": true,
+  "skipDelay": 1.5,
+  "letterbox": true,
+  "anchors": [
+    {
+      "name": "CS4_A1",
+      "where": "أول الكورنيش عند القلعة، على الرصيف"
+    },
+    {
+      "name": "CS4_A2",
+      "where": "نص الرصيف عند السور، والموج بيعدّي عليه"
+    },
+    {
+      "name": "CS4_A3",
+      "where": "جوه الكافيه الكبير، الدور الأول"
+    },
+    {
+      "name": "CS4_A4",
+      "where": "سطح الكافيه، جنب سلّم الحريق"
+    },
+    {
+      "name": "CS4_A5",
+      "where": "محطة الترام، جنب عربية يوسف"
+    }
+  ],
+  "shots": [
+    {
+      "id": "CS4_01",
+      "move": "handheld",
+      "duration": 6,
+      "anchor": "CS4_A1",
+      "anchorTo": null,
+      "fovFrom": 50,
+      "fovTo": 50,
+      "height": 1.6,
+      "line": "الغراب قافل الشارع من الناحيتين. مفيش غير إننا نمشي لقدام.",
+      "speaker": "سلمى",
+      "audioCue": "موج عالي، رعد، شرر كهربا",
+      "note": "من CS4_A1، واسعة على الرصيف. الموج بيعدّي السور ويغطي الطريق، عربيات مقلوبة، وعمود نور بيشرّر.",
+      "lineEn": "",
+      "slowMoScale": 0.0,
+      "slowMoSeconds": 0.0,
+      "offset": null
+    },
+    {
+      "id": "CS4_02",
+      "move": "track",
+      "duration": 8,
+      "anchor": "CS4_A2",
+      "anchorTo": null,
+      "fovFrom": 55,
+      "fovTo": 55,
+      "height": 1.6,
+      "line": "كمّل! أنا ورايا!",
+      "speaker": "سلمى",
+      "audioCue": "موج، رصاص، نفس تقيل",
+      "note": "متابعة جانبية لكريم وهو بيجري على الرصيف. موجة بتضرب السور وتفصل بينه وبين سلمى، والكاميرا بتقف مع كريم.",
+      "lineEn": "",
+      "slowMoScale": 0.0,
+      "slowMoSeconds": 0.0,
+      "offset": null
+    },
+    {
+      "id": "CS4_03",
+      "move": "handheld",
+      "duration": 7,
+      "anchor": "CS4_A3",
+      "anchorTo": null,
+      "fovFrom": 50,
+      "fovTo": 50,
+      "height": 1.6,
+      "line": "الأرشيف كله هنا. لو اللابتوب ده اتكسر، مفيش حاجة تثبت حاجة.",
+      "speaker": "سلمى",
+      "audioCue": "رصاص على إزاز، زجاج بيقع",
+      "note": "جوه الكافيه من CS4_A3: كراسي حديد، كاونتر طويل، وسلمى ورا اللابتوب بتحمّل الأرشيف.",
+      "lineEn": "",
+      "slowMoScale": 0.0,
+      "slowMoSeconds": 0.0,
+      "offset": null
+    },
+    {
+      "id": "CS4_04",
+      "move": "crane",
+      "duration": 8,
+      "anchor": "CS4_A4",
+      "anchorTo": null,
+      "fovFrom": 55,
+      "fovTo": 50,
+      "height": 1.6,
+      "line": "طلّعي الداتا. أنا هخليهم يبصّوا فوق.",
+      "speaker": "كريم",
+      "audioCue": "رصاص على حديد، جري على درج",
+      "note": "الكاميرا بتطلع مع كريم على سلّم الحريق من CS4_A4 لفوق. قناص على السطح المقابل بيضرب على الحديد.",
+      "lineEn": "",
+      "slowMoScale": 0.0,
+      "slowMoSeconds": 0.0,
+      "offset": null
+    },
+    {
+      "id": "CS4_05",
+      "move": "dolly",
+      "duration": 8,
+      "anchor": "CS4_A5",
+      "anchorTo": null,
+      "fovFrom": 50,
+      "fovTo": 50,
+      "height": 1.6,
+      "line": "اركبوا. أنا عارف سكة الورديان، والنور عندي... بس مش كتير.",
+      "speaker": "يوسف",
+      "audioCue": "فرامل ترام، حديد، صفارة",
+      "note": "الكاميرا على CS4_A5، والترام بيدخل الكادر ويقف. يوسف فاتح الباب وبيمدّ إيده.",
+      "lineEn": "",
+      "slowMoScale": 0.0,
+      "slowMoSeconds": 0.0,
+      "offset": null
+    },
+    {
+      "id": "CS4_06",
+      "move": "push",
+      "duration": 7,
+      "anchor": "CS4_A5",
+      "anchorTo": null,
+      "fovFrom": 55,
+      "fovTo": 30,
+      "height": 1.6,
+      "line": "إنتي ليه لسه معايا؟ / عشان أنا كمان بدوّر على حد.",
+      "speaker": "كريم وسلمى",
+      "audioCue": "موتور ترام، مطر على الإزاز",
+      "note": "كاميرا ثابتة على وش كريم وسلمى في الضلمة، والعربية بتتحرك والنور بيمشي على وشوشهم.",
+      "lineEn": "",
+      "slowMoScale": 0.0,
+      "slowMoSeconds": 0.0,
+      "offset": null
+    }
+  ],
+  "moments": [
+    {
+      "id": "CS4_M1",
+      "move": "push",
+      "duration": 6,
+      "anchor": null,
+      "anchorTo": null,
+      "fovFrom": 55,
+      "fovTo": 30,
+      "height": 1.6,
+      "line": "تلات دقايق. خلّيهم بعيد عني تلات دقايق بس.",
+      "speaker": "سلمى",
+      "audioCue": "",
+      "note": "كاميرا على شاشة اللابتوب وشريط التحميل، وراها سلمى بتضرب من غير ما تبص على الشاشة.",
+      "lineEn": "",
+      "slowMoScale": 0.4,
+      "slowMoSeconds": 1.5,
+      "offset": [
+        0.0,
+        1.6,
+        -2.5
+      ]
+    },
+    {
+      "id": "CS4_E1",
+      "move": "dolly",
+      "duration": 7,
+      "anchor": null,
+      "anchorTo": null,
+      "fovFrom": 50,
+      "fovTo": 50,
+      "height": 1.6,
+      "line": "تحت المخزن ده في حاجة أقدم من البلد نفسها. أنا شفتها وأنا صغير.",
+      "speaker": "يوسف",
+      "audioCue": "",
+      "note": "كاميرا من برّه، الترام بيدخل في الضلمة، ونور المحطة بيتقفل وراه.",
+      "lineEn": "",
+      "slowMoScale": 0.4,
+      "slowMoSeconds": 1.5,
+      "offset": [
+        0.0,
+        1.6,
+        -2.5
+      ]
+    }
+  ]
+}

@@ -1,0 +1,249 @@
+{
+  "id": "chapter_06",
+  "title": "شحنة الفجر",
+  "scene": "PortScene",
+  "seenKey": "cs_seen_ch6",
+  "skippable": true,
+  "skipDelay": 1.5,
+  "letterbox": true,
+  "anchors": [
+    {
+      "name": "CS6_A1",
+      "where": "مدخل ساحة الحاويات، على الأرض"
+    },
+    {
+      "name": "CS6_A2",
+      "where": "الرصيف قدام السفينة، على بعد ٥ متر من سامح"
+    },
+    {
+      "name": "CS6_A3",
+      "where": "حاوية آدم المبرّدة"
+    },
+    {
+      "name": "CS6_A4",
+      "where": "مكتب سامح فوق المخزن"
+    },
+    {
+      "name": "CS6_A5",
+      "where": "رافعة عالية بتشوف الساحة كلها"
+    }
+  ],
+  "shots": [
+    {
+      "id": "CS6_01",
+      "move": "crane",
+      "duration": 7,
+      "anchor": "CS6_A5",
+      "anchorTo": null,
+      "fovFrom": 55,
+      "fovTo": 50,
+      "height": 1.6,
+      "line": "كل حاجة في المكان ده اتبنت على ورق مزوّر.",
+      "speaker": "كريم",
+      "audioCue": "صفارة سفينة، جنازير، رافعة",
+      "note": "من CS6_A5 الكاميرا تطلع ببطء. حاويات ملونة، رافعات بتلف، أضواء صفرا، والسفينة كتلة سودا.",
+      "lineEn": "",
+      "slowMoScale": 0.0,
+      "slowMoSeconds": 0.0,
+      "offset": null
+    },
+    {
+      "id": "CS6_02",
+      "move": "dolly",
+      "duration": 7,
+      "anchor": "CS6_A2",
+      "anchorTo": null,
+      "fovFrom": 50,
+      "fovTo": 50,
+      "height": 1.6,
+      "line": "الشحنة بتطلع في وقتها. محدش هيقف في طريقي، لا مفتش ولا غيره.",
+      "speaker": "محمد سامح",
+      "audioCue": "هوا، صفارة، خطوات على خرسانة",
+      "note": "من CS6_A2 دفعة بطيئة على سامح واقف لوحده على الرصيف، قميص مكوي، بيبص على ساعته.",
+      "lineEn": "",
+      "slowMoScale": 0.0,
+      "slowMoSeconds": 0.0,
+      "offset": null
+    },
+    {
+      "id": "CS6_03",
+      "move": "push",
+      "duration": 6,
+      "anchor": "CS6_A2",
+      "anchorTo": null,
+      "fovFrom": 55,
+      "fovTo": 30,
+      "height": 1.6,
+      "line": "أنا عملت اللي طلبته. الورق بتاعي مش بتاعك.",
+      "speaker": "عصام فهمي",
+      "audioCue": "صفارة، خطوات، خاتم على معدن",
+      "note": "من تحت لفوق على عصام واقف ورا سامح بنص خطوة. تقريب عدسة على إيده وهو بيلف خاتم الجمرك في صبعه.",
+      "lineEn": "",
+      "slowMoScale": 0.0,
+      "slowMoSeconds": 0.0,
+      "offset": null
+    },
+    {
+      "id": "CS6_04",
+      "move": "push",
+      "duration": 6,
+      "anchor": "CS6_A3",
+      "anchorTo": null,
+      "fovFrom": 55,
+      "fovTo": 30,
+      "height": 1.6,
+      "line": "حد... حد سامعني؟",
+      "speaker": "آدم (من جوه)",
+      "audioCue": "صقيع، طرق خفيف على حديد، صمت",
+      "note": "من CS6_A3: الكاميرا على باب الحاوية، الصقيع على الحديد، والعدسة بتقرّب على القفل.",
+      "lineEn": "",
+      "slowMoScale": 0.0,
+      "slowMoSeconds": 0.0,
+      "offset": null
+    },
+    {
+      "id": "CS6_05",
+      "move": "orbit",
+      "duration": 7,
+      "anchor": "CS6_A2",
+      "anchorTo": null,
+      "fovFrom": 45,
+      "fovTo": 45,
+      "height": 1.6,
+      "line": "المفتاح ده مش هتاخده غير من إيدي.",
+      "speaker": "الغراب",
+      "audioCue": "مفتاح على معدن، هوا",
+      "note": "لف نص دايرة حوالين الغراب. المفتاح بيلف في صبعه، وشه في الضلمة.",
+      "lineEn": "",
+      "slowMoScale": 0.0,
+      "slowMoSeconds": 0.0,
+      "offset": null
+    },
+    {
+      "id": "CS6_06",
+      "move": "dolly",
+      "duration": 7,
+      "anchor": "CS6_A1",
+      "anchorTo": null,
+      "fovFrom": 50,
+      "fovTo": 50,
+      "height": 1.6,
+      "line": "أنا مش جاي أحاسبكم. أنا جاي آخد أخويا.",
+      "speaker": "كريم",
+      "audioCue": "صمت، صفارة بعيدة، خطوة واحدة",
+      "note": "الكاميرا من ورا كريم، والأربعة قدامه في كادر واحد: سامح، عصام، الغراب، والسفينة وراهم.",
+      "lineEn": "",
+      "slowMoScale": 0.0,
+      "slowMoSeconds": 0.0,
+      "offset": null
+    },
+    {
+      "id": "CS6_07",
+      "move": "crane",
+      "duration": 6,
+      "anchor": "CS6_A5",
+      "anchorTo": null,
+      "fovFrom": 55,
+      "fovTo": 50,
+      "height": 1.6,
+      "line": "",
+      "speaker": "",
+      "audioCue": "أذان فجر بعيد، مطر خفيف، موج",
+      "note": "الكاميرا تطلع فوق الساحة. أول خيط شمس ورا السفينة، والمطر بيهدا.",
+      "lineEn": "",
+      "slowMoScale": 0.0,
+      "slowMoSeconds": 0.0,
+      "offset": null
+    }
+  ],
+  "moments": [
+    {
+      "id": "CS6_M1",
+      "move": "push",
+      "duration": 6,
+      "anchor": null,
+      "anchorTo": null,
+      "fovFrom": 55,
+      "fovTo": 30,
+      "height": 1.6,
+      "line": "أنا مش عايز أقتلك. أنا عايز المفتاح.",
+      "speaker": "كريم",
+      "audioCue": "",
+      "note": "الكاميرا على المفتاح في بركة مية، وكريم بينزل ياخده ببطء.",
+      "lineEn": "",
+      "slowMoScale": 0.4,
+      "slowMoSeconds": 1.5,
+      "offset": [
+        0.0,
+        1.6,
+        -2.5
+      ]
+    },
+    {
+      "id": "CS6_E1_A",
+      "move": "dolly",
+      "duration": 10,
+      "anchor": null,
+      "anchorTo": null,
+      "fovFrom": 50,
+      "fovTo": 50,
+      "height": 1.6,
+      "line": "كنت عارف إنك جاي.",
+      "speaker": "آدم",
+      "audioCue": "",
+      "note": "باب الحاوية بيتفتح ببطء، وآدم بيطلع والشمس على وشه. الكاميرا بتقرّب على الاتنين.",
+      "lineEn": "",
+      "slowMoScale": 0.4,
+      "slowMoSeconds": 1.5,
+      "offset": [
+        0.0,
+        1.6,
+        -2.5
+      ]
+    },
+    {
+      "id": "CS6_E1_B",
+      "move": "push",
+      "duration": 10,
+      "anchor": null,
+      "anchorTo": null,
+      "fovFrom": 55,
+      "fovTo": 30,
+      "height": 1.6,
+      "line": "اتنشر. الكل شافه.",
+      "speaker": "سلمى",
+      "audioCue": "",
+      "note": "موبايل سلمى على الرصيف، الخبر بينزل على الشاشة، وبعدها الكاميرا على باب مستشفى والشمس عليه.",
+      "lineEn": "",
+      "slowMoScale": 0.4,
+      "slowMoSeconds": 1.5,
+      "offset": [
+        0.0,
+        1.6,
+        -2.5
+      ]
+    },
+    {
+      "id": "CS6_E1_C",
+      "move": "crane",
+      "duration": 10,
+      "anchor": null,
+      "anchorTo": null,
+      "fovFrom": 55,
+      "fovTo": 50,
+      "height": 1.6,
+      "line": "يلا نروح. البلد دي بترجع تنوّر لوحدها.",
+      "speaker": "كريم",
+      "audioCue": "",
+      "note": "كاميرا واسعة على الرصيف: كريم وآدم واقفين، أول شمس، وأذان الفجر بيوصل من بعيد.",
+      "lineEn": "",
+      "slowMoScale": 0.4,
+      "slowMoSeconds": 1.5,
+      "offset": [
+        0.0,
+        1.6,
+        -2.5
+      ]
+    }
+  ]
+}

@@ -1,0 +1,102 @@
+{
+  "id": "mode_hay",
+  "title": "طور الحي / دفاع عن العمارة",
+  "scene": "HayScene",
+  "seenKey": "cs_seen_mode_hay",
+  "skippable": true,
+  "skipDelay": 1.5,
+  "letterbox": true,
+  "anchors": [
+    {
+      "name": "HM_A1",
+      "where": "الشارع قدام العمارة، وشه ناحية الواجهة"
+    },
+    {
+      "name": "HM_A2",
+      "where": "آخر الشارع، وشه ناحية العمارة"
+    },
+    {
+      "name": "HM_A3",
+      "where": "السطح جنب صندوق الذخيرة، وشه ناحية السلّم"
+    },
+    {
+      "name": "HM_A4",
+      "where": "جوه باب العمارة عند أول درجة، وشه طالع السلّم"
+    }
+  ],
+  "shots": [
+    {
+      "id": "HM_01",
+      "move": "crane",
+      "duration": 4,
+      "anchor": "HM_A1",
+      "anchorTo": null,
+      "fovFrom": 55,
+      "fovTo": 50,
+      "height": 1.6,
+      "line": "الحي ده بيحمي بعضه.",
+      "speaker": "كريم",
+      "audioCue": "مولّد بيدور، أبواب بتتقفل، مية في حنفية",
+      "note": "من HM_A1 الكاميرا تطلع على العمارة. الشبابيك بتنوّر واحد ورا التاني، وآخر شباك بيفضل مطفى.",
+      "lineEn": "",
+      "slowMoScale": 0.0,
+      "slowMoSeconds": 0.0,
+      "offset": null
+    },
+    {
+      "id": "HM_02",
+      "move": "dolly",
+      "duration": 4,
+      "anchor": "HM_A2",
+      "anchorTo": null,
+      "fovFrom": 50,
+      "fovTo": 50,
+      "height": 1.6,
+      "line": "النهاردة الدور عليك.",
+      "speaker": "كريم",
+      "audioCue": "خطوات كتير، كلاب بتنبح",
+      "note": "من HM_A2 الكاميرا على مستوى الأرض، ظلال رجالة بتمشي في آخر الشارع والنور بيتقطع معاهم.",
+      "lineEn": "",
+      "slowMoScale": 0.0,
+      "slowMoSeconds": 0.0,
+      "offset": null
+    },
+    {
+      "id": "HM_03",
+      "move": "push",
+      "duration": 4,
+      "anchor": "HM_A3",
+      "anchorTo": null,
+      "fovFrom": 55,
+      "fovTo": 30,
+      "height": 1.6,
+      "line": "",
+      "speaker": "",
+      "audioCue": "معدن، مخزن بيتفتح",
+      "note": "من HM_A3 الكاميرا على السطح: صندوق ذخيرة مفتوح، رشاش، وأكياس رمل مستعجلة.",
+      "lineEn": "",
+      "slowMoScale": 0.0,
+      "slowMoSeconds": 0.0,
+      "offset": null
+    },
+    {
+      "id": "HM_04",
+      "move": "handheld",
+      "duration": 3,
+      "anchor": "HM_A4",
+      "anchorTo": null,
+      "fovFrom": 50,
+      "fovTo": 50,
+      "height": 1.6,
+      "line": "",
+      "speaker": "",
+      "audioCue": "ضربة على الباب، سكوت",
+      "note": "من HM_A4 الكاميرا على السلّم من جوه باب العمارة. النور بيقطع في الطابق اللي فوق، والصوت بيسكت.",
+      "lineEn": "",
+      "slowMoScale": 0.0,
+      "slowMoSeconds": 0.0,
+      "offset": null
+    }
+  ],
+  "moments": []
+}

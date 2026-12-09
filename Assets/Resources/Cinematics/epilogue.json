@@ -1,0 +1,102 @@
+{
+  "id": "epilogue",
+  "title": "الخاتمة / قهوة بحري",
+  "scene": "",
+  "seenKey": "cs_seen_epilogue",
+  "skippable": true,
+  "skipDelay": 1.5,
+  "letterbox": true,
+  "anchors": [
+    {
+      "name": "EP_A1",
+      "where": "على الرصيف قدام القعدة، وشه ناحية البحر"
+    },
+    {
+      "name": "EP_A2",
+      "where": "جنب الطاولة، وشه ناحية القعدة"
+    },
+    {
+      "name": "EP_A3",
+      "where": "فوق الطاولة، وشه ناحية الموبايل"
+    },
+    {
+      "name": "EP_A4",
+      "where": "قدام القعدة، وشه ناحية كريم وآدم"
+    }
+  ],
+  "shots": [
+    {
+      "id": "EP_01",
+      "move": "handheld",
+      "duration": 5,
+      "anchor": "EP_A1",
+      "anchorTo": null,
+      "fovFrom": 50,
+      "fovTo": 50,
+      "height": 1.6,
+      "line": "",
+      "speaker": "",
+      "audioCue": "موج هادي، كبايات، عيال بعيد",
+      "note": "من EP_A1 واسعة على الكورنيش في الصبح. الشمس على البحر، وقعدة صغيرة على الرصيف.",
+      "lineEn": "",
+      "slowMoScale": 0.0,
+      "slowMoSeconds": 0.0,
+      "offset": null
+    },
+    {
+      "id": "EP_02",
+      "move": "orbit",
+      "duration": 5,
+      "anchor": "EP_A2",
+      "anchorTo": null,
+      "fovFrom": 45,
+      "fovTo": 45,
+      "height": 1.6,
+      "line": "المدينة دي بتقوم كل مرة. عشان كده أنا لسه هنا.",
+      "speaker": "عم صلاح",
+      "audioCue": "شاي بيتصب، ضحك واطي، موج",
+      "note": "من EP_A2 لف بطيء حوالين الطاولة: كريم، سلمى، عم صلاح، يوسف، وآدم.",
+      "lineEn": "",
+      "slowMoScale": 0.0,
+      "slowMoSeconds": 0.0,
+      "offset": null
+    },
+    {
+      "id": "EP_03",
+      "move": "push",
+      "duration": 5,
+      "anchor": "EP_A3",
+      "anchorTo": null,
+      "fovFrom": 55,
+      "fovTo": 30,
+      "height": 1.6,
+      "line": "«محمد سامح كان بيشتغل لحد أكبر».",
+      "speaker": "سلمى",
+      "audioCue": "موبايل بيهتز، صمت",
+      "note": "من EP_A3 تقريب عدسة على موبايل سلمى على الطاولة. رسالة من رقم مجهول.",
+      "lineEn": "",
+      "slowMoScale": 0.0,
+      "slowMoSeconds": 0.0,
+      "offset": null
+    },
+    {
+      "id": "EP_04",
+      "move": "dolly",
+      "duration": 5,
+      "anchor": "EP_A4",
+      "anchorTo": null,
+      "fovFrom": 50,
+      "fovTo": 50,
+      "height": 1.6,
+      "line": "مش مهم. المهم إنك هنا.",
+      "speaker": "كريم",
+      "audioCue": "موج، أذان بعيد، هوا",
+      "note": "من EP_A4 الكاميرا بتبعد عن كريم وآدم والبحر وراهم، والشمس بتطلع في الكادر.",
+      "lineEn": "",
+      "slowMoScale": 0.0,
+      "slowMoSeconds": 0.0,
+      "offset": null
+    }
+  ],
+  "moments": []
+}
