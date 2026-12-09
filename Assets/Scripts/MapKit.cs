@@ -415,6 +415,13 @@ public static class MapKit
             }
         var f = q * new Vector3(2.2f, 0f, 0f);
         Box(new Vector3(x, 0.72f, z) + f, new Vector3(0.06f, 0.22f, 1.3f), "Lamp#FFF2C0", q, false);
+
+        // and the car becomes something a round can destroy. The holder is the only collider on the car,
+        // so the pack's health and vehicle go there: BlackoutVehicle asks for the health itself, and the
+        // health is added first so the two hundred and forty points are set before it reads them.
+        var hp = holder.AddComponent<Blackout.Destruction.BlackoutHealth>();
+        hp.maxHealth = 240f;
+        holder.AddComponent<Blackout.Destruction.BlackoutVehicle>();
     }
 
     public static void Truck(float x, float z, float yawDeg = 0f, string key = "Plaster#7A2E22")
