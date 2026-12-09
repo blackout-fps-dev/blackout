@@ -89,6 +89,8 @@ public partial class FpsGame : MonoBehaviour
         // buddy pair: who he is paired with in his squad, and whether he is the one with the
         // trigger this couple of seconds or the one who runs while his partner fires
         public int pair; public bool pairShooter; public bool hunted;
+        // has he already put a round at the player since he last lost him: the first one is a warning
+        public bool engaged;
         // the beat at the edge of cover: he stands still, aims, and only then fires
         public float aimT; public bool aimed;
         // perception is time sliced: canSee is what the last slice saw, and senseT is when the next
@@ -2172,6 +2174,7 @@ public partial class FpsGame : MonoBehaviour
             else
             {
                 e.lastSeen += dt;
+                if (e.lastSeen > 3f) e.engaged = false;
                 e.aware = Mathf.Max(0f, e.aware - dt * (e.lastSeen > 8f ? 0.4f : 0.07f));
             }
             e.lookAt = canSee ? tp : (Time.time - e.hearT < 2.5f ? e.hearPos : e.lastKnown);
@@ -2496,7 +2499,7 @@ public partial class FpsGame : MonoBehaviour
                     if (!(canSee && d < 18f) && e.stT > 0.9f && e.st != AIState.Advance && e.st != AIState.Flank && e.st != AIState.Retreat)
                     { e.st = AIState.Flank; e.stT = 0f; e.cover = Vector3.zero; e.peek = Vector3.zero; }
                 }
-                else if (e.shootCd <= 0f && e.react <= 0f && e.aimT <= 0f)
+                else if (e.shootCd <= 0f && e.react <= 0f && e.aimT <= 0f && (d < 50f || e.cls == 1))
                 {
                     float baseCd = e.cls == 1 ? UnityEngine.Random.Range(1.8f, 2.8f) : e.cls == 2 ? UnityEngine.Random.Range(0.11f, 0.18f) : e.cls == 3 ? UnityEngine.Random.Range(0.32f, 0.55f) : (e.st == AIState.Suppress ? UnityEngine.Random.Range(0.3f, 0.6f) : UnityEngine.Random.Range(0.45f, 1.05f));
                     e.shootCd = baseCd * Mathf.Lerp(1.35f, 0.72f, aiAggro) * (e.temper == 0 ? 0.85f : 1.18f);
@@ -2541,7 +2544,19 @@ public partial class FpsGame : MonoBehaviour
                     // a firefight is loud: the rest of his squad comes to look, and so does the other one
                     HearNoise(e.t.position, 34f, 0.75f);
                     float hitP = Mathf.Clamp(0.60f - d * 0.010f, 0.12f, 0.5f) * (e.st == AIState.Suppress ? 0.6f : 1f);
-                    if (e.cls == 1) hitP = Mathf.Clamp(0.85f - d * 0.004f, 0.25f, 0.8f);
+                    if (e.cls == 1) hitP = Mathf.Clamp(0.85f - d * 0.004f, 0.25f, 0.8f);   // the sniper is meant to reach
+                    else
+                    {
+                        // ENGAGEMENT RANGE. A rifleman you cannot see should not be killing you. Past
+                        // 45 m his round still cracks and still traces but does not land. The floor
+                        // used to be 12% at any range, which with six men down a sixty-metre corridor
+                        // came to about six damage a second from ground that looked empty - that is
+                        // how the player died in thirteen seconds without ever seeing who shot him.
+                        hitP *= Mathf.Clamp01((45f - d) / 10f);
+                        // and the first round of an engagement is a warning: the tracer arrives
+                        // before anything can land, so the player always gets one beat to react
+                        if (!e.engaged) { e.engaged = true; hitP = 0f; }
+                    }
                     if (e.cls == 2) hitP *= 0.75f;
                     if (UnityEngine.Random.value < hitP)
                     {
