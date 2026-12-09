@@ -475,7 +475,10 @@ public class Human
         // fall back to the nearest clip he does have, so a body is never left holding a null.
         {
             var abu = Resources.Load<GameObject>("Models/Char/abu_selim_balaclava");
-            if (abu != null && SwatUsable(abu, out string abuWhy)) protoAbu = abu;
+            // declared outside the condition: an out variable inside a short-circuited test is not
+            // definitely assigned on the branch that reads it, which is CS0165 and cost a build
+            string abuWhy = "";
+            if (abu != null && SwatUsable(abu, out abuWhy)) protoAbu = abu;
             else if (abu != null) Debug.LogWarning("ABU: unusable, " + abuWhy);
             if (abu != null)
             {
