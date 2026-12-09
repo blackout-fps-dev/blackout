@@ -50,6 +50,8 @@ public class HandsRig : MonoBehaviour
     Quaternion alignLocal = Quaternion.identity; bool alignKept; int alignFrames;
     // sight geometry, measured from the model itself at bind pose (see BindSights)
     Transform handBoneR;
+    Transform upArmR, foreArmR;
+    HandsRetarget retarget;
     bool sightsBound;
     Vector3 rifLocalFwd, rifLocalUp, rearLocal, frontLocal;
     Vector3 posFix;
@@ -110,6 +112,8 @@ public class HandsRig : MonoBehaviour
             if (foreArmL == null && t.name.StartsWith("Forearm_L")) foreArmL = t;
             if (handBoneL == null && t.name.StartsWith("Hand_L")) handBoneL = t;
             if (handBoneR == null && t.name.StartsWith("Hand_R")) handBoneR = t;
+            if (upArmR == null && t.name.StartsWith("UpArm_R")) upArmR = t;
+            if (foreArmR == null && t.name.StartsWith("Forearm_R")) foreArmR = t;
         }
 
         anim = inst.GetComponentInChildren<Animator>();
@@ -194,10 +198,28 @@ public class HandsRig : MonoBehaviour
         // scale source either: a skinned mesh reports a tiny bind pose box, which made the first attempt
         // scale the whole rig up and put the camera inside the arm.
         Debug.Log("HANDS: rig scale " + biasScale.ToString("F2") + " (0.35 is the size the capture picked, 1 is life size), rifle renderers " + gunRenderers.Length);
+        // The rifle group and the hands are siblings in this rig (PBody_058 and Hand_R_037 both hang off
+        // Root_01), so the weapon stayed where it was while the hand moved, which is the rifle floating
+        // beside the arm. Parent the rifle to the right hand once, keeping the world transform, so it is
+        // held. The magazine is a sibling too, so it goes with it or the reload leaves it behind.
+        var pbody = BoneNamed(inst.transform, "PBody");
+        var magA = BoneNamed(inst.transform, "Pmag_0");
+        var magB = BoneNamed(inst.transform, "Pmag2");
+        if (handBoneR != null)
+        {
+            if (pbody != null) pbody.SetParent(handBoneR, true);
+            if (magA != null) magA.SetParent(handBoneR, true);
+            if (magB != null) magB.SetParent(handBoneR, true);
+            Debug.Log("HANDS: rifle parented to " + handBoneR.name + " (body " + (pbody != null ? pbody.name : "NONE")
+                + ", mag " + (magA != null ? magA.name : "NONE") + ")");
+        }
         BindSights();
         Apply(want, true);
         var rp = Poses[(int)Grip.Rifle];
         poseAnim = new HandsAnim(poseGo.transform, rp.pos, rp.eul, rp.aimPos);
+        // the arms themselves: the Mixamo rifle clips retargeted onto this rig's arm bones
+        retarget = new HandsRetarget(inst.transform, new Transform[] { upArmL, foreArmL, handBoneL, upArmR, foreArmR, handBoneR });
+        Debug.Log(retarget.ok ? "HANDS: arm retarget on" : "HANDS: arm retarget OFF, " + retarget.why);
         ready = true;
         Debug.Log("HANDS: rig up, renderers " + inst.GetComponentsInChildren<Renderer>().Length
             + ", rifle renderers " + gunRenderers.Length
@@ -272,10 +294,30 @@ public class HandsRig : MonoBehaviour
     // aim 0..1 slides the rig toward the eye, so ADS never snaps
     // The pose from the clips: aim is how much of the aim clip, walk how much of the walk clip, and
     // phase is the step the player is on, so the rifle moves with his feet and not with a clock.
-    public void Pose(float dt, float walk01, float phase01)
+    // The blend the arm retarget runs with, taken in Update and applied in LateUpdate: an Animator writes
+    // its bones between the two, so posing the arms in Update would be overwritten whenever this rig has a
+    // controller on it.
+    float rIdle = 1f, rWalk, rRun, rReload = -1f;
+
+    public void Pose(float dt, float walk01, float phase01, float reload01, float run01)
     {
-        if (poseAnim == null || !poseAnim.ok || want != Grip.Rifle) return;
-        poseAnim.Pose(dt, aim, walk01, phase01);
+        if (want != Grip.Rifle) { rIdle = 1f; rWalk = 0f; rRun = 0f; rReload = -1f; return; }
+        if (poseAnim != null && poseAnim.ok) poseAnim.Pose(dt, aim, walk01, phase01);
+        // idle, walk and run cross faded by how fast we are moving, and a reload overrides all three
+        float w = Mathf.Clamp01(walk01), r = Mathf.Clamp01(run01);
+        rIdle = 1f - w; rWalk = w * (1f - r); rRun = w * r; rReload = reload01;
+    }
+
+    // the gltf node names all carry an index suffix (PBody_058), so match on the stem
+    static Transform BoneNamed(Transform t, string stem)
+    {
+        if (t.name.StartsWith(stem)) return t;
+        for (int i = 0; i < t.childCount; i++)
+        {
+            var r = BoneNamed(t.GetChild(i), stem);
+            if (r != null) return r;
+        }
+        return null;
     }
 
     public void SetAim(float a)
@@ -311,6 +353,8 @@ public class HandsRig : MonoBehaviour
     void LateUpdate()
     {
         if (!ready || anim == null) return;
+        // the arms first, so the rifle they hold is where it really is before the sights are lined up
+        if (retarget != null && retarget.ok) retarget.Tick(Time.deltaTime, rIdle, rWalk, rRun, rReload);
         // The clip was authored for another camera, so the rifle arrives pointing up and to one side.
         // Rather than guess three angles and burn a build per guess, the barrel is measured every frame
         // and the rig is turned until it points where the camera looks. The hands come with it, so the
