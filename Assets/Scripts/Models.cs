@@ -474,7 +474,7 @@ public class Human
         // Abu Selim: the Mixamo rig with his own seven clips. The slots the package does not cover yet
         // fall back to the nearest clip he does have, so a body is never left holding a null.
         {
-            var abu = Resources.Load<GameObject>("Models/Char/abu_selim_masked");
+            var abu = Resources.Load<GameObject>("Models/Char/abu_selim_balaclava");
             if (abu != null && SwatUsable(abu, out string abuWhy)) protoAbu = abu;
             else if (abu != null) Debug.LogWarning("ABU: unusable, " + abuWhy);
             if (abu != null)
