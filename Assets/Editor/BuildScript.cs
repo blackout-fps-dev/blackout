@@ -492,18 +492,19 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
                 mi.animationCompression = ModelImporterAnimationCompression.Optimal;
                 if (path.Contains("UAL1_Standard"))
                 {
+                    // clipAnimations is the list of clips the importer creates, so handing it only the ones
+                    // the game names is what stops the rest from shipping. ModelImporterClipAnimation has
+                    // no per-clip import flag in Unity 6, so the list itself is the filter.
                     var defs = mi.defaultClipAnimations;
-                    int dropped = 0;
+                    var keep = new System.Collections.Generic.List<ModelImporterClipAnimation>();
                     foreach (var d in defs)
                     {
-                        bool keep = false;
                         foreach (var k in KeptClips)
-                            if (d.name == k || d.name.EndsWith("|" + k)) { keep = true; break; }
-                        if (!keep) { d.importClip = false; dropped++; }
+                            if (d.name == k || d.name.EndsWith("|" + k)) { keep.Add(d); break; }
                     }
-                    // never switch every clip off: if none of the names matched, leave the file alone
-                    if (defs.Length > 0 && dropped < defs.Length) mi.clipAnimations = defs;
-                    Debug.Log("FPSPREP clips " + path + ": kept " + (defs.Length - dropped) + " of " + defs.Length);
+                    // never hand over an empty list: that would import no animation at all
+                    if (defs.Length > 0 && keep.Count > 0) mi.clipAnimations = keep.ToArray();
+                    Debug.Log("FPSPREP clips " + path + ": kept " + keep.Count + " of " + defs.Length);
                 }
                 mi.SaveAndReimport();
                 done++;
