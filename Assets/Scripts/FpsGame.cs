@@ -3483,10 +3483,12 @@ public partial class FpsGame : MonoBehaviour
     string FeedTeam(bool ours) { return Loc.F(ours ? "hud.metro" : "hud.street", "").Trim(); }
 
     // touch buttons
-    enum Btn { Fire, Aim, Jump, Crouch, Reload, Swap, Pause, FireL, Map, Gren, Open }
-    readonly int[] btnFinger = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
-    readonly Vector2[] btnLast = new Vector2[11];
-    const int NBtn = 11;
+    enum Btn { Fire, Aim, Jump, Crouch, Reload, Swap, Pause, FireL, Map, Gren, Open, LeanL, LeanR }
+    readonly int[] btnFinger = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
+    readonly Vector2[] btnLast = new Vector2[13];
+    const int NBtn = 13;
+    // the peek: the camera leans out of cover and comes back, and the body never follows it
+    float leanT, leanTarget;
 
     // the door the player is standing at: the HUD puts a button up for it, and a press
     // swings it. Nothing else in the game uses a context button, so it is one field, not a system.
@@ -3838,6 +3840,10 @@ public partial class FpsGame : MonoBehaviour
             // below 0.46 of the height, so nothing covers the weapon or the middle of the screen
             case Btn.Fire: r = 0.0845f * H * s; c = new Vector2(W - 0.121f * H, H - 0.280f * H); break;
             case Btn.Aim: r = 0.050f * H * s; c = new Vector2(W - 0.121f * H, H - 0.460f * H); break;
+            // the two lean buttons sit under the aim button, in the same thumb column, because leaning is
+            // most useful while aimed and the thumb is already there
+            case Btn.LeanL: r = 0.042f * H * s; c = new Vector2(W - 0.280f * H, H - 0.560f * H); break;
+            case Btn.LeanR: r = 0.042f * H * s; c = new Vector2(W - 0.390f * H, H - 0.560f * H); break;
             case Btn.Crouch: r = 0.047f * H * s; c = new Vector2(W - 0.280f * H, H - 0.460f * H); break;
             case Btn.Gren: r = 0.045f * H * s; c = new Vector2(W - 0.390f * H, H - 0.460f * H); break;
             case Btn.Reload: r = 0.047f * H * s; c = new Vector2(W - 0.280f * H, H - 0.280f * H); break;
@@ -3951,6 +3957,9 @@ public partial class FpsGame : MonoBehaviour
             }
         }
         fireHeld = btnFinger[(int)Btn.Fire] >= 0 || btnFinger[(int)Btn.FireL] >= 0;
+        // held, not toggled: on a touchscreen a toggle makes the player guess which way it will go
+        int leanL = btnFinger[(int)Btn.LeanL], leanR = btnFinger[(int)Btn.LeanR];
+        leanTarget = leanL >= 0 && leanR < 0 ? -1f : leanR >= 0 && leanL < 0 ? 1f : 0f;
 
         // the back button is read before the touch branch: a thumb resting on the stick must not
         // swallow it, or the phone quits the match when the player meant to pause
@@ -5120,6 +5129,24 @@ public partial class FpsGame : MonoBehaviour
         camRig.localPosition = new Vector3(bobX, Mathf.Lerp(1.62f, 1.12f, crouchT) + bobY + landDip, 0f);
         rollT = Mathf.Lerp(rollT, -moveVec.x * FeelConfig.RollMul * (sprinting ? 1.5f : 1f), dt * 8f);
         camRig.localRotation = Quaternion.Euler(pitch - recoilVis + breath, 0, rollT);
+        // The peek: the camera and the gun lean out of cover and the body stays put, which is what keeps
+        // it fair - the man behind the wall is still behind the wall. One sphere cast clamps a lean into
+        // something solid, so the camera never ends up inside geometry the collision does not know
+        // about, and when nothing is leaning none of this runs.
+        if (leanTarget != 0f || Mathf.Abs(leanT) > 0.002f)
+        {
+            float wantLean = leanTarget;
+            if (wantLean != 0f)
+            {
+                Vector3 side = cc.transform.right * wantLean;
+                RaycastHit lh;
+                if (Physics.SphereCast(cc.transform.position + Vector3.up * 1.4f, 0.26f, side, out lh, 0.42f, ~0, QueryTriggerInteraction.Ignore))
+                    wantLean *= Mathf.Clamp01((lh.distance - 0.08f) / 0.34f);
+            }
+            leanT = Mathf.MoveTowards(leanT, wantLean, dt * 4.5f);
+            camRig.localPosition += new Vector3(leanT * 0.34f, -Mathf.Abs(leanT) * 0.045f, 0f);
+            camRig.localRotation *= Quaternion.Euler(0f, 0f, -leanT * 9f);
+        }
         if (shakeT > 0f)
         {
             shakeT -= dt; float sa = shakeAmp * Mathf.Clamp01(shakeT / 0.45f);
