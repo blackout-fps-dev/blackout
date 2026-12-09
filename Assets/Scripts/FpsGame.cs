@@ -1416,7 +1416,8 @@ public partial class FpsGame : MonoBehaviour
     // "took cover" by standing still. This walks the navigation graph instead: a node close to him,
     // on his own level, that the threat cannot see into, and preferably one he can shoot from the
     // edge of.
-    Vector3 FindCover(Vector3 from, Vector3 threat, float range)
+    Vector3 FindCover(Vector3 from, Vector3 threat, float range) { return FindCover(from, threat, range, 0); }
+    Vector3 FindCover(Vector3 from, Vector3 threat, float range, int pass)
     {
         if (wp == null || wp.Count == 0) return from;
         var eye = threat + Vector3.up * 1.5f;
@@ -1443,6 +1444,9 @@ public partial class FpsGame : MonoBehaviour
                 for (int k = -1; k <= 1 && !peek; k += 2)
                 {
                     var edge = node + side * (1.8f * k) + Vector3.up * 1.15f;
+                    // a spot whose edge is inside a wall is not a spot he can shoot from: the peek
+                    // used to be tested with a line that starts inside the geometry and passes
+                    if (Physics.CheckSphere(edge, 0.28f, NavMask, QueryTriggerInteraction.Ignore)) continue;
                     var e2 = edge - eye;
                     if (!Physics.Linecast(eye + e2.normalized * 1.0f, edge, NavMask, QueryTriggerInteraction.Ignore)) peek = true;
                 }
@@ -1451,6 +1455,10 @@ public partial class FpsGame : MonoBehaviour
             float score = (peek ? 5f : 0f) - Mathf.Abs(threatD - 13f) * 0.25f - fromD * 0.12f + UnityEngine.Random.Range(0f, 1.2f);
             if (score > bestScore) { bestScore = score; best = node; }
         }
+        // FINDING NOTHING IS AN ANSWER. He used to come back with his own position, which the caller
+        // read as a cover point and then stood in the open on: one more reason a squad looked like it
+        // had no idea what cover was. One wider search first, and only then his own feet.
+        if (best == from && pass < 1) return FindCover(from, threat, range * 1.8f, pass + 1);
         return best;
     }
 
