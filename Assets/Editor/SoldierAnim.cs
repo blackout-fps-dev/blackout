@@ -35,7 +35,47 @@ public static class SoldierAnim
         new[] { "Death01",            "death_front" },
         new[] { "Crouch_Idle_Loop",   "crouch_idle" },
         new[] { "Crouch_Fwd_Loop",    "crouch_walk" },
+        // The directional set. The squad turns its body to face its travel and only needs the forward
+        // clips; the man you play faces where he looks, so without these his legs walk forward while he
+        // slides sideways or backwards. strafe_*, walk_*, run_back, crouch_* and jump_fall/jump_land
+        // come from the Unity-Tutorial project under Apache-2.0: see Clips/CREDITS_ANIM.txt.
+        new[] { "Jump_Up",            "jump_inplace" },
+        new[] { "Fall_Loop",          "jump_fall" },
+        new[] { "Land",               "jump_land" },
+        new[] { "Strafe_L",           "strafe_left" },
+        new[] { "Strafe_R",           "strafe_right" },
+        new[] { "Walk_L",             "walk_left" },
+        new[] { "Walk_R",             "walk_right" },
+        new[] { "Walk_Back",          "walk_back" },
+        new[] { "Run_Back",           "run_back" },
+        new[] { "Crouch_Back",        "crouch_back" },
+        new[] { "Crouch_Left",        "crouch_left" },
+        new[] { "Crouch_Right",       "crouch_right" },
     };
+
+    // Takes the straight-line travel out of a hip position curve and reports how much was removed.
+    // The tangent of each key moves with it, because subtracting a straight line from a curve changes
+    // its slope by that line's slope; leaving the tangents alone would kink the curve at every key.
+    static AnimationCurve Unwind(AnimationCurve c, out float removed)
+    {
+        removed = 0f;
+        var k = c.keys;
+        if (k.Length < 2) return c;
+        float span = k[k.Length - 1].time - k[0].time;
+        if (span <= 0.0001f) return c;
+        float delta = k[k.Length - 1].value - k[0].value;
+        if (Mathf.Abs(delta) < 0.001f) return c;
+        float slope = delta / span;
+        for (int i = 0; i < k.Length; i++)
+        {
+            float u = (k[i].time - k[0].time) / span;
+            k[i].value -= delta * u;
+            k[i].inTangent -= slope;
+            k[i].outTangent -= slope;
+        }
+        removed = delta;
+        return new AnimationCurve(k);
+    }
 
     public static void Run()
     {
@@ -62,7 +102,7 @@ public static class SoldierAnim
                 var dst = new AnimationClip();
                 dst.name = want;
                 dst.frameRate = from.frameRate > 1f ? from.frameRate : 30f;
-                int copied = 0, found = 0, missing = 0;
+                int copied = 0, found = 0, missing = 0; float drift = 0f;
                 // Which paths did not land, by name. "4 not found" says a clip is incomplete but not
                 // which bone, and the guess (the hips, because Mixamo calls it Hipsf here and
                 // Hips_skin on the rig) is only a guess until the log prints the paths.
@@ -71,6 +111,18 @@ public static class SoldierAnim
                 {
                     var curve = AnimationUtility.GetEditorCurve(from, b);
                     if (curve == null) continue;
+                    // ROOT DRIFT: several of these clips were authored with the hips free to travel. This
+                    // rig is driven by a controller that moves the body itself, so a travelling hip
+                    // curve walks the man out of his own collider. The straight-line part of the travel
+                    // comes out and the sway is left alone, which is what locking the root position
+                    // does. An in-place clip has no straight-line part and comes through untouched.
+                    if (b.type == typeof(Transform) && b.path.ToLowerInvariant().Contains("hips")
+                        && (b.propertyName == "m_LocalPosition.x" || b.propertyName == "m_LocalPosition.z"))
+                    {
+                        float removed;
+                        curve = Unwind(curve, out removed);
+                        drift += Mathf.Abs(removed);
+                    }
                     var nb = new EditorCurveBinding { path = b.path, type = b.type, propertyName = b.propertyName };
                     AnimationUtility.SetEditorCurve(dst, nb, curve);
                     copied++;
@@ -78,8 +130,9 @@ public static class SoldierAnim
                     else { missing++; if (missing <= 8) lost += (lost.Length > 0 ? " | " : "") + b.path; }
                 }
                 if (copied == 0) { Debug.LogWarning("SOLDIERANIM: " + src + " had no curves"); continue; }
-                // a shot, a hit and a death hold their last frame; the rest cycle
-                bool once = want.Contains("Shoot") || want.Contains("Hit") || want.Contains("Death");
+                // a shot, a hit, a death, a jump and a landing hold their last frame; the rest cycle
+                bool once = want.Contains("Shoot") || want.Contains("Hit") || want.Contains("Death")
+                            || want.Contains("Jump_Up") || want.Contains("Land");
                 dst.wrapMode = once ? WrapMode.ClampForever : WrapMode.Loop;
                 string path = OutDir + "/" + want + ".anim";
                 AssetDatabase.DeleteAsset(path);
@@ -87,6 +140,7 @@ public static class SoldierAnim
                 written++; bones += found; total += copied;
                 Debug.Log("SOLDIERANIM: " + want + " <- " + pair[1] + ", " + copied + " curves, " + found
                           + " paths on the rig, " + missing + " not found, " + from.length.ToString("F2") + "s"
+                          + ", hips drift removed " + drift.ToString("F3") + " m"
                           + (lost.Length > 0 ? " [missing: " + lost + "]" : ""));
             }
             catch (System.Exception e) { Debug.LogWarning("SOLDIERANIM: " + want + " failed " + e.Message); }

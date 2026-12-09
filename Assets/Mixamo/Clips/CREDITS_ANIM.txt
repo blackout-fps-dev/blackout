@@ -1,0 +1,42 @@
+Full-body animation clips in this folder
+========================================
+
+Eleven of the clips here were taken from a public repository and are redistributed under the
+Apache License, Version 2.0. A copy of that licence is in LICENSE-APACHE-2.0.txt next to this file.
+
+Source
+------
+Project: Unity-Tutorial
+Author:  JARVIS843 (https://github.com/JARVIS843)
+URL:     https://github.com/JARVIS843/Unity-Tutorial
+Path in that project: Assets/Resources/Character/Animations/
+Branch taken: main, on 2026-12-09
+
+Files, and the name each one is saved under here
+------------------------------------------------
+  Base/Left Strafe.fbx    -> strafe_left.fbx
+  Base/Right Strafe.fbx   -> strafe_right.fbx
+  Base/Left Walk.fbx      -> walk_left.fbx
+  Base/Right Walk.fbx     -> walk_right.fbx
+  Base/Back Walk.fbx      -> walk_back.fbx
+  Base/Run Back.fbx       -> run_back.fbx
+  Crouch/Crouch Back.fbx  -> crouch_back.fbx
+  Crouch/Crouch Left.fbx  -> crouch_left.fbx
+  Crouch/Crouch Right.fbx -> crouch_right.fbx
+  Jump/Falling.fbx        -> jump_fall.fbx
+  Jump/Default Land.fbx   -> jump_land.fbx
+
+The files are unmodified: they are byte copies of the files above. The clips inside them are Mixamo
+motions on the mixamorig skeleton, which is the same skeleton the soldier model in this project uses.
+They are not imported at runtime as they are; Assets/Editor/SoldierAnim.cs bakes their curves onto
+Resources/Models/Soldier/Retargeted, where Models.cs loads them by name.
+
+Licence
+-------
+Apache License, Version 2.0. Copyright of the original work belongs to its author as stated in the
+source project. The licence requires this notice and the licence text to travel with the files; both
+are in this folder. Nothing here is a modification of the licensed work, so no change notices apply.
+
+The other clips in this folder (rifle_idle, rifle_walk, rifle_run, firing_rifle, reload,
+hit_reaction, death_front, knife_stab, grenade_throw, crouch_idle, crouch_walk, jump_inplace) come
+from the Mixamo account, as Assets/Mixamo/README.md records.

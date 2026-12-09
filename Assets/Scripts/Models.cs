@@ -253,8 +253,18 @@ public static class Models
 // An animated human: Quaternius base character + Universal Animation Library clips via Playables.
 public class Human
 {
-    public enum A { Idle, Walk, Run, Aim, Shoot, Hit, Death, CrouchIdle, CrouchWalk }
-    static readonly string[] clipNames = { "Pistol_Idle_Loop", "Walk_Loop", "Jog_Fwd_Loop", "Pistol_Aim_Neutral", "Pistol_Shoot", "Hit_Chest", "Death01", "Crouch_Idle_Loop", "Crouch_Fwd_Loop" };
+    // The clip library. The order of this enum is the index into soldierClips and into the mixer, so
+    // it must match clipNames one for one: the locomotion weights in Tick name clips by this enum.
+    // Idle, Walk and Run are the forward set the speed blend uses; the directional clips after them
+    // are what a body that faces its aim needs, so its legs match the way it is actually travelling.
+    public enum A
+    {
+        Idle, Walk, Run, Aim, Shoot, Hit, Death, CrouchIdle, CrouchWalk,
+        Jump, Fall, Land, StrafeL, StrafeR, WalkL, WalkR, Back, RunBack, CrouchBack, CrouchLeft, CrouchRight
+    }
+    static readonly string[] clipNames = {
+        "Pistol_Idle_Loop", "Walk_Loop", "Jog_Fwd_Loop", "Pistol_Aim_Neutral", "Pistol_Shoot", "Hit_Chest", "Death01", "Crouch_Idle_Loop", "Crouch_Fwd_Loop",
+        "Jump_Up", "Fall_Loop", "Land", "Strafe_L", "Strafe_R", "Walk_L", "Walk_R", "Walk_Back", "Run_Back", "Crouch_Back", "Crouch_Left", "Crouch_Right" };
     // Capture only: which of the seven clips the build actually found, as a mask like 1110000.
     public static string CapClips()
     {
@@ -263,7 +273,9 @@ public class Human
         for (int i = 0; i < soldierClips.Length; i++) s.Append(soldierClips[i] != null ? '1' : '0');
         return s.ToString();
     }
-    static readonly bool[] looped = { true, true, true, true, false, false, false, true, true };
+    static readonly bool[] looped = {
+        true, true, true, true, false, false, false, true, true,
+        false, true, false, true, true, true, true, true, true, true, true, true };
     static AnimationClip[] clips; static GameObject proto; static bool loaded;
     static GameObject protoSoldier; static AnimationClip[] soldierClips; static bool soldierTried;
     // Karim's own mesh: a realistic character on the same mixamorig skeleton as the soldier, so the
@@ -307,6 +319,16 @@ public class Human
     // or dead) the Crouch_Idle_Loop and Crouch_Fwd_Loop clips from the same clip library replace the
     // standing locomotion, crossfaded by ground speed. Aiming and firing still use the standing clips.
     public bool crouch; public float crouchWalkSpeed = 0.9f;
+    // DIRBLEND: the forward speed blend assumes the body is walking the way it is facing. That is true
+    // of the squad, whose body turns to face its travel, and false of the man you play, who faces where
+    // he looks and can walk backwards or sideways. With this on, the speed blend is split by the
+    // direction of travel in the body's own frame, and the side and back clips take their share.
+    public bool dirBlend;
+    // AIR: reported by the owner of the body. Off the ground he plays the jump, then the fall, then
+    // the landing, instead of walking in mid air. Both default to grounded so a body whose owner never
+    // sets them keeps exactly the locomotion it has today.
+    public bool airborne; public float verticalSpeed;
+    float airT, landT; float[] want;
     A baseA = A.Idle, one = A.Idle; float oneT; public bool dead; float deadHold;
     public bool ok;
 
@@ -390,6 +412,22 @@ public class Human
         if (soldierClips[0] == null) soldierClips[0] = soldierClips[1] ?? soldierClips[2];
         if (soldierClips[1] == null) soldierClips[1] = soldierClips[0];
         if (soldierClips[2] == null) soldierClips[2] = soldierClips[1];
+        // The directional set is newer than the rig and is baked from files that may not be in an old
+        // tree, so each one has a stand-in: a missing clip falls back to the forward clip it most
+        // resembles, which is the body sliding the way it does today rather than a null clip taking
+        // the whole mixer down on the first frame. Ascending, so Jump is filled before Fall leans on it.
+        int[] dirFallback =
+        {
+            2, 9, 2,              // Jump <- Run, Fall <- Jump, Land <- Run
+            1, 1, 1, 1, 1, 2,     // StrafeL/R, WalkL/R, Back <- Walk, RunBack <- Run
+            8, 8, 8               // CrouchBack/Left/Right <- CrouchWalk
+        };
+        for (int i = 0; i < dirFallback.Length; i++)
+        {
+            int idx = 9 + i;
+            if (idx >= soldierClips.Length) break;
+            if (soldierClips[idx] == null) soldierClips[idx] = soldierClips[dirFallback[i]];
+        }
     }
 
     static void Load()
@@ -571,6 +609,7 @@ public class Human
             h.graph.Connect(h.cp[i], 0, h.mix, i); h.mix.SetInputWeight(i, i == 0 ? 1f : 0f);
         }
         h.wt[0] = 1f;
+        h.want = new float[useClips.Length];
         var outp = AnimationPlayableOutput.Create(h.graph, "out", an); outp.SetSourcePlayable(h.mix);
         h.graph.Play();
         if (gunPrefab != null)
@@ -978,7 +1017,15 @@ public class Human
 
     public void SetBase(A a) { if (!dead) baseA = a; }
     public void Play(A a) { if (dead) return; one = a; float len = cps(a).length; oneT = Mathf.Min(len, a == A.Shoot ? 0.5f : 0.7f); tm[(int)a] = 0; }
-    AnimationClip cps(A a) { return soldierMode ? soldierClips[Mathf.Min(soldierClips.Length - 1, a >= A.CrouchIdle ? (int)a : a == A.Run ? 2 : a == A.Walk ? 1 : 0)] : clips[(int)a]; }
+    // The clip behind an enum value, by index. It used to fold Aim, Shoot, Hit and Death onto the idle
+    // clip, so their loop lengths came from a nine second clip; the index is the enum value now and
+    // the clamp is only there for the older models whose library is shorter.
+    AnimationClip cps(A a)
+    {
+        int i = (int)a;
+        if (soldierMode) return soldierClips[Mathf.Clamp(i, 0, soldierClips.Length - 1)];
+        return clips[Mathf.Clamp(i, 0, clips.Length - 1)];
+    }
     public void Die() { if (dead) return; dead = true; tm[(int)A.Death] = 0; deadHold = 0; }
     public void Revive() { dead = false; baseA = A.Idle; oneT = 0; for (int i = 0; i < tm.Length; i++) tm[i] = 0; if (gun) gun.SetActive(true); if (soldierMode && visual != null) { visual.localRotation = visualBaseRot; visual.localPosition = visualBase; } }
 
@@ -1006,33 +1053,101 @@ public class Human
         // blendSpeed, and its own numbers still win, so its path is unchanged.
         float locoSpeed = blendSpeed > 0.01f ? blendSpeed : groundSpeed;
         bool loco = !dead && oneT <= 0f && (int)target <= 2 && (speedBlend || locoSpeed > 0.05f);
+        // DIRECTIONAL: the share of the travel that is forward, back, left and right in the body's own
+        // frame. With dirBlend off these stay forward-only and nothing below changes for the squad,
+        // which turns its body toward its travel and so only ever needs the forward set.
+        bool dir = dirBlend && soldierMode && !dead && oneT <= 0f && (int)target <= 2;
+        float dFwd = 1f, dBack = 0f, dLeft = 0f, dRight = 0f;
         float l0 = 0f, l1 = 0f, l2 = 0f;
         if (loco)
         {
             float s = Mathf.Max(0f, locoSpeed);
             if (s <= WalkSpeed) { l1 = s / WalkSpeed; l0 = 1f - l1; }
             else { l2 = Mathf.Clamp01((s - WalkSpeed) / (JogSpeed - WalkSpeed)); l1 = 1f - l2; }
+            if (dir && s > 0.15f && root != null)
+            {
+                Vector3 fw = root.forward; fw.y = 0f;
+                Vector3 rt = root.right; rt.y = 0f;
+                if (fw.sqrMagnitude > 0.0001f && rt.sqrMagnitude > 0.0001f)
+                {
+                    float f = Vector3.Dot(vel, fw.normalized), r = Vector3.Dot(vel, rt.normalized);
+                    float m = Mathf.Sqrt(f * f + r * r);
+                    if (m > 0.001f)
+                    {
+                        float fu = f / m, ru = r / m;
+                        dFwd = Mathf.Max(0f, fu); dBack = Mathf.Max(0f, -fu);
+                        dRight = Mathf.Max(0f, ru); dLeft = Mathf.Max(0f, -ru);
+                    }
+                }
+            }
         }
         bool crouching = crouch && soldierMode && !dead && oneT <= 0f && (int)target <= 2;
         float cw = crouching ? Mathf.Clamp01(groundSpeed / Mathf.Max(0.1f, crouchWalkSpeed)) : 0f;
         int nClips = tm.Length;
+        if (want == null || want.Length != nClips) want = new float[nClips];
+
+        // AIR: off the ground the legs are the jump, then the fall, then the landing, and no locomotion
+        // weight is applied at all. A step off a kerb lasts under a tenth of a second and does not earn
+        // a landing clip, which is why the landing needs a real air time behind it.
+        int airClip = -1;
+        if (soldierMode && !dead && oneT <= 0f)
+        {
+            if (airborne) { airT += dt; landT = 0f; airClip = verticalSpeed > 0.6f ? (int)A.Jump : (int)A.Fall; }
+            else
+            {
+                if (airT > 0.12f) landT = 0.28f;
+                airT = 0f;
+                if (landT > 0f) { landT -= dt; airClip = (int)A.Land; }
+            }
+        }
+
+        // One weight set per frame, then eased toward it, so a clip change is a crossfade rather than
+        // a jump cut and every branch below is one readable table.
+        for (int i = 0; i < nClips; i++) want[i] = 0f;
+        if (airClip >= 0 && airClip < nClips) want[airClip] = 1f;
+        else if (crouching)
+        {
+            want[7] = 1f - cw;
+            want[8] = cw * (dir ? dFwd : 1f);
+            if (dir && nClips > (int)A.CrouchRight)
+            {
+                want[(int)A.CrouchBack] = cw * dBack;
+                want[(int)A.CrouchLeft] = cw * dLeft;
+                want[(int)A.CrouchRight] = cw * dRight;
+            }
+        }
+        else if (loco)
+        {
+            want[0] = l0;
+            want[1] = l1 * (dir ? dFwd : 1f);
+            want[2] = l2 * (dir ? dFwd : 1f);
+            if (dir && nClips > (int)A.RunBack)
+            {
+                want[(int)A.WalkL] = l1 * dLeft;
+                want[(int)A.StrafeL] = l2 * dLeft;
+                want[(int)A.WalkR] = l1 * dRight;
+                want[(int)A.StrafeR] = l2 * dRight;
+                want[(int)A.Back] = l1 * dBack;
+                want[(int)A.RunBack] = l2 * dBack;
+            }
+        }
+        // the old path never lit a clip from the crouch or directional half of the library by name
+        else if ((int)target < 7 && (int)target < nClips) want[(int)target] = 1f;
+
         for (int i = 0; i < nClips; i++)
         {
-            float goal;
-            if (crouching) goal = i == 7 ? 1f - cw : i == 8 ? cw : 0f;
-            else if (i >= 7) goal = 0f;
-            else if (loco && i == 0) goal = l0;
-            else if (loco && i == 1) goal = l1;
-            else if (loco && i == 2) goal = l2;
-            else goal = (i == (int)target) ? 1f : 0f;
-            wt[i] = Mathf.MoveTowards(wt[i], goal, dt * (dead ? 8f : 6f));
+            wt[i] = Mathf.MoveTowards(wt[i], want[i], dt * (dead ? 8f : 6f));
             if (wt[i] > 0.001f)
             {
                 float rate = 1f;
-                if (!crouching && loco && (i == 1 || i == 2) && groundSpeed > 0.2f)
+                if (loco && !crouching && airClip < 0 && groundSpeed > 0.2f)
                 {
-                    float authored = i == 1 ? WalkSpeed : JogSpeed;
-                    rate = Mathf.Clamp(groundSpeed / authored, clipRateMin, clipRateMax);
+                    // the pace a clip was authored at, so the feet keep up with the ground in every
+                    // direction rather than only going forwards
+                    float authored = 0f;
+                    if (i == 1 || i == (int)A.WalkL || i == (int)A.WalkR || i == (int)A.Back) authored = WalkSpeed;
+                    else if (i == 2 || i == (int)A.StrafeL || i == (int)A.StrafeR || i == (int)A.RunBack) authored = JogSpeed;
+                    if (authored > 0f) rate = Mathf.Clamp(groundSpeed / authored, clipRateMin, clipRateMax);
                 }
                 tm[i] += dt * rate;
                 float len = soldierMode ? cps((A)i).length : clips[i].length;

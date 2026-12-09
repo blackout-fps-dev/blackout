@@ -22,12 +22,20 @@ public static class MixamoImport
     static readonly string[] Clips =
     {
         "rifle_idle", "rifle_walk", "rifle_run", "firing_rifle", "reload", "hit_reaction",
-        "death_front", "knife_stab", "grenade_throw", "crouch_idle", "crouch_walk", "jump_inplace"
+        "death_front", "knife_stab", "grenade_throw", "crouch_idle", "crouch_walk", "jump_inplace",
+        // the directional set, from the Unity-Tutorial project under Apache-2.0 (Clips/CREDITS_ANIM.txt)
+        "strafe_left", "strafe_right", "walk_left", "walk_right", "walk_back", "run_back",
+        "crouch_back", "crouch_left", "crouch_right", "jump_fall", "jump_land"
     };
 
     // authored in place: without baking the root into the pose the model slides away from its
     // transform and the soldier walks out of his own collider
-    static readonly string[] InPlace = { "rifle_walk", "rifle_run", "crouch_walk", "jump_inplace" };
+    static readonly string[] InPlace =
+    {
+        "rifle_walk", "rifle_run", "crouch_walk", "jump_inplace",
+        "strafe_left", "strafe_right", "walk_left", "walk_right", "walk_back", "run_back",
+        "crouch_back", "crouch_left", "crouch_right", "jump_fall", "jump_land"
+    };
 
     [MenuItem("FPS/Mixamo/Import as humanoid")]
     public static void Run()
