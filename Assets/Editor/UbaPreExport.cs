@@ -23,6 +23,14 @@ public static class UbaPreExport
     // The name that goes in the dashboard's Pre-Export Method field.
     public static void Apply()
     {
+        // the car-prototype branch carries its own pre-export: the FPS scene, package and signing
+        // checks below do not describe it, so it never reaches them
+        if (CarPrototypeBuild.Enabled)
+        {
+            Debug.Log("UBA: car prototype branch, the FPS pre-export is bypassed on purpose");
+            CarPrototypeBuild.Prepare();
+            return;
+        }
         try { ApplyInner(); }
         catch (System.Exception e)
         {
