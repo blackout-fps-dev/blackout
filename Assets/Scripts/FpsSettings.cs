@@ -148,9 +148,12 @@ public static class FpsSettings
         score += SystemInfo.maxTextureSize >= 8192 ? 1 : 0;
         // Ultra stays in the menu but is never picked for the phone: at native resolution with 4x
         // MSAA and HDR the frame rate is the first thing to go, and frames come first here.
+        // A mid phone is the phone the game is designed around, so it gets the middle level: the one
+        // that has shadows, colour and particles but is not chasing the top step. Only a phone with
+        // everything to spare gets high, and a weak one drops to the bottom step rather than being
+        // refused. Ultra is never picked automatically.
         if (score >= 6) return 2;
-        if (score >= 4) return 2;
-        if (score >= 2) return 1;
+        if (score >= 3) return 1;
         return 0;
     }
 
@@ -204,12 +207,15 @@ public static class FpsSettings
     // Not persisted: the preset is what is stored, so these follow it every time it is read back.
     public static void ApplyLevelTable(int p)
     {
+        // The spread is deliberately wide. A weak phone has to survive on the bottom step, so that
+        // step gives up everything it can; the top step is the one that is allowed to look like the
+        // thing he asked for. The middle two are the ones most phones actually run.
         switch (p)
         {
-            case 0: viewDist = 80f; bloom = 0; particleBudget = 0.40f; movingCap = 12; texLimit = 1; break;
-            case 1: viewDist = 120f; bloom = 1; particleBudget = 0.70f; movingCap = 16; texLimit = 0; break;
-            case 2: viewDist = 160f; bloom = 1; particleBudget = 1f; movingCap = 24; texLimit = 0; break;
-            default: viewDist = 220f; bloom = 2; particleBudget = 1f; movingCap = 32; texLimit = 0; break;
+            case 0: viewDist = 70f;  bloom = 0; particleBudget = 0.30f; movingCap = 10; texLimit = 1; resScale = 0.55f; break;
+            case 1: viewDist = 130f; bloom = 1; particleBudget = 0.70f; movingCap = 16; texLimit = 0; resScale = 0.85f; break;
+            case 2: viewDist = 180f; bloom = 1; particleBudget = 0.90f; movingCap = 24; texLimit = 0; resScale = 0.90f; break;
+            default: viewDist = 240f; bloom = 2; particleBudget = 1f; movingCap = 32; texLimit = 0; resScale = 1f; break;
         }
         viewDirty = true;
     }
@@ -261,8 +267,10 @@ public static class FpsSettings
         // night needs the moon's shadow to reach across the open yard, the plain path is the flat
         // fallback with no stack behind it, and day sits between the two
         float mul = m == MoodNight ? 1.6f : (m == MoodPlain ? 0.45f : 1f);
-        QualitySettings.shadowDistance = Mathf.Round((shadows == 1 ? 24f : shadows == 2 ? 34f : 48f) * mul);
-        int lights = preset >= 3 ? 6 : 4;
+        // 20 / 36 / 60: the bottom step barely shades, the top step reaches across the street and the
+        // far pavement, which is the difference he will actually see between the levels
+        QualitySettings.shadowDistance = Mathf.Round((shadows == 1 ? 20f : shadows == 2 ? 36f : 60f) * mul);
+        int lights = preset <= 0 ? 2 : preset == 1 ? 4 : preset == 2 ? 6 : 8;
         QualitySettings.pixelLightCount = m == MoodPlain ? Mathf.Min(2, lights) : lights;
     }
 
