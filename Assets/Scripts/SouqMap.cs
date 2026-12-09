@@ -61,6 +61,7 @@ public static class SouqMap
         Lights();
         Nav();
         SpawnPoints();
+        CinemaAnchors();
         return MapKit.End();
     }
 
@@ -830,5 +831,25 @@ public static class SouqMap
         else m.color = new Color(0.16f, 0.45f, 0.28f);
         signMats[tex] = m;
         return m;
+    }
+
+    // ---------------------------------------------------------------- cinematics
+    // The five points chapter one's cutscene stands on. Nothing is drawn here: they are empty
+    // transforms the camera visits, named so the shot list in Resources/Cinematics can find them.
+    static void CinemaAnchors()
+    {
+        Anchor("CS1_A1", new Vector3(-50f, 0.2f, -21.5f));    // mouth of alley 1 at the west street end
+        Anchor("CS1_A2", new Vector3(0f, 0.2f, -21.5f));      // middle of alley 1, the fountain spot
+        Anchor("CS1_A3", new Vector3(12f, 0.2f, -22f));       // two metres off a north block shop window
+        Anchor("CS1_A4", new Vector3(-44.7f, 0.2f, -22f));    // foot of the fire stairs up to the vegetable roof
+        Anchor("CS1_A5", new Vector3(-20f, 14.2f, -30f));     // north block roof, over the alley and the city
+    }
+
+    static void Anchor(string name, Vector3 p)
+    {
+        var go = new GameObject(name);
+        go.transform.SetParent(MapKit.Root, false);
+        go.transform.position = p;
+        Debug.Log("SOUQ: anchor " + name + " at " + p.x.ToString("F1") + ", " + p.y.ToString("F1") + ", " + p.z.ToString("F1"));
     }
 }

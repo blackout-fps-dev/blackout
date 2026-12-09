@@ -6,6 +6,7 @@ using UnityEngine;
 // souq, which is the first of the four maps the picker shows (see Maps.Demo).
 public static class Level
 {
+    public const int Market = 7;   // the souq: chapter one belongs to this map
     public static int Index = 7;   // MARKET, the souq: the map the demo build opens on
 
     public static int Count { get { return Maps.Count; } }
@@ -31,6 +32,8 @@ public static class Level
         // the minimap is a picture of the map that was just built, so it is baked here, once
         FpsGame.BakeMiniMap();
         Debug.Log("LEVEL: " + Name + " (" + (Index + 1) + " of " + Maps.Count + ") spawns=" + Spawns.Count + " waypoints=" + Waypoints.Count + " killY=" + KillY);
+        // the chapter belongs to the map, not to the scene: the souq opens with chapter one
+        if (Index == Market) Blackout.Cinematics.CinemaHooks.PlayChapterOnce("chapter_01");
         return go;
     }
 }
