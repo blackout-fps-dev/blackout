@@ -4,3 +4,10 @@ Chosen over Tajawal because Tajawal has no isolated Arabic presentation forms
 (U+FE8D, U+FE8F, U+FE95 ...), so letters like ا ر و د ز drew with a substitute glyph
 and every HUD label read wrong on the phone. This font carries all 117 forms and
 the Latin letters and digits the HUD mixes in.
+
+
+Barlow Condensed (Google Fonts, The Barlow Project Authors).
+SIL Open Font License 1.1: free to bundle and redistribute inside the game.
+The menus use BarlowCondensed-Medium for latin lines: the reference look is thin white
+capitals, and the engine's default face has no condensed cut. Arabic lines keep the
+arabic face above, because Barlow has no arabic glyphs.

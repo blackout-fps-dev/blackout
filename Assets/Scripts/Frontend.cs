@@ -124,31 +124,22 @@ public partial class FpsGame
     void DrawFrontStart()
     {
         float W = Screen.width, H = Screen.height;
-        CrimsonBack(0.68f);
-        // a thin red rule over the top edge and a soft vignette: the two marks of the approved art
-        Fill(new Rect(0, 0, W, Mathf.Max(2f, H * 0.004f)), new Color(CRedHot.r, CRedHot.g, CRedHot.b, 0.85f));
-
-        float lh = H * 0.20f;
-        Logo(W * 0.5f - lh * 1.45f, H * 0.315f, lh);
-        Txt(new Rect(0, H * 0.525f, W, H * 0.05f), Loc.T("menu.sub"), sSmall, FS(0.022f), CDim, TextAnchor.MiddleCenter);
-        Divider(W * 0.5f, H * 0.600f, W * 0.030f, Mathf.Max(2f, H * 0.005f), CRedHot);
-
+        bool rtl = Loc.Arabic;
+        CrimsonBack(0.60f);
+        // the wordmark sits where a title sits on the bf3 screens: top of the column, not centred
+        Logo(W * 0.055f, H * 0.085f, H * 0.150f);
+        Txt(new Rect(W * 0.055f, H * 0.235f, W * 0.85f, H * 0.045f), Loc.T("menu.sub"), sSmall, FS(0.021f), B3Dim,
+            rtl ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft);
+        // the one instruction, in the same thin capitals as the menu, held at a fixed height
         float pulse = 0.5f + 0.5f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 1.6f));
-        Txt(new Rect(0, H * 0.660f, W, H * 0.10f), Loc.T("start.tap"), sBig, FS(0.058f),
-            new Color(1f, 1f, 1f, 0.45f + 0.55f * pulse), TextAnchor.MiddleCenter);
+        Txt(new Rect(W * 0.055f, H * 0.780f, W * 0.85f, H * 0.055f), Loc.T("start.tap"), sSmall, FS(0.034f),
+            new Color(B3Ink.r, B3Ink.g, B3Ink.b, 0.42f + 0.58f * pulse),
+            rtl ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft);
 
-        // a hairline frame and one slow sweep: the still reads as a screen that is switched on,
-        // and it costs two textured quads a frame
-        float fr = Mathf.Max(1.5f, H * 0.0022f);
-        Fill(new Rect(0, 0, W, fr), new Color(1f, 1f, 1f, 0.07f));
-        Fill(new Rect(0, H - fr, W, fr), new Color(1f, 1f, 1f, 0.07f));
-        float sweep = Mathf.Repeat(Time.unscaledTime * 0.09f, 1.45f) - 0.22f;
-        Fill(new Rect(0, H * sweep, W, Mathf.Max(2f, H * 0.0022f)), new Color(CRedHot.r, CRedHot.g, CRedHot.b, 0.16f));
-
-        Txt(new Rect(W * 0.04f, H * 0.925f, W * 0.5f, H * 0.04f), FrontVersion, sSmall, FS(0.019f),
-            new Color(1f, 1f, 1f, 0.28f), TextAnchor.MiddleLeft);
-        Txt(new Rect(W * 0.54f, H * 0.925f, W * 0.42f, H * 0.04f), Loc.T("intro.unit"), sSmall, FS(0.019f),
-            new Color(1f, 1f, 1f, 0.28f), TextAnchor.MiddleRight);
+        Txt(new Rect(W * 0.055f, H * 0.930f, W * 0.5f, H * 0.035f), FrontVersion, sSmall, FS(0.018f),
+            new Color(1f, 1f, 1f, 0.26f), TextAnchor.MiddleLeft);
+        Txt(new Rect(W * 0.54f, H * 0.930f, W * 0.405f, H * 0.035f), Loc.T("intro.unit"), sSmall, FS(0.018f),
+            new Color(1f, 1f, 1f, 0.26f), TextAnchor.MiddleRight);
 
         var e = Event.current;
         if (e.type == EventType.MouseDown) { PlayUi(); FrontEnter(); e.Use(); }
@@ -367,27 +358,37 @@ public partial class FpsGame
     void DrawFrontMenu()
     {
         float W = Screen.width, H = Screen.height;
+        bool rtl = Loc.Arabic;
         CrimsonBack(0.56f);
-        Logo(W * 0.035f, H * 0.055f, H * 0.13f);
-        Txt(new Rect(0, H * 0.115f, W, H * 0.085f), Loc.T("menu.title"), sBig, FS(0.052f), CInk, TextAnchor.MiddleCenter);
-        Txt(new Rect(0, H * 0.200f, W, H * 0.045f), Loc.T("menu.sub"), sSmall, FS(0.021f), CDim, TextAnchor.MiddleCenter);
-        Divider(W * 0.5f, H * 0.268f, W * 0.026f, Mathf.Max(2f, H * 0.005f), CRedHot);
-
-        float rw = W * 0.460f, bh = H * 0.076f, gap = bh * 1.34f;
-        float x = W * 0.5f - rw * 0.5f, y = H * 0.315f;
-        if (MenuRow(new Rect(x, y, rw, bh * 1.18f), "play", Loc.T("menu.play"), true)) FrontPlay();
-        if (MenuRow(new Rect(x, y + gap * 1.38f, rw, bh), "globe", Loc.T("menu.map"), false)) SetState(St.MapPick);
-        if (MenuRow(new Rect(x, y + gap * 2.38f, rw, bh), "person", Loc.T("front.custom"), false)) { CapView(false); SetState(St.Customize); }
-        if (MenuRow(new Rect(x, y + gap * 3.38f, rw, bh), "gear", Loc.T("menu.settings"), false)) { settingsFrom = St.Menu; SetState(St.Settings); }
+        Logo(W * 0.055f, H * 0.070f, H * 0.105f);
+        Txt(new Rect(W * 0.055f, H * 0.170f, W * 0.85f, H * 0.035f), Loc.T("menu.title"), sSmall, FS(0.023f), B3Dim,
+            rtl ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft);
+        // one column of type, no icon slabs and no coloured boxes. PLAY is the lit row and it sits at
+        // the same height on every screen size, so the start is always in the same place.
+        float colW = W * 0.52f, rowH = H * 0.060f;
+        float x = rtl ? W - W * 0.075f - colW : W * 0.075f;
+        float y = H * 0.300f;
+        if (B3Row(new Rect(x, y, colW, rowH * 1.30f), Loc.T("menu.play"), true, true)) FrontPlay();
+        y += rowH * 1.30f + rowH * 0.60f;
+        if (B3Row(new Rect(x, y, colW, rowH), Loc.T("menu.map"), false, false)) SetState(St.MapPick);
+        y += rowH * 1.18f;
+        if (B3Row(new Rect(x, y, colW, rowH), Loc.T("front.custom"), false, false)) { CapView(false); SetState(St.Customize); }
+        y += rowH * 1.18f;
+        if (B3Row(new Rect(x, y, colW, rowH), Loc.T("menu.settings"), false, false)) { settingsFrom = St.Menu; SetState(St.Settings); }
         // the way out asks once: a thumb resting on the glass should not close the game
         bool asking = Time.unscaledTime - exitAskAt < 3.5f;
-        if (MenuRow(new Rect(x, y + gap * 4.38f, rw, bh), "exit", asking ? Loc.T("front.exit.confirm") : Loc.T("front.exit"), false))
+        y += rowH * 1.18f;
+        if (B3Row(new Rect(x, y, colW, rowH), asking ? Loc.T("front.exit.confirm") : Loc.T("front.exit"), false, false))
         {
             if (asking) { Application.Quit(); }
             else exitAskAt = Time.unscaledTime;
         }
-        PlayerCard(W - W * 0.255f, H * 0.855f, W * 0.225f, H * 0.095f);
-        Txt(new Rect(W * 0.035f, H * 0.925f, W * 0.4f, H * 0.04f), FrontVersion, sSmall, FS(0.019f),
+        // the corner: who is playing and what he has done, two thin lines instead of a card
+        float fx = rtl ? W * 0.055f : W - W * 0.055f - W * 0.42f;
+        var fa = rtl ? TextAnchor.MiddleLeft : TextAnchor.MiddleRight;
+        Txt(new Rect(fx, H * 0.885f, W * 0.42f, H * 0.032f), "SOSTA", sSmall, FS(0.023f), B3Ink, fa);
+        Txt(new Rect(fx, H * 0.918f, W * 0.42f, H * 0.030f), Loc.T("menu.kills") + " " + kills, sSmall, FS(0.019f), B3Dim, fa);
+        Txt(new Rect(W * 0.055f, H * 0.930f, W * 0.4f, H * 0.035f), FrontVersion, sSmall, FS(0.018f),
             new Color(1f, 1f, 1f, 0.26f), TextAnchor.MiddleLeft);
     }
 

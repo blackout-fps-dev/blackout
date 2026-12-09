@@ -60,7 +60,10 @@ public static class Campaign
     // else in this file does.
     public static readonly Chapter[] All =
     {
-        new Chapter { id = "chapter_01", title = "حارة العطارين", map = 7, stages = new[] {
+        // chapter one is the map the game opens on, so it moved with the opener: the district is a
+        // street with shops, which is what the first chapter was always meant to be. Its camera
+        // anchors are the ring EnsureAnchors lays inside the map's own walkable box.
+        new Chapter { id = "chapter_01", title = "حارة العطارين", map = 13, stages = new[] {
             S("م١", "توصل لبيت شوقي من غير ما الحراس يشوفوك", Scenario.Extract, 1),
             S("م٢", "تحمي شوقي وهو بيدوّر في الكراسة", Scenario.Defend, 2, waves: 2, moment: "CS1_M1"),
             S("م٣", "تخرج من الحارة والغراب قافلها", Scenario.Assault, 0, kills: 12),

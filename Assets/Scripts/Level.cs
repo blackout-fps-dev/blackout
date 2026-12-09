@@ -3,11 +3,14 @@ using UnityEngine;
 
 // Which map a match is played on. Every map lives in Maps.All with the same eight members, so
 // switching a map is one index and adding a map is one entry there. The demo build opens on the
-// souq, which is the first of the four maps the picker shows (see Maps.Demo).
+// district: 172 by 66 m of egyptian neighbourhood with shops you can walk into, which is the
+// closest thing the fourteen maps have to a real alexandrian street. The souq it used to open on
+// is four lanes and a handful of stalls, and it was the first thing he saw and did not like.
 public static class Level
 {
-    public const int Market = 7;   // the souq: chapter one belongs to this map
-    public static int Index = 7;   // MARKET, the souq: the map the demo build opens on
+    public const int Market = 7;   // the souq: still in the picker, no longer the opener
+    public const int District = 13;   // the neighbourhood: the map the demo build opens on
+    public static int Index = District;
 
     public static int Count { get { return Maps.Count; } }
     public static string Name { get { return Maps.Name(Index); } }

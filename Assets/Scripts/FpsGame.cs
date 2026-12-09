@@ -6305,22 +6305,13 @@ public partial class FpsGame : MonoBehaviour
     }
 
     // dimmed game view + the red edge slashes of the approved art
+    // Every menu screen draws its frame through here. It used to be the crimson glass: two red
+    // slanted slashes and a near black wash. The frame is now the bf3 one - the live backdrop, a
+    // heavy scrim, a gradient behind the column and two hairlines - so one call flips every screen
+    // at once instead of the menus drifting apart one at a time.
     void CrimsonBack(float dim)
     {
-        float W = Screen.width, H = Screen.height;
-        // Moving art behind the glass: the intro clip, blurred by being drawn from a small texture.
-        // It only plays in the menus, so the match itself pays nothing for it.
-        if (!MenuBackdrop.Draw(new Rect(0, 0, W, H), dim)) Dim(dim);
-        Fill(new Rect(0, 0, W, H), new Color(0.01f, 0.01f, 0.015f, 0.30f));
-        var m = GUI.matrix;
-        GUIUtility.RotateAroundPivot(-17f, new Vector2(0, H * 0.5f));
-        Fill(new Rect(-W * 0.05f, -H * 0.3f, W * 0.09f, H * 1.6f), new Color(CRed.r, CRed.g, CRed.b, 0.10f));
-        Fill(new Rect(-W * 0.015f, -H * 0.3f, Mathf.Max(2, W * 0.0025f), H * 1.6f), new Color(CRedHot.r, CRedHot.g, CRedHot.b, 0.5f));
-        GUI.matrix = m;
-        GUIUtility.RotateAroundPivot(17f, new Vector2(W, H * 0.5f));
-        Fill(new Rect(W * 0.96f, -H * 0.3f, W * 0.09f, H * 1.6f), new Color(CRed.r, CRed.g, CRed.b, 0.09f));
-        Fill(new Rect(W * 0.985f, -H * 0.3f, Mathf.Max(2, W * 0.0025f), H * 1.6f), new Color(CRedHot.r, CRedHot.g, CRedHot.b, 0.45f));
-        GUI.matrix = m;
+        B3Back(dim);
     }
 
     bool ParaBtn(Rect r, string label, bool primary, bool chevron)
@@ -6331,19 +6322,23 @@ public partial class FpsGame : MonoBehaviour
         if (e.type == EventType.MouseUp) { if (pressId == id && inside) { click = true; e.Use(); } if (pressId == id) pressId = 0; }
         bool down = pressId == id;
         bool hot = inside && !primary;
-        const float k = 0.30f;
-        Color edge = primary ? new Color(CRedHot.r, CRedHot.g, CRedHot.b, 0.95f)
-                   : hot ? new Color(CRedHot.r, CRedHot.g, CRedHot.b, 0.80f)
+        // flat. The bf3 frame has no slanted slabs and no second colour: a hairline edge, a near
+        // black body, and one faint bar on the row that is lit or under the thumb.
+        const float k = 0f;
+        Color edge = primary ? new Color(B3Sel.r, B3Sel.g, B3Sel.b, 0.80f)
+                   : hot ? new Color(1f, 1f, 1f, 0.40f)
                    : new Color(1f, 1f, 1f, 0.15f);
-        Color body = primary ? new Color(CRed.r, CRed.g, CRed.b, down ? 0.75f : 0.92f)
-                   : hot ? new Color(CRed.r * 0.30f, 0.015f, 0.02f, 0.94f)
-                   : (down ? new Color(0.10f, 0.10f, 0.12f, 0.95f) : CSlab);
+        Color body = primary ? new Color(0.09f, 0.10f, 0.12f, down ? 0.70f : 0.55f)
+                   : hot ? new Color(0.09f, 0.10f, 0.12f, 0.55f)
+                   : (down ? new Color(0.07f, 0.075f, 0.085f, 0.62f) : new Color(0.035f, 0.038f, 0.045f, 0.45f));
         ParaFill(r, k, edge);
         float b = Mathf.Max(1.5f, r.height * 0.045f);
         ParaFill(new Rect(r.x + b, r.y + b, r.width - 2f * b, r.height - 2f * b), k, body);
-        if (hot) ParaFill(new Rect(r.x + b * 1.6f, r.y + r.height * 0.16f, Mathf.Max(2, r.width * 0.018f), r.height * 0.68f), 0f, CRedHot);
-        Color tc = primary ? new Color(0.06f, 0.02f, 0.03f) : (hot ? new Color(1f, 0.92f, 0.92f) : CInk);
-        Txt(new Rect(r.x, r.y, r.width - (chevron ? r.height * 0.6f : 0f), r.height), label, sMid, FS(primary ? 0.046f : 0.036f), tc, TextAnchor.MiddleCenter);
+        if (primary || hot) ParaFill(new Rect(r.x + b * 1.6f, r.y + r.height * 0.16f, Mathf.Max(2, r.width * 0.018f), r.height * 0.68f), 0f, B3Sel);
+        Color tc = primary ? B3Ink : (hot ? B3Ink : new Color(1f, 1f, 1f, 0.70f));
+        Txt(new Rect(r.x + r.height * 0.22f, r.y, r.width - (chevron ? r.height * 0.7f : 0f) - r.height * 0.22f, r.height),
+            Loc.Arabic ? label : label.ToUpperInvariant(), sMid, FS(primary ? 0.042f : 0.032f), tc,
+            Loc.Arabic ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft);
         if (chevron)
         {
             float ch = r.height * 0.44f, cx0 = r.xMax - r.height * 0.62f, cy0 = r.center.y;
@@ -6389,10 +6384,12 @@ public partial class FpsGame : MonoBehaviour
     {
         if (sBig != null) return;
         sBig = new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft };
-        ApplyFont();
         sMid = new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft };
         sSmall = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleLeft };
         sBig.normal.textColor = sMid.normal.textColor = sSmall.normal.textColor = Color.white;
+        // after all three exist: ApplyFont only reaches the ones already built, so calling it between
+        // them left the two smaller styles on the engine's default face
+        ApplyFont();
         // Arabic at these sizes wrapped inside its own row and drew over the line below, which is what
         // he described as text squashed onto itself on the settings panel. One line, clipped, never
         // wrapped, and no synthetic bold: a fake bold smears the joins at phone sizes.
@@ -6908,58 +6905,117 @@ public partial class FpsGame : MonoBehaviour
     void DrawTitle()
     {
         float W = Screen.width, H = Screen.height;
-        CrimsonBack(0.62f);
-        Logo(W * 0.035f, H * 0.055f, H * 0.14f);
+        bool rtl = Loc.Arabic;
+        B3Back(0.45f);
+        Logo(W * 0.055f, H * 0.070f, H * 0.130f);
         float pulse = 0.5f + 0.5f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 1.5f));
-        Divider(W * 0.5f, H * 0.330f, W * 0.030f, Mathf.Max(2, H * 0.005f), CRedHot);
-        // one action on this screen: the wordmark is already above it, so the old second PLAY line is
-        // gone and there is nothing here but the way forward
-        Txt(new Rect(0, H * 0.430f, W, H * 0.13f), Loc.T("start.tap"), sBig, FS(0.072f), new Color(1f, 1f, 1f, 0.55f + 0.45f * pulse), TextAnchor.MiddleCenter);
-        if (DevHud) Txt(new Rect(W * 0.035f, H * 0.93f, W * 0.8f, H * 0.04f), Version + "   |   " + FpsSettings.maxHz + " Hz", sSmall, FS(0.020f), new Color(1f, 1f, 1f, 0.35f), TextAnchor.MiddleLeft);
+        // one action on this screen, said once, in the same thin capitals as the column
+        Txt(new Rect(W * 0.055f, H * 0.840f, W * 0.85f, H * 0.045f), Loc.T("start.tap"), sSmall, FS(0.030f),
+            new Color(B3Ink.r, B3Ink.g, B3Ink.b, 0.42f + 0.58f * pulse), rtl ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft);
+        if (DevHud) Txt(new Rect(W * 0.055f, H * 0.930f, W * 0.8f, H * 0.035f), Version + "   |   " + FpsSettings.maxHz + " Hz", sSmall, FS(0.019f), B3Dim, TextAnchor.MiddleLeft);
         var e = Event.current;
         if (e.type == EventType.MouseDown) { PlayUi(); SetState(St.Menu); e.Use(); }
         if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Space)) SetState(St.Menu);
     }
 
+    // ============================================================ BF3 MENU SKIN
+    // He asked for the frame to read like Battlefield 3: one dark moving shot behind, thin white
+    // capitals in a column down one side, and a single faint colour on the row under the thumb.
+    // Nothing here draws a coloured box. The frame is the backdrop plus a scrim, and the rows are type.
+    static readonly Color B3Ink = new Color(0.95f, 0.96f, 0.97f, 1f);
+    static readonly Color B3Dim = new Color(1f, 1f, 1f, 0.38f);
+    static readonly Color B3Sel = new Color(0.62f, 0.71f, 0.80f, 1f);
+    int menuHover;
+
+    // The dark frame: the live menu backdrop, a heavy scrim over it, a gradient behind the column so
+    // the type has something to sit on, and two hairlines. No red slashes, no slabs.
+    void B3Back(float dim)
+    {
+        float W = Screen.width, H = Screen.height;
+        if (!MenuBackdrop.Draw(new Rect(0, 0, W, H), dim)) Dim(dim);
+        Fill(new Rect(0, 0, W, H), new Color(0.02f, 0.02f, 0.025f, 0.40f));
+        int n = 16;
+        float bw = W * 0.62f / n;
+        for (int i = 0; i < n; i++)
+        {
+            float t = (i + 1) / (float)n;
+            float a = 0.60f * t * t;
+            var r = Loc.Arabic ? new Rect(W - bw * (i + 1), 0, bw + 1, H) : new Rect(bw * i, 0, bw + 1, H);
+            Fill(r, new Color(0.01f, 0.01f, 0.015f, a));
+        }
+        Fill(new Rect(0, H * 0.035f, W, Mathf.Max(1f, H * 0.0012f)), new Color(1f, 1f, 1f, 0.09f));
+        Fill(new Rect(0, H * 0.965f, W, Mathf.Max(1f, H * 0.0012f)), new Color(1f, 1f, 1f, 0.09f));
+    }
+
+    // One row of the column: thin capitals, no box, and a single faint bar on the lit row.
+    bool B3Row(Rect r, string label, bool sel, bool big)
+    {
+        var e = Event.current; int id = 5000 + Mathf.RoundToInt(r.y * 11f);
+        bool inside = r.Contains(ToUi(e.mousePosition)), click = false;
+        if (e.type == EventType.MouseDown && inside) { pressId = id; e.Use(); }
+        if (e.type == EventType.MouseUp) { if (pressId == id && inside) { click = true; e.Use(); } if (pressId == id) pressId = 0; }
+        if (inside) menuHover = id;
+        bool on = sel || menuHover == id;
+        float bar = Mathf.Max(2f, r.height * 0.09f);
+        if (on)
+        {
+            Fill(Loc.Arabic ? new Rect(r.xMax - bar, r.y + r.height * 0.14f, bar, r.height * 0.72f)
+                            : new Rect(r.x - bar * 2f, r.y + r.height * 0.14f, bar, r.height * 0.72f), B3Sel);
+        }
+        Txt(r, Loc.Arabic ? label : label.ToUpperInvariant(), sSmall, big ? FS(0.056f) : FS(0.036f),
+            on ? B3Ink : B3Dim, Loc.Arabic ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft);
+        if (click) PlayUi();
+        return click;
+    }
+
     void DrawMenu()
     {
         float W = Screen.width, H = Screen.height;
-        CrimsonBack(0.56f);
-        Logo(W * 0.035f, H * 0.055f, H * 0.13f);
-        Txt(new Rect(0, H * 0.105f, W, H * 0.085f), Loc.T("menu.title"), sBig, FS(0.052f), CInk, TextAnchor.MiddleCenter);
-        Txt(new Rect(0, H * 0.188f, W, H * 0.045f), Loc.T("menu.sub"), sSmall, FS(0.022f), CDim, TextAnchor.MiddleCenter);
-        float bw = W * 0.265f, bh = H * 0.070f, gap = bh * 1.26f, x = W * 0.5f - bw * 0.5f, y = H * 0.262f;
-        // One PLAY, at the top, in the accent colour: quickplay did exactly the same thing and read as
-        // a second way in. The map lives on the pause screen, where a player actually wants it.
-        if (ParaBtn(new Rect(x, y, bw, bh * 1.14f), Loc.T("menu.play"), true, false)) PlayCampaign();
-        // The second door is the other half of the weapon design: the one where the pack is his to pick
-        // from. It used to duplicate PLAY and was taken out; it means something different now.
-        // the second door used to open an online match, which this build does not have. It opens the
-        // district now: defend one building through five waves.
-        if (ParaBtn(new Rect(x, y + gap * 1.30f, bw, bh), "طور الحي", false, false)) { matchMode = Mode.District; StartGame(); }
-        if (ParaBtn(new Rect(x, y + gap * 2.30f, bw, bh), Loc.T("menu.loadout"), false, false)) SetState(St.Loadout);
-        if (ParaBtn(new Rect(x, y + gap * 3.30f, bw, bh), Loc.T("menu.settings"), false, false)) { settingsFrom = St.Menu; SetState(St.Settings); }
-        if (ParaBtn(new Rect(x, y + gap * 4.30f, bw, bh), Loc.T("menu.about"), false, false)) SetState(St.Credits);
-        PlayerCard(W - W * 0.255f, H * 0.855f, W * 0.225f, H * 0.095f);
+        bool rtl = Loc.Arabic;
+        B3Back(0.55f);
+        Logo(W * 0.055f, H * 0.070f, H * 0.105f);
+        Txt(new Rect(W * 0.055f, H * 0.170f, W * 0.85f, H * 0.035f), Loc.T("menu.title"), sSmall, FS(0.023f), B3Dim,
+            rtl ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft);
+        // one column, fixed rows, the start at the top of it: the same place on every screen size
+        float colW = W * 0.52f, rowH = H * 0.060f;
+        float x = rtl ? W - W * 0.075f - colW : W * 0.075f;
+        float y = H * 0.300f;
+        if (B3Row(new Rect(x, y, colW, rowH * 1.30f), Loc.T("menu.play"), true, true)) PlayCampaign();
+        y += rowH * 1.30f + rowH * 0.60f;
+        if (B3Row(new Rect(x, y, colW, rowH), "طور الحي", false, false)) { matchMode = Mode.District; StartGame(); }
+        y += rowH * 1.18f;
+        if (B3Row(new Rect(x, y, colW, rowH), Loc.T("menu.loadout"), false, false)) SetState(St.Loadout);
+        y += rowH * 1.18f;
+        if (B3Row(new Rect(x, y, colW, rowH), Loc.T("menu.settings"), false, false)) { settingsFrom = St.Menu; SetState(St.Settings); }
+        y += rowH * 1.18f;
+        if (B3Row(new Rect(x, y, colW, rowH), Loc.T("menu.about"), false, false)) SetState(St.Credits);
+        // the corner: who is playing and what he has done, two thin lines instead of a card
+        float fx = rtl ? W * 0.055f : W - W * 0.055f - W * 0.42f;
+        var fa = rtl ? TextAnchor.MiddleLeft : TextAnchor.MiddleRight;
+        Txt(new Rect(fx, H * 0.885f, W * 0.42f, H * 0.032f), "SOSTA", sSmall, FS(0.023f), B3Ink, fa);
+        Txt(new Rect(fx, H * 0.918f, W * 0.42f, H * 0.030f), Loc.T("menu.kills") + " " + kills, sSmall, FS(0.019f), B3Dim, fa);
     }
     void DrawPause()
     {
         float W = Screen.width, H = Screen.height;
-        CrimsonBack(0.74f);
-        Txt(new Rect(0, H * 0.095f, W, H * 0.10f), Loc.T("pause.title"), sBig, FS(0.062f), CInk, TextAnchor.MiddleCenter);
-        Txt(new Rect(0, H * 0.195f, W, H * 0.05f), Loc.T("pause.sub"), sSmall, FS(0.021f), CDim, TextAnchor.MiddleCenter);
-        Divider(W * 0.5f, H * 0.272f, W * 0.026f, Mathf.Max(2, H * 0.005f), CRedHot);
-        // The four ways out of a match, each with the solid icon that says what it does, in the same
-        // rows as the main menu: a thumb that learned one screen already knows this one.
-        float rw = W * 0.420f, bh = H * 0.076f, gap = bh * 1.30f, x = W * 0.5f - rw * 0.5f, y = H * 0.335f;
-        if (MenuRow(new Rect(x, y, rw, bh), "play", Loc.T("pause.resume"), true)) SetState(St.Playing);
-        if (MenuRow(new Rect(x, y + gap, rw, bh), "restart", Loc.T("pause.restart"), false)) StartGame();
-        if (MenuRow(new Rect(x, y + gap * 2f, rw, bh), "gear", Loc.T("settings.title"), false)) { settingsFrom = St.Paused; SetState(St.Settings); }
-        if (MenuRow(new Rect(x, y + gap * 3f, rw, bh), "exit", Loc.T("pause.quit"), false)) LeaveMatchToMenu();
-        // the map button sits in the menu column: at the top left corner it read as a piece of hud left
-        // on the screen. The second map button (MAPS, the picker) is gone: picking a map mid match only
-        // restarts it, and the main menu already offers that.
-        if (ParaBtn(new Rect(W * 0.5f - rw * 0.26f, y + gap * 4.15f, rw * 0.52f, bh * 0.78f), Loc.T("pause.map"), false, false)) SetState(St.Map);
+        bool rtl = Loc.Arabic;
+        B3Back(0.70f);
+        Txt(new Rect(W * 0.075f, H * 0.090f, W * 0.85f, H * 0.055f), Loc.T("pause.title"), sSmall, FS(0.028f), B3Ink,
+            rtl ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft);
+        Txt(new Rect(W * 0.075f, H * 0.140f, W * 0.85f, H * 0.035f), Loc.T("pause.sub"), sSmall, FS(0.019f), B3Dim,
+            rtl ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft);
+        float colW = W * 0.52f, rowH = H * 0.060f;
+        float x = rtl ? W - W * 0.075f - colW : W * 0.075f;
+        float y = H * 0.300f;
+        if (B3Row(new Rect(x, y, colW, rowH * 1.25f), Loc.T("pause.resume"), true, true)) SetState(St.Playing);
+        y += rowH * 1.25f + rowH * 0.55f;
+        if (B3Row(new Rect(x, y, colW, rowH), Loc.T("pause.restart"), false, false)) StartGame();
+        y += rowH * 1.18f;
+        if (B3Row(new Rect(x, y, colW, rowH), Loc.T("settings.title"), false, false)) { settingsFrom = St.Paused; SetState(St.Settings); }
+        y += rowH * 1.18f;
+        if (B3Row(new Rect(x, y, colW, rowH), Loc.T("pause.map"), false, false)) SetState(St.Map);
+        y += rowH * 1.18f;
+        if (B3Row(new Rect(x, y, colW, rowH), Loc.T("pause.quit"), false, false)) LeaveMatchToMenu();
         // the A/B switch for the lighting: same camera, same frame, the night stack off and then on,
         // so two screenshots differ in nothing but the light. A development tool, so a build does not
         // draw it: DevHud is false there.
@@ -7418,11 +7474,18 @@ public partial class FpsGame : MonoBehaviour
     }
 
     // Arabic gets its own bundled font; the labels themselves come from the strings file.
+    // Arabic keeps the arabic face; every other language gets the condensed latin one the menus are
+    // laid out for. Barlow Condensed is OFL, so it ships inside the APK (Assets/Resources/Fonts).
     void ApplyFont()
     {
-        if (!Loc.Arabic) return;
-        var f = Resources.Load<Font>("Fonts/Tajawal-Regular");
-        if (f == null) { Debug.LogWarning("LOC: arabic font missing"); return; }
+        Font f;
+        if (Loc.Arabic)
+        {
+            f = Resources.Load<Font>("Fonts/NotoNaskhArabic");
+            if (f == null) f = Resources.Load<Font>("Fonts/Tajawal-Regular");
+        }
+        else f = Resources.Load<Font>("Fonts/BarlowCondensed-Medium");
+        if (f == null) { Debug.LogWarning("LOC: menu font missing"); return; }
         if (sBig != null) sBig.font = f;
         if (sMid != null) sMid.font = f;
         if (sSmall != null) sSmall.font = f;
