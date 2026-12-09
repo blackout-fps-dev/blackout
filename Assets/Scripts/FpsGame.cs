@@ -2041,7 +2041,7 @@ public partial class FpsGame : MonoBehaviour
             Say(ally, cCallDown, 0.9f, 4f);
         }
         v.deadT = 0f;
-        feedText.Add(Loc.F("hud.feedkill", Loc.Raw(by != null && by.team == TeamPlayer ? "hud.metro" : "hud.street"), Loc.Raw(v.team == TeamPlayer ? "hud.metro" : "hud.street")));
+        feedText.Add(Loc.F("hud.feedkill", FeedTeam(by != null && by.team == TeamPlayer), FeedTeam(v.team == TeamPlayer)));
         feedT.Add(4f); if (feedT.Count > 4) { feedT.RemoveAt(0); feedText.RemoveAt(0); }
     }
 
@@ -2916,6 +2916,9 @@ public partial class FpsGame : MonoBehaviour
         aiAggro = Mathf.Clamp(aiAggro + bias, AggroFloor, 1f);
         shotsFired = 0; shotsHit = 0; dmgTaken = 0f;
     }
+    // the team label in strings.txt carries a score slot ("YOUR TEAM  {0}"), and the kill feed was
+    // pasting the whole template into the line. Fill the slot with nothing and keep the name.
+    string FeedTeam(bool ours) { return Loc.F(ours ? "hud.metro" : "hud.street", "").Trim(); }
     readonly List<string> feedText = new List<string>(); readonly List<float> feedT = new List<float>();
 
     // touch buttons
