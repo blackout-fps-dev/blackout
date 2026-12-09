@@ -225,10 +225,12 @@ public static class MapKit
             MapRect row = stalls[i];
             float x0 = row.x0, x1 = row.x1, z0 = row.z0, z1 = row.z1;
             int j = i + 1;
-            // a row is every kiosk sharing the same z band: one rectangle spans the row, gaps and all
+            // a row is the kiosks sharing the same z band that also touch: merging across the gaps turned
+            // a whole alley into one solid band, so the map read as coloured stripes instead of a market
             while (j < stalls.Count
                    && Mathf.Abs(stalls[j].z0 - z0) < 0.6f
-                   && Mathf.Abs(stalls[j].z1 - z1) < 0.6f)
+                   && Mathf.Abs(stalls[j].z1 - z1) < 0.6f
+                   && stalls[j].x0 - x1 < 0.8f)
             {
                 x0 = Mathf.Min(x0, stalls[j].x0);
                 x1 = Mathf.Max(x1, stalls[j].x1);

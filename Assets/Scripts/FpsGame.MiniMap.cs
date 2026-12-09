@@ -35,11 +35,9 @@ public partial class FpsGame
     static readonly Color32 MMC_Roof = new Color32(146, 126, 96, 255);      // the roof, in the sun
     static readonly Color32 MMC_Edge = new Color32(20, 19, 16, 255);        // the line round a room
     static readonly Color32 MMC_Water = new Color32(33, 69, 90, 255);       // the sea
-    static readonly Color32[] MMC_Stall =
-    {
-        new Color32(62, 107, 78, 255), new Color32(138, 90, 58, 255), new Color32(46, 90, 114, 255),
-        new Color32(122, 46, 46, 255), new Color32(110, 106, 58, 255), new Color32(92, 84, 108, 255)
-    };
+    // one quiet tone for the stalls. Six saturated colours picked per pixel by a hash painted the whole
+    // map as coloured stripes and buried the streets and the blocks under them.
+    static readonly Color32 MMC_Stall = new Color32(112, 98, 78, 255);   // a kiosk, a step above the street
 
     // Bake the map into a texture once. Called when a level is built; also called lazily from the
     // draw path, so a map added later without wiring anything still gets a minimap.
@@ -168,7 +166,7 @@ public partial class FpsGame
             case 3: return MMC_Pass;
             case 4: return MMC_Track;
             case 5: return MMC_Plaza;
-            case 6: return MMC_Stall[Mathf.Abs(px * 7 + pz * 13) % MMC_Stall.Length];   // a stall
+            case 6: return MMC_Stall;   // a stall
             case 7: return MMC_Shop;
             case 8: return MMC_Roof;
             case 9: return MMC_Water;
