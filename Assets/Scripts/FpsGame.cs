@@ -3278,7 +3278,11 @@ public partial class FpsGame : MonoBehaviour
     class Wpn { public string name; public int mag, reserveMax; public float cd, dmg, reloadTime, spreadBase, kick; public bool auto; }
     readonly Wpn[] wpns = {
         new Wpn { name = "RIFLE", mag = 30, reserveMax = 150, cd = 0.085f, dmg = 34f, reloadTime = 2.0f, spreadBase = 0.5f, kick = 0.55f, auto = true },
-        new Wpn { name = "PISTOL", mag = 12, reserveMax = 60, cd = 0.20f, dmg = 30f, reloadTime = 1.4f, spreadBase = 0.35f, kick = 0.9f, auto = false },
+        // the TT-33 is the pistol in the hand now, so the numbers are the pistol's: eight in the
+        // magazine and four magazines carried. The reload is 3.3 s because that is the length of the
+        // package's Reload_Full clip, and the clip is driven off this timer: at the old 1.4 s the
+        // magazine would come out at double speed.
+        new Wpn { name = "PISTOL", mag = 8, reserveMax = 32, cd = 0.20f, dmg = 30f, reloadTime = 3.3f, spreadBase = 0.35f, kick = 0.9f, auto = false },
         new Wpn { name = "SMG", mag = 32, reserveMax = 160, cd = 0.065f, dmg = 22f, reloadTime = 1.8f, spreadBase = 0.7f, kick = 0.38f, auto = true },
         new Wpn { name = "SHOTGUN", mag = 6, reserveMax = 36, cd = 0.85f, dmg = 15f, reloadTime = 2.6f, spreadBase = 1.0f, kick = 2.2f, auto = false },
         new Wpn { name = "KNIFE", mag = 1, reserveMax = 0, cd = 0.62f, dmg = 150f, reloadTime = 0f, spreadBase = 0f, kick = 0.35f, auto = false },
@@ -4643,12 +4647,29 @@ public partial class FpsGame : MonoBehaviour
             // replaces: the old code played the AK's pistol pose, which is a rifle grip with the rifle
             // hidden, and the fingers were never on the pistol's grip.
             bool tt = curW == 1;
-            if (tt && tt33 == null) tt33 = Tt33Rig.Attach(cam, transform, LookUniform);
+            // parented to the camera, the way the rifle rig is: a view model under the player root
+            // would stay put while the head turned
+            if (tt && tt33 == null) tt33 = Tt33Rig.Attach(cam, cam, LookUniform);
             if (tt33 != null)
             {
                 if (tt33.gameObject.activeSelf != tt) tt33.gameObject.SetActive(tt);
                 if (handsRig != null && handsRig.gameObject.activeSelf == tt) handsRig.gameObject.SetActive(!tt);
-                if (tt) tt33.Drive(dt, ae, rp01, sprintT, bobBlend, stridePhase);
+                // the code-built pistol that used to stand in this slot is not the gun on screen any
+                // more, so its renderers go off while the package is drawn and come back when it is not
+                if (wpnRend != null)
+                    for (int i = 0; i < wpnRend.Length; i++)
+                        if (wpnRend[i] != null && wpnRend[i].enabled == tt) wpnRend[i].enabled = !tt;
+                if (tt)
+                {
+                    tt33.Drive(dt, ae, rp01, sprintT, bobBlend, stridePhase);
+                    // the flash, the smoke and the tracer all leave from this transform, so it is put
+                    // on the package's own bore rather than on the stand-in weapon's guessed offset
+                    if (muzzle != null && tt33.MuzzlePoint != null)
+                    {
+                        muzzle.position = tt33.MuzzlePoint.position;
+                        muzzle.rotation = tt33.MuzzlePoint.rotation;
+                    }
+                }
             }
             // and the support hand is solved onto the foregrip of the weapon that is actually held.
             // The AK keeps its authored grip: that one was made by the artist on that rifle.

@@ -22,14 +22,18 @@ public class Tt33Rig : MonoBehaviour
     static readonly float[] ReloadCueAt = { 0.90f, 2.15f, 2.96f, 3.25f };
     static readonly string[] ReloadCueName = { "mag_out", "mag_in", "slide_back", "slide_forward" };
 
-    Transform camT, muzzle, frontSight, rearSight, armR, armL, magOld, magNew, slide;
+    Transform camT, muzzle, frontSight, rearSight, armR, armL, magOld, magNew, slide, model;
+    Vector3 hipPos; Quaternion hipRot;
+    // how far in front of the eye the rear sight sits when the sights are up: the eye relief of a
+    // view model, not of a real pistol held at arm's length
+    const float EyeRelief = 0.20f;
     Animator anim;
     PlayableGraph graph;
     AnimationMixerPlayable mix;
     AnimationClip[] cl = new AnimationClip[8];
     float[] wt = new float[8];
     float aimT, fireT, equipT, reloadLast = -1f;
-    int cuesFired;
+    int cuesFired; bool sightLogged;
     bool built;
 
     enum C { Idle, AimIn, AimIdle, AimOut, Fire, AimFire, Reload, Equip }
@@ -62,6 +66,7 @@ public class Tt33Rig : MonoBehaviour
         camT = cam;
         var inst = Instantiate(pf);
         inst.name = "TT33Model";
+        model = inst.transform;
         inst.transform.SetParent(transform, false);
         foreach (var t in inst.GetComponentsInChildren<Transform>())
         {
@@ -140,6 +145,8 @@ public class Tt33Rig : MonoBehaviour
             }
         }
 
+        hipPos = model.localPosition;
+        hipRot = model.localRotation;
         int rends = 0, mats2 = 0;
         foreach (var r0 in inst.GetComponentsInChildren<Renderer>()) { if (r0 == null) continue; rends++; mats2 += r0.sharedMaterials.Length; }
         built = true;
@@ -202,9 +209,34 @@ public class Tt33Rig : MonoBehaviour
             }
         }
         for (int i = 0; i < wt.Length; i++) mix.SetInputWeight(i, wt[i]);
+        AlignSights(aimT);
         // the walk cycle is carried by the body under the view model, so the rig only takes a small
         // amount of bob here: a view model that sways on its own reads as detached from the player
         transform.localPosition = new Vector3(Mathf.Sin(stride) * 0.004f * bob, -Mathf.Abs(Mathf.Cos(stride)) * 0.004f * bob, 0f);
+    }
+
+    // The sights the package names are the ones used here: the rear sight is put on the camera axis at
+    // the eye relief distance and the model is turned until the line from the rear sight to the front
+    // sight is the camera's forward axis. Nothing is measured off the old rifle's numbers, and the
+    // remaining error is logged once so a build says how far off the two sights actually are.
+    void AlignSights(float t)
+    {
+        if (model == null) return;
+        model.localPosition = hipPos;
+        model.localRotation = hipRot;
+        if (t <= 0.001f || camT == null || rearSight == null || frontSight == null) return;
+        Vector3 line = frontSight.position - rearSight.position;
+        if (line.sqrMagnitude < 1e-8f) return;
+        Quaternion fix = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(line.normalized, camT.forward), t);
+        model.rotation = fix * model.rotation;
+        Vector3 want = camT.position + camT.forward * EyeRelief;
+        model.position += (want - rearSight.position) * t;
+        if (!sightLogged)
+        {
+            sightLogged = true;
+            float off = Vector3.Distance(rearSight.position, want);
+            Debug.Log("TT33: sights aligned, rear_sight_to_eye=" + off.ToString("F3") + " m, front_to_rear=" + line.magnitude.ToString("F3") + " m");
+        }
     }
 
     float Length(int i) { return cl[i] != null ? Mathf.Max(0.05f, cl[i].length) : 1f; }
