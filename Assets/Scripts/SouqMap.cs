@@ -100,7 +100,7 @@ public static class SouqMap
         MapKit.B(MinX + 3f, MaxX - 3f, 0f, 0.04f, B1a, B1b, "Dirt", false);
         MapKit.B(MinX + 3f, MaxX - 3f, 0f, 0.04f, B3a, B3b, "Dirt", false);
         // the hall floor: worn tiles, with a step up at each end
-        MapKit.B(-50f, 50f, 0f, 0.06f, HLa, HLb, "Tile", false);
+        MapKit.B(-50f, 50f, 0f, 0.06f, HLa, HLb, "Pave", false);
         // puddles where the drainage fails, and the old drains themselves
         for (int i = 0; i < 9; i++)
         {

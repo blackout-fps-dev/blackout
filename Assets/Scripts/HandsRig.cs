@@ -43,8 +43,17 @@ public class HandsRig : MonoBehaviour
     float blendT = 1f, aim, shootLen = 0.2f, reloadLen = 1f, backT;
     // 0.35 is the size the capture picked: at life size the rifle covered half the screen, and 0.28
     // made it too small to read. The rest of the fields are the capture's, judged in one build.
-    Vector3 bias, biasEul; float biasScale = 0.35f, alignLogT;
+    Vector3 bias, biasEul; float biasScale = 1f, alignLogT;
     Quaternion alignLocal = Quaternion.identity; bool alignKept; int alignFrames;
+    // sight geometry, measured from the model itself at bind pose (see BindSights)
+    Transform handBoneR;
+    bool sightsBound;
+    Vector3 rifLocalFwd, rifLocalUp, rearLocal, frontLocal;
+    Vector3 posFix;
+    // where the top of the rear sight sits in camera space: low and to the right at the hip, and on the
+    // centre line just under the crosshair when aiming, so the back and front sights are on the eye line
+    static readonly Vector3 HipSight = new Vector3(0.17f, -0.10f, 0.92f);
+    static readonly Vector3 AdsSight = new Vector3(0f, -0.004f, 0.22f);
     bool ready;
     // the model's own rifle is drawn only while the AK is the weapon in hand. Every other weapon is
     // the game's own mesh, so a second rifle on screen was the whole reason the grip read wrong.
@@ -91,6 +100,7 @@ public class HandsRig : MonoBehaviour
             if (upArmL == null && t.name.StartsWith("UpArm_L")) upArmL = t;
             if (foreArmL == null && t.name.StartsWith("Forearm_L")) foreArmL = t;
             if (handBoneL == null && t.name.StartsWith("Hand_L")) handBoneL = t;
+            if (handBoneR == null && t.name.StartsWith("Hand_R")) handBoneR = t;
         }
 
         anim = inst.GetComponentInChildren<Animator>();
@@ -175,6 +185,7 @@ public class HandsRig : MonoBehaviour
         // scale source either: a skinned mesh reports a tiny bind pose box, which made the first attempt
         // scale the whole rig up and put the camera inside the arm.
         Debug.Log("HANDS: rig left at life size, rifle renderers " + gunRenderers.Length);
+        BindSights();
         Apply(want, true);
         ready = true;
         Debug.Log("HANDS: rig up, renderers " + inst.GetComponentsInChildren<Renderer>().Length
@@ -183,6 +194,40 @@ public class HandsRig : MonoBehaviour
             + ", muzzle " + (muzzleT != null ? muzzleT.name : "NONE")
             + ", controller " + (ctrl != null ? ctrl.name : "NONE")
             + ", clips " + (ctrl != null ? ctrl.animationClips.Length : 0));
+    }
+
+    // The rifle's own axes and sights, read off the model at bind pose. Everything is measured from the
+    // model's bones, so nothing here depends on how the importer flipped the axes: the forward direction
+    // is the line from the right hand (pistol grip) to the left hand (handguard), and up is the model's up.
+    // The sight positions are the numbers in the glTF mesh (rear sight top and front post top are both
+    // 0.202 m above the floor line, 0.33 m and 0.83 m along the rifle), taken relative to the Rif bone at
+    // (-0.043, 0.121, 0.309) m, and scaled by how long the hand-to-hand span really is in this import.
+    void BindSights()
+    {
+        if (rifleBody == null || handBoneL == null || handBoneR == null || root == null)
+        {
+            Debug.Log("HANDS: sights NOT bound, bones rifle=" + (rifleBody != null) + " handL=" + (handBoneL != null) + " handR=" + (handBoneR != null));
+            return;
+        }
+        Vector3 up0 = root.up;
+        Vector3 raw = handBoneL.position - handBoneR.position;
+        float span = raw.magnitude;
+        if (span < 1e-5f) { Debug.Log("HANDS: sights NOT bound, hands on the same point"); return; }
+        float u = span / 0.4802f;   // the authored hand-to-hand span is 0.4802 m
+        Vector3 fwd0 = raw - Vector3.Dot(raw, up0) * up0;
+        if (fwd0.sqrMagnitude < 1e-8f) { Debug.Log("HANDS: sights NOT bound, no horizontal span"); return; }
+        fwd0.Normalize();
+        Vector3 right0 = Vector3.Cross(up0, fwd0);   // the player's right; the glTF +x axis is his left
+        Vector3 p0 = rifleBody.position;
+        Vector3 rearW = p0 + (fwd0 * (0.330f - 0.30916f) + up0 * (0.2019f - 0.12086f) - right0 * 0.04307f) * u;
+        Vector3 frontW = p0 + (fwd0 * (0.830f - 0.30916f) + up0 * (0.2031f - 0.12086f) - right0 * 0.04307f) * u;
+        rifLocalFwd = rifleBody.InverseTransformDirection(fwd0);
+        rifLocalUp = rifleBody.InverseTransformDirection(up0);
+        rearLocal = rifleBody.InverseTransformPoint(rearW);
+        frontLocal = rifleBody.InverseTransformPoint(frontW);
+        sightsBound = true;
+        Debug.Log("HANDS: sights bound, unit " + u.ToString("F3") + " (1 = metres), forward " + fwd0.ToString("F2")
+            + ", rear " + rearW.ToString("F3") + ", front " + frontW.ToString("F3") + ", rifle bone " + p0.ToString("F3"));
     }
 
     public void SetGrip(Grip g)
@@ -212,7 +257,7 @@ public class HandsRig : MonoBehaviour
         if (!ready) return;
         aim = Mathf.Clamp01(a);
         var p = Poses[(int)want];
-        Vector3 target = Vector3.Lerp(p.pos, p.aimPos, aim);
+        Vector3 target = (sightsBound && want == Grip.Rifle) ? p.pos : Vector3.Lerp(p.pos, p.aimPos, aim);
         Vector3 eul = Vector3.Lerp(p.eul, Vector3.zero, aim);
         if (blendT < 1f)
         {
@@ -238,33 +283,42 @@ public class HandsRig : MonoBehaviour
         // Rather than guess three angles and burn a build per guess, the barrel is measured every frame
         // and the rig is turned until it points where the camera looks. The hands come with it, so the
         // authored grip is untouched.
-        if (want == Grip.Rifle && muzzleT != null && root != null && camT != null)
+        if (want == Grip.Rifle && sightsBound && rifleBody != null && camT != null)
         {
-            // receiver to muzzle is the rifle's axis: the model root sits at the body, not at the
-            // receiver, and measuring from it turned the rifle side-on in the frame
-            Vector3 from = rifleBody != null ? rifleBody.position : root.position;
-            Vector3 barrel = muzzleT.position - from;
-            if (barrel.sqrMagnitude > 0.0001f)
+            // The rifle's forward and up are measured on the model, then the rig is turned so the rifle points
+            // where the camera looks with its top square to the camera (no roll). The turn is measured once, a few
+            // frames in, and kept as a fixed turn: measuring every frame cancelled the clip's own movement. The
+            // rear sight is then put at a fixed place in camera space, low and right at the hip and on the
+            // centre line when aiming, so the sights line up with the eye.
+            alignFrames++;
+            Vector3 pivot = rifleBody.position;
+            if (!alignKept && alignFrames >= 4)
             {
-                // The barrel is measured ONCE, a few frames in, and the turn is kept as a fixed turn
-                // relative to the camera. Measuring every frame made the clip's own movement (idle sway,
-                // the shot, the reload) get cancelled and re-applied about a pivot far from the rifle,
-                // which is the whole weapon shaking and hunting in the frame.
-                alignFrames++;
-                if (!alignKept && alignFrames >= 4)
+                Vector3 F = rifleBody.TransformDirection(rifLocalFwd), U = rifleBody.TransformDirection(rifLocalUp);
+                Quaternion cur = Quaternion.LookRotation(F, U);
+                Quaternion d0 = camT.rotation * Quaternion.Inverse(cur);
+                alignLocal = Quaternion.Inverse(camT.rotation) * d0 * camT.rotation;
+                transform.rotation = d0 * transform.rotation;
+                transform.position += pivot - rifleBody.position;
+                Vector3 sNow = camT.InverseTransformPoint(rifleBody.TransformPoint(rearLocal));
+                posFix = HipSight - sNow;
+                alignKept = true;
+                transform.position += camT.TransformVector(posFix);
+                Debug.Log("HANDS: sights aligned once, turn euler " + d0.eulerAngles.ToString("F1") + ", shift " + posFix.ToString("F3")
+                    + ", rear sight in camera space before " + sNow.ToString("F3"));
+            }
+            else if (alignKept)
+            {
+                Quaternion delta = camT.rotation * alignLocal * Quaternion.Inverse(camT.rotation);
+                transform.rotation = delta * transform.rotation;
+                transform.position += pivot - rifleBody.position;
+                transform.position += camT.TransformVector(posFix + (AdsSight - HipSight) * aim);
+                if (alignLogT <= 0f)
                 {
-                    Quaternion d0 = Quaternion.FromToRotation(barrel.normalized, camT.forward);
-                    alignLocal = Quaternion.Inverse(camT.rotation) * d0 * camT.rotation;
-                    alignKept = true;
-                    Debug.Log("HANDS: barrel measured once " + barrel.normalized.ToString("F2") + ", fixed turn euler " + d0.eulerAngles.ToString("F1"));
-                }
-                if (alignKept)
-                {
-                    Quaternion delta = camT.rotation * alignLocal * Quaternion.Inverse(camT.rotation);
-                    // turn about the receiver, which is where the hands are, so the rifle stays put
-                    Vector3 pivot = from;
-                    transform.rotation = delta * transform.rotation;
-                    transform.position += pivot - (rifleBody != null ? rifleBody.position : root.position);
+                    alignLogT = 2f;
+                    Vector3 sr = camT.InverseTransformPoint(rifleBody.TransformPoint(rearLocal));
+                    Vector3 sf = camT.InverseTransformPoint(rifleBody.TransformPoint(frontLocal));
+                    Debug.Log("HANDS: sights in camera space, aim " + aim.ToString("F2") + " rear " + sr.ToString("F3") + " front " + sf.ToString("F3"));
                 }
             }
         }

@@ -285,7 +285,7 @@ public partial class FpsGame
         DrawMiniMapThemed(new Rect(mmX, mmY, mmS, mmS));
 
         // temporary ground readout, first fifteen seconds of a match only
-        if (groundDbgT > 0f && groundDbgN > 0)
+        if (DevHud && groundDbgT > 0f && groundDbgN > 0)
         {
             for (int i = 0; i < groundDbgN; i++)
                 Txt(new Rect(W * 0.02f, H * 0.20f + i * H * 0.022f, W * 0.6f, H * 0.022f), groundDbg[i], hSmall, FS(0.016f), new Color(1f, 0.95f, 0.4f, 0.85f), TextAnchor.MiddleLeft);

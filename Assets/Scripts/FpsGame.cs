@@ -3936,7 +3936,22 @@ public partial class FpsGame : MonoBehaviour
 
     void HandHold(float dt, float ae)
     {
-        if (handsRig != null && handsRig.Ready)
+        // The authored hands and rifle are right for the AK only. Every other weapon is the game's own mesh,
+        // and the hands that hold it have to move with it, so they are the old arms that follow the weapon
+        // object; the rig is switched off for them instead of holding an AK that is not there.
+        bool rigOk = handsRig != null && handsRig.Ready;
+        bool useRig = rigOk && curW == 0;
+        if (rigOk)
+        {
+            if (handsRig.gameObject.activeSelf != useRig) handsRig.gameObject.SetActive(useRig);
+            if (armRoot != null && armRoot.gameObject.activeSelf == useRig) armRoot.gameObject.SetActive(!useRig);
+            if (!useRig && modelRifleOn)
+            {
+                modelRifleOn = false;
+                if (wpnRend != null) for (int i = 0; i < wpnRend.Length; i++) if (wpnRend[i] != null) wpnRend[i].enabled = true;
+            }
+        }
+        if (useRig)
         {
             if (handsGripOverride < 0)
                 handsRig.SetGrip(curW == 4 ? HandsRig.Grip.Knife : (curW == 1 ? HandsRig.Grip.Pistol : HandsRig.Grip.Rifle));
@@ -5701,7 +5716,7 @@ public partial class FpsGame : MonoBehaviour
         DrawMiniMap(new Rect(mmX, mmY, mmS, mmS));
 
         // temporary ground readout, first fifteen seconds of a match only
-        if (groundDbgT > 0f && groundDbgN > 0)
+        if (DevHud && groundDbgT > 0f && groundDbgN > 0)
         {
             for (int i = 0; i < groundDbgN; i++)
                 Txt(new Rect(W * 0.02f, H * 0.20f + i * H * 0.022f, W * 0.6f, H * 0.022f), groundDbg[i], sSmall, FS(0.016f), new Color(1f, 0.95f, 0.4f, 0.85f), TextAnchor.MiddleLeft);
