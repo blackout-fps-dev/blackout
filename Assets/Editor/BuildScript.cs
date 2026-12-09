@@ -71,6 +71,18 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         // exponential fog. Guarded, because a graphics pass must never be able to fail the build.
         try { BlackoutNightSetup.SetupNight(); Debug.Log("GFX: night lighting applied"); }
         catch (System.Exception e) { Debug.LogWarning("GFX: night setup failed: " + e.Message); }
+#if UNITY_POST_PROCESSING_STACK_V2
+        try { BlackoutPostFXSetup.Run(); } catch (System.Exception e) { Debug.LogWarning("GFX: postfx resources: " + e.Message); }
+#endif
+        try { BlackoutHandsSetup.Run(); } catch (System.Exception e) { Debug.LogWarning("HANDS: setup failed: " + e.Message); }
+        try { GunRigLog.Run(); } catch (System.Exception e) { Debug.LogWarning("MUZZLE: probe failed: " + e.Message); }
+        // the strings table is loaded at runtime, so its completeness check only ever ran on the phone;
+        // loading it here puts the same line in the build log where it can be read
+        try { Loc.Load(); } catch (System.Exception e) { Debug.LogWarning("LocCheck: " + e.Message); }
+        try { ExtractArmsClips(); } catch (System.Exception e) { Debug.LogWarning("ARMCLIPS: " + e.Message); }
+        try { BuildTemplateArmsAnimator(); } catch (System.Exception e) { Debug.LogWarning("TPLARMS: " + e.Message); }
+        // the street block runs last: it throws on purpose when it cannot publish, and when it sat
+        // higher up that throw skipped the hands, the post fx, the arm clips and the string check.
         // this branch exists to photograph the street block; the scene is built here so the capture
         // process finds it already on disk
         if (BlackoutCityOnly)
@@ -82,16 +94,6 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
             BlackoutEgyptBlockBuilder.PublishToResources();
             Debug.Log("CITY: egyptian street block built and published into Resources");
         }
-#if UNITY_POST_PROCESSING_STACK_V2
-        try { BlackoutPostFXSetup.Run(); } catch (System.Exception e) { Debug.LogWarning("GFX: postfx resources: " + e.Message); }
-#endif
-        try { BlackoutHandsSetup.Run(); } catch (System.Exception e) { Debug.LogWarning("HANDS: setup failed: " + e.Message); }
-        try { GunRigLog.Run(); } catch (System.Exception e) { Debug.LogWarning("MUZZLE: probe failed: " + e.Message); }
-        // the strings table is loaded at runtime, so its completeness check only ever ran on the phone;
-        // loading it here puts the same line in the build log where it can be read
-        try { Loc.Load(); } catch (System.Exception e) { Debug.LogWarning("LocCheck: " + e.Message); }
-        try { ExtractArmsClips(); } catch (System.Exception e) { Debug.LogWarning("ARMCLIPS: " + e.Message); }
-        try { BuildTemplateArmsAnimator(); } catch (System.Exception e) { Debug.LogWarning("TPLARMS: " + e.Message); }
     }
 
     // The template arms are a finished viewmodel, but their animation only plays if the clip is wired as

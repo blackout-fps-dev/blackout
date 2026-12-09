@@ -117,6 +117,18 @@ public class BlackoutEgyptBlockBuilder : EditorWindow
         Directory.CreateDirectory(MatDir);
         Directory.CreateDirectory(PrefabDir);
         Directory.CreateDirectory(SceneDir);
+        // the three folders above are gitignored, so on a fresh checkout they are made here for the
+        // first time and the AssetDatabase has never seen them. Saving a prefab or a scene into a
+        // folder the database does not know fails without throwing, which is how the street block
+        // ended up "not written" on a build machine while working by hand.
+        AssetDatabase.Refresh();
+        foreach (var dir in new[] { MatDir, PrefabDir, SceneDir })
+        {
+            if (AssetDatabase.IsValidFolder(dir)) continue;
+            Debug.LogError("CITY: " + dir + " still unknown to the AssetDatabase after creating it");
+            Directory.CreateDirectory(dir);
+            AssetDatabase.Refresh();
+        }
 
         if (!LoadFacadeKit())
         {
@@ -146,7 +158,14 @@ public class BlackoutEgyptBlockBuilder : EditorWindow
 
         // prefab
         string prefabPath = PrefabDir + "/BlackoutEgyptBlock.prefab";
-        PrefabUtility.SaveAsPrefabAsset(blockRoot.gameObject, prefabPath);
+        var savedPrefab = PrefabUtility.SaveAsPrefabAsset(blockRoot.gameObject, prefabPath);
+        AssetDatabase.SaveAssets();
+        AssetDatabase.Refresh();
+        if (savedPrefab == null || !File.Exists(prefabPath))
+            Debug.LogError("CITY: prefab save came back " + (savedPrefab == null ? "null" : "not null") +
+                           " but " + prefabPath + " is not on disk");
+        else
+            Debug.Log("CITY: prefab written " + prefabPath + " (" + new FileInfo(prefabPath).Length + " bytes)");
 
         string scenePath = SceneDir + "/BlackoutEgyptBlock.unity";
         EditorSceneManager.SaveScene(scene, scenePath);
@@ -190,7 +209,17 @@ public class BlackoutEgyptBlockBuilder : EditorWindow
         const string src = PrefabDir + "/BlackoutEgyptBlock.prefab";
         const string dst = "Assets/Resources/Maps/BlackoutEgyptBlock.prefab";
         if (!File.Exists(src))
-            throw new System.Exception("CITY: " + src + " was not written, refusing to build without the street block");
+        {
+            // the block is built earlier in the same session, so a missing prefab here means that
+            // build did not reach its save. Try once more before failing, and say what was missing.
+            Debug.LogWarning("CITY: " + src + " missing, rebuilding the street block once");
+            try { Build(); } catch (System.Exception e) { Debug.LogError("CITY: rebuild threw " + e); }
+            AssetDatabase.Refresh();
+        }
+        if (!File.Exists(src))
+            throw new System.Exception("CITY: " + src + " was not written, refusing to build without the street block" +
+                " (facade kit " + (File.Exists(ModelDir + "/modular_urban_apartments_facade.fbx") ? "present" : "MISSING") +
+                ", Prefabs folder " + (AssetDatabase.IsValidFolder(PrefabDir) ? "ok" : "MISSING") + ")");
         if (!AssetDatabase.IsValidFolder("Assets/Resources")) AssetDatabase.CreateFolder("Assets", "Resources");
         if (!AssetDatabase.IsValidFolder("Assets/Resources/Maps")) AssetDatabase.CreateFolder("Assets/Resources", "Maps");
         AssetDatabase.DeleteAsset(dst);
