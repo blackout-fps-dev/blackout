@@ -7,7 +7,7 @@ public class Sfx : MonoBehaviour
 {
     public static Sfx I;
 
-    AudioSource a, b, c, bedW, bedR;   // a: one shots, b: heartbeat, c: ear ring, bedW/bedR: ambience
+    AudioSource a, b, c, bedW, bedR, bedC, bedS;   // a: one shots, b: heartbeat, c: ear ring, the bed* ones: ambience
     AudioClip hitBody, hitHead, hitKill, hitKnife, pain, gasp, pickup, reward, streak, reloadC, emptyC, distant;
     AudioClip[] stepHard, stepTile, stepMetal;
     AudioClip[] stepAsphalt, stepDirt, stepSand, stepGravel, stepWood;
@@ -18,7 +18,7 @@ public class Sfx : MonoBehaviour
     AudioClip uiClick, uiBack, uiHover, windBed, roomBed;
     AudioClip[] casingAsphalt, casingMetal, casingWood, doorOpen, doorClose, doorKnock, doorBreak;
     AudioClip[] magOutLong, boltPull, chargeHandle, weaponSwitch, weaponReady, gearC;
-    AudioClip cityBed, humBed, battleBed;
+    AudioClip cityBed, humBed, battleBed, seaBed;
     AudioClip heart, ring;
     float heartT, ambT, ringT;
     int lastHard = -1, lastTile = -1, lastMetal = -1;
@@ -120,7 +120,7 @@ public class Sfx : MonoBehaviour
             chargeHandle[i] = L("charge_handle" + (i + 1)); weaponReady[i] = L("weapon_ready" + (i + 1));
         }
         for (int i = 0; i < 3; i++) { weaponSwitch[i] = L("weapon_switch" + (i + 1)); gearC[i] = L("gear" + (i + 1)); }
-        cityBed = R("amb_city"); humBed = R("amb_hum"); battleBed = R("amb_battle");
+        cityBed = R("amb_city"); humBed = R("amb_hum"); battleBed = R("amb_battle"); seaBed = R("amb_sea");
         grenThrow = L("gren_throw"); impactHard = L("impact_hard"); gibs = L("gibs");
         impactMetal = L("impact_metal"); impactWood = L("impact_wood"); impactDirt = L("impact_dirt");
         jumpC = L("jump1"); fallC = L("fall1"); distantFire = L("distant_fire");
@@ -128,10 +128,20 @@ public class Sfx : MonoBehaviour
         windBed = R("amb_wind"); roomBed = R("amb_room");
         bedW = gameObject.AddComponent<AudioSource>(); bedW.playOnAwake = false; bedW.spatialBlend = 0f; bedW.loop = true;
         bedR = gameObject.AddComponent<AudioSource>(); bedR.playOnAwake = false; bedR.spatialBlend = 0f; bedR.loop = true;
-        bedW.clip = windBed; bedR.clip = roomBed;
-        bedW.volume = 0f; bedR.volume = 0f;
+        // the street used to be wind and a distant firefight only, which left the long gaps between
+        // shots sounding empty. The city bed is the layer that fills them: traffic and a far crowd,
+        // held low enough to sit under the wind instead of competing with it.
+        bedC = gameObject.AddComponent<AudioSource>(); bedC.playOnAwake = false; bedC.spatialBlend = 0f; bedC.loop = true;
+        // the sea is the layer under both of them: the district is a port street, and the surf is what
+        // makes the gaps between gunshots a place rather than silence
+        bedS = gameObject.AddComponent<AudioSource>(); bedS.playOnAwake = false; bedS.spatialBlend = 0f; bedS.loop = true;
+        bedS.clip = seaBed; bedS.volume = 0f;
+        if (seaBed != null) bedS.Play();
+        bedW.clip = windBed; bedR.clip = roomBed; bedC.clip = cityBed;
+        bedW.volume = 0f; bedR.volume = 0f; bedC.volume = 0f;
         if (windBed != null) bedW.Play();
         if (roomBed != null) bedR.Play();
+        if (cityBed != null) bedC.Play();
         heart = Heartbeat(); ring = Ring();
         b.clip = heart; b.volume = 0f; b.Play();
     }
@@ -433,8 +443,10 @@ public class Sfx : MonoBehaviour
         }
         // the bed follows the player: wind on the street, a room tone under it
         float dt = Time.unscaledDeltaTime;
-        if (bedW != null) bedW.volume = Mathf.MoveTowards(bedW.volume, (indoor ? 0f : 0.17f) * Vol, dt * 0.4f);
+        if (bedW != null) bedW.volume = Mathf.MoveTowards(bedW.volume, (indoor ? 0f : 0.15f) * Vol, dt * 0.4f);
         if (bedR != null) bedR.volume = Mathf.MoveTowards(bedR.volume, (indoor ? 0.26f : 0f) * Vol, dt * 0.4f);
+        if (bedC != null) bedC.volume = Mathf.MoveTowards(bedC.volume, (indoor ? 0.06f : 0.11f) * Vol, dt * 0.3f);
+        if (bedS != null) bedS.volume = Mathf.MoveTowards(bedS.volume, (indoor ? 0.02f : 0.13f) * Vol, dt * 0.25f);
     }
 
     // 58 Hz double thump, no assets needed

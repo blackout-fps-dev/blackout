@@ -144,3 +144,9 @@ Per-file source, cut position and licence: licenses.md in the pack.
 
 
 Batch 3 ambience & foley: BMacZero; HaelDB; Iwan Gabovitch; JaggedStone; Kresiek The Furry + isaiah658; LPC / OpenGameArt; Luke.RUSTLTD; OpenGameArt (CC0); rubberduck (all CC0 1.0)
+
+  amb_sea.ogg    the sea under the street. CC0 (public domain). Source: "Beach Ocean Waves"
+                 by jasinski, submitted by qubodup, OpenGameArt.org,
+                 https://opengameart.org/content/beach-ocean-waves
+                 Two of its four wave recordings, joined and crossfaded into a 22 s seamless
+                 loop, re-encoded to ogg here. CC0 needs no attribution; recorded anyway.
