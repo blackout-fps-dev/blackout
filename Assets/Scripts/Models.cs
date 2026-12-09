@@ -513,8 +513,16 @@ public class Human
         foreach (var s in srs) { s.updateWhenOffscreen = false; var lb = s.localBounds; lb.size = lb.size * 1.8f; s.localBounds = lb; }
         h.rs = inst.GetComponentsInChildren<Renderer>();
         h.headBone = useSoldier ? FindLike(inst.transform, "Head") : Find(inst.transform, "Head");
-        h.handBone = useSoldier ? FindLike(inst.transform, "RightHand") : Find(inst.transform, "hand_r");
-        if (h.handBone == null) h.handBone = FindLike(inst.transform, "hand");
+        // THE RIGHT HAND, by every name the rigs in this project use. The old fallback was a bare
+        // "hand", which matches LeftHand first in hierarchy order on most rigs and hangs the rifle
+        // off the wrong arm: the weapon is then either hidden behind the body or floating beside the
+        // shoulder with its laser still on. A model with no hand bone at all gets the forearm rather
+        // than a guess, and the log names the model so a build can say which one it was.
+        h.handBone = FindLike(inst.transform, "RightHand");
+        if (h.handBone == null) h.handBone = FindLike(inst.transform, "hand_r");
+        if (h.handBone == null) h.handBone = FindLike(inst.transform, "righthand");
+        if (h.handBone == null) h.handBone = FindLike(inst.transform, "RightForeArm");
+        if (h.handBone == null) h.handBone = FindLike(inst.transform, "LowerArm_R");
         var an = inst.GetComponent<Animator>(); if (an == null) an = inst.AddComponent<Animator>();
         an.runtimeAnimatorController = null; an.applyRootMotion = false; // off-screen soldiers stop evaluating their skeleton: on a phone that is a real frame back
                 an.cullingMode = AnimatorCullingMode.CullCompletely;
@@ -534,7 +542,10 @@ public class Human
             var holder = new GameObject("GunHolder").transform; holder.SetParent(parent, false);
             var g = UnityEngine.Object.Instantiate(gunPrefab); g.name = "EnemyGun";
             var gripAt = new Vector3(0f, 0.02f, 0.04f);
-            var gunRig = Models.FitGun(g, holder, 0.30f, gripAt);
+            // 0.30 m is shorter than the player's pistol (0.40 in GunLen), so the enemy weapon
+            // rendered as a stub of a black bar. A rifle is a rifle: the same 0.90 the player's
+            // rifle-class weapons use.
+            var gunRig = Models.FitGun(g, holder, 0.90f, gripAt);
             // MUZZLE: an empty child at the barrel's end, in the gun's own space (barrel on +Z), so the
             // flash and tracer can start from the weapon itself. The name is a contract with FpsGame.
             var muzzleGo = new GameObject("Muzzle").transform; muzzleGo.SetParent(holder, false);
@@ -557,7 +568,7 @@ public class Human
                 Vector3 worldPos = h.handBone.position + parent.forward * 0.02f - worldRot * gripAt;
                 holder.SetParent(h.handBone, true);
                 holder.rotation = worldRot; holder.position = worldPos;
-                Debug.Log("HUMANGUN gun on bone " + h.handBone.name + " local " + holder.localPosition.ToString("F3") + " euler " + holder.localEulerAngles.ToString("F0"));
+                Debug.Log("HUMANGUN " + inst.name + " gun on bone " + h.handBone.name + " local " + holder.localPosition.ToString("F3") + " euler " + holder.localEulerAngles.ToString("F0"));
             }
             // the PBR weapon packs ship without materials, so pull the one the editor built for it
             var gm = Resources.Load<Material>("Models/Guns/" + gunPrefab.name + "_Mat");
