@@ -2768,6 +2768,7 @@ public partial class FpsGame : MonoBehaviour
         {
             health = 0; dead = true; deadT = 0; Progress.EndRound(kills);
             BeginDeath();
+            streak = 0;
             lives--;
             if (lives <= 0) { matchWon = false; SetState(St.Over); }
         }
@@ -2826,6 +2827,9 @@ public partial class FpsGame : MonoBehaviour
     // it is lost. Both numbers are here so they are one edit to change.
     const int LivesMax = 3, WinKills = 25;
     int lives = LivesMax, matchKills;
+    // what the end screen reports: how long the match ran, and the longest run of kills without
+    // going down. Both are reset with the match.
+    float matchT; int streak, bestStreak;
     bool matchWon, deathByFall;
     // campaign: the mission's own progress, reset with the match
     float objT; int objWaves;
@@ -3152,7 +3156,7 @@ public partial class FpsGame : MonoBehaviour
         yield return Resources.UnloadUnusedAssets();
     }
 
-    void StartGame() { WaveNumber = 0; WaveTotal = 0; lives = LivesMax; matchKills = 0; matchWon = false; objT = 0f; objWaves = 0; Respawn(); SetState(St.Playing); groundDbgT = 15f; groundDbgRefresh = 0f; }
+    void StartGame() { WaveNumber = 0; WaveTotal = 0; lives = LivesMax; matchKills = 0; matchT = 0f; streak = 0; bestStreak = 0; matchWon = false; objT = 0f; objWaves = 0; Respawn(); SetState(St.Playing); groundDbgT = 15f; groundDbgRefresh = 0f; }
 
     // bloom and grading: one switch that the video tab drives
     void ApplyPost()
@@ -4228,6 +4232,7 @@ public partial class FpsGame : MonoBehaviour
         Progress.Tick();
         float raw = Time.unscaledDeltaTime;
         float dt = Mathf.Min(Time.deltaTime, 0.05f);
+        if (state == St.Playing) matchT += dt;
         FrameStats(raw);
         fpsSmooth = avgFps;
         MenuBackdrop.Ensure(transform);
@@ -4640,7 +4645,7 @@ public partial class FpsGame : MonoBehaviour
                 BloodBurst(hit.point, cam.forward, e.hp <= 0);
                 if (e.hp <= 0)
                 {
-                    kills++; matchKills++; hitKill = true; teamKills[TeamPlayer]++; Say(e, voiceDeath, 1f, 0f); Progress.AddKill(false);
+                    kills++; matchKills++; streak++; if (streak > bestStreak) bestStreak = streak; hitKill = true; teamKills[TeamPlayer]++; Say(e, voiceDeath, 1f, 0f); Progress.AddKill(false);
                     if (Mission.Cur.kind == Scenario.Assault && matchKills >= Mission.Cur.kills) { matchWon = true; SetState(St.Over); }
                     if (Sfx.I != null) { if (kills % 5 == 0) Sfx.I.Streak(); else if (kills % 3 == 0) Sfx.I.Reward(0.5f); }
                     if (e.h != null) { e.h.Die(); e.col.enabled = false; e.hcol.enabled = false; } else e.t.gameObject.SetActive(false);
@@ -4753,7 +4758,7 @@ public partial class FpsGame : MonoBehaviour
                 if (FpsSettings.blood > 0) { if (e.h != null) Human.Bloody(e.h.visual, 0.34f); else Human.Bloody(e.t, 0.34f); }
                 if (e.hp <= 0)
                 {
-                    kills++; matchKills++; hitKill = true; teamKills[TeamPlayer]++; Say(e, voiceDeath, 1f, 0f); Progress.AddKill(false);
+                    kills++; matchKills++; streak++; if (streak > bestStreak) bestStreak = streak; hitKill = true; teamKills[TeamPlayer]++; Say(e, voiceDeath, 1f, 0f); Progress.AddKill(false);
                     if (Mission.Cur.kind == Scenario.Assault && matchKills >= Mission.Cur.kills) { matchWon = true; SetState(St.Over); }
                     if (Sfx.I != null) { if (kills % 5 == 0) Sfx.I.Streak(); else if (kills % 3 == 0) Sfx.I.Reward(0.5f); }
                     if (e.h != null) { e.h.Die(); e.col.enabled = false; e.hcol.enabled = false; } else e.t.gameObject.SetActive(false);
@@ -5740,6 +5745,13 @@ public partial class FpsGame : MonoBehaviour
         Txt(new Rect(0, H * 0.315f, W, H * 0.05f), Loc.T(matchWon ? "match.win.sub" : "match.lose.sub"), sSmall, FS(0.023f), CDim, TextAnchor.MiddleCenter);
         Divider(W * 0.5f, H * 0.395f, W * 0.026f, Mathf.Max(2, H * 0.005f), CRedHot);
         Txt(new Rect(0, H * 0.43f, W, H * 0.045f), Mission.Line(matchKills, objT, objWaves, lives), sSmall, FS(0.024f), CDim, TextAnchor.MiddleCenter);
+        int accPct = shotsFired > 0 ? Mathf.RoundToInt(100f * shotsHit / shotsFired) : 0;
+        int tMin = Mathf.FloorToInt(matchT / 60f), tSec = Mathf.FloorToInt(matchT - tMin * 60f);
+        string statLine = (Loc.Arabic ? "قتلات " : "KILLS ") + matchKills
+            + (Loc.Arabic ? "   ·   دقة " : "   ·   ACC ") + accPct + "%"
+            + (Loc.Arabic ? "   ·   أطول سلسلة " : "   ·   BEST STREAK ") + bestStreak
+            + (Loc.Arabic ? "   ·   الوقت " : "   ·   TIME ") + tMin + ":" + tSec.ToString("00");
+        Txt(new Rect(0, H * 0.545f, W, H * 0.045f), statLine, sSmall, FS(0.022f), CInk, TextAnchor.MiddleCenter);
         Txt(new Rect(0, H * 0.49f, W, H * 0.045f), Loc.F("hud.points", Progress.points), sMid, FS(0.028f), CInk, TextAnchor.MiddleCenter);
         float bw = W * 0.34f, bh = H * 0.082f, gap = bh * 1.24f, x = W * 0.5f - bw * 0.5f, y = H * 0.60f;
         if (ParaBtn(new Rect(x, y, bw, bh), Loc.T("match.again"), true, true)) StartGame();
