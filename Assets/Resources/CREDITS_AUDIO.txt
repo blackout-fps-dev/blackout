@@ -4,6 +4,10 @@ Explosions: explosion.wav, explosion_1.wav, Chunky Explosion.mp3 - OpenGameArt, 
 Soldier shouts/grunts (pain, effort, death): "yelling sounds" pack - OpenGameArt, CC0
 Soldier voice callouts (Contact / Reloading / Grenade out / Taking fire / Man down / Move up / Cover me / Target down): generated for this project with a TTS voice, processed here (radio band-pass + drive), no third-party samples
 
-Music (bg_music.ogg, music_final.ogg, music_march.ogg, music_war.ogg): source unverified.
-  No licence record for these four files exists in this repository, and none was found in
-  the audio manifest. Do not publish until their source and licence are confirmed.
+Music, checked at the source on 2026-12-09:
+  music_war.ogg   "War Theme" - Spring Spring, CC0 1.0, https://opengameart.org/content/war-theme
+  music_final.ogg "The Final Battle" - skrjablin, CC0 1.0, https://opengameart.org/content/the-final-battle
+  music_march.ogg "Epic March Loop" - Eldritch Grim, CC0 1.0, https://opengameart.org/content/epic-march-loop
+  bg_music.ogg    the owner's own recording, sent by him
+  The match opens on music_war. No copyrighted track is in the rotation: the Battlefield 3
+  theme that was here for private test builds is deleted (commit 747b8bc).
