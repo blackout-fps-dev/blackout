@@ -1,0 +1,13 @@
+LIMINALPROPS FREE TT-33 PISTOL - LICENCE
+Copyright (c) 2026 LiminalProps. All rights reserved.
+
+YOU MAY
+  * Use this asset (model, textures, animations, and included TT-33 sound effects)
+    in unlimited commercial and non-commercial projects (games, videos, renders, prototypes).
+  * Modify, recolour, cut up, or combine the assets with other work.
+  * Ship the assets inside your finished compiled/packaged project.
+
+YOU MAY NOT
+  * Resell, redistribute, sublicense, or give away the raw asset files on their own
+    or as part of another asset pack, template, or starter kit.
+  * Claim original authorship of the unmodified asset files.

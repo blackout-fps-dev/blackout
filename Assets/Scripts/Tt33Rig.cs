@@ -1,0 +1,222 @@
+using UnityEngine;
+using UnityEngine.Animations;
+using UnityEngine.Playables;
+
+// The TT-33 view model: the pistol, its own two arms, and the eight clips that came with them.
+//
+// The package ships the arms holding the pistol, so this rig replaces the rifle rig while the pistol is
+// the weapon in hand instead of putting a pistol mesh into a rifle hold. The nodes the package names
+// are the ones this file binds to: Gun, ArmR, ArmL, MagOld, MagNew, TT33_MuzzleBore,
+// TT33_FrontSight, TT33_RearSight. Nothing here guesses an offset: the model is placed by the camera
+// node the package carries, the same way HandsRig is placed by the AK's own camera bone.
+//
+// Clips are played through Playables, the pattern Human already uses in this project, because a
+// runtime AnimatorController cannot be built in a player: eight clip playables go into one mixer and
+// the state machine here sets their weights. One-shots (Fire, Aim_Fire, Equip) are driven by a timer,
+// Reload_Full is driven by the game's own reload timer so the magazine comes out when the reload bar
+// says it does, and the two aim poses cross-fade on the aim value.
+public class Tt33Rig : MonoBehaviour
+{
+    const string ModelPath = "Hands/TT33/TT33_mobile";
+    // the package's own reload cues, in seconds into Reload_Full (Sound_Effects/timings.csv)
+    static readonly float[] ReloadCueAt = { 0.90f, 2.15f, 2.96f, 3.25f };
+    static readonly string[] ReloadCueName = { "mag_out", "mag_in", "slide_back", "slide_forward" };
+
+    Transform camT, muzzle, frontSight, rearSight, armR, armL, magOld, magNew, slide;
+    Animator anim;
+    PlayableGraph graph;
+    AnimationMixerPlayable mix;
+    AnimationClip[] cl = new AnimationClip[8];
+    float[] wt = new float[8];
+    float aimT, fireT, equipT, reloadLast = -1f;
+    int cuesFired;
+    bool built;
+
+    enum C { Idle, AimIn, AimIdle, AimOut, Fire, AimFire, Reload, Equip }
+
+    public Transform MuzzlePoint { get { return muzzle; } }
+    public Transform FrontSight { get { return frontSight; } }
+    public Transform RearSight { get { return rearSight; } }
+    public bool Ready { get { return built; } }
+
+    public static Tt33Rig Attach(Transform cam, Transform parent, Color uniform)
+    {
+        if (cam == null) return null;
+        var pf = Resources.Load<GameObject>(ModelPath);
+        if (pf == null)
+        {
+            // glTFast names the imported prefab after the file and puts it in the folder, so a missing
+            // one is a packaging problem, not a code problem, and the log has to say which
+            Debug.LogWarning("TT33: no prefab at Resources/" + ModelPath);
+            return null;
+        }
+        var go = new GameObject("Tt33Rig");
+        go.transform.SetParent(parent != null ? parent : cam, false);
+        var r = go.AddComponent<Tt33Rig>();
+        r.Build(pf, cam, uniform);
+        return r.Ready ? r : null;
+    }
+
+    void Build(GameObject pf, Transform cam, Color uniform)
+    {
+        camT = cam;
+        var inst = Instantiate(pf);
+        inst.name = "TT33Model";
+        inst.transform.SetParent(transform, false);
+        foreach (var t in inst.GetComponentsInChildren<Transform>())
+        {
+            string n = t.name;
+            if (muzzle == null && n.StartsWith("TT33_MuzzleBore")) muzzle = t;
+            if (frontSight == null && n.StartsWith("TT33_FrontSight")) frontSight = t;
+            if (rearSight == null && n.StartsWith("TT33_RearSight")) rearSight = t;
+            if (armR == null && n == "ArmR") armR = t;
+            if (armL == null && n == "ArmL") armL = t;
+            if (magOld == null && n == "MagOld") magOld = t;
+            if (magNew == null && n == "MagNew") magNew = t;
+            if (slide == null && n == "Slide") slide = t;
+        }
+        // the package's own camera node places the model, exactly as the AK's Head_Cam places HandsRig
+        var camNode = FindByName(inst.transform, "GameCam");
+        if (camNode != null && cam != null)
+        {
+            var p = transform;
+            p.rotation = cam.rotation * Quaternion.Inverse(camNode.rotation);
+            p.position = cam.position - (camNode.position - p.position) * 0f;
+        }
+        anim = inst.GetComponentInChildren<Animator>();
+        if (anim == null) anim = inst.AddComponent<Animator>();
+        anim.applyRootMotion = false;
+        anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+
+        var all = Resources.LoadAll<AnimationClip>("Hands/TT33");
+        for (int i = 0; i < all.Length; i++)
+        {
+            string n = all[i].name.ToLowerInvariant();
+            int slot = n.Contains("aim_in") ? (int)C.AimIn
+                     : n.Contains("aim_out") ? (int)C.AimOut
+                     : n.Contains("aim_idle") ? (int)C.AimIdle
+                     : n.Contains("aim_fire") ? (int)C.AimFire
+                     : n.Contains("reload") ? (int)C.Reload
+                     : n.Contains("equip") ? (int)C.Equip
+                     : n.Contains("fire") ? (int)C.Fire
+                     : n.Contains("idle") ? (int)C.Idle : -1;
+            if (slot >= 0 && cl[slot] == null) cl[slot] = all[i];
+        }
+        int found = 0;
+        for (int i = 0; i < cl.Length; i++) if (cl[i] != null) found++;
+        if (cl[(int)C.Idle] == null) { Debug.LogWarning("TT33: no idle clip, the rig will stand still"); return; }
+
+        graph = PlayableGraph.Create("TT33");
+        graph.SetTimeUpdateMode(DirectorUpdateMode.GameTime);
+        mix = AnimationMixerPlayable.Create(graph, cl.Length);
+        for (int i = 0; i < cl.Length; i++)
+        {
+            var cp = AnimationClipPlayable.Create(graph, cl[i] != null ? cl[i] : cl[(int)C.Idle]);
+            cp.SetApplyFootIK(false);
+            graph.Connect(cp, 0, mix, i);
+            mix.SetInputWeight(i, 0f);
+        }
+        var output = AnimationPlayableOutput.Create(graph, "TT33Out", anim);
+        output.SetSourcePlayable(mix);
+        graph.Play();
+
+        // the uniform colour has to reach the glove and the sleeve, or the player's hands are a
+        // different colour from the rest of him: the package's arm materials are tinted here, and the
+        // gun's own materials are left exactly as the artist authored them
+        int tinted = 0;
+        foreach (var r0 in inst.GetComponentsInChildren<Renderer>())
+        {
+            if (r0 == null) continue;
+            var mats = r0.materials;
+            for (int i = 0; i < mats.Length; i++)
+            {
+                if (mats[i] == null) continue;
+                string mn = mats[i].name.ToLowerInvariant();
+                if (mn.Contains("glove") || mn.Contains("sleeve") || mn.Contains("bare") || mn.Contains("nail"))
+                {
+                    mats[i].color = Color.Lerp(mats[i].color, uniform, 0.55f);
+                    tinted++;
+                }
+            }
+        }
+
+        int rends = 0, mats2 = 0;
+        foreach (var r0 in inst.GetComponentsInChildren<Renderer>()) { if (r0 == null) continue; rends++; mats2 += r0.sharedMaterials.Length; }
+        built = true;
+        // the draw-call number the merge has to beat, read off the object rather than guessed
+        Debug.Log("TT33: built clips=" + found + "/8 renderers=" + rends + " material_slots=" + mats2
+                  + " muzzle=" + (muzzle != null) + " sights=" + (frontSight != null && rearSight != null)
+                  + " tinted_mats=" + tinted);
+    }
+
+    static Transform FindByName(Transform t, string n)
+    {
+        if (t.name == n) return t;
+        for (int i = 0; i < t.childCount; i++) { var r = FindByName(t.GetChild(i), n); if (r != null) return r; }
+        return null;
+    }
+
+    // aim: 0 hip, 1 looking down the sights. rp01: -1 when not reloading, else 0..1 through it.
+    public void Drive(float dt, float aim, float rp01, float sprint, float bob, float stride)
+    {
+        if (!built) return;
+        aimT = Mathf.MoveTowards(aimT, Mathf.Clamp01(aim), dt * 6f);
+        if (fireT > 0f) fireT = Mathf.Max(0f, fireT - dt);
+        if (equipT > 0f) equipT = Mathf.Max(0f, equipT - dt);
+        for (int i = 0; i < wt.Length; i++) wt[i] = 0f;
+
+        bool aiming = aimT > 0.5f;
+        if (rp01 >= 0f)
+        {
+            int i = (int)C.Reload;
+            wt[i] = 1f;
+            SetTime(i, rp01 * Length(i));
+            // the package's own timings: magazine out, magazine in, slide back, slide forward
+            if (rp01 < reloadLast) cuesFired = 0;                 // a new reload starts from the top
+            float at = rp01 * Length(i);
+            while (cuesFired < ReloadCueAt.Length && at >= ReloadCueAt[cuesFired])
+            {
+                if (Sfx.I != null) Sfx.I.Tt33(ReloadCueName[cuesFired]);
+                cuesFired++;
+            }
+            reloadLast = rp01;
+        }
+        else
+        {
+            reloadLast = -1f;
+            if (fireT > 0f)
+            {
+                int i = aiming ? (int)C.AimFire : (int)C.Fire;
+                wt[i] = 1f;
+                SetTime(i, Length(i) - fireT);
+            }
+            else if (equipT > 0f)
+            {
+                wt[(int)C.Equip] = 1f;
+                SetTime((int)C.Equip, Length((int)C.Equip) - equipT);
+            }
+            else
+            {
+                wt[(int)C.AimIdle] = aimT;
+                wt[(int)C.Idle] = 1f - aimT;
+            }
+        }
+        for (int i = 0; i < wt.Length; i++) mix.SetInputWeight(i, wt[i]);
+        // the walk cycle is carried by the body under the view model, so the rig only takes a small
+        // amount of bob here: a view model that sways on its own reads as detached from the player
+        transform.localPosition = new Vector3(Mathf.Sin(stride) * 0.004f * bob, -Mathf.Abs(Mathf.Cos(stride)) * 0.004f * bob, 0f);
+    }
+
+    float Length(int i) { return cl[i] != null ? Mathf.Max(0.05f, cl[i].length) : 1f; }
+    void SetTime(int i, float t) { var p = (AnimationClipPlayable)mix.GetInput(i); if (p.IsValid()) p.SetTime(Mathf.Clamp(t, 0f, Length(i))); }
+
+    public void Fire()
+    {
+        if (!built) return;
+        fireT = Length((int)C.Fire);
+        if (Sfx.I != null) Sfx.I.Tt33("fire");
+    }
+    public void Equip() { equipT = Length((int)C.Equip); }
+
+    void OnDestroy() { if (graph.IsValid()) graph.Destroy(); }
+}

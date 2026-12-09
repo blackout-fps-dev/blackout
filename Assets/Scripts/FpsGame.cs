@@ -21,6 +21,7 @@ public partial class FpsGame : MonoBehaviour
     // ---- player ----
     CharacterController cc;
     Transform cam, camRig, weapon, muzzle;
+    Tt33Rig tt33;   // the pistol's own view model and arms, built the first time the pistol is drawn
     Light muzzleLight; PostFX post;
     // the unified grip rig: when the CC-BY hands model loads it becomes the viewmodel, and the capture
     // pass drives it one grip and one size at a time so a single build answers those questions
@@ -4637,6 +4638,18 @@ public partial class FpsGame : MonoBehaviour
             // any other weapon it was a second rifle in the frame and the hands were holding that one
             // while the game's own mesh floated beside it.
             handsRig.SetModelRifle(curW == 0 || armsMissing);
+            // The TT-33 ships its own two arms holding it, so with the pistol in hand the rifle rig is
+            // hidden and the package's rig is driven instead. A pistol in a rifle hold is what this
+            // replaces: the old code played the AK's pistol pose, which is a rifle grip with the rifle
+            // hidden, and the fingers were never on the pistol's grip.
+            bool tt = curW == 1;
+            if (tt && tt33 == null) tt33 = Tt33Rig.Attach(cam, transform, LookUniform);
+            if (tt33 != null)
+            {
+                if (tt33.gameObject.activeSelf != tt) tt33.gameObject.SetActive(tt);
+                if (handsRig != null && handsRig.gameObject.activeSelf == tt) handsRig.gameObject.SetActive(!tt);
+                if (tt) tt33.Drive(dt, ae, rp01, sprintT, bobBlend, stridePhase);
+            }
             // and the support hand is solved onto the foregrip of the weapon that is actually held.
             // The AK keeps its authored grip: that one was made by the artist on that rifle.
             if (curW == 0 || curW == 4) handsRig.SetSupport(false, Vector3.zero);
@@ -5304,7 +5317,9 @@ public partial class FpsGame : MonoBehaviour
         }
         if (sOut == null) sOut = gunC[0];
         if (Roofed() && sIn != null) sOut = sIn;
-        if (curW == 3) PlayGun(sOut, gv);
+        // the pistol has its own bang in the package, and its own muzzle flip in the same clip
+        if (curW == 1 && tt33 != null) tt33.Fire();
+        else if (curW == 3) PlayGun(sOut, gv);
         else if (curW == 5) PlayGun(sOut, gv * 1.15f);
         else if (curW == 6) PlayGun(sOut, gv * 0.95f);
         else PlayGun(sOut, gv);

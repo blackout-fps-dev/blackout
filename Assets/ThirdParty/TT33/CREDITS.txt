@@ -1,0 +1,41 @@
+CREDITS - 3D assets for the FPS game
+Prepared 2026-12-09
+
+=========================================================
+PISTOL WITH FIRST-PERSON ARMS  (file: TT33_mobile.glb)
+=========================================================
+Title:   Free - TT-33 Pistol - PBR Animated Gun with Arms
+Author:  LiminalProps
+Source:  https://liminalprops.itch.io/free-animated-tt-33-pistol-hd-pbr-fps-weapon-with-arms
+Licence: LiminalProps free licence, full text in LICENSE.txt:
+         - use in unlimited commercial and non-commercial projects
+         - modify, recolour and combine with other work
+         - ship inside a finished, packaged project
+         - NOT allowed: reselling, redistributing or giving away the raw
+           asset files on their own or inside another asset pack/template
+         Credit is appreciated, not required.
+Contents: 8 animations (Equip, Idle, Fire, Aim_In, Aim_Idle, Aim_Fire, Aim_Out,
+         Reload_Full), rigged first-person arms with gloves and sleeves,
+         5 WAV sound effects, PBR textures.
+This build: textures reduced to max 1024 px and re-encoded as JPEG; geometry,
+         rig, weights, materials and animations unchanged from the original.
+
+=========================================================
+BALACLAVA  (file: black-balaclava-mask-mint.glb)
+=========================================================
+Title:   Black Balaclava Mask
+Source:  https://mint.gg/free-3d-models/black-balaclava-mask
+Licence: CC0 1.0 Universal (public domain), commercial use, no attribution
+         https://creativecommons.org/publicdomain/zero/1.0/
+Format:  GLB, static mesh, 18,892 triangles, 1 mesh / 1 material / 3 embedded textures
+
+=========================================================
+NOT USED - originally requested Sketchfab models
+=========================================================
+"Balaclava Ski Mask" by LeandroN (Leandro Nicolas), CC BY 4.0
+  https://sketchfab.com/3d-models/balaclava-ski-mask-5830d02e255246789c340d89693ce6c2
+"Makarov PM FPS animations" by Cransh (@ccransh), CC BY 4.0
+  https://sketchfab.com/3d-models/makarov-pm-fps-animations-d02ebd58e3cf44acb7af73e3f156be28
+Neither was downloaded: Sketchfab requires a signed-in account for downloads and,
+since 11 December 2025, all new Sketchfab accounts must be created through Epic Games,
+which blocked signup at its captcha. No account was created and nothing was paid.

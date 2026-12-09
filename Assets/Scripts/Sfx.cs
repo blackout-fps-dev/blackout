@@ -171,6 +171,19 @@ public class Sfx : MonoBehaviour
     public void Streak() { Shot(streak, 0.55f, 1f); }
     public void Pickup() { Shot(pickup, 0.7f, Random.Range(0.97f, 1.04f)); }
     public void Reload() { Shot(reloadC, 0.6f, 1f); }
+
+    // The TT-33 package's own five sounds, played on the cues its timings.csv names. Kept apart from
+    // the shared reload set above so the rifle's cues are not recoloured by the pistol's.
+    AudioClip tt33Fire, tt33MagOut, tt33MagIn, tt33SlideBack, tt33SlideFwd;
+    public void Tt33(string cue)
+    {
+        if (tt33Fire == null) { tt33Fire = L("tt33_fire"); tt33MagOut = L("tt33_mag_out"); tt33MagIn = L("tt33_mag_in"); tt33SlideBack = L("tt33_slide_back"); tt33SlideFwd = L("tt33_slide_forward"); }
+        if (cue == "fire") Shot(tt33Fire, 0.85f, Random.Range(0.97f, 1.03f));
+        else if (cue == "mag_out") Shot(tt33MagOut, 0.70f, 1f);
+        else if (cue == "mag_in") Shot(tt33MagIn, 0.72f, 1f);
+        else if (cue == "slide_back") Shot(tt33SlideBack, 0.65f, 1f);
+        else if (cue == "slide_forward") Shot(tt33SlideFwd, 0.70f, 1f);
+    }
     public void Dry() { Shot(emptyC, 0.6f, 1f); }
 
     public void GrenadeThrow() { Shot(grenThrow, 0.6f, Random.Range(0.96f, 1.04f)); }

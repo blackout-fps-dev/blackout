@@ -1,0 +1,6 @@
+weapon,animation,time_sec,sfx_file
+TT33,Fire,0.00,TT33_Fire.wav
+TT33,Reload_Full,0.90,TT33_Mag_Out.wav
+TT33,Reload_Full,2.15,TT33_Mag_In.wav
+TT33,Reload_Full,2.96,TT33_Slide_Back.wav
+TT33,Reload_Full,3.25,TT33_Slide_Forward.wav

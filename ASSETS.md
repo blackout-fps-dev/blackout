@@ -90,3 +90,9 @@ The game currently loads three per surface (`stepTile` and `stepMetal` in Sfx.cs
 six per surface and a rename; that is a small change in Sfx.cs, not a redesign.
 
 Still to source: a distant-battle ambience bed, impact and ricochet, and reload foley per weapon.
+
+## Weapons
+
+| Asset | Used for | Source | Licence | Credit required |
+|---|---|---|---|---|
+| TT-33 pistol with first-person arms, textures, 8 animations and 5 sounds (`Resources/Hands/TT33/TT33_mobile.glb`, `Resources/Audio/Sfx/tt33_*.wav`) | the pistol in the player's hands | LiminalProps, "Free - TT-33 Pistol - PBR Animated Gun with Arms", https://liminalprops.itch.io/free-animated-tt-33-pistol-hd-pbr-fps-weapon-with-arms | LiminalProps free licence (full text in `Assets/ThirdParty/TT33/LICENSE.txt`): commercial use, modification and shipping inside a compiled project are allowed; reselling the raw files on their own is not | not required, credited anyway |
