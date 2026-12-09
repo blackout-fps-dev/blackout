@@ -52,9 +52,13 @@ public static class Mission
         D("STREET SWEEP",   "clear the neighbourhood",  Scenario.Assault, kills: 22),
     };
 
+    // In the campaign the active sub-stage IS the mission: it carries its own objective, numbers, hold
+    // point, exit and weapon. Everything that reads Cur (the HUD line, MissionTick, the weapon choice)
+    // therefore works on a sub-stage without knowing that stages exist. Every other mode reads the map's
+    // single mission, which is what it always did.
     public static Def Cur
     {
-        get { return All[Mathf.Clamp(Level.Index, 0, All.Length - 1)]; }
+        get { return Campaign.Running ? Campaign.Cur : All[Mathf.Clamp(Level.Index, 0, All.Length - 1)]; }
     }
 
     // the objective line on the HUD: what to do, and how far along it is
@@ -68,6 +72,8 @@ public static class Mission
     // the stage name alone, localized, for the quiet line under the compass on the hud
     public static string Name()
     {
+        // the campaign names the chapter and which of its three sub-stages he is in
+        if (Campaign.Running) return Campaign.Title();
         var d = Cur;
         string nm = d.name;
         int idx = System.Array.IndexOf(All, d);

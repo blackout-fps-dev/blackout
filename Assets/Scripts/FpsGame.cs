@@ -268,8 +268,20 @@ public partial class FpsGame : MonoBehaviour
             bool sok = Physics.Raycast(se.home + Vector3.up * 1.2f, Vector3.down, out sh, 3.5f, NavMask, QueryTriggerInteraction.Ignore);
             Debug.Log("SPAWN " + se.t.name + " team=" + se.team + " y=" + se.home.y.ToString("0.00") + " floor=" + (sok ? sh.point.y.ToString("0.00") : "none"));
         }
-        FrontendStart();
-        Ready = true;
+        // A chapter transition reloads the scene onto the next chapter's map. This boot is that
+        // reload, so it drops straight back into play instead of the splash screen.
+        if (Campaign.Resume >= 0)
+        {
+            Debug.Log("CAMPAIGN: resuming on " + Level.Name + " chapter " + (Campaign.Resume + 1));
+            matchMode = Mode.Campaign;
+            Ready = true;
+            FrontPlay();
+        }
+        else
+        {
+            FrontendStart();
+            Ready = true;
+        }
     }
 
     // ---- capture hooks: used only by the editor screenshot pass (Assets/Editor/ShotCapture.cs)
@@ -3190,8 +3202,10 @@ public partial class FpsGame : MonoBehaviour
     void Respawn()
     {
         dead = false; health = 100; regenDelay = 0f; hitDirT = 0f; throwT = 0f; kills = 0; grenCount = GrenMax; grenCd = 0f; for (int wi = 0; wi < wpns.Length; wi++) { ammoW[wi] = wpns[wi].mag; resW[wi] = wpns[wi].reserveMax; } int startW = ModeWeapon(); if (curW != startW) { curW = startW; BuildWeaponModel(startW); } mag = wpns[startW].mag; ammo = ammoW[startW]; reserve = resW[startW]; reloadT = 0;
-        cc.enabled = false; cc.transform.position = Level.PlayerStart; cc.enabled = true;
-        yaw = Level.PlayerYaw; pitch = 0; velY = 0;
+        // a campaign death restarts the sub-stage he is on, not the chapter
+        Vector3 at = Campaign.Running ? Campaign.Checkpoint : Level.PlayerStart;
+        cc.enabled = false; cc.transform.position = at; cc.enabled = true;
+        yaw = Campaign.Running ? Campaign.CheckpointYaw : Level.PlayerYaw; pitch = 0; velY = 0;
         teamKills[0] = 0; teamKills[1] = 0;
         for (int i = 0; i < enemies.Count; i++) ReviveEnemy(enemies[i]);
     }
@@ -3211,6 +3225,11 @@ public partial class FpsGame : MonoBehaviour
     bool matchWon, deathByFall;
     // campaign: the mission's own progress, reset with the match
     float objT; int objWaves;
+    // campaign: kills inside the current sub-stage. matchKills runs for the whole match and is what
+    // the free modes count, so an assault sub-stage needs its own counter or the second one would be
+    // complete the moment it starts.
+    int stageKills;
+    int ObjectiveKills { get { return Campaign.Running ? stageKills : matchKills; } }
     // the wave the fight is on, read by the audio side so a tension track can follow it. Nothing
     // depends on it yet; it exists so the music is a listener, not a rewrite of the wave code.
     public static int WaveNumber { get; private set; }
@@ -3276,12 +3295,14 @@ public partial class FpsGame : MonoBehaviour
     // itself, and what the loadout screen lets him change.
     public enum Mode { Campaign, Online }
     public static Mode matchMode = Mode.Campaign;
-    public static bool Campaign { get { return matchMode == Mode.Campaign; } }
+    // InCampaign, not Campaign: a member called Campaign would shadow the Campaign class inside this
+    // partial class, and every Campaign.Running in the file would then be read as a member of a bool.
+    public static bool InCampaign { get { return matchMode == Mode.Campaign; } }
     // The weapon a match starts with, and in the campaign the only one it may ever use.
     static int ModeWeapon()
     {
         int n = GunModel.Length;
-        int w = Campaign ? Mission.Cur.weapon : PlayerPrefs.GetInt("bl_weapon", 0);
+        int w = InCampaign ? Mission.Cur.weapon : PlayerPrefs.GetInt("bl_weapon", 0);
         return Mathf.Clamp(w, 0, n - 1);
     }
     public static readonly string[] GunModel = { "M4A1", "Makarov", "Suomi_KP", "Shotgun", "", "Sniper", "Grease_Gun" };
@@ -3550,7 +3571,27 @@ public partial class FpsGame : MonoBehaviour
         yield return Resources.UnloadUnusedAssets();
     }
 
-    void StartGame() { WaveNumber = 0; WaveTotal = 0; lives = LivesMax; matchKills = 0; matchT = 0f; streak = 0; bestStreak = 0; matchWon = false; objT = 0f; objWaves = 0; Respawn(); SetState(St.Playing); groundDbgT = 15f; groundDbgRefresh = 0f; }
+    // Campaign from the menu: the story picks up where it stopped, on that chapter's map. When the map
+    // already is that chapter's map the match starts here; otherwise the scene reloads onto it and the
+    // boot after the reload drops straight into play.
+    void PlayCampaign()
+    {
+        matchMode = Mode.Campaign;
+        int ch = Campaign.StoredChapter();
+        if (ch < 0 || Campaign.MapOf(ch) == Level.Index) { StartGame(); return; }
+        Level.Index = Campaign.MapOf(ch);
+        Campaign.Resume = ch;
+        metroSpawns.Clear(); streetSpawns.Clear();
+        UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);
+    }
+
+    void StartGame()
+    {
+        WaveNumber = 0; WaveTotal = 0; lives = LivesMax; matchKills = 0; matchT = 0f; streak = 0; bestStreak = 0; matchWon = false; objT = 0f; objWaves = 0; stageKills = 0;
+        // the campaign builds its structure for the map being played; every other mode has none
+        if (InCampaign) Campaign.Begin(Level.Index); else Campaign.Stop();
+        Respawn(); SetState(St.Playing); groundDbgT = 15f; groundDbgRefresh = 0f;
+    }
 
     // bloom and grading: one switch that the video tab drives
     void ApplyPost()
@@ -3628,7 +3669,7 @@ public partial class FpsGame : MonoBehaviour
 
     // the map and the left handed duplicate are not on the hud: the map opens from the pause menu,
     // and one fire disc is enough
-    static bool OnHud(int b) { return b != (int)Btn.FireL && b != (int)Btn.Map && !(Campaign && b == (int)Btn.Swap); }
+    static bool OnHud(int b) { return b != (int)Btn.FireL && b != (int)Btn.Map && !(InCampaign && b == (int)Btn.Swap); }
 
     // the short label under each disc: the icons alone did not say what a button does
     static readonly string[] BtnName = { "FIRE", "AIM", "JUMP", "CROUCH", "RELOAD", "SWAP", "PAUSE", null, null, "GRENADE", "OPEN" };
@@ -4587,7 +4628,7 @@ public partial class FpsGame : MonoBehaviour
     {
         if (reloadT > 0) return;
         // the campaign weapon is the mission's, so there is nothing to swap to
-        if (Campaign) return;
+        if (InCampaign) return;
         ammoW[curW] = ammo; resW[curW] = reserve;
         curW = (curW + 1) % wpns.Length; ammo = ammoW[curW]; reserve = resW[curW]; mag = wpns[curW].mag;
         BuildWeaponModel(curW); adsTarget = 0; shotIdx = 0; fireCd = 0.3f; drawT = 0.42f; idleT = 0f;
@@ -5067,8 +5108,8 @@ public partial class FpsGame : MonoBehaviour
                 BloodBurst(hit.point, cam.forward, e.hp <= 0);
                 if (e.hp <= 0)
                 {
-                    kills++; matchKills++; streak++; if (streak > bestStreak) bestStreak = streak; hitKill = true; teamKills[TeamPlayer]++; Say(e, voiceDeath, 1f, 0f); Progress.AddKill(false);
-                    if (Mission.Cur.kind == Scenario.Assault && matchKills >= Mission.Cur.kills) { matchWon = true; SetState(St.Over); }
+                    kills++; matchKills++; if (Campaign.Running) stageKills++; streak++; if (streak > bestStreak) bestStreak = streak; hitKill = true; teamKills[TeamPlayer]++; Say(e, voiceDeath, 1f, 0f); Progress.AddKill(false);
+                    if (Mission.Cur.kind == Scenario.Assault && ObjectiveKills >= Mission.Cur.kills) ObjectiveDone();
                     if (Sfx.I != null) { if (kills % 5 == 0) Sfx.I.Streak(); else if (kills % 3 == 0) Sfx.I.Reward(0.5f); }
                     if (e.h != null) { e.h.Die(); e.col.enabled = false; e.hcol.enabled = false; } else e.t.gameObject.SetActive(false);
                     feedText.Add(Loc.F("hud.knifekill", Loc.Raw("role." + e.cls))); feedT.Add(4f); if (feedT.Count > 4) { feedT.RemoveAt(0); feedText.RemoveAt(0); }
@@ -5191,8 +5232,8 @@ public partial class FpsGame : MonoBehaviour
                 if (FpsSettings.blood > 0) { if (e.h != null) Human.Bloody(e.h.visual, 0.34f); else Human.Bloody(e.t, 0.34f); }
                 if (e.hp <= 0)
                 {
-                    kills++; matchKills++; streak++; if (streak > bestStreak) bestStreak = streak; hitKill = true; teamKills[TeamPlayer]++; Say(e, voiceDeath, 1f, 0f); Progress.AddKill(false);
-                    if (Mission.Cur.kind == Scenario.Assault && matchKills >= Mission.Cur.kills) { matchWon = true; SetState(St.Over); }
+                    kills++; matchKills++; if (Campaign.Running) stageKills++; streak++; if (streak > bestStreak) bestStreak = streak; hitKill = true; teamKills[TeamPlayer]++; Say(e, voiceDeath, 1f, 0f); Progress.AddKill(false);
+                    if (Mission.Cur.kind == Scenario.Assault && ObjectiveKills >= Mission.Cur.kills) ObjectiveDone();
                     if (Sfx.I != null) { if (kills % 5 == 0) Sfx.I.Streak(); else if (kills % 3 == 0) Sfx.I.Reward(0.5f); }
                     if (e.h != null) { e.h.Die(); e.col.enabled = false; e.hcol.enabled = false; } else e.t.gameObject.SetActive(false);
                     feedText.Add(Loc.F(head ? "hud.kill.head" : "hud.kill", Loc.Raw("role." + e.cls))); feedT.Add(4f); if (feedT.Count > 4) { feedT.RemoveAt(0); feedText.RemoveAt(0); }
@@ -5763,7 +5804,7 @@ public partial class FpsGame : MonoBehaviour
         {
             float d = Vector2.Distance(new Vector2(cc.transform.position.x, cc.transform.position.z), new Vector2(m.point.x, m.point.z));
             objT = d <= m.radius ? objT + dt : 0f;
-            if (objT >= m.holdSeconds) Win();
+            if (objT >= m.holdSeconds) ObjectiveDone();
         }
         else if (m.kind == Scenario.Defend)
         {
@@ -5780,17 +5821,65 @@ public partial class FpsGame : MonoBehaviour
             {
                 objWaves++; WaveNumber = objWaves; WaveTotal = m.waves;
                 Debug.Log("SOLDIER WAVE " + objWaves + "/" + m.waves);
-                if (objWaves >= m.waves) { Win(); return; }
+                if (objWaves >= m.waves) { ObjectiveDone(); return; }
                 for (int i = 0; i < enemies.Count; i++) if (enemies[i].hp <= 0) ReviveEnemy(enemies[i]);
             }
         }
         else if (m.kind == Scenario.Extract)
         {
-            if (cc.transform.position.x >= m.exitX) Win();
+            if (cc.transform.position.x >= m.exitX) ObjectiveDone();
         }
     }
 
     void Win() { if (state != St.Playing) return; matchWon = true; SetState(St.Over); }
+
+    // An objective is done. In the campaign that closes one sub-stage and opens the next, with its own
+    // weapon and its own checkpoint; only the third one closes the chapter. Every other mode wins here,
+    // which is exactly what it did before stages existed.
+    void ObjectiveDone()
+    {
+        if (state != St.Playing) return;
+        if (!Campaign.Running) { Win(); return; }
+        if (Campaign.Advance())
+        {
+            objT = 0f; objWaves = 0; stageKills = 0;
+            // a new sub-stage is a new fight: the men the last one put down are back, otherwise an
+            // assault sub-stage that follows a defend one has nobody left to shoot and can never end
+            for (int i = 0; i < enemies.Count; i++) if (enemies[i].hp <= 0f) ReviveEnemy(enemies[i]);
+            ApplyStageWeapon();
+            var st = Campaign.Current;
+            Debug.Log("CAMPAIGN: now " + Campaign.Title() + ", " + st.objective);
+            if (!string.IsNullOrEmpty(st.moment))
+                Blackout.Cinematics.CutscenePlayer.PlayMoment(Campaign.Active.id, st.moment);
+            return;
+        }
+        // the chapter's last sub-stage: its ending scene, then the next chapter on its own map
+        string chId = Campaign.Active.id;
+        if (!Blackout.Cinematics.CutscenePlayer.PlayEnding(chId, ChapterOver)) ChapterOver();
+    }
+
+    // the chapter's ending scene is done: reload onto the next chapter's map, or finish the story
+    void ChapterOver()
+    {
+        int next = Campaign.Finish();
+        if (next < 0) { Win(); return; }
+        Level.Index = Campaign.MapOf(next);
+        // the spawn split is cached in statics and the map is built at boot, so a chapter transition
+        // reloads the scene the same way the map picker does
+        metroSpawns.Clear(); streetSpawns.Clear();
+        UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);
+    }
+
+    // the sub-stage's own gun, handed over without the swap button
+    void ApplyStageWeapon()
+    {
+        int w = Mathf.Clamp(Campaign.Current.weapon, 0, wpns.Length - 1);
+        if (w == curW) return;
+        ammoW[curW] = ammo; resW[curW] = reserve;
+        curW = w; ammo = ammoW[w]; reserve = resW[w]; mag = wpns[w].mag;
+        BuildWeaponModel(w); drawT = 0f;
+        Debug.Log("CAMPAIGN: weapon " + w + " for this sub-stage");
+    }
 
     void RespawnEnemies()
     {
@@ -6184,7 +6273,7 @@ public partial class FpsGame : MonoBehaviour
         Txt(new Rect(0, H * 0.20f, W, H * 0.11f), Loc.T(matchWon ? "match.win" : "match.lose"), sBig, FS(0.075f), matchWon ? CInk : CRedHot, TextAnchor.MiddleCenter);
         Txt(new Rect(0, H * 0.315f, W, H * 0.05f), Loc.T(matchWon ? "match.win.sub" : "match.lose.sub"), sSmall, FS(0.023f), CDim, TextAnchor.MiddleCenter);
         Divider(W * 0.5f, H * 0.395f, W * 0.026f, Mathf.Max(2, H * 0.005f), CRedHot);
-        Txt(new Rect(0, H * 0.43f, W, H * 0.045f), Mission.Line(matchKills, objT, objWaves, lives), sSmall, FS(0.024f), CDim, TextAnchor.MiddleCenter);
+        Txt(new Rect(0, H * 0.43f, W, H * 0.045f), Mission.Line(ObjectiveKills, objT, objWaves, lives), sSmall, FS(0.024f), CDim, TextAnchor.MiddleCenter);
         int accPct = shotsFired > 0 ? Mathf.RoundToInt(100f * shotsHit / shotsFired) : 0;
         int tMin = Mathf.FloorToInt(matchT / 60f), tSec = Mathf.FloorToInt(matchT - tMin * 60f);
         string statLine = (Loc.Arabic ? "قتلات " : "KILLS ") + matchKills
@@ -6565,7 +6654,7 @@ public partial class FpsGame : MonoBehaviour
         float bw = W * 0.265f, bh = H * 0.070f, gap = bh * 1.26f, x = W * 0.5f - bw * 0.5f, y = H * 0.262f;
         // One PLAY, at the top, in the accent colour: quickplay did exactly the same thing and read as
         // a second way in. The map lives on the pause screen, where a player actually wants it.
-        if (ParaBtn(new Rect(x, y, bw, bh * 1.14f), Loc.T("menu.play"), true, false)) { matchMode = Mode.Campaign; StartGame(); }
+        if (ParaBtn(new Rect(x, y, bw, bh * 1.14f), Loc.T("menu.play"), true, false)) PlayCampaign();
         // The second door is the other half of the weapon design: the one where the pack is his to pick
         // from. It used to duplicate PLAY and was taken out; it means something different now.
         if (ParaBtn(new Rect(x, y + gap * 1.30f, bw, bh), Loc.T("menu.quickplay"), false, false)) { matchMode = Mode.Online; StartGame(); }
@@ -6719,7 +6808,7 @@ public partial class FpsGame : MonoBehaviour
         int nc = wpns.Length;
         // the campaign shows the mission's weapon as the one in his hands, because that is what the match
         // will hand him; the other modes show the pack and the card he last picked
-        int selW = Campaign ? ModeWeapon() : curW;
+        int selW = InCampaign ? ModeWeapon() : curW;
         var ev = Event.current;
         float gap = W * 0.010f;
         float cw = (pr.width - W * 0.06f - gap * (nc - 1)) / nc;
@@ -6766,7 +6855,7 @@ public partial class FpsGame : MonoBehaviour
             Txt(new Rect(card.x + 12, card.y + card.height * 0.775f, card.width - 24, card.height * 0.14f), line, sSmall, FS(0.021f), new Color(1f, 1f, 1f, 0.52f), TextAnchor.MiddleLeft);
             // The pack is only his to choose from outside the campaign, where the mission decides what he
             // carries: a card that could be tapped there would promise a choice the match does not honour.
-            if (!Campaign && ev.type == EventType.MouseDown && card.Contains(ToUi(ev.mousePosition)))
+            if (!InCampaign && ev.type == EventType.MouseDown && card.Contains(ToUi(ev.mousePosition)))
             {
                 if (i != curW) { curW = i; PlayerPrefs.SetInt("bl_weapon", i); }
                 ev.Use(); PlayUi();

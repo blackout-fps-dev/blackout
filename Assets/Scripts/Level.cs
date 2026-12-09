@@ -32,8 +32,13 @@ public static class Level
         // the minimap is a picture of the map that was just built, so it is baked here, once
         FpsGame.BakeMiniMap();
         Debug.Log("LEVEL: " + Name + " (" + (Index + 1) + " of " + Maps.Count + ") spawns=" + Spawns.Count + " waypoints=" + Waypoints.Count + " killY=" + KillY);
-        // the chapter belongs to the map, not to the scene: the souq opens with chapter one
-        if (Index == Market) Blackout.Cinematics.CinemaHooks.PlayChapterOnce("chapter_01");
+        // The chapter belongs to the map, not to the scene. Only the souq ever played one, so chapters
+        // two to six were written, shipped and never called; now the map's own chapter opens on it.
+        // The anchors come first: a chapter's shots are filmed from them, and an anchor that does not
+        // exist yet is a shot filmed from the player's head.
+        Campaign.EnsureAnchors();
+        int ch = Campaign.ChapterForMap(Index);
+        if (ch >= 0) Blackout.Cinematics.CinemaHooks.PlayChapterOnce(Campaign.All[ch].id);
         return go;
     }
 }
