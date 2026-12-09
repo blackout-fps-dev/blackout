@@ -52,7 +52,10 @@ public class Sfx : MonoBehaviour
             stepHard[i] = h != null ? h : stepTile[i % 3];
         }
         // seven surfaces, three real footfalls each: asphalt, dirt, sand, gravel, tile, metal, wood
-        stepAsphalt = new AudioClip[3]; stepDirt = new AudioClip[3]; stepSand = new AudioClip[3];
+        // asphalt gets a fourth take: the street is the surface the player spends the whole match on,
+        // and three takes start to repeat themselves inside a few strides. Step() already picks by
+        // arr.Length, so a longer array needs nothing else changed.
+        stepAsphalt = new AudioClip[4]; stepDirt = new AudioClip[3]; stepSand = new AudioClip[3];
         stepGravel = new AudioClip[3]; stepWood = new AudioClip[3];
         for (int i = 0; i < 3; i++)
         {
@@ -62,6 +65,8 @@ public class Sfx : MonoBehaviour
             stepGravel[i] = L("step_gravel" + (i + 1));
             stepWood[i] = L("step_wood" + (i + 1));
         }
+        var fsStep = L("fs_step_asphalt");
+        if (fsStep != null) stepAsphalt[3] = fsStep;
         // bullet hits, a body hitting the ground, tired breathing, ricochets, the round passing
         // close by, and glass / metal / wood coming apart
         hitFlesh = new AudioClip[3]; hitArmor = new AudioClip[3]; ricC = new AudioClip[3];
