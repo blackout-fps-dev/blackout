@@ -4,6 +4,8 @@
 CS0102  a method whose name is also a nested type in the same class (build 58:
         a method Pose next to struct Pose in HandsRig).
 CS1023  a declaration used as the brace-less single statement of an if (build 56).
+CS0117  Class.Member where Member is not declared in that class and the class has no base
+        class to inherit it from (build 61: Models.AimGun, which had landed inside Human).
 CS0103  a public static member of a helper class used bare inside FpsGame (build 60:
         WeaponAnimIdeal, which lives on FpsSettings). Textual, so it is conservative:
         a name that is declared anywhere in FpsGame is left alone.
@@ -93,6 +95,44 @@ def class_bodies(s):
         yield m.group(1), s[i:j]
 
 
+
+def class_members(files):
+    """static class -> every identifier declared in it. Over-inclusive on purpose: a name this
+    misses would be a false alarm, and a guard that cries wolf gets ignored."""
+    members = {}
+    for f in files:
+        s = strip(open(f, encoding='utf-8', errors='replace').read())
+        for m in re.finditer(r'\bstatic\s+class\s+(\w+)\s*\{', s):
+            cname = m.group(1)
+            i = m.end() - 1
+            d = 0
+            for j in range(i, len(s)):
+                if s[j] == '{':
+                    d += 1
+                elif s[j] == '}':
+                    d -= 1
+                    if d == 0:
+                        break
+            body = s[i:j]
+            # every identifier in the body counts as present. Crude, and on purpose: a name this
+            # misses is a false alarm, and a guard that cries wolf gets ignored.
+            members.setdefault(cname, set()).update(re.findall(r'\w+', body))
+    return members
+
+
+def check_qualified_members(path, members, cache):
+    src = strip(open(path, encoding='utf-8', errors='replace').read())
+    bad = []
+    for m in re.finditer(r'(?<![\w.])(\w+)\.(\w+)', src):
+        cls, mem = m.group(1), m.group(2)
+        if cls not in members or mem in members[cls]:
+            continue
+        line = src[:m.start()].count('\n') + 1
+        bad.append('%s:%d: %s has no member %s, and a static class has nothing to inherit it from. (CS0117)'
+                   % (path, line, cls, mem))
+    return bad
+
+
 def check(path):
     src = open(path, encoding='utf-8', errors='replace').read()
     s = strip(src)
@@ -112,10 +152,12 @@ def main():
     allf = sorted(glob.glob('Assets/Scripts/**/*.cs', recursive=True))
     files = sys.argv[1:] or allf
     members = helper_members(allf)
+    cmembers = class_members(allf)
     cache = {}
     found = []
     for f in files:
         found.extend(check(f))
+        found.extend(check_qualified_members(f, cmembers, {}))
         if os.path.basename(f).startswith('FpsGame'):
             found.extend(check_bare_members(f, members, cache))
     for b in found:
