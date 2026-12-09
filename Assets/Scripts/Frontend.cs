@@ -359,8 +359,8 @@ public partial class FpsGame
     }
 
     // ---------------------------------------------------------------- main menu
-    // Four entries, one column, centred: play, the soldier, the settings, and the way out. This is
-    // the list he agreed to, so there is no fifth entry and no second way into a match.
+    // One column, centred: play, the map list, the soldier, the settings, and the way out. The map
+    // row only opens the picker; it does not start a match, so play stays the single way in.
     float exitAskAt = -99f;
     void DrawFrontMenu()
     {
@@ -374,11 +374,12 @@ public partial class FpsGame
         float rw = W * 0.460f, bh = H * 0.076f, gap = bh * 1.34f;
         float x = W * 0.5f - rw * 0.5f, y = H * 0.315f;
         if (MenuRow(new Rect(x, y, rw, bh * 1.18f), "play", Loc.T("menu.play"), true)) FrontPlay();
-        if (MenuRow(new Rect(x, y + gap * 1.38f, rw, bh), "person", Loc.T("front.custom"), false)) { CapView(false); SetState(St.Customize); }
-        if (MenuRow(new Rect(x, y + gap * 2.38f, rw, bh), "gear", Loc.T("menu.settings"), false)) { settingsFrom = St.Menu; SetState(St.Settings); }
+        if (MenuRow(new Rect(x, y + gap * 1.38f, rw, bh), "globe", Loc.T("menu.map"), false)) SetState(St.MapPick);
+        if (MenuRow(new Rect(x, y + gap * 2.38f, rw, bh), "person", Loc.T("front.custom"), false)) { CapView(false); SetState(St.Customize); }
+        if (MenuRow(new Rect(x, y + gap * 3.38f, rw, bh), "gear", Loc.T("menu.settings"), false)) { settingsFrom = St.Menu; SetState(St.Settings); }
         // the way out asks once: a thumb resting on the glass should not close the game
         bool asking = Time.unscaledTime - exitAskAt < 3.5f;
-        if (MenuRow(new Rect(x, y + gap * 3.38f, rw, bh), "exit", asking ? Loc.T("front.exit.confirm") : Loc.T("front.exit"), false))
+        if (MenuRow(new Rect(x, y + gap * 4.38f, rw, bh), "exit", asking ? Loc.T("front.exit.confirm") : Loc.T("front.exit"), false))
         {
             if (asking) { Application.Quit(); }
             else exitAskAt = Time.unscaledTime;

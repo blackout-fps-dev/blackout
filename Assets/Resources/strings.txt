@@ -110,3 +110,32 @@ front.look.shape	SOLDIER SHAPE	شكل الجندي
 front.shape.soldier	GEARED SOLDIER	جندي مدرّع
 front.shape.hero	FIGHTER	مقاتل
 front.gear.only	gear and helmet are for the geared soldier	الزي والخوذة للجندي المدرّع
+map.pick.sub	{0} maps, all at the street's scale or bigger	{0} خرائط، كلها بحجم الشارع أو أكبر
+map.port	PORT	الميناء
+map.port.tag	quay, container alleys, cranes, a ship	رصيف وممرات حاويات وأوناش وسفينة
+map.street	STREET	الشارع
+map.street.tag	the corridor from the video	الممر اللي في الفيديو
+map.egypt	EGYPT	الحي المصري
+map.egypt.tag	the Egyptian block: real facade, shutters, AC units	واجهة مصرية حقيقية وشبابيك خشب وتكييفات
+map.yard	YARD	الساحة
+map.yard.tag	72 x 72 m, every lane crosses the middle	72 x 72 متر، كل حارة بتعدي من النص
+map.metro	METRO	المترو
+map.metro.tag	two levels, concourse and platform	دورين: الصالة والرصيف
+map.square	SQUARE	الميدان
+map.square.tag	open plaza, fountain in the middle	ساحة مفتوحة ونافورة في النص
+map.warehouse	WAREHOUSE	المخزن
+map.warehouse.tag	one shed, six aisles, a catwalk	مخزن واحد، ست ممرات، وممشى عالي
+map.market	MARKET	السوق
+map.market.tag	the souq: four alleys, stalls, shops you can walk into	أربع حواري وبسطات ومحلات تدخلها
+map.garage	GARAGE	الجراج
+map.garage.tag	column grid, cars, a ramp to the deck	أعمدة وعربيات ومطلع للسطح
+map.rooftop	ROOFTOP	السطح
+map.rooftop.tag	a roof deck, AC units, two open wells	سطح المبني وتكييفات وفتحتين
+map.depot	DEPOT	المستودع
+map.depot.tag	container rows, a gate, a kiosk	صفوف حاويات وبوابة وكشك
+map.building	BUILDING	العمارة
+map.building.tag	the block from inside: lobby, stairwell, six flats, the roof	من جوه: مدخل وسلّم وست شقق والسطح
+map.corniche	CORNICHE	الكورنيش
+map.corniche.tag	the sea wall, the walk, the road and a cafe you can sit in	سور البحر والممشى والطريق وقعدة كافيه
+map.district	DISTRICT	الحي
+map.district.tag	egyptian neighbourhood, shops you can walk into	حي مصري ومحلات تدخلها

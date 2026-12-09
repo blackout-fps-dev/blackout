@@ -51,6 +51,17 @@ public static class Loc
         return key;
     }
 
+    // Whether a key really has a line, so a caller can fall back to its own text instead of drawing
+    // the key name. Raw() answers with the key itself when nothing is there, which is right for a
+    // label and wrong for a name that has a second source, such as a map's code name.
+    public static bool Has(string key)
+    {
+        Load();
+        string v;
+        if (Arabic && ar.TryGetValue(key, out v) && v.Length > 0) return true;
+        return en.TryGetValue(key, out v) && v.Length > 0;
+    }
+
     // Shaping costs a pass over the string, a list and a builder, and the interface asks for the same
     // labels every frame. The result of shaping a given input never changes, so it is cached: after
     // the first frame the HUD draws arabic text without allocating anything at all.

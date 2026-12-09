@@ -6458,8 +6458,8 @@ public partial class FpsGame : MonoBehaviour
         float W = Screen.width, H = Screen.height;
         CrimsonBack(0.82f);
         if (UiBtn(new Rect(W * 0.03f, H * 0.04f, H * 0.11f, H * 0.11f), "", "back", false)) SetState(St.Menu);
-        Txt(new Rect(0, H * 0.05f, W, H * 0.09f), "SELECT MAP", sBig, FS(0.055f), CInk, TextAnchor.MiddleCenter);
-        Txt(new Rect(0, H * 0.14f, W, H * 0.05f), Maps.Count + " maps, all at the street's scale or bigger", sSmall, FS(0.021f), CDim, TextAnchor.MiddleCenter);
+        Txt(new Rect(0, H * 0.05f, W, H * 0.09f), Loc.T("menu.map"), sBig, FS(0.055f), CInk, TextAnchor.MiddleCenter);
+        Txt(new Rect(0, H * 0.14f, W, H * 0.05f), Loc.F("map.pick.sub", Maps.Count), sSmall, FS(0.021f), CDim, TextAnchor.MiddleCenter);
         int n = Maps.Count, cols = n > 8 ? 3 : 2, rows = (n + cols - 1) / cols;
         float gw = W * 0.90f, gh = H * 0.68f, cw = gw / cols, ch = gh / rows;
         float x0 = (W - gw) * 0.5f, y0 = H * 0.20f;
@@ -6468,9 +6468,24 @@ public partial class FpsGame : MonoBehaviour
             int i = Maps.PickerAt(k);
             int c = k % cols, r = k / cols;
             var rect = new Rect(x0 + c * cw + cw * 0.03f, y0 + r * ch + ch * 0.06f, cw * 0.94f, ch * 0.62f);
-            if (ParaBtn(rect, Maps.All[i].name, i == Level.Index, false)) PickMap(i);
-            Txt(new Rect(rect.x, rect.y + rect.height * 0.94f, rect.width, ch * 0.3f), Maps.All[i].tagline, sSmall, FS(0.016f), CDim, TextAnchor.MiddleCenter);
+            if (ParaBtn(rect, MapName(i), i == Level.Index, false)) PickMap(i);
+            Txt(new Rect(rect.x, rect.y + rect.height * 0.94f, rect.width, ch * 0.3f), MapTagline(i), sSmall, FS(0.016f), CDim, TextAnchor.MiddleCenter);
         }
+    }
+
+    // The picker's words come from the strings file, keyed by the map's code name, so the same list
+    // reads in arabic on the phone. A map that has no line yet keeps its code name and its english
+    // tagline instead of drawing a key, so adding a map to Maps.All is still one entry.
+    static string MapName(int i)
+    {
+        string k = "map." + Maps.All[i].name.ToLowerInvariant();
+        return Loc.Has(k) ? Loc.T(k) : Maps.All[i].name;
+    }
+
+    static string MapTagline(int i)
+    {
+        string k = "map." + Maps.All[i].name.ToLowerInvariant() + ".tag";
+        return Loc.Has(k) ? Loc.T(k) : Maps.All[i].tagline;
     }
 
     void PickMap(int i)
