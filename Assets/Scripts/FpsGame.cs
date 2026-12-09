@@ -4348,7 +4348,9 @@ public partial class FpsGame : MonoBehaviour
             // the rifle grip uses the model's own rifle, so the game's rifle mesh leaves the frame: one
             // AK in front of the hands, never two. The flash and the tracer then leave from the model's
             // own muzzle bone instead of a point guessed from the old rifle.
-            bool useModelRifle = curW == 0 && handsRig.RifleShown;
+            // and only while the rig is verifiably in front of the camera: hiding the game's own rifle for a
+            // viewmodel that is somewhere else is exactly how the player ended up holding nothing at all
+            bool useModelRifle = curW == 0 && handsRig.RifleShown && handsRig.InView;
             if (wpnRend == null || wpnRend.Length == 0 || wpnRend[0] == null)
             {
                 wpnRend = weapon != null ? weapon.GetComponentsInChildren<Renderer>(true) : null;
