@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Video;
 
 // First-person shooter skeleton. Everything is built from code at startup so the
 // scene only needs this one component. Touch controls for a phone:
@@ -310,7 +311,74 @@ public partial class FpsGame : MonoBehaviour
         {
             FrontendStart();
             Ready = true;
+            LaunchIntroBegin();
         }
+    }
+
+    // ---------------------------------------------------------------- launch intro
+    // The five second clip plays once on every launch, before the start screen. The thirty second
+    // IntroSeq is not on this path: it belongs to the first chapter of the campaign, so a player who
+    // only wants a match does not sit through thirty five seconds every time.
+    //
+    // The clip carries its own audio track and it is the same music as the theme, quieter. Playing
+    // both would double it, so the clip is muted and the theme carries the sound, which also means
+    // the MUSIC slider moves it. Flip this one flag if the clip's own mix is wanted instead.
+    const bool LaunchIntroUsesTheme = true;
+    static VideoClip cLaunchClip;
+    VideoPlayer vpLaunch;
+    RenderTexture rtLaunch;
+    float launchT0 = -1f;
+
+    void LaunchIntroBegin()
+    {
+        if (cLaunchClip == null) cLaunchClip = Resources.Load<VideoClip>("intro_final");
+        if (cLaunchClip == null)
+        {
+            Debug.Log("LAUNCH: no intro clip in Resources, going to the splash");
+            SetState(St.Splash);
+            return;
+        }
+        rtLaunch = new RenderTexture((int)cLaunchClip.width, (int)cLaunchClip.height, 0, RenderTextureFormat.ARGB32);
+        vpLaunch = gameObject.AddComponent<VideoPlayer>();
+        vpLaunch.playOnAwake = false;
+        vpLaunch.isLooping = false;
+        vpLaunch.waitForFirstFrame = true;
+        vpLaunch.source = VideoSource.VideoClip;
+        vpLaunch.clip = cLaunchClip;
+        vpLaunch.renderMode = VideoRenderMode.RenderTexture;
+        vpLaunch.targetTexture = rtLaunch;
+        vpLaunch.audioOutputMode = LaunchIntroUsesTheme ? VideoAudioOutputMode.None : VideoAudioOutputMode.Direct;
+        vpLaunch.prepareCompleted += vp => Debug.Log("LAUNCH: first frame ready " + (vp.texture != null ? vp.texture.width + "x" + vp.texture.height : "no texture"));
+        vpLaunch.Play();
+        launchT0 = Time.unscaledTime;
+        SetState(St.IntroVideo);
+        Debug.Log("LAUNCH: intro " + cLaunchClip.length.ToString("0.0") + "s clip=" + cLaunchClip.width + "x" + cLaunchClip.height + " theme=" + LaunchIntroUsesTheme);
+    }
+
+    void LaunchIntroEnd()
+    {
+        if (vpLaunch != null) { vpLaunch.Stop(); Destroy(vpLaunch); vpLaunch = null; }
+        if (rtLaunch != null) { rtLaunch.Release(); Destroy(rtLaunch); rtLaunch = null; }
+        launchT0 = -1f;
+        SetState(St.Splash);
+    }
+
+    void DrawLaunchIntro()
+    {
+        float W = Screen.width, H = Screen.height;
+        Fill(new Rect(0, 0, W, H), Color.black);
+        if (rtLaunch != null)
+        {
+            float ar = rtLaunch.width / (float)rtLaunch.height;
+            float dw = W, dh = W / ar;
+            if (dh < H) { dh = H; dw = H * ar; }
+            GUI.DrawTexture(new Rect((W - dw) * 0.5f, (H - dh) * 0.5f, dw, dh), rtLaunch, ScaleMode.StretchToFill, false);
+        }
+        float el = launchT0 > 0f ? Time.unscaledTime - launchT0 : 0f;
+        bool over = el >= (cLaunchClip != null ? cLaunchClip.length : 5f);
+        if (!over && vpLaunch != null && !vpLaunch.isPlaying && el > 0.5f) over = true;
+        bool skip = el > 0.6f && Event.current.type == EventType.MouseDown;
+        if (over || skip) LaunchIntroEnd();
     }
 
     // ---- capture hooks: used only by the editor screenshot pass (Assets/Editor/ShotCapture.cs)
@@ -3380,7 +3448,7 @@ public partial class FpsGame : MonoBehaviour
 
     // ---------------------------------------------------------------- input
     // ================================================================ state
-    enum St { Splash, Title, Menu, Playing, Paused, Settings, Credits, Map, MapPick, Loadout, Over, Intro, Customize }
+    enum St { Splash, Title, Menu, Playing, Paused, Settings, Credits, Map, MapPick, Loadout, Over, Intro, Customize, IntroVideo }
     St state = St.Title, settingsFrom = St.Title;
     int tab = 0, loadoutTab;
     // a match has a beginning and an end now: clear the station and it is won, lose every life and
@@ -6654,8 +6722,14 @@ public partial class FpsGame : MonoBehaviour
     // How wide the mark plus the word really is. The old label rect was a guess (h * 7) and the style
     // clips, so on a wide screen the last letter was cut off - the chopped edge. Measuring it lets the
     // word be centred and means it can never be clipped.
+    // The wordmark is the art from Assets/Branding -> Assets/Resources/Blackout (class Bk loads it):
+    // the mark, the word and the NIGHT OPERATIONS line, drawn as one picture so the splash and the
+    // launcher icon cannot drift apart. If the texture is missing the old drawn mark is the fallback,
+    // so a bad import cannot leave the splash blank.
     float LogoW(float h)
     {
+        Bk.Load();
+        if (Bk.word != null) return h * 0.62f * (Bk.word.width / (float)Bk.word.height);
         int sz = Mathf.RoundToInt(h * 0.40f);
         var st = new GUIStyle(sBig); st.fontSize = sz;
         return h * 0.62f + st.CalcSize(new GUIContent("BLACKOUT")).x;
@@ -6663,6 +6737,15 @@ public partial class FpsGame : MonoBehaviour
 
     void Logo(float x, float y, float h)
     {
+        Bk.Load();
+        if (Bk.word != null)
+        {
+            float w = LogoW(h), hh = h * 0.62f;
+            var o = GUI.color; GUI.color = Color.white;
+            GUI.DrawTexture(new Rect(x, y + h * 0.05f, w, hh), Bk.word, ScaleMode.ScaleToFit, true);
+            GUI.color = o;
+            return;
+        }
         ParaFill(new Rect(x, y + h * 0.10f, h * 0.42f, h * 0.42f), 0.55f, CRedHot);
         Txt(new Rect(x + h * 0.62f, y, h * 14f, h * 0.55f), "BLACKOUT", sBig, Mathf.RoundToInt(h * 0.40f), CInk, TextAnchor.MiddleLeft);
     }
@@ -6918,6 +7001,7 @@ public partial class FpsGame : MonoBehaviour
             case St.Title: DrawFrontStart(); break;
             case St.Menu: DrawFrontMenu(); break;
             case St.Intro: DrawIntro(); break;
+            case St.IntroVideo: DrawLaunchIntro(); break;
             case St.Customize: DrawCharsel(); break;
             case St.Paused: DrawPause(); break;
             case St.Settings: DrawSettings(); break;
