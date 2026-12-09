@@ -63,6 +63,10 @@ public static class SoldierAnim
                 dst.name = want;
                 dst.frameRate = from.frameRate > 1f ? from.frameRate : 30f;
                 int copied = 0, found = 0, missing = 0;
+                // Which paths did not land, by name. "4 not found" says a clip is incomplete but not
+                // which bone, and the guess (the hips, because Mixamo calls it Hipsf here and
+                // Hips_skin on the rig) is only a guess until the log prints the paths.
+                string lost = "";
                 foreach (var b in AnimationUtility.GetCurveBindings(from))
                 {
                     var curve = AnimationUtility.GetEditorCurve(from, b);
@@ -70,7 +74,8 @@ public static class SoldierAnim
                     var nb = new EditorCurveBinding { path = b.path, type = b.type, propertyName = b.propertyName };
                     AnimationUtility.SetEditorCurve(dst, nb, curve);
                     copied++;
-                    if (proto.transform.Find(b.path) != null) found++; else missing++;
+                    if (proto.transform.Find(b.path) != null) found++;
+                    else { missing++; if (missing <= 8) lost += (lost.Length > 0 ? " | " : "") + b.path; }
                 }
                 if (copied == 0) { Debug.LogWarning("SOLDIERANIM: " + src + " had no curves"); continue; }
                 // a shot, a hit and a death hold their last frame; the rest cycle
@@ -81,7 +86,8 @@ public static class SoldierAnim
                 AssetDatabase.CreateAsset(dst, path);
                 written++; bones += found; total += copied;
                 Debug.Log("SOLDIERANIM: " + want + " <- " + pair[1] + ", " + copied + " curves, " + found
-                          + " paths on the rig, " + missing + " not found, " + from.length.ToString("F2") + "s");
+                          + " paths on the rig, " + missing + " not found, " + from.length.ToString("F2") + "s"
+                          + (lost.Length > 0 ? " [missing: " + lost + "]" : ""));
             }
             catch (System.Exception e) { Debug.LogWarning("SOLDIERANIM: " + want + " failed " + e.Message); }
         }
