@@ -2398,7 +2398,6 @@ public partial class FpsGame : MonoBehaviour
         }
         v.deadT = 0f;
         FeedAdd(by != null ? FoeName(by) : PlayerTag(), FoeName(v), false, by == null);
-        feedT.Add(4f); if (feedT.Count > 4) { feedT.RemoveAt(0); feedText.RemoveAt(0); }
     }
 
     // BUDDY PAIRS. Fire discipline used to be one trigger token per squad: whoever grabbed it
@@ -3480,7 +3479,6 @@ public partial class FpsGame : MonoBehaviour
     // the team label in strings.txt carries a score slot ("YOUR TEAM  {0}"), and the kill feed was
     // pasting the whole template into the line. Fill the slot with nothing and keep the name.
     string FeedTeam(bool ours) { return Loc.F(ours ? "hud.metro" : "hud.street", "").Trim(); }
-    readonly List<string> feedText = new List<string>(); readonly List<float> feedT = new List<float>();
 
     // touch buttons
     enum Btn { Fire, Aim, Jump, Crouch, Reload, Swap, Pause, FireL, Map, Gren, Open }
@@ -5278,7 +5276,6 @@ public partial class FpsGame : MonoBehaviour
         if (flashT > 0) { flashT -= dt; if (flashT <= 0) { muzzleLight.intensity = 0f; if (flashQuad != null) flashQuad.gameObject.SetActive(false); } }
         if (hitMarkerT > 0) hitMarkerT -= dt;
         for (int i = dmgNums.Count - 1; i >= 0; i--) { dmgNums[i].t -= dt; dmgNums[i].p += Vector3.up * dt * 1.2f; if (dmgNums[i].t <= 0f) dmgNums.RemoveAt(i); }
-        for (int i = feedT.Count - 1; i >= 0; i--) { feedT[i] -= dt; if (feedT[i] <= 0) { feedT.RemoveAt(i); feedText.RemoveAt(i); } }
 
         revT -= dt;
         if (revT <= 0f && rev != null)
@@ -5450,7 +5447,6 @@ public partial class FpsGame : MonoBehaviour
                     if (Mission.Cur.kind == Scenario.Assault && ObjectiveKills >= Mission.Cur.kills) ObjectiveDone();
                     if (Sfx.I != null) { if (kills % 5 == 0) Sfx.I.Streak(); else if (kills % 3 == 0) Sfx.I.Reward(0.5f); }
                     if (e.h != null) { e.h.Die(); e.col.enabled = false; e.hcol.enabled = false; } else e.t.gameObject.SetActive(false);
-                    feedText.Add(Loc.F("hud.knifekill", Loc.Raw("role." + e.cls))); feedT.Add(4f); if (feedT.Count > 4) { feedT.RemoveAt(0); feedText.RemoveAt(0); }
                     FeedAdd(PlayerTag(), FoeName(e), false, true);
                 }
             }
@@ -5582,7 +5578,6 @@ public partial class FpsGame : MonoBehaviour
                     if (Mission.Cur.kind == Scenario.Assault && ObjectiveKills >= Mission.Cur.kills) ObjectiveDone();
                     if (Sfx.I != null) { if (kills % 5 == 0) Sfx.I.Streak(); else if (kills % 3 == 0) Sfx.I.Reward(0.5f); }
                     if (e.h != null) { e.h.Die(); e.col.enabled = false; e.hcol.enabled = false; } else e.t.gameObject.SetActive(false);
-                    feedText.Add(Loc.F(head ? "hud.kill.head" : "hud.kill", Loc.Raw("role." + e.cls))); feedT.Add(4f); if (feedT.Count > 4) { feedT.RemoveAt(0); feedText.RemoveAt(0); }
                     FeedAdd(PlayerTag(), FoeName(e), head, true);
                 }
             }
