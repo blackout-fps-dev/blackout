@@ -3126,9 +3126,9 @@ public partial class FpsGame : MonoBehaviour
             case Btn.Pause: r = 0.040f * H; c = new Vector2(W - 0.065f * H, 0.09f * H); break;
             case Btn.Map: r = 0.040f * H; c = new Vector2(W - 0.265f * H, 0.09f * H); break;   // not drawn: the map opens from the pause menu
             // the door button keeps its place above the action cluster, in the same thumb column as
-            // fire and aim: the branch that added it is not in the layout patch, so its old spot (an
-            // absolute 0.446 of the height) is kept relative to the new cluster instead
-            case Btn.Open: r = 0.058f * H * s; c = new Vector2(W - 0.121f * H, H - 0.620f * H); break;
+            // fire and aim: the branch that added it is not in the layout patch, so its spot is set
+            // relative to the new cluster rather than at the absolute 0.446 of the height it had
+            case Btn.Open: r = 0.050f * H * s; c = new Vector2(W - 0.121f * H, H - 0.640f * H); break;
             default: r = 0.065f * H * s; c = new Vector2(0.37f * W, 0.52f * H); break;   // FireL
         }
         // left handed players get the whole action cluster mirrored, and everyone can nudge it
@@ -3146,7 +3146,7 @@ public partial class FpsGame : MonoBehaviour
     static bool OnHud(int b) { return b != (int)Btn.FireL && b != (int)Btn.Map; }
 
     // the short label under each disc: the icons alone did not say what a button does
-    static readonly string[] BtnName = { "FIRE", "AIM", "JUMP", "CROUCH", "RELOAD", "SWAP", "PAUSE", null, null, "GRENADE" };
+    static readonly string[] BtnName = { "FIRE", "AIM", "JUMP", "CROUCH", "RELOAD", "SWAP", "PAUSE", null, null, "GRENADE", "OPEN" };
     static string BtnLabel(int b) { string n = b >= 0 && b < BtnName.Length ? BtnName[b] : null; return n == null ? null : Loc.L(n); }
 
     int HitBtn(Vector2 p)
