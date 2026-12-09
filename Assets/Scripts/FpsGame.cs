@@ -4064,7 +4064,7 @@ public partial class FpsGame : MonoBehaviour
             // the step phase as 0..1 through one stride, so the walk clip is on his feet. The reload goes in
             // as how far through it we are (-1 when not reloading) so the reload clip runs with the real timer.
             float rp01 = (reloadT > 0f && reloadTotal > 0.01f) ? 1f - reloadT / reloadTotal : -1f;
-            handsRig.Pose(dt, bobBlend, stridePhase / (Mathf.PI * 2f), rp01, sprintT);
+            handsRig.DrivePose(dt, bobBlend, stridePhase / (Mathf.PI * 2f), rp01, sprintT);
             // The AK that lives inside the rig is drawn only while the AK is the weapon in hand. With
             // any other weapon it was a second rifle in the frame and the hands were holding that one
             // while the game's own mesh floated beside it.

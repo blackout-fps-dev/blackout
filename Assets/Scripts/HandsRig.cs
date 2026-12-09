@@ -310,7 +310,7 @@ public class HandsRig : MonoBehaviour
     // controller on it.
     float rIdle = 1f, rWalk, rRun, rReload = -1f;
 
-    public void Pose(float dt, float walk01, float phase01, float reload01, float run01)
+    public void DrivePose(float dt, float walk01, float phase01, float reload01, float run01)
     {
         if (want != Grip.Rifle) { rIdle = 1f; rWalk = 0f; rRun = 0f; rReload = -1f; return; }
         if (poseAnim != null && poseAnim.ok) poseAnim.Pose(dt, aim, walk01, phase01);
@@ -360,7 +360,7 @@ public class HandsRig : MonoBehaviour
     {
         if (!ready) return;
         aim = Mathf.Clamp01(a);
-        // with the clips up the rifle pose comes from Pose(), so only the size is set here
+        // with the clips up the rifle pose comes from DrivePose(), so only the size is set here
         if (poseAnim != null && poseAnim.ok && want == Grip.Rifle)
         {
             transform.localScale = Vector3.one * biasScale;
