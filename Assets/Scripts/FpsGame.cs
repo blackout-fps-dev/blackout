@@ -3080,7 +3080,21 @@ public partial class FpsGame : MonoBehaviour
                         e.burst = BurstFor(e.cls);
                         if (actLogs < 200) { actLogs++; Debug.Log("SOLDIER RELOAD " + e.t.name + " " + e.role); }
                     }
-                    else if (e.burst <= 0) { e.burst = BurstFor(e.cls); e.burstGap = UnityEngine.Random.Range(0.7f, 1.6f); }
+                    else if (e.burst <= 0)
+                    {
+                        e.burst = BurstFor(e.cls);
+                        // FIRE DISCIPLINE. A four-round burst with a 0.45-1.05 s interval between
+                        // rounds and only 0.7-1.6 s between bursts is one continuous stream with
+                        // hiccups: from the other side there is no beat in it at all. The pause is
+                        // now the loudest part of the pattern - 1.1-2.4 s for a rifleman, 2.0-3.0 s
+                        // after the heavy has emptied twelve, and half again as long again for a man
+                        // who is himself being suppressed, which is what makes returning fire pay.
+                        // PLAYTEST: the gap was 0.7-1.6 s for every class, now 1.1-2.4 s / heavy
+                        // 2.0-3.0 s / x1.6 under suppression
+                        float gap = e.cls == 2 ? UnityEngine.Random.Range(2.0f, 3.0f) : UnityEngine.Random.Range(1.1f, 2.4f);
+                        if (e.suppT > 0f) gap *= 1.6f;
+                        e.burstGap = gap;
+                    }
                 }
             }
             // A real ramp in and out of moving, so starts and stops have weight instead of the speed
