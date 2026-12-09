@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Animations;
 using UnityEngine.Playables;
@@ -147,13 +148,98 @@ public class Tt33Rig : MonoBehaviour
 
         hipPos = model.localPosition;
         hipRot = model.localRotation;
+        int before = CountRenderers(inst);
+        MergeStatic(inst);
+        int after = CountRenderers(inst);
         int rends = 0, mats2 = 0;
         foreach (var r0 in inst.GetComponentsInChildren<Renderer>()) { if (r0 == null) continue; rends++; mats2 += r0.sharedMaterials.Length; }
         built = true;
         // the draw-call number the merge has to beat, read off the object rather than guessed
-        Debug.Log("TT33: built clips=" + found + "/8 renderers=" + rends + " material_slots=" + mats2
+        Debug.Log("TT33: built clips=" + found + "/8 renderers=" + rends + " after_merge=" + after + " material_slots=" + mats2
                   + " muzzle=" + (muzzle != null) + " sights=" + (frontSight != null && rearSight != null)
                   + " tinted_mats=" + tinted);
+    }
+
+    static int CountRenderers(GameObject go)
+    {
+        int n = 0;
+        foreach (var r in go.GetComponentsInChildren<Renderer>(true)) if (r != null) n++;
+        return n;
+    }
+
+    // The package arrives as 45 separate meshes, and every one of them is a draw call. The parts that
+    // never move on their own are merged here, one mesh per material: the frame, the grips, the pins,
+    // the guard, and the nine parts that ride the slide. The slide itself, the hammer, the magazine and
+    // the trigger stay separate because a clip moves them, and the two arms stay separate because they
+    // are skinned.
+    //
+    // A merge is only safe when the meshes can be read, and an imported model usually cannot: if any
+    // one of them is not readable this does nothing at all and the log says so, rather than producing a
+    // pistol with its barrel in the wrong place.
+    static readonly string[] StaticParts =
+    {
+        "TT33_Barrel", "TT33_BarrelChamber", "TT33_ClipPin_Front", "TT33_ClipPin_Rear", "TT33_Frame",
+        "TT33_GripL", "TT33_GripLanyardBoss", "TT33_GripR", "TT33_MagReleasePinR", "TT33_RetainingClip",
+        "TT33_SlideStop", "TT33_TriggerGuard"
+    };
+    static readonly string[] SlideParts =
+    {
+        "TT33_Bushing", "TT33_BushingLug", "TT33_EjectionPortInterior", "TT33_Extractor",
+        "TT33_FiringPinRetainer", "TT33_RecoilPlug"
+    };
+
+    void MergeStatic(GameObject inst)
+    {
+        var gun = FindByName(inst.transform, "Gun");
+        if (gun == null) return;
+        var slide = FindByName(inst.transform, "Slide");
+        MergeGroup(gun, gun, StaticParts, "frame");
+        if (slide != null) MergeGroup(slide, slide, SlideParts, "slide");
+    }
+
+    void MergeGroup(Transform searchRoot, Transform keepUnder, string[] names, string label)
+    {
+        var byMat = new Dictionary<string, List<Renderer>>();
+        var order = new List<string>();
+        foreach (var r in searchRoot.GetComponentsInChildren<Renderer>(true))
+        {
+            if (r == null || r is SkinnedMeshRenderer) continue;
+            if (System.Array.IndexOf(names, r.gameObject.name) < 0) continue;
+            var mf = r.GetComponent<MeshFilter>();
+            if (mf == null || mf.sharedMesh == null) continue;
+            if (!mf.sharedMesh.isReadable)
+            {
+                Debug.Log("TT33: merge skipped for " + label + ", " + mf.sharedMesh.name + " is not readable");
+                return;
+            }
+            string key = r.sharedMaterial != null ? r.sharedMaterial.name : "none";
+            if (!byMat.ContainsKey(key)) { byMat[key] = new List<Renderer>(); order.Add(key); }
+            byMat[key].Add(r);
+        }
+        int made = 0, eaten = 0;
+        foreach (var key in order)
+        {
+            var group = byMat[key];
+            if (group.Count < 2) continue;
+            var combines = new CombineInstance[group.Count];
+            for (int i = 0; i < group.Count; i++)
+            {
+                var mf = group[i].GetComponent<MeshFilter>();
+                combines[i].mesh = mf.sharedMesh;
+                combines[i].transform = keepUnder.worldToLocalMatrix * mf.transform.localToWorldMatrix;
+            }
+            var mesh = new Mesh();
+            mesh.name = "TT33_" + label + "_" + key;
+            mesh.CombineMeshes(combines, true, true);
+            var go = new GameObject("TT33_" + label + "_" + key);
+            go.transform.SetParent(keepUnder, false);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var mr = go.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = group[0].sharedMaterial;
+            for (int i = 0; i < group.Count; i++) Destroy(group[i].gameObject);
+            eaten += group.Count; made++;
+        }
+        if (made > 0) Debug.Log("TT33: merged " + label + " " + eaten + " meshes into " + made + " (" + label + " by material)");
     }
 
     static Transform FindByName(Transform t, string n)
