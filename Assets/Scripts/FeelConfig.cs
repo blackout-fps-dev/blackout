@@ -25,7 +25,12 @@ public static class FeelConfig
     // with a rifle and a vest.
     public static float WalkTop { get { return New ? 2.8f : 3.2f; } }
     public static float RunTop { get { return New ? 4.6f : 5.4f; } }
-    public static float SprintTop { get { return New ? 6.2f : 6.9f; } }
+    // The sprint top is derived from the run clip instead of picked by hand. The body plays the run
+    // cycle at speed / JogSpeed, so a top speed far above that makes the feet skate: 6.2 asked the clip
+    // for 1.82x its own cadence. 1.55x is the fastest the same cycle can run and still read as a man
+    // sprinting rather than a man shuffling, so the sprint is 5.27 m/s instead of 6.2. Slower, and the
+    // feet stay on the ground: that is the trade that was chosen.
+    public static float SprintTop { get { return New ? Human.JogSpeed * 1.55f : 6.9f; } }
 
     // how fast he reaches that speed, m/s per second: the biggest single number in how heavy the game
     // feels. 20 m/s2 takes a quarter of a second to reach 5.4; 26 does it in under a fifth.

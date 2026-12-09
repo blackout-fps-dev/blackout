@@ -6071,7 +6071,17 @@ public partial class FpsGame : MonoBehaviour
         b.parts.Add(PartM(holder, new Vector3(-S, S, 0f), new Vector3(0.05f, S * 2f, S * 2f), matCrate));
         var col = holder.gameObject.AddComponent<BoxCollider>();
         col.center = new Vector3(0f, S, 0f); col.size = new Vector3(S * 2f, S * 2f, S * 2f);
-        b.col = col; brks.Add(b);
+        b.col = col;
+        // The crate is the one prop in the map with a ready-made shard set, so it breaks into the
+        // pack's six real pieces instead of the six flat plates this used to fall into. It is
+        // deliberately not added to brks: two break systems on one prop break it twice, once with
+        // plates and once with shards, in the same frame.
+        var dh = holder.gameObject.AddComponent<Blackout.Destruction.BlackoutHealth>();
+        dh.maxHealth = 60f;
+        var df = holder.gameObject.AddComponent<Blackout.Destruction.BlackoutFracture>();
+        df.shardResourceFolder = "Blackout/Shards/Crate";
+        df.shardsPerBreak = 6;
+        df.impulse = 2.4f;
     }
 
     Brk BrkFrom(Transform hit)
