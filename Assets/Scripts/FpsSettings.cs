@@ -30,10 +30,22 @@ public static class FpsSettings
     public static float viewDist = 120f;                 // metres before the fog closes
     public static float footsteps = 1f;
     public static int bloom = 1;            // 0 off, 1 low, 2 high
+    public static int weaponAnim = 0;       // 0 FAST (shipped movement), 1 IDEAL (the authored pair, when it is in the build)
     public static bool grade = true;        // tonemap + colour grading
     public static int nativeW, nativeH;
     public static readonly List<int> caps = new List<int>();
     static int appliedW = -1, appliedH = -1;
+
+    // Is the authored pistol pair in this build? Probed once: the settings screen asks every frame.
+    static int idealProbe = -1;
+    public static bool WeaponAnimIdeal
+    {
+        get
+        {
+            if (idealProbe < 0) idealProbe = Resources.Load<AnimationClip>("Mixamo/fp_pistol_ideal") != null ? 1 : 0;
+            return idealProbe == 1;
+        }
+    }
 
     public static void DetectDisplay()
     {
@@ -63,6 +75,7 @@ public static class FpsSettings
         msaa = PlayerPrefs.GetInt("msaa", 2);
         vignette = PlayerPrefs.GetInt("vignette", 1) == 1;
         showFps = PlayerPrefs.GetInt("showFps", 1) == 1;
+        weaponAnim = PlayerPrefs.GetInt("weaponAnim", 0);
         master = PlayerPrefs.GetFloat("master", 0.9f); fx = PlayerPrefs.GetFloat("fx", 1f);
         music = PlayerPrefs.GetFloat("music", 0.5f); voice = PlayerPrefs.GetFloat("voice", 1f);
         sens = PlayerPrefs.GetFloat("sens", 1f); hud = PlayerPrefs.GetFloat("hud", 1f);
@@ -92,6 +105,7 @@ public static class FpsSettings
         PlayerPrefs.SetInt("preset", preset); PlayerPrefs.SetInt("fpsCap", fpsCap); PlayerPrefs.SetFloat("resScale", resScale);
         PlayerPrefs.SetInt("shadows", shadows); PlayerPrefs.SetInt("msaa", msaa);
         PlayerPrefs.SetInt("vignette", vignette ? 1 : 0); PlayerPrefs.SetInt("showFps", showFps ? 1 : 0);
+        PlayerPrefs.SetInt("weaponAnim", weaponAnim);
         PlayerPrefs.SetFloat("master", master); PlayerPrefs.SetFloat("fx", fx); PlayerPrefs.SetFloat("music", music); PlayerPrefs.SetFloat("voice", voice);
         PlayerPrefs.SetFloat("sens", sens); PlayerPrefs.SetFloat("hud", hud); PlayerPrefs.SetInt("perfMode", perfMode);
         PlayerPrefs.SetInt("difficulty", difficulty); PlayerPrefs.SetInt("blood", blood);

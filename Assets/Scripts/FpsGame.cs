@@ -5752,7 +5752,7 @@ public partial class FpsGame : MonoBehaviour
             case St.Title: DrawFrontStart(); break;
             case St.Menu: DrawFrontMenu(); break;
             case St.Intro: DrawIntro(); break;
-            case St.Customize: DrawCustomize(); break;
+            case St.Customize: DrawCharsel(); break;
             case St.Paused: DrawPause(); break;
             case St.Settings: DrawSettings(); break;
             case St.Credits: DrawCredits(); break;
@@ -6387,7 +6387,7 @@ public partial class FpsGame : MonoBehaviour
 
         float lx = pr.x + W * 0.03f, cx = pr.x + W * 0.31f, cw = pr.width - W * 0.35f;
         float y0 = pr.y + H * 0.15f, yEnd = pr.yMax - H * 0.125f;
-        int need = tab == 0 ? 13 : tab == 1 ? 16 : tab == 2 ? 6 : tab == 3 ? 9 : tab == 4 ? 5 : 3;
+        int need = tab == 0 ? 13 : tab == 1 ? (WeaponAnimIdeal ? 17 : 16) : tab == 2 ? 6 : tab == 3 ? 9 : tab == 4 ? 5 : 3;
         float rh = Mathf.Min(H * 0.082f, (yEnd - y0) / (need * (Loc.Arabic ? 1.26f : 1.14f)));
         uiRowH = rh;
         float y = y0;
@@ -6497,6 +6497,16 @@ public partial class FpsGame : MonoBehaviour
             int mn = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { Loc.L("OFF"), Loc.L("2x MSAA"), Loc.L("4x MSAA") }, mi);
             if (mn != mi) { FpsSettings.msaa = mv[mn]; FpsSettings.preset = 4; FpsSettings.Apply(); changed = true; ResetStats(); }
             y += rh * 1.14f;
+
+            // WEAPON ANIM. FAST is the shipped movement. IDEAL is the authored pair for the pistol,
+            // and the row only exists once those clips are actually in the build: a switch that turns
+            // on nothing is worse than no switch, so a build without them simply does not offer it.
+            if (WeaponAnimIdeal)
+            {
+                Row(lx, y, Loc.L("WEAPON ANIM")); int wa = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { Loc.L("FAST"), Loc.L("IDEAL") }, FpsSettings.weaponAnim);
+                if (wa != FpsSettings.weaponAnim) { FpsSettings.weaponAnim = wa; changed = true; }
+                y += rh * 1.14f;
+            }
 
             Row(lx, y, Loc.L("VIGNETTE + HIT EFFECTS")); int vg = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { Loc.L("OFF"), Loc.L("ON") }, FpsSettings.vignette ? 1 : 0);
             if ((vg == 1) != FpsSettings.vignette) { FpsSettings.vignette = vg == 1; FpsSettings.preset = 4; changed = true; }

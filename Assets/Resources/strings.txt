@@ -81,7 +81,9 @@ role.0	RIFLEMAN	بندقجي
 role.1	SNIPER	قناص
 role.2	HEAVY	ثقيل
 role.3	BREACHER	اقتحام
-front.custom	SOLDIER	تخصيص الجندي
+front.chars	CHARACTERS	الشخصيات
+front.pick	SELECT	اختيار
+front.custom	CHARACTERS	الشخصيات
 front.exit	EXIT	خروج
 front.exit.confirm	TAP AGAIN TO EXIT	اضغط تاني للخروج
 front.quality	GRAPHICS QUALITY	جودة الجرافيك
@@ -97,7 +99,7 @@ front.look.gear	GEAR	الزي
 front.gear.tac	TACTICAL	تكتيكي
 front.gear.field	FIELD	ميداني
 front.helmet	HELMET	الخوذة
-front.drag	DRAG TO TURN	اسحب لتدوير الجندي
+front.drag	DRAG TO TURN	اسحب لتدوير الشخصية
 intro.unit	UNIT 7	الوحدة 7
 intro.l1	YEAR 2026. THE CITY FELL IN ONE NIGHT.	سنة ألفين وستة وعشرين. المدينة سقطت في ليلة واحدة.
 intro.l2	NO RESCUE. NO ORDERS. THE DOOR IS OPEN.	مفيش إنقاذ. مفيش أوامر. الباب مفتوح.
