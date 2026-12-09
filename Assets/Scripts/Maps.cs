@@ -749,4 +749,48 @@ public static class Maps
 
     public static int Count { get { return All.Length; } }
     public static string Name(int i) { return All[Mathf.Clamp(i, 0, All.Length - 1)].name; }
+
+    // The demo build shows four maps, not fourteen. Everything stays in All so Missions and
+    // Level.Index keep their order; this is only the list the map picker draws and the game opens on.
+    // One flag per entry of All, in the same order: MARKET and DISTRICT today, CORNICHE and the
+    // building interior when they land.
+    public static readonly bool[] Demo =
+    {
+        false,  // PORT
+        false,  // STREET
+        false,  // EGYPT
+        false,  // YARD
+        false,  // METRO
+        false,  // SQUARE
+        false,  // WAREHOUSE
+        true,   // MARKET   the souq
+        false,  // GARAGE
+        false,  // ROOFTOP
+        false,  // DEPOT
+        false,  // APARTMENT
+        false,  // BRIDGE
+        true,   // DISTRICT the Egyptian block
+    };
+
+    public static int DemoCount
+    {
+        get
+        {
+            int n = 0;
+            for (int i = 0; i < Demo.Length && i < All.Length; i++) if (Demo[i]) n++;
+            return n;
+        }
+    }
+
+    // the All index of the k-th demo map
+    public static int DemoAt(int k)
+    {
+        for (int i = 0; i < Demo.Length && i < All.Length; i++)
+        {
+            if (!Demo[i]) continue;
+            if (k == 0) return i;
+            k--;
+        }
+        return Mathf.Clamp(k, 0, All.Length - 1);
+    }
 }
