@@ -106,14 +106,29 @@ public static class MapKit
             Color tc;
             if (ColorUtility.TryParseHtmlString(key.Substring(hh), out tc))
             {
-                m.color = tc;
+                // There are no material assets under Assets/Resources/FpsMats, so a tinted key is the
+                // Standard shader with a flat colour and no texture. At the authored colour under the
+                // sun those faces clipped to white; a step darker and matte keeps a lit face reading as
+                // wood or cloth instead of a light box.
+                m.color = new Color(tc.r * 0.80f, tc.g * 0.80f, tc.b * 0.80f, 1f);
+                if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.12f);
+                if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
                 if (key.StartsWith("Lamp") && m.HasProperty("_EmissionColor")) m.SetColor("_EmissionColor", tc * 2.0f);
             }
             mats[key] = m; return m;
         }
         m = Resources.Load<Material>("FpsMats/" + key);
         if (m == null) m = Resources.Load<Material>("FpsMats/Grey");
-        if (m == null) { var sh = Shader.Find("Standard"); if (sh == null) sh = Shader.Find("Sprites/Default"); m = new Material(sh); m.color = Color.gray; }
+        if (m == null)
+        {
+            // an untinted key with no asset (MapKit.Crate asks for "Wood", MapKit.Barrier for
+            // "Concrete") used to land on mid grey, which the sun and the bloom blew to white. A dark
+            // warm grey reads as a prop in shadow instead of a light box.
+            var sh = Shader.Find("Standard"); if (sh == null) sh = Shader.Find("Sprites/Default");
+            m = new Material(sh); m.color = new Color(0.30f, 0.27f, 0.24f, 1f);
+            if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.10f);
+            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
+        }
         Texture2D tx;
         if (texOf != null && texOf.TryGetValue(key, out tx) && tx != null)
         {
