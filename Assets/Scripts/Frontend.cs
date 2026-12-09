@@ -227,11 +227,11 @@ public partial class FpsGame
         }
         if (name == "screen")
         {
-            bool frame = u >= 0.10f && u <= 0.90f && v >= 0.16f && v <= 0.72f
+            bool screenFrame = u >= 0.10f && u <= 0.90f && v >= 0.16f && v <= 0.72f
                       && !(u >= 0.17f && u <= 0.83f && v >= 0.23f && v <= 0.65f);
             bool stand = u >= 0.42f && u <= 0.58f && v >= 0.72f && v <= 0.83f;
             bool basePlate = u >= 0.30f && u <= 0.70f && v >= 0.83f && v <= 0.90f;
-            return frame || stand || basePlate;
+            return screenFrame || stand || basePlate;
         }
         if (name == "speaker")
         {
