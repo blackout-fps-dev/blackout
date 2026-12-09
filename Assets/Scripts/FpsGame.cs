@@ -316,7 +316,9 @@ public partial class FpsGame : MonoBehaviour
     }
 
     // ---------------------------------------------------------------- launch intro
-    // The five second clip plays once on every launch, before the start screen. The thirty second
+    // The five second clip plays once on every launch, before the start screen. It is WebM (VP8),
+    // not MP4: the build machine's importer reads the mp4 the clip was sent as as "Error while
+    // reading movie" and leaves an empty asset behind, which is what killed builds 71 and 72. The thirty second
     // IntroSeq is not on this path: it belongs to the first chapter of the campaign, so a player who
     // only wants a match does not sit through thirty five seconds every time.
     //
