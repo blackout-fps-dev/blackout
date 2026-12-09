@@ -40,8 +40,12 @@ jobs:
           name: Build Android APK
           no_output_timeout: 90m
           command: |
+            free -m || true
             set +e
-            /opt/unity/Editor/Unity -batchmode -nographics -projectPath "$PWD" -executeMethod BuildScript.BuildAndroid -buildTarget Android -quit -logFile /tmp/u.log
+            # one job worker: the IL2CPP C++ conversion is what ran this runner out of memory, and the
+            # build script also passes --jobs=1 to il2cpp itself. A docker executor cannot swapon, so
+            # the memory ceiling here is the resource_class, not a swap file.
+            /opt/unity/Editor/Unity -batchmode -nographics -projectPath "$PWD" -executeMethod BuildScript.BuildAndroid -buildTarget Android -job-worker-count 1 -quit -logFile /tmp/u.log
             code=$?
             cp /tmp/u.log "$PWD/android-build.log" 2>/dev/null || true
             grep -aE "error CS|Scripts have compiler errors|SIGNING:|FPSPREP failed|BUILD RESULT|Exception" /tmp/u.log | sort -u | head -40 || true

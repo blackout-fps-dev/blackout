@@ -323,9 +323,18 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         // stripEngineCode stays off on purpose: it removes engine modules that are only reached through
         // reflection, and the intro video (VideoPlayer) and the post-processing stack are exactly that
         // shape, so the memory it saves is not worth a black screen on the first run.
-        PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Android, ScriptingImplementation.Mono2x);
-        // Mono on Android only builds armeabi-v7a; ARM64 needs IL2CPP.
-        PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARMv7;
+        // ARM64 alone, and on Android that means IL2CPP: the 32-bit apk was refused by the phone
+        // ("app isn't compatible with your phone"), so the architecture stopped being optional.
+        // IL2CPP ran the 8 GB runner out of memory four times at the same lump. The memory goes on the
+        // C++ code conversion, and --jobs=1 is the supported way to stop it converting in parallel
+        // (PlayerSettings.SetAdditionalIl2CppArgs passes it through to il2cpp). Managed stripping at
+        // High also cuts the generated C++: fewer methods to convert, fewer lumps. Build time is the
+        // price and a build that finishes is worth it.
+        PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
+        PlayerSettings.SetIl2CppCompilerConfiguration(UnityEditor.Build.NamedBuildTarget.Android, Il2CppCompilerConfiguration.Release);
+        PlayerSettings.SetManagedStrippingLevel(UnityEditor.Build.NamedBuildTarget.Android, ManagedStrippingLevel.High);
+        PlayerSettings.SetAdditionalIl2CppArgs("--jobs=1");
+        PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
         PlayerSettings.Android.minSdkVersion = (AndroidSdkVersions)26;
         // Same value the proven football build uses (Android 16 page-size rules).
         PlayerSettings.Android.targetSdkVersion = (AndroidSdkVersions)33;
