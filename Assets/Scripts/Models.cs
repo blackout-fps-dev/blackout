@@ -428,12 +428,15 @@ public class Human
         }
         // the CC0 soldier brings its own 4K PBR maps; use them when the build produced the material
         var pbrMat = useSoldier ? Resources.Load<Material>("Models/Soldier/SoldierBody") : null;
+        // The atlas covers the whole soldier, so the chosen colour has to reach it. A tinted copy of
+        // the body material dyes the cloth and leaves the face alone; see SoldierDye.shader.
+        var bodyMat = pbrMat != null ? DyeMat(pbrMat, tint) : null;
         foreach (var r in inst.GetComponentsInChildren<Renderer>())
         {
-            if (useSoldier && pbrMat != null)
+            if (useSoldier && bodyMat != null)
             {
                 var pm = new Material[Mathf.Max(1, r.sharedMaterials.Length)];
-                for (int i = 0; i < pm.Length; i++) pm[i] = pbrMat;
+                for (int i = 0; i < pm.Length; i++) pm[i] = bodyMat;
                 r.sharedMaterials = pm;
                 r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
                 continue;
@@ -549,7 +552,9 @@ public class Human
     // here: a procedurally generated camo albedo per variant, with roughness and metalness set to
     // real values. Three palettes cycle so a squad never looks like clones of one soldier.
     static readonly Dictionary<string, Material> solMats = new Dictionary<string, Material>();
-    static readonly Dictionary<int, Texture2D> camoTex = new Dictionary<int, Texture2D>();
+    // Keyed by the palette variant and the chosen colour. The colour is baked into the cloth, so a
+    // cache keyed by the variant alone handed the same camo back after he picked another colour.
+    static readonly Dictionary<string, Texture2D> camoTex = new Dictionary<string, Texture2D>();
     static int soldierSeq;
 
     static readonly Color[][] Palettes = {
@@ -561,9 +566,11 @@ public class Human
     static Texture2D Camo(int variant, Color team)
     {
         Texture2D t;
-        if (camoTex.TryGetValue(variant, out t) && t != null) return t;
+        string key = variant + "|" + ColorUtility.ToHtmlStringRGB(team);
+        if (camoTex.TryGetValue(key, out t) && t != null) return t;
         var pal = Palettes[Mathf.Abs(variant) % Palettes.Length];
-        Color a = Color.Lerp(pal[0], team, 0.18f), b = pal[1], c = pal[2];
+        // the chosen colour carries the cloth instead of hinting at it: at 0.18 the uniform hardly moved
+        Color a = Color.Lerp(pal[0], team, 0.62f), b = Color.Lerp(pal[1], team, 0.34f), c = Color.Lerp(pal[2], team, 0.34f);
         const int S = 256;
         var px = new Color[S * S];
         for (int i = 0; i < px.Length; i++) px[i] = a;
@@ -588,8 +595,40 @@ public class Human
         }
         t = new Texture2D(S, S, TextureFormat.RGBA32, true);
         t.SetPixels(px); t.wrapMode = TextureWrapMode.Repeat; t.filterMode = FilterMode.Trilinear; t.Apply(true);
-        camoTex[variant] = t;
+        camoTex[key] = t;
         return t;
+    }
+
+    static readonly Dictionary<string, Material> dyeMats = new Dictionary<string, Material>();
+
+    // A copy of the soldier's PBR material with the chosen colour on it. The dye goes through the
+    // atlas and only the green side takes it, so the uniform changes and the face does not.
+    static Material DyeMat(Material src, Color team)
+    {
+        if (src == null) return null;
+        string key = ColorUtility.ToHtmlStringRGB(team);
+        Material m;
+        if (dyeMats.TryGetValue(key, out m) && m != null) return m;
+        var sh = Shader.Find("Blackout/SoldierDye");
+        if (sh == null) return src; // no dye shader in this build: the plain body is the safe fallback
+        m = new Material(sh);
+        m.name = "SoldierBody_" + key;
+        m.SetTexture("_MainTex", src.GetTexture("_MainTex"));
+        var bp = src.GetTexture("_BumpMap"); if (bp != null) m.SetTexture("_BumpMap", bp);
+        var mg = src.GetTexture("_MetallicGlossMap"); if (mg != null) m.SetTexture("_MetallicGlossMap", mg);
+        m.SetColor("_Dye", DyeColor(team));
+        m.SetFloat("_DyeAmount", 0.90f);
+        dyeMats[key] = m;
+        return m;
+    }
+
+    // The palette is stored dark so it reads on a phone at night; a multiply needs the hue at full
+    // strength or every choice comes out as the same dark grey.
+    static Color DyeColor(Color team)
+    {
+        float mx = Mathf.Max(team.r, Mathf.Max(team.g, team.b));
+        if (mx <= 0.001f) return Color.white;
+        return new Color(team.r / mx, team.g / mx, team.b / mx, 1f);
     }
 
     static Material SoldierMat(string name, Color team, int variant)
@@ -672,7 +711,7 @@ public class Human
     public static void Pack(Transform visual, Color uniform)
     {
         if (visual == null) return;
-        var cloth = GearMat(new Color(0.16f, 0.19f, 0.14f, 1f), 0.22f);
+        var cloth = GearMat(new Color(uniform.r * 0.9f, uniform.g * 0.9f, uniform.b * 0.9f, 1f), 0.22f);
         var gear = GearMat(new Color(0.09f, 0.10f, 0.09f, 1f), 0.3f);
         var strap = GearMat(new Color(0.055f, 0.055f, 0.05f, 1f), 0.35f);
         var accent = GearMat(new Color(Mathf.Clamp01(uniform.r * 1.7f), Mathf.Clamp01(uniform.g * 1.7f), Mathf.Clamp01(uniform.b * 1.7f), 1f), 0.12f);

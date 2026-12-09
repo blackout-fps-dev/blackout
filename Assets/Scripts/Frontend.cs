@@ -58,6 +58,11 @@ public partial class FpsGame
         PlayerPrefs.Save();
     }
 
+    // Written when he leaves the soldier screen, never when it opens, so a session that dies in the
+    // middle of it comes back to it instead of dropping him into the menu half dressed.
+    static bool LookSeen { get { return PlayerPrefs.GetInt("bl_look_seen", 0) == 1; } }
+    static void LookDone() { PlayerPrefs.SetInt("bl_look_seen", 1); PlayerPrefs.Save(); }
+
     // The one call the match needs: dress a soldier in the saved look. It does nothing for the second
     // model, whose bones do not carry the gear, so the wiring cannot get it wrong.
     public static void DressSavedLook(Human h)
@@ -141,8 +146,18 @@ public partial class FpsGame
             new Color(1f, 1f, 1f, 0.28f), TextAnchor.MiddleRight);
 
         var e = Event.current;
-        if (e.type == EventType.MouseDown) { PlayUi(); SetState(St.Menu); e.Use(); }
-        if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Space)) SetState(St.Menu);
+        if (e.type == EventType.MouseDown) { PlayUi(); FrontEnter(); e.Use(); }
+        if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Space)) FrontEnter();
+    }
+
+    // The first time the game is opened, the soldier screen comes before the menu: he picks the shape
+    // and the colour he will play in. After that the start screen goes straight to the menu and the
+    // soldier screen is one entry in it.
+    void FrontEnter()
+    {
+        if (LookSeen) { SetState(St.Menu); return; }
+        CapView(false);
+        SetState(St.Customize);
     }
 
     // ---------------------------------------------------------------- menu icons
@@ -157,6 +172,17 @@ public partial class FpsGame
         float d1 = (x2 - x1) * (v - y1) - (y2 - y1) * (u - x1);
         float d2 = (x0 - x2) * (v - y2) - (y0 - y2) * (u - x2);
         return (d0 >= 0f && d1 >= 0f && d2 >= 0f) || (d0 <= 0f && d1 <= 0f && d2 <= 0f);
+    }
+
+    // Distance from a point to a thick segment: the tick and any other stroke are built from these
+    // instead of from a chain of rotated rectangles.
+    static bool Seg(float u, float v, float x0, float y0, float x1, float y1, float w)
+    {
+        float vx = x1 - x0, vy = y1 - y0;
+        float len = vx * vx + vy * vy;
+        float t = len <= 0.0001f ? 0f : Mathf.Clamp01(((u - x0) * vx + (v - y0) * vy) / len);
+        float dx = u - (x0 + vx * t), dy = v - (y0 + vy * t);
+        return dx * dx + dy * dy <= w * w;
     }
 
     static bool FrontIconIn(string name, float u, float v)
@@ -201,11 +227,11 @@ public partial class FpsGame
         }
         if (name == "screen")
         {
-            bool frameRect = u >= 0.10f && u <= 0.90f && v >= 0.16f && v <= 0.72f
+            bool frame = u >= 0.10f && u <= 0.90f && v >= 0.16f && v <= 0.72f
                       && !(u >= 0.17f && u <= 0.83f && v >= 0.23f && v <= 0.65f);
             bool stand = u >= 0.42f && u <= 0.58f && v >= 0.72f && v <= 0.83f;
             bool basePlate = u >= 0.30f && u <= 0.70f && v >= 0.83f && v <= 0.90f;
-            return frameRect || stand || basePlate;
+            return frame || stand || basePlate;
         }
         if (name == "speaker")
         {
@@ -236,6 +262,35 @@ public partial class FpsGame
             if (Mathf.Abs(dx) <= 0.045f && Mathf.Abs(dy) <= 0.34f) return true;
             if (Mathf.Abs(dy) <= 0.045f && Mathf.Abs(dx) <= 0.34f) return true;
             return Mathf.Abs(dx) >= 0.10f && Mathf.Abs(dx) <= 0.14f && Mathf.Abs(dy) <= 0.26f;
+        }
+        if (name == "check")
+        {
+            // a tick, two strokes thick enough to read at the size of a colour swatch
+            if (Seg(u, v, 0.18f, 0.50f, 0.42f, 0.78f, 0.085f)) return true;
+            return Seg(u, v, 0.42f, 0.78f, 0.84f, 0.22f, 0.085f);
+        }
+        if (name == "palette")
+        {
+            // a paint drop: a round body with the point on top that says colour
+            if ((u - 0.5f) * (u - 0.5f) + (v - 0.60f) * (v - 0.60f) <= 0.24f * 0.24f) return true;
+            return InTri(u, v, 0.26f, 0.54f, 0.74f, 0.54f, 0.50f, 0.06f);
+        }
+        if (name == "vest")
+        {
+            // a plate carrier: two shoulder straps over a plate with a pocket cut out of it
+            bool straps = (u >= 0.26f && u <= 0.38f && v >= 0.08f && v <= 0.34f)
+                       || (u >= 0.62f && u <= 0.74f && v >= 0.08f && v <= 0.34f);
+            bool plate = u >= 0.24f && u <= 0.76f && v >= 0.30f && v <= 0.88f
+                      && !(u >= 0.33f && u <= 0.67f && v >= 0.40f && v <= 0.58f);
+            return straps || plate;
+        }
+        if (name == "helmet")
+        {
+            // a dome over a brim, the shape a helmet reads as even at twenty pixels
+            bool dome = v <= 0.58f && v >= 0.14f
+                     && (u - 0.5f) * (u - 0.5f) / (0.32f * 0.32f) + (v - 0.58f) * (v - 0.58f) / (0.44f * 0.44f) <= 1f;
+            bool brim = v > 0.58f && v <= 0.70f && u >= 0.10f && u <= 0.90f;
+            return dome || brim;
         }
         // exit: a doorway with the way out of it
         bool frame = u >= 0.18f && u <= 0.62f && v >= 0.12f && v <= 0.88f
@@ -470,33 +525,60 @@ public partial class FpsGame
         var fr = floor.GetComponent<Renderer>();
         if (fr != null) fr.sharedMaterial = matDark;
 
+        // a backdrop behind him, so the silhouette has an edge to read against instead of the flat
+        // clear colour the panel used to show
+        var back = GameObject.CreatePrimitive(PrimitiveType.Quad);
+        var bcol = back.GetComponent<Collider>(); if (bcol != null) Destroy(bcol);
+        back.name = "PvBack";
+        back.transform.SetParent(pvRoot, false);
+        back.transform.localPosition = new Vector3(0f, 1.15f, -1.35f);
+        back.transform.localScale = new Vector3(4.4f, 3.2f, 1f);
+        var bk = back.GetComponent<Renderer>();
+        if (bk != null) bk.sharedMaterial = matDark;
+
+        // The key is directional and casts a soft shadow. A point light on a phone costs a cube map
+        // and leaves no contact shadow, which is what made the soldier read as a flat cut-out.
         var key = new GameObject("PvKey");
         key.transform.SetParent(pvRoot, false);
-        key.transform.localPosition = new Vector3(1.5f, 2.3f, 1.6f);
+        key.transform.localPosition = new Vector3(1.6f, 2.6f, 1.9f);
+        key.transform.localRotation = Quaternion.LookRotation(new Vector3(-1.6f, -2.6f, -1.9f));
         var kl = key.AddComponent<Light>();
-        kl.type = LightType.Point; kl.range = 9f; kl.intensity = 2.4f; kl.color = new Color(1f, 0.96f, 0.90f);
+        kl.type = LightType.Directional;
+        kl.intensity = 1.35f; kl.color = new Color(1f, 0.97f, 0.93f);
+        kl.shadows = LightShadows.Soft;
+        kl.shadowStrength = 0.85f;
+        kl.shadowBias = 0.02f;
+
+        // a cool fill from the other side, so the shadow side still has shape in it
+        var fill = new GameObject("PvFill");
+        fill.transform.SetParent(pvRoot, false);
+        fill.transform.localPosition = new Vector3(-2.4f, 1.7f, 1.6f);
+        fill.transform.localRotation = Quaternion.LookRotation(new Vector3(2.4f, -1.7f, -1.6f));
+        var fl = fill.AddComponent<Light>();
+        fl.type = LightType.Directional;
+        fl.intensity = 0.45f; fl.color = new Color(0.62f, 0.70f, 0.86f);
 
         var rim = new GameObject("PvRim");
         rim.transform.SetParent(pvRoot, false);
         rim.transform.localPosition = new Vector3(-1.8f, 1.9f, -1.8f);
         var rl = rim.AddComponent<Light>();
-        rl.type = LightType.Point; rl.range = 9f; rl.intensity = 1.5f; rl.color = new Color(0.85f, 0.15f, 0.18f);
+        rl.type = LightType.Point; rl.range = 9f; rl.intensity = 1.1f; rl.color = new Color(0.85f, 0.15f, 0.18f);
 
         var camGo = new GameObject("PvCam");
         camGo.transform.SetParent(pvRoot, false);
-        camGo.transform.localPosition = new Vector3(0f, 1.02f, 2.55f);
-        camGo.transform.localRotation = Quaternion.Euler(4f, 180f, 0f);
+        camGo.transform.localPosition = new Vector3(0f, 1.04f, 2.12f);
+        camGo.transform.localRotation = Quaternion.Euler(3f, 180f, 0f);
         pvCam = camGo.AddComponent<Camera>();
         pvCam.clearFlags = CameraClearFlags.SolidColor;
         pvCam.backgroundColor = new Color(0.055f, 0.058f, 0.068f);
-        pvCam.fieldOfView = 36f;
+        pvCam.fieldOfView = 34f;
         pvCam.nearClipPlane = 0.1f;
         pvCam.farClipPlane = 12f;
         pvCam.allowHDR = false;
         pvCam.allowMSAA = true;
         pvCam.depth = -50;
-        pvRT = new RenderTexture(560, 780, 16, RenderTextureFormat.ARGB32);
-        pvRT.antiAliasing = 2;
+        pvRT = new RenderTexture(700, 975, 16, RenderTextureFormat.ARGB32);
+        pvRT.antiAliasing = 4;
         pvRT.name = "FrontPreviewRT";
         pvCam.targetTexture = pvRT;
         Debug.Log("FRONT: preview rig built");
@@ -599,44 +681,68 @@ public partial class FpsGame
         bool geared = lookModel == 0;
         float bw = cw * 0.5f - 8f;
 
-        Txt(new Rect(lx, y, cw, rh * 0.62f), Loc.T("front.look.shape"), sMid, FS(0.028f), CInk, TextAnchor.MiddleLeft);
+        LookHead(new Rect(lx, y, cw, rh * 0.62f), "person", Loc.T("front.look.shape"), true);
         y += rh * 0.68f;
-        if (ParaBtn(new Rect(lx, y, bw, rh * 0.74f), Loc.T("front.shape.soldier"), lookModel == 0, false) && lookModel != 0) { lookModel = 0; SaveLook(); }
-        if (ParaBtn(new Rect(lx + bw + 16f, y, bw, rh * 0.74f), Loc.T("front.shape.hero"), lookModel == 1, false) && lookModel != 1) { lookModel = 1; SaveLook(); }
+        // right to left: the geared soldier is the first choice, so he stands on the right
+        if (ParaBtn(new Rect(lx + bw + 16f, y, bw, rh * 0.74f), Loc.T("front.shape.soldier"), lookModel == 0, false) && lookModel != 0) { lookModel = 0; SaveLook(); }
+        if (ParaBtn(new Rect(lx, y, bw, rh * 0.74f), Loc.T("front.shape.hero"), lookModel == 1, false) && lookModel != 1) { lookModel = 1; SaveLook(); }
         y += rh * 0.96f;
 
-        Txt(new Rect(lx, y, cw, rh * 0.62f), Loc.T("front.look.uniform"), sMid, FS(0.028f), CInk, TextAnchor.MiddleLeft);
+        LookHead(new Rect(lx, y, cw, rh * 0.62f), "palette", Loc.T("front.look.uniform"), true);
         y += rh * 0.68f;
         float dw = cw / 8f - 10f, dh = rh * 0.74f;
         for (int i = 0; i < LookColors.Length; i++)
         {
-            var sr = new Rect(lx + i * (dw + 11f), y, dw, dh);
+            // the first colour sits on the right, the way this interface reads
+            var sr = new Rect(lx + (LookColors.Length - 1 - i) * (dw + 11f), y, dw, dh);
             RBox(sr, LookColors[i], 3);
-            if (i == lookColor) RBox(new Rect(sr.x - 3f, sr.y - 3f, sr.width + 6f, sr.height + 6f), new Color(CRedHot.r, CRedHot.g, CRedHot.b, 0.95f), 4);
+            bool sel = i == lookColor;
+            if (sel) RBox(new Rect(sr.x - 3f, sr.y - 3f, sr.width + 6f, sr.height + 6f), new Color(CRedHot.r, CRedHot.g, CRedHot.b, 0.95f), 4);
             bool inside = sr.Contains(ToUi(e.mousePosition));
             if (inside && e.type == EventType.MouseDown) { lookColor = i; SaveLook(); PlayUi(); e.Use(); }
-            if (i == lookColor) Fill(new Rect(sr.x, sr.yMax - 4f, sr.width, 4f), CRedHot);
+            if (sel)
+            {
+                // the frame alone is easy to lose at this size, so the chosen one also carries a tick,
+                // dark on the pale colours and white on the dark ones
+                float k = Mathf.Min(sr.width, sr.height) * 0.50f;
+                float lum = LookColors[i].r * 0.30f + LookColors[i].g * 0.59f + LookColors[i].b * 0.11f;
+                MenuIcon(new Rect(sr.center.x - k * 0.5f, sr.center.y - k * 0.5f, k, k), "check",
+                    lum > 0.26f ? new Color(0.05f, 0.05f, 0.06f, 0.92f) : new Color(1f, 1f, 1f, 0.95f));
+                Fill(new Rect(sr.x, sr.yMax - 4f, sr.width, 4f), CRedHot);
+            }
         }
         y += rh * 0.96f;
 
-        Txt(new Rect(lx, y, cw, rh * 0.62f), Loc.T("front.look.gear"), sMid, FS(0.028f), geared ? CInk : CDim, TextAnchor.MiddleLeft);
+        LookHead(new Rect(lx, y, cw, rh * 0.62f), "vest", Loc.T("front.look.gear"), geared);
         y += rh * 0.68f;
-        if (ParaBtn(new Rect(lx, y, bw, rh * 0.74f), Loc.T("front.gear.tac"), geared && lookGear == 0, false) && geared && lookGear != 0) { lookGear = 0; SaveLook(); }
-        if (ParaBtn(new Rect(lx + bw + 16f, y, bw, rh * 0.74f), Loc.T("front.gear.field"), geared && lookGear == 1, false) && geared && lookGear != 1) { lookGear = 1; SaveLook(); }
+        if (ParaBtn(new Rect(lx + bw + 16f, y, bw, rh * 0.74f), Loc.T("front.gear.tac"), geared && lookGear == 0, false) && geared && lookGear != 0) { lookGear = 0; SaveLook(); }
+        if (ParaBtn(new Rect(lx, y, bw, rh * 0.74f), Loc.T("front.gear.field"), geared && lookGear == 1, false) && geared && lookGear != 1) { lookGear = 1; SaveLook(); }
         if (!geared) DimRow(new Rect(lx, y, cw, rh * 0.74f));
         y += rh * 0.96f;
 
-        Txt(new Rect(lx, y, cw, rh * 0.62f), Loc.T("front.helmet"), sMid, FS(0.028f), geared ? CInk : CDim, TextAnchor.MiddleLeft);
+        LookHead(new Rect(lx, y, cw, rh * 0.62f), "helmet", Loc.T("front.helmet"), geared);
         y += rh * 0.68f;
-        if (ParaBtn(new Rect(lx, y, bw, rh * 0.74f), Loc.L("ON"), geared && lookHelmet == 1, false) && geared && lookHelmet != 1) { lookHelmet = 1; SaveLook(); }
-        if (ParaBtn(new Rect(lx + bw + 16f, y, bw, rh * 0.74f), Loc.L("OFF"), geared && lookHelmet == 0, false) && geared && lookHelmet != 0) { lookHelmet = 0; SaveLook(); }
+        if (ParaBtn(new Rect(lx + bw + 16f, y, bw, rh * 0.74f), Loc.L("ON"), geared && lookHelmet == 1, false) && geared && lookHelmet != 1) { lookHelmet = 1; SaveLook(); }
+        if (ParaBtn(new Rect(lx, y, bw, rh * 0.74f), Loc.L("OFF"), geared && lookHelmet == 0, false) && geared && lookHelmet != 0) { lookHelmet = 0; SaveLook(); }
         if (!geared) DimRow(new Rect(lx, y, cw, rh * 0.74f));
         y += rh * 1.06f;
         if (!geared) Txt(new Rect(lx, y, cw, rh * 0.44f), Loc.T("front.gear.only"), sSmall, FS(0.019f), CDim, TextAnchor.MiddleLeft);
 
         y = H * 0.845f;
-        if (ParaBtn(new Rect(lx, y, bw, rh * 0.86f), Loc.T("front.save"), true, false)) { SaveLook(); PlayUi(); SetState(St.Menu); }
-        if (ParaBtn(new Rect(lx + bw + 16f, y, bw, rh * 0.86f), Loc.T("front.back"), false, true)) SetState(St.Menu);
+        if (ParaBtn(new Rect(lx + bw + 16f, y, bw, rh * 0.86f), Loc.T("front.save"), true, false)) { SaveLook(); LookDone(); PlayUi(); SetState(St.Menu); }
+        if (ParaBtn(new Rect(lx, y, bw, rh * 0.86f), Loc.T("front.back"), false, true)) { SaveLook(); LookDone(); SetState(St.Menu); }
+    }
+
+    // A section head that speaks the same icon language as the menu rows: the solid mark sits on the
+    // right, where the eye starts in this language, and the label runs into it from the left.
+    void LookHead(Rect r, string icon, string label, bool live)
+    {
+        float ih = r.height;
+        var ic = new Rect(r.xMax - ih, r.y, ih, ih);
+        MenuIcon(new Rect(ic.x + ih * 0.20f, ic.y + ih * 0.20f, ih * 0.60f, ih * 0.60f), icon,
+            live ? CRedHot : new Color(1f, 1f, 1f, 0.20f));
+        Txt(new Rect(r.x, r.y, r.width - ih - 10f, r.height), label, sMid, FS(0.028f),
+            live ? CInk : CDim, TextAnchor.MiddleRight);
     }
 
     // ---------------------------------------------------------------- capture hooks
