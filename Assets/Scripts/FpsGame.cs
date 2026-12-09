@@ -50,7 +50,7 @@ public partial class FpsGame : MonoBehaviour
 
     // ---- enemies ----
     enum AIState { Advance, Cover, Flank, Suppress, Retreat, Grenade, Alert }
-    class Enemy { public float firedAt = -99f; public float footFix = 0.7f; public Transform t; public float hp; public float cd; public Renderer[] rs; public float flash; public Vector3 home; public bool alert; public float repath, shootCd = 1.5f; public int target = -1; public float gy; public float gunT; public float stepAcc; public Human h; public CapsuleCollider col; public SphereCollider hcol; public float deadT; public Vector3 lastPos; public int team; public AudioSource src; public float voiceCd;
+    class Enemy { public Animator anim; public float firedAt = -99f; public float footFix = 0.7f; public Transform t; public float hp; public float cd; public Renderer[] rs; public float flash; public Vector3 home; public bool alert; public float repath, shootCd = 1.5f; public int target = -1; public float gy; public float gunT; public float stepAcc; public Human h; public CapsuleCollider col; public SphereCollider hcol; public float deadT; public Vector3 lastPos; public int team; public AudioSource src; public float voiceCd;
         public float cur; public AIState st; public float stT, think, nadeCd, lastSeen; public Vector3 cover, lastKnown; public int flankSide; public int cls; public float spd = 3.4f; public string role = "RIFLEMAN"; public bool snap; public int navTo = -1;
         // perception: how sure he is that somebody is out there, where the last sound came from and
         // how loud it was. aware is the one number the rest of the AI reads: 0 is nothing at all, 1
@@ -1235,7 +1235,7 @@ public partial class FpsGame : MonoBehaviour
             // skeleton freezes in its last pose while the body keeps sliding, so a man running in from the
             // far side of the yard arrives as a statue standing in the air. Twelve to fifteen of them is
             // not worth that trade: if frame time ever suffers, the answer is distance, not a frozen rig.
-            { var an2 = hm.visual != null ? hm.visual.GetComponent<Animator>() : null; if (an2 != null) an2.cullingMode = AnimatorCullingMode.AlwaysAnimate; }
+            { e.anim = hm.visual != null ? hm.visual.GetComponent<Animator>() : null; if (e.anim != null) e.anim.cullingMode = AnimatorCullingMode.CullUpdateTransforms; }
             e.col = root.gameObject.AddComponent<CapsuleCollider>(); e.col.height = 1.8f; e.col.radius = 0.3f; e.col.center = new Vector3(0, 0.9f, 0);
             var hg = new GameObject("Head"); hg.transform.SetParent(root, false); hg.transform.localPosition = new Vector3(0, 1.68f, 0);
             e.hcol = hg.AddComponent<SphereCollider>(); e.hcol.radius = 0.14f; hm.head = hg.transform;
@@ -2093,6 +2093,9 @@ public partial class FpsGame : MonoBehaviour
         }
     }
 
+    // the rings the enemy LOD works in, squared so the per-frame test is a compare and not a sqrt
+    const float NearSq = 30f * 30f, ShadowSq = 35f * 35f, FarSq = 85f * 85f;
+
     void UpdateEnemies(float dt)
     {
         var pp = cc.transform.position;
@@ -2116,6 +2119,28 @@ public partial class FpsGame : MonoBehaviour
         foreach (var e in enemies)
         {
             if (!e.t.gameObject.activeSelf) continue;
+            // Distance LOD. Every man used to be AlwaysAnimate and always drawn, which the spawn code
+            // itself called out as the cost of twelve to fifteen bodies. Inside the near ring nothing
+            // changes; past it the skeleton is only updated while he is on screen, shadows drop first,
+            // and past the fog line the body stops drawing. Nothing is destroyed, so coming back in is
+            // instant, and the colliders are untouched, so he can still be shot at any distance.
+            float d2 = (e.t.position - pp).sqrMagnitude;
+            if (e.anim != null)
+            {
+                var want = d2 < NearSq ? AnimatorCullingMode.AlwaysAnimate : AnimatorCullingMode.CullUpdateTransforms;
+                if (e.anim.cullingMode != want) e.anim.cullingMode = want;
+            }
+            if (e.rs != null && e.rs.Length > 0)
+            {
+                bool draw = d2 < FarSq, cast = d2 < ShadowSq;
+                for (int ri = 0; ri < e.rs.Length; ri++)
+                {
+                    var rr = e.rs[ri]; if (rr == null) continue;
+                    if (rr.enabled != draw) rr.enabled = draw;
+                    var sm = cast ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off;
+                    if (rr.shadowCastingMode != sm) rr.shadowCastingMode = sm;
+                }
+            }
             // every soldier is put on the floor of the level he is actually standing on before
             // anything else in the frame reads his height
             Ground(e, dt);
