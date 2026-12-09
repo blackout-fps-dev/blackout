@@ -4812,7 +4812,11 @@ public partial class FpsGame : MonoBehaviour
         // those arms are not in this build there is nothing to step aside FOR, and the player spends the
         // match with no hands and no weapon in frame: the rig stays, holding the AK, rather than nothing.
         bool armsMissing = !armsReady;
-        bool useRig = rigOk && (curW == 0 || armsMissing);
+        // The pistol ships its own two arms, and the TT-33 block below switches the rifle rig off while it
+        // is in hand. With armsMissing true this line used to switch the rig ON first, so the rig's
+        // OnEnable and OnDisable ran against each other every frame; and when Tt33Rig.Attach failed the
+        // block was skipped entirely, leaving the rifle rig holding an AK next to the pistol.
+        bool useRig = rigOk && (curW == 0 || (armsMissing && curW != 1));
         rigInUse = useRig;
         if (rigOk)
         {
@@ -5229,7 +5233,7 @@ public partial class FpsGame : MonoBehaviour
         if (capWpnPose == 1) ry += 4f;
         else if (capWpnPose == 2) { ry += 5f; rz -= 1f; }
         else if (capWpnPose == 3) { ry += 6f; rz -= 2f; }
-        float rpr = reloadT > 0f ? 1f - reloadT / reloadTotal : -1f;
+        float rpr = (reloadT > 0f && reloadTotal > 0.01f) ? 1f - reloadT / reloadTotal : -1f;
         if (rpr >= 0f)
         {
             float up = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(rpr / 0.13f));
@@ -5308,7 +5312,7 @@ public partial class FpsGame : MonoBehaviour
         if (reloadT > 0)
         {
             reloadT -= dt;
-            float pr = 1f - reloadT / reloadTotal;
+            float pr = reloadTotal > 0.01f ? 1f - reloadT / reloadTotal : 1f;
             // the three stages the animation already has, now with the recorded foley: magazine out,
             // magazine in, then the bolt. The generated tones stay as the fallback when Sfx is missing.
             if (reloadStage == 0 && pr > 0.14f) { reloadStage = 1; if (Sfx.I != null) Sfx.I.ReloadStage(0, curW); else PlayFx(cMagOut, 1.2f); }
