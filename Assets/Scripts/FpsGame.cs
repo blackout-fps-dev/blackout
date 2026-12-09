@@ -1104,6 +1104,11 @@ public partial class FpsGame : MonoBehaviour
         c.fieldOfView = 65f;
         c.nearClipPlane = 0.05f;
         c.farClipPlane = 150f;
+        // the man you play has a body under this camera, and the inside of his own shoulders fills the
+        // frame if it is drawn: the body sits on its own layer and this camera leaves that layer out.
+        // The body still casts its shadow, and the squad, the weapon and the hands are untouched.
+        c.cullingMask = c.cullingMask & ~(1 << PlayerBody.BodyLayer);
+        Debug.Log("CAM: body layer " + PlayerBody.BodyLayer + " is out of the fps camera, mask " + c.cullingMask);
         c.allowMSAA = true;
         // Wide range colour, driven by the quality preset: without it the bloom clips to white and
         // the tone map has nothing to roll off.

@@ -19,10 +19,15 @@ using UnityEngine;
 // idle rather than pushed into a pose that would be wrong in a different way.
 public class PlayerBody : MonoBehaviour
 {
-    // The camera sits at 1.62 m, which is inside the head of a 1.82 m body. A closed mesh seen from
-    // the inside is culled, so the head does not fill the frame. If a build ever shows the inside of
-    // the skull, this constant is the whole fix: collapsing the head bone leaves nothing in front of
-    // the lens. Off by default, because what it leaves behind is a headless neck looking straight down.
+    // The camera sits at 1.62 m, which is inside the head of a 1.82 m body. "A closed mesh seen from
+    // the inside is culled" was the assumption that put his own shoulders across the whole frame on
+    // his phone: back face culling does not save you when the surface in front of the lens faces you.
+    // The body now lives on a layer of its own and the first person camera does not draw that layer,
+    // so no triangle of his own body can reach the lens, and the shadow he casts stays.
+    public const int BodyLayer = 9;
+
+    // Collapsing the head bone leaves a headless neck looking straight down, so it stays off: the
+    // layer above is the fix, not this.
     const bool HideHead = false;
 
     FpsGame game;
@@ -75,10 +80,31 @@ public class PlayerBody : MonoBehaviour
             else Human.Pack(h.visual, FpsGame.LookUniform);
         }
         CutArms(h.visual);
+        SetBodyLayer(h.visual);
         if (HideHead && h.headBone != null) h.headBone.localScale = Vector3.one * 0.001f;
 
         Debug.Log("PLAYERBODY ok: model=" + model + " soldier=" + h.soldierMode +
                   " head=" + (h.headBone != null ? h.headBone.name : "none") + " hideHead=" + HideHead);
+    }
+
+    // Everything he is made of goes on one layer, and FpsGame.BuildPlayer takes that layer out of the
+    // first person camera's mask. The renderers stay enabled and keep casting shadows; they are simply
+    // not drawn by the camera that sits inside his own head.
+    static void SetBodyLayer(Transform visual)
+    {
+        if (visual == null) { Debug.LogWarning("PLAYERBODY: no visual to put on layer " + BodyLayer); return; }
+        int n = 0;
+        Bounds b = new Bounds(visual.position, Vector3.zero);
+        bool first = true;
+        foreach (var r in visual.GetComponentsInChildren<Renderer>(true))
+        {
+            if (r == null) continue;
+            r.gameObject.layer = BodyLayer;
+            if (first) { b = r.bounds; first = false; } else b.Encapsulate(r.bounds);
+            n++;
+        }
+        Debug.Log("PLAYERBODY: " + n + " renderer(s) on layer " + BodyLayer + ", the fps camera does not draw them"
+            + ", body bounds " + b.size.ToString("F2") + " m (a man is about 1.8 tall)");
     }
 
     Human Make(int model)
