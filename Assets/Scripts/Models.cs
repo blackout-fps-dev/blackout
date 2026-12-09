@@ -285,7 +285,7 @@ public class Human
     // replaced.
     static GameObject protoJosh;
     static bool swatModel;   // the loaded soldier is the SWAT rig, not the old CC0 one
-    public bool soldierMode; Vector3 visualBase; Quaternion visualBaseRot;
+    public bool soldierMode; public Vector3 visualBase; public Quaternion visualBaseRot;
 
     public Transform root, visual, headBone, handBone; public GameObject gun; public Transform head;
     // Foot reference for grounding. The renderer bounds cannot be used for this: localBounds are grown

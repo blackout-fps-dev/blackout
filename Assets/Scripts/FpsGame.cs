@@ -68,6 +68,9 @@ public partial class FpsGame : MonoBehaviour
         public float sharedT;
         // how long he is still reacting to a mate going down in front of him
         public float rageT;
+        // the round that just landed on him: how long he is still rocking from it, which way it
+        // pushed him in his own space, and how far he leans and twists
+        public float flinchT = 99f, flinchDur = 0.28f, flinchPitch, flinchRoll; public Vector3 flinchLocal;
         // the beat between seeing you and pulling the trigger. Without it a squad that spots you at
         // the same moment puts six rounds in you on the same frame, which reads as a machine.
         public float react;
@@ -2360,6 +2363,23 @@ public partial class FpsGame : MonoBehaviour
         // which is the man who stands in the open and eats the magazine; now everyone takes cover
         // and the heavy is the one who comes back out soonest, three seconds instead of six.
         v.wantCover = true;
+        // THE ROUND LANDS ON HIM, not on a number. The hit clip is the same chest hit from every
+        // direction, so the direction the round came from is carried by the body instead: it rocks
+        // away from it, leans, twists, and takes a step back out of it, then settles. This is the
+        // one thing the player feels on every single hit, which is why it is worth more than any
+        // amount of extra behaviour behind it.
+        // PLAYTEST: new - a hit used to be a white flash and a clip with no direction in it at all;
+        // 0.28 s / 7 deg lean / 8 deg twist / 14 cm step back are first guesses
+        {
+            var push = v.t.InverseTransformDirection(dir); push.y = 0f;
+            if (push.sqrMagnitude < 0.0001f) push = Vector3.back;
+            push.Normalize();
+            float pow = v.kind == 1 ? 1.4f : 1f;
+            v.flinchDur = 0.28f; v.flinchT = 0f;
+            v.flinchPitch = Mathf.Clamp(push.z, -1f, 1f) * 7f * pow;
+            v.flinchRoll = -Mathf.Clamp(push.x, -1f, 1f) * 8f * pow;
+            v.flinchLocal = new Vector3(push.x, 0f, push.z) * (0.14f * pow);
+        }
         v.hitFrom = by != null ? by.t.position : (cc != null ? cc.transform.position : v.t.position);
         v.aware = Mathf.Max(v.aware, 0.85f);
         v.react = Mathf.Max(v.react, 0.12f);
@@ -2512,6 +2532,18 @@ public partial class FpsGame : MonoBehaviour
                 if (e.holdClip >= 4 && Time.time - e.holdSetT > 0.55f) { e.h.Play(hc); e.holdSetT = Time.time; }
             }
             if (e.h != null) e.h.Tick(dt);
+            // applied after the animation has been evaluated, so it reads on top of whatever clip he
+            // is in instead of fighting it, and taken from the model's own base every frame so the
+            // offset can never accumulate
+            if (e.h != null && e.h.visual != null && e.flinchT < e.flinchDur)
+            {
+                e.flinchT += dt;
+                float fu = Mathf.Clamp01(e.flinchT / e.flinchDur);
+                float fa = (1f - fu) * (1f - fu);
+                e.h.visual.localRotation = e.h.visual.localRotation * Quaternion.Euler(e.flinchPitch * fa, 0f, e.flinchRoll * fa);
+                var vlp = e.h.visual.localPosition;
+                e.h.visual.localPosition = new Vector3(e.h.visualBase.x + e.flinchLocal.x * fa, vlp.y, e.h.visualBase.z + e.flinchLocal.z * fa);
+            }
             if (capSolo && e != (capSoloIdx >= 0 && capSoloIdx < enemies.Count ? enemies[capSoloIdx] : null))
             {
                 if (e.hp > 0f && e.h != null) e.h.Tick(dt);
