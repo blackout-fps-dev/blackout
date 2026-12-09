@@ -498,6 +498,17 @@ public class Human
                     int slot = AbuSlot(allAbu[i].name);
                     if (slot >= 0 && abuClips[slot] == null) abuClips[slot] = allAbu[i];
                 }
+                // the editor writes flattened copies of the clips whose hips drift (AbuRootFix), and
+                // they win when they are there: same names, one folder over
+                var fixedAbu = Resources.LoadAll<AnimationClip>("Models/Anim/AbuSelimFixed");
+                int overridden = 0;
+                if (fixedAbu != null)
+                    for (int i = 0; i < fixedAbu.Length; i++)
+                    {
+                        int slot = AbuSlot(fixedAbu[i].name);
+                        if (slot >= 0) { abuClips[slot] = fixedAbu[i]; overridden++; }
+                    }
+                if (overridden > 0) Debug.Log("ABU: " + overridden + " clip(s) replaced by the flattened copies");
                 int idle = (int)A.Idle, walk = (int)A.Walk, run = (int)A.Run, ci = (int)A.CrouchIdle, cw = (int)A.CrouchWalk;
                 if (abuClips[idle] == null) abuClips[idle] = abuClips[walk] ?? abuClips[run];
                 if (abuClips[walk] == null) abuClips[walk] = abuClips[idle];

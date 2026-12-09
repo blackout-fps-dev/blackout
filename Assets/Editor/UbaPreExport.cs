@@ -115,6 +115,10 @@ public static class UbaPreExport
         try { Loc.Load(); } catch (System.Exception e) { Debug.LogWarning("LocCheck: " + e.Message); }
         try { BuildScript.ExtractArmsClips(); } catch (System.Exception e) { Debug.LogWarning("ARMCLIPS: " + e.Message); }
         try { BuildScript.BuildTemplateArmsAnimator(); } catch (System.Exception e) { Debug.LogWarning("TPLARMS: " + e.Message); }
+        // the two Abu Selim clips that carry hip drift: flattened into their own assets here, so the
+        // export carries the fixed copy. A failure is a warning, not a stopped build: the game falls
+        // back to the raw clip and still moves.
+        try { AbuRootFix.Run(); } catch (System.Exception e) { Debug.LogWarning("ABUFIX: skipped, " + e.Message); }
     }
 
     // Mirrors BuildScript.EnsureVibratePermission, which is private there. The editor image ships no
