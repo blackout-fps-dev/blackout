@@ -32,6 +32,7 @@ public static class Mission
     {
         D("CONTAINER SWEEP","clear the quay",          Scenario.Assault, kills: 24),
         D("THE CORDON",     "clear the street",        Scenario.Assault, kills: 20),
+        D("THE BLOCK",      "clear the front",         Scenario.Assault, kills: 22),
         D("HOLD THE YARD",  "hold the middle",         Scenario.Hold, holdSeconds: 60f, radius: 9f),
         D("CLEAR THE STATION","clear both levels",     Scenario.Assault, kills: 22),
         D("TAKE THE FOUNTAIN","hold the centre",       Scenario.Hold, holdSeconds: 75f, radius: 10f),
@@ -54,9 +55,9 @@ public static class Mission
     // The same names in Arabic, in the same order as All, so the objective line on the HUD is Arabic
     // too instead of an English sentence sitting in an Arabic interface.
     static readonly string[] ArNames = {
-        "الطوق", "صمد في الساحة", "أمّن المحطة", "خد النافورة", "اكتساح الحاويات",
-        "أمّن الممرات", "سوق الليل", "صمد على المنحدر", "السطح", "بوابة الساحة",
-        "أوضة أوضة", "اعدي السطح", "اكتساح الحي" };
+        "اكتساح الحاويات", "الطوق", "البلوك", "صمد في الساحة", "أمّن المحطة",
+        "خد النافورة", "أمّن الممرات", "سوق الليل", "صمد على المنحدر", "السطح",
+        "بوابة الساحة", "أوضة أوضة", "اعدي السطح", "اكتساح الحي" };
 
     public static string Line(int kills, float holdT, int wavesDone, int lives)
     {
