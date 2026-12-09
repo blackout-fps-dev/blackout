@@ -49,8 +49,8 @@ public partial class FpsGame : MonoBehaviour
     bool fireHeld, jumpPressed, reloadPressed;
 
     // ---- enemies ----
-    enum AIState { Advance, Cover, Flank, Suppress, Retreat, Grenade, Alert }
-    class Enemy { public Animator anim; public float firedAt = -99f; public float footFix = 0.7f; public Transform t; public float hp; public float cd; public Renderer[] rs; public float flash; public Vector3 home; public bool alert; public float repath, shootCd = 1.5f; public int target = -1; public float gy; public float gunT; public float stepAcc; public Human h; public CapsuleCollider col; public SphereCollider hcol; public float deadT; public Vector3 lastPos; public int team; public AudioSource src; public float voiceCd;
+    enum AIState { Advance, Cover, Flank, Suppress, Retreat, Grenade, Alert, Escort }
+    class Enemy { public Animator anim; public float firedAt = -99f; public float footFix = 0.7f; public Transform t; public float hp; public float cd; public Renderer[] rs; public float flash; public Vector3 home; public bool alert; public float repath, shootCd = 1.5f; public int target = -1; public float gy; public float gunT; public float stepAcc; public Human h; public CapsuleCollider col; public SphereCollider hcol; public float deadT; public Vector3 lastPos; public int team; public AudioSource src; public float voiceCd; public int allySlot = -1;
         public float cur; public AIState st; public float stT, think, nadeCd, lastSeen; public Vector3 cover, lastKnown; public int flankSide; public int cls; public float spd = 3.4f; public string role = "RIFLEMAN"; public bool snap; public int navTo = -1;
         // perception: how sure he is that somebody is out there, where the last sound came from and
         // how loud it was. aware is the one number the rest of the AI reads: 0 is nothing at all, 1
@@ -1199,15 +1199,36 @@ public partial class FpsGame : MonoBehaviour
     static Vector3 SpawnPoint(int team, int i)
     {
         SplitSpawns();
-        var list = team == TeamPlayer ? metroSpawns : streetSpawns;
-        var v = list[i % list.Count];
         float a = (i * 2.39f) + (team == 0 ? 0.7f : 2.1f);
+        // The police stand in the street around the player, close enough to be part of the scene and
+        // far enough that they are not standing on him. The other squad starts out of sight, at least
+        // thirty-five metres out, so the first contact is a contact and not a spawn in the player's
+        // face. Team 0 used to spawn underground with the metro, which is why nobody ever saw them.
+        var origin = Level.PlayerStart;
+        var pool = new List<Vector3>();
+        foreach (var s in streetSpawns)
+        {
+            float ds = Vector3.Distance(s, origin);
+            if (team == TeamPlayer ? (ds >= 10f && ds <= 25f) : ds >= 35f) pool.Add(s);
+        }
+        if (pool.Count == 0)
+        {
+            // the map never gave us a ring that wide: nearest four escort the player, farthest four
+            // are the other squad, so the two sides still start apart instead of on top of each other
+            var all = new List<Vector3>(streetSpawns);
+            if (all.Count == 0) all.Add(origin + Vector3.forward * 6f);
+            all.Sort((x, y) => Vector3.Distance(x, origin).CompareTo(Vector3.Distance(y, origin)));
+            int take = Mathf.Min(4, all.Count);
+            pool = team == TeamPlayer ? all.GetRange(0, take) : all.GetRange(Mathf.Max(0, all.Count - take), take);
+        }
+        var v = pool[i % pool.Count];
         return v + new Vector3(Mathf.Cos(a) * 2.4f, 0f, Mathf.Sin(a) * 2.4f);
     }
     void SpawnEnemy(int i)
     {
         var e = new Enemy();
         e.team = i < PerTeam ? TeamPlayer : TeamRival;
+        e.allySlot = e.team == TeamPlayer ? (i & 3) : -1;
         var root = new GameObject("Enemy" + i).transform;
         charRoots.Add(root);
         e.home = SpawnPoint(e.team, i);
@@ -1983,6 +2004,149 @@ public partial class FpsGame : MonoBehaviour
         e.src.PlayOneShot(c, vol);
     }
 
+    // ---- ALLY POLICE. Team 0 does not fight its own war any more: it walks with the player, takes a
+    // slot around him, holds its post until he moves off, and fires warning shots at anything that
+    // comes into view. Every round is deliberately placed beside the man it is aimed at, and HitBot
+    // refuses its damage as a second belt, so the player is the only one who can kill.
+    static readonly float[] AllyAngle = { 140f, 220f, 90f, 270f };
+    const float AllyRing = 4.5f, AllyLeash = 12f, AllySight = 34f;
+
+    void AllyTick(Enemy e, float dt, Vector3 ep, Vector3 eye)
+    {
+        if (e.h == null || cc == null) return;
+        if (e.st != AIState.Escort) { e.st = AIState.Escort; e.stT = 0f; }
+        e.stT += dt;
+        if (e.flash > 0f) e.flash -= dt;
+        var pp = cc.transform.position;
+        var fwd = cc.transform.forward; fwd.y = 0f;
+        if (fwd.sqrMagnitude < 0.01f) fwd = Vector3.forward; else fwd.Normalize();
+        // HE STANDS HIS POST until the player comes within ten metres of it. That is the street full
+        // of police Mohammed asked for: fixed men on fixed corners who only fall in with the player
+        // once he is on top of them, instead of four escorts walking at him from the first frame.
+        if (!e.alert && Vector3.Distance(ep, pp) <= 10f) e.alert = true;
+
+        int slot = e.allySlot < 0 ? 0 : (e.allySlot & 3);
+        var dirSlot = Quaternion.Euler(0f, AllyAngle[slot], 0f) * fwd;
+        var slotPos = e.alert ? pp + dirSlot * AllyRing : e.home;
+        RaycastHit gh;
+        if (Physics.Raycast(slotPos + Vector3.up * 4f, Vector3.down, out gh, 9f, NavMask)) slotPos = gh.point;
+
+        Enemy foe = null; float fd = 1e9f;
+        foreach (var o in enemies)
+        {
+            if (o == e || o.hp <= 0f || o.team == e.team || !o.t.gameObject.activeSelf) continue;
+            float dd = Vector3.Distance(ep, o.t.position);
+            if (dd < fd) { fd = dd; foe = o; }
+        }
+        bool seeFoe = foe != null && fd < AllySight && SeesFree(eye, foe.t.position + Vector3.up * 1.15f, e, AllySight, 80f);
+
+        float toSlot = Vector3.Distance(ep, slotPos);
+        bool move = toSlot > (e.alert ? 2f : 2.5f) || Vector3.Distance(ep, pp) > AllyLeash;
+        var goal = slotPos;
+        if (move)
+        {
+            e.repath -= dt;
+            if (e.repath <= 0f || e.navTo < 0 || wp == null || e.navTo >= wp.Count)
+            {
+                e.repath = UnityEngine.Random.Range(0.5f, 0.9f);
+                e.navTo = PathStep(ep, slotPos);
+            }
+            if (e.navTo >= 0 && wp != null && e.navTo < wp.Count)
+            {
+                var node = wp[e.navTo];
+                goal = node;
+                if (Vector3.Distance(node, slotPos) < 1.6f) e.navTo = -1;
+                else if (new Vector2(ep.x - node.x, ep.z - node.z).magnitude < 1.2f) e.repath = 0f;
+            }
+        }
+
+        float wantSpeed = 0f;
+        if (move)
+        {
+            var dir = goal - ep; dir.y = 0f;
+            if (dir.sqrMagnitude > 0.04f)
+            {
+                dir.Normalize();
+                var probe = ep + Vector3.up * 0.6f;
+                bool clear = !Physics.Raycast(probe, dir, 0.35f, NavMask);
+                if (!clear && e.steerT <= 0f)
+                {
+                    foreach (float ang in SteerAngles)
+                    {
+                        var alt = Quaternion.Euler(0f, ang, 0f) * dir;
+                        if (Physics.Raycast(probe, alt, 0.7f, NavMask)) continue;
+                        e.steer = alt; e.steerT = 0.45f; break;
+                    }
+                }
+                if (!clear && e.steerT > 0f) clear = true;
+                if (clear)
+                {
+                    float runSpd = Mathf.Min(e.spd * 1.2f, 4.4f);
+                    wantSpeed = toSlot > 14f ? runSpd : toSlot > 5f ? e.spd : e.spd * 0.7f;
+                }
+                if (!seeFoe)
+                    e.t.rotation = Quaternion.Slerp(e.t.rotation, Quaternion.LookRotation(dir), Mathf.Clamp01(dt * 7f));
+            }
+        }
+        e.cur = Mathf.MoveTowards(e.cur, wantSpeed, (wantSpeed > e.cur ? 8f : 12f) * dt);
+        if (e.cur > 0.01f)
+        {
+            var dir2 = goal - ep; dir2.y = 0f;
+            if (e.steerT > 0f) { e.steerT -= dt; dir2 = e.steer; }
+            else if (dir2.sqrMagnitude > 0.04f) dir2.Normalize();
+            if (dir2.sqrMagnitude > 0.04f)
+            {
+                var step = dir2.normalized * e.cur * dt;
+                if (HasFloor(e.t.position + step, e.t.position.y)) e.t.position += step;
+                else if (!EdgeTurn(e, dir2, step.magnitude)) e.cur = 0f;
+            }
+        }
+
+        if (seeFoe && foe != null)
+        {
+            var look = foe.t.position - ep; look.y = 0f;
+            if (look.sqrMagnitude > 0.04f)
+                e.t.rotation = Quaternion.Slerp(e.t.rotation, Vector3.Dot(look, look) > 0f ? Quaternion.LookRotation(look.normalized) : e.t.rotation, Mathf.Clamp01(dt * 8f));
+            e.shootCd -= dt;
+            if (e.shootCd <= 0f) { e.shootCd = UnityEngine.Random.Range(1.2f, 2.4f); AllyFire(e, foe); }
+        }
+
+        float sp = (e.t.position - e.lastPos).magnitude / Mathf.Max(dt, 0.0001f);
+        if (sp > 0.8f)
+        {
+            e.stepAcc += (e.t.position - e.lastPos).magnitude;
+            if (e.stepAcc >= 1.4f)
+            {
+                e.stepAcc = 0f;
+                bool tile = e.t.position.y < -1f;
+                PlayAt(e, (tile ? stepTile : stepOut)[UnityEngine.Random.Range(0, 6)], sp > 4.5f ? 0.55f : 0.42f);
+            }
+        }
+        e.lastPos = e.t.position;
+        e.src.volume = Mathf.Clamp01(FpsSettings.voice) * 0.85f;
+        e.h.blendSpeed = sp;
+        e.h.SetBase(sp > 0.6f ? Human.A.Run : (seeFoe ? Human.A.Aim : Human.A.Idle));
+    }
+
+    // A warning shot: the muzzle, the tracer and the crack are real, and the round is placed a metre
+    // to the side of the man it was aimed at. It reads as a policeman firing over a suspect rather
+    // than at him, and it cannot kill because nothing here is ever resolved as a hit.
+    void AllyFire(Enemy e, Enemy foe)
+    {
+        if (e.h == null || foe == null) return;
+        var muz = e.h.gun != null ? e.h.gun.transform.Find("Muzzle") : null;
+        var side = Vector3.Cross(Vector3.up, (foe.t.position - e.t.position).normalized);
+        float off = UnityEngine.Random.Range(0.9f, 1.7f) * (UnityEngine.Random.value < 0.5f ? -1f : 1f);
+        var aim = foe.t.position + Vector3.up * 1.15f + side * off + new Vector3(0f, UnityEngine.Random.Range(-0.25f, 0.25f), 0f);
+        var mz = muz != null ? muz.position : e.t.position + Vector3.up * 1.2f + e.t.forward * 0.3f;
+        AddTracer(mz, aim, 0.07f, 0.26f);
+        SpawnGlow(mz, 0.9f, 2.4f, 0.18f, new Color(1f, 0.88f, 0.55f, 1f), false);
+        SpawnGlow(mz, 0.5f, 1.4f, 0.3f, new Color(1f, 0.62f, 0.22f, 0.85f), true);
+        e.h.Play(Human.A.Shoot);
+        if (cc != null) PlayGunAt(e, EnemyShot(Vector3.Distance(e.t.position, cc.transform.position)), 0.7f);
+        HearNoise(e.t.position, 34f, 0.75f);
+    }
+
     int PickTarget(Enemy e, Vector3 pp, out Vector3 tp, out bool isPlayer)
     {
         int best = -1; float bd = 1e9f; tp = e.t.position; isPlayer = false;
@@ -2012,6 +2176,9 @@ public partial class FpsGame : MonoBehaviour
         if (v == null || v.hp <= 0) return;
         // by == null means the player fired it, and the player stands on team 0
         if (!FriendlyFire && v.team == (by != null ? by.team : TeamPlayer)) return;
+        // nothing an ally fires takes a man off the field. The player is the only one who kills, so
+        // no kill is ever credited to a policeman in the feed or in the end-of-match numbers.
+        if (by != null && by.team == TeamPlayer) return;
         v.hp -= dmg * v.dmgTake; v.flash = 0.08f; v.alert = true;
         // being hit is a reason to get behind something, not to keep walking into it
         v.wantCover = v.kind != 2 || v.hp < 60f;
@@ -2164,6 +2331,10 @@ public partial class FpsGame : MonoBehaviour
             }
             var ep = e.t.position;
             var eye = ep + Vector3.up * 1.5f;
+            // ALLY POLICE. Team 0 is the escort: it keeps a slot around the player and fires warning
+            // shots, and it never runs the enemy squad machine below. It cannot land a round either,
+            // here or in HitBot, so the player stays the only man who takes anybody off the field.
+            if (e.team == TeamPlayer) { AllyTick(e, dt, ep, eye); continue; }
             Vector3 tp; bool isPlayer;
             int ti = PickTarget(e, pp, out tp, out isPlayer);
             if (ti < 0 && !isPlayer) continue;
@@ -2587,7 +2758,9 @@ public partial class FpsGame : MonoBehaviour
                     if (UnityEngine.Random.value < hitP)
                     {
                         float clsDmg = e.cls == 1 ? 32f : e.cls == 2 ? 6f : e.cls == 3 ? 11f : 8f;
-                        if (isPlayer) Damage(clsDmg, e.t.position);
+                        // an ally's round is a warning, not a wound
+                        if (e.team == TeamPlayer) Spark(aim);
+                        else if (isPlayer) Damage(clsDmg, e.t.position);
                         else if (ti >= 0) HitBot(enemies[ti], 14f, aim, (aim - eye).normalized, e);
                     }
                     else
