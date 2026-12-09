@@ -393,10 +393,9 @@ public partial class FpsGame : MonoBehaviour
         if (fx)
         {
             // shadows that reach the far side of the yard: a soldier standing in the open with a
-            // shadow under him reads as standing on the ground, which is the whole point
-            QualitySettings.shadowDistance = NightFX.Active && NightFX.Tier >= 2 ? 80f : 55f;
-            QualitySettings.shadowResolution = ShadowResolution.High;
-            QualitySettings.shadowCascades = 2;
+            // shadow under him reads as standing on the ground, which is the whole point. How far they
+            // reach is the quality level's call, not this line's.
+            FpsSettings.ApplySceneShadows(NightFX.Active && NightFX.Tier >= 2 ? FpsSettings.MoodNight : FpsSettings.MoodDay);
             var sh = Shader.Find("Skybox/Procedural");
             if (sh != null)
             {
@@ -422,9 +421,7 @@ public partial class FpsGame : MonoBehaviour
         }
         else
         {
-            QualitySettings.shadowDistance = 22f;
-            QualitySettings.shadowResolution = ShadowResolution.Medium;
-            QualitySettings.shadowCascades = 1;
+            FpsSettings.ApplySceneShadows(FpsSettings.MoodPlain);
             RenderSettings.skybox = null;
             RenderSettings.fogColor = new Color(0.46f, 0.40f, 0.39f);
             RenderSettings.fogStartDistance = 70f;
@@ -1035,8 +1032,7 @@ public partial class FpsGame : MonoBehaviour
             RenderSettings.fogColor = new Color(0.46f, 0.40f, 0.39f);
             RenderSettings.fogStartDistance = 70f;
             RenderSettings.fogEndDistance = 148f;
-            QualitySettings.shadowCascades = 1;
-            QualitySettings.pixelLightCount = 2;
+            FpsSettings.ApplySceneShadows(FpsSettings.MoodDay);
             sun.color = new Color(1f, 0.93f, 0.86f);
             sun.intensity = 1.12f;
             sun.shadowStrength = 0.72f;
@@ -3896,6 +3892,7 @@ public partial class FpsGame : MonoBehaviour
     // the only thing the aim correction needs to know about the model.
     static readonly float[] SightRise = { 0.085f, 0.062f, 0.070f, 0.078f, 0.040f, 0.105f, 0.072f };
     static readonly float[] SightAhead = { 0.26f, 0.20f, 0.22f, 0.24f, 0.18f, 0.30f, 0.22f };
+    int sightLogW = -1;
 
     // ADS: the sight goes to the middle of the screen. The gun is built on the centre line, so it
     // lands near the middle on its own, but "near" is a rifle pointing a degree off the round it
@@ -3915,7 +3912,16 @@ public partial class FpsGame : MonoBehaviour
         float halfTan = Mathf.Tan(camc.fieldOfView * 0.5f * Mathf.Deg2Rad);
         float mPerVpY = 2f * vp.z * halfTan;
         float mPerVpX = mPerVpY * camc.aspect;
-        weapon.localPosition += new Vector3(-(vp.x - 0.5f) * mPerVpX, -(vp.y - 0.5f) * mPerVpY, 0f) * ae;
+        Vector3 fix = new Vector3(-(vp.x - 0.5f) * mPerVpX, -(vp.y - 0.5f) * mPerVpY, 0f) * ae;
+        // one line per weapon the first time it settles aimed: it is the distance between where the
+        // model's sight actually sits and where the table said, in centimetres. A capture reads it out
+        // and the table gets the real number instead of my estimate.
+        if (ae > 0.9f && sightLogW != curW)
+        {
+            sightLogW = curW;
+            Debug.Log("SIGHT: w=" + curW + " correction " + (fix.x * 100f).ToString("F1") + " , " + (fix.y * 100f).ToString("F1") + " cm");
+        }
+        weapon.localPosition += fix;
     }
 
     void BuildWeaponModel(int w)
