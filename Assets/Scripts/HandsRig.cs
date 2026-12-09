@@ -216,9 +216,16 @@ public class HandsRig : MonoBehaviour
         float span = raw.magnitude;
         if (span < 1e-5f) { Debug.Log("HANDS: sights NOT bound, hands on the same point"); return; }
         float u = span / 0.4802f;   // the authored hand-to-hand span is 0.4802 m
-        Vector3 fwd0 = raw - Vector3.Dot(raw, up0) * up0;
-        if (fwd0.sqrMagnitude < 1e-8f) { Debug.Log("HANDS: sights NOT bound, no horizontal span"); return; }
+        // The barrel is the line from the rifle bone to the muzzle bone the model ships with, not the
+        // line between the hands: the hands sit off that axis (pistol grip against handguard), so
+        // aiming the hand line at the camera left the barrel pointing up and to one side, which is what
+        // the red laser showed in the build. The hand line stays as the fallback and as the unit.
+        Vector3 bar = muzzleT != null ? muzzleT.position - rifleBody.position : Vector3.zero;
+        Vector3 fwd0 = bar.sqrMagnitude > 1e-6f ? bar.normalized : (raw - Vector3.Dot(raw, up0) * up0);
+        if (fwd0.sqrMagnitude < 1e-8f) { Debug.Log("HANDS: sights NOT bound, no barrel line"); return; }
         fwd0.Normalize();
+        Debug.Log("HANDS: barrel taken from " + (muzzleT != null ? "the muzzle bone" : "the hand line")
+            + ", the hand line is " + Vector3.Angle(bar, raw).ToString("F1") + " deg off it");
         Vector3 right0 = Vector3.Cross(up0, fwd0);   // the player's right; the glTF +x axis is his left
         Vector3 p0 = rifleBody.position;
         Vector3 rearW = p0 + (fwd0 * (0.330f - 0.30916f) + up0 * (0.2019f - 0.12086f) - right0 * 0.04307f) * u;
