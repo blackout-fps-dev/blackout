@@ -51,6 +51,9 @@ public partial class FpsGame : MonoBehaviour
     // ---- enemies ----
     enum AIState { Advance, Cover, Flank, Suppress, Retreat, Grenade, Alert, Escort }
     class Enemy { public Animator anim; public float firedAt = -99f; public float footFix = 0.7f; public Transform t; public float hp; public float cd; public Renderer[] rs; public float flash; public Vector3 home; public bool alert; public float repath, shootCd = 1.5f; public int target = -1; public float gy; public float gunT; public float stepAcc; public Human h; public CapsuleCollider col; public SphereCollider hcol; public float deadT; public Vector3 lastPos; public int team; public AudioSource src; public float voiceCd; public int allySlot = -1; public float engagedAt; public float suppT;
+        // the street police: an ally with a post. He stands there until a shot is fired close enough
+        // to hear, runs at it, and goes back when the street is quiet again.
+        public bool police; public Vector3 postPos; public float policeCalm;
         public float cur; public AIState st; public float stT, think, nadeCd, lastSeen; public Vector3 cover, lastKnown; public int flankSide; public int cls; public float spd = 3.4f; public string role = "RIFLEMAN"; public bool snap; public int navTo = -1;
         // perception: how sure he is that somebody is out there, where the last sound came from and
         // how loud it was. aware is the one number the rest of the AI reads: 0 is nothing at all, 1
@@ -262,6 +265,15 @@ public partial class FpsGame : MonoBehaviour
         PerTeam = SquadFor(FpsSettings.preset);
         Debug.Log("SQUAD: preset=" + FpsSettings.preset + " perTeam=" + PerTeam + " total=" + EnemyCount);
         for (int i = 0; i < EnemyCount; i++) SpawnEnemy(i);
+        // two of the player's side are the street police. They are not a new body: they are allies
+        // whose post is fixed, so the squad, the spawn and the fight are all untouched.
+        for (int i = 0, marked = 0; i < enemies.Count && marked < PoliceCount; i++)
+        {
+            var pe = enemies[i];
+            if (pe == null || pe.team != TeamPlayer || pe.allySlot < PerTeam - PoliceCount) continue;
+            pe.police = true; pe.postPos = pe.home; marked++;
+            Debug.Log("POLICE: " + pe.t.name + " holds a post at " + pe.postPos.ToString("F1"));
+        }
         // diagnostic for the phone log: the floor under every spawn point, so a level whose spawn
         // heights do not match its own geometry shows up without having to see the screen
         foreach (var se in enemies)
@@ -2244,7 +2256,7 @@ public partial class FpsGame : MonoBehaviour
             if (look.sqrMagnitude > 0.04f)
                 e.t.rotation = Quaternion.Slerp(e.t.rotation, Vector3.Dot(look, look) > 0f ? Quaternion.LookRotation(look.normalized) : e.t.rotation, Mathf.Clamp01(dt * 8f));
             e.shootCd -= dt;
-            if (e.shootCd <= 0f) { e.shootCd = UnityEngine.Random.Range(1.2f, 2.4f); AllyFire(e, foe); }
+            if (e.shootCd <= 0f) { e.shootCd = UnityEngine.Random.Range(1.2f, 2.4f); AllyFire(e, foe); ShotHeard(e.t.position); }
         }
 
         float sp = (e.t.position - e.lastPos).magnitude / Mathf.Max(dt, 0.0001f);
@@ -4797,6 +4809,7 @@ public partial class FpsGame : MonoBehaviour
         float dt = Mathf.Min(Time.deltaTime, 0.05f);
         if (state == St.Playing) matchT += dt;
         if (state == St.Playing && cc != null) StreetLights.Tick(dt, cc.transform.position);
+        if (state == St.Playing) PoliceTick(dt);
         FrameStats(raw);
         fpsSmooth = avgFps;
         MenuBackdrop.Ensure(transform);
@@ -5262,6 +5275,7 @@ public partial class FpsGame : MonoBehaviour
         if (curW == 4) { MeleeStab(); return; }
         var w = wpns[curW];
         fireCd = w.cd; ammo--; if (ammo == LowAmmo()) PlayFx(cBeep, 0.55f); shotIdx++; recoilIdxT = 0.28f; shotsFired++;
+        ShotHeard(cam.position);
         float ae = 1f - 0.35f * adsT;
         float vk = w.kick * Mathf.Lerp(0.8f, 1.3f, Mathf.Clamp01(shotIdx / 10f)) * ae;
         float hk = Pat(curW, shotIdx) * 2.2f * ae + UnityEngine.Random.Range(-0.05f, 0.05f);
@@ -5968,6 +5982,51 @@ public partial class FpsGame : MonoBehaviour
         }
     }
 
+    // ---- the street police
+    // Gunfire is what wakes them, not sight: a shot anywhere within hearing of the post brings them
+    // running, which is what a policeman on a corner actually reacts to. The record is one shot deep
+    // because that is all the behaviour needs: where the last round went off and when.
+    const int PoliceCount = 2;
+    const float PoliceHear = 45f;
+    float shotT = -99f; Vector3 shotPos;
+    void ShotHeard(Vector3 p) { shotT = Time.time; shotPos = p; }
+
+    void PoliceTick(float dt)
+    {
+        bool heard = Time.time - shotT < 3f;
+        for (int i = 0; i < enemies.Count; i++)
+        {
+            var e = enemies[i];
+            if (e == null || !e.police || e.t == null || e.hp <= 0f || !e.t.gameObject.activeSelf) continue;
+            if (heard && (shotPos - e.postPos).sqrMagnitude < PoliceHear * PoliceHear)
+            {
+                if (e.policeCalm > 0.5f)
+                {
+                    e.policeCalm = 0f;
+                    Say(e, voiceShout, 0.85f, 5f);          // the callout that goes with running at it
+                    Debug.Log("POLICE: " + e.t.name + " heard a shot at " + shotPos.ToString("F1") + ", leaving the post");
+                }
+                SteerTo(e, shotPos, 9f, dt);
+            }
+            else
+            {
+                e.policeCalm += dt;
+                SteerTo(e, e.postPos, 1.2f, dt);
+            }
+        }
+    }
+
+    // Straight-line steering with the floor test the ally movement already uses. A policeman only
+    // walks his own street, so this is enough; it is not pathfinding and does not pretend to be.
+    void SteerTo(Enemy e, Vector3 p, float stopAt, float dt)
+    {
+        Vector3 to = p - e.t.position; to.y = 0f;
+        if (to.magnitude <= stopAt) { e.cur = 0f; return; }
+        Vector3 step = to.normalized * Mathf.Min(e.spd, 4.5f) * dt;
+        if (HasFloor(e.t.position + step, e.t.position.y)) e.t.position += step; else { e.cur = 0f; return; }
+        e.t.rotation = Quaternion.Slerp(e.t.rotation, Quaternion.LookRotation(to.normalized), Mathf.Clamp01(dt * 6f));
+    }
+
     void Win() { if (state != St.Playing) return; matchWon = true; SetState(St.Over); }
     void Lose() { if (state != St.Playing) return; matchWon = false; SetState(St.Over); }
 
@@ -6021,6 +6080,15 @@ public partial class FpsGame : MonoBehaviour
         if (decisionPick == 0) { waveDelayMul = 0.45f; waveHpMul = 0.90f; waveDrainMul = 1.15f; decisionTag = "اهجم"; }
         else if (decisionPick == 1) { waveDelayMul = 1.60f; waveHpMul = 1.10f; waveDrainMul = 0.85f; decisionTag = "انسحب"; }
         else { waveDelayMul = 1.15f; waveHpMul = 1f; waveDrainMul = 0.70f; decisionTag = "استنى"; }
+        // the police read the same order: attacking takes them forward with him, falling back puts
+        // them on the building, waiting leaves them on their corner
+        for (int i = 0; i < enemies.Count; i++)
+        {
+            var pe = enemies[i];
+            if (pe == null || !pe.police) continue;
+            if (decisionPick == 0) pe.postPos = cc != null ? cc.transform.position : pe.postPos;
+            else if (decisionPick == 1) pe.postPos = buildingPos;
+        }
         Debug.Log("DISTRICT: decision " + decisionStage + " = " + decisionTag + " (prep x" + waveDelayMul + ", hp x" + waveHpMul + ", drain x" + waveDrainMul + ")");
     }
 
