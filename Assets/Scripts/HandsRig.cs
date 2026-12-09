@@ -13,8 +13,6 @@ public class HandsRig : MonoBehaviour
 {
     public enum Grip { Rifle, Pistol, Knife, Grenade, Empty }
 
-    public static HandsRig I;
-
     // The one material the arms wear. The skin and the sleeve are the same texture, so the character's
     // colour can only be blended over the whole thing; kept here so the tint can be set after the rig
     // is built without walking the hierarchy again.
@@ -67,8 +65,24 @@ public class HandsRig : MonoBehaviour
         get
         {
             if (!ready || camT == null || !gameObject.activeInHierarchy) return false;
-            Vector3 p = camT.InverseTransformPoint(rifleBody != null ? rifleBody.position : transform.position);
-            return p.z > 0.10f && p.z < 3f;
+            // The rifle has to be a thing on the screen, not a point in front of the lens: measure the
+            // bounds of the renderers that are actually drawn, and require the centre to sit inside the
+            // frame with a margin. A rig that is off to the side, above the frame, or whose rifle
+            // renderers were never found must never be allowed to hide the game's own weapon.
+            if (gunRenderers == null || gunRenderers.Length == 0) return false;
+            bool any = false; Bounds b = new Bounds();
+            for (int i = 0; i < gunRenderers.Length; i++)
+            {
+                var r = gunRenderers[i];
+                if (r == null || !r.enabled || !r.gameObject.activeInHierarchy) continue;
+                if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
+            }
+            if (!any) return false;
+            var cam = camT.GetComponent<Camera>();
+            if (cam == null) cam = Camera.main;
+            if (cam == null) return false;
+            Vector3 v = cam.WorldToViewportPoint(b.center);
+            return v.z > 0.10f && v.z < 3f && v.x > 0.06f && v.x < 0.94f && v.y > 0.06f && v.y < 0.94f;
         }
     }
     // where the top of the rear sight sits in camera space: low and to the right at the hip, and on the
@@ -91,6 +105,19 @@ public class HandsRig : MonoBehaviour
     // what the build log has to say if the hands are still invisible on the phone: one line, printed
     // once at the first shot, that names every condition the viewmodel depends on
     public bool SightsBound { get { return sightsBound; } }
+    // the one line the on-screen readout carries, so a recording from the phone answers the questions
+    // we cannot answer from a build log: is the rig up, did the sights bind, how many rifle renderers
+    // were found, and does the game think the rifle is on screen
+    public string PerfLine
+    {
+        get
+        {
+            if (!ready) return "hands: no rig";
+            return "hands " + (sightsBound ? "bound" : "NOTbound")
+                 + " rrend " + (gunRenderers != null ? gunRenderers.Length : 0)
+                 + " inView " + (InView ? "Y" : "N");
+        }
+    }
     public string State
     {
         get
@@ -99,6 +126,11 @@ public class HandsRig : MonoBehaviour
                 + " clips=" + (poseAnim != null && poseAnim.ok) + " scale=" + biasScale.ToString("F2")
                 + " modelRifle=" + modelRifle + " rifleBone=" + (rifleBody != null) + " hands=" + (handBoneL != null) + "/" + (handBoneR != null);
         }
+    }
+    GameObject viewLightGo;
+    public void Cleanup()
+    {
+        if (viewLightGo != null) { Destroy(viewLightGo); viewLightGo = null; }
     }
     public Transform MuzzlePoint { get { return muzzleT; } }
     public Transform RightHand { get { return root; } }
@@ -111,8 +143,17 @@ public class HandsRig : MonoBehaviour
         var go = new GameObject("HandsRig");
         go.transform.SetParent(cam, false);
         var r = go.AddComponent<HandsRig>();
-        r.Build(pf, cam);
-        return r.Ready ? r : null;
+        try { r.Build(pf, cam); }
+        catch (System.Exception e) { Debug.LogWarning("HANDS: rig build failed, " + e); }
+        if (!r.Ready)
+        {
+            // A half-built rig hangs in front of the camera and its light is parented to the camera, not
+            // to the rig, so both have to go or the frame is dirty for the rest of the match.
+            r.Cleanup();
+            Destroy(go);
+            return null;
+        }
+        return r;
     }
 
     void Build(GameObject pf, Transform cam)
@@ -187,6 +228,15 @@ public class HandsRig : MonoBehaviour
         int skinned = 0;
         if (skinShader != null)
         {
+            // One material for every arm renderer. Made inside the loop it was a different material per
+            // renderer, so armMat kept only the last one and a tint reached a single hand.
+            var skinMat = new Material(skinShader);
+            if (skinTex != null) skinMat.mainTexture = skinTex;
+            if (skinNor != null) { skinMat.SetTexture("_BumpMap", skinNor); skinMat.EnableKeyword("_NORMALMAP"); }
+            skinMat.SetFloat("_Metallic", 0f);
+            skinMat.SetFloat("_Glossiness", 0.22f);
+            skinMat.color = Color.white;
+            armMat = skinMat;
             foreach (var r0 in inst.GetComponentsInChildren<Renderer>())
             {
                 if (r0 == null) continue;
@@ -194,13 +244,6 @@ public class HandsRig : MonoBehaviour
                 foreach (var m in r0.sharedMaterials)
                     if (m != null && m.name.ToLower().Contains("ak74m")) isGun = true;
                 if (isGun) continue;
-                var skinMat = new Material(skinShader);
-                if (skinTex != null) skinMat.mainTexture = skinTex;
-                if (skinNor != null) { skinMat.SetTexture("_BumpMap", skinNor); skinMat.EnableKeyword("_NORMALMAP"); }
-                skinMat.SetFloat("_Metallic", 0f);
-                skinMat.SetFloat("_Glossiness", 0.22f);
-                skinMat.color = Color.white;
-                armMat = skinMat;
                 var mats = r0.sharedMaterials;
                 for (int i = 0; i < mats.Length; i++) mats[i] = skinMat;
                 r0.sharedMaterials = mats;
@@ -214,6 +257,7 @@ public class HandsRig : MonoBehaviour
         // right material on them: a short range light on the camera puts light on the gun and the hands
         // and reaches no further than the wall the player is standing against
         var viewLight = new GameObject("ViewmodelLight").AddComponent<Light>();
+        viewLightGo = viewLight.gameObject;
         viewLight.transform.SetParent(camT != null ? camT : transform, false);
         viewLight.transform.localPosition = new Vector3(0.12f, 0.05f, 0.10f);
         viewLight.type = LightType.Point;
@@ -228,7 +272,8 @@ public class HandsRig : MonoBehaviour
         // put the model's own camera bone on the camera once, at bind pose. Doing this every frame moved
         // the rig by however far the animation had swung the head, which can throw it out of the frame.
         // The gltf is authored in metres: its rifle measures 1.38 m with the stock and its arms 0.66 m
-        // across, so the rig is left at life size. Measuring the renderer bounds at runtime is not a safe
+        // across, so the rig keeps the 0.35 scale the capture picked (biasScale, applied at the end of
+        // this method), which is the size that reads on a phone. Measuring the renderer bounds at runtime is not a safe
         // scale source either: a skinned mesh reports a tiny bind pose box, which made the first attempt
         // scale the whole rig up and put the camera inside the arm.
         Debug.Log("HANDS: rig scale " + biasScale.ToString("F2") + " (0.35 is the size the capture picked, 1 is life size), rifle renderers " + gunRenderers.Length);
@@ -260,7 +305,8 @@ public class HandsRig : MonoBehaviour
         // the arms themselves: the Mixamo rifle clips retargeted onto this rig's arm bones
         retarget = new HandsRetarget(inst.transform, new Transform[] { upArmL, foreArmL, handBoneL, upArmR, foreArmR, handBoneR }, torsoL, torsoR);
         Debug.Log(retarget.ok ? "HANDS: arm retarget on" : "HANDS: arm retarget OFF, " + retarget.why);
-        // frame zero is already on screen: the align block needs four frames before it places anything
+        // frame zero is already on screen: the align block would otherwise leave the rig at the camera
+        // origin until it has run, which is inside the near clip and invisible
         transform.localPosition = HipSight;
         ready = true;
         Debug.Log("HANDS: rig up, renderers " + inst.GetComponentsInChildren<Renderer>().Length
@@ -383,7 +429,7 @@ public class HandsRig : MonoBehaviour
     void Apply(Grip g, bool instant)
     {
         var p = Poses[(int)g];
-        fromPos = root.localPosition; fromEul = root.localEulerAngles;
+        fromPos = transform.localPosition; fromEul = transform.localEulerAngles;
         toPos = p.pos; toEul = p.eul;
         root.localScale = Vector3.one * p.scale;
         blendT = instant ? 1f : 0f;

@@ -147,6 +147,7 @@ public partial class FpsGame
         Txt(new Rect(x + W * 0.012f, y + lh * 3.2f, pw, lh), "heap " + PerfOverlay.HeapMb + " MB", hSmall, fs, amber, TextAnchor.MiddleLeft);
         Txt(new Rect(x + W * 0.012f, y + lh * 4.2f, pw, lh), "dc " + DrawCalls + "  tri " + PerfOverlay.Triangles, hSmall, fs, amber, TextAnchor.MiddleLeft);
         Txt(new Rect(x + W * 0.012f, y + lh * 5.2f, pw, lh), PerfOverlay.LoadName, hSmall, fs, new Color(0.75f, 1f, 0.8f), TextAnchor.MiddleLeft);
+        Txt(new Rect(x + W * 0.012f, y + lh * 6.2f, pw, lh), handsRig != null ? handsRig.PerfLine : "hands: none", hSmall, fs, amber, TextAnchor.MiddleLeft);
     }
 
     void DrawTouchControlsThemed()
