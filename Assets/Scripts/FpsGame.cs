@@ -4177,6 +4177,7 @@ public partial class FpsGame : MonoBehaviour
         // a cutscene owns the camera: no input, no AI, no mission ticking until it ends
         if (Blackout.Cinematics.CinemaHooks.Active) return;
         TickSky(dt);
+        TickFall(dt);
 
         if (dead)
         {
