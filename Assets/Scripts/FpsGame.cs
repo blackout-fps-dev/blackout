@@ -24,7 +24,7 @@ public partial class FpsGame : MonoBehaviour
     Light muzzleLight; PostFX post;
     // the unified grip rig: when the CC-BY hands model loads it becomes the viewmodel, and the capture
     // pass drives it one grip and one size at a time so a single build answers those questions
-    HandsRig handsRig; int handsGripOverride = -1;
+    HandsRig handsRig; int handsGripOverride = -1; bool rigInUse, handsStateLogged;
     Renderer[] wpnRend; bool modelRifleOn;
     float yaw, pitch, velY, recoil, recoilVis, flashT, fireCd, reloadT;
     // the jump arc lives in one place: how high the jump goes, and how hard gravity pulls.
@@ -4249,7 +4249,12 @@ public partial class FpsGame : MonoBehaviour
         // and the hands that hold it have to move with it, so they are the old arms that follow the weapon
         // object; the rig is switched off for them instead of holding an AK that is not there.
         bool rigOk = handsRig != null && handsRig.Ready;
-        bool useRig = rigOk && curW == 0;
+        // A weapon other than the AK is held by the old arms, and the rig steps aside for them. But if
+        // those arms are not in this build there is nothing to step aside FOR, and the player spends the
+        // match with no hands and no weapon in frame: the rig stays, holding the AK, rather than nothing.
+        bool armsMissing = !armsReady;
+        bool useRig = rigOk && (curW == 0 || armsMissing);
+        rigInUse = useRig;
         if (rigOk)
         {
             if (handsRig.gameObject.activeSelf != useRig) handsRig.gameObject.SetActive(useRig);
@@ -4272,7 +4277,7 @@ public partial class FpsGame : MonoBehaviour
             // The AK that lives inside the rig is drawn only while the AK is the weapon in hand. With
             // any other weapon it was a second rifle in the frame and the hands were holding that one
             // while the game's own mesh floated beside it.
-            handsRig.SetModelRifle(curW == 0);
+            handsRig.SetModelRifle(curW == 0 || armsMissing);
             // and the support hand is solved onto the foregrip of the weapon that is actually held.
             // The AK keeps its authored grip: that one was made by the artist on that rifle.
             if (curW == 0 || curW == 4) handsRig.SetSupport(false, Vector3.zero);
@@ -4671,7 +4676,18 @@ public partial class FpsGame : MonoBehaviour
             bool trig = w.auto ? fireHeld : fireEdge;
             if (trig && fireCd <= 0f)
             {
-                if (ammo > 0) { Shoot(); PlayArms("shoot", shootLen); if (handsRig != null) handsRig.Shoot(); }
+                if (ammo > 0)
+                {
+                    Shoot(); PlayArms("shoot", shootLen); if (handsRig != null) handsRig.Shoot();
+                    // One line, once, at the first shot: if the hands are still missing on the phone this
+                    // is the line that says which condition failed, without a second build to find out.
+                    if (!handsStateLogged)
+                    {
+                        handsStateLogged = true;
+                        Debug.Log("HANDS: state at first shot " + (handsRig != null ? handsRig.State : "NO RIG (attach failed)")
+                            + " inUse=" + rigInUse + " curW=" + curW + " oldArms=" + armsReady);
+                    }
+                }
                 else { fireCd = 0.25f; PlayFx(cEmpty, 1f); if (Sfx.I != null) Sfx.I.Dry(); if (reserve > 0) StartReload(); }
             }
         }

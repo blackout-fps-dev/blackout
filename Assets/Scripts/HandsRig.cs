@@ -71,6 +71,18 @@ public class HandsRig : MonoBehaviour
 
     public bool Ready { get { return ready; } }
     public bool RifleShown { get { return modelRifle; } }
+    // what the build log has to say if the hands are still invisible on the phone: one line, printed
+    // once at the first shot, that names every condition the viewmodel depends on
+    public bool SightsBound { get { return sightsBound; } }
+    public string State
+    {
+        get
+        {
+            return "ready=" + ready + " sights=" + (sightsBound ? "bound" : "NOT bound") + " grip=" + want
+                + " clips=" + (poseAnim != null && poseAnim.ok) + " scale=" + biasScale.ToString("F2")
+                + " modelRifle=" + modelRifle + " rifleBone=" + (rifleBody != null) + " hands=" + (handBoneL != null) + "/" + (handBoneR != null);
+        }
+    }
     public Transform MuzzlePoint { get { return muzzleT; } }
     public Transform RightHand { get { return root; } }
 
@@ -231,6 +243,8 @@ public class HandsRig : MonoBehaviour
         // the arms themselves: the Mixamo rifle clips retargeted onto this rig's arm bones
         retarget = new HandsRetarget(inst.transform, new Transform[] { upArmL, foreArmL, handBoneL, upArmR, foreArmR, handBoneR }, torsoL, torsoR);
         Debug.Log(retarget.ok ? "HANDS: arm retarget on" : "HANDS: arm retarget OFF, " + retarget.why);
+        // frame zero is already on screen: the align block needs four frames before it places anything
+        transform.localPosition = HipSight;
         ready = true;
         Debug.Log("HANDS: rig up, renderers " + inst.GetComponentsInChildren<Renderer>().Length
             + ", rifle renderers " + gunRenderers.Length
@@ -360,12 +374,30 @@ public class HandsRig : MonoBehaviour
     {
         if (!ready) return;
         aim = Mathf.Clamp01(a);
-        // with the clips up the rifle pose comes from DrivePose(), so only the size is set here
-        if (poseAnim != null && poseAnim.ok && want == Grip.Rifle)
+        transform.localScale = Vector3.one * biasScale;
+        // NO SIGHT GEOMETRY MEANS NOBODY ELSE PLACES THE RIG. The align block in LateUpdate is gated on
+        // sightsBound, and the clip path below returns early, so a rig whose sights failed to bind stayed
+        // at the camera origin: inside the head, behind the near clip, with the player seeing no hands and
+        // no weapon for the whole match. This places it on the same camera-space numbers the align block
+        // would have driven it to, so a failed bind is a wrong-looking hold instead of an empty frame.
+        if (!sightsBound)
         {
-            transform.localScale = Vector3.one * biasScale;
+            var pf = Poses[(int)want];
+            Vector3 fp = Vector3.Lerp(pf.pos, pf.aimPos, aim) + bias;
+            Vector3 fe = Vector3.Lerp(pf.eul, Vector3.zero, aim) + biasEul;
+            if (blendT < 1f)
+            {
+                blendT = Mathf.Clamp01(blendT + Time.deltaTime / Blend);
+                fp = Vector3.Lerp(fromPos, fp, blendT);
+                fe = Vector3.Lerp(fromEul, fe, blendT);
+            }
+            transform.localPosition = fp;
+            transform.localEulerAngles = fe;
+            if (root != null) root.localEulerAngles = fe;
             return;
         }
+        // with the clips up the rifle pose comes from DrivePose() and the align block owns the transform
+        if (poseAnim != null && poseAnim.ok && want == Grip.Rifle) return;
         var p = Poses[(int)want];
         Vector3 target = (sightsBound && want == Grip.Rifle) ? p.pos : Vector3.Lerp(p.pos, p.aimPos, aim);
         Vector3 eul = Vector3.Lerp(p.eul, Vector3.zero, aim);
@@ -378,7 +410,6 @@ public class HandsRig : MonoBehaviour
         // the pose goes on the HandsRig object, not on the model root: the arms clip animates the model
         // root every frame, so a rotation written there is overwritten before it is ever seen
         transform.localPosition = target + bias;
-        transform.localScale = Vector3.one * biasScale;
         transform.localEulerAngles = eul + biasEul;
         root.localEulerAngles = eul;
     }
