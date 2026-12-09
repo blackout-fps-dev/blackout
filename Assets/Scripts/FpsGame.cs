@@ -63,6 +63,9 @@ public partial class FpsGame : MonoBehaviour
         // a man who walks to a noise and finds nothing there sweeps the ground around it before
         // he gives up: where he is sweeping to, and how many sweeps he has spent
         public Vector3 sweepTo; public int sweep;
+        // when he last told his mates where the player is, so the same pair of eyes does not
+        // re-broadcast the same body every frame
+        public float sharedT;
         // the beat between seeing you and pulling the trigger. Without it a squad that spots you at
         // the same moment puts six rounds in you on the same frame, which reads as a machine.
         public float react;
@@ -2556,6 +2559,28 @@ public partial class FpsGame : MonoBehaviour
                 // so the same squad reads as fair on easy and sharp on hard.
                 if (first) e.react = UnityEngine.Random.Range(0.20f, 0.40f) * (e.kind == 1 ? 0.75f : e.kind == 2 ? 1.25f : 1f) * Mathf.Lerp(1.25f, 0.75f, aiAggro);
                 e.lastSeen = 0f; e.lastKnown = tp; e.sweep = 0; e.sweepTo = Vector3.zero;
+                // CONTACT IS SHARED. A squad that can see the player and says nothing is four men
+                // each guessing on their own: the one who never got eyes walked the same straight
+                // line he started on. When one of them gets eyes on, the rest of his team inside
+                // thirty metres are handed the position, a floor on their suspicion and a fresh
+                // last-seen, so the man behind the wall comes round the corner already knowing
+                // where to come. Throttled to once every second and a half, because the same eyes
+                // re-confirm the same body every frame and the loop is over the whole squad.
+                // PLAYTEST: new - there was no sharing at all, so this radius (30 m) and this
+                // cadence (1.5 s) are first guesses and want a real fight to tune
+                if (Time.time - e.sharedT > 1.5f)
+                {
+                    e.sharedT = Time.time;
+                    for (int bi = 0; bi < enemies.Count; bi++)
+                    {
+                        var b = enemies[bi];
+                        if (b == e || b.hp <= 0f || b.team != e.team) continue;
+                        if ((b.t.position - ep).sqrMagnitude > 900f) continue;
+                        b.lastKnown = tp; b.lookAt = tp;
+                        b.aware = Mathf.Max(b.aware, 0.55f);
+                        if (b.lastSeen > 1.5f) b.lastSeen = 1.5f;
+                    }
+                }
                 e.aware = Mathf.Min(1f, e.aware + dt * 4.2f);
                 if (first) { SoldierVoice.Say(SoldierVoice.Line.Spot); }
             }
@@ -2795,8 +2820,12 @@ public partial class FpsGame : MonoBehaviour
                         var toT = e.lastKnown - ep; toT.y = 0f;
                         if (toT.sqrMagnitude < 0.5f) toT = e.t.forward;
                         toT.Normalize();
-                        var side = new Vector3(-toT.z, 0f, toT.x) * e.flankSide * UnityEngine.Random.Range(8f, 14f);
-                        var cand = e.lastKnown + side;
+                        // PLAYTEST: the flank point was 8-14 m straight out to one side of where he
+                        // last saw the player, so a pair closed in level with him and both ended up in
+                        // front; it is now 9-15 m to the side and 2-6 m past him, which puts the pair
+                        // behind his shoulders instead of beside him
+                        var side = new Vector3(-toT.z, 0f, toT.x) * e.flankSide * UnityEngine.Random.Range(9f, 15f);
+                        var cand = e.lastKnown + side + toT * UnityEngine.Random.Range(2f, 6f);
                         RaycastHit gh;
                         e.cover = Physics.Raycast(cand + Vector3.up * 4f, Vector3.down, out gh, 9f, NavMask) ? gh.point : cand;
                     }
