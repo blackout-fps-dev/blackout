@@ -50,7 +50,7 @@ public partial class FpsGame : MonoBehaviour
 
     // ---- enemies ----
     enum AIState { Advance, Cover, Flank, Suppress, Retreat, Grenade, Alert, Escort }
-    class Enemy { public Animator anim; public float firedAt = -99f; public float footFix = 0.7f; public Transform t; public float hp; public float cd; public Renderer[] rs; public float flash; public Vector3 home; public bool alert; public float repath, shootCd = 1.5f; public int target = -1; public float gy; public float gunT; public float stepAcc; public Human h; public CapsuleCollider col; public SphereCollider hcol; public float deadT; public Vector3 lastPos; public int team; public AudioSource src; public float voiceCd; public int allySlot = -1;
+    class Enemy { public Animator anim; public float firedAt = -99f; public float footFix = 0.7f; public Transform t; public float hp; public float cd; public Renderer[] rs; public float flash; public Vector3 home; public bool alert; public float repath, shootCd = 1.5f; public int target = -1; public float gy; public float gunT; public float stepAcc; public Human h; public CapsuleCollider col; public SphereCollider hcol; public float deadT; public Vector3 lastPos; public int team; public AudioSource src; public float voiceCd; public int allySlot = -1; public float engagedAt;
         public float cur; public AIState st; public float stT, think, nadeCd, lastSeen; public Vector3 cover, lastKnown; public int flankSide; public int cls; public float spd = 3.4f; public string role = "RIFLEMAN"; public bool snap; public int navTo = -1;
         // perception: how sure he is that somebody is out there, where the last sound came from and
         // how loud it was. aware is the one number the rest of the AI reads: 0 is nothing at all, 1
@@ -2767,9 +2767,15 @@ public partial class FpsGame : MonoBehaviour
                         hitP *= Mathf.Clamp01((45f - d) / 10f);
                         // and the first round of an engagement is a warning: the tracer arrives
                         // before anything can land, so the player always gets one beat to react
-                        if (!e.engaged) { e.engaged = true; hitP = 0f; }
+                        if (!e.engaged) { e.engaged = true; e.engagedAt = Time.time; hitP = 0f; }
                     }
                     if (e.cls == 2) hitP *= 0.75f;
+                    // ACCURACY RAMP. He is not a machine that locks on. For the first half second of an
+                    // engagement he is still finding the range and his fire is at a third of its final
+                    // accuracy; it tightens over the next second and a half. A player who stands in the
+                    // open for three seconds still dies - this is not a survival game - but he is not
+                    // killed by the first man who comes round a corner.
+                    hitP *= Mathf.Lerp(0.35f, 1f, Mathf.Clamp01((Time.time - e.engagedAt) / 1.4f));
                     if (UnityEngine.Random.value < hitP)
                     {
                         float clsDmg = e.cls == 1 ? 32f : e.cls == 2 ? 6f : e.cls == 3 ? 11f : 8f;
