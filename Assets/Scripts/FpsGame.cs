@@ -4647,7 +4647,11 @@ public partial class FpsGame : MonoBehaviour
                     feedText.Add(Loc.F("hud.knifekill", Loc.Raw("role." + e.cls))); feedT.Add(4f); if (feedT.Count > 4) { feedT.RemoveAt(0); feedText.RemoveAt(0); }
                 }
             }
-            else { AddHole(hit.point, hit.normal); SpawnPuff(hit.point, 1, new Color(0.5f, 0.46f, 0.42f)); HitFx(hit); }
+            else
+            {
+                AddHole(hit.point, hit.normal); SpawnPuff(hit.point, 1, new Color(0.5f, 0.46f, 0.42f)); HitFx(hit);
+                CarHit(hit.collider.transform, w.dmg);
+            }
         }
     }
 
@@ -5208,6 +5212,25 @@ public partial class FpsGame : MonoBehaviour
         b.parts.Clear();
         if (cBoom != null && cBoom.Length > 0) PlayFx(cBoom[UnityEngine.Random.Range(0, cBoom.Length)], 0.4f);
         SpawnPuff(origin, 4, new Color(0.52f, 0.48f, 0.43f));
+    }
+
+    // A car takes rounds like anything else: enough of them and it goes up. One shot never does it,
+    // and the damage stays on that body for the rest of the match. 220 is roughly seven rifle rounds
+    // or one and a half shotgun blasts, so it reads as a decision and not as a lucky hit.
+    const float CarBulletHp = 220f;
+    readonly Dictionary<Transform, float> carHp = new Dictionary<Transform, float>();
+
+    void CarHit(Transform t, float dmg)
+    {
+        if (t == null) return;
+        Transform car = t;
+        while (car.parent != null && !car.name.StartsWith("Car_")) car = car.parent;
+        if (!car.name.StartsWith("Car_") || burntCars.Contains(car)) return;
+        float hp;
+        carHp.TryGetValue(car, out hp);
+        hp += dmg;
+        carHp[car] = hp;
+        if (hp >= CarBulletHp) { carHp.Remove(car); CarBoom(car); }
     }
 
     void CarBoom(Transform car)
