@@ -295,6 +295,11 @@ public partial class FpsGame
         float mmS = H * 0.22f, mmX = W * 0.025f, mmY = H * 0.985f - mmS;
         Txt(new Rect(mmX, mmY - H * 0.112f, mmS * 2.6f, H * 0.026f), Loc.T("hud.objective"), hSmall, FS(0.019f), HT.hot, TextAnchor.MiddleLeft);
         Txt(new Rect(mmX, mmY - H * 0.088f, mmS * 2.6f, H * 0.026f), Mission.Line(ObjectiveKills, objT, objWaves, lives), hSmall, FS(0.019f), new Color(1, 1, 1, 0.6f), TextAnchor.MiddleLeft);
+        // the district's second number: the building is the thing that can be lost, so it is on the
+        // hud next to the wave count rather than hidden in a menu
+        if (matchMode == Mode.District)
+            Txt(new Rect(mmX, mmY - H * 0.114f, mmS * 2.6f, H * 0.026f), "العمارة " + Mathf.RoundToInt(buildingHp) + "%  |  موجة " + Mathf.Min(objWaves + 1, DistrictWaves) + "/" + DistrictWaves, hSmall, FS(0.019f),
+                buildingHp > 40f ? new Color(0.6f, 1f, 0.6f, 0.7f) : new Color(1f, 0.55f, 0.4f, 0.9f), TextAnchor.MiddleLeft);
         CompassThemed(new Rect(mmX, mmY - H * 0.040f, mmS, H * 0.028f));
         DrawMiniMapThemed(new Rect(mmX, mmY, mmS, mmS));
 

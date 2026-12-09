@@ -3216,6 +3216,15 @@ public partial class FpsGame : MonoBehaviour
     // a match has a beginning and an end now: clear the station and it is won, lose every life and
     // it is lost. Both numbers are here so they are one edit to change.
     const int LivesMax = 3, WinKills = 25;
+    // ---- the district: five waves against one building.
+    // The numbers are picked for a phone, not for a shooter on a desk: eight men on the field (the
+    // roster the squad setting already gives), each wave 25% tougher than the last, and a man who
+    // reaches the wall takes 0.35 hp a second plus 15% a wave. Eight men at the wall in the last wave
+    // are worth about 4.5 hp a second, so a player who ignores them loses the building in roughly
+    // twenty seconds, and one man alone cannot bring it down inside a wave.
+    public const int DistrictWaves = 5;
+    const float BuildingMaxHp = 100f, BuildingRadius = 14f, BuildingDrain = 0.35f;
+    float buildingHp = BuildingMaxHp; Vector3 buildingPos;
     int lives = LivesMax, matchKills;
     // what the end screen reports: how long the match ran, and the longest run of kills without
     // going down. Both are reset with the match.
@@ -3291,7 +3300,7 @@ public partial class FpsGame : MonoBehaviour
     // one where the pack is his to choose from, and the swap button cycles it in the field.
     // One flag decides which, and everything that touches the weapon reads it: the button, the swap
     // itself, and what the loadout screen lets him change.
-    public enum Mode { Campaign, Online }
+    public enum Mode { Campaign, Online, District }
     public static Mode matchMode = Mode.Campaign;
     // InCampaign, not Campaign: a member called Campaign would shadow the Campaign class inside this
     // partial class, and every Campaign.Running in the file would then be read as a member of a bool.
@@ -3634,6 +3643,9 @@ public partial class FpsGame : MonoBehaviour
     void StartGame()
     {
         WaveNumber = 0; WaveTotal = 0; lives = LivesMax; matchKills = 0; matchT = 0f; streak = 0; bestStreak = 0; matchWon = false; objT = 0f; objWaves = 0; stageKills = 0;
+        // the building he is defending is the one he starts in front of
+        buildingHp = BuildingMaxHp; buildingPos = Level.PlayerStart;
+        if (matchMode == Mode.District) Debug.Log("DISTRICT: 5 waves, building at " + buildingPos.ToString("F1") + ", " + BuildingMaxHp + " hp, radius " + BuildingRadius + " m");
         // the campaign builds its structure for the map being played; every other mode has none
         if (InCampaign) Campaign.Begin(Level.Index); else Campaign.Stop();
         Respawn(); SetState(St.Playing); groundDbgT = 15f; groundDbgRefresh = 0f;
@@ -5905,6 +5917,7 @@ public partial class FpsGame : MonoBehaviour
     // shapes are checked here.
     void MissionTick(float dt)
     {
+        if (matchMode == Mode.District) DistrictTick(dt);
         var m = Mission.Cur;
         if (m.kind == Scenario.Hold)
         {
@@ -5929,6 +5942,14 @@ public partial class FpsGame : MonoBehaviour
                 Debug.Log("SOLDIER WAVE " + objWaves + "/" + m.waves);
                 if (objWaves >= m.waves) { ObjectiveDone(); return; }
                 for (int i = 0; i < enemies.Count; i++) if (enemies[i].hp <= 0) ReviveEnemy(enemies[i]);
+                if (matchMode == Mode.District)
+                {
+                    // same men, harder to put down: the wave gets longer without the phone having to
+                    // draw one more soldier
+                    float tough = 1f + 0.25f * objWaves;
+                    for (int i = 0; i < enemies.Count; i++) if (enemies[i].hp > 0f) enemies[i].hp = 100f * tough;
+                    Debug.Log("DISTRICT: wave " + objWaves + "/" + DistrictWaves + ", enemy hp x" + tough.ToString("F2") + ", building " + Mathf.RoundToInt(buildingHp));
+                }
             }
         }
         else if (m.kind == Scenario.Extract)
@@ -5938,6 +5959,24 @@ public partial class FpsGame : MonoBehaviour
     }
 
     void Win() { if (state != St.Playing) return; matchWon = true; SetState(St.Over); }
+    void Lose() { if (state != St.Playing) return; matchWon = false; SetState(St.Over); }
+
+    // Every man standing at the wall takes the building down a little each second. Losing the building
+    // is losing the match, whatever the player's own lives are doing.
+    void DistrictTick(float dt)
+    {
+        if (state != St.Playing) return;
+        float drain = 0f, r2 = BuildingRadius * BuildingRadius;
+        for (int i = 0; i < enemies.Count; i++)
+        {
+            var e = enemies[i];
+            if (e == null || e.t == null || e.hp <= 0f || !e.t.gameObject.activeSelf) continue;
+            if ((e.t.position - buildingPos).sqrMagnitude <= r2) drain += BuildingDrain * (1f + 0.15f * objWaves);
+        }
+        if (drain <= 0f) return;
+        buildingHp = Mathf.Max(0f, buildingHp - drain * dt);
+        if (buildingHp <= 0f) { Debug.Log("DISTRICT: the building fell on wave " + objWaves); Lose(); }
+    }
 
     // An objective is done. In the campaign that closes one sub-stage and opens the next, with its own
     // weapon and its own checkpoint; only the third one closes the chapter. Every other mode wins here,
@@ -6763,7 +6802,9 @@ public partial class FpsGame : MonoBehaviour
         if (ParaBtn(new Rect(x, y, bw, bh * 1.14f), Loc.T("menu.play"), true, false)) PlayCampaign();
         // The second door is the other half of the weapon design: the one where the pack is his to pick
         // from. It used to duplicate PLAY and was taken out; it means something different now.
-        if (ParaBtn(new Rect(x, y + gap * 1.30f, bw, bh), Loc.T("menu.quickplay"), false, false)) { matchMode = Mode.Online; StartGame(); }
+        // the second door used to open an online match, which this build does not have. It opens the
+        // district now: defend one building through five waves.
+        if (ParaBtn(new Rect(x, y + gap * 1.30f, bw, bh), "طور الحي", false, false)) { matchMode = Mode.District; StartGame(); }
         if (ParaBtn(new Rect(x, y + gap * 2.30f, bw, bh), Loc.T("menu.loadout"), false, false)) SetState(St.Loadout);
         if (ParaBtn(new Rect(x, y + gap * 3.30f, bw, bh), Loc.T("menu.settings"), false, false)) { settingsFrom = St.Menu; SetState(St.Settings); }
         if (ParaBtn(new Rect(x, y + gap * 4.30f, bw, bh), Loc.T("menu.about"), false, false)) SetState(St.Credits);

@@ -52,13 +52,23 @@ public static class Mission
         D("STREET SWEEP",   "clear the neighbourhood",  Scenario.Assault, kills: 22),
     };
 
+    // The district: one building, five waves, and the building is the objective rather than the
+    // ground under the player's feet. Its numbers live in FpsGame with the rest of the mode.
+    public static readonly Def District = D("DEFEND THE BUILDING", "five waves on the district", Scenario.Defend, waves: 5);
+
     // In the campaign the active sub-stage IS the mission: it carries its own objective, numbers, hold
     // point, exit and weapon. Everything that reads Cur (the HUD line, MissionTick, the weapon choice)
     // therefore works on a sub-stage without knowing that stages exist. Every other mode reads the map's
     // single mission, which is what it always did.
     public static Def Cur
     {
-        get { return Campaign.Running ? Campaign.Cur : All[Mathf.Clamp(Level.Index, 0, All.Length - 1)]; }
+        get
+        {
+            if (Campaign.Running) return Campaign.Cur;
+            // the district is a mode, not a map: every map plays it the same way
+            if (FpsGame.matchMode == FpsGame.Mode.District) return District;
+            return All[Mathf.Clamp(Level.Index, 0, All.Length - 1)];
+        }
     }
 
     // the objective line on the HUD: what to do, and how far along it is
