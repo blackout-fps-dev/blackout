@@ -50,6 +50,7 @@ public static class SouqMap
         seed = 0;
         Textures();
         Ground();
+        EdgeWalls();
         Block(NF, NB, NH, -1f, 21);          // the north block, facing the market
         Block(SF, SB, SH, 1f, 47);           // the south block
         Hall();
@@ -109,6 +110,21 @@ public static class SouqMap
         }
         for (float x = -40f; x < 48f; x += 12f)
             MapKit.B(x, x + 0.5f, 0.04f, 0.1f, -1.2f, 1.2f, "Metal#3A3A34", false);
+    }
+
+    // ---------------------------------------------------------------- the map edge
+    // The alleys and the covered hall run right out to the edge of the ground slab at x = +-52, and
+    // nothing was ever built there: walk to the end of a lane and the floor simply stops, which is
+    // how he ended up under the map. Four walls close the box, sitting inside the slab edge so the
+    // geometry now matches what the map claims is walkable. Six metres, twice the height a jump
+    // reaches, so it cannot be climbed either.
+    static void EdgeWalls()
+    {
+        const float h = 6f, t = 0.6f;
+        BB(MaxX - t, MaxX, 0f, h, MinZ, MaxZ, "Wall#B6AB93");
+        BB(MinX, MinX + t, 0f, h, MinZ, MaxZ, "Wall#B6AB93");
+        BB(MinX, MaxX, 0f, h, MaxZ - t, MaxZ, "Wall#B6AB93");
+        BB(MinX, MaxX, 0f, h, MinZ, MinZ + t, "Wall#B6AB93");
     }
 
     // ---------------------------------------------------------------- the blocks
