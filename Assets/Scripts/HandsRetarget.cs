@@ -23,7 +23,7 @@ public class HandsRetarget
     static readonly string[] TorsoSrc = { "Hips", "Spine", "Spine1", "Spine2", "Neck", "LeftShoulder", "RightShoulder" };
 
     GameObject sampler;
-    Transform[] armSrc, armDst, torsoL, torsoR;
+    Transform[] armSrc, armDst, torsoL, torsoR, torsoSrc;
     Quaternion[] armSrcRest, armDstRest, torsoSrcRest;
     AnimationClip idle, walk, run, reload, fire;
     float tIdle, tWalk, tRun, tReload, tFire, fireLeft;
@@ -64,11 +64,13 @@ public class HandsRetarget
             why = "the torso chain is missing";
             return;
         }
+        torsoSrc = new Transform[TorsoSrc.Length];
         torsoSrcRest = new Quaternion[TorsoSrc.Length];
         for (int i = 0; i < TorsoSrc.Length; i++)
         {
             var t = Exact(sampler.transform, "mixamorig:" + TorsoSrc[i]);
             if (t == null) { why = "the sampler has no bone named mixamorig:" + TorsoSrc[i]; return; }
+            torsoSrc[i] = t;
             torsoSrcRest[i] = t.localRotation;
         }
 
@@ -194,9 +196,7 @@ public class HandsRetarget
         }
         for (int i = 0; i < TorsoSrc.Length; i++)
         {
-            var bone = Exact(sampler.transform, "mixamorig:" + TorsoSrc[i]);
-            if (bone == null) continue;
-            Quaternion q = bone.localRotation;
+            Quaternion q = torsoSrc[i].localRotation;
             tAcc[i] = total <= 0f ? q : Quaternion.Slerp(tAcc[i], q, w / nw);
         }
         total = nw;
