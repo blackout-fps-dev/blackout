@@ -37,6 +37,7 @@ public class HandsRig : MonoBehaviour
 
     Transform root, camT, headCam, muzzleT, rifleBody;
     Animator anim;
+    HandsAnim poseAnim;
     Renderer[] gunRenderers;
     Grip want = Grip.Rifle, shown = Grip.Rifle;
     Vector3 fromPos, toPos, fromEul, toEul;
@@ -84,10 +85,16 @@ public class HandsRig : MonoBehaviour
     void Build(GameObject pf, Transform cam)
     {
         camT = cam;
+        GameObject poseGo;
         var inst = Instantiate(pf);
         inst.name = "HandsModel";
         root = inst.transform;
         root.SetParent(transform, false);
+        // The pose node: the clips animate this transform and the align step keeps writing the rig above
+        // it, so a real animation and the sight correction never write the same transform.
+        poseGo = new GameObject("HandsPose");
+        poseGo.transform.SetParent(transform, false);
+        root.SetParent(poseGo.transform, false);
 
         // the model's own camera reference and muzzle: the first is what places the rig, the second is
         // where the flash and the tracer leave from, so neither is a guessed offset
@@ -189,6 +196,8 @@ public class HandsRig : MonoBehaviour
         Debug.Log("HANDS: rig scale " + biasScale.ToString("F2") + " (0.35 is the size the capture picked, 1 is life size), rifle renderers " + gunRenderers.Length);
         BindSights();
         Apply(want, true);
+        var rp = Poses[(int)Grip.Rifle];
+        poseAnim = new HandsAnim(poseGo.transform, rp.pos, rp.eul, rp.aimPos);
         ready = true;
         Debug.Log("HANDS: rig up, renderers " + inst.GetComponentsInChildren<Renderer>().Length
             + ", rifle renderers " + gunRenderers.Length
@@ -261,10 +270,24 @@ public class HandsRig : MonoBehaviour
     }
 
     // aim 0..1 slides the rig toward the eye, so ADS never snaps
+    // The pose from the clips: aim is how much of the aim clip, walk how much of the walk clip, and
+    // phase is the step the player is on, so the rifle moves with his feet and not with a clock.
+    public void Pose(float dt, float walk01, float phase01)
+    {
+        if (poseAnim == null || !poseAnim.ok || want != Grip.Rifle) return;
+        poseAnim.Pose(dt, aim, walk01, phase01);
+    }
+
     public void SetAim(float a)
     {
         if (!ready) return;
         aim = Mathf.Clamp01(a);
+        // with the clips up the rifle pose comes from Pose(), so only the size is set here
+        if (poseAnim != null && poseAnim.ok && want == Grip.Rifle)
+        {
+            transform.localScale = Vector3.one * biasScale;
+            return;
+        }
         var p = Poses[(int)want];
         Vector3 target = (sightsBound && want == Grip.Rifle) ? p.pos : Vector3.Lerp(p.pos, p.aimPos, aim);
         Vector3 eul = Vector3.Lerp(p.eul, Vector3.zero, aim);

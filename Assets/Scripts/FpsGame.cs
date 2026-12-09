@@ -4056,6 +4056,8 @@ public partial class FpsGame : MonoBehaviour
             if (handsGripOverride < 0)
                 handsRig.SetGrip(curW == 4 ? HandsRig.Grip.Knife : (curW == 1 ? HandsRig.Grip.Pistol : HandsRig.Grip.Rifle));
             handsRig.SetAim(ae);
+            // the step phase as 0..1 through one stride, so the walk clip is on his feet
+            handsRig.Pose(dt, bobBlend, stridePhase / (Mathf.PI * 2f));
             // The AK that lives inside the rig is drawn only while the AK is the weapon in hand. With
             // any other weapon it was a second rifle in the frame and the hands were holding that one
             // while the game's own mesh floated beside it.
