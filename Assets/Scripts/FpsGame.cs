@@ -2367,7 +2367,11 @@ public partial class FpsGame : MonoBehaviour
             if (canSee)
             {
                 bool first = !e.alert;
-                if (first) e.react = UnityEngine.Random.Range(0.14f, 0.30f) * (e.kind == 1 ? 0.72f : e.kind == 2 ? 1.3f : 1f);
+                // REACTION TIME. The beat between seeing the player and pulling the trigger was a
+                // fixed 140-300 ms at every difficulty. It is 250-500 ms at the bottom of the slider
+                // and 150-300 at the top, the scout is quicker than that and the armoured man slower,
+                // so the same squad reads as fair on easy and sharp on hard.
+                if (first) e.react = UnityEngine.Random.Range(0.20f, 0.40f) * (e.kind == 1 ? 0.75f : e.kind == 2 ? 1.25f : 1f) * Mathf.Lerp(1.25f, 0.75f, aiAggro);
                 e.lastSeen = 0f; e.lastKnown = tp;
                 e.aware = Mathf.Min(1f, e.aware + dt * 4.2f);
                 if (first) { SoldierVoice.Say(SoldierVoice.Line.Spot); }
