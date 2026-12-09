@@ -270,6 +270,7 @@ public partial class FpsGame
     {
         RBox(r, new Color(0.02f, 0.03f, 0.05f, 0.72f), 10);
         DrawMiniMapCore(r, new Color(0.47f, 0.86f, 0.55f));
+        MiniMapBlips(r);
         Txt(new Rect(r.x + 6, r.y + 2, r.width - 12, FS(0.03f)), Level.Name, sSmall, FS(0.020f), new Color(1, 1, 1, 0.55f), TextAnchor.MiddleLeft);
         MiniMapFloorName(r);
     }
@@ -280,6 +281,7 @@ public partial class FpsGame
         HStyles(); var HT = HudTheme.Cur;
         HPanel(r, HT.mapBg, 10f);
         DrawMiniMapCore(r, new Color(0.47f, 0.86f, 0.55f));
+        MiniMapBlips(r);
         HFrame(r, 10f);
         Txt(new Rect(r.x + 6, r.y + 2, r.width - 12, FS(0.03f)), Level.Name, hSmall, FS(0.020f), new Color(1, 1, 1, 0.55f), TextAnchor.MiddleLeft);
         MiniMapFloorName(r);

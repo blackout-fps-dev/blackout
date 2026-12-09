@@ -284,8 +284,7 @@ public partial class FpsGame
         HFrame(new Rect(tx0, ty0, tw * 0.5f - hgap, th0), th0 * 0.16f); HFrame(new Rect(tx0 + tw * 0.5f + hgap, ty0, tw * 0.5f - hgap, th0), th0 * 0.16f);
 
         // kill feed, top right and under the pause and map buttons so the text is never behind them
-        for (int i = 0; i < feedText.Count; i++)
-            Txt(new Rect(W * 0.50f, H * 0.135f + i * H * 0.038f, W * 0.475f, H * 0.038f), feedText[i], hSmall, FS(0.026f), new Color(1, 1, 1, Mathf.Clamp01(feedT[i])), TextAnchor.MiddleRight);
+        DrawKillFeed(W, H);
 
         // stamina, low centre: the left column belongs to the stick and the minimap block
         if (stamina < 0.999f) { float sw = W * 0.13f; Fill(new Rect(W * 0.30f, H * 0.955f, sw, H * 0.008f), new Color(1, 1, 1, 0.15f)); Fill(new Rect(W * 0.30f, H * 0.955f, sw * stamina, H * 0.008f), staminaLock ? new Color(1, 0.4f, 0.3f) : HT.accent); }

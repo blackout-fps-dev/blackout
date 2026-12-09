@@ -41,6 +41,10 @@ hud.objective	OBJECTIVE	المهمة
 hud.clear	clear the station  -  {0} / {1} eliminated   lives {2}	أمّن المحطة  -  {0} / {1} إسقاط   جولات {2}
 hud.died	YOU DIED	مت
 hud.preparing	PREPARING THE DROP...	بيتجهّز النزال...
+hud.deploy.title	DEPLOY	انتشار
+hud.deploy.timer	AUTO-DEPLOY IN {0}	انتشار تلقائي بعد {0}
+hud.deploy.go	DEPLOY	انتشر
+hud.deploy.pick	CHOOSE A SPAWN POINT	اختر نقطة الانتشار
 hud.feedkill	{0} eliminated {1} soldier	{0} أسقط جندي {1}
 hud.points	POINTS  {0}	النقاط  {0}
 hud.lives	LIVES {0}	الجولات {0}

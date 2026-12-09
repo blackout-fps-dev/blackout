@@ -2397,7 +2397,7 @@ public partial class FpsGame : MonoBehaviour
             Say(ally, cCallDown, 0.9f, 4f);
         }
         v.deadT = 0f;
-        feedText.Add(Loc.F("hud.feedkill", FeedTeam(by != null && by.team == TeamPlayer), FeedTeam(v.team == TeamPlayer)));
+        FeedAdd(by != null ? FoeName(by) : PlayerTag(), FoeName(v), false, by == null);
         feedT.Add(4f); if (feedT.Count > 4) { feedT.RemoveAt(0); feedText.RemoveAt(0); }
     }
 
@@ -5041,8 +5041,8 @@ public partial class FpsGame : MonoBehaviour
         {
             if (Sfx.I != null) Sfx.I.Vitals(0f, false);
             deadT += dt;
-            TickDeath(dt);
-            if (deadT > 2.5f) Respawn();
+            // the deploy screen owns the respawn now: the clock on it decides when he goes back in
+            if (deadT > DeployLimit) DeployNow(deployPick);
             return;
         }
 
@@ -5451,6 +5451,7 @@ public partial class FpsGame : MonoBehaviour
                     if (Sfx.I != null) { if (kills % 5 == 0) Sfx.I.Streak(); else if (kills % 3 == 0) Sfx.I.Reward(0.5f); }
                     if (e.h != null) { e.h.Die(); e.col.enabled = false; e.hcol.enabled = false; } else e.t.gameObject.SetActive(false);
                     feedText.Add(Loc.F("hud.knifekill", Loc.Raw("role." + e.cls))); feedT.Add(4f); if (feedT.Count > 4) { feedT.RemoveAt(0); feedText.RemoveAt(0); }
+                    FeedAdd(PlayerTag(), FoeName(e), false, true);
                 }
             }
             else
@@ -5582,6 +5583,7 @@ public partial class FpsGame : MonoBehaviour
                     if (Sfx.I != null) { if (kills % 5 == 0) Sfx.I.Streak(); else if (kills % 3 == 0) Sfx.I.Reward(0.5f); }
                     if (e.h != null) { e.h.Die(); e.col.enabled = false; e.hcol.enabled = false; } else e.t.gameObject.SetActive(false);
                     feedText.Add(Loc.F(head ? "hud.kill.head" : "hud.kill", Loc.Raw("role." + e.cls))); feedT.Add(4f); if (feedT.Count > 4) { feedT.RemoveAt(0); feedText.RemoveAt(0); }
+                    FeedAdd(PlayerTag(), FoeName(e), head, true);
                 }
             }
             if (e == null) AddHole(hit.point, hit.normal);
@@ -6740,9 +6742,7 @@ public partial class FpsGame : MonoBehaviour
             Brand(W * 0.5f, H * 0.5f, (Time.realtimeSinceStartup * 0.6f) % 1f, true, false);
             return;
         }
-        // the hud belongs to the match only: drawing it behind a menu left the move stick, the ammo
-        // block and the map button poking out of the corners of every screen
-        if (!Blackout.Cinematics.CinemaHooks.Active && state == St.Playing) DrawHudThemed();
+        if (state == St.Playing && dead) DrawDeploy();
         switch (state)
         {
             case St.Splash: DrawSplash(); break;
@@ -6924,8 +6924,7 @@ public partial class FpsGame : MonoBehaviour
         Txt(new Rect(tx0 + tw * 0.5f + hgap, ty0 + th0 * 0.58f, tw * 0.5f - hgap, th0 * 0.40f), a1 + " / " + PerTeam + " ALIVE", sSmall, FS(0.019f), new Color(1, 1, 1, 0.75f), TextAnchor.MiddleCenter);
 
         // kill feed, top right and under the pause and map buttons so the text is never behind them
-        for (int i = 0; i < feedText.Count; i++)
-            Txt(new Rect(W * 0.50f, H * 0.135f + i * H * 0.038f, W * 0.475f, H * 0.038f), feedText[i], sSmall, FS(0.026f), new Color(1, 1, 1, Mathf.Clamp01(feedT[i])), TextAnchor.MiddleRight);
+        DrawKillFeed(W, H);
 
         // stamina, low centre: the left column belongs to the stick and the minimap block
         if (stamina < 0.999f) { float sw = W * 0.13f; Fill(new Rect(W * 0.30f, H * 0.955f, sw, H * 0.008f), new Color(1, 1, 1, 0.15f)); Fill(new Rect(W * 0.30f, H * 0.955f, sw * stamina, H * 0.008f), staminaLock ? new Color(1, 0.4f, 0.3f) : Accent); }
