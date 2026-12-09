@@ -104,6 +104,9 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         try { Loc.Load(); } catch (System.Exception e) { Debug.LogWarning("LocCheck: " + e.Message); }
         try { ExtractArmsClips(); } catch (System.Exception e) { Debug.LogWarning("ARMCLIPS: " + e.Message); }
         try { BuildTemplateArmsAnimator(); } catch (System.Exception e) { Debug.LogWarning("TPLARMS: " + e.Message); }
+        // the soldier's clips are not in the tree as assets: they are baked here from the Mixamo files
+        // into Resources, where Models.cs looks for them by name
+        try { SoldierAnim.Run(); } catch (System.Exception e) { Debug.LogWarning("SOLDIERANIM: " + e.Message); }
     }
 
     // The template arms are a finished viewmodel, but their animation only plays if the clip is wired as
