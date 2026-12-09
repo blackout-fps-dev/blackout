@@ -22,7 +22,7 @@ public partial class FpsGame
         new CharDef { id = "salma",  name = "سلمى",   role = "شريكة في التحقيق", model = 1, color = 1, gear = 0, helmet = 0, ready = true  },
         new CharDef { id = "adam",   name = "آدم",    role = "أخو كريم، غايب",   model = 0, color = 4, gear = 0, helmet = 1, ready = true  },
         new CharDef { id = "ghorab", name = "الغراب", role = "الخصم",            model = 1, color = 5, gear = 0, helmet = 0, ready = false },
-        new CharDef { id = "abusaleem", name = "أبو سليم", role = "تخين وأصلع",     model = 0, color = 3, gear = 0, helmet = 0, ready = false },
+        new CharDef { id = "abusaleem", name = "أبو سليم", role = "تخين وأصلع",     model = 3, color = 0, gear = 0, helmet = 0, ready = true  },
     };
 
     static int charSel = -1;

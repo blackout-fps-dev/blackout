@@ -278,6 +278,7 @@ public class Human
         false, true, false, true, true, true, true, true, true, true, true, true };
     static AnimationClip[] clips; static GameObject proto; static bool loaded;
     static GameObject protoSoldier; static AnimationClip[] soldierClips; static bool soldierTried;
+    static GameObject protoAbu; static AnimationClip[] abuClips;
     // Karim's own mesh: a realistic character on the same mixamorig skeleton as the soldier, so the
     // retargeted clips bind to it by bone path with no remap. Checked the same way the SWAT model is,
     // because a rig without a human avatar stands in bind pose and that reads worse than the body it
@@ -442,6 +443,40 @@ public class Human
             Debug.Log("KARIM: model=" + (protoJosh != null ? protoJosh.name : "none")
                       + " clips=" + (soldierClips != null && soldierClips[0] != null ? "soldier library" : "none"));
         }
+        // Abu Selim: the Mixamo rig with his own seven clips. The slots the package does not cover yet
+        // fall back to the nearest clip he does have, so a body is never left holding a null.
+        {
+            var abu = Resources.Load<GameObject>("Models/Char/abu_selim_noface");
+            if (abu != null && SwatUsable(abu, out string abuWhy)) protoAbu = abu;
+            else if (abu != null) Debug.LogWarning("ABU: unusable, " + abuWhy);
+            var allAbu = Resources.LoadAll<AnimationClip>("Models/Anim/AbuSelim");
+            if (allAbu != null && allAbu.Length > 0)
+            {
+                abuClips = new AnimationClip[clipNames.Length];
+                for (int i = 0; i < allAbu.Length; i++)
+                {
+                    string n = allAbu[i].name.ToLower();
+                    int slot = n.Contains("crouch_walk") ? (int)A.CrouchWalk
+                             : n.Contains("crouch") ? (int)A.CrouchIdle
+                             : n.Contains("firing") || n.Contains("shoot") ? (int)A.Shoot
+                             : n.Contains("run") ? (int)A.Run
+                             : n.Contains("walk") ? (int)A.Walk
+                             : n.Contains("idle") ? (int)A.Idle : -1;
+                    if (slot >= 0 && abuClips[slot] == null) abuClips[slot] = allAbu[i];
+                }
+                int idle = (int)A.Idle, walk = (int)A.Walk, run = (int)A.Run, ci = (int)A.CrouchIdle, cw = (int)A.CrouchWalk;
+                if (abuClips[idle] == null) abuClips[idle] = abuClips[walk] ?? abuClips[run];
+                if (abuClips[walk] == null) abuClips[walk] = abuClips[idle];
+                if (abuClips[run] == null) abuClips[run] = abuClips[walk];
+                if (abuClips[ci] == null) abuClips[ci] = abuClips[idle];
+                if (abuClips[cw] == null) abuClips[cw] = abuClips[walk];
+                // the fifteen slots the package does not have yet: nearest clip, and the log says so
+                for (int i = 0; i < abuClips.Length; i++)
+                    if (abuClips[i] == null) abuClips[i] = i == (int)A.Shoot ? abuClips[idle]
+                        : (i >= (int)A.StrafeL && i <= (int)A.CrouchRight) ? abuClips[walk] : abuClips[idle];
+                Debug.Log("ABU: clips loaded=" + allAbu.Length + ", idle=" + (abuClips[idle] != null) + ", 15 slots are placeholders until the mixamo set lands");
+            }
+        }
         proto = Resources.Load<GameObject>("Models/Char/Superhero_Male_FullBody");
         var all = Resources.LoadAll<AnimationClip>("Models/Anim/UAL1_Standard");
         clips = new AnimationClip[clipNames.Length];
@@ -470,18 +505,21 @@ public class Human
         if (heroOk) for (int i = 0; i < clips.Length; i++) if (clips[i] == null) { heroOk = false; break; }
         // Karim needs the soldier's clip library: his own mesh carries no animation
         bool joshOk = protoJosh != null && soldierClips != null && soldierClips[0] != null;
+        bool abuOk = protoAbu != null && abuClips != null && abuClips[0] != null;
         bool useJosh = model == 2 && joshOk;
+        bool useAbu = model == 3 && abuOk;
         bool useSoldier = soldierOk;
         if (model == 0) useSoldier = true;
         else if (model == 1) useSoldier = !heroOk;
         else if (model == 2) useSoldier = !joshOk;
-        // rigged: a mixamo model that plays the soldier clip library rather than the superhero one
-        bool rigged = useSoldier || useJosh;
-        var src = useJosh ? protoJosh : (useSoldier ? protoSoldier : proto);
+        else if (model == 3) useSoldier = !abuOk;
+        // rigged: a mixamo model that plays a clip library rather than the superhero one
+        bool rigged = useSoldier || useJosh || useAbu;
+        var src = useAbu ? protoAbu : useJosh ? protoJosh : (useSoldier ? protoSoldier : proto);
         if (src == null) return null;
         if (!rigged) for (int i = 0; i < clips.Length; i++) if (clips[i] == null) return null;
         int variant = rigged ? soldierSeq++ % 3 : 0;
-        var h = new Human(); h.root = parent; h.soldierMode = rigged;
+        var h = new Human(); h.root = parent; h.soldierMode = rigged; if (useAbu) h.ownClips = abuClips;
         var inst = UnityEngine.Object.Instantiate(src, parent, false); inst.name = "Visual";
         h.visual = inst.transform; h.visual.localPosition = Vector3.zero; h.visual.localRotation = Quaternion.identity; h.visual.localScale = Vector3.one;
         // facing: toes ahead of the ankle
@@ -1020,9 +1058,14 @@ public class Human
     // The clip behind an enum value, by index. It used to fold Aim, Shoot, Hit and Death onto the idle
     // clip, so their loop lengths came from a nine second clip; the index is the enum value now and
     // the clamp is only there for the older models whose library is shorter.
+    // A character can bring its own library: Abu Selim's clips are authored on the Mixamo rig and
+    // cannot play the soldier's Quaternius set. Null means the shared library, which is every other
+    // body in the game.
+    public AnimationClip[] ownClips;
     AnimationClip cps(A a)
     {
         int i = (int)a;
+        if (ownClips != null) return ownClips[Mathf.Clamp(i, 0, ownClips.Length - 1)];
         if (soldierMode) return soldierClips[Mathf.Clamp(i, 0, soldierClips.Length - 1)];
         return clips[Mathf.Clamp(i, 0, clips.Length - 1)];
     }
