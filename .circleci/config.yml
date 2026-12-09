@@ -73,12 +73,19 @@ jobs:
       # inside the build step it would eat that step's timeout. It is allowed to fail without failing
       # the job, because the apk is already built and stored by then.
       - run:
-          name: Capture frames (street block + stills + trailer)
+          name: Capture frames (stills + eight trailer passes)
           when: on_success
-          no_output_timeout: 90m
+          no_output_timeout: 300m
           command: |
             export BLACKOUT_CAPTURE=all
-            export BLACKOUT_TRAILER_SECS=60
+            # Eight passes, one editor process each, one folder each: street at ground level, the souq
+            # alleys, the block from the door in, inside a flat, the roof, the underground corridor, the
+            # corniche, and the street from above. map:route:secs, routes are all|ground|upper|inside|
+            # roof|above|start (see ShotCapture.RoutePath). Seconds is the length of that clip: 20 s x 8
+            # is 160 s of footage for a 60 s cut. Drop to 12 to save disk; 600 frames at 2400x1080 PNG is
+            # about 2 GB per pass while the job runs.
+            export BLACKOUT_CAPTURE_PASSES="STREET:ground:20,MARKET:all:20,BUILDING:start:20,BUILDING:inside:20,ROOFTOP:all:20,METRO:all:20,CORNICHE:ground:20,DISTRICT:above:20"
+            export BLACKOUT_TRAILER_SECS=20
             mkdir -p Builds
             # $PWD, not /project: the image keeps the repo at /root/project, and the hardcoded path
             # made the capture editor quit before it opened the project, so every build shipped no clip
@@ -89,16 +96,15 @@ jobs:
             # sits in, the camera mask, the soldier textures, the cutscene wiring and its anchors
             grep -aE "SHOTS:|TRAILER:|ARMS:|HANDS:|SOLDIER|PLAYERBODY|CAM:|CINEMA|SOUQ: anchor|LEVEL |INTRO:|error CS" /tmp/capture-step.log | tail -140 || true
             ls -lR Builds 2>/dev/null | head -30 || true
-      # The capture pass writes numbered JPEGs. A minute of 30 fps is 1800 of them, which is a few
-      # hundred megabytes of artifacts for one clip, so the frames are encoded here and only the mp4
-      # is stored. When there are no frames - a build that skipped the capture - the step says so and
-      # the job carries on.
+      # The capture writes numbered PNGs, one folder per pass. They are far too big to store, so every
+      # folder is encoded to its own mp4 here and only the clips are kept: one artifact per pass. When
+      # there are no frames - a build that skipped the capture - the step says so and the job carries on.
       - run:
           name: Encode the captured frames to mp4
           when: always
-          no_output_timeout: 20m
+          no_output_timeout: 60m
           command: |
-            if ! ls Builds/vidframes/*.png Builds/cityframes/*.png >/dev/null 2>&1; then
+            if ! ls Builds/*/f0000.png >/dev/null 2>&1; then
               echo "TRAILER: no frames in Builds, nothing to encode"; exit 0
             fi
             if ! command -v ffmpeg >/dev/null 2>&1; then
@@ -109,8 +115,9 @@ jobs:
               echo "TRAILER: ffmpeg could not be installed, the frames stay as they are"
               exit 0
             fi
-            for d in vidframes cityframes; do
-              if ! ls Builds/$d/*.png >/dev/null 2>&1; then echo "TRAILER: no frames in Builds/$d"; continue; fi
+            for dd in $(ls -d Builds/*/ 2>/dev/null); do
+              d=$(basename "$dd")
+              if ! ls Builds/$d/f*.png >/dev/null 2>&1; then echo "TRAILER: no frames in Builds/$d"; continue; fi
               echo "TRAILER: encoding Builds/$d"
               ffmpeg -y -framerate 30 -i Builds/$d/f%04d.png -c:v libx264 -pix_fmt yuv420p -crf 18 -movflags +faststart Builds/$d.mp4 2>&1 | tail -4
               if [ -s Builds/$d.mp4 ]; then

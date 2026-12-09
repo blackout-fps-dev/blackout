@@ -682,14 +682,40 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
             // so each one is copied out to its own folder before the next starts.
             string mode = System.Environment.GetEnvironmentVariable("BLACKOUT_CAPTURE");
             if (string.IsNullOrEmpty(mode)) mode = "city";
-            var passes = new System.Collections.Generic.List<string>();
-            if (mode == "all") { passes.Add("city"); passes.Add("trailer"); }
-            else passes.Add(mode);
-            foreach (string pass in passes)
+            // A job is one editor process: pass, map, route, seconds, output tag. BLACKOUT_CAPTURE_PASSES
+            // is map:route:secs,... and each entry becomes its own process and its own folder, so eight
+            // passes are eight clips and one failure does not take the others with it.
+            var jobs = new System.Collections.Generic.List<string[]>();
+            string plist = System.Environment.GetEnvironmentVariable("BLACKOUT_CAPTURE_PASSES");
+            if (!string.IsNullOrEmpty(plist))
             {
+                foreach (var raw in plist.Split(','))
+                {
+                    var f = raw.Trim().Split(':');
+                    if (f.Length < 3) { Debug.Log("SHOTS: bad pass '" + raw.Trim() + "', want map:route:secs"); continue; }
+                    jobs.Add(new string[] { "trailer", f[0].Trim(), f[1].Trim(), f[2].Trim(), (f[0].Trim() + "_" + f[1].Trim()).ToLowerInvariant() });
+                }
+                // the stills are the frames that answer "did the hands change", so a full run keeps them
+                if (mode == "all") jobs.Add(new string[] { "trailer", "", "", "", "" });
+                Debug.Log("SHOTS: " + jobs.Count + " capture passes from BLACKOUT_CAPTURE_PASSES");
+            }
+            else
+            {
+                var passes = new System.Collections.Generic.List<string>();
+                if (mode == "all") { passes.Add("city"); passes.Add("trailer"); }
+                else passes.Add(mode);
+                foreach (var one in passes) jobs.Add(new string[] { one, "", "", "", "" });
+            }
+            foreach (var job in jobs)
+            {
+                string pass = job[0];
+                string tag = job[4];
                 double spent = (System.DateTime.Now - System.Diagnostics.Process.GetCurrentProcess().StartTime).TotalMinutes;
-                if (spent > 150) { Debug.Log("SHOTS: " + pass + " skipped, " + spent.ToString("F0") + " min into the job"); continue; }
+                if (spent > 300) { Debug.Log("SHOTS: " + pass + " skipped, " + spent.ToString("F0") + " min into the job"); continue; }
                 string env = pass == "city" ? "BLACKOUT_CITY=1 " : "BLACKOUT_TRAILER=1 ";
+                if (tag.Length > 0)
+                    env += "BLACKOUT_CAPTURE_MAP=" + job[1] + " BLACKOUT_CAPTURE_ROUTE=" + job[2]
+                        + " BLACKOUT_CAPTURE_SECS=" + job[3] + " BLACKOUT_CAPTURE_PASS=" + tag + " ";
                 Debug.Log("SHOTS: capture pass " + pass);
                 string cmd = env + "timeout 2400 xvfb-run -a " + unity + " -batchmode -force-glcore -projectPath " + dst
                     + " -executeMethod ShotCapture.Run -logFile " + capLog;
@@ -697,14 +723,17 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
                 Debug.Log(Sh(cmd));
                 // the capture process writes its frames inside the project copy, so the clip frames have
                 // to be brought back out where the workflow can encode them
-                string sub = pass == "city" ? "Builds/cityframes" : "Builds/vidframes";
+                string sub = tag.Length > 0 ? "Builds/" + tag : (pass == "city" ? "Builds/cityframes" : "Builds/vidframes");
                 try
                 {
                     const string srcVid = "/tmp/fpscap/Shots/vid";
-                    if (Directory.Exists(srcVid))
+                    // a tagged pass writes into its own folder under Shots/vid, so the frames of one pass
+                    // can never be mixed into another's clip
+                    string srcTag = tag.Length > 0 ? srcVid + "/" + tag : srcVid;
+                    if (Directory.Exists(srcTag))
                     {
                         Directory.CreateDirectory(sub);
-                        var files = Directory.GetFiles(srcVid, "*.png");
+                        var files = Directory.GetFiles(srcTag, "*.png");
                         System.Array.Sort(files);
                         foreach (var f in files) File.Copy(f, sub + "/" + Path.GetFileName(f), true);
                         Debug.Log("SHOTS: " + pass + " wrote " + files.Length + " frames, copied to " + sub);

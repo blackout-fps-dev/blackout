@@ -38,6 +38,7 @@ public static class ShotCapture
     public static void Run()
     {
         if (System.Environment.GetEnvironmentVariable("BLACKOUT_CITY") == "1") { CityRun(); return; }
+        ApplyMapEnv();
         try
         {
             Directory.CreateDirectory("Shots");
@@ -904,6 +905,87 @@ public static class ShotCapture
         while (clip.MoveNext()) yield return clip.Current;
     }
 
+    // ---------------------------------------------------------------- capture parameters
+    // The job runs one editor process per pass, so everything a pass needs arrives in the environment:
+    // which map, which route through it, how long, and which folder its frames go to.
+    static string Env(string k, string dflt)
+    {
+        string v = System.Environment.GetEnvironmentVariable(k);
+        return string.IsNullOrEmpty(v) ? dflt : v;
+    }
+
+    // Which map this pass films. An index or the name in Maps.All; a name that is not there leaves the
+    // build's own choice alone and says so, instead of silently filming the wrong place.
+    static void ApplyMapEnv()
+    {
+        string m = Env("BLACKOUT_CAPTURE_MAP", "");
+        if (m.Length == 0) return;
+        int idx = -1, n;
+        if (int.TryParse(m, out n)) idx = n;
+        else
+            for (int i = 0; i < Maps.Count; i++)
+                if (string.Equals(Maps.All[i].name, m, System.StringComparison.OrdinalIgnoreCase)) idx = i;
+        if (idx < 0 || idx >= Maps.Count)
+        {
+            Debug.LogWarning("SHOTS: unknown map '" + m + "' in BLACKOUT_CAPTURE_MAP, staying on " + Level.Name);
+            return;
+        }
+        Level.Index = idx;
+        Debug.Log("SHOTS: map forced to " + Level.Name + " (" + idx + ") by BLACKOUT_CAPTURE_MAP");
+    }
+
+    // A route is a filter over the map's own navigation points, never a coordinate guessed from outside
+    // the map: waypoints and spawn points are inside the playable space by construction, so a camera
+    // following them cannot end up inside a wall. A route may override the camera height and pitch.
+    static List<Vector3> RoutePath(string route, ref float height, out float pitch)
+    {
+        pitch = 0f;
+        var wp = new List<Vector3>();
+        var sp = new List<Vector3>();
+        try { wp.AddRange(MapKit.Waypoints); } catch { }
+        try { sp.AddRange(MapKit.Spawns); } catch { }
+        var path = new List<Vector3>();
+        switch ((route == null ? "all" : route.ToLowerInvariant()))
+        {
+            case "ground":
+                foreach (var p in wp) if (p.y < 1.2f) path.Add(p);
+                if (path.Count < 3) path.AddRange(wp);
+                break;
+            case "upper":
+                foreach (var p in wp) if (p.y >= 2.5f) path.Add(p);
+                if (path.Count < 3) foreach (var p in sp) if (p.y >= 2.5f) path.Add(p);
+                if (path.Count < 3) path.AddRange(wp);
+                break;
+            case "inside":
+                foreach (var p in sp) if (p.y >= 2.5f) path.Add(p);
+                if (path.Count < 3) foreach (var p in wp) if (p.y >= 2.5f) path.Add(p);
+                if (path.Count < 3) path.AddRange(sp);
+                break;
+            case "roof":
+                float top = -1000f;
+                foreach (var p in wp) top = Mathf.Max(top, p.y);
+                foreach (var p in sp) top = Mathf.Max(top, p.y);
+                foreach (var p in wp) if (p.y >= top - 1.5f) path.Add(p);
+                foreach (var p in sp) if (p.y >= top - 1.5f) path.Add(p);
+                break;
+            case "above":
+                path.AddRange(wp);
+                height = 18f; pitch = -52f;
+                break;
+            case "start":
+                try { path.Add(game.CapPlayerPos); } catch { }
+                for (int i = 0; i < wp.Count && path.Count < 8; i++) path.Add(wp[i]);
+                break;
+            default:
+                path.AddRange(wp);
+                break;
+        }
+        var clean = new List<Vector3>();
+        foreach (var p in path)
+            if (clean.Count == 0 || Vector3.Distance(clean[clean.Count - 1], p) > 0.6f) clean.Add(p);
+        return clean;
+    }
+
     // The trailer: one continuous camera move through the map the build actually loaded, rendered at
     // 30 fps and written as numbered JPEGs the job turns into an MP4. No stills, no weapon in frame.
     // The route is the map's own waypoint list in the order the map built it, so nothing here is a
@@ -912,22 +994,19 @@ public static class ShotCapture
     {
         const int FPS = 30;
         int secs = 60;
-        string es = System.Environment.GetEnvironmentVariable("BLACKOUT_TRAILER_SECS");
+        string es = Env("BLACKOUT_CAPTURE_SECS", Env("BLACKOUT_TRAILER_SECS", ""));
         int parsed;
         if (!string.IsNullOrEmpty(es) && int.TryParse(es, out parsed) && parsed >= 5) secs = parsed;
+        string route = Env("BLACKOUT_CAPTURE_ROUTE", "all");
+        string tag = Env("BLACKOUT_CAPTURE_PASS", "");
+        string outDir = tag.Length > 0 ? "Shots/vid/" + tag : "Shots/vid";
+        float camH = 0f, camPitch = 0f;
         var path = new List<Vector3>();
-        try
-        {
-            Vector3 st = game.CapPlayerPos; st.y = 0.3f; path.Add(st);
-            for (int i = 0; i < MapKit.Waypoints.Count; i++)
-            {
-                var w = MapKit.Waypoints[i];
-                if (w.y < 40f && (path.Count == 0 || Vector3.Distance(path[path.Count - 1], w) > 0.4f)) path.Add(w);
-            }
-            if (path.Count < 3)
-                for (int i = 0; i < MapKit.Spawns.Count; i++) path.Add(MapKit.Spawns[i]);
-        }
+        try { path = RoutePath(route, ref camH, out camPitch); }
         catch (System.Exception e) { Debug.LogWarning("TRAILER: route failed " + One(e)); }
+        bool openAir = route == "all" || route == "ground" || route == "above";
+        Debug.Log("TRAILER: pass '" + (tag.Length > 0 ? tag : "default") + "', map " + Level.Name + ", route '" + route + "', "
+            + path.Count + " points, " + secs + "s, camera " + (camH > 0f ? camH.ToString("F0") + " m up" : "eye height"));
         if (path.Count < 2) { Debug.LogWarning("TRAILER: not enough route points to move a camera along"); yield break; }
         var cum = new float[path.Count];
         for (int i = 1; i < path.Count; i++) cum[i] = cum[i - 1] + Vector3.Distance(path[i - 1], path[i]);
@@ -936,7 +1015,7 @@ public static class ShotCapture
         if (total < 5f) { Debug.LogWarning("TRAILER: route is only " + total.ToString("F1") + " m long, no move to film"); yield break; }
 
         try { game.CapWeapon(0); game.CapView(false); } catch (System.Exception e) { Debug.LogWarning("TRAILER: hide view " + One(e)); }
-        Directory.CreateDirectory("Shots/vid");
+        Directory.CreateDirectory(outDir);
         var cam = game.CapCam != null ? game.CapCam.GetComponent<Camera>() : null;
         if (cam == null) { Debug.LogWarning("TRAILER: no camera"); yield break; }
         int saved = Time.captureFramerate;
@@ -959,8 +1038,8 @@ public static class ShotCapture
             float dd = Mathf.Max(1f, Vector3.Distance(pos, ahead));
             float wantYaw = YawTo(pos, ahead);
             float wantPitch = Mathf.Atan2(ahead.y - pos.y, dd) * Mathf.Rad2Deg;
-            if (i == grenFrame) { game.CapGrenade(); Debug.Log("TRAILER: grenade at " + t.ToString("F1") + "s"); }
-            if (i == boomFrame && !boomed)
+            if (i == grenFrame && openAir) { game.CapGrenade(); Debug.Log("TRAILER: grenade at " + t.ToString("F1") + "s"); }
+            if (i == boomFrame && !boomed && openAir)
             {
                 Vector3 carPos = game.CapNearestCar(400f);
                 if (carPos == Vector3.zero && game.CapSpawnCar()) carPos = game.CapNearestCar(400f);
@@ -978,8 +1057,8 @@ public static class ShotCapture
             if (!framed)
             {
                 yawNow = Mathf.MoveTowardsAngle(yawNow, wantYaw, 60f / FPS);
-                pitchNow = Mathf.MoveTowards(pitchNow, Mathf.Clamp(wantPitch, -20f, 20f), 30f / FPS);
-                pos.y = Mathf.Max(pos.y + 1.62f, 1.7f);
+                pitchNow = Mathf.MoveTowards(pitchNow, camPitch != 0f ? camPitch : Mathf.Clamp(wantPitch, -20f, 20f), 30f / FPS);
+                pos.y = camH > 0f ? pos.y + camH : Mathf.Max(pos.y + 1.62f, 1.7f);
                 game.CapPose(pos, yawNow, pitchNow, 0f);
             }
             else
@@ -998,7 +1077,7 @@ public static class ShotCapture
                 tex.Apply();
                 cam.targetTexture = null;
                 RenderTexture.active = null;
-                File.WriteAllBytes("Shots/vid/f" + written.ToString("D4") + ".png", tex.EncodeToPNG());
+                File.WriteAllBytes(outDir + "/f" + written.ToString("D4") + ".png", tex.EncodeToPNG());
                 written++;
             }
             catch (System.Exception e) { Debug.LogWarning("TRAILER: frame failed " + e.Message); }
