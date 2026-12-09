@@ -7,7 +7,9 @@ using UnityEngine;
 // ticket concourse, a platform hall with tracks and a train, flanking passages.
 // Geometry only, authored here from boxes. Materials are CC0 (ambientCG).
 // This layout must be replaced with an original design before any release.
-public class MapRect { public float x0, x1, z0, z1; public int kind; public bool under, both; public string label; }
+public class MapRect { public float x0, x1, z0, z1; public int kind; public bool under, both; public string label;
+    // which floor of an interior this rect belongs to: 0 on every outdoor map, so nothing changes there.
+    public int floor; }
 public static class MetroMap
 {
     public static List<MapRect> Map = new List<MapRect>();

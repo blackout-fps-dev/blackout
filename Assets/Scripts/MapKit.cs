@@ -20,6 +20,29 @@ public static class MapKit
     // The squad's cover search already walks those nodes and keeps the ones the threat cannot see
     // into, so a node behind a stall IS the cover: nothing else has to be registered for the AI.
     public static List<Vector3> Covers = new List<Vector3>();
+    // Floors, for a map you walk up inside: which floor is being drawn right now, where each floor
+    // sits and what it is called. The minimap turns this into one picture per floor.
+    public static int Floor;
+    public static List<float> FloorY = new List<float>();
+    public static List<string> FloorName = new List<string>();
+    // Door hinges, so the minimap can show where a door is on the floor he is standing on.
+    public static List<Vector3> Doors = new List<Vector3>();
+
+    public static void OnFloor(int i, float y, string name = null)
+    {
+        Floor = i;
+        while (FloorY.Count <= i) { FloorY.Add(y); FloorName.Add(name); }
+        FloorY[i] = y; FloorName[i] = name;
+    }
+
+    public static void DoorMark(float x, float z) { Doors.Add(new Vector3(x, Floor, z)); }
+
+    public static int FloorAt(float y)
+    {
+        int best = 0;
+        for (int i = 0; i < FloorY.Count; i++) if (y >= FloorY[i] - 0.7f) best = i;
+        return best;
+    }
 
     class MD { public List<Vector3> v = new List<Vector3>(), n = new List<Vector3>(); public List<Vector2> uv = new List<Vector2>(); public List<int> t = new List<int>(); public Material m; }
     static Dictionary<string, MD> md;
@@ -43,6 +66,7 @@ public static class MapKit
             {"Wood", 2f}, {"Dark", 4f}, {"Lamp", 4f}, {"Glass", 4f}, {"Plaster", 4f}, {"Roof", 4f}
         };
         Map.Clear(); Spawns.Clear(); Waypoints.Clear(); Flicker.Clear(); Covers.Clear();
+        Floor = 0; FloorY.Clear(); FloorName.Clear(); Doors.Clear();
         var go = new GameObject(name + "Level");
         root = go.transform;
     }
@@ -180,7 +204,7 @@ public static class MapKit
 
     // ---------------------------------------------------------------- data
     public static void MR(float x0, float x1, float z0, float z1, int kind, string label = null)
-    { Map.Add(new MapRect { x0 = x0, x1 = x1, z0 = z0, z1 = z1, kind = kind, under = false, label = label, both = false }); }
+    { Map.Add(new MapRect { x0 = x0, x1 = x1, z0 = z0, z1 = z1, kind = kind, under = false, label = label, both = false, floor = Floor }); }
 
     // A navigation grid for the squad. Every map calls this after its colliders exist: step is the
     // probe spacing, and it has to match the map. Ten metres is right in the open; interiors need

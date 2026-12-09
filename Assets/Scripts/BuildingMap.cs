@@ -30,6 +30,8 @@ public static class BuildingMap
         get { return new Bounds(new Vector3(0f, 6f, 3f), new Vector3(SX1 - SX0, 20f, SZ1 - BZ0)); }
     }
 
+    static readonly string[] FloorNames = { "GROUND", "FLOOR 1", "FLOOR 2" };
+
     static Dictionary<string, Material> signMats;
     static Mesh quad;
 
@@ -43,6 +45,7 @@ public static class BuildingMap
         for (int f = 0; f < FLOORS; f++)
         {
             float y = f * FH;
+            MapKit.OnFloor(f, y, FloorNames[f]);
             FloorSlab(y);
             Core(f, y);
             if (f == 0) { Shop(y); Doorman(y); }
@@ -50,6 +53,7 @@ public static class BuildingMap
             Flat(CX1, BX1, f == 0 ? LOBBY0 - 9f : BZ0, f == 0 ? LOBBY0 : BZ1, y, 31 + f * 7);
             Facade(y, f);
         }
+        MapKit.OnFloor(FLOORS, FLOORS * FH, "ROOF");
         Roof(FLOORS * FH);
         Nav();
         SpawnsAndMap();
@@ -177,6 +181,15 @@ public static class BuildingMap
             BB(CX0 + 0.5f, CX0 + 1.1f, 0f, 0.45f, LOBBY0 + 0.4f, LOBBY0 + 1.0f, "Cloth#2E4A5A", true);
             BB(CX1 - 0.9f, CX1 - 0.4f, 0f, 0.85f, ST1 - 0.2f, ST1 + 0.3f, "Metal#8A6A3A", true);
         }
+        if (f > 0)
+        {
+            // the landing and the stairwell on the upper floors: the ground floor draws its own.
+            // The slab goes first, so the rooms read as rooms cut into the block and not as boxes
+            // floating in nothing.
+            MapKit.MR(BX0, BX1, BZ0, BZ1, 0, null);
+            MapKit.MR(CX0, CX1, LOBBY0, BZ1, 1, "LANDING");
+            MapKit.MR(CX0, CX1, ST0 - 1.9f, LOBBY0, 3, "STAIR");
+        }
         // the flat doors off the landing
         Door(CX0 - WT * 0.5f, 1.2f, 90f, 1.0f, 2.2f, -96f, y);
         Door(CX1 + WT * 0.5f, 0.1f, 270f, 1.0f, 2.2f, 96f, y);
@@ -243,6 +256,9 @@ public static class BuildingMap
             BB(Mathf.Min(c1, c1 + dir * 0.12f), Mathf.Max(c1, c1 + dir * 0.12f), y, top, dz + 0.55f, zb, "Wall#D8CEB4", true);
             BB(Mathf.Min(c1, c1 + dir * 0.12f), Mathf.Max(c1, c1 + dir * 0.12f), y + 2.1f, top, dz - 0.55f, dz + 0.55f, "Wall#D8CEB4", false);
             Door(c1, dz - 0.55f, 270f, 1.0f, 2.1f, dir > 0 ? 96f : -96f, y);
+            // the room's own rectangle, named, so the minimap draws a plan and not a grey mass
+            MapKit.MR(Mathf.Min(c1, r1), Mathf.Max(c1, r1), za + 0.14f, zb - 0.14f, 2,
+                      ((sd + i) % 3) == 2 ? "LIVING" : "ROOM");
             // the room's furniture: a bed, a wardrobe, a table, a television
             Room(r0, r1, za, zb, y, sd + i);
         }
@@ -250,6 +266,9 @@ public static class BuildingMap
         BB(c0, c1, y, y + 0.02f, z0, z1, "Tile#9A9484", false);
         BB(c0 + dir * 0.1f, c1 - dir * 0.1f, y + 2.45f, y + 2.6f, (z0 + z1) * 0.5f - 0.1f, (z0 + z1) * 0.5f + 0.1f, "Lamp#FFD9A0", false);
         MapKit.Point(new Vector3((c0 + c1) * 0.5f, y + 2.3f, (z0 + z1) * 0.5f), 7f, 0.8f, new Color(1f, 0.86f, 0.66f));
+        // the corridor itself, and the landing it opens onto
+        MapKit.MR(Mathf.Min(c0, c1), Mathf.Max(c0, c1), z0, z1, 3, null);
+        MapKit.MR(CX0, CX1, LOBBY0, BZ1, 1, null);
     }
 
     static void Room(float x0, float x1, float z0, float z1, float y, int sd)
@@ -329,6 +348,7 @@ public static class BuildingMap
     // ---------------------------------------------------------------- roof
     static void Roof(float y)
     {
+        MapKit.MR(BX0 - 0.15f, BX1 + 0.15f, BZ0 - 0.15f, BZ1 + 0.15f, 8, "ROOF");
         MapKit.B(BX0 - 0.15f, BX1 + 0.15f, y - 0.3f, y, BZ0 - 0.15f, BZ1 + 0.15f, "Trim#ADA38C", true);
         // the parapet all the way round
         MapKit.B(BX0 - 0.15f, BX1 + 0.15f, y, y + 0.85f, BZ0 - 0.15f, BZ0 + 0.15f, "Trim#ADA38C", true);
@@ -396,16 +416,17 @@ public static class BuildingMap
         MapKit.Spawn(CX1 - 1.2f, ST1 - 1.2f); MapKit.Spawn(CX0 + 1.0f, 0.8f);
         MapKit.Spawn(BX1 - 3f, BZ0 + 2f); MapKit.Spawn(BX0 + 3f, BZ1 - 2f);
         MapKit.Spawn(BX0 + 2.5f, BZ0 + 2.5f); MapKit.Spawn(CX1 + 1.5f, BZ1 - 2f);
-        // the map picture: the building outline, then the rooms on top of it
+        // the map picture: the block and the street first, then the rooms on top of them. The
+        // rooms of every floor come from the floor loop, each stamped with its own floor, so the
+        // minimap can show one floor at a time instead of all of them piled on each other.
+        MapKit.OnFloor(0, 0f, FloorNames[0]);
         MapKit.MR(BX0, BX1, BZ0, BZ1, 0, "BUILDING");
-        MapKit.MR(SX0, SX1, 9.6f, SZ1, 1, "BUILDING");
-        MapKit.MR(BX0 - 2.5f, BX1 + 2.5f, BZ1, 9.6f, 1, "BUILDING");
-        MapKit.MR(CX0, CX1, LOBBY0, BZ1, 1, "BUILDING");
-        MapKit.MR(CX0, CX1, ST0, LOBBY0, 3, "BUILDING");
-        MapKit.MR(BX0 + WT, CX0 - WT, LOBBY0, BZ1 - WT, 7, "BUILDING");
-        MapKit.MR(CX1 + WT, BX1 - WT, LOBBY0, BZ1 - WT, 3, "BUILDING");
-        MapKit.MR(BX0 + WT, CX0 - WT, BZ0 + WT, LOBBY0, 2, "BUILDING");
-        MapKit.MR(CX1 + WT, BX1 - WT, BZ0 + WT, LOBBY0, 2, "BUILDING");
+        MapKit.MR(SX0, SX1, 9.6f, SZ1, 1, null);
+        MapKit.MR(BX0 - 2.5f, BX1 + 2.5f, BZ1, 9.6f, 1, null);
+        MapKit.MR(CX0, CX1, LOBBY0, BZ1, 1, "LOBBY");
+        MapKit.MR(CX0, CX1, ST0 - 1.9f, LOBBY0, 3, "STAIR");
+        MapKit.MR(BX0 + WT, CX0 - WT, LOBBY0, BZ1 - WT, 7, "SHOP");
+        MapKit.MR(CX1 + WT, BX1 - WT, LOBBY0, BZ1 - WT, 2, "DOORMAN");
     }
 
     // ---------------------------------------------------------------- helpers
@@ -418,6 +439,7 @@ public static class BuildingMap
     // same door component the district and the souq use, so it sounds the same too.
     static void Door(float hx, float hz, float yaw, float width, float height, float open, float y0 = 0f)
     {
+        MapKit.DoorMark(hx, hz);
         var pivot = new GameObject("DoorPivot");
         pivot.transform.SetParent(MapKit.Root, false);
         pivot.transform.position = new Vector3(hx, y0, hz);
