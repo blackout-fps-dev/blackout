@@ -596,6 +596,18 @@ public class Human
         return h;
     }
 
+    // The gun hangs off the hand bone, and the hand moves with the clip, so a barrel direction measured
+    // once at spawn is wrong in every other frame: the weapon swung up until it read as a stick held
+    // vertically. This keeps the weapon level and on the soldier's own line every frame, and the Muzzle
+    // child rides with it, so the flash and the tracer leave the barrel instead of the sky.
+    public static void AimGun(Human h, Vector3 dir)
+    {
+        if (h == null || h.gun == null) return;
+        var flat = new Vector3(dir.x, 0f, dir.z);
+        if (flat.sqrMagnitude < 1e-6f) return;
+        h.gun.transform.rotation = Quaternion.LookRotation(flat.normalized, Vector3.up);
+    }
+
     // ---- military kit: helmet, plate carrier with pouches, belt, shoulder pads, gloves, boots.
     // Built in bone space so every piece follows the animation. Sizes are world metres and are
     // divided by the bone's lossy scale, so a rig with 0.01 or 100 scale still fits.

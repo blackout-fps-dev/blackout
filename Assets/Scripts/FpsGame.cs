@@ -2663,6 +2663,9 @@ public partial class FpsGame : MonoBehaviour
             if (shootOk)
             {
                 if (flat.sqrMagnitude > 0.04f) e.t.rotation = Quaternion.Slerp(e.t.rotation, Quaternion.LookRotation(flat.normalized), dt * 9f);
+                // and the weapon he is holding follows the same line, every frame: a direction measured
+                // once at spawn left the barrel pointing at the sky as soon as the clip moved his hand
+                Models.AimGun(e.h, flat.sqrMagnitude > 0.04f ? flat : e.t.forward);
                 // FIRE DISCIPLINE. Every man who can see you pulled his own trigger on his own
                 // clock, so a squad fired as one machine and the player had nothing to read: no
                 // gap to move in, no man to pick. Each squad now has two trigger slots - one for
