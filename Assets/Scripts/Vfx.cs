@@ -17,6 +17,10 @@ public class Vfx : MonoBehaviour
     // down to nothing.
     const int MaxLive = 240;
 
+    // The level's particle budget, from the quality table: every burst keeps its shape and spawns
+    // fewer pieces of it. Never zero, so a low setting still shows a hit landing.
+    static int N(int authored) { return Mathf.Max(1, Mathf.RoundToInt(authored * FpsSettings.particleBudget)); }
+
     // One light for every muzzle flash in the scene, moved to whichever fired last. Ten men firing
     // used to mean ten lights, which is the one thing a phone renderer cannot do.
     Light flashLight;
@@ -134,7 +138,7 @@ public class Vfx : MonoBehaviour
             dr.m.color = new Color(0.62f, 0.58f, 0.5f, 0.34f);
         }
 
-        for (int i = 0; i < 16; i++)
+        for (int i = 0; i < N(16); i++)
         {
             var f = Take(matAdd, texBlob, true, 0);
             if (f == null) break;
@@ -147,7 +151,7 @@ public class Vfx : MonoBehaviour
             f.m.color = new Color(1f, Random.Range(0.55f, 0.78f), 0.22f, 0.85f);
         }
 
-        for (int i = 0; i < 22; i++)
+        for (int i = 0; i < N(22); i++)
         {
             var s = Take(matAlpha, texPuff, true, 9);
             if (s == null) break;
@@ -162,7 +166,7 @@ public class Vfx : MonoBehaviour
             s.m.color = new Color(g, g * 0.96f, g * 0.92f, 0.55f);
         }
 
-        for (int i = 0; i < 34; i++)
+        for (int i = 0; i < N(34); i++)
         {
             var sp = Take(matAdd, texSpark, true, 2);
             if (sp == null) break;
@@ -175,7 +179,7 @@ public class Vfx : MonoBehaviour
             sp.m.color = new Color(1f, Random.Range(0.72f, 0.95f), Random.Range(0.25f, 0.5f), 1f);
         }
 
-        for (int i = 0; i < 24; i++)
+        for (int i = 0; i < N(24); i++)
         {
             var sh = Take(matSolid, null, false, 4);
             if (sh == null) break;
@@ -227,7 +231,7 @@ public class Vfx : MonoBehaviour
         }
         // sparks: a metal hit throws a shower that bounces off the road, concrete a few, wood and
         // dirt almost none
-        int sparks = surface == 1 ? 16 : (surface == 0 ? 5 : 1);
+        int sparks = N(surface == 1 ? 16 : (surface == 0 ? 5 : 1));
         Color sparkCol = surface == 1 ? new Color(1f, 0.92f, 0.72f, 1f) : new Color(1f, 0.72f, 0.42f, 1f);
         float sparkFloor = surface == 1 ? GroundBelow(p) : 0f;
         for (int i = 0; i < sparks; i++)
@@ -244,7 +248,7 @@ public class Vfx : MonoBehaviour
             if (surface == 1) { sp.bounce = 0.45f; sp.floorY = sparkFloor; }
         }
         Color dust = surface == 2 ? new Color(0.52f, 0.38f, 0.24f) : (surface == 3 ? new Color(0.55f, 0.46f, 0.33f) : new Color(0.66f, 0.63f, 0.58f));
-        int puffs = surface == 3 ? 5 : 3;
+        int puffs = N(surface == 3 ? 5 : 3);
         for (int i = 0; i < puffs; i++)
         {
             var d = Take(matAlpha, texPuff, true, 9);
@@ -258,7 +262,7 @@ public class Vfx : MonoBehaviour
             dust.a = 0.5f; d.m.color = dust;
         }
         // chips: two on a wall, more on wood, and they land instead of sinking through the road
-        int chips = surface == 2 ? 5 : 2;
+        int chips = N(surface == 2 ? 5 : 2);
         float chipFloor = GroundBelow(p);
         for (int i = 0; i < chips; i++)
         {
