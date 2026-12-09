@@ -4249,6 +4249,48 @@ public partial class FpsGame : MonoBehaviour
         var a = RecoilPat[w];
         return a[((i % a.Length) + a.Length) % a.Length];
     }
+    // ---- blood on the ground and the walls ---------------------------------
+    // A quad the size of a hand, laid on the surface the round hit and left there: it is what makes a
+    // fight leave a mark on the street instead of the street staying clean while men fall in it. One
+    // shared material, so forty of them cost one material and one texture; capped by the look table
+    // and destroyed oldest-first, so a long fight cannot fill the map with quads.
+    Material matBlood;
+    class Decal { public Transform t; public float life; }
+    readonly List<Decal> decals = new List<Decal>();
+
+    void BloodDecal(Vector3 p, Vector3 n)
+    {
+        if (!Look.ImpactDecals || FpsSettings.blood <= 0) return;
+        if (matBlood == null) matBlood = FxMat("Shaders/Fx", new Color(0.38f, 0.02f, 0.02f, 0.92f), false);
+        if (matBlood == null) return;
+        var go = new GameObject("BloodDecal");
+        go.transform.position = p + n * 0.015f;
+        go.transform.rotation = Quaternion.LookRotation(-n) * Quaternion.Euler(0f, 0f, UnityEngine.Random.Range(0f, 360f));
+        go.transform.localScale = Vector3.one * UnityEngine.Random.Range(0.20f, 0.40f);
+        var mf = go.AddComponent<MeshFilter>(); mf.sharedMesh = quadMesh;
+        var mr = go.AddComponent<MeshRenderer>();
+        mr.sharedMaterial = matBlood;
+        mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        mr.receiveShadows = false;
+        decals.Add(new Decal { t = go.transform, life = 24f });
+        int cap = Look.Tier >= 2 ? 40 : 20;
+        while (decals.Count > cap)
+        {
+            var old = decals[0]; decals.RemoveAt(0);
+            if (old.t != null) Destroy(old.t.gameObject);
+        }
+    }
+
+    void TickDecals(float dt)
+    {
+        for (int i = decals.Count - 1; i >= 0; i--)
+        {
+            var d = decals[i];
+            d.life -= dt;
+            if (d.t == null || d.life <= 0f) { if (d.t != null) Destroy(d.t.gameObject); decals.RemoveAt(i); }
+        }
+    }
+
     void EjectShell(Vector3 from, Vector3 dir)
     {
         // the casings are the first thing a weak phone pays for: a cube, a renderer and a body each,
@@ -4281,6 +4323,7 @@ public partial class FpsGame : MonoBehaviour
             s.t.position += s.v * dt;
             s.t.Rotate(new Vector3(s.spin, s.spin * 0.6f, 0f) * dt, Space.Self);
         }
+        TickDecals(dt);
     }
     // ---- hands
     // Smooth primitives (a sphere palm, capsule fingers and forearm), not boxes, placed on points
@@ -5400,6 +5443,7 @@ public partial class FpsGame : MonoBehaviour
                 hitMarkerT = 0.2f; hitKill = false;
                 if (FpsSettings.blood > 0) { if (e.h != null) Human.Bloody(e.h.visual, 0.5f); else Human.Bloody(e.t, 0.5f); }
                 BloodBurst(hit.point, cam.forward, e.hp <= 0);
+                BloodDecal(hit.point, hit.normal);
                 if (e.hp <= 0)
                 {
                     kills++; matchKills++; if (Campaign.Running) stageKills++; streak++; if (streak > bestStreak) bestStreak = streak; hitKill = true; teamKills[TeamPlayer]++; Say(e, voiceDeath, 1f, 0f); Progress.AddKill(false);
@@ -5528,7 +5572,7 @@ public partial class FpsGame : MonoBehaviour
                 e.hp -= head ? 100f : w.dmg; e.flash = 0.08f; e.alert = true;
                 if (Sfx.I != null) Sfx.I.Hit(head ? 1 : 0, e.hp <= 0);
                 dmgNums.Add(new DmgNum { p = hit.point, v = head ? 100f : w.dmg, t = 0.9f, head = head ? 1f : 0f });
-                if (e.h != null && e.hp > 0) e.h.Play(Human.A.Hit); hitMarkerT = 0.18f; hitKill = false; PlayFx(cHit, 0.9f); BloodBurst(hit.point, dir, e.hp <= 0); shotsHit++;
+                if (e.h != null && e.hp > 0) e.h.Play(Human.A.Hit); hitMarkerT = 0.18f; hitKill = false; PlayFx(cHit, 0.9f); BloodBurst(hit.point, dir, e.hp <= 0); BloodDecal(hit.point, hit.normal); shotsHit++;
                 Buzz(e.hp <= 0 ? 34 : (head ? 20 : 12));
                 if (FpsSettings.blood > 0) { if (e.h != null) Human.Bloody(e.h.visual, 0.34f); else Human.Bloody(e.t, 0.34f); }
                 if (e.hp <= 0)
