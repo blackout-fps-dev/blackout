@@ -5454,6 +5454,10 @@ public partial class FpsGame : MonoBehaviour
             {
                 AddHole(hit.point, hit.normal); SpawnPuff(hit.point, 1, new Color(0.5f, 0.46f, 0.42f)); HitFx(hit);
                 CarHit(hit.collider.transform, w.dmg);
+                // and the destruction pack gets the same ray: a vehicle takes damage and burns, a barrier
+                // or a door breaks, and a surface keeps its own impact mark. It decides for itself whether
+                // the collider is one of its own, so a hit on the world costs one dictionary miss.
+                Blackout.Destruction.BlackoutDamage.Apply(hit, w.dmg, 3f, gameObject);
             }
         }
     }
