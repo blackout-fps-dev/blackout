@@ -5427,17 +5427,21 @@ public partial class FpsGame : MonoBehaviour
     // One brand moment, used by the boot screen and by the splash. The mark, the word, the tagline
     // under it and the bar under that all hang off one centre and the word's measured width, so
     // nothing drifts out of line and nothing runs off the edge of a 20:9 phone.
-    void Brand(float cx, float cy, float k, bool tagline)
+    // word=false draws the same block without the wordmark: the bar, the tagline and the centre it
+    // all hangs off, and nothing else. The boot screen and the splash use that, because the engine's
+    // own splash has already put the wordmark on the screen before the game's first frame, and a
+    // second one a second later is the logo drawn twice.
+    void Brand(float cx, float cy, float k, bool tagline, bool word = true)
     {
         float W = Screen.width, H = Screen.height;
         float h = Mathf.Min(H * 0.250f, W * 0.100f);
-        float w = LogoW(h);
-        float wordH = h * 0.62f;
+        float w = word ? LogoW(h) : Mathf.Min(W * 0.62f, h * 4.6f);
+        float wordH = word ? h * 0.62f : 0f;
         float tagH = tagline ? H * 0.055f : 0f;
         float gap = tagline ? H * 0.030f : H * 0.045f;
         float bh = Mathf.Max(4f, H * 0.005f);
         float top = cy - (wordH + tagH + gap + bh) * 0.5f;
-        Logo(cx - w * 0.5f, top, h);
+        if (word) Logo(cx - w * 0.5f, top, h);
         float y = top + wordH;
         if (tagline)
         {
@@ -5664,7 +5668,7 @@ public partial class FpsGame : MonoBehaviour
             // the tagline and the bar hanging off the word's own measured width. Two different marks
             // a second apart is what reads as the logo drawn twice.
             Fill(new Rect(0, 0, W, H), SplashBg);
-            Brand(W * 0.5f, H * 0.5f, (Time.realtimeSinceStartup * 0.6f) % 1f, true);
+            Brand(W * 0.5f, H * 0.5f, (Time.realtimeSinceStartup * 0.6f) % 1f, true, false);
             return;
         }
         if (!Blackout.Cinematics.CinemaHooks.Active && (state == St.Playing || state == St.Paused)) DrawHudThemed();
@@ -6034,7 +6038,7 @@ public partial class FpsGame : MonoBehaviour
         Fill(new Rect(0, 0, W, H), SplashBg);
         float k = Mathf.Clamp01((Time.unscaledTime - splashT0) / 1.5f);
         // one mark, centred by its measured width, with the tagline and the bar on that same centre
-        Brand(W * 0.5f, H * 0.5f, k, true);
+        Brand(W * 0.5f, H * 0.5f, k, true, false);
         if (Time.unscaledTime - splashT0 >= 1.5f) SetState(St.Title);
     }
 

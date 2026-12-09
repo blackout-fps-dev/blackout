@@ -375,6 +375,23 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
     // background on it instead of leaving a black frame with Unity's.
     static void ApplySplash()
     {
+        // ONE WORDMARK. The engine splash is the first thing the phone draws, three seconds before
+        // the game draws its own, and on the phone that read as the logo coming up twice. So the
+        // engine splash is turned off when this licence allows it, and the game's own screen is the
+        // only brand moment. If the licence refuses, the value reads back true, the log says so, and
+        // the code below puts our mark on the engine splash instead - never a build failure, because
+        // a splash is not worth losing a build over.
+        try
+        {
+            PlayerSettings.SplashScreen.show = false;
+            if (!PlayerSettings.SplashScreen.show)
+            {
+                Debug.Log("SPLASH: engine splash off, the game's own screen is the only wordmark");
+                return;
+            }
+            Debug.Log("SPLASH: this licence keeps the engine splash on, our logo goes on it instead");
+        }
+        catch (System.Exception e) { Debug.LogWarning("SPLASH: cannot turn the engine splash off, keeping it: " + e.Message); }
         try
         {
             PlayerSettings.SplashScreen.show = true;
