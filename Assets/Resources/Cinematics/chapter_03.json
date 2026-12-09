@@ -6,34 +6,63 @@
   "skippable": true,
   "skipDelay": 1.5,
   "letterbox": true,
+  "music": "MUS_TENSION",
   "anchors": [
     {
       "name": "CS3_A1",
-      "where": "الشارع قدام العمارة، الكاميرا على الأرض"
+      "where": "الشارع قدام العمارة، الكاميرا على الأرض",
+      "space": "outdoor",
+      "side": "street_before_facade",
+      "faces": "up_facade"
     },
     {
       "name": "CS3_A2",
-      "where": "اللوبي جوه، قدام أول درجة"
+      "where": "اللوبي جوه، قدام أول درجة",
+      "space": "indoor",
+      "side": "lobby_before_first_step",
+      "faces": "up_stairs"
     },
     {
       "name": "CS3_A3",
-      "where": "بيت السلّم بين الدور التاني والتالت"
+      "where": "بيت السلّم بين الدور التاني والتالت",
+      "space": "indoor",
+      "side": "stairwell_between_2_and_3",
+      "faces": "up_stairs"
     },
     {
       "name": "CS3_A4",
-      "where": "شقة الحسّابة، جنب المكتب"
+      "where": "شقة الحسّابة، جنب المكتب",
+      "space": "indoor",
+      "side": "flat_office_side",
+      "faces": "desk"
     },
     {
       "name": "CS3_A5",
-      "where": "غرفة الغسيل في الدور الرابع"
+      "where": "غرفة الغسيل في الدور الرابع",
+      "space": "indoor",
+      "side": "laundry_room_roof_floor",
+      "faces": "at_safe"
     },
     {
       "name": "CS3_A6",
-      "where": "سطح العمارة عند بداية السقالة"
+      "where": "سطح العمارة عند بداية السقالة",
+      "space": "outdoor",
+      "side": "roof_at_scaffold_start",
+      "faces": "across_to_next_roof"
     },
     {
       "name": "CS3_A7",
-      "where": "سطح العمارة المقابلة، ناحية سلمى"
+      "where": "سطح العمارة المقابلة، ناحية سلمى",
+      "space": "outdoor",
+      "side": "opposite_roof_near_selma",
+      "faces": "back_to_cs3_a6"
+    },
+    {
+      "name": "CS3_A8",
+      "where": "جوه شقة الحسّابة عند المكتب، وشه ناحية باب الشقة",
+      "space": "indoor",
+      "side": "flat_door_inside",
+      "faces": "at_flat_door"
     }
   ],
   "shots": [
@@ -48,7 +77,9 @@
       "height": 1.6,
       "line": "أربع أدوار. وكل دور أغمق من اللي قبله.",
       "speaker": "كريم",
-      "audioCue": "مطر على الشبابيك، تلفزيون بيتقفل",
+      "audioCue": "AMB_CITY_NIGHT,AMB_RAIN_LIGHT,SFX_DOOR_WOOD",
+      "audioDesc": "مطر على الشبابيك، تلفزيون بيتقفل",
+      "voKey": "VO_CS3_01",
       "note": "من CS3_A1 الكاميرا تطلع على الواجهة ٤ أدوار. شبابيك مطفية، شباك واحد وراه عيّاط، وورقة نعي على باب.",
       "lineEn": "",
       "slowMoScale": 0.0,
@@ -66,7 +97,9 @@
       "height": 1.6,
       "line": "محدش بيتضرب هنا. حتى لو كان في إيده سلاح.",
       "speaker": "كريم",
-      "audioCue": "طقطقة خشب، باب بيتقفل",
+      "audioCue": "AMB_INDOOR_TONE,SFX_DOOR_WOOD,SFX_WOOD_CREAK",
+      "audioDesc": "طقطقة خشب، باب بيتقفل",
+      "voKey": "VO_CS3_02",
       "note": "من CS3_A2 دفعة بطيئة على السلّم الرخام المكسور. بنت صغيرة بتبص من خرم الباب وبتقفل بسرعة.",
       "lineEn": "",
       "slowMoScale": 0.0,
@@ -84,7 +117,9 @@
       "height": 1.6,
       "line": "مين؟... أنا قافل الباب. أنا قافل الباب!",
       "speaker": "الحسّابة",
-      "audioCue": "خطوات على خشب، نفس تقيل",
+      "audioCue": "AMB_INDOOR_TONE,SFX_FOOTSTEPS,SFX_WOOD_CREAK",
+      "audioDesc": "خطوات على خشب، نفس تقيل",
+      "voKey": "VO_CS3_03",
       "note": "الكاميرا من فوق على بيت السلّم. كشاف، وظل راجل بيعدّي في الدور التاني وبيقف.",
       "lineEn": "",
       "slowMoScale": 0.0,
@@ -102,7 +137,9 @@
       "height": 1.6,
       "line": "أنا بكتب الأرقام اللي بيقولهالي. أنا مش بتاعهم.",
       "speaker": "الحسّابة",
-      "audioCue": "ورق بيتقلّب، كشاف بيتحرك",
+      "audioCue": "AMB_INDOOR_TONE",
+      "audioDesc": "ورق بيتقلّب، كشاف بيتحرك",
+      "voKey": "VO_CS3_04",
       "note": "لف خفيف جوه الشقة على المكتب: ملفات، خرائط، ومكتبة بتتحرك عن الحيطة.",
       "lineEn": "",
       "slowMoScale": 0.0,
@@ -120,7 +157,9 @@
       "height": 1.6,
       "line": "مجدي، لو الورق ده خرج من البيت، أنا هفتكرك.",
       "speaker": "محمد سامح (تسجيل على موبايل)",
-      "audioCue": "موبايل بيعيد تسجيل، صاج بيتحرك",
+      "audioCue": "AMB_INDOOR_TONE",
+      "audioDesc": "موبايل بيعيد تسجيل، صاج بيتحرك",
+      "voKey": "VO_CS3_05",
       "note": "من CS3_A5: الخزنة تحت أكياس الغسيل. الكاميرا بتقرّب على الباب وهو بيتفتح.",
       "lineEn": "",
       "slowMoScale": 0.0,
@@ -129,6 +168,26 @@
     },
     {
       "id": "CS3_06",
+      "move": "push",
+      "duration": 6,
+      "anchor": "CS3_A8",
+      "anchorTo": null,
+      "fovFrom": 55,
+      "fovTo": 30,
+      "height": 1.6,
+      "line": "إنت مش بتجري يا كريم. إنت بتوصل. وأنا مستنيك في الآخر.",
+      "speaker": "بدر أبو مسك",
+      "audioCue": "AMB_INDOOR_TONE,AMB_RAIN_LIGHT,SFX_DOOR_WOOD",
+      "audioDesc": "باب بيتفتح، خطوة واحدة، مطر",
+      "voKey": "VO_CS3_06",
+      "note": "من CS3_A8 الكاميرا على باب الشقة. بدر واقف في الضلمة، نص وشه في النور، ومسدسه لتحت.",
+      "lineEn": "",
+      "slowMoScale": 0.0,
+      "slowMoSeconds": 0.0,
+      "offset": null
+    },
+    {
+      "id": "CS3_07",
       "move": "dolly",
       "duration": 6,
       "anchor": "CS3_A6",
@@ -138,7 +197,9 @@
       "height": 1.6,
       "line": "تعالى! تلات متر وخلاص. أنا مش هسيبك تموت هنا.",
       "speaker": "سلمى",
-      "audioCue": "هوا، خشب بيتحرك، رصاص بعيد",
+      "audioCue": "AMB_CITY_NIGHT,SFX_GUNFIRE_FAR,AMB_WIND,SFX_WOOD_CREAK",
+      "audioDesc": "هوا، خشب بيتحرك، رصاص بعيد",
+      "voKey": "VO_CS3_07",
       "note": "الكاميرا على CS3_A6 وبتلف على السقالة الخشب بين العمارتين. سلمى واقفة على السطح المقابل وبتنادي.",
       "lineEn": "",
       "slowMoScale": 0.0,
@@ -159,6 +220,8 @@
       "line": "دفتر وخرايط... وختم جمرك. أنا عارف الختم ده.",
       "speaker": "كريم",
       "audioCue": "",
+      "audioDesc": "",
+      "voKey": "VO_CS3_M1",
       "note": "الكاميرا على إيد كريم وهو بيطلّع الدفتر والخرايط. الخزنة بتنوّر شوية من الكشاف، والختم بين على الغلاف.",
       "lineEn": "",
       "slowMoScale": 0.4,
@@ -181,6 +244,8 @@
       "line": "فيه عنوان تاني في الدفتر: «مخزن تبريد قديم – الورديان»... وتحتيه كلمة واحدة: تحت.",
       "speaker": "كريم",
       "audioCue": "",
+      "audioDesc": "",
+      "voKey": "VO_CS3_E1",
       "note": "كاميرا واسعة على المدينة مع البرق. كريم وسلمى واقفين، والدفتر في إيده.",
       "lineEn": "",
       "slowMoScale": 0.4,

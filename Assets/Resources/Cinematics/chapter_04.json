@@ -6,26 +6,42 @@
   "skippable": true,
   "skipDelay": 1.5,
   "letterbox": true,
+  "music": "MUS_TENSION",
   "anchors": [
     {
       "name": "CS4_A1",
-      "where": "أول الكورنيش عند القلعة، على الرصيف"
+      "where": "أول الكورنيش عند القلعة، على الرصيف",
+      "space": "outdoor",
+      "side": "corniche_start_at_citadel",
+      "faces": "along_corniche"
     },
     {
       "name": "CS4_A2",
-      "where": "نص الرصيف عند السور، والموج بيعدّي عليه"
+      "where": "نص الرصيف عند السور، والموج بيعدّي عليه",
+      "space": "outdoor",
+      "side": "mid_pavement_at_sea_wall",
+      "faces": "along_corniche"
     },
     {
       "name": "CS4_A3",
-      "where": "جوه الكافيه الكبير، الدور الأول"
+      "where": "جوه الكافيه الكبير، الدور الأول",
+      "space": "indoor",
+      "side": "cafe_ground_floor",
+      "faces": "at_counter"
     },
     {
       "name": "CS4_A4",
-      "where": "سطح الكافيه، جنب سلّم الحريق"
+      "where": "سطح الكافيه، جنب سلّم الحريق",
+      "space": "outdoor",
+      "side": "cafe_roof_by_fire_escape",
+      "faces": "along_roof"
     },
     {
       "name": "CS4_A5",
-      "where": "محطة الترام، جنب عربية يوسف"
+      "where": "محطة الترام، جنب عربية يوسف",
+      "space": "outdoor",
+      "side": "tram_stop_beside_car",
+      "faces": "at_tram_door"
     }
   ],
   "shots": [
@@ -40,7 +56,9 @@
       "height": 1.6,
       "line": "الغراب قافل الشارع من الناحيتين. مفيش غير إننا نمشي لقدام.",
       "speaker": "سلمى",
-      "audioCue": "موج عالي، رعد، شرر كهربا",
+      "audioCue": "AMB_SEA_WAVES,AMB_THUNDER_FAR,SFX_SPARK",
+      "audioDesc": "موج عالي، رعد، شرر كهربا",
+      "voKey": "VO_CS4_01",
       "note": "من CS4_A1، واسعة على الرصيف. الموج بيعدّي السور ويغطي الطريق، عربيات مقلوبة، وعمود نور بيشرّر.",
       "lineEn": "",
       "slowMoScale": 0.0,
@@ -56,9 +74,11 @@
       "fovFrom": 55,
       "fovTo": 55,
       "height": 1.6,
-      "line": "كمّل! أنا ورايا!",
-      "speaker": "سلمى",
-      "audioCue": "موج، رصاص، نفس تقيل",
+      "line": "كمّل! أنا ورايا! / الرصيف مقفول من الناحيتين. انزلوا المية.",
+      "speaker": "سلمى / بدر أبو مسك (بمكبر صوت)",
+      "audioCue": "AMB_SEA_WAVES,SFX_GUNFIRE_FAR",
+      "audioDesc": "موج، رصاص، نفس تقيل",
+      "voKey": "VO_CS4_02",
       "note": "متابعة جانبية لكريم وهو بيجري على الرصيف. موجة بتضرب السور وتفصل بينه وبين سلمى، والكاميرا بتقف مع كريم.",
       "lineEn": "",
       "slowMoScale": 0.0,
@@ -76,7 +96,9 @@
       "height": 1.6,
       "line": "الأرشيف كله هنا. لو اللابتوب ده اتكسر، مفيش حاجة تثبت حاجة.",
       "speaker": "سلمى",
-      "audioCue": "رصاص على إزاز، زجاج بيقع",
+      "audioCue": "AMB_INDOOR_TONE,SFX_GLASS_BREAK,SFX_GUNFIRE_FAR",
+      "audioDesc": "رصاص على إزاز، زجاج بيقع",
+      "voKey": "VO_CS4_03",
       "note": "جوه الكافيه من CS4_A3: كراسي حديد، كاونتر طويل، وسلمى ورا اللابتوب بتحمّل الأرشيف.",
       "lineEn": "",
       "slowMoScale": 0.0,
@@ -94,7 +116,9 @@
       "height": 1.6,
       "line": "طلّعي الداتا. أنا هخليهم يبصّوا فوق.",
       "speaker": "كريم",
-      "audioCue": "رصاص على حديد، جري على درج",
+      "audioCue": "AMB_SEA_WAVES,SFX_BULLET_METAL,SFX_GUNFIRE_FAR",
+      "audioDesc": "رصاص على حديد، جري على درج",
+      "voKey": "VO_CS4_04",
       "note": "الكاميرا بتطلع مع كريم على سلّم الحريق من CS4_A4 لفوق. قناص على السطح المقابل بيضرب على الحديد.",
       "lineEn": "",
       "slowMoScale": 0.0,
@@ -112,7 +136,9 @@
       "height": 1.6,
       "line": "اركبوا. أنا عارف سكة الورديان، والنور عندي... بس مش كتير.",
       "speaker": "يوسف",
-      "audioCue": "فرامل ترام، حديد، صفارة",
+      "audioCue": "AMB_SEA_WAVES,SFX_TRAM,SFX_SHIP_HORN,SFX_BRAKE",
+      "audioDesc": "فرامل ترام، حديد، صفارة",
+      "voKey": "VO_CS4_05",
       "note": "الكاميرا على CS4_A5، والترام بيدخل الكادر ويقف. يوسف فاتح الباب وبيمدّ إيده.",
       "lineEn": "",
       "slowMoScale": 0.0,
@@ -130,7 +156,9 @@
       "height": 1.6,
       "line": "إنتي ليه لسه معايا؟ / عشان أنا كمان بدوّر على حد.",
       "speaker": "كريم وسلمى",
-      "audioCue": "موتور ترام، مطر على الإزاز",
+      "audioCue": "AMB_SEA_WAVES,AMB_RAIN_LIGHT,SFX_TRAM,SFX_GLASS_BREAK",
+      "audioDesc": "موتور ترام، مطر على الإزاز",
+      "voKey": "VO_CS4_06",
       "note": "كاميرا ثابتة على وش كريم وسلمى في الضلمة، والعربية بتتحرك والنور بيمشي على وشوشهم.",
       "lineEn": "",
       "slowMoScale": 0.0,
@@ -151,6 +179,8 @@
       "line": "تلات دقايق. خلّيهم بعيد عني تلات دقايق بس.",
       "speaker": "سلمى",
       "audioCue": "",
+      "audioDesc": "",
+      "voKey": "VO_CS4_M1",
       "note": "كاميرا على شاشة اللابتوب وشريط التحميل، وراها سلمى بتضرب من غير ما تبص على الشاشة.",
       "lineEn": "",
       "slowMoScale": 0.4,
@@ -173,6 +203,8 @@
       "line": "تحت المخزن ده في حاجة أقدم من البلد نفسها. أنا شفتها وأنا صغير.",
       "speaker": "يوسف",
       "audioCue": "",
+      "audioDesc": "",
+      "voKey": "VO_CS4_E1",
       "note": "كاميرا من برّه، الترام بيدخل في الضلمة، ونور المحطة بيتقفل وراه.",
       "lineEn": "",
       "slowMoScale": 0.4,

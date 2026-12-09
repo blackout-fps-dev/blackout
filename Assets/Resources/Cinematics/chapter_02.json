@@ -6,26 +6,42 @@
   "skippable": true,
   "skipDelay": 1.5,
   "letterbox": true,
+  "music": "MUS_TENSION",
   "anchors": [
     {
       "name": "CS2_A1",
-      "where": "أول الرصيف عند أول أكشاك السمك"
+      "where": "أول الرصيف عند أول أكشاك السمك",
+      "space": "outdoor",
+      "side": "pier_start_market_shacks",
+      "faces": "along_pier"
     },
     {
       "name": "CS2_A2",
-      "where": "جنب مركب «الصابرين» تحت لمبة الجاز"
+      "where": "جنب مركب «الصابرين» تحت لمبة الجاز",
+      "space": "outdoor",
+      "side": "beside_boat_alsabireen",
+      "faces": "boat_deck"
     },
     {
       "name": "CS2_A3",
-      "where": "باب الصيانة بتاع المصنع، على الأرض"
+      "where": "باب الصيانة بتاع المصنع، على الأرض",
+      "space": "outdoor",
+      "side": "factory_service_door",
+      "faces": "into_factory"
     },
     {
       "name": "CS2_A4",
-      "where": "الممشى الحديد جوه المصنع، فوق"
+      "where": "الممشى الحديد جوه المصنع، فوق",
+      "space": "indoor",
+      "side": "catwalk_above_factory_floor",
+      "faces": "down_at_floor"
     },
     {
       "name": "CS2_A5",
-      "where": "غرفة التجميد من جوه، على مستوى الصناديق"
+      "where": "غرفة التجميد من جوه، على مستوى الصناديق",
+      "space": "indoor",
+      "side": "freezer_room_at_crates",
+      "faces": "at_crates"
     }
   ],
   "shots": [
@@ -40,7 +56,9 @@
       "height": 1.6,
       "line": "",
       "speaker": "",
-      "audioCue": "موج عالي، صفارات مراكب، حبال بتزيق",
+      "audioCue": "AMB_HARBOR,AMB_SEA_WAVES",
+      "audioDesc": "موج عالي، صفارات مراكب، حبال بتزيق",
+      "voKey": "",
       "note": "من CS2_A1، الكاميرا واقفة وبتترعش خفيف. المراكب بتتحرك لوحدها، وقلعة قايتباي بتبان مع البرق.",
       "lineEn": "",
       "slowMoScale": 0.0,
@@ -58,7 +76,9 @@
       "height": 1.6,
       "line": "الكراسة دي أنا شفتها بعيني. دي كراسة مراكب، ومكتوب فيها اسم مركبي.",
       "speaker": "عم صلاح",
-      "audioCue": "لمبة جاز، موج، شبكة بتزيق",
+      "audioCue": "AMB_HARBOR,AMB_SEA_WAVES",
+      "audioDesc": "لمبة جاز، موج، شبكة بتزيق",
+      "voKey": "VO_CS2_02",
       "note": "الكاميرا بتقرّب على عم صلاح وهو بيصلّح شبكة تحت لمبة الجاز. الشبكة على رجله والمية بتعدّي تحته.",
       "lineEn": "",
       "slowMoScale": 0.0,
@@ -76,7 +96,9 @@
       "height": 1.6,
       "line": "«الصابرين»... مكتوبة في كل صفحة.",
       "speaker": "كريم",
-      "audioCue": "مطر خفيف، ورق بيتقلّب",
+      "audioCue": "AMB_HARBOR,AMB_RAIN_LIGHT",
+      "audioDesc": "مطر خفيف، ورق بيتقلّب",
+      "voKey": "VO_CS2_03",
       "note": "تقريب عدسة على الكراسة في إيد كريم لحد ما اسم «الصابرين» يملأ الكادر، وإيده بترتعش شوية.",
       "lineEn": "",
       "slowMoScale": 0.0,
@@ -94,7 +116,9 @@
       "height": 1.6,
       "line": "مراكب المعلم بتفرّغ في مصنع التلج القديم، وبعدها بترجع فاضية على الورق. ولو دخلت، خلي بالك من اللي بيقفل الأبواب.",
       "speaker": "عم صلاح",
-      "audioCue": "موج، صفارة بعيدة",
+      "audioCue": "AMB_HARBOR,SFX_SHIP_HORN,AMB_SEA_WAVES",
+      "audioDesc": "موج، صفارة بعيدة",
+      "voKey": "VO_CS2_04",
       "note": "لف نص دايرة حوالين الاتنين. عم صلاح بيقف ويشاور على آخر الرصيف، والمصنع بتبان وراه.",
       "lineEn": "",
       "slowMoScale": 0.0,
@@ -110,9 +134,11 @@
       "fovFrom": 50,
       "fovTo": 50,
       "height": 1.6,
-      "line": "",
-      "speaker": "",
-      "audioCue": "تكييف بيدندن، سلاسل، تنقيط",
+      "line": "الشحنة يوم الجمعة. الحاوية أربعتاشر. ولو حد سأل عن المفتش، اقطعوا السكة.",
+      "speaker": "فرج أبو سليم (من تليفون على كرتونة)",
+      "audioCue": "AMB_HARBOR,SFX_CHAIN,AMB_FACTORY_HUM",
+      "audioDesc": "تكييف بيدندن، سلاسل، تنقيط، تليفون بيهتز في كرتونة",
+      "voKey": "VO_CS2_05",
       "note": "الكاميرا بتدخل من CS2_A3 لجوه المصنع: ماكينات، سلاسل، وضباب أبيض على الأرض. الكاميرا على ارتفاع الصدر.",
       "lineEn": "",
       "slowMoScale": 0.0,
@@ -130,7 +156,9 @@
       "height": 1.6,
       "line": "الباب ده مقفول. وأنا اللي قفلته.",
       "speaker": "الغراب",
-      "audioCue": "حديد بيتقفل، خطوات فوق الصاج",
+      "audioCue": "AMB_INDOOR_TONE,SFX_DOOR_METAL,SFX_FOOTSTEPS",
+      "audioDesc": "حديد بيتقفل، خطوات فوق الصاج",
+      "voKey": "VO_CS2_06",
       "note": "من تحت لفوق على الممشى الحديد. الغراب واقف، بيبص على الكاميرا، وبعدها الباب بيتقفل ورا كريم بصوت حديد.",
       "lineEn": "",
       "slowMoScale": 0.0,
@@ -151,6 +179,8 @@
       "line": "كريم، لو اللي في إيدك ده اللي أنا فاكرة... صوّره قبل ما تلمسه.",
       "speaker": "سلمى",
       "audioCue": "",
+      "audioDesc": "",
+      "voKey": "VO_CS2_M1",
       "note": "من CS2_A5: كاميرا على الصندوق من فوق. أكياس مضغوطة بدل السمك، ودفتر صغير جنبها. العدسة بتقرّب على الدفتر.",
       "lineEn": "",
       "slowMoScale": 0.4,
@@ -173,6 +203,8 @@
       "line": "البحر مبينساش يا كريم. ولا بينسى اللي رمى فيه حاجة.",
       "speaker": "عم صلاح",
       "audioCue": "",
+      "audioDesc": "",
+      "voKey": "VO_CS2_E1",
       "note": "الكاميرا من البحر على المركب وهي بتبعد، والمصنع بينطفئ وراها، والرصيف بيفضى.",
       "lineEn": "",
       "slowMoScale": 0.4,

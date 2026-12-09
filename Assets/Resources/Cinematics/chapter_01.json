@@ -6,26 +6,42 @@
   "skippable": true,
   "skipDelay": 1.5,
   "letterbox": true,
+  "music": "MUS_TENSION",
   "anchors": [
     {
       "name": "CS1_A1",
-      "where": "فم الحارة من ناحية الشارع الكبير، على الأرض"
+      "where": "فم الحارة من ناحية الشارع الكبير، على الأرض",
+      "space": "outdoor",
+      "side": "street_mouth",
+      "faces": "down_alley"
     },
     {
       "name": "CS1_A2",
-      "where": "نص الحارة عند النافورة المكسورة"
+      "where": "نص الحارة عند النافورة المكسورة",
+      "space": "outdoor",
+      "side": "mid_alley_at_fountain",
+      "faces": "down_alley"
     },
     {
       "name": "CS1_A3",
-      "where": "جنب كشك شوقي، على مترين من الشباك"
+      "where": "جنب كشك شوقي، على مترين من الشباك",
+      "space": "outdoor",
+      "side": "beside_kiosk_2m",
+      "faces": "kiosk_window"
     },
     {
       "name": "CS1_A4",
-      "where": "آخر الحارة عند سلّم سطح سوق الخضار"
+      "where": "آخر الحارة عند سلّم سطح سوق الخضار",
+      "space": "outdoor",
+      "side": "alley_end_at_stairs",
+      "faces": "up_stairs"
     },
     {
       "name": "CS1_A5",
-      "where": "سطح عمارة عالية بتشوف الحارة والمدينة"
+      "where": "سطح عمارة عالية بتشوف الحارة والمدينة",
+      "space": "outdoor",
+      "side": "rooftop_high",
+      "faces": "down_over_city"
     }
   ],
   "shots": [
@@ -40,7 +56,9 @@
       "height": 1.6,
       "line": "إسكندرية كلها طفت في نفس الثانية. وأنا كنت لسه في الشارع.",
       "speaker": "كريم",
-      "audioCue": "رعد بعيد، مطر على الصاج، راديو بيدي على بطارية",
+      "audioCue": "AMB_CITY_NIGHT,AMB_RAIN_ROOF,AMB_THUNDER_FAR,SFX_RADIO_STATIC",
+      "audioDesc": "رعد بعيد، مطر على الصاج، راديو بيدي على بطارية",
+      "voKey": "VO_CS1_01",
       "note": "من CS1_A5 الكاميرا تطلع ٤ متر في ٦ ثواني وبتلف ١٥ درجة. الشارع كله ضلمة، ونور واحد بعيد في الكادر.",
       "lineEn": "",
       "slowMoScale": 0.0,
@@ -58,7 +76,9 @@
       "height": 1.6,
       "line": "أخويا آدم. واحد وعشرين سنة، بيومية في الميناء، وغايب من تلات شهور.",
       "speaker": "كريم",
-      "audioCue": "مطر، نفس، رعد بعيد",
+      "audioCue": "AMB_CITY_NIGHT,AMB_RAIN_LIGHT,AMB_THUNDER_FAR",
+      "audioDesc": "مطر، نفس، رعد بعيد",
+      "voKey": "VO_CS1_02",
       "note": "تقريب عدسة على وش كريم في الضلمة، والنور من كشافه بيرجع على وشه.",
       "lineEn": "",
       "slowMoScale": 0.0,
@@ -76,7 +96,9 @@
       "height": 1.6,
       "line": "ستة شهور بدوّر على اسم واحد. والليلة هدخل بيتهم.",
       "speaker": "كريم",
-      "audioCue": "خطوات في مية، مطر، يافطة بتزيق",
+      "audioCue": "AMB_CITY_NIGHT,AMB_RAIN_LIGHT,SFX_SIGN_CREAK,SFX_FOOTSTEPS",
+      "audioDesc": "خطوات في مية، مطر، يافطة بتزيق",
+      "voKey": "VO_CS1_03",
       "note": "من CS1_A1 لـCS1_A2 على ارتفاع ١٫٦ متر. كشاف كريم بيكشف الفوانيس والشمع، ويافطة بلاستيك بتتأرجح مع الهوا.",
       "lineEn": "",
       "slowMoScale": 0.0,
@@ -94,7 +116,9 @@
       "height": 1.6,
       "line": "يا أستا، الحارة مقفولة الليلة. فيه ناس واقفين على أولها.",
       "speaker": "سواق التوك توك",
-      "audioCue": "موتور توك توك، فرامل، مطر",
+      "audioCue": "AMB_CITY_NIGHT,AMB_RAIN_LIGHT,SFX_TUKTUK,SFX_BRAKE",
+      "audioDesc": "موتور توك توك، فرامل، مطر",
+      "voKey": "VO_CS1_04",
       "note": "الكاميرا بتمشي ورا كتف كريم، وتوك توك بيعدّي في العرض ويقف، والسواق بيطلّع راسه.",
       "lineEn": "",
       "slowMoScale": 0.0,
@@ -112,7 +136,9 @@
       "height": 1.6,
       "line": "اقفل الباب وراك. أنا قاعد مستنيك من المغرب.",
       "speaker": "شوقي",
-      "audioCue": "كاسيت بيغني، لمبة جاز بتدندن",
+      "audioCue": "AMB_CITY_NIGHT,SFX_CASSETTE",
+      "audioDesc": "كاسيت بيغني، لمبة جاز بتدندن",
+      "voKey": "VO_CS1_05",
       "note": "الكاميرا على CS1_A3، العدسة من ٥٥ لـ٣٠ على الكشك. شوقي جوه، سماعة كاسيت شغالة على بطارية، وإيده بتلمّ شرايط.",
       "lineEn": "",
       "slowMoScale": 0.0,
@@ -130,7 +156,9 @@
       "height": 1.6,
       "line": "الكراسة دي فيها كل مركب خرجت من الميناء. الاسم اللي بيتكرر... «الصابرين». والحسّابة ساكن في محرم بك.",
       "speaker": "شوقي",
-      "audioCue": "همس، مطر خفيف، كاسيت واطي",
+      "audioCue": "AMB_CITY_NIGHT,AMB_RAIN_LIGHT,SFX_CASSETTE",
+      "audioDesc": "همس، مطر خفيف، كاسيت واطي",
+      "voKey": "VO_CS1_06",
       "note": "لف بسيط حوالين الاتنين من فوق الكتف. شوقي بيمدّ الكراسة والمفاتيح، والكاميرا بتنزل على إيد كريم وهي بتاخدهم.",
       "lineEn": "",
       "slowMoScale": 0.0,
@@ -148,7 +176,9 @@
       "height": 1.6,
       "line": "أنا مش هسيبك هنا. / امشي... خد الورق وامشي.",
       "speaker": "كريم وشوقي",
-      "audioCue": "قزاز بيتكسر، أبواب بتتقفل، جري",
+      "audioCue": "AMB_CITY_NIGHT,SFX_GLASS_BREAK",
+      "audioDesc": "قزاز بيتكسر، أبواب بتتقفل، جري",
+      "voKey": "VO_CS1_07",
       "note": "خطف بالكاميرا على كشاف في آخر الحارة، وبعدها ثابتة على وش كريم. الإيد بتمسك الكراسة وبتشدّها لجيبه.",
       "lineEn": "",
       "slowMoScale": 0.0,
@@ -169,6 +199,8 @@
       "line": "قول لعم صلاح... الكراسة وصلت.",
       "speaker": "شوقي",
       "audioCue": "",
+      "audioDesc": "",
+      "voKey": "VO_CS1_M1",
       "note": "الكاميرا بتسيب كريم وبتلف ٤٠ درجة على شوقي وهو واقع، تايم سلو ٠٫٤، وترجع لكريم.",
       "lineEn": "",
       "slowMoScale": 0.4,
@@ -191,6 +223,8 @@
       "line": "شحنة الفجر... وأنا لسه في أول حارة.",
       "speaker": "كريم",
       "audioCue": "",
+      "audioDesc": "",
+      "voKey": "VO_CS1_E1",
       "note": "الكاميرا بتطلع مع كريم على السطح، وبتقف وراه وهو بيبص على المدينة المطفية. نور عربية واحدة بعيدة بيمشي.",
       "lineEn": "",
       "slowMoScale": 0.4,

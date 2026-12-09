@@ -6,26 +6,42 @@
   "skippable": true,
   "skipDelay": 1.5,
   "letterbox": true,
+  "music": "MUS_TENSION",
   "anchors": [
     {
       "name": "CS6_A1",
-      "where": "مدخل ساحة الحاويات، على الأرض"
+      "where": "مدخل ساحة الحاويات، على الأرض",
+      "space": "outdoor",
+      "side": "container_yard_entrance",
+      "faces": "into_yard"
     },
     {
       "name": "CS6_A2",
-      "where": "الرصيف قدام السفينة، على بعد ٥ متر من سامح"
+      "where": "الرصيف قدام السفينة، على بعد ٥ متر من سامح",
+      "space": "outdoor",
+      "side": "quay_5m_from_sameh",
+      "faces": "at_sameh"
     },
     {
       "name": "CS6_A3",
-      "where": "حاوية آدم المبرّدة"
+      "where": "حاوية آدم المبرّدة",
+      "space": "outdoor",
+      "side": "adam_reefer_container",
+      "faces": "at_container_door"
     },
     {
       "name": "CS6_A4",
-      "where": "مكتب سامح فوق المخزن"
+      "where": "مكتب سامح فوق المخزن",
+      "space": "indoor",
+      "side": "sameh_office_above_warehouse",
+      "faces": "down_at_yard"
     },
     {
       "name": "CS6_A5",
-      "where": "رافعة عالية بتشوف الساحة كلها"
+      "where": "رافعة عالية بتشوف الساحة كلها",
+      "space": "outdoor",
+      "side": "crane_top_over_yard",
+      "faces": "down_over_yard"
     }
   ],
   "shots": [
@@ -40,7 +56,9 @@
       "height": 1.6,
       "line": "كل حاجة في المكان ده اتبنت على ورق مزوّر.",
       "speaker": "كريم",
-      "audioCue": "صفارة سفينة، جنازير، رافعة",
+      "audioCue": "AMB_PORT_YARD,SFX_SHIP_HORN,SFX_CHAIN",
+      "audioDesc": "صفارة سفينة، جنازير، رافعة",
+      "voKey": "VO_CS6_01",
       "note": "من CS6_A5 الكاميرا تطلع ببطء. حاويات ملونة، رافعات بتلف، أضواء صفرا، والسفينة كتلة سودا.",
       "lineEn": "",
       "slowMoScale": 0.0,
@@ -58,7 +76,9 @@
       "height": 1.6,
       "line": "الشحنة بتطلع في وقتها. محدش هيقف في طريقي، لا مفتش ولا غيره.",
       "speaker": "محمد سامح",
-      "audioCue": "هوا، صفارة، خطوات على خرسانة",
+      "audioCue": "AMB_PORT_YARD,SFX_SHIP_HORN,SFX_FOOTSTEPS,AMB_WIND",
+      "audioDesc": "هوا، صفارة، خطوات على خرسانة",
+      "voKey": "VO_CS6_02",
       "note": "من CS6_A2 دفعة بطيئة على سامح واقف لوحده على الرصيف، قميص مكوي، بيبص على ساعته.",
       "lineEn": "",
       "slowMoScale": 0.0,
@@ -76,7 +96,9 @@
       "height": 1.6,
       "line": "أنا عملت اللي طلبته. الورق بتاعي مش بتاعك.",
       "speaker": "عصام فهمي",
-      "audioCue": "صفارة، خطوات، خاتم على معدن",
+      "audioCue": "AMB_PORT_YARD,SFX_SHIP_HORN,SFX_KEY_METAL,SFX_FOOTSTEPS",
+      "audioDesc": "صفارة، خطوات، خاتم على معدن",
+      "voKey": "VO_CS6_03",
       "note": "من تحت لفوق على عصام واقف ورا سامح بنص خطوة. تقريب عدسة على إيده وهو بيلف خاتم الجمرك في صبعه.",
       "lineEn": "",
       "slowMoScale": 0.0,
@@ -85,6 +107,26 @@
     },
     {
       "id": "CS6_04",
+      "move": "dolly",
+      "duration": 7,
+      "anchor": "CS6_A2",
+      "anchorTo": null,
+      "fovFrom": 50,
+      "fovTo": 50,
+      "height": 1.6,
+      "line": "أنا مش جاي آخد منك حاجة يا كريم. أنا جاي أشتري. الورق ده بكام؟",
+      "speaker": "فرج أبو سليم",
+      "audioCue": "AMB_PORT_YARD,SFX_FOOTSTEPS",
+      "audioDesc": "سلم سفينة، خطوات بطيئة، صمت",
+      "voKey": "VO_CS6_04",
+      "note": "من CS6_A2 دفع بطيء على فرج نازل من سلم السفينة: بدلة فاتحة، ومحدش بيقرب منه.",
+      "lineEn": "",
+      "slowMoScale": 0.0,
+      "slowMoSeconds": 0.0,
+      "offset": null
+    },
+    {
+      "id": "CS6_05",
       "move": "push",
       "duration": 6,
       "anchor": "CS6_A3",
@@ -94,7 +136,9 @@
       "height": 1.6,
       "line": "حد... حد سامعني؟",
       "speaker": "آدم (من جوه)",
-      "audioCue": "صقيع، طرق خفيف على حديد، صمت",
+      "audioCue": "AMB_PORT_YARD,SFX_FREEZER_FROST",
+      "audioDesc": "صقيع، طرق خفيف على حديد، صمت",
+      "voKey": "VO_CS6_05",
       "note": "من CS6_A3: الكاميرا على باب الحاوية، الصقيع على الحديد، والعدسة بتقرّب على القفل.",
       "lineEn": "",
       "slowMoScale": 0.0,
@@ -102,7 +146,7 @@
       "offset": null
     },
     {
-      "id": "CS6_05",
+      "id": "CS6_06",
       "move": "orbit",
       "duration": 7,
       "anchor": "CS6_A2",
@@ -112,7 +156,9 @@
       "height": 1.6,
       "line": "المفتاح ده مش هتاخده غير من إيدي.",
       "speaker": "الغراب",
-      "audioCue": "مفتاح على معدن، هوا",
+      "audioCue": "AMB_PORT_YARD,SFX_KEY_METAL,AMB_WIND",
+      "audioDesc": "مفتاح على معدن، هوا",
+      "voKey": "VO_CS6_06",
       "note": "لف نص دايرة حوالين الغراب. المفتاح بيلف في صبعه، وشه في الضلمة.",
       "lineEn": "",
       "slowMoScale": 0.0,
@@ -120,7 +166,7 @@
       "offset": null
     },
     {
-      "id": "CS6_06",
+      "id": "CS6_07",
       "move": "dolly",
       "duration": 7,
       "anchor": "CS6_A1",
@@ -130,7 +176,9 @@
       "height": 1.6,
       "line": "أنا مش جاي أحاسبكم. أنا جاي آخد أخويا.",
       "speaker": "كريم",
-      "audioCue": "صمت، صفارة بعيدة، خطوة واحدة",
+      "audioCue": "AMB_PORT_YARD,SFX_SHIP_HORN",
+      "audioDesc": "صمت، صفارة بعيدة، خطوة واحدة",
+      "voKey": "VO_CS6_07",
       "note": "الكاميرا من ورا كريم، والأربعة قدامه في كادر واحد: سامح، عصام، الغراب، والسفينة وراهم.",
       "lineEn": "",
       "slowMoScale": 0.0,
@@ -138,7 +186,7 @@
       "offset": null
     },
     {
-      "id": "CS6_07",
+      "id": "CS6_08",
       "move": "crane",
       "duration": 6,
       "anchor": "CS6_A5",
@@ -148,7 +196,9 @@
       "height": 1.6,
       "line": "",
       "speaker": "",
-      "audioCue": "أذان فجر بعيد، مطر خفيف، موج",
+      "audioCue": "AMB_PORT_YARD,AMB_RAIN_LIGHT,AMB_SEA_WAVES,SFX_PRAYER_FAR",
+      "audioDesc": "أذان فجر بعيد، مطر خفيف، موج",
+      "voKey": "",
       "note": "الكاميرا تطلع فوق الساحة. أول خيط شمس ورا السفينة، والمطر بيهدا.",
       "lineEn": "",
       "slowMoScale": 0.0,
@@ -169,6 +219,8 @@
       "line": "أنا مش عايز أقتلك. أنا عايز المفتاح.",
       "speaker": "كريم",
       "audioCue": "",
+      "audioDesc": "",
+      "voKey": "VO_CS6_M1",
       "note": "الكاميرا على المفتاح في بركة مية، وكريم بينزل ياخده ببطء.",
       "lineEn": "",
       "slowMoScale": 0.4,
@@ -191,6 +243,8 @@
       "line": "كنت عارف إنك جاي.",
       "speaker": "آدم",
       "audioCue": "",
+      "audioDesc": "",
+      "voKey": "VO_CS6_E1_A",
       "note": "باب الحاوية بيتفتح ببطء، وآدم بيطلع والشمس على وشه. الكاميرا بتقرّب على الاتنين.",
       "lineEn": "",
       "slowMoScale": 0.4,
@@ -213,6 +267,8 @@
       "line": "اتنشر. الكل شافه.",
       "speaker": "سلمى",
       "audioCue": "",
+      "audioDesc": "",
+      "voKey": "VO_CS6_E1_B",
       "note": "موبايل سلمى على الرصيف، الخبر بينزل على الشاشة، وبعدها الكاميرا على باب مستشفى والشمس عليه.",
       "lineEn": "",
       "slowMoScale": 0.4,
@@ -235,6 +291,8 @@
       "line": "يلا نروح. البلد دي بترجع تنوّر لوحدها.",
       "speaker": "كريم",
       "audioCue": "",
+      "audioDesc": "",
+      "voKey": "VO_CS6_E1_C",
       "note": "كاميرا واسعة على الرصيف: كريم وآدم واقفين، أول شمس، وأذان الفجر بيوصل من بعيد.",
       "lineEn": "",
       "slowMoScale": 0.4,

@@ -5,9 +5,9 @@ namespace Blackout.Cinematics
 {
     /// <summary>
     /// Connects the cutscene player to the game without editing any of its files:
-    /// it listens to the three events, keeps the one line that is being said, and picks the
-    /// sound for a shot out of the audio the project already owns.
-    /// The game reads Active for the input lock, the HUD and the subtitle bar.
+    /// it listens to the four events, keeps the one line that is being said, and picks the
+    /// sound for a shot out of the recordings this project already owns.
+    /// The game reads Active for the input lock, the HUD, the bars and the subtitle bar.
     /// </summary>
     public static class CinemaHooks
     {
@@ -15,6 +15,23 @@ namespace Blackout.Cinematics
         public static bool Active { get; private set; }
         public static string Ar { get; private set; }
         public static string En { get; private set; }
+
+        // cue id -> the recording this project already has. Every cue the manifest marks as
+        // "source" is not here on purpose: it has no file yet, and it is logged instead of played.
+        static readonly Dictionary<string, string[]> Cues = new Dictionary<string, string[]>
+        {
+            { "AMB_CITY_NIGHT",  new[] { "amb_city" } },
+            { "AMB_HARBOR",      new[] { "amb_wind" } },
+            { "AMB_INDOOR_TONE", new[] { "amb_wind" } },
+            { "AMB_WIND",        new[] { "amb_wind" } },
+            { "SFX_CROWD_FAR",   new[] { "amb_city" } },
+            { "SFX_FOOTSTEPS",   new[] { "step_asphalt1" } },
+            // MUS_INTRO, and the three cut from it (MUS_EPILOGUE, MUS_TENSION, SFX_CASSETTE),
+            // are bound as soon as the intro track's file name is settled: it is not guessed here.
+        };
+
+        // one line per missing cue, not one per shot: the log stays readable
+        static readonly HashSet<string> loggedMissing = new HashSet<string>();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Install()
@@ -25,6 +42,8 @@ namespace Blackout.Cinematics
             CutscenePlayer.SubtitleChanged += OnSub;
             CutscenePlayer.ShotStarted -= OnShot;
             CutscenePlayer.ShotStarted += OnShot;
+            CutscenePlayer.MusicChanged -= OnMusic;
+            CutscenePlayer.MusicChanged += OnMusic;
             CutscenePlayer.Finished -= OnFinished;
             CutscenePlayer.Finished += OnFinished;
             Debug.Log("[CINEMA] hooks installed");
@@ -63,55 +82,68 @@ namespace Blackout.Cinematics
             Debug.Log("[CINEMA] finished " + id);
         }
 
-        // The audioCue in the JSON is a written description of the soundscape, not a file name:
-        // "رعد بعيد، مطر على الصاج". Each comma-separated piece is matched against the recordings
-        // the project already has, and every piece with no recording is logged so nothing goes
-        // silent without a line in the log.
-        static readonly string[,] CueWords =
+        static void OnMusic(string cue)
         {
-            { "قزاز",     "glass_break1" },
-            { "أبواب",    "door_close1" },
-            { "باب",      "door_open1" },
-            { "خطوات",    "step_asphalt1" },
-            { "جري",      "step_asphalt3" },
-            { "نفس",      "breath_hard1" },
-            { "كاسيت",    "bg_music" },
-            { "موسيقى",   "bg_music" },
-            { "لمبة",     "amb_hum" },
-            { "همس",      "amb_room" },
-            { "مطر",      "amb_wind" },
-            { "رعد",      "amb_wind" },
-        };
+            if (string.IsNullOrEmpty(cue)) { StopMusic(); return; }
+            AudioClip clip = ClipFor(cue);
+            if (clip == null) return;
+            if (musicSrc == null)
+            {
+                var go = new GameObject("~CinemaMusic");
+                Object.DontDestroyOnLoad(go);
+                musicSrc = go.AddComponent<AudioSource>();
+                musicSrc.playOnAwake = false;
+                musicSrc.spatialBlend = 0f;
+                musicSrc.loop = true;
+            }
+            musicSrc.clip = clip;
+            musicSrc.volume = 0.55f;
+            musicSrc.Play();
+            Debug.Log("[CINEMA] music " + cue);
+        }
+
+        static void StopMusic()
+        {
+            if (musicSrc != null && musicSrc.isPlaying) musicSrc.Stop();
+        }
 
         static void OnShot(ShotData shot)
         {
             if (shot == null || string.IsNullOrEmpty(shot.audioCue)) return;
-            string[] parts = shot.audioCue.Split(new[] { '،', ',' }, System.StringSplitOptions.RemoveEmptyEntries);
+            string[] ids = shot.audioCue.Split(new[] { ',', '،' }, System.StringSplitOptions.RemoveEmptyEntries);
             var used = new HashSet<string>();
-            var missing = new List<string>();
-            foreach (string raw in parts)
+            foreach (string raw in ids)
             {
-                string part = raw.Trim();
-                if (part.Length == 0) continue;
-                string clip = ClipFor(part);
-                if (clip == null) { missing.Add(part); continue; }
-                if (!used.Add(clip)) continue;
-                AudioClip c = Resources.Load<AudioClip>("Audio/" + clip);
-                if (c == null) { missing.Add(part); continue; }
-                Play(c);
+                string id = raw.Trim();
+                if (id.Length == 0) continue;
+                AudioClip clip = ClipFor(id);
+                if (clip == null) continue;
+                if (!used.Add(clip.name)) continue;
+                Play(clip);
             }
-            if (missing.Count > 0)
-                Debug.Log("[CINEMA] " + shot.id + " has no recording for: " + string.Join(" / ", missing.ToArray()));
         }
 
-        static string ClipFor(string part)
+        // returns the clip, or null and one log line per cue id the project has no recording for
+        static AudioClip ClipFor(string cue)
         {
-            for (int i = 0; i < CueWords.GetLength(0); i++)
-                if (part.Contains(CueWords[i, 0])) return CueWords[i, 1];
+            string[] names;
+            if (!Cues.TryGetValue(cue, out names))
+            {
+                if (loggedMissing.Add(cue))
+                    Debug.Log("[CINEMA] no recording for cue " + cue + " (logged once)");
+                return null;
+            }
+            for (int i = 0; i < names.Length; i++)
+            {
+                AudioClip c = Resources.Load<AudioClip>("Audio/" + names[i]);
+                if (c != null) return c;
+            }
+            if (loggedMissing.Add(cue))
+                Debug.LogWarning("[CINEMA] cue " + cue + " points at a file that is not in Resources/Audio");
             return null;
         }
 
-        static AudioSource cueSrc;
+        static AudioSource cueSrc, musicSrc;
 
         static void Play(AudioClip c)
         {

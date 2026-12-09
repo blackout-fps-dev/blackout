@@ -31,7 +31,7 @@ namespace Blackout.Cinematics
 
             GameObject rig = new GameObject("~CutsceneRig");
             Object.DontDestroyOnLoad(rig);
-            rig.AddComponent<CutscenePlayer>();
+            CutscenePlayer player = rig.AddComponent<CutscenePlayer>();
         }
 
         /// Plays the opening cutscene of the given scene once. Called automatically on scene load.

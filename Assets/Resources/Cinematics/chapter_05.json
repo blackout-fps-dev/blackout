@@ -6,26 +6,49 @@
   "skippable": true,
   "skipDelay": 1.5,
   "letterbox": true,
+  "music": "MUS_TENSION",
   "anchors": [
     {
       "name": "CS5_A1",
-      "where": "بلاعة المخزن، على مستوى المية"
+      "where": "بلاعة المخزن، على مستوى المية",
+      "space": "indoor",
+      "side": "warehouse_manhole_water_level",
+      "faces": "down_corridor"
     },
     {
       "name": "CS5_A2",
-      "where": "السرداب الأوسط بين الأعمدة"
+      "where": "السرداب الأوسط بين الأعمدة",
+      "space": "indoor",
+      "side": "mid_corridor_between_columns",
+      "faces": "down_corridor"
     },
     {
       "name": "CS5_A3",
-      "where": "غرفة التعبئة، في النص"
+      "where": "غرفة التعبئة، في النص",
+      "space": "indoor",
+      "side": "packing_room_center",
+      "faces": "at_workers"
     },
     {
       "name": "CS5_A4",
-      "where": "النفق الروماني عند أول تابوت حجر"
+      "where": "النفق الروماني عند أول تابوت حجر",
+      "space": "indoor",
+      "side": "roman_tunnel_first_sarcophagus",
+      "faces": "down_tunnel"
     },
     {
       "name": "CS5_A5",
-      "where": "غرفة المولّد، جنب المفتاح"
+      "where": "غرفة المولّد، جنب المفتاح",
+      "space": "indoor",
+      "side": "generator_room_by_switch",
+      "faces": "at_switch"
+    },
+    {
+      "name": "CS5_A6",
+      "where": "ممر طالع من غرفة التعبئة، وشه ناحية الراديو",
+      "space": "indoor",
+      "side": "corridor_out_of_packing_room",
+      "faces": "at_radio"
     }
   ],
   "shots": [
@@ -40,7 +63,9 @@
       "height": 1.6,
       "line": "خد بالك، الأرض هنا مش مستوية.",
       "speaker": "يوسف",
-      "audioCue": "صدى، نقط مية، نفس",
+      "audioCue": "AMB_CATACOMBS,SFX_WATER_LAP",
+      "audioDesc": "صدى، نقط مية، نفس",
+      "voKey": "VO_CS5_01",
       "note": "الكاميرا على ارتفاع نص متر من CS5_A1، على مستوى المية. كشاف واحد، وقفايل في المية، وسقف منخفض.",
       "lineEn": "",
       "slowMoScale": 0.0,
@@ -58,7 +83,9 @@
       "height": 1.6,
       "line": "دي مش بدروم. دي حاجة رومانية. وأنا اللي وصّلت لها النور وأنا صغير.",
       "speaker": "يوسف",
-      "audioCue": "صدى، مية بتنقط",
+      "audioCue": "AMB_CATACOMBS,SFX_WATER_LAP",
+      "audioDesc": "صدى، مية بتنقط",
+      "voKey": "VO_CS5_02",
       "note": "دفعة بطيئة بين الأعمدة والتوابيت الحجرية. الكشاف بيكشف نقوش على الحيطة.",
       "lineEn": "",
       "slowMoScale": 0.0,
@@ -76,7 +103,9 @@
       "height": 1.6,
       "line": "لو حد سامعني... الجمعة. الحاوية أربعتاشر.",
       "speaker": "آدم (من الراديو)",
-      "audioCue": "راديو مشوّش، أكياس، همس",
+      "audioCue": "AMB_CATACOMBS,SFX_RADIO_STATIC",
+      "audioDesc": "راديو مشوّش، أكياس، همس",
+      "voKey": "VO_CS5_03",
       "note": "لف نص دايرة في غرفة التعبئة: ست عمال مربوطين بيعبّوا أكياس، وراديو قديم على كرتونة.",
       "lineEn": "",
       "slowMoScale": 0.0,
@@ -94,7 +123,9 @@
       "height": 1.6,
       "line": "آدم؟ آدم، أنا هنا!",
       "speaker": "كريم",
-      "audioCue": "راديو، صمت مفاجئ",
+      "audioCue": "AMB_CATACOMBS,SFX_RADIO_STATIC",
+      "audioDesc": "راديو، صمت مفاجئ",
+      "voKey": "VO_CS5_04",
       "note": "تقريب عدسة على وش كريم. الكشاف في إيده بيرتعش، وعينه بتبص على الراديو.",
       "lineEn": "",
       "slowMoScale": 0.0,
@@ -103,6 +134,26 @@
     },
     {
       "id": "CS5_05",
+      "move": "push",
+      "duration": 7,
+      "anchor": "CS5_A6",
+      "anchorTo": null,
+      "fovFrom": 55,
+      "fovTo": 30,
+      "height": 1.6,
+      "line": "آدم مش هنا. الراديو ده كان عشان يجيبك. والحاوية أربعتاشر... أنا اللي حطّيته فيها.",
+      "speaker": "بدر أبو مسك",
+      "audioCue": "AMB_CATACOMBS,SFX_RADIO_STATIC,SFX_WATER_LAP",
+      "audioDesc": "راديو مشوّش، مية، صدى",
+      "voKey": "VO_CS5_05",
+      "note": "من CS5_A6 الكاميرا على ممر طالع من غرفة التعبئة. بدر واقف في نص الممر، والراديو في إيده.",
+      "lineEn": "",
+      "slowMoScale": 0.0,
+      "slowMoSeconds": 0.0,
+      "offset": null
+    },
+    {
+      "id": "CS5_06",
       "move": "whip",
       "duration": 7,
       "anchor": "CS5_A5",
@@ -112,7 +163,9 @@
       "height": 1.6,
       "line": "إنت دخلت بيتي يا مفتش.",
       "speaker": "الغراب",
-      "audioCue": "مفتاح بيتقلب، كل حاجة بتقف مرة واحدة",
+      "audioCue": "AMB_CATACOMBS",
+      "audioDesc": "مفتاح بيتقلب، كل حاجة بتقف مرة واحدة",
+      "voKey": "VO_CS5_06",
       "note": "خطف على مفتاح الكهربا في CS5_A5، وبعدها الكادر بيبقى أسود. صوت واحد بس.",
       "lineEn": "",
       "slowMoScale": 0.0,
@@ -120,7 +173,7 @@
       "offset": null
     },
     {
-      "id": "CS5_06",
+      "id": "CS5_07",
       "move": "handheld",
       "duration": 7,
       "anchor": "CS5_A2",
@@ -130,7 +183,9 @@
       "height": 1.6,
       "line": "وأنا مش بحب الضيوف.",
       "speaker": "الغراب",
-      "audioCue": "مية، نفس، صدى",
+      "audioCue": "AMB_CATACOMBS,SFX_WATER_LAP",
+      "audioDesc": "مية، نفس، صدى",
+      "voKey": "VO_CS5_07",
       "note": "كاميرا محمولة في الضلمة الكاملة: كشاف بيدوّر، وقفايل بتبان وتختفي في المية.",
       "lineEn": "",
       "slowMoScale": 0.0,
@@ -151,6 +206,8 @@
       "line": "فيه تلاتة تانيين تحت. متسيبهمش.",
       "speaker": "العامل",
       "audioCue": "",
+      "audioDesc": "",
+      "voKey": "VO_CS5_M1",
       "note": "كاميرا قريبة على إيد العامل وهو بيمسك إيد كريم، والوشين في نفس الكادر.",
       "lineEn": "",
       "slowMoScale": 0.4,
@@ -173,6 +230,8 @@
       "line": "شحنة الفجر. وأنا لسه عندي مفتاح واحد.",
       "speaker": "كريم",
       "audioCue": "",
+      "audioDesc": "",
+      "voKey": "VO_CS5_E1",
       "note": "الكاميرا بتطلع من البلاعة على الساحة. السفينة «نجمة البحر» كتلة سودا في الخلفية، والتحميل شغال.",
       "lineEn": "",
       "slowMoScale": 0.4,

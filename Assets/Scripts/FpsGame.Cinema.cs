@@ -33,8 +33,11 @@ public partial class FpsGame
         // 0 = same as the game, 1 = English, 2 = Arabic
         bool wantArabic = FpsSettings.subtitleLang == 2 || (FpsSettings.subtitleLang == 0 && Loc.Arabic);
         string s = wantArabic ? ar : en;
-        if (string.IsNullOrEmpty(s)) s = wantArabic ? en : ar;
+        if (string.IsNullOrEmpty(s)) { s = wantArabic ? en : ar; wantArabic = false; }
         if (string.IsNullOrEmpty(s)) return;
+        // the JSON carries plain Arabic letters: without the game's own shaper they come out
+        // disconnected and in the wrong order, which is how Arabic subtitles usually break
+        if (wantArabic) s = Loc.ShapeCached(s);
 
         var band = new Rect(W * 0.06f, H * 0.78f, W * 0.88f, H * 0.14f);
         Fill(band, new Color(0f, 0f, 0f, 0.42f));

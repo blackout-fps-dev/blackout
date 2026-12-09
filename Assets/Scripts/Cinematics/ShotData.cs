@@ -7,6 +7,10 @@ namespace Blackout.Cinematics
     {
         public string name;
         public string where;
+        // machine hints for placing the empty in the scene
+        public string space;   // "indoor" | "outdoor"
+        public string side;    // where the camera sits, e.g. "north east corner"
+        public string faces;   // what the camera looks at, e.g. "the shop door"
     }
 
     [Serializable]
@@ -23,7 +27,9 @@ namespace Blackout.Cinematics
         public string line;
         public string lineEn;
         public string speaker;
-        public string audioCue;
+        public string audioCue;      // cue IDs, comma separated, e.g. "AMB_CITY_NIGHT,SFX_FOOTSTEPS"
+        public string audioDesc;     // the same cue in plain Arabic, for the mixer and the doc
+        public string voKey;         // voice line id, empty when the shot has no line
         public string note;
         public string trigger;
         public float slowMoScale;
@@ -41,6 +47,7 @@ namespace Blackout.Cinematics
         public bool skippable = true;
         public float skipDelay = 1.5f;
         public bool letterbox = true;
+        public string music;
         public AnchorData[] anchors;
         public ShotData[] shots;
         public ShotData[] moments;

@@ -11,6 +11,10 @@ namespace Blackout.Cinematics
     {
         public static CutscenePlayer Instance { get; private set; }
         public static bool IsPlaying { get; private set; }
+        /// <summary>true while the letterbox bars should be drawn: the game draws them, not a canvas.</summary>
+        public static bool Letterbox { get; private set; }
+        /// <summary>true once the skip delay has passed, so the game can show the skip hint.</summary>
+        public static bool CanSkip { get { return IsPlaying && Instance != null && Time.unscaledTime >= Instance.skipVisibleAt; } }
 
         /// true when a cutscene starts, false when it ends. Use it to lock input, hide the HUD, pause AI.
         public static event Action<bool> CinematicStateChanged;
@@ -20,11 +24,9 @@ namespace Blackout.Cinematics
         public static event Action<string> Finished;
         /// fires when a shot starts, so the game's audio system can start its bed or one-shot.
         public static event Action<ShotData> ShotStarted;
+        /// fires with the cutscene's music cue id at the start, and with an empty string at the end.
+        public static event Action<string> MusicChanged;
 
-        /// <summary>true while the letterbox bars should be drawn: the game draws them, not a canvas.</summary>
-        public static bool Letterbox { get; private set; }
-        /// <summary>true once the skip delay has passed, so the game can show the skip hint.</summary>
-        public static bool CanSkip { get { return IsPlaying && Instance != null && Time.unscaledTime >= Instance.skipVisibleAt; } }
 
         Camera cam;
         Transform camT;
@@ -35,6 +37,7 @@ namespace Blackout.Cinematics
 
         Coroutine running;
         bool skipRequested;
+        bool musicStarted;
         float skipVisibleAt;
         float lastTapAt = -1f;
 
@@ -132,6 +135,13 @@ namespace Blackout.Cinematics
             return false;
         }
 
+        /// the cue IDs of a shot, already split. Empty array when the shot has no audio.
+        public static string[] CueIds(ShotData shot)
+        {
+            if (shot == null || string.IsNullOrEmpty(shot.audioCue)) return new string[0];
+            return shot.audioCue.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
+        }
+
         public static void Skip()
         {
             if (Instance == null || !IsPlaying) return;
@@ -165,6 +175,8 @@ namespace Blackout.Cinematics
             skipRequested = false;
             lastTapAt = -1f;
             if (CinematicStateChanged != null) CinematicStateChanged(true);
+            musicStarted = single == null;
+            if (musicStarted && MusicChanged != null) MusicChanged(data.music);
             Letterbox = data.letterbox;
             skipVisibleAt = Time.unscaledTime + Mathf.Max(0f, data.skipDelay);
 
@@ -197,6 +209,7 @@ namespace Blackout.Cinematics
                 PlayerPrefs.Save();
             }
 
+            if (musicStarted && MusicChanged != null) MusicChanged(string.Empty);
             if (CinematicStateChanged != null) CinematicStateChanged(false);
             if (Finished != null) Finished(data.id);
             if (onDone != null) onDone();

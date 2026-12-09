@@ -6,22 +6,35 @@
   "skippable": true,
   "skipDelay": 1.5,
   "letterbox": true,
+  "music": "MUS_EPILOGUE",
   "anchors": [
     {
       "name": "EP_A1",
-      "where": "على الرصيف قدام القعدة، وشه ناحية البحر"
+      "where": "على الرصيف قدام القعدة، وشه ناحية البحر",
+      "space": "outdoor",
+      "side": "pavement_before_table",
+      "faces": "at_sea"
     },
     {
       "name": "EP_A2",
-      "where": "جنب الطاولة، وشه ناحية القعدة"
+      "where": "جنب الطاولة، وشه ناحية القعدة",
+      "space": "outdoor",
+      "side": "beside_table",
+      "faces": "at_table"
     },
     {
       "name": "EP_A3",
-      "where": "فوق الطاولة، وشه ناحية الموبايل"
+      "where": "فوق الطاولة، وشه ناحية الموبايل",
+      "space": "outdoor",
+      "side": "above_table",
+      "faces": "down_at_phone"
     },
     {
       "name": "EP_A4",
-      "where": "قدام القعدة، وشه ناحية كريم وآدم"
+      "where": "قدام القعدة، وشه ناحية كريم وآدم",
+      "space": "outdoor",
+      "side": "in_front_of_table",
+      "faces": "at_karim_and_adam"
     }
   ],
   "shots": [
@@ -36,7 +49,9 @@
       "height": 1.6,
       "line": "",
       "speaker": "",
-      "audioCue": "موج هادي، كبايات، عيال بعيد",
+      "audioCue": "AMB_SEA_CALM,AMB_SEA_WAVES,SFX_CROWD_FAR",
+      "audioDesc": "موج هادي، كبايات، عيال بعيد",
+      "voKey": "",
       "note": "من EP_A1 واسعة على الكورنيش في الصبح. الشمس على البحر، وقعدة صغيرة على الرصيف.",
       "lineEn": "",
       "slowMoScale": 0.0,
@@ -54,7 +69,9 @@
       "height": 1.6,
       "line": "المدينة دي بتقوم كل مرة. عشان كده أنا لسه هنا.",
       "speaker": "عم صلاح",
-      "audioCue": "شاي بيتصب، ضحك واطي، موج",
+      "audioCue": "AMB_SEA_CALM,AMB_SEA_WAVES,SFX_TEA_POUR,SFX_CROWD_FAR",
+      "audioDesc": "شاي بيتصب، ضحك واطي، موج",
+      "voKey": "VO_EP_02",
       "note": "من EP_A2 لف بطيء حوالين الطاولة: كريم، سلمى، عم صلاح، يوسف، وآدم.",
       "lineEn": "",
       "slowMoScale": 0.0,
@@ -70,9 +87,11 @@
       "fovFrom": 55,
       "fovTo": 30,
       "height": 1.6,
-      "line": "«محمد سامح كان بيشتغل لحد أكبر».",
+      "line": "«محمد سامح كان بيشتغل لحد أكبر». الرقم ده مسجل باسم فرج أبو سليم.",
       "speaker": "سلمى",
-      "audioCue": "موبايل بيهتز، صمت",
+      "audioCue": "AMB_SEA_CALM,SFX_PHONE_VIBRATE",
+      "audioDesc": "موبايل بيهتز، صمت",
+      "voKey": "VO_EP_03",
       "note": "من EP_A3 تقريب عدسة على موبايل سلمى على الطاولة. رسالة من رقم مجهول.",
       "lineEn": "",
       "slowMoScale": 0.0,
@@ -90,7 +109,9 @@
       "height": 1.6,
       "line": "مش مهم. المهم إنك هنا.",
       "speaker": "كريم",
-      "audioCue": "موج، أذان بعيد، هوا",
+      "audioCue": "AMB_SEA_CALM,AMB_SEA_WAVES,SFX_PRAYER_FAR,AMB_WIND",
+      "audioDesc": "موج، أذان بعيد، هوا",
+      "voKey": "VO_EP_04",
       "note": "من EP_A4 الكاميرا بتبعد عن كريم وآدم والبحر وراهم، والشمس بتطلع في الكادر.",
       "lineEn": "",
       "slowMoScale": 0.0,

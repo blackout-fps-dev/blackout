@@ -1,0 +1,277 @@
+{
+  "cues": [
+    {
+      "id": "AMB_CATACOMBS",
+      "what": "صدى سراديب ونقط مية",
+      "source": "source",
+      "target": "tunnel reverb drip",
+      "count": 7
+    },
+    {
+      "id": "AMB_CITY_NIGHT",
+      "what": "مدينة ليل مطفية، همس بعيد",
+      "source": "repo",
+      "target": "amb_city",
+      "count": 12
+    },
+    {
+      "id": "AMB_FACTORY_HUM",
+      "what": "تكييف وماكينات بيدندن",
+      "source": "source",
+      "target": "factory room tone",
+      "count": 1
+    },
+    {
+      "id": "AMB_HARBOR",
+      "what": "رصيف مراكب: صفارات بعيدة وحبال",
+      "source": "repo",
+      "target": "amb_wind + SFX_SHIP_HORN",
+      "count": 5
+    },
+    {
+      "id": "AMB_INDOOR_TONE",
+      "what": "همس جوّه مبنى",
+      "source": "repo",
+      "target": "amb_wind واطي",
+      "count": 8
+    },
+    {
+      "id": "AMB_PORT_YARD",
+      "what": "رافعات وجنازير الساحة",
+      "source": "source",
+      "target": "port yard machinery distant",
+      "count": 8
+    },
+    {
+      "id": "AMB_RAIN_LIGHT",
+      "what": "مطر خفيف",
+      "source": "source",
+      "target": "rain light loop",
+      "count": 9
+    },
+    {
+      "id": "AMB_RAIN_ROOF",
+      "what": "مطر على الصاج",
+      "source": "source",
+      "target": "rain on metal roof",
+      "count": 1
+    },
+    {
+      "id": "AMB_SEA_CALM",
+      "what": "موج هادي",
+      "source": "source",
+      "target": "calm sea loop",
+      "count": 4
+    },
+    {
+      "id": "AMB_SEA_WAVES",
+      "what": "موج عالي على السور",
+      "source": "source",
+      "target": "sea waves stone wall",
+      "count": 12
+    },
+    {
+      "id": "AMB_THUNDER_FAR",
+      "what": "رعد بعيد",
+      "source": "source",
+      "target": "distant thunder",
+      "count": 3
+    },
+    {
+      "id": "AMB_WIND",
+      "what": "هوا",
+      "source": "repo",
+      "target": "amb_wind",
+      "count": 4
+    },
+    {
+      "id": "MUS_EPILOGUE",
+      "what": "بيد دافي للخاتمة",
+      "source": "derived",
+      "target": "MUS_INTRO",
+      "count": 1
+    },
+    {
+      "id": "MUS_TENSION",
+      "what": "بيد توتر للمطاردة",
+      "source": "derived",
+      "target": "MUS_INTRO",
+      "count": 7
+    },
+    {
+      "id": "SFX_BRAKE",
+      "what": "فرامل",
+      "source": "source",
+      "target": "brake squeal",
+      "count": 2
+    },
+    {
+      "id": "SFX_BULLET_METAL",
+      "what": "رصاص على حديد",
+      "source": "repo",
+      "target": "weapons + SFX_SPARK",
+      "count": 1
+    },
+    {
+      "id": "SFX_CASSETTE",
+      "what": "كاسيت بيغني",
+      "source": "derived",
+      "target": "MUS_INTRO (نفس التراك واطي ومفيه فلتر)",
+      "count": 2
+    },
+    {
+      "id": "SFX_CHAIN",
+      "what": "سلاسل وجنازير",
+      "source": "source",
+      "target": "chains metal",
+      "count": 2
+    },
+    {
+      "id": "SFX_CROWD_FAR",
+      "what": "ناس وعيال بعيد",
+      "source": "repo",
+      "target": "amb_city (جزء الناس)",
+      "count": 2
+    },
+    {
+      "id": "SFX_DOGS_BARK",
+      "what": "كلاب بتنبح",
+      "source": "source",
+      "target": "dogs barking distant",
+      "count": 1
+    },
+    {
+      "id": "SFX_DOOR_METAL",
+      "what": "باب حديد بيتقفل",
+      "source": "source",
+      "target": "metal door slam",
+      "count": 1
+    },
+    {
+      "id": "SFX_DOOR_WOOD",
+      "what": "باب خشب بيتقفل",
+      "source": "source",
+      "target": "wooden door",
+      "count": 4
+    },
+    {
+      "id": "SFX_FOOTSTEPS",
+      "what": "خطوات",
+      "source": "repo",
+      "target": "footsteps",
+      "count": 7
+    },
+    {
+      "id": "SFX_FREEZER_FROST",
+      "what": "صقيع وباب تجميد",
+      "source": "source",
+      "target": "freezer door frost",
+      "count": 1
+    },
+    {
+      "id": "SFX_GENERATOR",
+      "what": "مولّد بيدور",
+      "source": "source",
+      "target": "generator loop",
+      "count": 1
+    },
+    {
+      "id": "SFX_GLASS_BREAK",
+      "what": "قزاز بيتكسر",
+      "source": "source",
+      "target": "glass break",
+      "count": 3
+    },
+    {
+      "id": "SFX_GUNFIRE_FAR",
+      "what": "رصاص بعيد",
+      "source": "repo",
+      "target": "weapons (بعيد وواطي)",
+      "count": 4
+    },
+    {
+      "id": "SFX_KEY_METAL",
+      "what": "مفتاح على معدن",
+      "source": "source",
+      "target": "keys on metal",
+      "count": 2
+    },
+    {
+      "id": "SFX_PHONE_VIBRATE",
+      "what": "موبايل بيهتز",
+      "source": "source",
+      "target": "phone vibrate",
+      "count": 1
+    },
+    {
+      "id": "SFX_PRAYER_FAR",
+      "what": "أذان فجر بعيد",
+      "source": "source",
+      "target": "distant fajr adhan",
+      "count": 2
+    },
+    {
+      "id": "SFX_RADIO_STATIC",
+      "what": "راديو مشوّش",
+      "source": "source",
+      "target": "radio static",
+      "count": 4
+    },
+    {
+      "id": "SFX_SHIP_HORN",
+      "what": "صفارة سفينة",
+      "source": "source",
+      "target": "ship horn distant",
+      "count": 6
+    },
+    {
+      "id": "SFX_SIGN_CREAK",
+      "what": "يافطة بتزيق",
+      "source": "source",
+      "target": "metal sign creak",
+      "count": 1
+    },
+    {
+      "id": "SFX_SPARK",
+      "what": "شرر كهربا",
+      "source": "source",
+      "target": "electric spark",
+      "count": 1
+    },
+    {
+      "id": "SFX_TEA_POUR",
+      "what": "شاي بيتصب",
+      "source": "source",
+      "target": "pouring tea",
+      "count": 1
+    },
+    {
+      "id": "SFX_TRAM",
+      "what": "فرامل وموتور ترام",
+      "source": "source",
+      "target": "tram pass by",
+      "count": 2
+    },
+    {
+      "id": "SFX_TUKTUK",
+      "what": "موتور توك توك وفرامل",
+      "source": "source",
+      "target": "tuk tuk engine",
+      "count": 1
+    },
+    {
+      "id": "SFX_WATER_LAP",
+      "what": "مية بتتحرك",
+      "source": "source",
+      "target": "water drip echo",
+      "count": 5
+    },
+    {
+      "id": "SFX_WOOD_CREAK",
+      "what": "خشب بيطقطق",
+      "source": "source",
+      "target": "wood creak",
+      "count": 3
+    }
+  ]
+}

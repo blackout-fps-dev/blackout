@@ -6,22 +6,35 @@
   "skippable": true,
   "skipDelay": 1.5,
   "letterbox": true,
+  "music": "MUS_TENSION",
   "anchors": [
     {
       "name": "HM_A1",
-      "where": "الشارع قدام العمارة، وشه ناحية الواجهة"
+      "where": "الشارع قدام العمارة، وشه ناحية الواجهة",
+      "space": "outdoor",
+      "side": "street_before_building",
+      "faces": "at_facade"
     },
     {
       "name": "HM_A2",
-      "where": "آخر الشارع، وشه ناحية العمارة"
+      "where": "آخر الشارع، وشه ناحية العمارة",
+      "space": "outdoor",
+      "side": "street_far_end",
+      "faces": "toward_building"
     },
     {
       "name": "HM_A3",
-      "where": "السطح جنب صندوق الذخيرة، وشه ناحية السلّم"
+      "where": "السطح جنب صندوق الذخيرة، وشه ناحية السلّم",
+      "space": "outdoor",
+      "side": "roof_by_ammo_crate",
+      "faces": "at_roof_stair"
     },
     {
       "name": "HM_A4",
-      "where": "جوه باب العمارة عند أول درجة، وشه طالع السلّم"
+      "where": "جوه باب العمارة عند أول درجة، وشه طالع السلّم",
+      "space": "indoor",
+      "side": "building_door_first_step",
+      "faces": "up_stairs"
     }
   ],
   "shots": [
@@ -36,7 +49,9 @@
       "height": 1.6,
       "line": "الحي ده بيحمي بعضه.",
       "speaker": "كريم",
-      "audioCue": "مولّد بيدور، أبواب بتتقفل، مية في حنفية",
+      "audioCue": "AMB_CITY_NIGHT,SFX_GENERATOR,SFX_WATER_LAP",
+      "audioDesc": "مولّد بيدور، أبواب بتتقفل، مية في حنفية",
+      "voKey": "VO_HM_01",
       "note": "من HM_A1 الكاميرا تطلع على العمارة. الشبابيك بتنوّر واحد ورا التاني، وآخر شباك بيفضل مطفى.",
       "lineEn": "",
       "slowMoScale": 0.0,
@@ -54,7 +69,9 @@
       "height": 1.6,
       "line": "النهاردة الدور عليك.",
       "speaker": "كريم",
-      "audioCue": "خطوات كتير، كلاب بتنبح",
+      "audioCue": "AMB_CITY_NIGHT,SFX_FOOTSTEPS,SFX_DOGS_BARK",
+      "audioDesc": "خطوات كتير، كلاب بتنبح",
+      "voKey": "VO_HM_02",
       "note": "من HM_A2 الكاميرا على مستوى الأرض، ظلال رجالة بتمشي في آخر الشارع والنور بيتقطع معاهم.",
       "lineEn": "",
       "slowMoScale": 0.0,
@@ -72,7 +89,9 @@
       "height": 1.6,
       "line": "",
       "speaker": "",
-      "audioCue": "معدن، مخزن بيتفتح",
+      "audioCue": "AMB_CITY_NIGHT",
+      "audioDesc": "معدن، مخزن بيتفتح",
+      "voKey": "",
       "note": "من HM_A3 الكاميرا على السطح: صندوق ذخيرة مفتوح، رشاش، وأكياس رمل مستعجلة.",
       "lineEn": "",
       "slowMoScale": 0.0,
@@ -90,7 +109,9 @@
       "height": 1.6,
       "line": "",
       "speaker": "",
-      "audioCue": "ضربة على الباب، سكوت",
+      "audioCue": "AMB_INDOOR_TONE,SFX_DOOR_WOOD",
+      "audioDesc": "ضربة على الباب، سكوت",
+      "voKey": "",
       "note": "من HM_A4 الكاميرا على السلّم من جوه باب العمارة. النور بيقطع في الطابق اللي فوق، والصوت بيسكت.",
       "lineEn": "",
       "slowMoScale": 0.0,
