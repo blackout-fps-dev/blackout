@@ -92,7 +92,9 @@ public partial class FpsGame : MonoBehaviour
         public float aimT; public bool aimed;
         // perception is time sliced: canSee is what the last slice saw, and senseT is when the next
         // slice runs. A squad of twelve then costs a couple of rays a frame instead of twelve.
-        public bool canSee; public float senseT; public Vector3 senseTp; }
+        public bool canSee; public float senseT; public Vector3 senseTp;
+        // how long until he next checks whether he is crossing open ground
+        public float coverT; }
     readonly List<Enemy> enemies = new List<Enemy>();
     // how often the straight line to a goal was blocked, how often a side worked instead, and the
     // side angles that are tried. Numbers in the build log instead of "they look frozen".
@@ -2185,8 +2187,11 @@ public partial class FpsGame : MonoBehaviour
                 foreach (var o in enemies) if (o.hp > 0f && o.team == e.team && o.hp > bestHp) { bestHp = o.hp; lead = o; }
                 // one man short is still a squad that pushes: Cover is for being properly outnumbered
                 bool strong = mates + 1 >= foes;
+                // the squad's standing order is read off the fight, not rolled: outnumbered means
+                // hold what you have, and a squad that is on top pushes or comes round the side
+                // depending on how hard the player is making them work
                 squadOrder[e.team] = strong
-                    ? (UnityEngine.Random.value < Mathf.Lerp(0.45f, 0.82f, aiAggro) ? AIState.Advance : AIState.Flank)
+                    ? (aiAggro > 0.5f ? AIState.Advance : AIState.Flank)
                     : AIState.Cover;
                 squadWave[e.team] = UnityEngine.Random.Range(2.5f, 4.5f);
                 if (lead != null) Say(lead, squadOrder[e.team] == AIState.Advance ? cCallMove : cCallCover, 0.9f, 0f);
@@ -2194,7 +2199,9 @@ public partial class FpsGame : MonoBehaviour
             AIState order = squadOrder[e.team];
             if (e.think <= 0f)
             {
-                e.think = UnityEngine.Random.Range(0.55f, 1.15f);
+                // a man forty metres away is not the fight: he thinks less often, which is the
+                // cheapest frame time on a phone there is and looks no different from the front
+                e.think = d > 45f ? UnityEngine.Random.Range(1.5f, 2.5f) : UnityEngine.Random.Range(0.55f, 1.15f);
                 AIState next = e.st;
                 bool hurt = e.hp < 32f, outnumbered = foes > mates + 1;
                 bool alone = mateNear > 14f;
@@ -2203,15 +2210,48 @@ public partial class FpsGame : MonoBehaviour
                 else if (!canSee && e.aware > 0.2f && e.lastSeen > 0.5f && e.lastSeen < 7f) next = AIState.Alert;
                 else if (e.nadeCd <= 0f && !canSee && e.lastSeen < 4f && d > 9f && d < 26f) next = AIState.Grenade;
                 else if (alone && !canSee) next = AIState.Cover;                    // regroup, never wander off alone
-                else if (canSee && d < 16f) next = alone ? AIState.Cover : AIState.Advance;
-                else if (order == AIState.Cover) next = canSee ? AIState.Suppress : AIState.Cover;
-                else if (order == AIState.Flank)
-                    next = canSee ? AIState.Suppress
-                                  : (UnityEngine.Random.value < 0.5f ? AIState.Flank : AIState.Advance);
-                else if (canSee) next = outnumbered ? (UnityEngine.Random.value < Mathf.Lerp(0.6f, 0.3f, aiAggro) ? AIState.Cover : AIState.Suppress)
-                                                    : (UnityEngine.Random.value < Mathf.Lerp(0.35f, 0.14f, aiAggro) ? AIState.Cover : AIState.Advance);
-                else if (e.lastSeen < 9f) next = UnityEngine.Random.value < 0.4f ? AIState.Flank : AIState.Advance;
-                else next = AIState.Advance;                     // nothing to hide from yet: he patrols
+                else
+                {
+                    // ---- DETERMINISTIC CHOICE. What made the squad read as men who could not make
+                    // up their minds was this: the branches below were dice rolls, so the same
+                    // situation gave a different answer every time. Nothing here rolls. Each state is
+                    // scored from numbers the man can actually see - the distance, whether he has eyes
+                    // on you, how many mates are still up, whether his pair already has the trigger -
+                    // and the highest score wins. Ties fall to cover, then suppression, then the
+                    // flank, then the advance, always in that order.
+                    float sCov = 0f, sSup = 0f, sFlk = 0f, sAdv = 0f;
+                    if (canSee)
+                    {
+                        sSup = e.pairShooter ? 1.6f : 0.15f;          // the man with the trigger pins you
+                        sFlk = e.pairShooter ? 0.15f : 1.8f;          // his partner comes round the side
+                        sAdv = (d > 12f ? 1.3f : 0.8f) * (outnumbered ? 0.5f : 1f);
+                        sCov = outnumbered ? 1.5f : 0.5f;
+                    }
+                    else
+                    {
+                        sAdv = 1.5f;                                  // he walks to where you were
+                        sFlk = e.lastSeen < 9f ? 1.2f : 0.3f;
+                        sCov = alone ? 1.4f : 0.35f;
+                        sSup = 0f;
+                    }
+                    // the squad's standing order tilts the choice without dictating it
+                    if (order == AIState.Cover) { sCov *= 1.35f; sSup *= 1.2f; }
+                    else if (order == AIState.Flank) { sFlk *= 1.35f; }
+                    else { sAdv *= 1.3f; }
+                    // what he is and how he is built, fixed, not rolled: an armoured man would rather
+                    // stand and keep firing than duck, a scout would rather come round the side than
+                    // walk up the middle, a pusher treats cover as a step on the way in and a careful
+                    // man treats an advance as something to do from behind something
+                    if (e.kind == 2) { sSup += 0.8f; sCov -= 0.3f; }
+                    if (e.kind == 1) { sFlk += 0.8f; }
+                    if (e.temper == 0) { sAdv += 0.5f; sFlk += 0.3f; }
+                    else { sCov += 0.6f; sSup += 0.4f; sAdv -= 0.4f; }
+                    if (alone) sAdv -= 0.6f;
+                    next = AIState.Cover; float best = sCov;
+                    if (sSup > best) { best = sSup; next = AIState.Suppress; }
+                    if (sFlk > best) { best = sFlk; next = AIState.Flank; }
+                    if (sAdv > best) { best = sAdv; next = AIState.Advance; }
+                }
                 // a state that is overruled every second reads as a man who cannot make up his mind.
                 // Anything that is not urgent holds for a second and a half, a man searching for a
                 // noise keeps searching until he has covered the ground, and a man behind cover stays
@@ -2220,28 +2260,17 @@ public partial class FpsGame : MonoBehaviour
                 if (!urgent && e.stT < 0.9f) next = e.st;
                 if (e.st == AIState.Alert && !canSee && e.stT < 4f) next = AIState.Alert;
                 if (e.st == AIState.Cover && !canSee && e.stT < 2.5f) next = AIState.Cover;
-                // a scout would rather come round the side than walk up the middle, and an armoured
-                // man would rather stand and keep firing than duck behind something
-                if (e.kind == 1 && next == AIState.Advance && UnityEngine.Random.value < 0.45f) next = AIState.Flank;
-                if (e.kind == 2 && next == AIState.Cover && UnityEngine.Random.value < 0.5f) next = AIState.Suppress;
-                // TEMPERAMENT. The pusher treats cover as a step on the way in; the careful man treats
-                // an advance as something to do from behind something and never walks into your face.
-                // Both still use cover, which is the line he drew.
-                if (e.temper == 0)
-                {
-                    if (next == AIState.Cover && canSee && !hurt && UnityEngine.Random.value < 0.55f)
-                        next = UnityEngine.Random.value < 0.5f ? AIState.Advance : AIState.Flank;
-                }
-                else
-                {
-                    if (next == AIState.Advance && !hurt)
-                        next = UnityEngine.Random.value < 0.65f ? AIState.Suppress : AIState.Cover;
-                    if (canSee && d < 9f && !hurt) next = AIState.Cover;
-                }
+                // kind and temperament are folded into the score above now, so there is nothing left
+                // to roll here. One hard rule survives, because it is the line he drew: the careful
+                // man does not stand in your face at nine metres whatever the score says.
+                if (e.temper != 0 && canSee && d < 9f && !hurt) next = AIState.Cover;
                 if (next != e.st)
                 {
                     if (actLogs < 160) { actLogs++; Debug.Log("SOLDIER ACT " + e.t.name + " " + e.role + " " + e.st + "->" + next + " seen=" + (canSee ? 1 : 0) + " aware=" + e.aware.ToString("0.00") + " d=" + d.ToString("0") + " mag=" + e.mag + " react=" + e.react.ToString("0.00")); }
-                    e.st = next; e.stT = 0f; e.cover = Vector3.zero; e.peek = Vector3.zero; e.flankSide = UnityEngine.Random.value < 0.5f ? -1 : 1;
+                    e.st = next; e.stT = 0f; e.cover = Vector3.zero; e.peek = Vector3.zero;
+                    // fixed per man rather than rolled, so the two men of a pair split left and right
+                    // and the same man always comes round the same side
+                    e.flankSide = ((e.pair + e.kind) & 1) == 0 ? -1 : 1;
                     e.supA = Vector3.zero; e.supB = Vector3.zero; e.supToB = false;
                     // the man who is about to run asks the one with the trigger to keep firing
                     if ((next == AIState.Cover || next == AIState.Flank) && !e.pairShooter) SoldierVoice.Say(SoldierVoice.Line.Cover);
@@ -2362,6 +2391,28 @@ public partial class FpsGame : MonoBehaviour
                         }
                     }
                     goal = advGoal; move = Vector3.Distance(ep, advGoal) > 2.5f;
+                    // COVER ON THE WAY. A man crossing an open room in a straight line is the
+                    // clearest "that is not a soldier" there is. Every second and a half he asks one
+                    // question: am I in the open, and is there something to duck behind within six
+                    // metres that is closer to you than I am? If there is he takes it, fires from it,
+                    // and carries on from there. Never in the last eight metres, so he does not stop
+                    // short of the man he is coming for.
+                    e.coverT -= dt;
+                    if (e.coverT <= 0f && Vector3.Distance(ep, advGoal) > 8f)
+                    {
+                        e.coverT = 1.5f;
+                        bool exposed = !Physics.Linecast(tp + Vector3.up * 1.5f, ep + Vector3.up * 1.15f, NavMask, QueryTriggerInteraction.Ignore);
+                        if (exposed)
+                        {
+                            var spot = FindCover(ep, tp, 6.5f);
+                            if (spot != ep && Vector3.Distance(spot, tp) < Vector3.Distance(ep, tp) - 1.5f)
+                            {
+                                e.cover = spot; e.peek = Vector3.zero;
+                                e.st = AIState.Cover; e.stT = 0f;
+                                break;
+                            }
+                        }
+                    }
                     if (move)
                     {
                         // walk the map's waypoint graph instead of straight into a wall: the metro
@@ -2559,9 +2610,12 @@ public partial class FpsGame : MonoBehaviour
                     if (clear)
                         // a squad that is hunting the player moves at a jog, which is what puts a run
                         // in the animation and closes the map instead of strolling across it
+                        // SPEED BY DISTANCE. Far away he runs, in the middle he jogs, close he
+                        // walks with the weapon up. One speed for every situation is what made the
+                        // whole squad look like it was on rails.
                         wantSpeed = e.st == AIState.Alert ? e.spd * 0.55f
-                                 : hunting ? e.spd * 1.15f
-                                 : (e.alert ? e.spd * 1.1f : e.spd * 0.85f);
+                                 : hunting ? e.spd * 1.35f
+                                 : (d > 20f ? e.spd * 1.35f : d > 8f ? e.spd * 1.05f : e.spd * 0.65f);
                     if (!canSee && !faceThreat)
                     {
                         float turn = e.cur > 2.5f ? 4.5f : 7f;
