@@ -5906,6 +5906,30 @@ public partial class FpsGame : MonoBehaviour
         lev.transform.localScale = new Vector3(0.008f, 0.062f, 0.014f);
         lev.GetComponent<Renderer>().sharedMaterial = matDark;
         lev.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        // the bottom of the body and the pin ring: two more primitives, and the thing stops reading as
+        // a tin can with a stick on it. At most three are alive at once, so it costs nothing
+        var foot = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        Destroy(foot.GetComponent<Collider>());
+        foot.transform.SetParent(go.transform, false);
+        foot.transform.localPosition = new Vector3(0f, -0.043f, 0f);
+        foot.transform.localScale = new Vector3(0.062f, 0.006f, 0.062f);
+        foot.GetComponent<Renderer>().sharedMaterial = matDark;
+        foot.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        var band = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        Destroy(band.GetComponent<Collider>());
+        band.transform.SetParent(go.transform, false);
+        band.transform.localPosition = new Vector3(0f, 0.012f, 0f);
+        band.transform.localScale = new Vector3(0.077f, 0.004f, 0.077f);
+        band.GetComponent<Renderer>().sharedMaterial = matGun;
+        band.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        var ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        Destroy(ring.GetComponent<Collider>());
+        ring.transform.SetParent(go.transform, false);
+        ring.transform.localPosition = new Vector3(0.030f, 0.050f, 0f);
+        ring.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+        ring.transform.localScale = new Vector3(0.022f, 0.003f, 0.022f);
+        ring.GetComponent<Renderer>().sharedMaterial = matDark;
+        ring.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         var v = cam.forward * 16.5f + Vector3.up * 2.9f + cc.velocity * 0.5f;
         grenades.Add(new Gren { t = go.transform, v = v, fuse = 2.9f });
         if (Sfx.I != null) Sfx.I.GrenadeThrow();
