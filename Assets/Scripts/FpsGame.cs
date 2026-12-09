@@ -2745,11 +2745,48 @@ public partial class FpsGame : MonoBehaviour
         if (hd.sqrMagnitude > 0.01f) { hitDirDeg = Mathf.DeltaAngle(yaw, Mathf.Atan2(hd.x, hd.z) * Mathf.Rad2Deg); hitDirT = 1.4f; }
         if (FpsSettings.shake > 0) { shakeAmp = Mathf.Max(shakeAmp, FpsSettings.shake == 2 ? 0.55f : 0.3f); shakeT = Mathf.Max(shakeT, 0.16f); }
         SoldierVoice.Say(SoldierVoice.Line.Hurt);   // the player's own grunt when he is hit
+        // the round landing on him, not just the screen flashing red: a gasp that gets shorter and
+        // louder the closer he is to going down
+        if (Sfx.I != null) Sfx.I.Pain(health);
         if (health <= 0 && !dead)
         {
             health = 0; dead = true; deadT = 0; Progress.EndRound(kills);
+            BeginDeath();
             lives--;
             if (lives <= 0) { matchWon = false; SetState(St.Over); }
+        }
+    }
+
+    // ---- DEATH. It used to be a cut: the frame froze, the update returned, and two and a half
+    // seconds later the man was standing again with no fall and no sound. Now the camera goes down
+    // with him: the knees give first, the head tips over to one side, the rifle drops out of frame,
+    // and the last thing heard is his own gasp and the weight of him hitting the floor.
+    Vector3 dCamPos0, dCamEul0, dWpnPos0, dWpnEul0;
+    void BeginDeath()
+    {
+        dCamPos0 = camRig != null ? camRig.localPosition : Vector3.zero;
+        dCamEul0 = camRig != null ? camRig.localRotation.eulerAngles : Vector3.zero;
+        if (weapon != null) { dWpnPos0 = weapon.localPosition; dWpnEul0 = weapon.localRotation.eulerAngles; }
+        if (Sfx.I != null) { Sfx.I.Pain(0f); Sfx.I.Gibs(); }
+        SoldierVoice.Say(SoldierVoice.Line.Hurt);
+    }
+
+    void TickDeath(float dt)
+    {
+        float k = Mathf.Clamp01(deadT / 1.15f);
+        float e = 1f - Mathf.Pow(1f - k, 3f);            // fast at first, settling as he lands
+        float roll = Mathf.Clamp01((deadT - 0.35f) / 0.8f);
+        if (camRig != null)
+        {
+            camRig.localPosition = new Vector3(dCamPos0.x * (1f - e), Mathf.Lerp(dCamPos0.y, 0.30f, e), dCamPos0.z);
+            camRig.localRotation = Quaternion.Euler(
+                Mathf.LerpAngle(dCamEul0.x, dCamEul0.x - 26f, e), 0f,
+                Mathf.LerpAngle(dCamEul0.z, 58f, Mathf.SmoothStep(0f, 1f, roll)));
+        }
+        if (weapon != null)
+        {
+            weapon.localPosition = Vector3.Lerp(dWpnPos0, dWpnPos0 + new Vector3(0.06f, -0.5f, -0.12f), e);
+            weapon.localRotation = Quaternion.Slerp(Quaternion.Euler(dWpnEul0), Quaternion.Euler(dWpnEul0 + new Vector3(58f, 18f, 35f)), e);
         }
     }
 
@@ -4201,6 +4238,7 @@ public partial class FpsGame : MonoBehaviour
         {
             if (Sfx.I != null) Sfx.I.Vitals(0f, false);
             deadT += dt;
+            TickDeath(dt);
             if (deadT > 2.5f) Respawn();
             return;
         }
