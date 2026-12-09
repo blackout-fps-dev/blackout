@@ -14,15 +14,18 @@ using UnityEditor.Build;
 // target asks for and handed to PlayerSettings, which is the supported way and produces the
 // adaptive icon on its own.
 //
-// The set is CRIMSON SLASH, chosen on the phone at 2:35: five finished squares (48 to 192), an
-// adaptive foreground and background at 432, a 512 that only the store uses, and a simplified 512
-// kept as the master for any size the set does not carry. They live in Assets/Branding and not in
-// ProjectSettings, because this repository keeps no ProjectSettings.asset at all: every player
-// setting is written at build time by BuildScript.ApplySettings, so an icon saved into that asset
-// would not exist on the builder and the build would pack Unity's default mark instead.
+// The set is the BLACKOUT emblem from the front end kit: five finished squares (48 to 192), an
+// adaptive foreground and background at 432, a 512 that only the store uses, and the 1024 master it
+// was all scaled from. They live in Assets/Branding and not in ProjectSettings, because this
+// repository keeps no ProjectSettings.asset at all: every player setting is written at build time by
+// BuildScript.ApplySettings, so an icon saved into that asset would not exist on the builder and the
+// build would pack Unity's default mark instead.
+//
+// The previous CRIMSON SLASH set is kept whole in Assets/Branding/crimson. Switching back is one
+// constant: point Branding at that folder, or copy its files over these.
 public static class AppIcon
 {
-    const string Source = "Assets/Editor/AppIconSource.png";   // the old helmet, still the splash mark
+    const string Source = "Assets/Branding/icon_master.png";   // the 1024 master every size is scaled from
     const string Branding = "Assets/Branding";
     const string Dir = "Assets/AppIcons";
     static readonly int[] Sizes = { 48, 72, 96, 144, 192 };
