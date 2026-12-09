@@ -5828,7 +5828,7 @@ public partial class FpsGame : MonoBehaviour
         {
             bool u = i == 1; var rr = new Rect(px0 + i * (pw + W * 0.03f), top, pw, ph);
             RBox(rr, new Color(0.03f, 0.04f, 0.06f, 1f), 12);
-            Txt(new Rect(rr.x + 10, rr.y + 4, pw, FS(0.04f)), !Level.HasUnderground ? "YARD" : u ? Loc.T("map.underground.full") : Loc.T("map.street.full"), sMid, FS(0.03f), new Color(1, 1, 1, 0.7f), TextAnchor.MiddleLeft);
+            Txt(new Rect(rr.x + 10, rr.y + 4, pw, FS(0.04f)), !Level.HasUnderground ? Level.Name : u ? Loc.T("map.underground.full") : Loc.T("map.street.full"), sMid, FS(0.03f), new Color(1, 1, 1, 0.7f), TextAnchor.MiddleLeft);
             Vector2 c = !Level.HasUnderground ? new Vector2(0, 0) : u ? new Vector2(0, -22) : new Vector2(0, 5);
             float zr = !Level.HasUnderground ? 78f : u ? 82f : 150f, xr = !Level.HasUnderground ? 78f : u ? 96f : 142f;
             float s = Mathf.Min((ph - FS(0.06f)) / zr, pw / xr);
