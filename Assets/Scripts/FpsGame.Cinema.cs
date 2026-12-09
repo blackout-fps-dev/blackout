@@ -3,13 +3,29 @@ using Blackout.Cinematics;
 
 // ============================================================ CINEMATICS
 // The cutscene package plays by moving the game camera along the shots in its JSON. This file
-// draws the line it is saying in the game's own subtitle bar, in the language the player picked.
-// The input lock and the hidden HUD are one check each in FpsGame.cs and FpsGame.Cinema is not
-// in that path: nothing here runs unless a cutscene is playing.
+// draws what the cutscene needs on screen: the letterbox bars, the skip hint, and the line it is
+// saying in the game's own subtitle bar, in the language the player picked.
+// Nothing here runs unless a cutscene is playing.
 public partial class FpsGame
 {
     void DrawCineSub()
     {
+        float W = Screen.width, H = Screen.height;
+
+        // the bars are drawn with the game's own UI: the package must not pull a canvas in
+        if (CutscenePlayer.Letterbox)
+        {
+            float bar = H * 0.11f;
+            Fill(new Rect(0f, 0f, W, bar), Color.black);
+            Fill(new Rect(0f, H - bar, W, bar), Color.black);
+        }
+
+        if (CutscenePlayer.CanSkip)
+        {
+            var btn = new Rect(W - W * 0.24f, H * 0.90f, W * 0.20f, H * 0.06f);
+            if (ParaBtn(btn, Loc.T("intro.skip"), false, false)) CutscenePlayer.Skip();
+        }
+
         if (FpsSettings.subtitles == 0) return;
         string ar = CinemaHooks.Ar, en = CinemaHooks.En;
         if (string.IsNullOrEmpty(ar) && string.IsNullOrEmpty(en)) return;
@@ -20,7 +36,6 @@ public partial class FpsGame
         if (string.IsNullOrEmpty(s)) s = wantArabic ? en : ar;
         if (string.IsNullOrEmpty(s)) return;
 
-        float W = Screen.width, H = Screen.height;
         var band = new Rect(W * 0.06f, H * 0.78f, W * 0.88f, H * 0.14f);
         Fill(band, new Color(0f, 0f, 0f, 0.42f));
         var inner = new Rect(band.x + W * 0.02f, band.y + H * 0.015f, band.width - W * 0.04f, band.height - H * 0.03f);

@@ -21,9 +21,10 @@ namespace Blackout.Cinematics
         /// fires when a shot starts, so the game's audio system can start its bed or one-shot.
         public static event Action<ShotData> ShotStarted;
 
-        public RectTransform barTop;
-        public RectTransform barBottom;
-        public GameObject skipButton;
+        /// <summary>true while the letterbox bars should be drawn: the game draws them, not a canvas.</summary>
+        public static bool Letterbox { get; private set; }
+        /// <summary>true once the skip delay has passed, so the game can show the skip hint.</summary>
+        public static bool CanSkip { get { return IsPlaying && Instance != null && Time.unscaledTime >= Instance.skipVisibleAt; } }
 
         Camera cam;
         Transform camT;
@@ -59,9 +60,6 @@ namespace Blackout.Cinematics
         void Update()
         {
             if (!IsPlaying) return;
-
-            if (skipButton != null && !skipButton.activeSelf && Time.unscaledTime >= skipVisibleAt)
-                skipButton.SetActive(true);
 
             if (Input.GetKeyDown(KeyCode.Escape))
             {
@@ -167,9 +165,8 @@ namespace Blackout.Cinematics
             skipRequested = false;
             lastTapAt = -1f;
             if (CinematicStateChanged != null) CinematicStateChanged(true);
-            SetBars(data.letterbox);
+            Letterbox = data.letterbox;
             skipVisibleAt = Time.unscaledTime + Mathf.Max(0f, data.skipDelay);
-            if (skipButton != null) skipButton.SetActive(false);
 
             ShotData[] shots = single != null ? new ShotData[] { single } : data.shots;
             bool isMoment = single != null;
@@ -189,8 +186,7 @@ namespace Blackout.Cinematics
             camT.rotation = savedRot;
             cam.fieldOfView = savedFov;
             ResumeCameraBehaviours();
-            SetBars(false);
-            if (skipButton != null) skipButton.SetActive(false);
+            Letterbox = false;
 
             IsPlaying = false;
             running = null;
@@ -404,10 +400,5 @@ namespace Blackout.Cinematics
             pausedBehaviours.Clear();
         }
 
-        void SetBars(bool on)
-        {
-            if (barTop != null) barTop.gameObject.SetActive(on);
-            if (barBottom != null) barBottom.gameObject.SetActive(on);
-        }
     }
 }
