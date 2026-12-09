@@ -54,8 +54,18 @@ public static class SoldierVoice
             // street, so they must not fade with distance or pan with the camera.
             src.spatialBlend = 0f;
             src.volume = 1f;
-            src.bypassEffects = true;
+            // the source filters are the radio, so they have to run: bypassEffects would skip them.
+            // The listener effects stay off, so a reverb zone later does not put the squad inside it
+            src.bypassEffects = false;
             src.bypassListenerEffects = true;
+            // A set, not a man standing beside him: everything above 3.2 kHz is gone, and a little
+            // distortion and drive puts the line through a handheld radio. Both are built-in Unity
+            // filters, so this costs one low-pass and one waveshaper per line, not a new asset.
+            var lp = go.AddComponent<AudioLowPassFilter>();
+            lp.cutoffFrequency = 3200f;
+            lp.lowpassResonanceQ = 0.7f;
+            var clip = go.AddComponent<AudioDistortionFilter>();
+            clip.distortionLevel = 0.12f;
         }
         if (loadedGender == gender) return;
         loadedGender = gender;

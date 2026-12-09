@@ -127,7 +127,7 @@ public partial class FpsGame : MonoBehaviour
     // He asked for the yard in daylight and for the soldiers to stop talking. Both are one switch so
     // either can be put back without hunting through the file.
     public static readonly bool DayLight = true;
-    const bool SquadVoiceOn = false;
+    const bool SquadVoiceOn = true;
     // how many soldiers a side has. This is the single most expensive thing on a phone, so it is
     // what the quality preset scales: 3 a side on the lowest, 6 on ultra. Set from FpsSettings.preset
     // before the squad is spawned.
