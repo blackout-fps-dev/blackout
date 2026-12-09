@@ -314,7 +314,7 @@ public class Human
     // the ground. At 1.3 the jog clip tops out at JogSpeed * 1.3 = 4.4 m/s, and the AI runs at up to
     // 5.0 (3.7 * 1.35), so the fastest men slid. 1.6 lets the clip follow a man up to 5.4 m/s, which
     // covers every soldier class, and the AI is capped at the same number from its side.
-    public float clipRateMin = 0.75f, clipRateMax = 1.6f;
+    public float clipRateMin = 0.75f, clipRateMax = 2.05f;
     public float groundSpeed;              // measured from root movement, m/s
     // CROUCH: set by the caller. While true and he is just standing or moving (not aiming, firing, hit
     // or dead) the Crouch_Idle_Loop and Crouch_Fwd_Loop clips from the same clip library replace the
@@ -420,7 +420,7 @@ public class Human
         int[] dirFallback =
         {
             2, 9, 2,              // Jump <- Run, Fall <- Jump, Land <- Run
-            1, 1, 1, 1, 1, 2,     // StrafeL/R, WalkL/R, Back <- Walk, RunBack <- Run
+            2, 2, 1, 1, 1, 2,     // StrafeL/R <- Run (the rate code authors them at jog speed), WalkL/R, Back <- Walk, RunBack <- Run
             8, 8, 8               // CrouchBack/Left/Right <- CrouchWalk
         };
         for (int i = 0; i < dirFallback.Length; i++)
@@ -442,8 +442,11 @@ public class Human
         if (n.Contains("crouch_walk_right")) return (int)A.CrouchRight;
         if (n.Contains("crouch_walk_left")) return (int)A.CrouchLeft;
         if (n.Contains("crouch_walk")) return (int)A.CrouchWalk;
+        if (n.Contains("crouch_back")) return (int)A.CrouchBack;
         if (n.Contains("crouch_idle") || n.Contains("crouch")) return (int)A.CrouchIdle;
         if (n.Contains("walk_back")) return (int)A.Back;
+        if (n.Contains("walk_left")) return (int)A.WalkL;
+        if (n.Contains("walk_right")) return (int)A.WalkR;
         if (n.Contains("run_back")) return (int)A.RunBack;
         if (n.Contains("strafe_right")) return (int)A.StrafeR;
         if (n.Contains("strafe_left")) return (int)A.StrafeL;
@@ -1257,6 +1260,9 @@ public class Human
                     float authored = 0f;
                     if (i == 1 || i == (int)A.WalkL || i == (int)A.WalkR || i == (int)A.Back) authored = WalkSpeed;
                     else if (i == 2 || i == (int)A.StrafeL || i == (int)A.StrafeR || i == (int)A.RunBack) authored = JogSpeed;
+                    // the crouch set walks at 0.55 of the walk top, and with no authored speed its rate
+                    // stayed at 1.0, so a fast crouch-walk slid the feet the same way the strafes did
+                    else if (i == (int)A.CrouchWalk || i == (int)A.CrouchBack || i == (int)A.CrouchLeft || i == (int)A.CrouchRight) authored = WalkSpeed * 0.55f;
                     if (authored > 0f) rate = Mathf.Clamp(groundSpeed / authored, clipRateMin, clipRateMax);
                 }
                 tm[i] += dt * rate;

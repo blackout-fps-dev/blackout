@@ -4824,6 +4824,17 @@ public partial class FpsGame : MonoBehaviour
                 if (wpnRend != null) for (int i = 0; i < wpnRend.Length; i++) if (wpnRend[i] != null) wpnRend[i].enabled = true;
             }
         }
+        // Nothing may leave the game's own rifle hidden. The restore inside the rigOk block above only
+        // runs while the rig is Ready; if the rig is destroyed or rebuilt mid-match (respawn, loadout
+        // change) that block never runs and the renderers stay off, which is a player with no weapon
+        // and no hands in frame. So the restore lives here, outside every condition.
+        if (!useRig && modelRifleOn)
+        {
+            modelRifleOn = false;
+            if (wpnRend == null || wpnRend.Length == 0 || wpnRend[0] == null)
+                wpnRend = weapon != null ? weapon.GetComponentsInChildren<Renderer>(true) : null;
+            if (wpnRend != null) for (int i = 0; i < wpnRend.Length; i++) if (wpnRend[i] != null) wpnRend[i].enabled = true;
+        }
         if (useRig)
         {
             if (handsGripOverride < 0)
@@ -5061,6 +5072,7 @@ public partial class FpsGame : MonoBehaviour
         {
             if (Input.GetKeyDown(KeyCode.Escape)) { if (state == St.Paused) SetState(St.Playing); else SetState(St.Menu); }
             return;
+        }
         // off the map. The port's water and the bridge's gaps are real drops, not invisible walls:
         // crossing the map's kill height costs a life and puts him back at his spawn.
         if (state == St.Playing && !dead) MissionTick(dt);
@@ -5068,7 +5080,6 @@ public partial class FpsGame : MonoBehaviour
         {
             Damage(9999f, cc.transform.position);
             deathByFall = true;
-        }
         }
         if (state != St.Playing) return;
         // a cutscene owns the camera: no input, no AI, no mission ticking until it ends
