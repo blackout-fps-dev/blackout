@@ -12,12 +12,13 @@ using UnityEngine;
 // the player settings. The scene itself carries nothing but a CarGame component; the street and the
 // car are built at start-up by that component.
 //
-// Enabled is true only on the car-prototype branch. Main keeps the FPS pre-export, and the two
-// guards in BuildScript and UbaPreExport read this flag, so a build of main is untouched and a build
-// of this branch cannot accidentally produce the FPS app.
+// Enabled was true on the car-prototype branch, where the build made the car app instead of the FPS.
+// The branch is merged into build-all for its code, not for its build: with the flag left true the
+// two guards below would make every CI build the car test and ship it as the game, so it is off here
+// and the FPS pre-export runs. Turn it on only on a branch that is meant to produce the car app.
 public static class CarPrototypeBuild
 {
-    public const bool Enabled = true;
+    public const bool Enabled = false;
 
     const string ScenePath = "Assets/Scenes/CarTest.unity";
     const string MatDir = "Assets/Resources/CarMats";
