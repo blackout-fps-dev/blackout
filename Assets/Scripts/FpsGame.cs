@@ -3525,11 +3525,6 @@ public partial class FpsGame : MonoBehaviour
         var mu2 = Resources.Load<AudioClip>("Audio/music_final");
         var mu3 = Resources.Load<AudioClip>("Audio/music_march");
         music.Clear();
-        // PRIVATE TEST BUILD ONLY. The BF3 main theme is copyrighted (EA/DICE) and was asked for by name,
-        // so it opens the rotation. It must be gone before anything is published or handed out;
-        // CREDITS_AUDIO.txt carries the same warning next to the file.
-        var intro = Resources.Load<AudioClip>("Audio/bf3_theme");
-        if (intro != null) music.Add(intro);
         if (mu1 != null) music.Add(mu1);
         if (mu2 != null) music.Add(mu2);
         if (mu3 != null) music.Add(mu3);

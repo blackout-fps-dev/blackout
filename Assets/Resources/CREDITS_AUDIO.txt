@@ -4,9 +4,6 @@ Explosions: explosion.wav, explosion_1.wav, Chunky Explosion.mp3 - OpenGameArt, 
 Soldier shouts/grunts (pain, effort, death): "yelling sounds" pack - OpenGameArt, CC0
 Soldier voice callouts (Contact / Reloading / Grenade out / Taking fire / Man down / Move up / Cover me / Target down): generated for this project with a TTS voice, processed here (radio band-pass + drive), no third-party samples
 
-BF3 Main Theme (bf3_theme.ogg) - "Battlefield 3 Main Theme", EA / DICE. COPYRIGHTED.
-  PRIVATE TEST BUILD ONLY. MUST be removed before any publishing or distribution.
-
 Music (bg_music.ogg, music_final.ogg, music_march.ogg, music_war.ogg): source unverified.
   No licence record for these four files exists in this repository, and none was found in
   the audio manifest. Do not publish until their source and licence are confirmed.
