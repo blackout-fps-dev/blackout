@@ -73,6 +73,7 @@ public static class MapKit
 
     public static GameObject End()
     {
+        MergeStalls();
         Flush();
         var go = root.gameObject;
         // the numbers the build log needs to answer "did the district cost us the frame budget":
@@ -203,6 +204,42 @@ public static class MapKit
     }
 
     // ---------------------------------------------------------------- data
+    // Kiosks and stalls: the builder registers every single one and the rows are merged here, so a
+    // market with fifty kiosks still gives a clean two-rectangle minimap instead of noise.
+    static List<MapRect> stalls = new List<MapRect>();
+
+    public static void Stall(float x0, float x1, float z0, float z1, int kind)
+    { stalls.Add(new MapRect { x0 = x0, x1 = x1, z0 = z0, z1 = z1, kind = kind }); }
+
+    static void MergeStalls()
+    {
+        if (stalls.Count == 0) return;
+        stalls.Sort((a, b) =>
+        {
+            int c = Mathf.RoundToInt(a.z0).CompareTo(Mathf.RoundToInt(b.z0));
+            return c != 0 ? c : a.x0.CompareTo(b.x0);
+        });
+        int i = 0;
+        while (i < stalls.Count)
+        {
+            MapRect row = stalls[i];
+            float x0 = row.x0, x1 = row.x1, z0 = row.z0, z1 = row.z1;
+            int j = i + 1;
+            // a row is every kiosk sharing the same z band: one rectangle spans the row, gaps and all
+            while (j < stalls.Count
+                   && Mathf.Abs(stalls[j].z0 - z0) < 0.6f
+                   && Mathf.Abs(stalls[j].z1 - z1) < 0.6f)
+            {
+                x0 = Mathf.Min(x0, stalls[j].x0);
+                x1 = Mathf.Max(x1, stalls[j].x1);
+                j++;
+            }
+            Map.Add(new MapRect { x0 = x0, x1 = x1, z0 = z0, z1 = z1, kind = row.kind });
+            i = j;
+        }
+        stalls.Clear();
+    }
+
     public static void MR(float x0, float x1, float z0, float z1, int kind, string label = null)
     { Map.Add(new MapRect { x0 = x0, x1 = x1, z0 = z0, z1 = z1, kind = kind, under = false, label = label, both = false, floor = Floor }); }
 

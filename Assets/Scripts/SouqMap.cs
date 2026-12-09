@@ -433,8 +433,9 @@ public static class SouqMap
             BB(xa - 0.8f, xa - 0.1f, 0f, 0.7f, zFront - face * 0.3f, zFront - face * 1.2f, "Cloth#9A8B62", true);
         // cover: the two long sides of the stall, so a fighter has something to get behind
         MapKit.CoverFrontBack(x - 1.05f, x + 1.05f, zFront, zb);
-        // on the map picture a stall is one coloured square
-        MapKit.MR(x - 1.05f, x + 1.05f, zFront, zb, 6, null);
+        // on the map picture a stall is one coloured square, and MapKit merges the stalls that share a
+        // row into one rectangle, so a market of fifty kiosks is a clean band and not fifty squares
+        MapKit.Stall(x - 1.05f, x + 1.05f, zFront, zb, 6);
         // the seller's stool, behind the counter
         BB(x + 0.6f, x + 1.0f, 0f, 0.42f, zFront - face * 1.35f, zFront - face * 1.75f, "Metal#5A5A52", false);
     }
