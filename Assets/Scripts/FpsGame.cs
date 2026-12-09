@@ -343,6 +343,7 @@ public partial class FpsGame : MonoBehaviour
         vpLaunch.playOnAwake = false;
         vpLaunch.isLooping = false;
         vpLaunch.waitForFirstFrame = true;
+        vpLaunch.timeReference = VideoTimeReference.Freerun;   // the clip keeps its own clock, never the game's
         vpLaunch.source = VideoSource.VideoClip;
         vpLaunch.clip = cLaunchClip;
         vpLaunch.renderMode = VideoRenderMode.RenderTexture;
@@ -3857,7 +3858,10 @@ public partial class FpsGame : MonoBehaviour
     {
         state = s;
         if (s != St.Playing && sRun != null) sRun.volume = 0f;
-        Time.timeScale = (s == St.Playing || s == St.Splash || s == St.Title || s == St.Menu) ? 1f : 0f;
+        // IntroVideo is on the running side of this switch on purpose: a paused clock is the one thing
+        // that can leave a VideoPlayer sitting on its first frame for the whole clip, and the intro is
+        // the first thing he sees. The match has not started yet, so nothing else moves.
+        Time.timeScale = (s == St.Playing || s == St.Splash || s == St.Title || s == St.Menu || s == St.IntroVideo) ? 1f : 0f;
         if (s == St.Playing) { fireHeld = false; for (int i = 0; i < NBtn; i++) btnFinger[i] = -1; moveFinger = lookFinger = -1; moveVec = Vector2.zero; holdT = 0; }
         if (weapon != null) weapon.gameObject.SetActive(s != St.Splash && s != St.Title && s != St.Menu);
     }
