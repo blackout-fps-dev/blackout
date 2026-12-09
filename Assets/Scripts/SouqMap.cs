@@ -26,7 +26,7 @@ public static class SouqMap
     const float GH = 4.0f;                   // ground floor height: the shops
     const float FL = 3.1f;                   // the floors above
 
-    public static Vector3 PlayerStart { get { return new Vector3(-45f, 0.2f, -1.5f); } }
+    public static Vector3 PlayerStart { get { return new Vector3(-45f, 0.2f, 0f); } }
     public static float PlayerYaw { get { return 90f; } }
     public static List<Vector3> Spawns { get { return MapKit.Spawns; } }
     public static List<Vector3> Waypoints { get { return MapKit.Waypoints; } }
@@ -54,6 +54,7 @@ public static class SouqMap
         Block(SF, SB, SH, 1f, 47);           // the south block
         Hall();
         StallRows();
+        BackAlleys();
         CrossAlleys();
         Cars();
         Lights();
@@ -212,12 +213,10 @@ public static class SouqMap
         // crates on the floor, cover you can crouch behind
         BB(a + 0.25f, a + 1.0f, 0.16f, 0.9f, zc + inw * 1.1f, zc + inw * 1.9f, "Crate#8A6B3F");
         BB(a + 0.3f, a + 0.95f, 0.9f, 1.5f, zc + inw * 1.2f, zc + inw * 1.85f, "Crate#7B5E36");
-        // one bare bulb, and the shop glows from the alley
-        if (no % 2 == 0)
-        {
-            BB(cx - 0.06f, cx + 0.06f, 2.55f, 2.75f, zc + inw * 0.2f, zc + inw * 0.32f, "Lamp#FFC98A", false);
+        // one bare bulb in every shop, and a real light in every fourth one so the alley glows
+        BB(cx - 0.06f, cx + 0.06f, 2.55f, 2.75f, zc + inw * 0.2f, zc + inw * 0.32f, "Lamp#FFC98A", false);
+        if (no % 4 == 0)
             MapKit.Point(new Vector3(cx, 2.5f, zc + inw * 0.6f), 7f, 0.85f, new Color(1f, 0.82f, 0.6f));
-        }
     }
 
     static string Stock(int no)
@@ -378,8 +377,8 @@ public static class SouqMap
         Row(B1b, 1f, 1, 29);        // facing alley 2
         Row(B3a, -1f, 2, 53);       // facing alley 3
         Row(B3b, 1f, 3, 71);        // facing alley 4
-        Row(HLa + 2.1f, -1f, 4, 97);   // inside the hall, facing the middle
-        Row(HLb - 2.1f, 1f, 5, 113);
+        Row(HLa + 0.9f, -1f, 4, 97);   // inside the hall, against the columns
+        Row(HLb - 0.9f, 1f, 5, 113);
     }
 
     static void Row(float zFront, float face, int rowIdx, int sd0)
@@ -537,6 +536,51 @@ public static class SouqMap
     }
 
     // ---------------------------------------------------------------- the rest of the street
+    // The service strip behind each stall row: stacked crates, a skip, drums, a cart, a pickup
+    // nobody has unloaded. It gives the middle of the market a flanking route with cover in it.
+    static void BackAlleys()
+    {
+        BackStrip(B1a, B1b, 31);
+        BackStrip(B3a, B3b, 63);
+    }
+
+    static void BackStrip(float za, float zb, int sd)
+    {
+        float zc = (za + zb) * 0.5f;
+        for (float x = -47f; x < 48f; x += 6.5f)
+        {
+            int k = Mathf.RoundToInt((x + 100f) * 0.37f) + sd;
+            switch (k % 5)
+            {
+                case 0:   // crates stacked three high, the best cover in the strip
+                    BB(x - 0.6f, x + 0.6f, 0f, 0.62f, zc - 0.55f, zc + 0.55f, "Crate#8A6B3F", true);
+                    BB(x - 0.55f, x + 0.55f, 0.62f, 1.2f, zc - 0.5f, zc + 0.5f, "Crate#7B5E36", true);
+                    BB(x - 0.45f, x + 0.45f, 1.2f, 1.7f, zc - 0.42f, zc + 0.42f, "Crate#8F7040", false);
+                    break;
+                case 1:   // a skip, lid open
+                    BB(x - 1.1f, x + 1.1f, 0f, 1.15f, zc - 0.75f, zc + 0.75f, "Metal#5A6A52", true);
+                    BB(x - 1.0f, x + 1.0f, 1.0f, 1.2f, zc - 0.85f, zc - 0.7f, "Metal#4A5A44", false);
+                    break;
+                case 2:   // two drums and a sack
+                    BB(x - 0.75f, x - 0.25f, 0f, 0.95f, zc - 0.3f, zc + 0.2f, "Metal#6A5A3A", true);
+                    BB(x + 0.1f, x + 0.6f, 0f, 0.95f, zc - 0.1f, zc + 0.4f, "Metal#3A4A6A", true);
+                    BB(x + 0.7f, x + 1.3f, 0f, 0.7f, zc - 0.35f, zc + 0.25f, "Cloth#9A8B62", true);
+                    break;
+                case 3:   // a pallet with a sheet over it
+                    BB(x - 0.9f, x + 0.9f, 0f, 0.18f, zc - 0.7f, zc + 0.7f, "Wood#7A5B39", true);
+                    BB(x - 0.85f, x + 0.85f, 0.18f, 0.85f, zc - 0.65f, zc + 0.65f, "Cloth#8A7A5A", true);
+                    break;
+                default:  // an empty stall frame, its canvas gone
+                    BB(x - 1.0f, x + 1.0f, 1.9f, 1.96f, zc - 0.9f, zc + 0.9f, "Metal#4A4A42", false);
+                    BB(x - 1.0f, x - 0.94f, 0f, 1.9f, zc - 0.9f, zc - 0.84f, "Metal#4A4A42", true);
+                    BB(x + 0.94f, x + 1.0f, 0f, 1.9f, zc - 0.9f, zc - 0.84f, "Metal#4A4A42", true);
+                    break;
+            }
+        }
+        // one pickup left in the strip, half loaded
+        Car(za < 0 ? -8f : 30f, zc, 90f, "NormalCar2", new Color(0.62f, 0.6f, 0.52f), 4.4f);
+    }
+
     static void CrossAlleys()
     {
         // the well: the one landmark the market is known by, in the middle of the hall
@@ -665,7 +709,7 @@ public static class SouqMap
     static void SpawnPoints()
     {
         // four engagement areas: the west entrance, the middle of the market, the east cross, the east end
-        MapKit.Spawn(-46f, -21.5f); MapKit.Spawn(-40f, -6.5f); MapKit.Spawn(-46f, 1.5f);
+        MapKit.Spawn(-46f, -21.5f); MapKit.Spawn(-40f, -6.5f); MapKit.Spawn(-46f, 0f);
         MapKit.Spawn(-2f, -21.5f); MapKit.Spawn(2f, -6.5f); MapKit.Spawn(0f, 21.5f);
         MapKit.Spawn(16f, -1.5f); MapKit.Spawn(-16f, 21.5f); MapKit.Spawn(-16f, -6.5f);
         MapKit.Spawn(44f, -21.5f); MapKit.Spawn(44f, 6.5f); MapKit.Spawn(40f, 21.5f);

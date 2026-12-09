@@ -33,12 +33,18 @@ for i, (name, text, plate, ink) in enumerate(SIGNS):
     d.rectangle([0, 0, W - 1, H - 1], outline=tuple(min(255, c + 60) for c in plate), width=6)
     d.rectangle([14, 14, W - 15, H - 15], outline=tuple(max(0, c - 12) for c in plate), width=2)
     # a small painted mark at the left, standing in for the shop's emblem
-    cx, cy, r = 62, H // 2, 34
-    d.ellipse([cx - r, cy - r, cx + r, cy + r], outline=ink, width=5)
-    d.ellipse([cx - r + 12, cy - r + 12, cx + r - 12, cy + r - 12], fill=tuple(max(0, c - 18) for c in plate))
-    # the name, in one of the two Arabic faces, alternating so the row of shops is not monotone
-    f = ImageFont.truetype(taj if i % 2 == 0 else naskh, 92 if len(text) < 16 else 80)
-    d.text((W - 60, H // 2 - 4), text, font=f, fill=ink, anchor="rm", direction="rtl", language="ar")
+    cx, cy, r = 50, H // 2, 24
+    d.ellipse([cx - r, cy - r, cx + r, cy + r], outline=ink, width=4)
+    d.ellipse([cx - r + 9, cy - r + 9, cx + r - 9, cy + r - 9], fill=tuple(max(0, c - 18) for c in plate))
+    # the name, shrunk until it fits the plate: a sign is painted to its board, not clipped by it
+    face = taj if i % 2 == 0 else naskh
+    room = W - 60 - 92
+    size = 92
+    while size > 34:
+        f = ImageFont.truetype(face, size)
+        if d.textlength(text, font=f, direction="rtl", language="ar") <= room: break
+        size -= 4
+    d.text((W - 34, H // 2 - 4), text, font=f, fill=ink, anchor="rm", direction="rtl", language="ar")
     img.save(os.path.join(OUT, name + '.png'))
 
 # one contact sheet so the whole set can be read at a glance
@@ -47,5 +53,5 @@ sheet = Image.new('RGB', (W * cols + 30, (H + 10) * rows + 10), (14, 15, 18))
 for i, (name, text, plate, ink) in enumerate(SIGNS):
     im = Image.open(os.path.join(OUT, name + '.png'))
     sheet.paste(im, (10 + (i % cols) * (W + 10), 10 + (i // cols) * (H + 10)))
-sheet.save('/downloads/district/souq-signs.png')
+sheet.save('/downloads/district/souq-signs-b.png')
 print('signs written:', len(SIGNS), 'sheet:', sheet.size)
