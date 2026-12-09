@@ -4272,7 +4272,7 @@ public partial class FpsGame : MonoBehaviour
             bool trig = w.auto ? fireHeld : fireEdge;
             if (trig && fireCd <= 0f)
             {
-                if (ammo > 0) { Shoot(); PlayArms("shoot", shootLen); }
+                if (ammo > 0) { Shoot(); PlayArms("shoot", shootLen); if (handsRig != null) handsRig.Shoot(); }
                 else { fireCd = 0.25f; PlayFx(cEmpty, 1f); if (Sfx.I != null) Sfx.I.Dry(); if (reserve > 0) StartReload(); }
             }
         }
@@ -4393,6 +4393,7 @@ public partial class FpsGame : MonoBehaviour
         if (Sfx.I != null) Sfx.I.Reload();
         SoldierVoice.Say(SoldierVoice.Line.Reloading);
         PlayArms("reload", reloadLen);
+        if (handsRig != null) handsRig.Reload();
     }
 
     // Three named states and no transitions, so the code decides when each one starts: a transition
