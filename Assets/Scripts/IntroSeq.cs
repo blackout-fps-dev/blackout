@@ -12,6 +12,22 @@ public partial class FpsGame
 {
     const float IntroLen = 30f;
 
+    // ---- the opening orbit --------------------------------------------------
+    // Mohammed's friend sent an orbit camera as a MonoBehaviour with inspector fields. This is the same
+    // motion in our terms: no component to hang on a camera, no fields to fill, just constants and a
+    // function. The camera goes round a focus point at a fixed height for a set number of turns over a
+    // set length, and looks at the focus the whole way. The length is a parameter and the intro passes
+    // its own 30 seconds in, which is the number in the todo, not the eight the friend's script
+    // defaulted to.
+    //
+    // Nothing here locks the player: the intro already runs in its own state, where the game does not
+    // read the move or fire input, and EndIntro hands the screen to the start screen the way it always
+    // did. A second ownership system is what the friend's script needed because it could be dropped on
+    // any scene; we do not.
+    const float OrbitTurns = 0.35f;    // revolutions over the whole length
+    const float OrbitStart = 0.55f;    // radians: where on the circle the opening shot begins
+    const float OrbitEye = 1.2f;       // the lowest the camera is allowed to get to the focus
+
     float introT;
     bool introStarted, introDone;
     Transform introSoldier, introAim;
@@ -174,43 +190,54 @@ public partial class FpsGame
             + " soldier=" + (introHuman != null));
     }
 
+    // Each beat names the subject and how far round it the camera sits; the angle itself is one
+    // continuous sweep over the whole intro, so a beat change moves the subject and never jumps the
+    // camera to the other side of the circle.
     void CameraBeat(float t, int b)
     {
-        Vector3 pos;
-        Vector3 look;
+        Vector3 focus;
+        float radius, height;
         if (b == 0)
         {
-            // wide and high over the start, drifting in: the city, and the one light still on
-            float k = Mathf.Clamp01(t / 9f);
-            pos = introStart + Vector3.up * Mathf.Lerp(6.5f, 4.2f, k) - (introSignalPos - introStart).normalized * Mathf.Lerp(6f, 2.5f, k);
-            look = introSignalPos + Vector3.up * 0.4f;
+            // wide over the start, the city and the one light still on
+            focus = introSignalPos + Vector3.up * 0.4f;
+            radius = Mathf.Lerp(8.5f, 6.2f, Mathf.Clamp01(t / 9f));
+            height = 3.4f;
         }
         else if (b == 1)
         {
-            // beside the walking man, camera low and close, the signal ahead of him
+            // closer, beside the walking man, the signal ahead of him
             Vector3 sp = introSoldier != null ? introSoldier.position : introWalkFrom;
-            Vector3 dir = (introWalkTo - introWalkFrom);
-            dir.y = 0f;
-            if (dir.sqrMagnitude < 0.01f) dir = Vector3.forward;
-            dir.Normalize();
-            Vector3 side = Vector3.Cross(Vector3.up, dir).normalized;
-            pos = sp - dir * 2.6f + side * 2.4f + Vector3.up * 1.45f;
-            look = sp + Vector3.up * 1.05f;
+            focus = sp + Vector3.up * 1.05f;
+            radius = 4.4f;
+            height = 1.5f;
         }
         else if (b == 2)
         {
-            // the signal alone, filling the frame while the shot lands somewhere behind the camera
-            float k = Mathf.Clamp01((t - 17f) / 7f);
-            Vector3 dir = (introSignalPos - introWalkFrom);
-            dir.y = 0f;
-            if (dir.sqrMagnitude < 0.01f) dir = Vector3.forward;
-            dir.Normalize();
-            pos = introSignalPos - dir * Mathf.Lerp(5.5f, 3.4f, k) + Vector3.up * 1.5f;
-            look = introSignalPos;
+            // the signal alone while the shot lands somewhere behind the camera
+            focus = introSignalPos;
+            radius = Mathf.Lerp(4.6f, 3.6f, Mathf.Clamp01((t - 17f) / 7f));
+            height = 1.5f;
         }
         else return;
+        OrbitCam(t, IntroLen, focus, radius, height);
+    }
 
-        Vector3 d2 = look - pos;
+    // A point on a circle around the focus at a fixed height, looking at it. The length, the turns and
+    // the circle are all arguments, so the same function serves this intro and any later shot that
+    // wants to go round something.
+    void OrbitCam(float t, float len, Vector3 focus, float radius, float height, float turns = OrbitTurns)
+    {
+        float k = len > 0.01f ? Mathf.Clamp01(t / len) : 1f;
+        float angle = OrbitStart + k * turns * Mathf.PI * 2f;
+        Vector3 pos = focus + new Vector3(Mathf.Sin(angle) * radius, Mathf.Max(OrbitEye, height), Mathf.Cos(angle) * radius);
+        // a street map has walls: an eight metre circle puts the camera inside one, so the arm is
+        // shortened to the first thing it hits and the subject stays framed
+        Vector3 arm = pos - focus;
+        RaycastHit hit;
+        if (Physics.SphereCast(focus, 0.35f, arm.normalized, out hit, arm.magnitude, ~0, QueryTriggerInteraction.Ignore))
+            pos = focus + arm.normalized * Mathf.Max(OrbitEye, hit.distance - 0.20f);
+        Vector3 d2 = focus - pos;
         float yaw = Mathf.Atan2(d2.x, d2.z) * Mathf.Rad2Deg;
         float pitch = Mathf.Atan2(d2.y, new Vector2(d2.x, d2.z).magnitude) * Mathf.Rad2Deg;
         CapPose(pos, yaw, pitch, 0f);
