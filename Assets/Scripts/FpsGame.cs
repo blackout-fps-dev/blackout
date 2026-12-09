@@ -3891,6 +3891,33 @@ public partial class FpsGame : MonoBehaviour
         return new Color(Mathf.Lerp(c.r, s.r * 0.55f, 0.6f), Mathf.Lerp(c.g, s.g * 0.55f, 0.6f), Mathf.Lerp(c.b, s.b * 0.55f, 0.6f));
     }
 
+    // Where the sight sits on each weapon, in the weapon's own space: above the bore and a little
+    // forward of the grip. A table because every gun model was built at a different height, and it is
+    // the only thing the aim correction needs to know about the model.
+    static readonly float[] SightRise = { 0.085f, 0.062f, 0.070f, 0.078f, 0.040f, 0.105f, 0.072f };
+    static readonly float[] SightAhead = { 0.26f, 0.20f, 0.22f, 0.24f, 0.18f, 0.30f, 0.22f };
+
+    // ADS: the sight goes to the middle of the screen. The gun is built on the centre line, so it
+    // lands near the middle on its own, but "near" is a rifle pointing a degree off the round it
+    // fires. This measures where the sight actually is on screen and moves the weapon by exactly the
+    // error, so the sight sits on the crosshair whatever the model does. The camera does not move to
+    // the weapon: the weapon comes to the eye, and the zoom is the field of view.
+    void CenterSight(float ae)
+    {
+        if (cam == null || weapon == null || curW < 0 || curW >= SightRise.Length || curW == 4) return;  // 4 is the knife: no sight
+        var camc = cam.GetComponent<Camera>();
+        if (camc == null) return;
+        Vector3 sightLocal = gripNow + new Vector3(0f, SightRise[curW], SightAhead[curW]);
+        Vector3 vp = camc.WorldToViewportPoint(weapon.TransformPoint(sightLocal));
+        if (vp.z <= 0.01f) return;                    // behind the lens: nothing to aim with
+        // the sight's distance in front of the lens turns a viewport error into metres on that plane,
+        // and the weapon is a child of the camera, so those metres are its own x and y
+        float halfTan = Mathf.Tan(camc.fieldOfView * 0.5f * Mathf.Deg2Rad);
+        float mPerVpY = 2f * vp.z * halfTan;
+        float mPerVpX = mPerVpY * camc.aspect;
+        weapon.localPosition += new Vector3(-(vp.x - 0.5f) * mPerVpX, -(vp.y - 0.5f) * mPerVpY, 0f) * ae;
+    }
+
     void BuildWeaponModel(int w)
     {
         for (int i = weapon.childCount - 1; i >= 0; i--) Destroy(weapon.GetChild(i).gameObject);
@@ -4817,7 +4844,9 @@ public partial class FpsGame : MonoBehaviour
         // The gun is drawn on the centre line now. It used to sit 20 cm to the right of the eye
         // while the round left the middle of the screen, so the eye read every shot as going
         // left of the weapon even when it landed exactly on the crosshair.
-        Vector3 hip = new Vector3(0.02f, -0.21f, 0.36f), ads = new Vector3(0f, (curW == 0 || curW == 3) ? -0.085f : -0.075f, 0.47f), spr = new Vector3(0.12f, -0.27f, 0.32f);
+        // BF3 carry: the rifle sits close to the body and a little canted, right hand on the grip and
+        // the left out on the fore-end, instead of lying square across the view.
+        Vector3 hip = new Vector3(0.06f, -0.19f, 0.33f), ads = new Vector3(0f, (curW == 0 || curW == 3) ? -0.085f : -0.075f, 0.47f), spr = new Vector3(0.12f, -0.27f, 0.32f);
         // capture only: four candidate weapon poses, so one run can show which one stops the rifle
         // lying across the screen at the hip and filling it with the receiver when aiming
         if (capWpnPose == 1) { hip = new Vector3(0.17f, -0.19f, 0.40f); ads = new Vector3(0f, -0.070f, 0.46f); }
@@ -4825,12 +4854,16 @@ public partial class FpsGame : MonoBehaviour
         else if (capWpnPose == 3) { hip = new Vector3(0.20f, -0.20f, 0.34f); ads = new Vector3(0f, -0.055f, 0.58f); }
         float ae = Mathf.SmoothStep(0, 1, adsT);
         Vector3 pos = Vector3.Lerp(hip, ads, ae); pos = Vector3.Lerp(pos, spr, sprintT);
-        pos.x += Mathf.Sin(stridePhase) * 0.010f * bobBlend * (1f - ae);
-        pos.y += (-Mathf.Abs(Mathf.Cos(stridePhase)) * 0.012f * bobBlend + Mathf.Sin(breathT * 1.3f) * 0.0015f) * (1f - 0.7f * ae);
+        // walking rocks the rifle; aimed, it nearly stops. The aim factor carries it, so the hip pose
+        // keeps all of the bob and the aimed pose keeps a tenth of it.
+        pos.x += Mathf.Sin(stridePhase) * 0.010f * bobBlend * (1f - 0.95f * ae);
+        pos.y += (-Mathf.Abs(Mathf.Cos(stridePhase)) * 0.012f * bobBlend + Mathf.Sin(breathT * 1.3f) * 0.0015f) * (1f - 0.9f * ae);
         pos.z -= recoil * 0.06f;
-        // the rifle lay across the view at the hip because of the 5 degree yaw and 2 degree roll on the
-        // resting pose; it now hangs almost square to the camera
-        float rx = Mathf.Lerp(-1.0f + sprintT * 22f, 0f, ae), ry = Mathf.Lerp(-1.5f - sprintT * 21f, 0f, ae), rz = Mathf.Lerp(0f, 0f, ae);
+        // the resting carry is canted a few degrees; at a run the muzzle drops and the gun turns in
+        // toward the body the way BF3 carries it, and the roll reads as the lean of a man running
+        float rx = Mathf.Lerp(-1.0f + sprintT * 35f, 0f, ae);
+        float ry = Mathf.Lerp(3.0f - sprintT * 17f, 0f, ae);
+        float rz = Mathf.Lerp(-4.0f - sprintT * 4f, 0f, ae);
         if (capWpnPose == 1) ry += 4f;
         else if (capWpnPose == 2) { ry += 5f; rz -= 1f; }
         else if (capWpnPose == 3) { ry += 6f; rz -= 2f; }
@@ -4838,21 +4871,27 @@ public partial class FpsGame : MonoBehaviour
         if (rpr >= 0f)
         {
             float up = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(rpr / 0.13f));
-            float down = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((rpr - 0.86f) / 0.14f));
+            float down = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((rpr - 0.78f) / 0.12f));
             float tilt = up * (1f - down);
-            pos.y -= tilt * 0.115f; pos.x -= tilt * 0.055f; pos.z -= tilt * 0.015f;
-            rx += tilt * 20f; ry += tilt * 5f; rz += tilt * 30f;
+            // the magazine comes out and goes back with the gun barely moving, so the target stays in
+            // view through the reload the way it does in BF3
+            pos.y -= tilt * 0.08f; pos.x -= tilt * 0.045f; pos.z -= tilt * 0.012f;
+            rx += tilt * 14f; ry += tilt * 4f; rz += tilt * 22f;
             float jolt = (rpr > 0.62f && rpr < 0.68f) ? Mathf.Sin(Mathf.InverseLerp(0.62f, 0.68f, rpr) * Mathf.PI) : 0f;
             rx -= jolt * 5f;
             camRig.localPosition += new Vector3(Mathf.Sin(rpr * 80f) * tilt * 0.004f, Mathf.Cos(rpr * 64f) * tilt * 0.003f - jolt * 0.01f, 0f);
         }
         AnimateReload(rpr, dt);
-        float tx = Mathf.Clamp(-lookDelta.x * 0.05f, -5f, 5f), ty = Mathf.Clamp(lookDelta.y * 0.05f, -4f, 4f);
+        // aimed, a turn of the head barely moves the rifle: the same look input swings it a third as far
+        float swLim = Mathf.Lerp(1f, 0.3f, ae);
+        float tx = Mathf.Clamp(-lookDelta.x * 0.05f, -5f, 5f) * swLim, ty = Mathf.Clamp(lookDelta.y * 0.05f, -4f, 4f) * swLim;
         swayX = Mathf.Lerp(swayX, tx, Mathf.Clamp01(dt * 10f)); swayY = Mathf.Lerp(swayY, ty, Mathf.Clamp01(dt * 10f));
         float dyaw = Mathf.DeltaAngle(prevYaw, yaw), dpit = pitch - prevPitch;
         prevYaw = yaw; prevPitch = pitch;
-        lagYaw = Mathf.Lerp(lagYaw, Mathf.Clamp(-dyaw * 1.6f, -8f, 8f), Mathf.Clamp01(dt * 11f));
-        lagPitch = Mathf.Lerp(lagPitch, Mathf.Clamp(-dpit * 1.6f, -7f, 7f), Mathf.Clamp01(dt * 11f));
+        // the weight of the gun dragging behind the turn halves when the rifle is up at the eye
+        float lagMul = Mathf.Lerp(1f, 0.5f, ae);
+        lagYaw = Mathf.Lerp(lagYaw, Mathf.Clamp(-dyaw * 1.6f * lagMul, -8f, 8f), Mathf.Clamp01(dt * 11f));
+        lagPitch = Mathf.Lerp(lagPitch, Mathf.Clamp(-dpit * 1.6f * lagMul, -7f, 7f), Mathf.Clamp01(dt * 11f));
         pos += new Vector3(lagYaw * 0.0018f, lagPitch * 0.0018f, 0f);
         rx += lagPitch * 0.55f; ry += lagYaw * 0.55f;
         if (drawT > 0f)
@@ -4882,7 +4921,9 @@ public partial class FpsGame : MonoBehaviour
             rz += need * 10f;
         }
         weapon.localPosition = Vector3.Lerp(weapon.localPosition, pos, Mathf.Clamp01(dt * 25f));
-        weapon.localRotation = Quaternion.Euler(rx + swayY * (1f - 0.7f * ae), ry + swayX * (1f - 0.7f * ae), rz);
+        weapon.localRotation = Quaternion.Euler(rx + swayY * (1f - 0.85f * ae), ry + swayX * (1f - 0.85f * ae), rz);
+        // aimed, the sight goes to the middle of the screen, measured rather than assumed
+        if (ae > 0.02f) CenterSight(ae);
         HandHold(dt, ae);
         UpdateShells(dt);
         recoilVis = Mathf.Lerp(recoilVis, 0f, dt * 9f);
