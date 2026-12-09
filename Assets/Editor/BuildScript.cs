@@ -460,6 +460,11 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
     // the project ever set their import options. Medium mesh compression plus both mesh optimisations,
     // and Optimal animation compression. isReadable is left exactly as the rest of the build sets it:
     // PlayerBody.CutArms reads the soldier mesh, so a mesh the code reads has to stay readable.
+    // the only clips the game asks for by name: Models.clipNames and Retarget.Want. The library fbx
+    // carries far more than that and everything under Resources ships whether it is used or not.
+    static readonly string[] KeptClips = { "Pistol_Idle_Loop", "Walk_Loop", "Jog_Fwd_Loop", "Pistol_Aim_Neutral",
+                                           "Pistol_Shoot", "Hit_Chest", "Death01", "Crouch_Idle_Loop", "Crouch_Fwd_Loop" };
+
     static void CompressModels()
     {
         var paths = new System.Collections.Generic.List<string>();
@@ -485,6 +490,21 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
                 mi.optimizeMeshVertices = true;
                 mi.optimizeMeshPolygons = true;
                 mi.animationCompression = ModelImporterAnimationCompression.Optimal;
+                if (path.Contains("UAL1_Standard"))
+                {
+                    var defs = mi.defaultClipAnimations;
+                    int dropped = 0;
+                    foreach (var d in defs)
+                    {
+                        bool keep = false;
+                        foreach (var k in KeptClips)
+                            if (d.name == k || d.name.EndsWith("|" + k)) { keep = true; break; }
+                        if (!keep) { d.importClip = false; dropped++; }
+                    }
+                    // never switch every clip off: if none of the names matched, leave the file alone
+                    if (defs.Length > 0 && dropped < defs.Length) mi.clipAnimations = defs;
+                    Debug.Log("FPSPREP clips " + path + ": kept " + (defs.Length - dropped) + " of " + defs.Length);
+                }
                 mi.SaveAndReimport();
                 done++;
             }
