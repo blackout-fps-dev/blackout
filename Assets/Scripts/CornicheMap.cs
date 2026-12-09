@@ -224,7 +224,8 @@ public static class CornicheMap
     static void Blocks()
     {
         // four blocks with alleys between them, the cafe in the second
-        Block(X0 - 2f, -27f, 13f, 0);
+        Block(X0 - 2f, -27f, 12.8f, 0, -36f, -27f);
+        WalkUp(-36f, -27f, 101, true);
         // the cafe's block is only one storey at the front: the cafe sits in it and its roof is the
         // terrace. The taller part of the block stands behind, so the terrace has a wall to its back
         // and the block still reads as a block from the road.
@@ -238,25 +239,43 @@ public static class CornicheMap
         }
         Block(-5f, 22f, 14f, 2);
         Block(25f, 44f, 12f, 3);
-        Block(47f, X1 + 2f, 15f, 4);
+        Block(47f, X1, 12.8f, 4, 47f, 56f);
+        WalkUp(47f, 56f, 202, false);
         Cafe();
-        // the shutters of the closed shops either side, and the cafe's own sign
-        for (float x = -27f; x < -24.5f; x += 2.4f) Shutter(x, 1.6f);
-        for (float x = -7.6f; x < -4.5f; x += 2.4f) Shutter(x, 1.6f);
         BuildingMap.Sign("souq_03", (CX0 + CX1) * 0.5f, 3.5f, BuildZ0 - 0.06f, 3.4f, 0.9f, 180f);
     }
 
-    static void Block(float x0, float x1, float h, int seed)
+    static void Block(float x0, float x1, float h, int seed, float hx0 = 0f, float hx1 = 0f)
     {
-        B(x0, x1, 0f, h, BuildZ0, BuildZ1, "Wall#C6BBA2", true);
-        B(x0, x1, h, h + 0.4f, BuildZ0 - 0.2f, BuildZ1, "Trim#B7AC92", false);
-        // the street face: windows with their green shutters, balconies, the air conditioners
+        bool hole = hx1 > hx0;
+        if (!hole)
+        {
+            B(x0, x1, 0f, h, BuildZ0, BuildZ1, "Wall#C6BBA2", true);
+            B(x0, x1, h, h + 0.4f, BuildZ0 - 0.2f, BuildZ1, "Trim#B7AC92", false);
+            Front(x0, x1, h, seed);
+            return;
+        }
+        // the mass either side of the walk-up, and the block standing behind it
+        if (hx0 - x0 > 0.1f) B(x0, hx0, 0f, h, BuildZ0, BuildZ1, "Wall#C6BBA2", true);
+        if (x1 - hx1 > 0.1f) B(hx1, x1, 0f, h, BuildZ0, BuildZ1, "Wall#C6BBA2", true);
+        B(hx0, hx1, 0f, h, WUZ1, BuildZ1, "Wall#C6BBA2", true);
+        if (hx0 - x0 > 0.1f) B(x0, hx0, h, h + 0.4f, BuildZ0 - 0.2f, BuildZ1, "Trim#B7AC92", false);
+        if (x1 - hx1 > 0.1f) B(hx1, x1, h, h + 0.4f, BuildZ0 - 0.2f, BuildZ1, "Trim#B7AC92", false);
+        B(hx0, hx1, h, h + 0.4f, WUZ1, BuildZ1, "Trim#B7AC92", false);
+        Front(x0, hx0, h, seed);
+        Front(hx1, x1, h, seed + 1);
+    }
+
+    // the street face of a block: windows with their green shutters, balconies, the air conditioners
+    static void Front(float a, float b, float h, int seed)
+    {
+        if (b - a < 2.5f) return;
         for (int f = 1; f < 4; f++)
         {
             float y = f * 3.2f;
             if (y + 2.2f > h) break;
             int k = 0;
-            for (float x = x0 + 1.8f; x < x1 - 2.2f; x += 3.2f, k++)
+            for (float x = a + 1.8f; x < b - 2.2f; x += 3.2f, k++)
             {
                 B(x, x + 1.5f, y + 0.9f, y + 2.1f, BuildZ0 - 0.06f, BuildZ0 + 0.02f, "Glass#22343D", false);
                 B(x - 0.14f, x + 0.02f, y + 0.85f, y + 2.15f, BuildZ0 - 0.12f, BuildZ0, "Wood#5E7A6A", false);
@@ -273,9 +292,160 @@ public static class CornicheMap
             }
         }
         // the ground floor: a plinth, a doorway, and the shutters of the shops that are closed
-        B(x0, x1, 0f, 0.5f, BuildZ0 - 0.08f, BuildZ0, "Wall#9A9484", false);
-        for (float x = x0 + 1.5f; x < x1 - 3f; x += 3.2f) Shutter(x, 1.6f);
-        MapKit.CoverBox(x0 + 0.2f, x1 - 0.2f, BuildZ0 - 0.1f, BuildZ0 + 0.1f, 0.1f, 1.1f);
+        B(a, b, 0f, 0.5f, BuildZ0 - 0.08f, BuildZ0, "Wall#9A9484", false);
+        for (float x = a + 1.5f; x < b - 3f; x += 3.2f) Shutter(x, 1.6f);
+        MapKit.CoverBox(a + 0.2f, b - 0.2f, BuildZ0 - 0.1f, BuildZ0 + 0.1f, 0.1f, 1.1f);
+    }
+
+    // ---------------------------------------------------------------- a walk-up you can enter
+    // Two of the blocks are real buildings: a stair core off the street and one flat on every floor,
+    // built by FlatKit, the same builder the building map uses, so every flat comes furnished and no
+    // two are alike. The core stands against the block and the flat is on the alley side, so the
+    // flat's windows open onto a real outside wall and not into the next building.
+    const float FH = 3.2f;          // floor to floor in the walk-ups
+    const float WT = 0.35f;         // wall thickness
+    const int WF = 4;               // the ground and three floors above
+    const float WUZ1 = 9f;          // how far back from the street the walk-up goes
+
+    static void WalkUp(float wx0, float wx1, int seed, bool alleyEast)
+    {
+        float fw = wx1 - wx0 - 3.4f;                       // the flat, beside the core
+        float fx0 = alleyEast ? wx1 - fw : wx0, fx1 = fx0 + fw;
+        float cx0 = alleyEast ? wx0 : fx1, cx1 = cx0 + 3.4f;
+        float mx = (cx0 + cx1) * 0.5f;
+        float z0 = BuildZ0, z1 = WUZ1;
+        float ry = WF * FH;
+        for (int f = 0; f < WF; f++)
+        {
+            float y = f * FH;
+            // the walk-ups' floors and the cafe terrace share one ladder of heights, kept in
+            // order, because the minimap picks the floor by asking which one is under his feet
+            int fi = f <= 1 ? f : f + 1;
+            MapKit.OnFloor(fi, y, f == 0 ? "GROUND" : "FLOOR " + f);
+            // the slab of this floor, with the stairwell left open over the flights and the landing
+            B(fx0, fx1, y - 0.3f, y, z0, z1, "Tile#8E8878", true);
+            B(cx0, cx1, y - 0.3f, y, z0, 2.4f, "Tile#8E8878", true);
+            B(cx0, cx1, y - 0.3f, y, 7.0f, z1, "Tile#8E8878", true);
+            // the core: the wall against the block, the wall against the flat with the flat's door
+            // cut in it, the back wall, and the front with the street door
+            float wxa = alleyEast ? cx0 : cx1 - WT;
+            B(wxa, wxa + WT, y, y + FH, z0, z1, "Wall#C6BBA2", true);
+            float dxa = alleyEast ? cx1 - WT : cx0;
+            B(dxa, dxa + WT, y, y + FH, z0, 1.0f, "Wall#C6BBA2", true);
+            B(dxa, dxa + WT, y, y + FH, 2.0f, z1, "Wall#C6BBA2", true);
+            B(dxa, dxa + WT, y + 2.2f, y + FH, 1.0f, 2.0f, "Wall#C6BBA2", true);
+            B(cx0, cx1, y, y + FH, z1 - WT, z1, "Wall#C6BBA2", true);
+            B(cx0, mx - 0.65f, y, y + FH, z0, z0 + WT, "Wall#C6BBA2", true);
+            B(mx + 0.65f, cx1, y, y + FH, z0, z0 + WT, "Wall#C6BBA2", true);
+            B(mx - 0.65f, mx + 0.65f, y + 2.35f, y + FH, z0, z0 + WT, "Wall#C6BBA2", true);
+            if (f == 0)
+            {
+                Door(mx - 0.65f, z0 + WT * 0.5f, 0f, 1.3f, 2.35f, 96f, 0f);
+                B(mx - 1.1f, mx + 1.1f, 0f, 0.04f, z0 - 0.9f, z0, "Tile#8E8878", false);
+                B(mx - 0.16f, mx + 0.16f, 2.5f, 2.62f, z0 - 0.16f, z0, "Lamp#FFDCA8", false);
+                MapKit.Point(new Vector3(mx, 2.5f, z0 - 0.5f), 5f, 0.8f, new Color(1f, 0.85f, 0.65f));
+            }
+            else
+                B(mx - 0.6f, mx + 0.6f, y + 1.0f, y + 2.0f, z0 + WT, z0 + WT + 0.02f, "Glass#22343D", false);
+            // the flat: its two end walls, the wall on the alley, its door off the landing
+            B(fx0, fx1, y, y + FH, z0, z0 + WT, "Wall#D8CEB4", true);
+            B(fx0, fx1, y, y + FH, z1 - WT, z1, "Wall#D8CEB4", true);
+            float ox = alleyEast ? fx1 - WT : fx0;
+            B(ox, ox + WT, y, y + FH, z0, z1, "Wall#D8CEB4", true);
+            Door(alleyEast ? fx0 : fx1, 1.0f, 270f, 1.0f, 2.2f, alleyEast ? -96f : 96f, y);
+            FlatKit.Build(alleyEast ? fx0 : fx1, alleyEast ? fx1 : fx0, z0, z1, y, FH, WT, seed + f * 7);
+            // the stair: down the one side, the landing at the back, back up the other side
+            float rise = FH * 0.5f;
+            MapKit.Stairs(cx0 + 0.25f, cx0 + 1.6f, 2.6f, 5.6f, y, y + rise, 8, "Trim#B2A88F");
+            B(cx0 + 0.2f, cx1 - 0.2f, y + rise - 0.16f, y + rise, 5.6f, 7.0f, "Trim#B2A88F", true);
+            MapKit.Stairs(cx1 - 1.6f, cx1 - 0.25f, 7.0f, 2.4f, y + rise, y + FH, 8, "Trim#B2A88F");
+            B(cx0 + 1.58f, cx0 + 1.66f, y + 0.95f, y + 1.05f, 2.6f, 5.6f, "Metal#4A4A42", false);
+            B(cx1 - 1.66f, cx1 - 1.58f, y + rise + 0.95f, y + rise + 1.05f, 2.4f, 7.0f, "Metal#4A4A42", false);
+            // the light over the landing, and the cover a fight in the stairwell needs
+            B(mx - 0.12f, mx + 0.12f, y + FH - 0.36f, y + FH - 0.26f, 1.1f, 1.34f, "Lamp#FFDCA8", false);
+            var l = MapKit.Point(new Vector3(mx, y + FH - 0.55f, 1.2f), 7f, 0.85f, new Color(1f, 0.87f, 0.68f));
+            if (f == 1) MapKit.Flicker.Add(l);
+            MapKit.CoverBox(cx0 + 0.4f, cx1 - 0.4f, 0.9f, 2.2f, y + 0.1f, 1.0f);
+            MapKit.MR(cx0, cx1, z0, 2.4f, 1, f == 0 ? "LOBBY" : "LANDING");
+            MapKit.MR(cx0, cx1, 2.4f, 7.0f, 3, "STAIR");
+        }
+        // ------------------------------------------------------------ the roof
+        MapKit.OnFloor(WF + 1, ry, "ROOF");
+        B(fx0, fx1, ry - 0.3f, ry, z0, z1, "Trim#ADA38C", true);
+        B(cx0, cx1, ry - 0.3f, ry, z0, 2.4f, "Trim#ADA38C", true);
+        B(cx0, cx1, ry - 0.3f, ry, 7.0f, z1, "Trim#ADA38C", true);
+        B(wx0, wx1, ry, ry + 0.85f, z0, z0 + 0.18f, "Trim#ADA38C", true);
+        B(wx0, wx0 + 0.18f, ry, ry + 0.85f, z0, z1, "Trim#ADA38C", true);
+        B(wx1 - 0.18f, wx1, ry, ry + 0.85f, z0, z1, "Trim#ADA38C", true);
+        // the stair head over the well, with the door out onto the roof
+        B(cx0, mx - 0.55f, ry, ry + 2.3f, 2.4f, 2.58f, "Wall#C6BBA2", true);
+        B(mx + 0.55f, cx1, ry, ry + 2.3f, 2.4f, 2.58f, "Wall#C6BBA2", true);
+        B(mx - 0.55f, mx + 0.55f, ry + 2.15f, ry + 2.3f, 2.4f, 2.58f, "Wall#C6BBA2", true);
+        B(cx0, cx0 + 0.15f, ry, ry + 2.3f, 2.58f, 7.0f, "Wall#C6BBA2", true);
+        B(cx1 - 0.15f, cx1, ry, ry + 2.3f, 2.58f, 7.0f, "Wall#C6BBA2", true);
+        B(cx0, cx1, ry, ry + 2.3f, 6.85f, 7.0f, "Wall#C6BBA2", true);
+        B(cx0, cx1, ry + 2.3f, ry + 2.45f, 2.4f, 7.0f, "Trim#ADA38C", true);
+        Door(mx - 0.55f, 2.5f, 0f, 1.1f, 2.15f, 96f, ry);
+        // tanks, a washing line and an aerial: the roof every Egyptian block has
+        for (int i = 0; i < 2; i++)
+        {
+            float tx = fx0 + 1.2f + i * 2.4f;
+            B(tx - 0.65f, tx + 0.65f, ry, ry + 1.5f, z0 + 1.0f, z0 + 2.3f, "Trim#9A9078", true);
+            B(tx - 0.7f, tx + 0.7f, ry + 1.5f, ry + 1.58f, z0 + 0.95f, z0 + 2.35f, "Metal#5A5A52", false);
+        }
+        B(wx0 + 0.6f, wx0 + 0.68f, ry, ry + 1.9f, z0 + 5.0f, z0 + 5.08f, "Metal#4A4A42", false);
+        B(wx1 - 0.68f, wx1 - 0.6f, ry, ry + 1.9f, z0 + 5.0f, z0 + 5.08f, "Metal#4A4A42", false);
+        B(wx0 + 0.68f, wx1 - 0.68f, ry + 1.86f, ry + 1.88f, z0 + 5.0f, z0 + 5.06f, "Metal#3A3A34", false);
+        for (int i = 0; i < 2; i++)
+            B(wx0 + 1.4f + i * 2.0f, wx0 + 2.0f + i * 2.0f, ry + 1.15f, ry + 1.86f, z0 + 5.0f, z0 + 5.06f,
+              i == 0 ? "Cloth#C7C3B6" : "Cloth#4A6B8A", false);
+        MapKit.CoverBox(fx0 + 0.5f, fx0 + 1.9f, z0 + 1.0f, z0 + 2.3f, ry + 0.1f, 1.1f);
+    }
+
+    // The walk-up's navigation, added in Nav() after the street grid has cleared the list: the
+    // lobby, every landing, every flat, the roof, and the chain of nodes up the stairs.
+    static void WalkUpNav(float wx0, float wx1, bool alleyEast)
+    {
+        float fw = wx1 - wx0 - 3.4f;
+        float fx0 = alleyEast ? wx1 - fw : wx0, fx1 = fx0 + fw;
+        float cx0 = alleyEast ? wx0 : fx1, cx1 = cx0 + 3.4f;
+        float z0 = BuildZ0, z1 = WUZ1, ry = WF * FH;
+        float mx = (cx0 + cx1) * 0.5f;
+        MapKit.GridAdd(cx0 + 0.3f, cx1 - 0.3f, z0 + 0.3f, 2.4f, 1.5f, 0.14f);
+        for (int f = 1; f < WF; f++)
+            MapKit.GridAdd(cx0 + 0.3f, cx1 - 0.3f, z0 + 0.3f, 2.3f, 1.5f, f * FH + 0.14f);
+        for (int f = 0; f < WF; f++)
+            MapKit.GridAdd(fx0 + 0.5f, fx1 - 0.5f, z0 + 0.5f, z1 - 0.5f, 2.4f, f * FH + 0.14f);
+        MapKit.GridAdd(wx0 + 0.7f, wx1 - 0.7f, z0 + 0.7f, z1 - 0.7f, 3.0f, ry + 0.14f);
+        for (int f = 0; f < WF; f++)
+        {
+            float y = f * FH, rise = FH * 0.5f;
+            MapKit.Waypoints.Add(new Vector3(cx0 + 0.95f, y + 0.3f, 2.9f));
+            MapKit.Waypoints.Add(new Vector3(cx0 + 0.95f, y + rise * 0.6f + 0.3f, 4.6f));
+            MapKit.Waypoints.Add(new Vector3(mx, y + rise + 0.3f, 6.3f));
+            MapKit.Waypoints.Add(new Vector3(cx1 - 0.95f, y + rise * 1.5f + 0.3f, 4.7f));
+            MapKit.Waypoints.Add(new Vector3(cx1 - 0.95f, y + FH + 0.3f, 2.9f));
+        }
+    }
+
+    // a real door leaf on a pivot, the same one the flats and the cafe use
+    static void Door(float hx, float hz, float yaw, float width, float height, float open, float y0)
+    {
+        MapKit.DoorMark(hx, hz);
+        var pivot = new GameObject("DoorPivot");
+        pivot.transform.SetParent(MapKit.Root, false);
+        pivot.transform.position = new Vector3(hx, y0, hz);
+        pivot.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+        var leaf = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        leaf.name = "DoorLeaf";
+        leaf.transform.SetParent(pivot.transform, false);
+        leaf.transform.localPosition = new Vector3(width * 0.5f, height * 0.5f, 0f);
+        leaf.transform.localScale = new Vector3(width, height, 0.09f);
+        var r = leaf.GetComponent<Renderer>();
+        var m = Resources.Load<Material>("FpsMats/Wood");
+        if (m != null && r != null) r.sharedMaterial = m;
+        var d = pivot.AddComponent<DistrictDoor>();
+        d.openAngle = open;
     }
 
     static void Shutter(float x, float w)
@@ -387,6 +557,9 @@ public static class CornicheMap
     {
         // the walk and the road first: Grid clears the list
         MapKit.Grid(X0 + 3f, X1 - 3f, PromZ + 1.2f, RoadZ1 - 0.8f, 4f, 0.12f);
+        // the two walk-ups, after the grid has cleared the node list
+        WalkUpNav(-36f, -27f, true);
+        WalkUpNav(47f, 56f, false);
         MapKit.GridAdd(X0 + 3f, X1 - 3f, PromZ + 0.8f, PromEndZ - 0.4f, 4f, 0.12f);
         MapKit.GridAdd(X0 + 3f, X1 - 3f, PaveZ, BuildZ0 - 0.4f, 5f, 0.20f);
         // the cafe floor, and the terrace above it
@@ -427,7 +600,9 @@ public static class CornicheMap
         MapKit.Spawn(48f, -12f, 0.12f);
         MapKit.Spawn(-52f, -12.4f, 0.12f);
 
-        // the map picture, in the order the minimap draws it: water, then the walk, then the blocks
+        // the map picture, in the order the minimap draws it: water, then the walk, then the blocks.
+        // Everything here is the ground floor; the walk-ups and the terrace have floors of their own.
+        MapKit.OnFloor(0, 0f, "GROUND");
         MapKit.MR(X0, X1, WallZ - 12f, WallZ - 1.4f, 9, "SEA");
         MapKit.MR(X0, X1, WallZ - 2.4f, PromZ, 1, null);   // the wall and the rocks under it
         MapKit.MR(X0, X1, PromZ, PromEndZ, 5, null);
@@ -437,14 +612,14 @@ public static class CornicheMap
         MapKit.MR(-24f, -8f, BuildZ0, BuildZ1, 0, null);
         MapKit.MR(-5f, 22f, BuildZ0, BuildZ1, 0, null);
         MapKit.MR(25f, 44f, BuildZ0, BuildZ1, 0, null);
-        MapKit.MR(47f, X1 + 2f, BuildZ0, BuildZ1, 0, null);
+        MapKit.MR(47f, X1, BuildZ0, BuildZ1, 0, null);
         MapKit.MR(CX0, CX1, CZ0, CZ1, 7, "CAFE");
-        // the terrace over the cafe is its own floor on the map, the way the building's floors are,
-        // so standing up there shows the terrace and not the room below it
-        MapKit.OnFloor(1, CH + 0.3f, "TERRACE");
-        MapKit.MR(CX0, CX1, CZ0, CZ1, 5, "TERRACE");
         MapKit.MR(-3.6f, -0.4f, -11.8f, -9.4f, 7, null);
         MapKit.MR(32.4f, 35.6f, -11.8f, -9.4f, 7, null);
         MapKit.MR(12f, 16f, -11.5f, -10.1f, 6, null);
+        // the terrace over the cafe is its own floor on the map, the way the building's floors are,
+        // so standing up there shows the terrace and not the room below it
+        MapKit.OnFloor(2, CH + 0.3f, "TERRACE");
+        MapKit.MR(CX0, CX1, CZ0, CZ1, 5, "TERRACE");
     }
 }
