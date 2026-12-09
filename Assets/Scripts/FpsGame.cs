@@ -5766,13 +5766,15 @@ public partial class FpsGame : MonoBehaviour
         new Color(0.23f, 0.20f, 0.17f, 1f),   // 4 tracks
         new Color(0.26f, 0.24f, 0.20f, 1f),   // 5 plaza
         new Color(0.24f, 0.42f, 0.31f, 1f),   // 6 a stall
-        new Color(0.77f, 0.69f, 0.47f, 1f) }; // 7 a shop you can walk into  // plaza
+        new Color(0.77f, 0.69f, 0.47f, 1f),  // 7 a shop you can walk into
+        new Color(0.57f, 0.49f, 0.38f, 1f) }; // 8 a roof
 
     void DrawMapLayer(bool under, Vector2 center, float s, bool labels)
     {
         foreach (var m in Level.Map)
         {
             if (m.under != under && !m.both) continue;
+            if (m.floor > 0) continue;      // upper floors belong to the minimap, not to the ground plan
             float x0 = (m.x0 - center.x) * s, x1 = (m.x1 - center.x) * s, y0 = -(m.z1 - center.y) * s, y1 = -(m.z0 - center.y) * s;
             Fill(new Rect(x0, y0, x1 - x0, y1 - y0), MapCol[m.kind]);
             // the blocks get a lit edge, the way a printed map draws building outlines
@@ -5781,7 +5783,7 @@ public partial class FpsGame : MonoBehaviour
         if (labels)
             foreach (var m in Level.Map)
             {
-                if (m.label == null || (m.under != under && !m.both)) continue;
+                if (m.label == null || (m.under != under && !m.both) || m.floor > 0) continue;
                 float x0 = (m.x0 - center.x) * s, x1 = (m.x1 - center.x) * s, y0 = -(m.z1 - center.y) * s, y1 = -(m.z0 - center.y) * s;
                 Txt(new Rect(x0 - 60, (y0 + y1) / 2f - FS(0.02f), x1 - x0 + 120, FS(0.04f)), m.label, sMid, FS(0.024f), Ink, TextAnchor.MiddleCenter);
             }
