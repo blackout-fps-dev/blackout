@@ -59,12 +59,20 @@ public static class Mission
         "خد النافورة", "أمّن الممرات", "سوق الليل", "صمد على المنحدر", "السطح",
         "بوابة الساحة", "أوضة أوضة", "سور البحر", "اكتساح الحي" };
 
-    public static string Line(int kills, float holdT, int wavesDone, int lives)
+    // the stage name alone, localized, for the quiet line under the compass on the hud
+    public static string Name()
     {
         var d = Cur;
         string nm = d.name;
         int idx = System.Array.IndexOf(All, d);
         if (Loc.Arabic && idx >= 0 && idx < ArNames.Length) nm = ArNames[idx];
+        return nm;
+    }
+
+    public static string Line(int kills, float holdT, int wavesDone, int lives)
+    {
+        var d = Cur;
+        string nm = Name();
         string tail = Loc.Arabic ? "   محاولات " + lives : "   lives " + lives;
         switch (d.kind)
         {

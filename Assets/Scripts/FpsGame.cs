@@ -5857,9 +5857,13 @@ public partial class FpsGame : MonoBehaviour
 
         // minimap block, bottom left: the objective, the compass and the map, which is how BF4
         // keeps them, and it leaves the top left free for the match text
-        float mmS = H * 0.22f, mmX = W * 0.025f, mmY = H * 0.985f - mmS;
-        Txt(new Rect(mmX, mmY - H * 0.112f, mmS * 2.6f, H * 0.026f), Loc.T("hud.objective"), sSmall, FS(0.019f), CRedHot, TextAnchor.MiddleLeft);
-        Txt(new Rect(mmX, mmY - H * 0.088f, mmS * 2.6f, H * 0.026f), Mission.Line(matchKills, objT, objWaves, lives), sSmall, FS(0.019f), new Color(1, 1, 1, 0.6f), TextAnchor.MiddleLeft);
+        // top left now: the bottom left belongs to the floating move stick, and every time a thumb
+        // landed there the stick disc sat on top of the map
+        float mmS = H * 0.22f, mmX = W * 0.025f, mmY = H * 0.24f;
+        // one quiet grey line with the stage name. The OBJECTIVE label in the accent colour plus the
+        // wave and life counters read as a developer overlay, and those counters already live in the
+        // team bar at the top.
+        Txt(new Rect(mmX, mmY - H * 0.088f, mmS * 2.6f, H * 0.024f), Mission.Name(), sSmall, FS(0.016f), new Color(0.62f, 0.62f, 0.64f, 0.85f), TextAnchor.MiddleLeft);
         Compass(new Rect(mmX, mmY - H * 0.040f, mmS, H * 0.028f));
         DrawMiniMap(new Rect(mmX, mmY, mmS, mmS));
 
