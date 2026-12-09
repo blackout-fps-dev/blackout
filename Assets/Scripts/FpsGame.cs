@@ -2348,8 +2348,11 @@ public partial class FpsGame : MonoBehaviour
         // no kill is ever credited to a policeman in the feed or in the end-of-match numbers.
         if (by != null && by.team == TeamPlayer) return;
         v.hp -= dmg * v.dmgTake; v.flash = 0.08f; v.alert = true;
-        // being hit is a reason to get behind something, not to keep walking into it
-        v.wantCover = v.kind != 2 || v.hp < 60f;
+        // being hit is a reason to get behind something, not to keep walking into it.
+        // PLAYTEST: the heavy (kind 2) used to ignore a hit completely while he was above 60 hp,
+        // which is the man who stands in the open and eats the magazine; now everyone takes cover
+        // and the heavy is the one who comes back out soonest, three seconds instead of six.
+        v.wantCover = true;
         v.hitFrom = by != null ? by.t.position : (cc != null ? cc.transform.position : v.t.position);
         v.aware = Mathf.Max(v.aware, 0.85f);
         v.react = Mathf.Max(v.react, 0.12f);
@@ -2730,7 +2733,12 @@ public partial class FpsGame : MonoBehaviour
                     { e.st = AIState.Advance; e.stT = 0f; e.sweepTo = Vector3.zero; e.sweep = 0; }
                     break;
                 case AIState.Cover:
-                    if (e.cover == Vector3.zero) e.cover = FindCover(ep, tp, 10f);
+                    // A spot that hides him from the player is no use if the round came from
+                    // somewhere else: the man who hit him from a doorway he never saw needs a wall
+                    // between him and that doorway. When he has no eyes on the shooter the cover is
+                    // picked against where the fire came from.
+                    // PLAYTEST: cover used to be chosen against the target position every time
+                    if (e.cover == Vector3.zero) e.cover = FindCover(ep, (!canSee && e.hitFrom != Vector3.zero) ? e.hitFrom : tp, 10f);
                     // behind it and still blind: step round the edge for a look and a burst rather
                     // than standing there waiting to be shot
                     if (e.peek == Vector3.zero && e.stT > 1.1f && !canSee)
@@ -2750,7 +2758,8 @@ public partial class FpsGame : MonoBehaviour
                         move = false;
                         if (!e.aimed) { e.aimed = true; e.aimT = 0.22f; }
                     }
-                    if (e.stT > 6f) { e.st = AIState.Advance; e.stT = 0f; e.cover = Vector3.zero; e.peek = Vector3.zero; }
+                    // PLAYTEST: everyone sat in cover the same 6 s; the heavy now leaves after 3 s
+                    if (e.stT > (e.kind == 2 ? 3f : 6f)) { e.st = AIState.Advance; e.stT = 0f; e.cover = Vector3.zero; e.peek = Vector3.zero; }
                     break;
                 case AIState.Suppress:
                 {
@@ -3098,7 +3107,10 @@ public partial class FpsGame : MonoBehaviour
                         // the braces are load bearing: C# refuses a declaration as the single
                         // statement of an if, and that is what broke the build on 0a0cee6.
                         float runSpd = Mathf.Min(e.spd * 1.35f, 4.7f);
+                        // PLAYTEST: running to cover was 0.65 x his speed inside eight metres, which is a
+                        // stroll across open ground with rounds coming in; it is now the full run
                         wantSpeed = e.st == AIState.Alert ? e.spd * 0.55f
+                                 : (e.st == AIState.Cover && !canSee) ? runSpd
                                  : hunting ? runSpd
                                  : (d > 20f ? runSpd : d > 8f ? e.spd * 1.05f : e.spd * 0.65f);
                     }
