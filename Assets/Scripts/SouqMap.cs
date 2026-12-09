@@ -655,6 +655,10 @@ public static class SouqMap
         Car(44.5f, 21.4f, 188f, "NormalCar2", new Color(0.55f, 0.2f, 0.18f), 4.3f);
         Car(-44f, 6.6f, 88f, "SportsCar", new Color(0.15f, 0.3f, 0.5f), 4.4f);
         Car(15.6f, -21.4f, 176f, "NormalCar1", new Color(0.35f, 0.45f, 0.35f), 4.2f);
+        // the two that stand all day shouting for passengers: a microbus in the north alley and a
+        // tuk-tuk in the south one. Each carries its own voice, so the call comes from the vehicle.
+        StreetVehicles.Microbus(-38f, -21.5f);
+        StreetVehicles.Tuktuk(-30f, 21.5f);
     }
 
     static void Car(float x, float z, float yaw, string model, Color paint, float len)
