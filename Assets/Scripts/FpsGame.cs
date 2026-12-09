@@ -2223,7 +2223,11 @@ public partial class FpsGame : MonoBehaviour
         for (int t = 0; t < 2; t++)
         {
             if (Time.time < pairSwapT[t]) continue;
-            pairSwapT[t] = Time.time + UnityEngine.Random.Range(2f, 3f);
+            // BOUNDING OVERWATCH. Roles used to flip every two to three seconds, so a man barely
+            // reached his position before he was told to run again. Five seconds is long enough for
+            // a bound to read as a bound: the covering half holds and fires, the moving half crosses
+            // ground, then they trade.
+            pairSwapT[t] = Time.time + UnityEngine.Random.Range(4.5f, 6.5f);
             pairFlip[t] = !pairFlip[t];
             int shooters = 0, movers = 0;
             for (int i = 0; i < enemies.Count; i++)
@@ -2432,10 +2436,14 @@ public partial class FpsGame : MonoBehaviour
                     float sCov = 0f, sSup = 0f, sFlk = 0f, sAdv = 0f;
                     if (canSee)
                     {
-                        sSup = e.pairShooter ? 1.6f : 0.15f;          // the man with the trigger pins you
-                        sFlk = e.pairShooter ? 0.15f : 1.8f;          // his partner comes round the side
-                        sAdv = (d > 12f ? 1.3f : 0.8f) * (outnumbered ? 0.5f : 1f);
-                        sCov = outnumbered ? 1.5f : 0.5f;
+                        // BOUNDING OVERWATCH, second half. The man with the trigger pins you and does
+                        // not move; his partner moves and does not stop to shoot. Suppression is worth
+                        // nothing to the mover and the advance is worth nothing to the holder, so the
+                        // two halves of the squad do two different things instead of both running.
+                        sSup = e.pairShooter ? 1.7f : 0f;             // the man with the trigger pins you
+                        sFlk = e.pairShooter ? 0.15f : 0.95f;         // his partner comes round the side
+                        sAdv = (d > 12f ? 1.3f : 0.8f) * (outnumbered ? 0.5f : 1f) + (e.pairShooter ? -0.8f : 0.6f);
+                        sCov = (outnumbered ? 1.5f : 0.5f) + (e.pairShooter ? 0.2f : -0.3f);
                     }
                     else
                     {
