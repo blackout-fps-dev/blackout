@@ -6650,7 +6650,7 @@ public partial class FpsGame : MonoBehaviour
 
         float lx = pr.x + W * 0.03f, cx = pr.x + W * 0.31f, cw = pr.width - W * 0.35f;
         float y0 = pr.y + H * 0.15f, yEnd = pr.yMax - H * 0.125f;
-        int need = tab == 0 ? 13 : tab == 1 ? (WeaponAnimIdeal ? 17 : 16) : tab == 2 ? 6 : tab == 3 ? 9 : tab == 4 ? 5 : 3;
+        int need = tab == 0 ? 13 : tab == 1 ? (FpsSettings.WeaponAnimIdeal ? 17 : 16) : tab == 2 ? 6 : tab == 3 ? 9 : tab == 4 ? 5 : 3;
         float rh = Mathf.Min(H * 0.082f, (yEnd - y0) / (need * (Loc.Arabic ? 1.26f : 1.14f)));
         uiRowH = rh;
         float y = y0;
@@ -6764,7 +6764,7 @@ public partial class FpsGame : MonoBehaviour
             // WEAPON ANIM. FAST is the shipped movement. IDEAL is the authored pair for the pistol,
             // and the row only exists once those clips are actually in the build: a switch that turns
             // on nothing is worse than no switch, so a build without them simply does not offer it.
-            if (WeaponAnimIdeal)
+            if (FpsSettings.WeaponAnimIdeal)
             {
                 Row(lx, y, Loc.L("WEAPON ANIM")); int wa = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { Loc.L("FAST"), Loc.L("IDEAL") }, FpsSettings.weaponAnim);
                 if (wa != FpsSettings.weaponAnim) { FpsSettings.weaponAnim = wa; changed = true; }
