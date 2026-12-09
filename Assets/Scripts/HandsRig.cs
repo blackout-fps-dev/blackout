@@ -52,6 +52,7 @@ public class HandsRig : MonoBehaviour
     Transform handBoneR;
     Transform upArmR, foreArmR, armL, armR;
     Transform[] torsoL, torsoR;
+    Transform poseNode; bool axisLogged;
     HandsRetarget retarget;
     bool sightsBound;
     Vector3 rifLocalFwd, rifLocalUp, rearLocal, frontLocal;
@@ -219,6 +220,7 @@ public class HandsRig : MonoBehaviour
         BindSights();
         Apply(want, true);
         var rp = Poses[(int)Grip.Rifle];
+        poseNode = poseGo.transform;
         poseAnim = new HandsAnim(poseGo.transform, rp.pos, rp.eul, rp.aimPos);
         // The clips animate the torso above the arms (Hips, Spine, Spine1, Spine2, Neck, shoulders) and the
         // arms hang off the neck, so driving the arm bones alone would drop half the motion. This rig has no
@@ -389,6 +391,30 @@ public class HandsRig : MonoBehaviour
         if (!ready || anim == null) return;
         // the arms first, so the rifle they hold is where it really is before the sights are lined up
         if (retarget != null && retarget.ok) retarget.Tick(Time.deltaTime, rIdle, rWalk, rRun, rReload);
+        // With the sights up the barrel has to point exactly where the camera looks, or the round lands
+        // under the crosshair instead of on it. The pose clips and the aim blend turn the rifle a little,
+        // so the angle between the muzzle line and the camera forward is measured every frame and taken
+        // out with a rotation of the pose node about the rear sight, scaled by how far into the aim we
+        // are: the hip pose is untouched and the camera is never moved to fake it.
+        if (sightsBound && rifleBody != null && camT != null && poseNode != null && aim > 0.001f)
+        {
+            Vector3 muzzle = rifleBody.TransformDirection(rifLocalFwd);
+            Vector3 want = camT.forward;
+            float off = Vector3.Angle(muzzle, want);
+            if (off > 0.005f)
+            {
+                Quaternion fix = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(muzzle, want), aim);
+                Vector3 pivot = rifleBody.TransformPoint(rearLocal);
+                Vector3 p = poseNode.position;
+                poseNode.rotation = fix * poseNode.rotation;
+                poseNode.position = pivot + fix * (p - pivot);
+            }
+            if (!axisLogged && aim > 0.99f)
+            {
+                axisLogged = true;
+                Debug.Log("HANDS: barrel was " + off.ToString("F2") + " deg off the camera axis at full aim, corrected; sights " + (sightsBound ? "bound" : "NOT bound"));
+            }
+        }
         // The clip was authored for another camera, so the rifle arrives pointing up and to one side.
         // Rather than guess three angles and burn a build per guess, the barrel is measured every frame
         // and the rig is turned until it points where the camera looks. The hands come with it, so the

@@ -4353,7 +4353,10 @@ public partial class FpsGame : MonoBehaviour
         adsT = Mathf.MoveTowards(adsT, adsTarget, dt * FeelConfig.AdsSpeed);
         sprintT = Mathf.MoveTowards(sprintT, sprinting ? 1f : 0f, dt * 6f);
         float fovBase = FpsSettings.fov + FeelConfig.FovAdd;
-        float fovT = Mathf.Lerp(fovBase + (sprinting ? FeelConfig.SprintFovAdd : 0f), (attScope ? 28f : FeelConfig.AdsFov) * (fovBase / 65f), Mathf.SmoothStep(0, 1, adsT));
+        // one knob for the aim zoom: the aimed field of view is the hip one over FeelConfig.AdsZoom, so
+        // 72 hip reads as 51 aimed and the ratio does not drift with the player's FOV setting
+        float fovAds = attScope ? FeelConfig.ScopeFov * (fovBase / 65f) : fovBase / FeelConfig.AdsZoom;
+        float fovT = Mathf.Lerp(fovBase + (sprinting ? FeelConfig.SprintFovAdd : 0f), fovAds, Mathf.SmoothStep(0, 1, adsT));
         cam.GetComponent<Camera>().fieldOfView = Mathf.Lerp(cam.GetComponent<Camera>().fieldOfView, fovT, Mathf.Clamp01(dt * FeelConfig.FovLerp));
 
         // weapon pose: hip, ads, sprint, bob, sway, recoil, reload

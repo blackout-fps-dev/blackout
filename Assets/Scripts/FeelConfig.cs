@@ -41,7 +41,12 @@ public static class FeelConfig
     // something: 65 reads as crawling on a tall phone, and a wider view also reads as faster
     public static float FovAdd { get { return New ? 7f : 0f; } }
     public static float SprintFovAdd { get { return New ? 4f : 5f; } }
-    public static float AdsFov { get { return New ? 46f : 42f; } }
+    // The aim zoom, named so the whole thing is one number: the aimed field of view is the hip one
+    // divided by this, which is 65 / 46 = 1.413x. At the current hip 72 that is 51 degrees aimed, inside
+    // the 50-55 the aim was asked to sit in, and it stays the same ratio whatever the FOV slider says.
+    public const float AdsZoom = 65f / 46f;
+    // the scoped weapon keeps its own number, scaled the same way as the hip field of view
+    public const float ScopeFov = 28f;
     public static float FovLerp { get { return New ? 18f : 12f; } }
 
     public static float AdsSpeed { get { return New ? 7f : 5.5f; } }
