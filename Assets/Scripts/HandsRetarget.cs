@@ -3,33 +3,37 @@ using UnityEngine;
 
 // Manual retarget of the Mixamo rifle clips onto the AK74M arms rig.
 //
-// The viewmodel rig is Generic: it has arms, a rifle and a camera bone, and no hips, spine or legs, so
-// Unity's humanoid retarget cannot touch it at all (retargeting is humanoid to humanoid only). Instead
-// each clip is sampled on a hidden copy of the soldier, which carries the same mixamorig skeleton the
-// clips were authored on, and the delta from that bone's rest pose is copied onto the six arm bones.
-// Delta, not absolute: the rest poses differ between the two skeletons, and copying absolutes folds the
-// hand at the wrist.
+// The viewmodel rig is Generic: arms, a rifle and a camera bone, and no hips, spine or legs, so Unity's
+// humanoid retarget cannot touch it at all (retargeting is humanoid to humanoid only). Each clip is
+// sampled on a hidden copy of the soldier, which carries the same mixamorig skeleton the clips were
+// authored on, and the delta from that bone's rest pose is copied onto this rig.
 //
-// The rifle group is a sibling of the hands in this rig (PBody_058 < Root_01, Hand_R_037 < Root_01), so
-// it used to stay put while the hand moved. HandsRig parents it to the right hand once, keeping the
-// world transform, so the weapon follows the hand the way a held rifle does.
+// Two groups are driven:
+//  - the torso above the arms (Hips, Spine, Spine1, Spine2, Neck, Shoulder), onto a chain of empty
+//    nodes HandsRig puts above each arm, so the sway the clips were authored with reaches the arms
+//    instead of being dropped;
+//  - the arm itself (Arm, ForeArm, Hand) on both sides.
+// Delta, not absolute: the rest poses differ between the two skeletons, and copying absolutes folds the
+// hand at the wrist. Rotation only, never translation, so the clips being authored in centimetres and
+// this rig being in metres does not matter.
 public class HandsRetarget
 {
-    static readonly string[] SrcNames = { "LeftArm", "LeftForeArm", "LeftHand", "RightArm", "RightForeArm", "RightHand" };
-    static readonly string[] DstNames = { "UpArm_L", "Forearm_L", "Hand_L", "UpArm_R", "Forearm_R", "Hand_R" };
+    static readonly string[] ArmSrc = { "LeftArm", "LeftForeArm", "LeftHand", "RightArm", "RightForeArm", "RightHand" };
+    static readonly string[] ArmDst = { "UpArm_L", "Forearm_L", "Hand_L", "UpArm_R", "Forearm_R", "Hand_R" };
+    static readonly string[] TorsoSrc = { "Hips", "Spine", "Spine1", "Spine2", "Neck", "LeftShoulder", "RightShoulder" };
 
     GameObject sampler;
-    Transform[] src, dst;
-    Quaternion[] srcRest, dstRest;
+    Transform[] armSrc, armDst, torsoL, torsoR;
+    Quaternion[] armSrcRest, armDstRest, torsoSrcRest;
     AnimationClip idle, walk, run, reload, fire;
     float tIdle, tWalk, tRun, tReload, tFire, fireLeft;
-    Quaternion[] acc;
+    Quaternion[] acc, tAcc;
     public bool ok;
     public string why = "not built";
 
-    public HandsRetarget(Transform rigRoot, Transform[] targets)
+    public HandsRetarget(Transform rigRoot, Transform[] armTargets, Transform[] torsoChainL, Transform[] torsoChainR)
     {
-        if (rigRoot == null || targets == null || targets.Length != DstNames.Length) { why = "no targets"; return; }
+        if (armTargets == null || armTargets.Length != ArmDst.Length) { why = "arm targets missing"; return; }
         // the sampler: the one model in Resources that carries the mixamorig skeleton the clips name
         var proto = Resources.Load<GameObject>("Models/Soldier/swat_guy_clean");
         if (proto == null) { why = "no soldier model in Resources to sample the clips on"; return; }
@@ -40,16 +44,32 @@ public class HandsRetarget
         var an = sampler.GetComponent<Animator>();
         if (an != null) an.enabled = false;
 
-        src = new Transform[SrcNames.Length];
-        dst = targets;
-        srcRest = new Quaternion[SrcNames.Length];
-        dstRest = new Quaternion[SrcNames.Length];
-        for (int i = 0; i < SrcNames.Length; i++)
+        armSrc = new Transform[ArmSrc.Length];
+        armDst = armTargets;
+        armSrcRest = new Quaternion[ArmSrc.Length];
+        armDstRest = new Quaternion[ArmSrc.Length];
+        for (int i = 0; i < ArmSrc.Length; i++)
         {
-            src[i] = Find(sampler.transform, SrcNames[i]);
-            if (src[i] == null) { why = "the sampler has no bone matching " + SrcNames[i]; return; }
-            srcRest[i] = src[i].localRotation;
-            dstRest[i] = dst[i].localRotation;
+            armSrc[i] = Find(sampler.transform, ArmSrc[i]);
+            if (armSrc[i] == null) { why = "the sampler has no bone matching " + ArmSrc[i]; return; }
+            armSrcRest[i] = armSrc[i].localRotation;
+            armDstRest[i] = armDst[i].localRotation;
+        }
+        // the torso chain is built by HandsRig with identity transforms, so its rest is identity and the
+        // clip's own delta is applied as is
+        torsoL = torsoChainL;
+        torsoR = torsoChainR;
+        if (torsoL == null || torsoR == null || torsoL.Length != TorsoSrc.Length || torsoR.Length != TorsoSrc.Length)
+        {
+            why = "the torso chain is missing";
+            return;
+        }
+        torsoSrcRest = new Quaternion[TorsoSrc.Length];
+        for (int i = 0; i < TorsoSrc.Length; i++)
+        {
+            var t = Exact(sampler.transform, "mixamorig:" + TorsoSrc[i]);
+            if (t == null) { why = "the sampler has no bone named mixamorig:" + TorsoSrc[i]; return; }
+            torsoSrcRest[i] = t.localRotation;
         }
 
         idle = Clip("fp_rifle_idle");
@@ -62,16 +82,18 @@ public class HandsRetarget
         // pose, which would look exactly like the retarget quietly doing nothing. Sample it twice and make
         // sure the arm actually moves before switching it on.
         idle.SampleAnimation(sampler, 0f);
-        Quaternion a0 = src[0].localRotation;
+        Quaternion a0 = armSrc[0].localRotation;
         idle.SampleAnimation(sampler, Mathf.Max(0.02f, idle.length * 0.5f));
-        float moved = Quaternion.Angle(a0, src[0].localRotation);
+        float moved = Quaternion.Angle(a0, armSrc[0].localRotation);
         if (moved < 0.5f) { why = "fp_rifle_idle binds nothing on the sampler, arm moved " + moved.ToString("F2") + " deg"; return; }
         idle.SampleAnimation(sampler, 0f);
-        acc = new Quaternion[SrcNames.Length];
+
+        acc = new Quaternion[ArmSrc.Length];
+        tAcc = new Quaternion[TorsoSrc.Length];
         ok = true;
         why = "ok";
         Debug.Log("HANDS: retarget on, clips idle=" + Len(idle) + " walk=" + Len(walk) + " run=" + Len(run)
-            + " reload=" + Len(reload) + " fire=" + Len(fire));
+            + " reload=" + Len(reload) + " fire=" + Len(fire) + ", torso chain " + torsoL.Length + " nodes per side");
     }
 
     // one shot, restarted on every round so a burst keeps snapping
@@ -106,6 +128,17 @@ public class HandsRetarget
         return null;
     }
 
+    static Transform Exact(Transform t, string name)
+    {
+        if (t.name == name) return t;
+        for (int i = 0; i < t.childCount; i++)
+        {
+            var r = Exact(t.GetChild(i), name);
+            if (r != null) return r;
+        }
+        return null;
+    }
+
     // idleW / walkW / runW are the blend weights, reload01 is how far through a reload we are (-1 when
     // not reloading). Weights are normalised, so a walk and a run at the same time is a real blend.
     public void Tick(float dt, float idleW, float walkW, float runW, float reload01)
@@ -132,8 +165,14 @@ public class HandsRetarget
             Add(fire, tFire, 0.85f, ref total);
         }
         if (total <= 0f) return;
-        for (int i = 0; i < dst.Length; i++)
-            if (dst[i] != null) dst[i].localRotation = dstRest[i] * (Quaternion.Inverse(srcRest[i]) * acc[i]);
+        for (int i = 0; i < armDst.Length; i++)
+            if (armDst[i] != null) armDst[i].localRotation = armDstRest[i] * (Quaternion.Inverse(armSrcRest[i]) * acc[i]);
+        for (int i = 0; i < TorsoSrc.Length; i++)
+        {
+            Quaternion d = Quaternion.Inverse(torsoSrcRest[i]) * tAcc[i];
+            if (torsoL[i] != null) torsoL[i].localRotation = d;
+            if (torsoR[i] != null) torsoR[i].localRotation = d;
+        }
     }
 
     static float Ref(ref float t, float dt, AnimationClip c)
@@ -148,10 +187,17 @@ public class HandsRetarget
         if (c == null || w <= 0.001f) return;
         c.SampleAnimation(sampler, t);
         float nw = total + w;
-        for (int i = 0; i < src.Length; i++)
+        for (int i = 0; i < armSrc.Length; i++)
         {
-            Quaternion q = src[i].localRotation;
+            Quaternion q = armSrc[i].localRotation;
             acc[i] = total <= 0f ? q : Quaternion.Slerp(acc[i], q, w / nw);
+        }
+        for (int i = 0; i < TorsoSrc.Length; i++)
+        {
+            var bone = Exact(sampler.transform, "mixamorig:" + TorsoSrc[i]);
+            if (bone == null) continue;
+            Quaternion q = bone.localRotation;
+            tAcc[i] = total <= 0f ? q : Quaternion.Slerp(tAcc[i], q, w / nw);
         }
         total = nw;
     }

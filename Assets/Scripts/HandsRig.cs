@@ -50,7 +50,8 @@ public class HandsRig : MonoBehaviour
     Quaternion alignLocal = Quaternion.identity; bool alignKept; int alignFrames;
     // sight geometry, measured from the model itself at bind pose (see BindSights)
     Transform handBoneR;
-    Transform upArmR, foreArmR;
+    Transform upArmR, foreArmR, armL, armR;
+    Transform[] torsoL, torsoR;
     HandsRetarget retarget;
     bool sightsBound;
     Vector3 rifLocalFwd, rifLocalUp, rearLocal, frontLocal;
@@ -113,6 +114,8 @@ public class HandsRig : MonoBehaviour
             if (handBoneL == null && t.name.StartsWith("Hand_L")) handBoneL = t;
             if (handBoneR == null && t.name.StartsWith("Hand_R")) handBoneR = t;
             if (upArmR == null && t.name.StartsWith("UpArm_R")) upArmR = t;
+            if (armL == null && t.name.StartsWith("Arm_L")) armL = t;
+            if (armR == null && t.name.StartsWith("Arm_R")) armR = t;
             if (foreArmR == null && t.name.StartsWith("Forearm_R")) foreArmR = t;
         }
 
@@ -217,8 +220,14 @@ public class HandsRig : MonoBehaviour
         Apply(want, true);
         var rp = Poses[(int)Grip.Rifle];
         poseAnim = new HandsAnim(poseGo.transform, rp.pos, rp.eul, rp.aimPos);
+        // The clips animate the torso above the arms (Hips, Spine, Spine1, Spine2, Neck, shoulders) and the
+        // arms hang off the neck, so driving the arm bones alone would drop half the motion. This rig has no
+        // torso, so a six node chain is put above each arm with identity transforms: the arm keeps the world
+        // pose it was authored in, and the clip's torso rotation swings it the way a held rifle breathes.
+        torsoL = Chain(armL, "L");
+        torsoR = Chain(armR, "R");
         // the arms themselves: the Mixamo rifle clips retargeted onto this rig's arm bones
-        retarget = new HandsRetarget(inst.transform, new Transform[] { upArmL, foreArmL, handBoneL, upArmR, foreArmR, handBoneR });
+        retarget = new HandsRetarget(inst.transform, new Transform[] { upArmL, foreArmL, handBoneL, upArmR, foreArmR, handBoneR }, torsoL, torsoR);
         Debug.Log(retarget.ok ? "HANDS: arm retarget on" : "HANDS: arm retarget OFF, " + retarget.why);
         ready = true;
         Debug.Log("HANDS: rig up, renderers " + inst.GetComponentsInChildren<Renderer>().Length
@@ -306,6 +315,26 @@ public class HandsRig : MonoBehaviour
         // idle, walk and run cross faded by how fast we are moving, and a reload overrides all three
         float w = Mathf.Clamp01(walk01), r = Mathf.Clamp01(run01);
         rIdle = 1f - w; rWalk = w * (1f - r); rRun = w * r; rReload = reload01;
+    }
+
+    // six empty nodes above the arm, in the order the clips animate them. Identity local transforms, so at
+    // rest nothing moves and the arm's world pose is exactly what the model was authored with.
+    static Transform[] Chain(Transform arm, string side)
+    {
+        var names = new string[] { "Hips", "Spine", "Spine1", "Spine2", "Neck", "Shoulder" };
+        if (arm == null) return null;
+        var made = new Transform[names.Length];
+        Transform cur = arm.parent;
+        for (int i = 0; i < names.Length; i++)
+        {
+            var g = new GameObject("Torso" + names[i] + "_" + side);
+            g.transform.SetParent(cur, false);
+            made[i] = g.transform;
+            cur = g.transform;
+        }
+        arm.SetParent(cur, true);   // keep the arm exactly where it was
+        Debug.Log("HANDS: torso chain " + names.Length + " nodes above " + arm.name + " (" + side + ")");
+        return made;
     }
 
     public void Fire()
