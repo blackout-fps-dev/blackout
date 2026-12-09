@@ -6950,9 +6950,21 @@ public partial class FpsGame : MonoBehaviour
         {
             Color hm = hitKill ? new Color(1, 0.2f, 0.2f, 1) : Color.white; float a = hitMarkerT / 0.18f; hm.a = a;
             var m = GUI.matrix; GUIUtility.RotateAroundPivot(45f, new Vector2(cx, cy));
+            // a kill is the same four ticks, a third larger and with a second, wider set outside
+            // them, so the hit that took him off the field does not look like the fifth round of the
+            // burst that did it
+            // PLAYTEST: new - the kill marker used to be the same four ticks as a body hit in red;
+            // 1.35x with an outer set is a first guess
             float g = H * 0.022f, l = H * 0.018f;
+            if (hitKill) { g *= 1.35f; l *= 1.35f; }
             Fill(new Rect(cx - g - l, cy - th / 2, l, th), hm); Fill(new Rect(cx + g, cy - th / 2, l, th), hm);
             Fill(new Rect(cx - th / 2, cy - g - l, th, l), hm); Fill(new Rect(cx - th / 2, cy + g, th, l), hm);
+            if (hitKill)
+            {
+                float g2 = g + l + H * 0.012f, l2 = l * 0.85f;
+                Fill(new Rect(cx - g2 - l2, cy - th / 2, l2, th), hm); Fill(new Rect(cx + g2, cy - th / 2, l2, th), hm);
+                Fill(new Rect(cx - th / 2, cy - g2 - l2, th, l2), hm); Fill(new Rect(cx - th / 2, cy + g2, th, l2), hm);
+            }
             GUI.matrix = m;
         }
         // damage numbers: world position lifted a little so they clear the body
