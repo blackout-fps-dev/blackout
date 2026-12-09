@@ -316,11 +316,13 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         // IL2CPP and ARM64: Mono on Android only ever produces armeabi-v7a (Unity's own note on Target
         // Architectures says the setting applies only when the backend is IL2CPP), and a 32-bit apk does
         // not install on a 64-bit-only phone. IL2CPP is what ran the 8 GB runner out of memory at lump
-        // 1063 of 1227, so these three settings take work off the linker before anyone reaches for a
-        // swap file: Release instead of Debug, engine code stripped, and the managed linker at Low.
+        // 1063 of 1227, so the work is cut before anyone reaches for a swap file: Release instead of
+        // Debug, the managed linker at Low, and ARM64 alone instead of both architectures.
+        // stripEngineCode stays off on purpose: it removes engine modules that are only reached through
+        // reflection, and the intro video (VideoPlayer) and the post-processing stack are exactly that
+        // shape, so the memory it saves is not worth a black screen on the first run.
         PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
         PlayerSettings.SetIl2CppCompilerConfiguration(UnityEditor.Build.NamedBuildTarget.Android, Il2CppCompilerConfiguration.Release);
-        PlayerSettings.stripEngineCode = true;
         PlayerSettings.SetManagedStrippingLevel(UnityEditor.Build.NamedBuildTarget.Android, ManagedStrippingLevel.Low);
         // ARM64 alone: it is half the work of both architectures, and every phone this ships to is arm64
         PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
