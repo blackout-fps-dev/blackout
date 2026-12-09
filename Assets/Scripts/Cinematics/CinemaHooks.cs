@@ -29,13 +29,20 @@ namespace Blackout.Cinematics
             // the CC0 set delivered for the cutscenes: the first file is the one that plays, the
             // alternates stay in the folder until a shot needs them
             { "AMB_RAIN_LIGHT",     new[] { "SFX_Cutscene/rain_loop_xfade" } },
-            { "AMB_THUNDER_FAR",    new[] { "SFX_Cutscene/thunder_distant_rumble" } },
             { "SFX_RADIO_STATIC",   new[] { "SFX_Cutscene/radio_static_crackle" } },
             { "SFX_SIGN_CREAK",     new[] { "SFX_Cutscene/shop_sign_creak_wind" } },
             { "SFX_TUKTUK",         new[] { "SFX_Cutscene/tuktuk_engine_idle", "SFX_Cutscene/tuktuk_passby" } },
             { "SFX_BRAKE",          new[] { "SFX_Cutscene/brakes_squeal_stop", "SFX_Cutscene/brakes_decel_to_stop" } },
-            // MUS_INTRO, and the three cut from it (MUS_EPILOGUE, MUS_TENSION, SFX_CASSETTE),
-            // are bound as soon as the intro track's file name is settled: it is not guessed here.
+            // the thunder trimmed to the first 10 s so the rumble lands on the cut; the full
+            // 14 s file stays in the folder for a background bed
+            { "AMB_THUNDER_FAR",    new[] { "SFX_Cutscene/thunder_distant_rumble_10s", "SFX_Cutscene/thunder_distant_rumble" } },
+            // recordings the library already had, which the manifest counted as missing
+            { "SFX_GLASS_BREAK",    new[] { "glass_break1" } },
+            { "SFX_GUNFIRE_FAR",    new[] { "gun_rifle_far" } },
+            // the intro track: what the player hears first, so the cutscene opens on the same music.
+            // MUS_TENSION is cut from it and is not processed yet, so it points at the same file.
+            { "MUS_INTRO",          new[] { "music_war" } },
+            { "MUS_TENSION",        new[] { "music_war" } },
         };
 
         // one line per missing cue, not one per shot: the log stays readable
