@@ -4251,6 +4251,10 @@ public partial class FpsGame : MonoBehaviour
     {
         playTapMs = BlackoutDiag.NowMs;
         playLine = "";
+        // The frame the last match started on belongs to that match. Without this, the second match
+        // never logs its first Playing frame and the line reads as if the frame never came.
+        playFrame0 = -1;
+        BlackoutDiag.PlayFrame = -1;
         pendingAction = StartGameNow;
     }
 
@@ -4340,6 +4344,20 @@ public partial class FpsGame : MonoBehaviour
         Debug.Log(playLine);
         try { BlackoutDiag.FileNote(playLine); } catch (Exception) { }
         playTapMs = -1f;
+        // What the warm render did not absorb lands on the frames right after it: the post chain, the
+        // render targets and anything still compiling. Two more frames are timed, because a small
+        // number here is the only evidence that the 32x32 pass actually covered the scene, and a large
+        // one says the warm was the wrong shape.
+        float t1 = BlackoutDiag.NowMs;
+        yield return null;
+        float f2 = BlackoutDiag.NowMs - t1;
+        float t2 = BlackoutDiag.NowMs;
+        yield return null;
+        float f3 = BlackoutDiag.NowMs - t2;
+        string next = "PLAYNEXT frame2=" + Mathf.RoundToInt(f2) + "ms frame3=" + Mathf.RoundToInt(f3)
+                    + "ms warm=" + Mathf.RoundToInt(fWarm) + "ms";
+        Debug.Log(next);
+        try { BlackoutDiag.FileNote(next); } catch (Exception) { }
     }
 
     // bloom and grading: one switch that the video tab drives
@@ -5685,6 +5703,9 @@ public partial class FpsGame : MonoBehaviour
                          + (BlackoutDiag.StepNo > 0 ? " p" + BlackoutDiag.StepNo : "");
             BlackoutDiag.Hitch(hitchMs, where);
             BlackoutDiag.Note(h);
+            // the panel note lives on a screen he has to photograph; the file is what a later launch
+            // reads back, and a hitch after the match started is exactly the one worth keeping there
+            try { BlackoutDiag.FileNote(h); } catch (Exception) { }
         }
         try { UpdateBody(); }
         catch (Exception ex) { BlackoutDiag.Record("Update", ex); }
