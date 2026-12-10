@@ -150,6 +150,9 @@ public static class BlackoutDiag
     {
         // an instrument that throws would take the very thing it is measuring down with it
         try { StepNo = n; StepLabel = label; } catch (Exception) { }
+        // The numbered marks used to live in the overlay only, so a run that froze showed the number
+        // on screen and nothing in the file. They go in the file too now, while the trace is on.
+        try { if (Time.realtimeSinceStartup <= traceUntil) Append("step " + n + " " + label); } catch (Exception) { }
     }
 
     public static void UpdateTick() { UpdateTicks++; }

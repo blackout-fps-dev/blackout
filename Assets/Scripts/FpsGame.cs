@@ -417,6 +417,19 @@ public partial class FpsGame : MonoBehaviour
     public static bool LaunchVideoAlive;
     float launchT0 = -1f;
     bool launchPlaying, launchAborted;
+    // frames drawn since the match started, -1 before it ever did: the first three are traced
+    int playFrames = -1;
+    int playTraceLines;
+
+    // One line per thing the first match frames do. Capped, because a stuck picture keeps Update
+    // running: without the cap this writes hundreds of lines a second to a file on the main thread
+    // while the thing it is measuring is already in trouble.
+    void PlayTrace(string what)
+    {
+        if (playFrames < 0 || playFrames >= 3 || playTraceLines >= 240) return;
+        playTraceLines++;
+        BlackoutDiag.StepLog("playf" + playFrames + " " + what);
+    }
 
     void LaunchIntroBegin()
     {
@@ -4046,6 +4059,9 @@ public partial class FpsGame : MonoBehaviour
         BlackoutDiag.Step(40, "setState " + s);
         BlackoutDiag.StepLog("setstate " + s + " enter");
         if (s == St.Menu) BlackoutDiag.TraceOn(25f);
+        // the first frames of a match are the ones nobody has ever seen a log of: arm the trace
+        // again here so a Play pressed late is still written down, and count the frames
+        if (s == St.Playing) { BlackoutDiag.TraceOn(40f); playFrames = 0; playTraceLines = 0; }
         state = s;
         if (s != St.Playing && sRun != null) sRun.volume = 0f;
         // IntroVideo is on the running side of this switch on purpose: a paused clock is the one thing
@@ -4175,6 +4191,7 @@ public partial class FpsGame : MonoBehaviour
         SetState(St.Playing);
         BlackoutDiag.Span("start_setstate", BlackoutDiag.NowMs - span);
         BlackoutDiag.Step(19, "startGame done");
+        BlackoutDiag.StepLog("startGame returned, first frame next");
         groundDbgT = 15f; groundDbgRefresh = 0f;
     }
 
@@ -5480,6 +5497,7 @@ public partial class FpsGame : MonoBehaviour
         }
         try { UpdateBody(); }
         catch (Exception ex) { BlackoutDiag.Record("Update", ex); }
+        PlayTrace("update done");
     }
 
     int playFrame0 = -1;
@@ -5495,6 +5513,9 @@ public partial class FpsGame : MonoBehaviour
             try { act(); }
             catch (Exception ex) { BlackoutDiag.Record("queued action", ex); }
         }
+        // the first frames of a match, one line in and one line out: with the gui enter line that
+        // follows, these say whether Update came back and the picture never did
+        PlayTrace("update enter");
         // the two frames either side of the start: if both are logged the match is running and only the
         // picture is wrong, which is the difference between a draw bug and a stuck thread
         if (state == St.Playing && playFrame0 < 0)
@@ -5518,14 +5539,18 @@ public partial class FpsGame : MonoBehaviour
         Progress.Tick();
         float raw = Time.unscaledDeltaTime;
         float dt = Mathf.Min(Time.deltaTime, 0.05f);
+        PlayTrace("ticks enter");
         if (state == St.Playing) matchT += dt;
         if (state == St.Playing && cc != null) StreetLights.Tick(dt, cc.transform.position);
+        PlayTrace("streetlights done");
         if (state == St.Playing) PoliceTick(dt);
+        PlayTrace("police done");
         FrameStats(raw);
         fpsSmooth = avgFps;
         // the backdrop hands its decoder back the moment the match starts: nothing draws it while
         // Playing, and a paused video player still holds one of the few hardware decoders a phone
         // has. It is built again from here the next time a menu wants the picture.
+        PlayTrace("backdrop next");
         if (state == St.Playing) MenuBackdrop.Release();
         else
         {
@@ -5553,7 +5578,9 @@ public partial class FpsGame : MonoBehaviour
         // off the map. The port's water and the bridge's gaps are real drops, not invisible walls:
         // crossing the map's kill height costs a life and puts him back at his spawn.
         BlackoutDiag.Step(50, "tick mission");
+        PlayTrace("mission enter");
         if (state == St.Playing && !dead) MissionTick(dt);
+        PlayTrace("mission done");
         BlackoutDiag.Step(51, "tick mission done");
         if (state == St.Playing && !dead && cc.transform.position.y < Level.KillY)
         {
@@ -7541,6 +7568,10 @@ public partial class FpsGame : MonoBehaviour
             try { BlackoutProbe.End(state.ToString()); }
             catch (Exception e2) { Debug.LogError("DIAG: the probe itself threw " + e2.Message); }
         }
+        // the counter only moves when a frame actually finished: a frozen picture keeps printing
+        // playf0 lines with later timestamps, which is the difference between a stuck thread and a
+        // thread that is running fine while the picture never arrives
+        if (state == St.Playing && playFrames >= 0 && playFrames < 3) playFrames++;
     }
 
     void OnGUIBody()
