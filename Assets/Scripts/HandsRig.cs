@@ -113,6 +113,12 @@ public class HandsRig : MonoBehaviour
     // the left hand is solved onto the foregrip of whatever weapon is actually held, so it stops
     // hanging on the grip of a rifle that is not there
     bool support; Vector3 supportAt; Transform upArmL, foreArmL, handBoneL; bool supportLogged;
+    // The left hand's own place on this rifle, in the rifle's space, measured at bind pose: the artist
+    // put it on the foregrip, so that is the point the support solve aims at when clips are driving the
+    // arms. Without it the left hand goes wherever a clip authored on a different rifle puts it.
+    Vector3 supportLocal; bool supportLocalOk; bool supportAuthored;
+    // the viewmodel's own field of view, as a scale (see SetAim)
+    float vmScale = 1f, vmLogged = 1f;
 
     // where the receiver sits in front of the eye, in metres: the one number that says whether the
     // rifle ended up where the placement maths thinks it did
@@ -318,6 +324,30 @@ public class HandsRig : MonoBehaviour
                 + ", mag " + (magA != null ? magA.name : "NONE") + ")");
         }
         BindSights();
+        // where the artist's left hand sits on this rifle at bind pose: the support solve's target
+        if (rifleBody != null && handBoneL != null)
+        {
+            supportLocal = rifleBody.InverseTransformPoint(handBoneL.position);
+            supportLocalOk = true;
+            // A sanity check on that point. The left hand holds the handguard, so it sits close under the
+            // bore; a point far off the barrel means the model was not standing in its bind pose when this
+            // was measured, and a solve aimed there would pull the arm somewhere absurd. The handguard
+            // point on the sight axis is used instead, and the log says which one was taken.
+            Vector3 ab = frontLocal - rearLocal;
+            if (ab.sqrMagnitude > 1e-6f)
+            {
+                float t = Mathf.Clamp(Vector3.Dot(supportLocal - rearLocal, ab) / ab.sqrMagnitude, 0.35f, 0.75f);
+                Vector3 onAxis = rearLocal + ab * t;
+                float offAxis = (supportLocal - onAxis).magnitude;
+                if (offAxis > 0.25f)
+                {
+                    supportLocal = onAxis;
+                    Log("HANDS: authored left grip off the barrel by " + offAxis.ToString("F2")
+                        + " m, using the handguard point instead");
+                }
+            }
+            Log("HANDS: support grip " + supportLocal.ToString("F3") + " in rifle space");
+        }
         Apply(want, true);
         var rp = Poses[(int)Grip.Rifle];
         poseAnim = new HandsAnim(poseGo.transform, rp.pos, rp.eul, rp.aimPos);
@@ -522,11 +552,23 @@ public class HandsRig : MonoBehaviour
         return null;
     }
 
-    public void SetAim(float a)
+    // The weapon and the arms hang off the camera, so the world's field of view magnifies them too: a
+    // 65 degree view narrowing to 46 doubled the rifle on screen, and a scoped 28 degree view put it
+    // across the whole frame. A viewmodel is drawn with its own fixed field of view in every shooter
+    // that gets this right; here that is a scale, tan(fov/2)/tan(base/2), applied to the rig, so the
+    // weapon keeps its size on screen while the view zooms. The distance stays what Place() set.
+    public void SetAim(float a, float viewK)
     {
         if (!ready) return;
         aim = Mathf.Clamp01(a);
-        transform.localScale = Vector3.one * biasScale;
+        vmScale = Mathf.Clamp(viewK, 0.2f, 1.3f);
+        transform.localScale = Vector3.one * (biasScale * vmScale);
+        if (Mathf.Abs(vmScale - vmLogged) > 0.03f)
+        {
+            vmLogged = vmScale;
+            Log("HANDS: viewmodel scale " + (biasScale * vmScale).ToString("F3") + " (rig " + biasScale.ToString("F2")
+                + " x fov " + vmScale.ToString("F2") + ") at aim " + aim.ToString("F2"));
+        }
         // NO SIGHT GEOMETRY MEANS NOBODY ELSE PLACES THE RIG. The align block in LateUpdate is gated on
         // sightsBound, and the clip path below returns early, so a rig whose sights failed to bind stayed
         // at the camera origin: inside the head, behind the near clip, with the player seeing no hands and
@@ -626,7 +668,10 @@ public class HandsRig : MonoBehaviour
         {
             var pole = camT != null ? camT.TransformPoint(new Vector3(-0.55f, -0.70f, -0.26f))
                                     : handBoneL.position + Vector3.down * 0.5f;
-            TwoBone(upArmL, foreArmL, handBoneL, supportAt, pole);
+            Vector3 at = supportAt;
+            // the rifle's own grip point, carried with the rifle, when this rig is holding it
+            if (supportAuthored && supportLocalOk && rifleBody != null) at = rifleBody.TransformPoint(supportLocal);
+            TwoBone(upArmL, foreArmL, handBoneL, at, pole);
         }
         if (backT > 0f)
         {
@@ -644,9 +689,26 @@ public class HandsRig : MonoBehaviour
             if (gunRenderers[i] != null) gunRenderers[i].enabled = modelRifle;
     }
 
+    // The support hand on the rifle this rig was built around. The point is the one the artist authored,
+    // carried by the rifle itself, so the left hand stays on the foregrip while the clips move the arms.
+    // Off while the arm retarget is off: the arms are then in that same authored pose already, and an IK
+    // pass over a pose that is already right can only move it.
+    public void SetSupportAuthored(bool on)
+    {
+        supportAuthored = on && supportLocalOk && retarget != null && retarget.ok;
+        support = supportAuthored;
+        if (on && !supportLogged)
+        {
+            supportLogged = true;
+            Log("HANDS: support IK " + (supportAuthored ? "authored grip " + supportLocal.ToString("F3")
+                : "OFF (" + (supportLocalOk ? "no arm retarget" : "no authored grip point") + ")"));
+        }
+    }
+
     // the support hand goes on the foregrip of the weapon in hand, in world space, every frame
     public void SetSupport(bool on, Vector3 worldTarget)
     {
+        supportAuthored = false;
         support = on; supportAt = worldTarget;
         if (on && !supportLogged)
         {

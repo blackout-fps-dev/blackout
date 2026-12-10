@@ -5450,6 +5450,23 @@ public partial class FpsGame : MonoBehaviour
         }
     }
 
+    // The weapon and the arms are children of the camera, so they are drawn with the world's field of
+    // view: the view narrowing from 65 degrees to 46 when aiming magnified the rifle by 1.4, and a
+    // scoped 28 degree view magnified it by 2.3, which is a rifle across the whole frame. Real shooters
+    // draw the viewmodel with its own fixed field of view so the zoom never touches it. This is that,
+    // as a scale for the rig: tan(fov/2) / tan(base/2), so the weapon keeps the size on screen it has
+    // when the view is not zoomed. The distance is left to Place(), which puts the sights where they
+    // belong; the two together are what "the gun does not change size when you aim" means.
+    float ViewmodelK()
+    {
+        var c = camComp != null ? camComp : (cam != null ? camComp = cam.GetComponent<Camera>() : null);
+        if (c == null) return 1f;
+        float baseFov = Mathf.Max(20f, FpsSettings.fov + FeelConfig.FovAdd);
+        float k = Mathf.Tan(Mathf.Clamp(c.fieldOfView, 5f, 120f) * 0.5f * Mathf.Deg2Rad)
+                / Mathf.Tan(baseFov * 0.5f * Mathf.Deg2Rad);
+        return Mathf.Clamp(k, 0.2f, 1.3f);
+    }
+
     void HandHold(float dt, float ae)
     {
         // The authored hands and rifle are right for the AK only. Every other weapon is the game's own mesh,
@@ -5549,7 +5566,7 @@ public partial class FpsGame : MonoBehaviour
         {
             if (handsGripOverride < 0)
                 handsRig.SetGrip(curW == 4 ? HandsRig.Grip.Knife : (curW == 1 ? HandsRig.Grip.Pistol : HandsRig.Grip.Rifle));
-            handsRig.SetAim(ae);
+            handsRig.SetAim(ae, ViewmodelK());
             // the step phase as 0..1 through one stride, so the walk clip is on his feet. The reload goes in
             // as how far through it we are (-1 when not reloading) so the reload clip runs with the real timer.
             handsRig.DrivePose(dt, bobBlend, stridePhase / (Mathf.PI * 2f), rp01, sprintT);
@@ -5558,8 +5575,12 @@ public partial class FpsGame : MonoBehaviour
             // while the game's own mesh floated beside it.
             handsRig.SetModelRifle(curW == 0 || armsMissing);
             // and the support hand is solved onto the foregrip of the weapon that is actually held.
-            // The AK keeps its authored grip: that one was made by the artist on that rifle.
-            if (curW == 0 || curW == 4) handsRig.SetSupport(false, Vector3.zero);
+            // The AK used to keep its clip's own grip, and that clip was authored on a different rifle: once
+            // the arm retarget started running, the left hand left the AK's foregrip and floated beside the
+            // barrel. It is solved now onto the point the artist put it on, carried by this rifle. Off during
+            // the reload, where the clip takes that hand to the magazine, and during the sprint pose.
+            if (curW == 0) handsRig.SetSupportAuthored(rp01 < 0f && sprintT < 0.5f);
+            else if (curW == 4) handsRig.SetSupport(false, Vector3.zero);
             else
             {
                 Vector3 fore = curW == 1 ? weapon.TransformPoint(gripNow + HandLeftAt[1])
