@@ -341,6 +341,19 @@ public partial class FpsGame : MonoBehaviour
         bootStage = "BUILDING THE CITY"; yield return null;
         batchBefore = DrawCalls;
         BatchShell(Level.Build());
+        // The warm at the top of this method ran before the map existed, so every material the map
+        // creates was still unknown to it and the first frame that drew them paid for their variants.
+        // That frame is the press on Play, and on a phone the bill was seconds. Warmed again here,
+        // behind the boot screen, where a pause is a loading screen and not a frozen game.
+        bootStage = "CITY SHADERS"; yield return null;
+        {
+            float tW = BlackoutDiag.NowMs;
+            try { Shader.WarmupAllShaders(); } catch (Exception ex) { BlackoutDiag.Record("WarmupAllShaders city", ex); }
+            float msW = BlackoutDiag.NowMs - tW;
+            BlackoutDiag.Span("shaders_warm_city", msW);
+            BlackoutDiag.StepLog("city shaders warmed " + Mathf.RoundToInt(msW) + "ms");
+        }
+        yield return null;
         // and the city's own sources: the map registered them while it was built, this turns them on
         bootStage = "SOUND SOURCES"; yield return null;
         Ambience.Build();
@@ -4216,8 +4229,17 @@ public partial class FpsGame : MonoBehaviour
         }
     }
 
+    // The press on Play, measured end to end: the tap, the frame the match starts on, and the first
+    // frame that actually finished after it. Three numbers, so a wait is either the start of the match
+    // or the first picture of it, and never both guessed at once.
+    float playTapMs = -1f;
+    static string playLine = "";
+    public static string ProbePlay { get { return playLine; } }
+
     void StartGame()
     {
+        playTapMs = BlackoutDiag.NowMs;
+        playLine = "";
         pendingAction = StartGameNow;
     }
 
@@ -4232,6 +4254,8 @@ public partial class FpsGame : MonoBehaviour
         BlackoutDiag.BeginWindow("StartGame", 5f);
         BlackoutDiag.Step(10, "startGame enter");
         float span = BlackoutDiag.NowMs;
+        float tapToCore = playTapMs > 0f ? span - playTapMs : -1f;
+        float fFields = 0f, fCamp = 0f, fResp = 0f, fState = 0f, fWarm = 0f;
         Blackout.Cinematics.CinemaHooks.Reset();   // a match start inherits nothing from the menu
         WaveNumber = 0; WaveTotal = 0; lives = LivesMax; matchKills = 0; matchT = 0f; streak = 0; bestStreak = 0; matchWon = false; objT = 0f; objWaves = 0; stageKills = 0;
         // the building he is defending is the one he starts in front of
@@ -4239,25 +4263,32 @@ public partial class FpsGame : MonoBehaviour
         decisionStage = 0; decisionOpenT = 0f; decisionPick = -1; decisionTag = ""; decisionTitle = "";
         wavePrepT = 0f; waveDelayMul = 1f; waveHpMul = 1f; waveDrainMul = 1f;
         if (matchMode == Mode.District) Debug.Log("DISTRICT: 5 waves, building at " + buildingPos.ToString("F1") + ", " + BuildingMaxHp + " hp, radius " + BuildingRadius + " m");
-        BlackoutDiag.Span("start_fields", BlackoutDiag.NowMs - span);
+        fFields = BlackoutDiag.NowMs - span;
+        BlackoutDiag.Span("start_fields", fFields);
         // the campaign builds its structure for the map being played; every other mode has none
         BlackoutDiag.Step(11, "fields reset");
         span = BlackoutDiag.NowMs;
         if (InCampaign) Campaign.Begin(Level.Index); else Campaign.Stop();
-        BlackoutDiag.Span("start_campaign", BlackoutDiag.NowMs - span);
+        fCamp = BlackoutDiag.NowMs - span;
+        BlackoutDiag.Span("start_campaign", fCamp);
         BlackoutDiag.Step(12, "campaign ready");
         span = BlackoutDiag.NowMs;
         Respawn();
-        BlackoutDiag.Span("start_respawn", BlackoutDiag.NowMs - span);
+        fResp = BlackoutDiag.NowMs - span;
+        BlackoutDiag.Span("start_respawn", fResp);
         BlackoutDiag.Step(16, "respawn returned");
         span = BlackoutDiag.NowMs;
         SetState(St.Playing);
-        BlackoutDiag.Span("start_setstate", BlackoutDiag.NowMs - span);
+        fState = BlackoutDiag.NowMs - span;
+        BlackoutDiag.Span("start_setstate", fState);
         BlackoutDiag.Step(19, "startGame done");
         // What the frame he is about to see is made of, in numbers: how many renderers the scene has
         // and how many are on, where the camera sits against the spawn point, and whether the post
         // chain is alive. A blank screen then has a number next to it instead of a guess.
-        try
+        // A diagnostic that walks every renderer in the city: on a phone that is a scan of thousands
+        // of objects on the frame of the press, for a number nobody reads while playing. It runs only
+        // with the dev overlay up now.
+        if (DevHud) try
         {
             var rs = FindObjectsByType<Renderer>(FindObjectsInactive.Include, FindObjectsSortMode.None);
             int ron = 0;
@@ -4275,10 +4306,29 @@ public partial class FpsGame : MonoBehaviour
         // looking at. A slow one is a Play that takes a moment instead of a frozen picture.
         span = BlackoutDiag.NowMs;
         WarmWorldOnce();
-        BlackoutDiag.Span("warm_world", BlackoutDiag.NowMs - span);
+        fWarm = BlackoutDiag.NowMs - span;
+        BlackoutDiag.Span("warm_world", fWarm);
+        StartCoroutine(PlayFirstFrame(tapToCore, fFields, fCamp, fResp, fState, fWarm));
         BlackoutDiag.StepLog("world warmed " + Mathf.RoundToInt(BlackoutDiag.NowMs - span) + "ms");
         BlackoutDiag.StepLog("startGame returned, first frame next");
         groundDbgT = 15f; groundDbgRefresh = 0f;
+    }
+
+    // The first frame after the press, measured where it actually lands: at the end of that frame, not
+    // at the end of the call that started the match. The gap between the two is the first picture.
+    System.Collections.IEnumerator PlayFirstFrame(float tapToCore, float fFields, float fCamp, float fResp, float fState, float fWarm)
+    {
+        float tEnd = BlackoutDiag.NowMs;
+        yield return new WaitForEndOfFrame();
+        float tapToFirst = playTapMs > 0f ? BlackoutDiag.NowMs - playTapMs : -1f;
+        float firstFrame = tapToFirst - (tEnd - playTapMs);
+        playLine = "PLAY " + Mathf.RoundToInt(tapToFirst) + "ms  tap>core " + Mathf.RoundToInt(tapToCore)
+                 + "  fields " + Mathf.RoundToInt(fFields) + "  camp " + Mathf.RoundToInt(fCamp)
+                 + "  respawn " + Mathf.RoundToInt(fResp) + "  state " + Mathf.RoundToInt(fState)
+                 + "  warm " + Mathf.RoundToInt(fWarm) + "  firstframe " + Mathf.RoundToInt(firstFrame);
+        Debug.Log(playLine);
+        try { BlackoutDiag.FileNote(playLine); } catch (Exception) { }
+        playTapMs = -1f;
     }
 
     // bloom and grading: one switch that the video tab drives

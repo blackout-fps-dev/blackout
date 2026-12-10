@@ -80,6 +80,10 @@ public static class BlackoutProbe
         GUI.Label(new Rect(x, r.y + 62f, w, 14f), BlackoutDiag.StepLine(), s);
         GUI.Label(new Rect(x, r.y + 77f, w, 14f), FpsGame.ProbeSafe, s);
         GUI.Label(new Rect(x, r.y + 92f, w, 14f), BlackoutDiag.HitchLine(), s);
+        // the Play breakdown, on the screen and not only in the log: this is the number he is asked to
+        // read back, and the log is not what reaches us from his phone
+        string pl = FpsGame.ProbePlay;
+        if (!string.IsNullOrEmpty(pl)) GUI.Label(new Rect(x, r.y + 140f, w, 14f), pl, s);
         string err = BlackoutDiag.ErrorLine();
         if (err != null)
         {
