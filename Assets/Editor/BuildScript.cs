@@ -355,8 +355,13 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         PlayerSettings.productName = product;
         PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, appId);
         Debug.Log("FEEL: variant " + FeelConfig.Variant + " gravity " + FeelConfig.Gravity + " package " + appId);
-        PlayerSettings.bundleVersion = "9";
-        PlayerSettings.Android.bundleVersionCode = 9;
+        // The version the player reads on the start screen comes from here, so it moves with the build
+        // instead of being a constant somebody has to remember to edit. CircleCI sets CIRCLE_BUILD_NUM.
+        string ciBuild = System.Environment.GetEnvironmentVariable("CIRCLE_BUILD_NUM");
+        if (string.IsNullOrEmpty(ciBuild)) ciBuild = "0";
+        int ciNum = 0; int.TryParse(ciBuild, out ciNum);
+        PlayerSettings.bundleVersion = "0." + ciBuild;
+        PlayerSettings.Android.bundleVersionCode = Mathf.Max(1, ciNum);
         PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
         // ARM64 alone, and on Android that means IL2CPP: the 32-bit apk was refused by the phone
         // ("app isn't compatible with your phone"), so the architecture stopped being optional.

@@ -231,6 +231,10 @@ public partial class FpsGame : MonoBehaviour
     IEnumerator Start()
     {
         yield return null; yield return null;
+        // the loading screen and the state now agree: the probe used to read Title while the loading
+        // screen was on the screen, because Title was the default and nothing had set it yet
+        state = St.Splash;
+        Debug.Log("VERSION: " + Application.version + "  build " + FrontVersion);
         var it = BootSteps();
         while (true)
         {
@@ -289,6 +293,7 @@ public partial class FpsGame : MonoBehaviour
         white = new Texture2D(1, 1); white.SetPixel(0, 0, Color.white); white.Apply();
 
         bootStage = "MATERIALS"; yield return null;
+        Bk.Load();               // the wordmark and the loading art: loaded in the first menu frame otherwise
         matGrey = LoadMat("Grey", new Color(0.55f, 0.56f, 0.58f), 0.1f);
         matDark = LoadMat("Dark", new Color(0.22f, 0.23f, 0.25f), 0.1f);
         matCrate = LoadMat("Crate", new Color(0.62f, 0.47f, 0.30f), 0.05f);
@@ -368,7 +373,8 @@ public partial class FpsGame : MonoBehaviour
         }
         else
         {
-            FrontendStart();
+            // no start screen here: it is set after the clip and the splash, so the title appears once
+            // instead of before the intro and again after it
             Ready = true;
             LaunchIntroBegin();
         }
@@ -420,12 +426,21 @@ public partial class FpsGame : MonoBehaviour
                 yield break;
             }
             byte[] bytes = req.downloadHandler.data;
-            try
+            // The write used to happen on this frame. On a phone that is a multi megabyte file and the
+            // main thread stops dead while it lands: the menu is on screen and the picture does not
+            // change for seconds. The bytes go to a worker thread and this waits without blocking.
+            bool wrote = false; string werr = null;
+            var th = new System.Threading.Thread(() =>
             {
-                File.WriteAllBytes(dst, bytes);
-                Debug.Log("CLIP: copied " + file + " to " + dst + " " + bytes.Length + " bytes");
-            }
-            catch (Exception e) { Debug.LogWarning("CLIP: copy failed " + e.Message); }
+                try { File.WriteAllBytes(dst, bytes); }
+                catch (Exception e) { werr = e.Message; }
+                wrote = true;
+            });
+            th.IsBackground = true;
+            th.Start();
+            while (!wrote) yield return null;
+            if (werr != null) Debug.LogWarning("CLIP: copy failed " + werr);
+            else Debug.Log("CLIP: copied " + file + " to " + dst + " " + bytes.Length + " bytes");
         }
         done(File.Exists(dst) ? dst : null);
     }
@@ -480,6 +495,7 @@ public partial class FpsGame : MonoBehaviour
 
     void LaunchIntroEnd()
     {
+        splashT0 = -1f;          // the splash that follows the clip gets its own second and a half
         launchAborted = true;
         if (vpLaunch != null) { vpLaunch.Stop(); Destroy(vpLaunch); vpLaunch = null; }
         if (rtLaunch != null) { rtLaunch.Release(); Destroy(rtLaunch); rtLaunch = null; }
@@ -5342,6 +5358,15 @@ public partial class FpsGame : MonoBehaviour
         // the draw pass, and that is a different bug with a different fix
         BlackoutDiag.UpdateTick();
         BlackoutDiag.Frame(Time.unscaledDeltaTime * 1000f);
+        // a frame that took a quarter of a second is a stall he will see as a freeze: name it, with the
+        // state it happened in, in the log and in the file the diag writes
+        float hitchMs = Time.unscaledDeltaTime * 1000f;
+        if (hitchMs > 250f)
+        {
+            string h = "HITCH " + Mathf.RoundToInt(hitchMs) + "ms in " + state + (booting ? " (booting " + bootStage + ")" : "");
+            Debug.LogWarning(h);
+            BlackoutDiag.Record("hitch", new Exception(h));
+        }
         try { UpdateBody(); }
         catch (Exception ex) { BlackoutDiag.Record("Update", ex); }
     }
@@ -7443,7 +7468,9 @@ public partial class FpsGame : MonoBehaviour
             case St.Over: DrawOver(); break;
         }
         if (Blackout.Cinematics.CinemaHooks.Active) DrawCineSub();
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
         if (state == St.Menu || state == St.Title || state == St.Splash) DrawTapDiag();
+#endif
         BlackoutProbe.End(state.ToString());
     }
 

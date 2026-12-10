@@ -21,9 +21,19 @@ public partial class FpsGame
         new Color(0.33f, 0.33f, 0.30f),   // pale
     };
 
-    // ProjectSettings.asset is not in the repo, so Application.version arrives as 0 and the start
-    // screen read "BLACKOUT - v0". One number we own instead, bumped here.
-    const string BuildNumber = "0.6";
+    // Read from the build itself: BuildScript writes the CI build number into bundleVersion before
+    // BuildPlayer, so this cannot drift from the apk it is printed in. It used to be a constant here
+    // that somebody had to remember to bump, and it had already drifted once.
+    static string BuildNumber
+    {
+        get
+        {
+            string v = Application.version;
+            // an empty or zero version means the build never wrote one: say so on the screen instead of
+            // printing a number that is not the build's
+            return string.IsNullOrEmpty(v) || v == "0" || v == "0.0" ? "?" : v;
+        }
+    }
     // the long build string belongs in the log, not on a start screen
     static string FrontVersion { get { return "BLACKOUT  -  v" + BuildNumber; } }
 
