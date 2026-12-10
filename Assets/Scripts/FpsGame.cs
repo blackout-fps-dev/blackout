@@ -4238,6 +4238,21 @@ public partial class FpsGame : MonoBehaviour
         SetState(St.Playing);
         BlackoutDiag.Span("start_setstate", BlackoutDiag.NowMs - span);
         BlackoutDiag.Step(19, "startGame done");
+        // What the frame he is about to see is made of, in numbers: how many renderers the scene has
+        // and how many are on, where the camera sits against the spawn point, and whether the post
+        // chain is alive. A blank screen then has a number next to it instead of a guess.
+        try
+        {
+            var rs = FindObjectsByType<Renderer>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            int ron = 0;
+            for (int i = 0; i < rs.Length; i++) if (rs[i].enabled && rs[i].gameObject.activeInHierarchy) ron++;
+            BlackoutDiag.StepLog("world " + ron + "/" + rs.Length + " rend cam "
+                + (cam != null ? cam.position.x.ToString("F1") + "," + cam.position.y.ToString("F1") + "," + cam.position.z.ToString("F1") : "none")
+                + " spawn " + Level.PlayerStart.x.ToString("F1") + "," + Level.PlayerStart.y.ToString("F1") + "," + Level.PlayerStart.z.ToString("F1")
+                + " ccY " + (cc != null ? cc.transform.position.y.ToString("F1") : "none")
+                + " post " + (post == null ? "none" : (post.enabled ? "on" : "OFF")));
+        }
+        catch (Exception ex) { BlackoutDiag.Record("world audit", ex); }
         // One off-screen render of the world he is about to see, into a texture too small to matter:
         // the shaders this world needs are compiled and its textures bound here, on the frame of the
         // press, while the menu is still the last thing on screen - not on the first frame he is
@@ -5556,6 +5571,30 @@ public partial class FpsGame : MonoBehaviour
     }
 
     int playFrame0 = -1;
+
+    // One line every two seconds saying which half of the frame is still running and what the camera
+    // and the post chain are doing. The trace window does not apply: after a run that froze, this is
+    // the only evidence left of what the picture was made of. "upd" comes from Update, "gui" from
+    // OnGUI, so a state where the game runs but nothing is drawn shows one of them and not the other.
+    float beatUpdT = -1f, beatGuiT = -1f;
+    void Beat(string half)
+    {
+        try
+        {
+            float now = BlackoutDiag.NowMs;
+            if (half == "upd") { if (beatUpdT > 0f && now - beatUpdT < 2000f) return; beatUpdT = now; }
+            else { if (beatGuiT > 0f && now - beatGuiT < 2000f) return; beatGuiT = now; }
+            var c = camComp != null ? camComp : (cam != null ? cam.GetComponent<Camera>() : null);
+            string camS = c == null ? "none" : (c.enabled ? "on" : "OFF") + " m" + c.cullingMask
+                + " p" + c.transform.position.x.ToString("F0") + "," + c.transform.position.y.ToString("F0") + "," + c.transform.position.z.ToString("F0");
+            string postS = post == null ? "none" : (post.enabled ? "on" : "OFF") + (post.AnyEffect ? "+fx" : "");
+            BlackoutDiag.FileNote(half + " " + state + " f" + Time.frameCount + " cam" + camS
+                + " n" + Camera.allCamerasCount + " post" + postS
+                + " wp" + (Level.Waypoints != null ? Level.Waypoints.Count : -1)
+                + " dt" + Time.unscaledDeltaTime.ToString("F3"));
+        }
+        catch (Exception) { }
+    }
     void UpdateBody()
     {
         // the boot now runs across frames, so Update runs while the world is half built: nothing below
@@ -5571,6 +5610,7 @@ public partial class FpsGame : MonoBehaviour
         // the first frames of a match, one line in and one line out: with the gui enter line that
         // follows, these say whether Update came back and the picture never did
         PlayTrace("update enter");
+        Beat("upd");
         // the two frames either side of the start: if both are logged the match is running and only the
         // picture is wrong, which is the difference between a draw bug and a stuck thread
         if (state == St.Playing && playFrame0 < 0)
@@ -7679,6 +7719,7 @@ public partial class FpsGame : MonoBehaviour
             case St.Over: DrawOver(); break;
         }
         if (Blackout.Cinematics.CinemaHooks.Active) DrawCineSub();
+        Beat("gui");
         BlackoutDiag.StepLog("gui drawn " + state);
         if (BlackoutProbe.Show && (state == St.Menu || state == St.Title || state == St.Splash)) DrawTapDiag();
         BlackoutProbe.End(state.ToString());

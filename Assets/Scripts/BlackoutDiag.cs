@@ -91,9 +91,11 @@ public static class BlackoutDiag
         {
             if (!File.Exists(StepsPath)) return;
             string all = File.ReadAllText(StepsPath);
-            if (all.Length > 6000) all = all.Substring(all.Length - 6000);
+            // 24 lines, not 12: a run that reaches the match has more than twelve facts in it, and the
+            // tail that was being shown ended before the interesting part had even started
+            if (all.Length > 14000) all = all.Substring(all.Length - 14000);
             string[] l = all.Split('\n');
-            for (int i = Mathf.Max(0, l.Length - 12); i < l.Length; i++)
+            for (int i = Mathf.Max(0, l.Length - 24); i < l.Length; i++)
                 if (l[i].Trim().Length > 0) prevRun.Add(l[i].Trim());
         }
         catch (Exception) { }
@@ -105,7 +107,7 @@ public static class BlackoutDiag
     {
         if (i < 0 || i >= prevRun.Count) return "";
         string s = prevRun[i];
-        return s.Length > 48 ? s.Substring(0, 48) : s;
+        return s.Length > 58 ? s.Substring(0, 58) : s;
     }
 
     public static void StartWatchdog()
@@ -202,6 +204,9 @@ public static class BlackoutDiag
         ErrorCount++;
         lines.Add("!! " + LastError + "\n");
         Debug.LogError("DIAG " + LastError);
+        // the diag file never leaves the phone: this file does, so a caught exception has to land in
+        // both. Until now an exception was silent in the only log that can be read back.
+        Append("!! " + LastError);
         Flush();
     }
 
@@ -209,9 +214,14 @@ public static class BlackoutDiag
 
     // a fact worth keeping that is not an error: a long frame, a state change, a copy that took a
     // second. Same file, same log, no exception formatting around it.
+    // a line written to the steps file whatever the trace window says: the beat lines use this, so a
+    // frame that stopped is still described after the window has expired
+    public static void FileNote(string text) { Append(text); }
+
     public static void Note(string text)
     {
         lines.Add("-- " + text + "\n");
+        Append("-- " + text);
         Debug.LogWarning("DIAG " + text);
         Flush();
     }
