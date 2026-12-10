@@ -53,7 +53,10 @@ public static class BlackoutProbe
         GUI.Label(new Rect(r.x + 28f, r.y + 4f, 266f, 16f), "STATE " + stateName + "   f" + Time.frameCount, s);
         GUI.Label(new Rect(r.x + 6f, r.y + 24f, 288f, 16f), "GUI " + guiDown + "/" + guiUp + "   INPUT " + FpsGame.ProbeInputDown + "/" + FpsGame.ProbeInputUp + "   T" + touchesSeen, s);
         GUI.Label(new Rect(r.x + 6f, r.y + 40f, 288f, 16f), "EV " + lastType + " @ " + (int)lastPos.x + "," + (int)lastPos.y, s);
-        GUI.Label(new Rect(r.x + 6f, r.y + 56f, 288f, 16f), "SCREEN " + Screen.width + "x" + Screen.height, s);
+        GUI.Label(new Rect(r.x + 6f, r.y + 56f, 308f, 16f),
+            "SCREEN " + Screen.width + "x" + Screen.height
+            + "   CINEMA " + (Blackout.Cinematics.CinemaHooks.Active ? "1" : "0")
+            + "/" + (Blackout.Cinematics.CutscenePlayer.IsPlaying ? "1" : "0"), s);
         // the two numbers that tell a slow frame from a dead one, and the reason when there is one
         GUI.Label(new Rect(r.x + 6f, r.y + 74f, 288f, 16f), BlackoutDiag.FrameLine(), s);
         GUI.Label(new Rect(r.x + 6f, r.y + 90f, 308f, 16f), BlackoutDiag.TickLine(), s);
