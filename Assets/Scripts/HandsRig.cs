@@ -450,17 +450,18 @@ public class HandsRig : MonoBehaviour
         // product, and it is only a starting point, because a skinned mesh is drawn through its bones and
         // not through its own node. CheckDrawnSize() measures what is really drawn a frame later and
         // corrects this to one metre whatever this estimate said. Both numbers go to the overlay.
-        if (gunRenderers.Length > 0 && gunRenderers[0] != null)
+        if (gunRenderers.Length > 0 && LongestGun() != null)
         {
+            var gunBody = LongestGun();
             Mesh gm = null;
-            var gsmr = gunRenderers[0] as SkinnedMeshRenderer;
+            var gsmr = gunBody as SkinnedMeshRenderer;
             if (gsmr != null) gm = gsmr.sharedMesh;
-            else { var mf = gunRenderers[0].GetComponent<MeshFilter>(); if (mf != null) gm = mf.sharedMesh; }
+            else { var mf = gunBody.GetComponent<MeshFilter>(); if (mf != null) gm = mf.sharedMesh; }
             if (gm != null)
             {
                 Vector3 bs = gm.bounds.size;
                 float longest = Mathf.Max(bs.x, Mathf.Max(bs.y, bs.z));
-                Vector3 ls = gunRenderers[0].transform.lossyScale;
+                Vector3 ls = gunBody.transform.lossyScale;
                 float unit = Mathf.Max(Mathf.Abs(ls.x), Mathf.Max(Mathf.Abs(ls.y), Mathf.Abs(ls.z)));
                 float world = longest * unit;
                 Log("HANDS: rifle mesh " + longest.ToString("F3") + " m in the mesh, hierarchy scale " + unit.ToString("F3")
@@ -904,8 +905,9 @@ public class HandsRig : MonoBehaviour
     // so this runs a frame in, after the first skinning and after the retarget, and then three more times.
     void CheckDrawnSize()
     {
-        if (gunRenderers == null || gunRenderers.Length == 0 || gunRenderers[0] == null) return;
-        Bounds b = gunRenderers[0].bounds;
+        var gunBody = LongestGun();
+        if (gunBody == null) return;
+        Bounds b = gunBody.bounds;
         float drawn = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
         float rigK = Mathf.Max(0.0001f, transform.lossyScale.x);
         // The box is taken into the scale node's own frame rather than divided by one axis of the rig
@@ -925,9 +927,9 @@ public class HandsRig : MonoBehaviour
         // right when a parent scale changes.
         modelScale = Mathf.Clamp(1f / modelLen, 0.0002f, 8f);
         scaleRoot.localScale = Vector3.one * (Poses[(int)shown].scale * modelScale);
-        sizeInfo = "LEN model " + modelLen.ToString("F2") + "m -> 1.00m, rig x" + rigK.ToString("F2")
-                 + ", scale " + modelScale.ToString("F4");
-        Log("HANDS: drawn rifle " + drawn.ToString("F2") + " m in the world, rig scale " + rigK.ToString("F3")
+        sizeInfo = "LEN " + Short(gunBody.name) + " model " + modelLen.ToString("F2") + "m -> 1.00m, rig x"
+                 + rigK.ToString("F2") + ", scale " + modelScale.ToString("F4");
+        Log("HANDS: drawn rifle (" + gunBody.name + ") " + drawn.ToString("F2") + " m in the world, rig scale " + rigK.ToString("F3")
             + ", so the model measures " + modelLen.ToString("F2") + " m, corrected to 1.00 m (model scale "
             + modelScale.ToString("F4") + ")");
     }
@@ -940,6 +942,25 @@ public class HandsRig : MonoBehaviour
         var t = Resources.Load<Texture2D>(path);
         if (t == null) t = Resources.Load(path) as Texture2D;
         return t;
+    }
+
+    // The rifle is more than one renderer on this model: the body and its magazine are separate skinned
+    // meshes. The one that decides the length is the longest of them. Picking by index would make the
+    // magazine's quarter of a metre the whole rifle if the order ever changed, and the model would then be
+    // scaled up four times over.
+    Renderer LongestGun()
+    {
+        if (gunRenderers == null) return null;
+        Renderer best = null; float bestLen = 0f;
+        for (int i = 0; i < gunRenderers.Length; i++)
+        {
+            var r = gunRenderers[i];
+            if (r == null) continue;
+            Vector3 sz = r.bounds.size;
+            float l = Mathf.Max(sz.x, Mathf.Max(sz.y, sz.z));
+            if (l > bestLen) { bestLen = l; best = r; }
+        }
+        return best;
     }
 
     // A renderer belongs to the rifle when its mesh or any of its materials names it. The mesh name is
