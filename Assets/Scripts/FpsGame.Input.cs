@@ -35,6 +35,7 @@ public partial class FpsGame
     int tapUpStamp = -1;
     int tapPressId;
     int tapClaim = -1;
+    int tapEventFrame = -1;   // the last frame in which IMGUI delivered a press or a lift
 
     // ---------------------------------------------------------- diagnostics
     int imguiDown, imguiUp;
@@ -110,11 +111,13 @@ public partial class FpsGame
         if (e.type == EventType.MouseDown && e.button == 0)
         {
             imguiDown++;
+            tapEventFrame = Time.frameCount;
             SetTapDown(e.mousePosition);        // already top-left pixels: no flip
         }
         else if (e.type == EventType.MouseUp && e.button == 0)
         {
             imguiUp++;
+            tapEventFrame = Time.frameCount;
             SetTapUp(e.mousePosition);
         }
     }
@@ -148,6 +151,10 @@ public partial class FpsGame
         if (!tapDownFrame) return false;
         if (tapClaim == tapPressId) return false;
         if (Event.current != null && Event.current.type == EventType.Layout) return false;
+        // a press that IMGUI delivered acts in the pass it was delivered in, where nothing is being
+        // rendered and an exception in the action cannot blank the frame. Repaint is the fallback for
+        // a tap that only the Input Manager saw.
+        if (Event.current != null && Event.current.type == EventType.Repaint && tapEventFrame == Time.frameCount) return false;
         if (!r.Contains(tapDownPos)) return false;
         tapClaim = tapPressId;
         return true;
@@ -159,6 +166,7 @@ public partial class FpsGame
         if (!tapDownFrame) return false;
         if (tapClaim == tapPressId) return false;
         if (Event.current != null && Event.current.type == EventType.Layout) return false;
+        if (Event.current != null && Event.current.type == EventType.Repaint && tapEventFrame == Time.frameCount) return false;
         tapClaim = tapPressId;
         return true;
     }

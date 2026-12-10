@@ -3939,6 +3939,9 @@ public partial class FpsGame : MonoBehaviour
         // that could not put it back.
         hitStopT = 0f;
         Time.timeScale = (s == St.Paused || s == St.Over) ? 0f : 1f;
+        // ids are built from rect coordinates and two screens can produce the same number: a press
+        // that was held across a state change must not belong to a row on the screen it lands on
+        pressId = 0; activeSlider = 0;
         if (s == St.Playing) { fireHeld = false; for (int i = 0; i < NBtn; i++) btnFinger[i] = -1; moveFinger = lookFinger = -1; moveVec = Vector2.zero; holdT = 0; }
         if (weapon != null) weapon.gameObject.SetActive(s != St.Splash && s != St.Title && s != St.Menu);
     }
@@ -7540,12 +7543,16 @@ public partial class FpsGame : MonoBehaviour
         if (TapDownIn(r)) { pressId = id; click = true; e.Use(); }
         if (TapReleased && pressId == id) pressId = 0;
         if (inside) menuHover = id;
-        bool on = sel || menuHover == id;
+        // pressId was written by every row and read by none, so a row looked exactly the same under
+        // the thumb as it did idle. It is read here: the bar goes to full ink while the press is held.
+        bool down = pressId == id;
+        bool on = sel || down || menuHover == id;
         float bar = Mathf.Max(2f, r.height * 0.09f);
         if (on)
         {
             Fill(Loc.Arabic ? new Rect(r.xMax - bar, r.y + r.height * 0.14f, bar, r.height * 0.72f)
-                            : new Rect(r.x - bar * 2f, r.y + r.height * 0.14f, bar, r.height * 0.72f), B3Sel);
+                            : new Rect(r.x - bar * 2f, r.y + r.height * 0.14f, bar, r.height * 0.72f),
+                 down ? B3Ink : B3Sel);
         }
         Txt(r, Loc.Arabic ? label : label.ToUpperInvariant(), sSmall, big ? FS(0.056f) : FS(0.036f),
             on ? B3Ink : B3Dim, Loc.Arabic ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft);
@@ -7557,6 +7564,7 @@ public partial class FpsGame : MonoBehaviour
     {
         float W = Screen.width, H = Screen.height;
         bool rtl = Loc.Arabic;
+        menuHover = 0;      // nothing is hovered until a row says so, this frame
         B3Back(0.55f);
         Logo(W * 0.055f, H * 0.070f, H * 0.105f);
         Txt(new Rect(W * 0.055f, H * 0.170f, W * 0.85f, H * 0.035f), Loc.T("menu.title"), sSmall, FS(0.023f), B3Dim,

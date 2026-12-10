@@ -358,6 +358,7 @@ public partial class FpsGame
     {
         float W = Screen.width, H = Screen.height;
         bool rtl = Loc.Arabic;
+        menuHover = 0;      // nothing is hovered until a row says so, this frame
         CrimsonBack(0.56f);
         Logo(W * 0.055f, H * 0.070f, H * 0.105f);
         Txt(new Rect(W * 0.055f, H * 0.170f, W * 0.85f, H * 0.035f), Loc.T("menu.title"), sSmall, FS(0.023f), B3Dim,
@@ -675,7 +676,10 @@ public partial class FpsGame
         if (pvRoot == null || pvSig != LookSig()) RebuildPreview();
 
         // the stage: the soldier stands on the right, because the interface reads right to left
-        float ph = H * 0.74f, pw = ph * (560f / 780f);
+        // the stage keeps its 560:780 aspect but is sized from the smaller of the two screen sides, so
+        // it cannot run off the left of a portrait screen: at 1080x2400 the old height-derived width
+        // put pr.x at -222 and the hit rect covered the whole control column
+        float ph = Mathf.Min(H * 0.74f, W * 0.60f), pw = ph * (560f / 780f);
         var pr = new Rect(W * 0.975f - pw, H * 0.17f, pw, ph);
         RBox(new Rect(pr.x - 3f, pr.y - 3f, pr.width + 6f, pr.height + 6f), new Color(CRedHot.r, CRedHot.g, CRedHot.b, 0.55f), 4);
         if (pvRT != null) GUI.DrawTexture(pr, pvRT, ScaleMode.ScaleToFit, false);
@@ -709,8 +713,7 @@ public partial class FpsGame
             RBox(sr, LookColors[i], 3);
             bool sel = i == lookColor;
             if (sel) RBox(new Rect(sr.x - 3f, sr.y - 3f, sr.width + 6f, sr.height + 6f), new Color(CRedHot.r, CRedHot.g, CRedHot.b, 0.95f), 4);
-            bool inside = sr.Contains(e.mousePosition);
-            if (inside && e.type == EventType.MouseDown) { lookColor = i; SaveLook(); PlayUi(); e.Use(); }
+            if (TapDownIn(sr)) { lookColor = i; SaveLook(); PlayUi(); e.Use(); }
             if (sel)
             {
                 // the frame alone is easy to lose at this size, so the chosen one also carries a tick,
