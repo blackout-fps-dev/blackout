@@ -126,10 +126,61 @@ public static class BlackoutDiag
     public static string PrevRunLine(int i)
     {
         if (i < 0 || i >= prevRun.Count) return "";
-        string s = prevRun[i];
-        // 78 characters is what the LAST RUN block shows at its size on a 576 wide screen: a longer
-        // line was cut mid number, which reads as a wrong number
-        return s.Length > 78 ? s.Substring(0, 78) : s;
+        // The line is handed over whole. Cutting it at a fixed width split a number in half, and half a
+        // number reads as a different number: the panel wraps it onto more lines instead of losing it.
+        return prevRun[i];
+    }
+
+    // The tail of the previous run, wrapped to the panel's width instead of cut. Cached, because the
+    // previous run's lines never change while this run is going: it is wrapped once and handed out.
+    static string[] prevWrap;
+    static int prevWrapCount = -1, prevWrapWidth = -1;
+
+    public static string[] PrevRunWrapped(int width)
+    {
+        if (width < 8) width = 8;
+        if (prevWrap != null && prevWrapCount == prevRun.Count && prevWrapWidth == width) return prevWrap;
+        var outp = new List<string>();
+        for (int i = 0; i < prevRun.Count; i++)
+        {
+            var w = Wrap(prevRun[i], width);
+            for (int k = 0; k < w.Count; k++)
+                // a continuation is indented, so the start of each entry is still visible in the block
+                outp.Add(k == 0 ? w[k] : "  " + w[k]);
+        }
+        prevWrap = outp.ToArray(); prevWrapCount = prevRun.Count; prevWrapWidth = width;
+        return prevWrap;
+    }
+
+    // Greedy word wrap: break at a space, and break inside a word only when the word itself is longer
+    // than the line, so a key=value pair stays in one piece wherever it can.
+    public static List<string> Wrap(string s, int width)
+    {
+        var res = new List<string>();
+        if (string.IsNullOrEmpty(s)) { res.Add(""); return res; }
+        s = s.Replace("\t", " ");
+        int at = 0;
+        while (at < s.Length)
+        {
+            if (s.Length - at <= width) { res.Add(s.Substring(at)); break; }
+            int cut = -1;
+            for (int i = at + width; i > at; i--)
+                if (s[i] == ' ') { cut = i; break; }
+            if (cut <= at)
+            {
+                // one word longer than the whole line: breaking it beats losing its end
+                cut = at + width;
+                res.Add(s.Substring(at, cut - at));
+                at = cut;
+            }
+            else
+            {
+                res.Add(s.Substring(at, cut - at));
+                at = cut + 1;
+            }
+        }
+        if (res.Count == 0) res.Add("");
+        return res;
     }
 
     public static void StartWatchdog()

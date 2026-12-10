@@ -131,7 +131,15 @@ public static class BlackoutProbe
         // fixed title, one line per entry, and the block is drawn even when there is nothing in it, so
         // an empty read is a read and not a missing block.
         int prev = BlackoutDiag.PrevRunCount;
-        var r2 = new Rect(6f, r.yMax + 6f, 420f, 30f + Mathf.Max(1, prev) * 12f);
+        // Wrapped, not cut. A line cut at a fixed width split a number in half, and the CAMDUMP line is
+        // longer than this block is wide: the whole line now takes as many rows as it needs, and a run
+        // that writes more than fits ends with a count of what is still in the file.
+        string[] lines2 = BlackoutDiag.PrevRunWrapped(76);
+        const int MaxShown = 40;
+        int shown = lines2.Length, hidden = 0;
+        if (shown > MaxShown) { hidden = shown - MaxShown; shown = MaxShown; }
+        int rows = Mathf.Max(1, shown) + (hidden > 0 ? 1 : 0);
+        var r2 = new Rect(6f, r.yMax + 6f, 420f, 30f + rows * 12f);
         GUI.color = new Color(0f, 0f, 0f, 0.78f);
         GUI.DrawTexture(r2, white);
         GUI.color = old;
@@ -140,8 +148,11 @@ public static class BlackoutProbe
         GUI.Label(new Rect(r2.x + 6f, r2.y + 3f, r2.width - 12f, 14f),
                   "LAST RUN  " + (prev > 0 ? prev + " lines" : "nothing written"), s2);
         s2.normal.textColor = new Color(1f, 0.9f, 0.75f);
-        for (int i = 0; i < prev; i++)
-            GUI.Label(new Rect(r2.x + 6f, r2.y + 17f + i * 12f, r2.width - 12f, 12f), BlackoutDiag.PrevRunLine(i), s2);
+        for (int i = 0; i < shown; i++)
+            GUI.Label(new Rect(r2.x + 6f, r2.y + 17f + i * 12f, r2.width - 12f, 12f), lines2[i], s2);
+        if (hidden > 0)
+            GUI.Label(new Rect(r2.x + 6f, r2.y + 17f + shown * 12f, r2.width - 12f, 12f),
+                      "+" + hidden + " more lines in the file", s2);
 
         GUI.depth = od;
     }
