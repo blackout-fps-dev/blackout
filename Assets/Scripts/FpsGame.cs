@@ -41,6 +41,9 @@ public partial class FpsGame : MonoBehaviour
     const float Gravity = FeelConfig.Gravity;
     int ammo = 30, mag = 30, reserve = 120;
     float health = 100f, hurtT, damageCd;
+    // how hard the last hit was (0..1) and how long its flash was set to last, so the screen effect
+    // can be as strong as the hit and fade over its own length instead of one fixed value
+    float hurtAmt, hurtDur;
     // which way the last hit came from, for the direction indicator: 0 is straight ahead, +90 is right
     float hitDirDeg, hitDirT, regenDelay;
     float whizzT;   // last time a round cracked past the player, so a burst does not stack into a buzz
@@ -3669,7 +3672,15 @@ public partial class FpsGame : MonoBehaviour
 
     void Damage(float a, Vector3 from)
     {
-        health -= a; hurtT = 0.35f; Buzz(30); regenDelay = 5f;
+        // THE FLASH IS AS STRONG AS THE HIT. It used to be 0.35 s of the same red whether the round
+        // was a rifle shot from across the yard or a sniper round in the chest. Strength and length
+        // both follow the damage now, with a low ceiling on purpose: this is a phone screen with
+        // enemies on it, and a flash that hides them costs more than it gives.
+        // PLAYTEST: the 0.2-0.5 s window and the 0.22-0.6 alpha range are first guesses
+        hurtAmt = Mathf.Clamp01(a / 32f);
+        hurtDur = Mathf.Lerp(0.2f, 0.5f, hurtAmt);
+        hurtT = hurtDur;
+        health -= a; Buzz(30); regenDelay = 5f;
         Vector3 hd = from - cc.transform.position; hd.y = 0f;
         if (hd.sqrMagnitude > 0.01f) { hitDirDeg = Mathf.DeltaAngle(yaw, Mathf.Atan2(hd.x, hd.z) * Mathf.Rad2Deg); hitDirT = 1.4f; }
         if (FpsSettings.shake > 0) { shakeAmp = Mathf.Max(shakeAmp, FpsSettings.shake == 2 ? 0.55f : 0.3f); shakeT = Mathf.Max(shakeT, 0.16f); }
@@ -3695,6 +3706,9 @@ public partial class FpsGame : MonoBehaviour
     bool dLanded;
     void BeginDeath()
     {
+        // the death camera owns the screen from here: the damage flash, the shake and the direction
+        // bar are cleared so nothing from the last second of the fight is still drawing over it
+        hurtT = 0f; hurtDur = 0f; hurtAmt = 0f; shakeT = 0f; shakeAmp = 0f; suppressT = 0f; hitDirT = 0f;
         dCamPos0 = camRig != null ? camRig.localPosition : Vector3.zero;
         dCamEul0 = camRig != null ? camRig.localRotation.eulerAngles : Vector3.zero;
         if (weapon != null) { dWpnPos0 = weapon.localPosition; dWpnEul0 = weapon.localRotation.eulerAngles; }
@@ -3726,7 +3740,10 @@ public partial class FpsGame : MonoBehaviour
     {
         BlackoutDiag.Step(20, "respawn enter");
         float span = BlackoutDiag.NowMs;
-        dead = false; health = 100; regenDelay = 0f; hitDirT = 0f; throwT = 0f; kills = 0; grenCount = GrenMax; grenCd = 0f; for (int wi = 0; wi < wpns.Length; wi++) { ammoW[wi] = wpns[wi].mag; resW[wi] = wpns[wi].reserveMax; }
+        dead = false; health = 100; regenDelay = 0f; hitDirT = 0f;
+        // every timer the hit left behind starts from zero on a new life: no red edge, no shake, no
+        // suppression and no direction bar carried over from the death that ended the last one
+        hurtT = 0f; hurtDur = 0f; hurtAmt = 0f; shakeT = 0f; shakeAmp = 0f; suppressT = 0f; whizzT = -99f; throwT = 0f; kills = 0; grenCount = GrenMax; grenCd = 0f; for (int wi = 0; wi < wpns.Length; wi++) { ammoW[wi] = wpns[wi].mag; resW[wi] = wpns[wi].reserveMax; }
         // everything below is indexed by this number, so it is checked before the first use of it: a
         // mode that asks for a slot the weapon table does not have threw here and left the whole start
         // half done, with the menu still on screen and nothing said
@@ -8286,8 +8303,16 @@ public partial class FpsGame : MonoBehaviour
                 float w2 = W * 0.16f, h2 = H * 0.05f;
                 Txt(new Rect(sp.x - w2 / 2f, H - sp.y - h2 / 2f, w2, h2), Mathf.RoundToInt(dn.v).ToString() + (dn.head > 0.5f ? "!" : ""), sBig, FS(sc), dc, TextAnchor.MiddleCenter);
             }
-        if (hurtT > 0 && FpsSettings.vignette) Fill(ScreenRect(), new Color(0.8f, 0, 0, hurtT * 0.6f));
-        else if (hurtT > 0) Fill(ScreenRect(), new Color(0.8f, 0, 0, hurtT * 0.25f));
+        if (hurtT > 0f)
+        {
+            // squared falloff over the length of this particular hit, scaled by how hard it was, so a
+            // rifle round and a sniper round do not look the same on the screen. The vignette setting
+            // still means something: off is weaker, not identical.
+            float hk = Mathf.Clamp01(hurtT / Mathf.Max(hurtDur, 0.001f));
+            float hAl = hk * hk * (0.22f + 0.38f * hurtAmt);
+            if (!FpsSettings.vignette) hAl *= 0.45f;
+            Fill(ScreenRect(), new Color(0.8f, 0f, 0f, hAl));
+        }
 
         // blood vignette: a red edge that stays while health is low and pulses faster as it drops
         if (!dead && health > 0f && health < 40f)
