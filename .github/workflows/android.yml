@@ -22,7 +22,6 @@ jobs:
       IMAGE: unityci/editor:ubuntu-6000.3.30f1-android-4
       # BuildScript reads these for the version on the start screen and for bundleVersionCode,
       # so a new apk always installs over the last one. Without them the build stamps itself 0.
-      CI_PIPELINE_IID: ${{ github.run_number }}
       CI_COMMIT_SHORT_SHA: ${{ github.sha }}
       UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
       UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
@@ -31,6 +30,12 @@ jobs:
       ANDROID_KEY_ALIAS_PASS: ${{ secrets.ANDROID_KEY_ALIAS_PASS }}
     steps:
       - uses: actions/checkout@v4
+
+      # android refuses an apk whose bundleVersionCode is lower than the installed one, and the phone
+      # still holds builds numbered from the old CI. The run number alone would restart at 1, so the
+      # stamp starts at 1000 and the version on the start screen stays four digits.
+      - name: version stamp
+        run: echo "CI_PIPELINE_IID=$((1000 + ${{ github.run_number }}))" >> "$GITHUB_ENV"
 
       - name: free disk space for the unity image
         run: |
