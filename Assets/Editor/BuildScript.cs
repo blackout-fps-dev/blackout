@@ -276,6 +276,13 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
             var mi = AssetImporter.GetAtPath(path) as ModelImporter; if (mi == null) continue;
             bool anim = path.Contains("/Anim/");
             mi.isReadable = !path.Contains("/Char/") && !anim;
+            // The man you play is cut open at load: PlayerBody removes the triangles weighted to his arms
+            // and his head so the camera at 1.62 m is not inside his own body. That cut reads the mesh, and
+            // every /Char/ model is imported unreadable, so on the phone the cut never ran and the fallback
+            // left the shoulder and the neck where the camera sits: his own body across the frame. One
+            // character mesh kept readable is a few hundred kilobytes; a body in front of the lens is the
+            // whole picture.
+            if (path.EndsWith("/Char/Superhero_Male_FullBody.fbx")) mi.isReadable = true;
             mi.importAnimation = anim;
             mi.importBlendShapes = false; mi.importCameras = false; mi.importLights = false;
             if (path.Contains("/Char/") || anim) mi.animationType = ModelImporterAnimationType.Generic;

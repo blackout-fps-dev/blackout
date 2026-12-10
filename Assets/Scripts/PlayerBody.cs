@@ -28,6 +28,11 @@ public class PlayerBody : MonoBehaviour
     // so no triangle of his own body can reach the lens, and the shadow he casts stays.
     public const int BodyLayer = 9;
 
+    // True only when every skinned mesh was really cut open. A body left on the drawn layer with its arms
+    // and head still on it is the camera inside his own neck, so the two are decided together and the log
+    // says which state this build is in.
+    public static bool CutOk;
+
     // Collapsing the head bone leaves a headless neck looking straight down, so it stays off: the
     // layer above is the fix, not this.
     const bool HideHead = false;
@@ -90,33 +95,63 @@ public class PlayerBody : MonoBehaviour
             if (FpsGame.LookGear == 0) Human.Dress(h.visual, FpsGame.LookUniform);
             else Human.Pack(h.visual, FpsGame.LookUniform);
         }
-        CutArms(h.visual);
-        SetBodyLayer(h.visual);
+        // The cut is what keeps his own body off the lens. If it could not run, the fallback collapses the
+        // arm and head bones, which leaves the shoulder cap and the neck exactly where the camera sits, so
+        // a body that was not cut is not drawn at all.
+        CutOk = CutArms(h.visual);
+        SetBodyLayer(h.visual, BodyLayer);
+        // A body that could not be cut is not drawn at all: shadows only. A layer the camera skips would
+        // depend on that camera's mask, and a mask that carries every layer draws the body anyway; this
+        // does not depend on the mask. He keeps his shadow, which is the reason the body exists.
+        if (!CutOk) ShadowsOnly(h.visual);
         if (HideHead && h.headBone != null) h.headBone.localScale = Vector3.one * 0.001f;
 
         Debug.Log("PLAYERBODY ok: model=" + model + " soldier=" + h.soldierMode +
                   " head=" + (h.headBone != null ? h.headBone.name : "none") + " hideHead=" + HideHead
-                  + " dirBlend=" + h.dirBlend);
+                  + " dirBlend=" + h.dirBlend + " cut=" + CutOk
+                  + " body=" + (CutOk ? "drawn" : "shadows only"));
+        try
+        {
+            BlackoutDiag.FileNote("PLAYERBODY cut=" + (CutOk ? "yes" : "NO")
+                + " body=" + (CutOk ? "drawn" : "shadowsonly") + " model=" + model);
+        }
+        catch (System.Exception) { }
+    }
+
+    // Casts the shadow and draws nothing. This is the state of a body whose arms and head could not be
+    // removed: the mesh is still there for the light, and no camera of any kind can put it in front of
+    // the lens.
+    static void ShadowsOnly(Transform visual)
+    {
+        if (visual == null) return;
+        int n = 0;
+        foreach (var r in visual.GetComponentsInChildren<Renderer>(true))
+        {
+            if (r == null) continue;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
+            n++;
+        }
+        Debug.LogWarning("PLAYERBODY: the cut could not run, " + n + " renderer(s) set to shadows only");
     }
 
     // Everything he is made of goes on one layer. The first person camera draws that layer, so his own
     // shoulders, chest and legs are in the frame when he looks down; the head is not on the mesh any
     // more (see CutArms), which is what makes that safe. The renderers keep casting shadows either way.
-    static void SetBodyLayer(Transform visual)
+    static void SetBodyLayer(Transform visual, int layer)
     {
-        if (visual == null) { Debug.LogWarning("PLAYERBODY: no visual to put on layer " + BodyLayer); return; }
+        if (visual == null) { Debug.LogWarning("PLAYERBODY: no visual to put on layer " + layer); return; }
         int n = 0;
         Bounds b = new Bounds(visual.position, Vector3.zero);
         bool first = true;
         foreach (var r in visual.GetComponentsInChildren<Renderer>(true))
         {
             if (r == null) continue;
-            r.gameObject.layer = BodyLayer;
+            r.gameObject.layer = layer;
             if (first) { b = r.bounds; first = false; } else b.Encapsulate(r.bounds);
             n++;
         }
-        Debug.Log("PLAYERBODY: " + n + " renderer(s) on layer " + BodyLayer + ", the fps camera draws them"
-            + ", body bounds " + b.size.ToString("F2") + " m (a man is about 1.8 tall)");
+        Debug.Log("PLAYERBODY: " + n + " renderer(s) on layer " + layer + ", body bounds "
+            + b.size.ToString("F2") + " m (a man is about 1.8 tall)");
     }
 
     Human Make(int model)
@@ -148,10 +183,13 @@ public class PlayerBody : MonoBehaviour
     // inside a 1.82 m body's head, and a closed mesh seen from the inside fills the frame. Collapsing the
     // head bone instead left a headless neck looking straight down, so the triangles go, not the bone:
     // the neck and the shoulders stay and the head is simply not there to be inside of.
-    static void CutArms(Transform visual)
+    static bool CutArms(Transform visual)
     {
-        if (visual == null) return;
+        if (visual == null) return false;
         bool touched = false;
+        // a mesh that could not be read is collapsed instead, and a collapsed arm still leaves its
+        // shoulder in place: the caller has to know, because the layer decision hangs on it
+        bool allCut = true;
 
         foreach (var sr in visual.GetComponentsInChildren<SkinnedMeshRenderer>(true))
         {
@@ -164,7 +202,7 @@ public class PlayerBody : MonoBehaviour
                     // the editor build sets Read/Write on every model outside /Char/, so this is the
                     // exception rather than the rule, and it is logged rather than passed over
                     Debug.LogWarning("PLAYERBODY: " + sr.name + " mesh is not readable, collapsing the arm and head bones instead");
-                    CollapseArms(visual); touched = true; continue;
+                    CollapseArms(visual); touched = true; allCut = false; continue;
                 }
 
                 var bones = sr.bones;
@@ -188,7 +226,7 @@ public class PlayerBody : MonoBehaviour
                 if (bw == null || bw.Length != mesh.vertexCount)
                 {
                     Debug.LogWarning("PLAYERBODY: " + sr.name + " has no usable bone weights, collapsing the arm and head bones instead");
-                    CollapseArms(visual); touched = true; continue;
+                    CollapseArms(visual); touched = true; allCut = false; continue;
                 }
 
                 var copy = UnityEngine.Object.Instantiate(mesh);
@@ -216,11 +254,12 @@ public class PlayerBody : MonoBehaviour
             catch (System.Exception ex)
             {
                 Debug.LogWarning("PLAYERBODY cut failed on " + sr.name + ": " + ex.Message);
-                CollapseArms(visual); touched = true;
+                CollapseArms(visual); touched = true; allCut = false;
             }
         }
 
-        if (!touched) Debug.LogWarning("PLAYERBODY: no skinned mesh to cut the arms and the head from");
+        if (!touched) { Debug.LogWarning("PLAYERBODY: no skinned mesh to cut the arms and the head from"); return false; }
+        return allCut;
     }
 
     static bool Masked(BoneWeight w, bool[] mask)

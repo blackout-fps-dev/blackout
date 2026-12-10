@@ -7518,13 +7518,15 @@ public partial class FpsGame : MonoBehaviour
               .Append(" msaa=").Append(cc2.allowMSAA);
         }
         // the verdict: exactly one camera drawing the screen, it is the one the player was built
-        // with, and its mask still carries the body layer
+        // with, and its mask still carries the body layer. Whether the body is actually drawn depends
+        // on the cut, which is reported next to it.
         bool ok = live == 1 && top != null && camComp != null && top == camComp
                   && top.cullingMask != 0
                   && (top.cullingMask & (1 << PlayerBody.BodyLayer)) != 0;
         sb.Append("\nCAMDUMP VERDICT live=").Append(live)
           .Append(" top=").Append(top != null ? PathOf(top.transform) : "NONE")
           .Append(" ok=").Append(ok)
+          .Append(" cut=").Append(PlayerBody.CutOk)
           .Append(" bodyLayer=").Append(PlayerBody.BodyLayer);
         Debug.Log(sb.ToString());
         try
@@ -7540,7 +7542,8 @@ public partial class FpsGame : MonoBehaviour
                                   + " far=" + (m != null ? Mathf.RoundToInt(m.farClipPlane).ToString() : "-")
                                   + " hdr=" + (m != null && m.allowHDR ? 1 : 0)
                                   + " tt=" + (m != null && m.targetTexture != null ? "yes" : "none")
-                                  + " body=" + (m != null && (m.cullingMask & (1 << PlayerBody.BodyLayer)) != 0 ? 1 : 0));
+                                  + " body=" + (m != null && (m.cullingMask & (1 << PlayerBody.BodyLayer)) != 0 ? 1 : 0)
+                                  + " cut=" + (PlayerBody.CutOk ? 1 : 0));
         }
         catch (Exception) { }
     }
