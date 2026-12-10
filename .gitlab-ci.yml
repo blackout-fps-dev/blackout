@@ -28,14 +28,27 @@ android:
   variables:
     GIT_DEPTH: "1"
     # the street block assets come from Poly Haven (CC0) at build time, so a cache saves minutes
+  # Two caches. The first holds the CC0 street assets the fetch step downloads - it already works,
+  # the fetch step is 0.6s on a warm cache. The second holds Unity's Library, which is where the
+  # build's 32 minutes go: with no Library every job imports 2,719 assets and rebuilds the IL2CPP
+  # cache from nothing, on a 4-core runner with the build pipeline pinned to one worker.
+  # Keyed on the packages and the editor version, so a package change starts a fresh cache instead
+  # of restoring one that no longer matches.
   cache:
-    key:
-      files: [ci/tools/fetch_assets.py]
-    paths:
-      - Assets/BlackoutCity/Models/PH
-      - Assets/BlackoutCity/Textures/concrete
-      - Assets/BlackoutCity/Textures/asphalt_04
-      - Assets/BlackoutCity/Textures/concrete_pavement_02
+    - key:
+        files: [ci/tools/fetch_assets.py]
+      paths:
+        - Assets/BlackoutCity/Models/PH
+        - Assets/BlackoutCity/Textures/concrete
+        - Assets/BlackoutCity/Textures/asphalt_04
+        - Assets/BlackoutCity/Textures/concrete_pavement_02
+    - key:
+        files:
+          - Packages/manifest.json
+          - ProjectSettings/ProjectVersion.txt
+      paths:
+        - Library/
+      policy: pull-push
   script:
     - python3 ci/tools/fetch_assets.py Assets/BlackoutCity
     - python3 ci/tools/prep_block_assets.py Assets/BlackoutCity
@@ -51,7 +64,12 @@ android:
         sleep 10
       done
       if [ "$ok" != "1" ]; then echo "ACTIVATION FAILED - stopping"; exit 1; fi
+    # What the cache actually costs to move. Cold, this prints nothing and the import runs from
+    # zero; warm, the number says whether Library is small enough to keep caching whole or has to
+    # be trimmed to the import database and the Bee build cache.
+    - du -sh Library 2>/dev/null || echo "LIBRARY cold, nothing restored"
     - /opt/unity/Editor/Unity -batchmode -nographics -projectPath "$CI_PROJECT_DIR" -executeMethod BuildScript.BuildAndroid -buildTarget Android -job-worker-count 1 -quit -logFile /tmp/u.log || echo "UNITY EXIT $?"
+    - du -sh Library 2>/dev/null || true
     - grep -aE "error CS|Scripts have compiler errors|SIGNING:|BUILD RESULT:|Exception|Aborting" /tmp/u.log | sort -u | head -40 || true
     - if grep -qaE "error CS|Scripts have compiler errors" /tmp/u.log; then echo "COMPILE FAILED"; exit 1; fi
     # keep Unity's own log as an artifact: when the build stops without an apk this file
