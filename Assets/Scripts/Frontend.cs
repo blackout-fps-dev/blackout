@@ -141,8 +141,7 @@ public partial class FpsGame
         Txt(new Rect(W * 0.54f, H * 0.930f, W * 0.405f, H * 0.035f), Loc.T("intro.unit"), sSmall, FS(0.018f),
             new Color(1f, 1f, 1f, 0.26f), TextAnchor.MiddleRight);
 
-        var e = Event.current;
-        if (e.type == EventType.MouseDown) { PlayUi(); FrontEnter(); e.Use(); }
+        if (TapAnywhere()) { PlayUi(); FrontEnter(); }
         if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Space)) FrontEnter();
     }
 
@@ -677,10 +676,9 @@ public partial class FpsGame
             new Color(1f, 1f, 1f, 0.55f), TextAnchor.MiddleCenter);
         // drag across the stage turns him
         var e = Event.current;
-        if (e.type == EventType.MouseDown && pr.Contains(ToUi(e.mousePosition))) activeSlider = 74;
-        if (activeSlider == 74 && (e.type == EventType.MouseDrag || e.type == EventType.MouseDown))
-            pvYawTo += e.delta.x * 0.7f;
-        if (e.type == EventType.MouseUp && activeSlider == 74) activeSlider = 0;
+        if (TapDownIn(pr)) activeSlider = 74;
+        if (activeSlider == 74 && (e.type == EventType.MouseDrag || e.type == EventType.MouseDown)) pvYawTo += e.delta.x * 0.7f;
+        if (TapReleased && activeSlider == 74) activeSlider = 0;
 
         // the controls, one column on the left
         float lx = W * 0.035f, cw = W * 0.665f, y = H * 0.175f, rh = H * 0.088f;

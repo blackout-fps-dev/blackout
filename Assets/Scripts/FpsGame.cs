@@ -6880,8 +6880,8 @@ public partial class FpsGame : MonoBehaviour
     {
         var e = Event.current; int id = 3000 + (int)(r.x * 7 + r.y * 13);
         bool inside = r.Contains(ToUi(e.mousePosition)), click = false;
-        if (e.type == EventType.MouseDown && inside) { pressId = id; e.Use(); }
-        if (e.type == EventType.MouseUp) { if (pressId == id && inside) { click = true; e.Use(); } if (pressId == id) pressId = 0; }
+        if (TapDownIn(r)) { pressId = id; click = true; e.Use(); }
+        if (TapReleased && pressId == id) pressId = 0;
         bool down = pressId == id;
         bool hot = inside && !primary;
         // flat. The bf3 frame has no slanted slabs and no second colour: a hairline edge, a near
@@ -6979,8 +6979,8 @@ public partial class FpsGame : MonoBehaviour
     {
         var e = Event.current; int id = 1000 + (int)(r.x * 7 + r.y * 13);
         bool inside = r.Contains(ToUi(e.mousePosition)), click = false;
-        if (e.type == EventType.MouseDown && inside) { pressId = id; e.Use(); }
-        if (e.type == EventType.MouseUp) { if (pressId == id && inside) { click = true; e.Use(); } if (pressId == id) pressId = 0; }
+        if (TapDownIn(r)) { pressId = id; click = true; e.Use(); }
+        if (TapReleased && pressId == id) pressId = 0;
         bool down = pressId == id;
         Color bg = accent ? (down ? Accent * 0.8f : Accent) : (down ? new Color(0.3f, 0.34f, 0.4f, 1f) : new Color(0.14f, 0.17f, 0.21f, 1f));
         bg.a = 1f;
@@ -7004,7 +7004,7 @@ public partial class FpsGame : MonoBehaviour
             bool on = i == sel;
             if (on) RBox(cr, Accent, cr.height * 0.2f);
             Txt(cr, labels[i], sMid, RowFont(), on ? new Color(0.99f, 0.99f, 1f) : Ink, TextAnchor.MiddleCenter);
-            if (e.type == EventType.MouseDown && cr.Contains(ToUi(e.mousePosition))) { res = i; e.Use(); PlayUi(); }
+            if (TapDownIn(cr)) { res = i; e.Use(); PlayUi(); }
         }
         return res;
     }
@@ -7019,13 +7019,14 @@ public partial class FpsGame : MonoBehaviour
         var lr = rt ? new Rect(r.x, r.y, lw, r.height) : new Rect(r.xMax - lw, r.y, lw, r.height);
         var tr = new Rect(rt ? r.x + lw + pad * 0.2f : r.x + pad, r.y + r.height * 0.4f, r.width - lw - pad * 1.4f, r.height * 0.2f);
         var hit = new Rect(tr.x - pad, r.y, tr.width + pad * 2, r.height);
-        if (e.type == EventType.MouseDown && hit.Contains(ToUi(e.mousePosition))) { activeSlider = id; e.Use(); }
-        if (activeSlider == id && (e.type == EventType.MouseDrag || e.type == EventType.MouseDown))
+        if (TapDownIn(hit)) { activeSlider = id; e.Use(); }
+        if (activeSlider == id && (e.type == EventType.MouseDrag || e.type == EventType.MouseDown || tapHeld))
         {
-            float t = Mathf.Clamp01((ToUi(e.mousePosition).x - tr.x) / tr.width);
+            Vector2 cur = tapHeld ? PointerPos : e.mousePosition;
+            float t = Mathf.Clamp01((ToUi(cur).x - tr.x) / tr.width);
             v = Mathf.Lerp(min, max, rt ? 1f - t : t); e.Use();
         }
-        if (e.type == EventType.MouseUp && activeSlider == id) { activeSlider = 0; released = true; e.Use(); }
+        if (TapReleased && activeSlider == id) { activeSlider = 0; released = true; e.Use(); }
         float f = Mathf.InverseLerp(min, max, v);
         RBox(tr, new Color(0.18f, 0.21f, 0.26f, 1f), tr.height / 2);
         // arabic fills from the right, the same direction the tabs and options read
@@ -7063,6 +7064,7 @@ public partial class FpsGame : MonoBehaviour
         Styles();
         uiRowH = 0f;
         UpdateSafeArea();
+        PollTap();
         GUI.matrix = Matrix4x4.TRS(new Vector3(guiOff.x, guiOff.y, 0f), Quaternion.identity, new Vector3(guiSc, guiSc, 1f));
         float W = Screen.width, H = Screen.height;
         if (error != null)
@@ -7098,6 +7100,7 @@ public partial class FpsGame : MonoBehaviour
             case St.Over: DrawOver(); break;
         }
         if (Blackout.Cinematics.CinemaHooks.Active) DrawCineSub();
+        if (state == St.Menu || state == St.Title || state == St.Splash) DrawTapDiag();
     }
 
     // the end of a match: what happened, the two numbers that decided it, and the way out
@@ -7486,8 +7489,7 @@ public partial class FpsGame : MonoBehaviour
         Txt(new Rect(W * 0.055f, H * 0.840f, W * 0.85f, H * 0.045f), Loc.T("start.tap"), sSmall, FS(0.030f),
             new Color(B3Ink.r, B3Ink.g, B3Ink.b, 0.42f + 0.58f * pulse), rtl ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft);
         if (DevHud) Txt(new Rect(W * 0.055f, H * 0.930f, W * 0.8f, H * 0.035f), Version + "   |   " + FpsSettings.maxHz + " Hz", sSmall, FS(0.019f), B3Dim, TextAnchor.MiddleLeft);
-        var e = Event.current;
-        if (e.type == EventType.MouseDown) { PlayUi(); SetState(St.Menu); e.Use(); }
+        if (TapAnywhere()) { PlayUi(); SetState(St.Menu); }
         if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Space)) SetState(St.Menu);
     }
 
@@ -7525,8 +7527,8 @@ public partial class FpsGame : MonoBehaviour
     {
         var e = Event.current; int id = 5000 + Mathf.RoundToInt(r.y * 11f);
         bool inside = r.Contains(ToUi(e.mousePosition)), click = false;
-        if (e.type == EventType.MouseDown && inside) { pressId = id; e.Use(); }
-        if (e.type == EventType.MouseUp) { if (pressId == id && inside) { click = true; e.Use(); } if (pressId == id) pressId = 0; }
+        if (TapDownIn(r)) { pressId = id; click = true; e.Use(); }
+        if (TapReleased && pressId == id) pressId = 0;
         if (inside) menuHover = id;
         bool on = sel || menuHover == id;
         float bar = Mathf.Max(2f, r.height * 0.09f);

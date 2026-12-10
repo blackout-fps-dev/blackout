@@ -218,11 +218,11 @@ public partial class FpsGame
 
         var hit = new Rect(kx - kr, r.y, kw + kr * 2f, r.height);
         bool on = activeSlider == id;
-        if (e.type == EventType.MouseDown && hit.Contains(ToUi(e.mousePosition))) { activeSlider = id; on = true; }
-        if (e.type == EventType.MouseUp && on) { activeSlider = 0; on = false; }
-        if (on && (e.type == EventType.MouseDrag || e.type == EventType.MouseDown))
+        if (TapDownIn(hit)) { activeSlider = id; on = true; }
+        if (TapReleased && on) { activeSlider = 0; on = false; }
+        if (on && (e.type == EventType.MouseDrag || e.type == EventType.MouseDown || tapHeld))
         {
-            float px = ToUi(e.mousePosition).x;
+            float px = ToUi(tapHeld ? PointerPos : e.mousePosition).x;
             v = Mathf.Lerp(min, max, Mathf.Clamp01((px - track.x) / track.width));
             e.Use();
             return true;
@@ -247,7 +247,7 @@ public partial class FpsGame
         float t = Mathf.Max(1f, ph * 0.04f);
         Fill(new Rect(pill.x, pill.y, pw, t), Bk.Dim(0.30f)); Fill(new Rect(pill.x, pill.yMax - t, pw, t), Bk.Dim(0.30f));
         Fill(new Rect(pill.x, pill.y, t, ph), Bk.Dim(0.30f)); Fill(new Rect(pill.xMax - t, pill.y, t, ph), Bk.Dim(0.30f));
-        if (e.type == EventType.MouseDown && pill.Contains(ToUi(e.mousePosition)))
+        if (TapDownIn(pill))
         { on = !on; PlayUi(); e.Use(); return true; }
         return false;
     }
@@ -291,7 +291,7 @@ public partial class FpsGame
             Fill(new Rect(b.x, b.y, b.width, t), edge); Fill(new Rect(b.x, b.yMax - t, b.width, t), edge);
             Fill(new Rect(b.x, b.y, t, b.height), edge); Fill(new Rect(b.xMax - t, b.y, t, b.height), edge);
             Txt(b, labels[i], sBig, FS(Bk.Mono * 1.35f), on ? Bk.Charcoal : Bk.Dim(0.85f), TextAnchor.MiddleCenter);
-            if (e.type == EventType.MouseDown && b.Contains(ToUi(e.mousePosition)) && !on)
+            if (TapDownIn(b) && !on)
             { idx = i; PlayUi(); e.Use(); changed = true; }
         }
         return changed;

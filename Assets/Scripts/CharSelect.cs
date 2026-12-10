@@ -88,10 +88,9 @@ public partial class FpsGame
         Txt(new Rect(pr.x, H * 0.940f, pr.width, H * 0.028f), Loc.T("front.drag"), sSmall, FS(0.018f),
             new Color(1f, 1f, 1f, 0.50f), TextAnchor.MiddleCenter);
         // drag across the stage turns him
-        if (e.type == EventType.MouseDown && pr.Contains(ToUi(e.mousePosition))) activeSlider = 74;
-        if (activeSlider == 74 && (e.type == EventType.MouseDrag || e.type == EventType.MouseDown))
-            pvYawTo += e.delta.x * 0.7f;
-        if (e.type == EventType.MouseUp && activeSlider == 74) activeSlider = 0;
+        if (TapDownIn(pr)) activeSlider = 74;
+        if (activeSlider == 74 && (e.type == EventType.MouseDrag || e.type == EventType.MouseDown)) pvYawTo += e.delta.x * 0.7f;
+        if (TapReleased && activeSlider == 74) activeSlider = 0;
 
         // ---------------------------------------------------------------- the cards
         // The grid follows the roster instead of being a fixed 2x2: up to three characters stand in one
@@ -141,7 +140,7 @@ public partial class FpsGame
                 sel ? CInk : new Color(1f, 1f, 1f, 0.60f), TextAnchor.MiddleCenter);
             Txt(new Rect(cr.x, cr.y + th + tb * 0.50f, cr.width, tb * 0.44f), Chars[i].role, sSmall, FS(chh / H * 0.060f),
                 new Color(1f, 1f, 1f, sel ? 0.55f : 0.34f), TextAnchor.MiddleCenter);
-            if (cr.Contains(ToUi(e.mousePosition)) && e.type == EventType.MouseDown)
+            if (TapDownIn(cr))
             {
                 if (!sel) { charSel = i; ApplyChar(i); PlayUi(); }
                 e.Use();
