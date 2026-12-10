@@ -96,21 +96,12 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         {
             // the street is a map the player can pick now, so a block that did not build has to stop
             // the build instead of shipping an APK that opens on a scene without it
-            // TEMPORARY, one build only: the block prefab is not being written on the build machine,
-            // and a build without it still opens on the district map (which is built from code). The
-            // EGYPT entry in the map picker is the only thing that loses its map, so the build says so
-            // in the log and carries on instead of stopping the whole APK.
-            try
-            {
-                BlackoutEgyptBlockBuilder.VerifyHeadless();
-                BlackoutEgyptBlockBuilder.Build();
-                BlackoutEgyptBlockBuilder.PublishToResources();
-                Debug.Log("CITY: egyptian street block built and published into Resources");
-            }
-            catch (System.Exception e)
-            {
-                Debug.LogWarning("CITY: street block skipped for this build: " + e.Message);
-            }
+            // The street block is no longer built from here. Prepare() runs from OnLoad, which fires on
+            // every domain reload, including the ones that happen while the project is still importing:
+            // the AssetDatabase does not know the block's gitignored folders yet, the prefab is never
+            // written, and the batch-mode Exit(1) kills the build before a later reload could get it
+            // right. Build #69 only survived because it reached a third reload with a warm database.
+            // BuildStreetBlock() runs it from the build method instead, where the database is ready.
         }
 #if UNITY_POST_PROCESSING_STACK_V2
         try { BlackoutPostFXSetup.Run(); } catch (System.Exception e) { Debug.LogWarning("GFX: postfx resources: " + e.Message); }
@@ -619,9 +610,21 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         EditorApplication.Exit(0);
     }
 
+    // Built from the build method, not from OnLoad: by the time Unity runs -executeMethod the project
+    // has finished importing, so the folders are registered and the prefab actually gets written.
+    public static void BuildStreetBlock()
+    {
+        if (!BlackoutCityOnly) return;
+        BlackoutEgyptBlockBuilder.VerifyHeadless();
+        BlackoutEgyptBlockBuilder.Build();
+        BlackoutEgyptBlockBuilder.PublishToResources();
+        Debug.Log("CITY: egyptian street block built and published into Resources");
+    }
+
     public static void BuildAndroid()
     {
         Prepare();
+        BuildStreetBlock();
         const string scenePath = "Assets/Scenes/Fps.unity";
         Directory.CreateDirectory("Builds");
         var options = new BuildPlayerOptions
