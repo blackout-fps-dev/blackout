@@ -110,6 +110,9 @@ public partial class FpsGame : MonoBehaviour
         // buddy pair: who he is paired with in his squad, and whether he is the one with the
         // trigger this couple of seconds or the one who runs while his partner fires
         public int pair; public bool pairShooter; public bool hunted;
+        // which half of his pair he is, fixed at spawn. The pair number and this never change; only
+        // which of the two holds the trigger does.
+        public int pairIdx;
         // has he already put a round at the player since he last lost him: the first one is a warning
         public bool engaged;
         // the beat at the edge of cover: he stands still, aims, and only then fires
@@ -1683,6 +1686,10 @@ public partial class FpsGame : MonoBehaviour
         FitEnemyModel(e);
         // the roster is built at once, the field is not: he goes on when the deployment queue says so
         e.slot = i;
+        // PAIRS ARE FIXED HERE. They used to be renumbered from the live list every tick, so one man
+        // dying shifted every pair after him and a man could swap from shooter to mover in the middle
+        // of a bound. The pair is his for the round now; only the trigger swaps.
+        e.pair = teamIdx / 2; e.pairIdx = teamIdx % 2;
         e.deployed = false;
         e.deployAt = Time.time + DeployFirst + i * DeployGap * 0.5f;
         root.gameObject.SetActive(false);
@@ -2780,7 +2787,7 @@ public partial class FpsGame : MonoBehaviour
         }
         for (int t = 0; t < 2; t++)
         {
-            int k = 0, alive = 0;
+            int alive = 0;
             for (int i = 0; i < enemies.Count; i++)
             {
                 var o = enemies[i];
@@ -2790,12 +2797,11 @@ public partial class FpsGame : MonoBehaviour
             {
                 var o = enemies[i];
                 if (o.team != t || o.hp <= 0f || !o.t.gameObject.activeSelf) continue;
-                o.pair = k / 2;
-                // the last man standing never loses his trigger to a role swap
+                // the pair and his half of it were set at spawn and are not touched here; only the
+                // trigger moves. The last man standing never loses it to a role swap.
                 bool was = o.pairShooter;
-                o.pairShooter = alive <= 1 || ((k % 2) == 0) != pairFlip[t];
+                o.pairShooter = alive <= 1 || ((o.pairIdx == 0) != pairFlip[t]);
                 if (was != o.pairShooter) o.holdFire = 0f;   // a fresh role starts its wait clean
-                k++;
             }
         }
     }
