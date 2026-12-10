@@ -21,6 +21,8 @@ public static class BlackoutDiag
     public static int UpdateTicks { get; private set; }   // frames Update has started
     public static int GuiTicks { get; private set; }      // OnGUI passes that started
     public static int PlayFrame { get; set; } = -1;       // the frame the match first played on
+    public static int StepNo { get; private set; }        // the last marked step of the start path
+    public static string StepLabel = "-";
     public static float LastMs { get; private set; }
     public static float WorstMs { get; private set; }
     public static string LastError { get; private set; }
@@ -33,6 +35,10 @@ public static class BlackoutDiag
     static float windowUntil = -1f;
     static string windowTag;
     static bool flushed;
+
+    // A numbered marker on the way through the start path. If the thread stops, the last number drawn
+    // is the step it stopped in, which is the only way to name the line without a log viewer.
+    public static void Step(int n, string label) { StepNo = n; StepLabel = label; }
 
     public static void UpdateTick() { UpdateTicks++; }
     public static void GuiTick() { GuiTicks++; }
@@ -105,6 +111,8 @@ public static class BlackoutDiag
     {
         return "FRAME " + LastMs.ToString("F0") + "ms  WORST10 " + WorstMs.ToString("F0") + "ms";
     }
+
+    public static string StepLine() { return "STEP " + StepNo + " " + StepLabel; }
 
     public static string TickLine()
     {

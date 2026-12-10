@@ -3510,13 +3510,21 @@ public partial class FpsGame : MonoBehaviour
 
     void Respawn()
     {
+        BlackoutDiag.Step(20, "respawn enter");
         dead = false; health = 100; regenDelay = 0f; hitDirT = 0f; throwT = 0f; kills = 0; grenCount = GrenMax; grenCd = 0f; for (int wi = 0; wi < wpns.Length; wi++) { ammoW[wi] = wpns[wi].mag; resW[wi] = wpns[wi].reserveMax; } int startW = ModeWeapon(); if (curW != startW) { curW = startW; BuildWeaponModel(startW); } mag = wpns[startW].mag; ammo = ammoW[startW]; reserve = resW[startW]; reloadT = 0;
+        BlackoutDiag.Step(21, "respawn ammo done");
         // a campaign death restarts the sub-stage he is on, not the chapter
         Vector3 at = Campaign.Running ? Campaign.Checkpoint : Level.PlayerStart;
         cc.enabled = false; cc.transform.position = at; cc.enabled = true;
         yaw = Campaign.Running ? Campaign.CheckpointYaw : Level.PlayerYaw; pitch = 0; velY = 0;
         teamKills[0] = 0; teamKills[1] = 0;
-        for (int i = 0; i < enemies.Count; i++) ReviveEnemy(enemies[i]);
+        BlackoutDiag.Step(22, "respawn placed, enemies " + enemies.Count);
+        for (int i = 0; i < enemies.Count; i++)
+        {
+            BlackoutDiag.Step(23 + i, "revive " + i);
+            ReviveEnemy(enemies[i]);
+        }
+        BlackoutDiag.Step(39, "respawn done");
     }
 
     // ---------------------------------------------------------------- input
@@ -3934,6 +3942,7 @@ public partial class FpsGame : MonoBehaviour
 
     void SetStateCore(St s)
     {
+        BlackoutDiag.Step(40, "setState " + s);
         state = s;
         if (s != St.Playing && sRun != null) sRun.volume = 0f;
         // IntroVideo is on the running side of this switch on purpose: a paused clock is the one thing
@@ -3949,7 +3958,9 @@ public partial class FpsGame : MonoBehaviour
         // that was held across a state change must not belong to a row on the screen it lands on
         pressId = 0; activeSlider = 0;
         if (s == St.Playing) { fireHeld = false; for (int i = 0; i < NBtn; i++) btnFinger[i] = -1; moveFinger = lookFinger = -1; moveVec = Vector2.zero; holdT = 0; }
+        BlackoutDiag.Step(41, "setState weapon " + s);
         if (weapon != null) weapon.gameObject.SetActive(s != St.Splash && s != St.Title && s != St.Menu);
+        BlackoutDiag.Step(42, "setState done " + s);
     }
 
     // Leaving a match: put the state back where the front end expects it, and let go of the map.
@@ -3994,6 +4005,7 @@ public partial class FpsGame : MonoBehaviour
     void StartGameCore()
     {
         BlackoutDiag.BeginWindow("StartGame", 5f);
+        BlackoutDiag.Step(10, "startGame enter");
         WaveNumber = 0; WaveTotal = 0; lives = LivesMax; matchKills = 0; matchT = 0f; streak = 0; bestStreak = 0; matchWon = false; objT = 0f; objWaves = 0; stageKills = 0;
         // the building he is defending is the one he starts in front of
         buildingHp = BuildingMaxHp; buildingPos = Level.PlayerStart;
@@ -4001,8 +4013,14 @@ public partial class FpsGame : MonoBehaviour
         wavePrepT = 0f; waveDelayMul = 1f; waveHpMul = 1f; waveDrainMul = 1f;
         if (matchMode == Mode.District) Debug.Log("DISTRICT: 5 waves, building at " + buildingPos.ToString("F1") + ", " + BuildingMaxHp + " hp, radius " + BuildingRadius + " m");
         // the campaign builds its structure for the map being played; every other mode has none
+        BlackoutDiag.Step(11, "fields reset");
         if (InCampaign) Campaign.Begin(Level.Index); else Campaign.Stop();
-        Respawn(); SetState(St.Playing); groundDbgT = 15f; groundDbgRefresh = 0f;
+        BlackoutDiag.Step(12, "campaign ready");
+        Respawn();
+        BlackoutDiag.Step(16, "respawn returned");
+        SetState(St.Playing);
+        BlackoutDiag.Step(19, "startGame done");
+        groundDbgT = 15f; groundDbgRefresh = 0f;
     }
 
     // bloom and grading: one switch that the video tab drives
@@ -5309,7 +5327,9 @@ public partial class FpsGame : MonoBehaviour
         }
         // off the map. The port's water and the bridge's gaps are real drops, not invisible walls:
         // crossing the map's kill height costs a life and puts him back at his spawn.
+        BlackoutDiag.Step(50, "tick mission");
         if (state == St.Playing && !dead) MissionTick(dt);
+        BlackoutDiag.Step(51, "tick mission done");
         if (state == St.Playing && !dead && cc.transform.position.y < Level.KillY)
         {
             Damage(9999f, cc.transform.position);
@@ -7249,6 +7269,9 @@ public partial class FpsGame : MonoBehaviour
     void OnGUI()
     {
         BlackoutDiag.GuiTick();
+        // drawn before the body as well as after it: if the body never returns, the number on screen is
+        // still the last step reached rather than the one before it
+        try { BlackoutProbe.End(state.ToString()); } catch (Exception e0) { Debug.LogError("DIAG: the probe threw " + e0.Message); }
         bool threw = false;
         try { OnGUIBody(); }
         catch (Exception ex) { threw = true; BlackoutDiag.Record("OnGUI", ex); }
