@@ -262,6 +262,9 @@ public class Human
         Idle, Walk, Run, Aim, Shoot, Hit, Death, CrouchIdle, CrouchWalk,
         Jump, Fall, Land, StrafeL, StrafeR, WalkL, WalkR, Back, RunBack, CrouchBack, CrouchLeft, CrouchRight
     }
+    // The clip library the table above is written against. It is the Quaternius UAL1 pack, and it
+    // lives here; the soldier's own folder only ever holds a copy of it.
+    const string ClipLibrary = "Models/Anim/UAL1_Standard";
     static readonly string[] clipNames = {
         "Pistol_Idle_Loop", "Walk_Loop", "Jog_Fwd_Loop", "Pistol_Aim_Neutral", "Pistol_Shoot", "Hit_Chest", "Death01", "Crouch_Idle_Loop", "Crouch_Fwd_Loop",
         "Jump_Up", "Fall_Loop", "Land", "Strafe_L", "Strafe_R", "Walk_L", "Walk_R", "Walk_Back", "Run_Back", "Crouch_Back", "Crouch_Left", "Crouch_Right" };
@@ -391,11 +394,18 @@ public class Human
         }
         Debug.Log("SOLDIER loaded: " + (protoSoldier != null ? protoSoldier.name : "none"));
         if (protoSoldier == null) return;
-        var all = Resources.LoadAll<AnimationClip>("Models/Soldier");
+        // The library is read from where the pack lives, not from the soldier's own folder. That
+        // folder holds the models and their textures and no animation at all; the clips only ever
+        // reached it through a copy an editor pass makes during the build, so any run where that pass
+        // did not happen shipped a soldier whose every slot was null, standing in bind pose with no
+        // line in the log to say why. The folder copy is still read, but only as the fallback.
+        var all = Resources.LoadAll<AnimationClip>(ClipLibrary);
+        if (all == null || all.Length == 0) all = Resources.LoadAll<AnimationClip>("Models/Soldier");
         soldierClips = new AnimationClip[clipNames.Length];
         foreach (var c in all)
         {
             string n = c.name;
+            if (n.StartsWith("__")) continue;
             for (int i = 0; i < clipNames.Length; i++)
                 if (n == clipNames[i] || n.EndsWith("|" + clipNames[i])) soldierClips[i] = c;
         }
@@ -429,6 +439,12 @@ public class Human
             if (idx >= soldierClips.Length) break;
             if (soldierClips[idx] == null) soldierClips[idx] = soldierClips[dirFallback[i]];
         }
+        // The only line that says whether the body can move, and it goes to the steps file the probe
+        // reads back, because a soldier in bind pose looks exactly like a soldier with a missing clip.
+        int filled = 0;
+        for (int i = 0; i < soldierClips.Length; i++) if (soldierClips[i] != null) filled++;
+        Debug.Log("SOLDIER clips: " + all.Length + " in the library, " + filled + " of " + clipNames.Length + " slots filled");
+        try { BlackoutDiag.FileNote("SOLDIER clips: " + all.Length + " in library, " + filled + "/" + clipNames.Length + " filled"); } catch (System.Exception) { }
     }
 
     // Which slot a clip in Models/Anim/AbuSelim fills, read off the name the file is saved under.
