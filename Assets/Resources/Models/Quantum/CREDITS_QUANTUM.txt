@@ -1,0 +1,13 @@
+Quantum Modular Character (Fab, Fab Standard licence, free, commercial use allowed, no credit required)
+  -> SoldierA_Quantum.fbx  (full body, 59,279 triangles, 276 bones)
+  -> SoldierB_Quantum.fbx  (bald body, 55,501 triangles, 276 bones)
+  -> SoldierA_LOD1.fbx     (light copy of A: 15,246 triangles, 22 bones, no finger bones,
+                            no patch, no pouch, no holster; weights transferred and normalised)
+  -> Rifle_Quantum.fbx     (not used: the game's own weapons are)
+
+MakeHuman / MPFB head on SoldierB (CC0).
+
+Both bodies carry a WeaponSocket transform under hand_r that no mesh is weighted to, so the
+weapon can hang off it. No textures and no animation clips are in the pack: the bodies are
+coloured in code (Models.QuantumMat) and animated by the Universal Animation Library clips the
+soldier already uses.

@@ -47,6 +47,9 @@ public static class HayyHumanoid
 
     public static void Run()
     {
+        // The Quantum bodies first, before any of the early returns below: a missing clip library or
+        // SWAT file must not leave the new bodies imported as props with no avatar.
+        ImportQuantum();
         if (!File.Exists(Src)) { Debug.LogWarning("HAYYHUMAN source clip fbx missing: " + Src); return; }
         if (!File.Exists(Dst)) { Debug.LogWarning("HAYYHUMAN soldier fbx missing: " + Dst); return; }
 
@@ -74,6 +77,45 @@ public static class HayyHumanoid
         var av = AvatarOf(Dst);
         Debug.Log("HAYYHUMAN clip library=" + srcClips + " wanted=" + mask + " soldier avatar=" +
                   (av != null ? (av.isValid ? (av.isHuman ? "human" : "valid, not human") : "invalid") : "none"));
+    }
+
+    // The Quantum bodies and the light copy of the first one. The build's own model pass imports
+    // every fbx outside /Anim/, /Char/ and /Karim/ as a prop: generic rig, no animation, no avatar.
+    // A humanoid clip played on a body with no avatar does nothing and reports nothing, so these
+    // three are put back as humanoid here. They carry no animation of their own, which is why
+    // importAnimation stays false: the avatar is all they need to carry the soldier's clip library.
+    const string QDir = "Assets/Resources/Models/Quantum/";
+    static void ImportQuantum()
+    {
+        string a = QDir + "SoldierA_Quantum.fbx", b = QDir + "SoldierB_Quantum.fbx", l = QDir + "SoldierA_LOD1.fbx";
+        ImportBody(a, null);
+        var avA = File.Exists(a) ? AvatarOf(a) : null;
+        // B has the same bone names as A, so it takes A's avatar instead of building a second one that
+        // could differ from it. The light body is the same skeleton with the fingers taken out.
+        ImportBody(b, avA);
+        ImportBody(l, avA);
+        foreach (var p in new[] { a, b, l })
+        {
+            if (!File.Exists(p)) { Debug.LogWarning("QUANTUM missing: " + p); continue; }
+            var av = AvatarOf(p);
+            Debug.Log("QUANTUMAV " + p + " avatar=" +
+                      (av == null ? "none" : av.isValid ? (av.isHuman ? "human" : "valid-not-human") : "invalid"));
+        }
+    }
+
+    static void ImportBody(string path, Avatar src)
+    {
+        if (!File.Exists(path)) { Debug.LogWarning("QUANTUM body missing: " + path); return; }
+        AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);
+        var mi = AssetImporter.GetAtPath(path) as ModelImporter;
+        if (mi == null) { Debug.LogWarning("QUANTUM no ModelImporter for " + path); return; }
+        mi.animationType = ModelImporterAnimationType.Human;
+        mi.importAnimation = false;
+        mi.importBlendShapes = false; mi.importCameras = false; mi.importLights = false;
+        if (src != null) { mi.avatarSetup = ModelImporterAvatarSetup.CopyFromOther; mi.sourceAvatar = src; }
+        else { mi.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel; }
+        mi.SaveAndReimport();
+        Debug.Log("QUANTUM " + path + " -> humanoid on " + (src != null ? "A's avatar" : "its own bones"));
     }
 
     // A rifle clip is a stationary pose, so the root is locked into the pose: without it the body
