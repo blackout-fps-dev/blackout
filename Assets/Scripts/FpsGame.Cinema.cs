@@ -16,8 +16,11 @@ public partial class FpsGame
         if (CutscenePlayer.Letterbox)
         {
             float bar = H * 0.11f;
-            Fill(new Rect(0f, 0f, W, bar), Color.black);
-            Fill(new Rect(0f, H - bar, W, bar), Color.black);
+            // to the edge of the screen: a bar that stops at the safe area leaves a lit strip of the
+            // shot above and below it on a phone with a notch
+            var full = ScreenRect();
+            Fill(new Rect(full.x, full.y, full.width, bar), Color.black);
+            Fill(new Rect(full.x, full.yMax - bar, full.width, bar), Color.black);
         }
 
         if (CutscenePlayer.CanSkip)

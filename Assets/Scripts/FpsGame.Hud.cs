@@ -127,7 +127,7 @@ public partial class FpsGame
             scanTex.SetPixels(new[] { new Color(0, 0, 0, 0.22f), new Color(0, 0, 0, 0f), new Color(0, 0, 0, 0f), new Color(0, 0, 0, 0f) });
             scanTex.Apply();
         }
-        GUI.DrawTextureWithTexCoords(new Rect(0, 0, Screen.width, Screen.height), scanTex, new Rect(0, 0, 1f, Screen.height / 4f));
+        GUI.DrawTextureWithTexCoords(ScreenRect(), scanTex, new Rect(0, 0, 1f, Screen.height / 4f));
     }
 
     // amber on charcoal, the same family as the rest of the hud, in the top left where nothing is
@@ -201,7 +201,7 @@ public partial class FpsGame
     {
         HStyles(); var HT = HudTheme.Cur;
         float W = Screen.width, H = Screen.height;
-        if (FpsSettings.vignette) { if (vigTex == null) vigTex = MakeVignette(); var o = GUI.color; GUI.color = new Color(1, 1, 1, 0.55f); GUI.DrawTexture(new Rect(0, 0, W, H), vigTex); GUI.color = o; }
+        if (FpsSettings.vignette) { if (vigTex == null) vigTex = MakeVignette(); var o = GUI.color; GUI.color = new Color(1, 1, 1, 0.55f); GUI.DrawTexture(ScreenRect(), vigTex); GUI.color = o; }
         // crosshair reacts to spread
         float cx = W / 2, cy = H / 2, gap = H * 0.008f + spread * H * 0.011f, len = H * 0.018f, th = Mathf.Max(2, H * 0.003f);
         // with a scope on, the crosshair goes away and the scope takes over
@@ -241,7 +241,7 @@ public partial class FpsGame
             if (vigTex == null) vigTex = MakeVignette();
             float fhA = Mathf.Clamp01(hurtT / 0.35f) * (FpsSettings.vignette ? 0.45f : 0.22f);
             var fhO = GUI.color; GUI.color = new Color(1f, 0.10f, 0.08f, fhA);
-            GUI.DrawTexture(new Rect(0, 0, W, H), vigTex); GUI.color = fhO;
+            GUI.DrawTexture(ScreenRect(), vigTex); GUI.color = fhO;
         }
 
         // blood vignette: a red edge that stays while health is low and pulses faster as it drops
@@ -252,7 +252,7 @@ public partial class FpsGame
             float al = lowv * (0.28f + 0.32f * pl);
             if (vigTex == null) vigTex = MakeVignette();
             var o3 = GUI.color; GUI.color = new Color(1f, 0.14f, 0.12f, al);
-            GUI.DrawTexture(new Rect(0, 0, W, H), vigTex); GUI.color = o3;
+            GUI.DrawTexture(ScreenRect(), vigTex); GUI.color = o3;
         }
 
         // hit direction: a red bar on the ring around the crosshair, pointing at whoever shot him

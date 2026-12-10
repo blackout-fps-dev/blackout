@@ -269,7 +269,7 @@ public partial class FpsGame
     // game already draws.
     void BkBackdrop(float dim)
     {
-        Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(Bk.Charcoal.r, Bk.Charcoal.g, Bk.Charcoal.b, dim));
+        Fill(ScreenRect(), new Color(Bk.Charcoal.r, Bk.Charcoal.g, Bk.Charcoal.b, dim));
     }
 
     // ---------------------------------------------------------------- choice

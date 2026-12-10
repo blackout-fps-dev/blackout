@@ -281,7 +281,7 @@ public partial class FpsGame
 
         // the frame the game opens on is black, and the picture comes up out of it
         float black = Mathf.Clamp01(1f - t / 2.2f);
-        if (black > 0f) Fill(new Rect(0, 0, W, H), new Color(0f, 0f, 0f, black));
+        if (black > 0f) Fill(ScreenRect(), new Color(0f, 0f, 0f, black));
 
         // letterbox: the agreed look is cinematic, so the top and bottom bars slide in
         float bar = H * 0.095f * Mathf.Clamp01(t / 0.9f);
@@ -314,7 +314,7 @@ public partial class FpsGame
         if (t >= 24f)
         {
             float k = Mathf.Clamp01((t - 24f) / 1.2f);
-            Fill(new Rect(0, 0, W, H), new Color(0f, 0f, 0f, k));
+            Fill(ScreenRect(), new Color(0f, 0f, 0f, k));
             float lh = H * 0.22f;
             Logo(W * 0.5f - lh * 1.5f, H * 0.40f, lh);
             // glitch: a few torn bars of the wordmark, gone after the first second

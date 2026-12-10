@@ -40,7 +40,7 @@ public static class BlackoutProbe
         int od = GUI.depth;
         GUI.depth = -1000;
 
-        var r = new Rect(6f, 6f, 300f, 126f);
+        var r = new Rect(6f, 6f, 300f, 140f);
         var white = Texture2D.whiteTexture;
         var old = GUI.color;
         GUI.color = new Color(0f, 0f, 0f, 0.72f);
@@ -62,14 +62,15 @@ public static class BlackoutProbe
         GUI.Label(new Rect(x, r.y + 32f, w, 14f), BlackoutDiag.FrameLine(), s);
         GUI.Label(new Rect(x, r.y + 47f, w, 14f), BlackoutDiag.TickLine(), s);
         GUI.Label(new Rect(x, r.y + 62f, w, 14f), BlackoutDiag.StepLine(), s);
+        GUI.Label(new Rect(x, r.y + 77f, w, 14f), FpsGame.ProbeSafe, s);
         string err = BlackoutDiag.ErrorLine();
         if (err != null)
         {
             s.normal.textColor = new Color(1f, 0.45f, 0.35f);
-            GUI.Label(new Rect(x, r.y + 77f, w, 14f), err, s);
+            GUI.Label(new Rect(x, r.y + 92f, w, 14f), err, s);
             s.normal.textColor = Color.white;
         }
-        if (GUI.Button(new Rect(x, r.y + 96f, 150f, 24f), "PRESS ME " + btnHits)) btnHits++;
+        if (GUI.Button(new Rect(x, r.y + 111f, 150f, 24f), "PRESS ME " + btnHits)) btnHits++;
 
         GUI.depth = od;
     }

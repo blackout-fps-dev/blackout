@@ -434,7 +434,7 @@ public partial class FpsGame : MonoBehaviour
     void DrawLaunchIntro()
     {
         float W = Screen.width, H = Screen.height;
-        Fill(new Rect(0, 0, W, H), Color.black);
+        Fill(ScreenRect(), Color.black);
         if (rtLaunch != null)
         {
             float ar = rtLaunch.width / (float)rtLaunch.height;
@@ -7268,7 +7268,7 @@ public partial class FpsGame : MonoBehaviour
         return released;
     }
 
-    void Dim(float a) { Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(0.01f, 0.02f, 0.04f, a)); }
+    void Dim(float a) { Fill(ScreenRect(), new Color(0.01f, 0.02f, 0.04f, a)); }
 
     // The edge of the screen is not the edge of what can be seen: a punch hole camera at the top and
     // a gesture bar at the bottom sit over the corners the interface uses. Every rectangle in the
@@ -7285,9 +7285,28 @@ public partial class FpsGame : MonoBehaviour
         float x0 = sa.width > 1f ? Mathf.Clamp(sa.x, 0f, W - sw) : 0f;
         float y0 = sa.height > 1f ? Mathf.Clamp(H - (sa.y + sh), 0f, H - sh) : 0f;
         guiOff = new Vector2(x0 + (sw - W * guiSc) * 0.5f, y0 + (sh - H * guiSc) * 0.5f);
+        ProbeSafe = "SA " + Mathf.RoundToInt(sa.x) + "," + Mathf.RoundToInt(sa.y) + " "
+                  + Mathf.RoundToInt(sa.width) + "x" + Mathf.RoundToInt(sa.height)
+                  + " of " + Mathf.RoundToInt(W) + "x" + Mathf.RoundToInt(H)
+                  + " s" + guiSc.ToString("F3");
     }
 
     Vector2 ToUi(Vector2 p) { return new Vector2((p.x - guiOff.x) / guiSc, (p.y - guiOff.y) / guiSc); }
+
+    // What the safe area came back as, for the probe: if it is the whole screen then the interface is
+    // not being inset at all and the band at the edge has some other cause.
+    public static string ProbeSafe = "-";
+
+    // The whole screen in the coordinates the interface is written in. Everything above is scaled
+    // into the safe area, so a plain 0,0,W,H stops at the notch and whatever draws behind the
+    // interface - the camera's own picture - shows through the strip beside it. Backgrounds, washes,
+    // fades and the letterbox use this; buttons and type stay inside the safe area.
+    Rect ScreenRect()
+    {
+        float s = guiSc > 0.0001f ? guiSc : 1f;
+        return new Rect(-guiOff.x / s - 1f, -guiOff.y / s - 1f,
+                        Screen.width / s + 2f, Screen.height / s + 2f);
+    }
 
     // An exception in the middle of a draw pass leaves the rest of the frame unpainted, including the
     // probe's own panel, and does it again next frame: on screen that is a frozen picture. Caught here
@@ -7321,7 +7340,7 @@ public partial class FpsGame : MonoBehaviour
         float W = Screen.width, H = Screen.height;
         if (error != null)
         {
-            Fill(new Rect(0, 0, W, H), Color.black);
+            Fill(ScreenRect(), Color.black);
             Txt(new Rect(20, 20, W - 40, H - 40), Version + " BOOT ERROR\n" + error, sSmall, FS(0.028f), new Color(1, 0.3f, 0.3f), TextAnchor.UpperLeft);
             return;
         }
@@ -7330,7 +7349,7 @@ public partial class FpsGame : MonoBehaviour
             // The boot screen and the splash are the same brand moment: one wordmark, one centre,
             // the tagline and the bar hanging off the word's own measured width. Two different marks
             // a second apart is what reads as the logo drawn twice.
-            Fill(new Rect(0, 0, W, H), SplashBg);
+            Fill(ScreenRect(), SplashBg);
             Brand(W * 0.5f, H * 0.5f, (Time.realtimeSinceStartup * 0.6f) % 1f, true, false);
             BlackoutProbe.End(state.ToString());
             return;
@@ -7427,7 +7446,7 @@ public partial class FpsGame : MonoBehaviour
     void DrawHud()
     {
         float W = Screen.width, H = Screen.height;
-        if (FpsSettings.vignette) { if (vigTex == null) vigTex = MakeVignette(); var o = GUI.color; GUI.color = new Color(1, 1, 1, 0.55f); GUI.DrawTexture(new Rect(0, 0, W, H), vigTex); GUI.color = o; }
+        if (FpsSettings.vignette) { if (vigTex == null) vigTex = MakeVignette(); var o = GUI.color; GUI.color = new Color(1, 1, 1, 0.55f); GUI.DrawTexture(ScreenRect(), vigTex); GUI.color = o; }
         // crosshair reacts to spread
         float cx = W / 2, cy = H / 2, gap = H * 0.008f + spread * H * 0.011f, len = H * 0.018f, th = Mathf.Max(2, H * 0.003f);
         // with a scope on, the crosshair goes away and the scope takes over
@@ -7472,8 +7491,8 @@ public partial class FpsGame : MonoBehaviour
                 float w2 = W * 0.16f, h2 = H * 0.05f;
                 Txt(new Rect(sp.x - w2 / 2f, H - sp.y - h2 / 2f, w2, h2), Mathf.RoundToInt(dn.v).ToString() + (dn.head > 0.5f ? "!" : ""), sBig, FS(sc), dc, TextAnchor.MiddleCenter);
             }
-        if (hurtT > 0 && FpsSettings.vignette) Fill(new Rect(0, 0, W, H), new Color(0.8f, 0, 0, hurtT * 0.6f));
-        else if (hurtT > 0) Fill(new Rect(0, 0, W, H), new Color(0.8f, 0, 0, hurtT * 0.25f));
+        if (hurtT > 0 && FpsSettings.vignette) Fill(ScreenRect(), new Color(0.8f, 0, 0, hurtT * 0.6f));
+        else if (hurtT > 0) Fill(ScreenRect(), new Color(0.8f, 0, 0, hurtT * 0.25f));
 
         // blood vignette: a red edge that stays while health is low and pulses faster as it drops
         if (!dead && health > 0f && health < 40f)
@@ -7483,7 +7502,7 @@ public partial class FpsGame : MonoBehaviour
             float al = lowv * (0.28f + 0.32f * pl);
             if (vigTex == null) vigTex = MakeVignette();
             var o3 = GUI.color; GUI.color = new Color(1f, 0.14f, 0.12f, al);
-            GUI.DrawTexture(new Rect(0, 0, W, H), vigTex); GUI.color = o3;
+            GUI.DrawTexture(ScreenRect(), vigTex); GUI.color = o3;
         }
 
         // hit direction: a red bar on the ring around the crosshair, pointing at whoever shot him
@@ -7725,7 +7744,7 @@ public partial class FpsGame : MonoBehaviour
     {
         float W = Screen.width, H = Screen.height;
         if (splashT0 < 0f) splashT0 = Time.unscaledTime;
-        Fill(new Rect(0, 0, W, H), SplashBg);
+        Fill(ScreenRect(), SplashBg);
         float k = Mathf.Clamp01((Time.unscaledTime - splashT0) / 1.5f);
         // one mark, centred by its measured width, with the tagline and the bar on that same centre
         Brand(W * 0.5f, H * 0.5f, k, true, false);
@@ -7760,25 +7779,30 @@ public partial class FpsGame : MonoBehaviour
     // the type has something to sit on, and two hairlines. No red slashes, no slabs.
     void B3Back(float dim)
     {
-        float W = Screen.width, H = Screen.height;
-        if (!MenuBackdrop.Draw(new Rect(0, 0, W, H), dim)) Dim(dim);
-        Fill(new Rect(0, 0, W, H), new Color(0.02f, 0.02f, 0.025f, 0.40f));
+        float H = Screen.height;
+        // The clip and the wash go to the edge of the screen, not the edge of the safe area. The
+        // camera behind them draws the whole screen, so anything the interface leaves uncovered
+        // shows the game view moving in a band along the notch, which is what he saw.
+        var full = ScreenRect();
+        if (!MenuBackdrop.Draw(full, dim)) Dim(dim);
+        Fill(full, new Color(0.02f, 0.02f, 0.025f, 0.40f));
         // The scrim behind the column used to run to full strength and then stop at 0.62 of the width,
         // which left a hard vertical edge there: on the phone it read as the picture starting again
         // beside itself. It runs the whole width now, darkest behind the type and back to nothing at
         // the far edge, so there is no edge to see anywhere.
         int n = 24;
-        float bw = W / n;
+        float bw = full.width / n;
         for (int i = 0; i < n; i++)
         {
             float t = (i + 1) / (float)n;
             float a = 0.55f * t * t;
             if (t > 0.72f) a *= (1f - t) / 0.28f;
-            var r = Loc.Arabic ? new Rect(W - bw * (i + 1), 0, bw + 1, H) : new Rect(bw * i, 0, bw + 1, H);
+            var r = Loc.Arabic ? new Rect(full.xMax - bw * (i + 1), full.y, bw + 1, full.height)
+                               : new Rect(full.x + bw * i, full.y, bw + 1, full.height);
             Fill(r, new Color(0.01f, 0.01f, 0.015f, a));
         }
-        Fill(new Rect(0, H * 0.035f, W, Mathf.Max(1f, H * 0.0012f)), new Color(1f, 1f, 1f, 0.09f));
-        Fill(new Rect(0, H * 0.965f, W, Mathf.Max(1f, H * 0.0012f)), new Color(1f, 1f, 1f, 0.09f));
+        Fill(new Rect(full.x, full.y + H * 0.035f, full.width, Mathf.Max(1f, H * 0.0012f)), new Color(1f, 1f, 1f, 0.09f));
+        Fill(new Rect(full.x, full.y + H * 0.965f, full.width, Mathf.Max(1f, H * 0.0012f)), new Color(1f, 1f, 1f, 0.09f));
     }
 
     // One row of the column: thin capitals, no box, and a single faint bar on the lit row.
