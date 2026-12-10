@@ -88,13 +88,20 @@ public static class HayyHumanoid
     static void ImportQuantum()
     {
         string a = QDir + "SoldierA_Quantum.fbx", b = QDir + "SoldierB_Quantum.fbx", l = QDir + "SoldierA_LOD1.fbx";
+        string e = QDir + "SoldierB_Enemy.fbx", el = QDir + "SoldierB_Enemy_LOD1.fbx";
         ImportBody(a, null);
         var avA = File.Exists(a) ? AvatarOf(a) : null;
         // B has the same bone names as A, so it takes A's avatar instead of building a second one that
         // could differ from it. The light body is the same skeleton with the fingers taken out.
         ImportBody(b, avA);
         ImportBody(l, avA);
-        foreach (var p in new[] { a, b, l })
+        // The enemy is its own model (B's head, plain clothes) on the same rig. It builds its own avatar
+        // from its own bones, because a body whose avatar is copied from a different mesh only works
+        // while the two rest poses match exactly, and its light copy then follows that avatar.
+        ImportBody(e, null);
+        var avE = File.Exists(e) ? AvatarOf(e) : null;
+        ImportBody(el, avE);
+        foreach (var p in new[] { a, b, l, e, el })
         {
             if (!File.Exists(p)) { Debug.LogWarning("QUANTUM missing: " + p); continue; }
             var av = AvatarOf(p);

@@ -3,6 +3,9 @@ Quantum Modular Character (Fab, Fab Standard licence, free, commercial use allow
   -> SoldierB_Quantum.fbx  (bald body, 55,501 triangles, 276 bones)
   -> SoldierA_LOD1.fbx     (light copy of A: 15,246 triangles, 22 bones, no finger bones,
                             no patch, no pouch, no holster; weights transferred and normalised)
+  -> SoldierB_Enemy.fbx      (the enemy: B's head, dark shirt and jeans, no armour, no pouch,
+                              no holster, 55,343 triangles, 276 bones, WeaponSocket under hand_r)
+  -> SoldierB_Enemy_LOD1.fbx (light copy of the enemy: 14,942 triangles, 22 bones, no finger bones)
   -> Rifle_Quantum.fbx     (not used: the game's own weapons are)
 
 MakeHuman / MPFB head on SoldierB (CC0).

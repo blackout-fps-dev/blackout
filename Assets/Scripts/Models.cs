@@ -298,6 +298,8 @@ public class Human
     // character: it is the same skeleton with the fingers and the loose kit taken out, so it rides
     // on the full body's own bones and there is only ever one animation to keep in step.
     static GameObject protoQuantumA, protoQuantumB, protoQuantumLod;
+    // The enemy body and its light copy: the same rig, plain clothes, no armour.
+    static GameObject protoEnemyBody, protoEnemyLod;
     // Screen-relative height at which a body switches. A 1.83 m man fills about a fifth of a phone's
     // screen at 9 m, so the full body holds through the fight and the light one carries the rest;
     // below the last value the body is not drawn at all.
@@ -548,8 +550,13 @@ public class Human
             if (qb != null && SwatUsable(qb, out qWhy)) protoQuantumB = qb;
             else if (qb != null) Debug.LogWarning("QUANTUM B unusable: " + qWhy);
             protoQuantumLod = Resources.Load<GameObject>("Models/Quantum/SoldierA_LOD1");
+            var qe = Resources.Load<GameObject>("Models/Quantum/SoldierB_Enemy");
+            if (qe != null && SwatUsable(qe, out qWhy)) protoEnemyBody = qe;
+            else if (qe != null) Debug.LogWarning("QUANTUM enemy unusable: " + qWhy);
+            protoEnemyLod = Resources.Load<GameObject>("Models/Quantum/SoldierB_Enemy_LOD1");
             Debug.Log("QUANTUM: A=" + (protoQuantumA != null) + " B=" + (protoQuantumB != null)
                       + " lod1=" + (protoQuantumLod != null)
+                      + " enemy=" + (protoEnemyBody != null) + " enemyLod1=" + (protoEnemyLod != null)
                       + " clips=" + (soldierClips != null && soldierClips[0] != null ? "soldier library" : "none"));
         }
         // Abu Selim: the Mixamo rig with his own seven clips. The slots the package does not cover yet
@@ -649,8 +656,10 @@ public class Human
         // clip library retargets onto them; neither brings an animation of its own.
         bool qaOk = protoQuantumA != null && soldierClips != null && soldierClips[0] != null;
         bool qbOk = protoQuantumB != null && soldierClips != null && soldierClips[0] != null;
+        bool enemyOk = protoEnemyBody != null && soldierClips != null && soldierClips[0] != null;
         bool useQA = model == 4 && qaOk;
         bool useQB = model == 5 && qbOk;
+        bool useEnemy = model == 6 && enemyOk;
         bool useSoldier = soldierOk;
         if (model == 0) useSoldier = true;
         else if (model == 1) useSoldier = !heroOk;
@@ -658,10 +667,11 @@ public class Human
         else if (model == 3) useSoldier = !abuOk;
         else if (model == 4) useSoldier = !qaOk;
         else if (model == 5) useSoldier = !qbOk;
-        bool useQuantum = useQA || useQB;
+        else if (model == 6) useSoldier = !enemyOk;
+        bool useQuantum = useQA || useQB || useEnemy;
         // rigged: a mixamo model that plays a clip library rather than the superhero one
         bool rigged = useSoldier || useJosh || useAbu || useQuantum;
-        var src = useQB ? protoQuantumB : useQA ? protoQuantumA
+        var src = useEnemy ? protoEnemyBody : useQB ? protoQuantumB : useQA ? protoQuantumA
                 : useAbu ? protoAbu : useJosh ? protoJosh : (useSoldier ? protoSoldier : proto);
         if (src == null) return null;
         if (!rigged) for (int i = 0; i < clips.Length; i++) if (clips[i] == null) return null;
@@ -733,7 +743,7 @@ public class Human
                 // the eyes and the teeth keep their own colour and everything that is cloth or kit
                 // takes the team's, so two squads are told apart at a glance.
                 var qs = r.sharedMaterials; var qc = new Material[qs.Length];
-                for (int i = 0; i < qs.Length; i++) qc[i] = QuantumMat(qs[i] != null ? qs[i].name : "Body", tint, variant);
+                for (int i = 0; i < qs.Length; i++) qc[i] = QuantumMat(qs[i], tint, variant);
                 r.sharedMaterials = qc;
                 r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
                 continue;
@@ -946,17 +956,23 @@ public class Human
     // the eyes and the teeth keep their own colour, because a camo face reads as a mask; the cloth and
     // the kit take the team's. Cached like the soldier's materials: a squad of eight must not build
     // eight copies of the same twelve.
-    static Material QuantumMat(string name, Color team, int variant)
+    static Material QuantumMat(Material src, Color team, int variant)
     {
-        string key = "Q|" + (name ?? "") + "|" + variant + "|" + ColorUtility.ToHtmlStringRGB(team);
+        string name = src != null ? src.name : "Body";
+        string key = "Q|" + name + "|" + variant + "|" + ColorUtility.ToHtmlStringRGB(team);
         Material m;
         if (solMats.TryGetValue(key, out m) && m != null) return m;
-        string n = (name ?? "").ToLower();
-        if (n.Contains("skin"))
+        string n = name.ToLower();
+        // the piece's own colour where the piece is skin: the enemy's skin is authored darker than the
+        // player's, and flattening both to one tone makes the two men the same man
+        Color own = src != null && src.HasProperty("_Color") ? src.color : new Color(0.64f, 0.49f, 0.38f);
+        bool skin = n.Contains("skin") || n.Contains("arms")
+                    || (n.Contains("head") && !n.Contains("gear") && !n.Contains("helmet"));
+        if (skin)
         {
-            m = GearMat(new Color(0.64f, 0.49f, 0.38f), 0.22f);
+            m = GearMat(own, 0.22f);
         }
-        else if (n.Contains("eye") || n.Contains("lash") || n.Contains("teeth"))
+        else if (n.Contains("eye") || n.Contains("iris") || n.Contains("lash") || n.Contains("teeth"))
         {
             m = GearMat(new Color(0.09f, 0.08f, 0.07f), 0.20f);
         }
@@ -993,6 +1009,7 @@ public class Human
     static GameObject LodFor(int model)
     {
         if (model == 4) return protoQuantumLod;
+        if (model == 6) return protoEnemyLod;
         return null;
     }
 
@@ -1039,7 +1056,7 @@ public class Human
                 // the same colours the full body was given, from the light body's own material names,
                 // so the two meshes do not change colour at the switch
                 var sm = s.sharedMaterials; var qm = new Material[Mathf.Max(1, sm.Length)];
-                for (int i = 0; i < qm.Length; i++) qm[i] = QuantumMat(sm.Length > 0 && sm[i] != null ? sm[i].name : "Body", tint, variant);
+                for (int i = 0; i < qm.Length; i++) qm[i] = QuantumMat(sm.Length > 0 ? sm[i] : null, tint, variant);
                 r.sharedMaterials = qm;
                 r.updateWhenOffscreen = false;
                 var lb = s.localBounds; lb.size = lb.size * 1.8f; r.localBounds = lb;

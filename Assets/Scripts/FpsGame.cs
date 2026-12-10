@@ -1576,10 +1576,9 @@ public partial class FpsGame : MonoBehaviour
         var v = pool[i % pool.Count];
         return v + new Vector3(Mathf.Cos(a) * 2.4f, 0f, Mathf.Sin(a) * 2.4f);
     }
-    // The body every enemy is built from. One name, because the model behind it is about to change:
-    // a plain-clothes enemy with its own light copy is on the way, and when it lands this is the line
-    // that changes.
-    const int EnemyBody = 5;
+    // The body every enemy is built from. Model 6 is SoldierB_Enemy: the same rig as the player, plain
+    // dark shirt and jeans, no armour, no pouch, no holster, with its own light copy for distance.
+    const int EnemyBody = 6;
 
     void SpawnEnemy(int i)
     {
@@ -1601,11 +1600,9 @@ public partial class FpsGame : MonoBehaviour
         Human hm = null;
         try
         {
-            // The enemy body. A plain-clothes enemy model is being prepared with its own light copy;
-            // until it lands the bald Quantum body stands in, so the field is still two different men.
-            // When the new pack is in the repo it becomes model 6 in Models.Create, one line in
-            // Models.LodFor gives it its light copy, and this constant changes to 6: nothing else in
-            // this file moves.
+            // The enemy body: the player's rig in plain clothes, with its own light copy at distance, so
+            // the two sides are told apart at a glance. A body that is asked for and is not in the build
+            // falls back to the SWAT soldier by itself.
             hm = Human.Create(root, Resources.Load<Material>("FpsMats/CharBody"), Resources.Load<Material>("FpsMats/CharEyes"), Resources.Load<Material>("FpsMats/CharBrow"),
                 TeamTint(e.team, i, kind),
                 Resources.Load<GameObject>((i % 4) == 2 ? "Models/Guns/Suomi_KP" : (i % 4) == 1 ? "Models/Guns/Shotgun" : "Models/Guns/M4A1"),
