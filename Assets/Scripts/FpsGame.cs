@@ -321,6 +321,19 @@ public partial class FpsGame : MonoBehaviour
         matTracer = FxMat("Shaders/Fx", new Color(1f, 0.86f, 0.52f, 0.95f), true);
         matSmoke = FxMat("Shaders/Smoke", new Color(0.52f, 0.50f, 0.47f, 0.55f), false);
 
+        // Every variant of every shader in the build, compiled while the boot screen is up. The first
+        // frame that draws a material otherwise pays for it, and that frame is one he can see.
+        bootStage = "SHADERS"; yield return null;
+        {
+            float tWarm = BlackoutDiag.NowMs;
+            try { Shader.WarmupAllShaders(); }
+            catch (Exception ex) { BlackoutDiag.Record("WarmupAllShaders", ex); }
+            float warmMs = BlackoutDiag.NowMs - tWarm;
+            BlackoutDiag.Span("shaders_warm", warmMs);
+            BlackoutDiag.StepLog("shaders warmed " + Mathf.RoundToInt(warmMs) + "ms");
+        }
+        yield return null;
+
         bootStage = "LIGHTING"; yield return null;
         BuildLighting();
         bootStage = "BUILDING THE CITY"; yield return null;
@@ -4126,6 +4139,29 @@ public partial class FpsGame : MonoBehaviour
     // player and changes the state, and anything slow or thrown there happens with a frame half drawn.
     // The row queues it, and the next Update runs it with nothing being rendered.
     System.Action pendingAction;
+    // Render the world once into a tiny texture, so the cost of the first draw - shader compilation,
+    // texture upload, the render target setup - lands on the press rather than on the first frame the
+    // player is looking at. Nothing is read back; the picture goes nowhere.
+    void WarmWorldOnce()
+    {
+        var c = cam != null ? cam.GetComponent<Camera>() : null;
+        if (c == null) return;
+        var prev = c.targetTexture;
+        RenderTexture rt = null;
+        try
+        {
+            rt = RenderTexture.GetTemporary(32, 32, 16);
+            c.targetTexture = rt;
+            c.Render();
+        }
+        catch (Exception ex) { BlackoutDiag.Record("warm world", ex); }
+        finally
+        {
+            c.targetTexture = prev;
+            if (rt != null) RenderTexture.ReleaseTemporary(rt);
+        }
+    }
+
     // ---------------------------------------------------------------- preload
     // Async, so nothing waits: the point is that the bytes are in memory before the frame that needs
     // them. The requests are kept, because an AsyncOperation nothing holds can be collected while it is
@@ -4141,7 +4177,18 @@ public partial class FpsGame : MonoBehaviour
         }
         var knife = Resources.LoadAsync<GameObject>("Models/Guns/Knife"); if (knife != null) preloadOps.Add(knife);
         var kmat = Resources.LoadAsync<Material>("Models/Guns/Knife_Mat"); if (kmat != null) preloadOps.Add(kmat);
+        // The hands and the pistol rig are the two biggest things the match frame can still have to
+        // load on the main thread: the TT33 prefab is 108 MB with its textures, and the pistol rig is
+        // built on the first frame the pistol is in hand. Loading the bytes here leaves only the
+        // Instantiate for that frame.
+        AddPreload(Resources.LoadAsync<GameObject>("Hands/AK74M/scene"));
+        AddPreload(Resources.LoadAsync<GameObject>("Hands/TT33/TT33_mobile"));
+        AddPreload(Resources.LoadAsync<RuntimeAnimatorController>("Hands/AK74M/AK"));
+        AddPreload(Resources.LoadAsync<Texture2D>("Hands/AK74M/textures/arms_baseColor"));
+        AddPreload(Resources.LoadAsync<Texture2D>("Hands/AK74M/textures/arms_normal"));
     }
+
+    static void AddPreload(AsyncOperation op) { if (op != null) preloadOps.Add(op); }
 
     // runs after the frame is drawn: with the Update counter it says which side of the frame stopped
     System.Collections.IEnumerator EndOfFrameBeat()
@@ -4191,6 +4238,14 @@ public partial class FpsGame : MonoBehaviour
         SetState(St.Playing);
         BlackoutDiag.Span("start_setstate", BlackoutDiag.NowMs - span);
         BlackoutDiag.Step(19, "startGame done");
+        // One off-screen render of the world he is about to see, into a texture too small to matter:
+        // the shaders this world needs are compiled and its textures bound here, on the frame of the
+        // press, while the menu is still the last thing on screen - not on the first frame he is
+        // looking at. A slow one is a Play that takes a moment instead of a frozen picture.
+        span = BlackoutDiag.NowMs;
+        WarmWorldOnce();
+        BlackoutDiag.Span("warm_world", BlackoutDiag.NowMs - span);
+        BlackoutDiag.StepLog("world warmed " + Mathf.RoundToInt(BlackoutDiag.NowMs - span) + "ms");
         BlackoutDiag.StepLog("startGame returned, first frame next");
         groundDbgT = 15f; groundDbgRefresh = 0f;
     }
