@@ -384,11 +384,9 @@ public partial class FpsGame
             if (asking) { Application.Quit(); }
             else exitAskAt = Time.unscaledTime;
         }
-        // the corner: who is playing and what he has done, two thin lines instead of a card
-        float fx = rtl ? W * 0.055f : W - W * 0.055f - W * 0.42f;
-        var fa = rtl ? TextAnchor.MiddleLeft : TextAnchor.MiddleRight;
-        Txt(new Rect(fx, H * 0.885f, W * 0.42f, H * 0.032f), "SOSTA", sSmall, FS(0.023f), B3Ink, fa);
-        Txt(new Rect(fx, H * 0.918f, W * 0.42f, H * 0.030f), Loc.T("menu.kills") + " " + kills, sSmall, FS(0.019f), B3Dim, fa);
+        // the corner block that carried the name and the running kill count is gone: on the menu it read
+        // as the match HUD drawn over the menu, and the count on a menu is a number from a match that is
+        // not running. Only the version stays.
         Txt(new Rect(W * 0.055f, H * 0.930f, W * 0.4f, H * 0.035f), FrontVersion, sSmall, FS(0.018f),
             new Color(1f, 1f, 1f, 0.26f), TextAnchor.MiddleLeft);
     }

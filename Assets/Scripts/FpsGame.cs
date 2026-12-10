@@ -7763,12 +7763,17 @@ public partial class FpsGame : MonoBehaviour
         float W = Screen.width, H = Screen.height;
         if (!MenuBackdrop.Draw(new Rect(0, 0, W, H), dim)) Dim(dim);
         Fill(new Rect(0, 0, W, H), new Color(0.02f, 0.02f, 0.025f, 0.40f));
-        int n = 16;
-        float bw = W * 0.62f / n;
+        // The scrim behind the column used to run to full strength and then stop at 0.62 of the width,
+        // which left a hard vertical edge there: on the phone it read as the picture starting again
+        // beside itself. It runs the whole width now, darkest behind the type and back to nothing at
+        // the far edge, so there is no edge to see anywhere.
+        int n = 24;
+        float bw = W / n;
         for (int i = 0; i < n; i++)
         {
             float t = (i + 1) / (float)n;
-            float a = 0.60f * t * t;
+            float a = 0.55f * t * t;
+            if (t > 0.72f) a *= (1f - t) / 0.28f;
             var r = Loc.Arabic ? new Rect(W - bw * (i + 1), 0, bw + 1, H) : new Rect(bw * i, 0, bw + 1, H);
             Fill(r, new Color(0.01f, 0.01f, 0.015f, a));
         }
@@ -7823,11 +7828,6 @@ public partial class FpsGame : MonoBehaviour
         if (B3Row(new Rect(x, y, colW, rowH), Loc.T("menu.settings"), false, false)) { settingsFrom = St.Menu; SetState(St.Settings); }
         y += rowH * 1.18f;
         if (B3Row(new Rect(x, y, colW, rowH), Loc.T("menu.about"), false, false)) SetState(St.Credits);
-        // the corner: who is playing and what he has done, two thin lines instead of a card
-        float fx = rtl ? W * 0.055f : W - W * 0.055f - W * 0.42f;
-        var fa = rtl ? TextAnchor.MiddleLeft : TextAnchor.MiddleRight;
-        Txt(new Rect(fx, H * 0.885f, W * 0.42f, H * 0.032f), "SOSTA", sSmall, FS(0.023f), B3Ink, fa);
-        Txt(new Rect(fx, H * 0.918f, W * 0.42f, H * 0.030f), Loc.T("menu.kills") + " " + kills, sSmall, FS(0.019f), B3Dim, fa);
     }
     void DrawPause()
     {
