@@ -6123,13 +6123,26 @@ public partial class FpsGame : MonoBehaviour
         }
         UpdateFlicker();
         Adapt(raw);
-        SoldierLod(dt);
+        // The five per-frame subsystems, timed every frame with fixed names, so a slow one is a number
+        // in the panel and a line in the steps file instead of a guess. The clock is read either side of
+        // each call and nowhere else: the measurement is the call.
+        float ft = BlackoutDiag.NowMs;
         UpdateEnemies(dt);
+        BlackoutDiag.FrameTimer(0, "update_enemies", BlackoutDiag.NowMs - ft);
+        ft = BlackoutDiag.NowMs;
         UpdateGrenades(dt);
+        BlackoutDiag.FrameTimer(1, "update_grenades", BlackoutDiag.NowMs - ft);
+        ft = BlackoutDiag.NowMs;
         UpdateDebris(dt);
+        BlackoutDiag.FrameTimer(2, "update_debris", BlackoutDiag.NowMs - ft);
         if (grenPressed || capGren) { ThrowGrenade(); capGren = false; }
         UpdateThrow(dt);
+        ft = BlackoutDiag.NowMs;
         UpdateFx(dt);
+        BlackoutDiag.FrameTimer(3, "update_fx", BlackoutDiag.NowMs - ft);
+        ft = BlackoutDiag.NowMs;
+        SoldierLod(dt);
+        BlackoutDiag.FrameTimer(4, "soldier_lod", BlackoutDiag.NowMs - ft);
         if (hurtT > 0) hurtT -= dt;
         if (hitDirT > 0) hitDirT -= dt;
         // health comes back on its own after five seconds without taking a hit, the way CoD does it

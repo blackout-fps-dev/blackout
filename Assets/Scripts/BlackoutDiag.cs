@@ -343,6 +343,110 @@ public static class BlackoutDiag
         return "";
     }
 
+    // ---- per-frame timers, fixed slots, five second window ----------------------------------
+    // A SPAN is a shifting list of whichever five calls were slowest, so it cannot answer "how long
+    // does the enemy update take, on average, every frame". These five slots have fixed names, and each
+    // one keeps a five second history in 200 ms buckets: the average over the last five seconds, the
+    // worst single frame inside them, and how many frames that average is over. A single frame that
+    // goes over the line gets its own line in the file as well, because an average hides the one frame
+    // that froze the picture.
+    public const int FrameTimerCount = 5;
+    public const float FrameTimerFileMs = 6f;   // 6 ms of a 40 ms frame is a sixth of it
+    const int FrameTimerBuckets = 25;           // 25 x 200 ms = the last five seconds
+    const float FrameTimerBucketSec = 0.2f;
+    public static readonly string[] FrameTimerNames = new string[FrameTimerCount];
+    static readonly float[] ftSum = new float[FrameTimerCount * FrameTimerBuckets];
+    static readonly int[] ftN = new int[FrameTimerCount * FrameTimerBuckets];
+    static readonly float[] ftPeak = new float[FrameTimerCount * FrameTimerBuckets];
+    static readonly float[] ftAvg = new float[FrameTimerCount];
+    static readonly float[] ftWorst = new float[FrameTimerCount];
+    static readonly int[] ftCount = new int[FrameTimerCount];
+    static int ftHead;
+    static float ftBucketStart, ftNextReport;
+    static bool ftStarted;
+
+    // roll the window forward to now, clearing the buckets the clock has moved past
+    static void FtAdvance(float now)
+    {
+        if (!ftStarted) { ftStarted = true; ftBucketStart = now; ftNextReport = now + 5f; return; }
+        int steps = (int)((now - ftBucketStart) / FrameTimerBucketSec);
+        if (steps <= 0) return;
+        if (steps > FrameTimerBuckets) steps = FrameTimerBuckets;
+        for (int s = 0; s < steps; s++)
+        {
+            ftHead = (ftHead + 1) % FrameTimerBuckets;
+            for (int slot = 0; slot < FrameTimerCount; slot++)
+            {
+                int idx = slot * FrameTimerBuckets + ftHead;
+                ftSum[idx] = 0f; ftN[idx] = 0; ftPeak[idx] = 0f;
+            }
+        }
+        ftBucketStart += steps * FrameTimerBucketSec;
+    }
+
+    static void FtRoll(int slot)
+    {
+        float sum = 0f, peak = 0f;
+        int n = 0;
+        int baseIdx = slot * FrameTimerBuckets;
+        for (int b = 0; b < FrameTimerBuckets; b++)
+        {
+            int idx = baseIdx + b;
+            sum += ftSum[idx]; n += ftN[idx];
+            if (ftPeak[idx] > peak) peak = ftPeak[idx];
+        }
+        ftAvg[slot] = n > 0 ? sum / n : 0f;
+        ftWorst[slot] = peak;
+        ftCount[slot] = n;
+    }
+
+    public static void FrameTimer(int slot, string name, float ms)
+    {
+        try
+        {
+            if (slot < 0 || slot >= FrameTimerCount) return;
+            float now = Time.realtimeSinceStartup;
+            FtAdvance(now);
+            FrameTimerNames[slot] = name;
+            int idx = slot * FrameTimerBuckets + ftHead;
+            ftSum[idx] += ms; ftN[idx]++;
+            if (ms > ftPeak[idx]) ftPeak[idx] = ms;
+            FtRoll(slot);
+            // one frame over the line is its own line in the file
+            if (ms >= FrameTimerFileMs) Append("SLOW " + name + " " + Mathf.RoundToInt(ms) + "ms");
+            // and one line every five seconds with all five: name, the average over the last five
+            // seconds, the worst frame inside them, and the number of frames
+            if (now >= ftNextReport)
+            {
+                ftNextReport = now + 5f;
+                var sb = new StringBuilder("AVG5");
+                for (int i = 0; i < FrameTimerCount; i++)
+                {
+                    if (FrameTimerNames[i] == null) continue;
+                    sb.Append(' ').Append(FrameTimerNames[i]).Append(' ')
+                      .Append(ftAvg[i].ToString("F1")).Append("ms pk ")
+                      .Append(Mathf.RoundToInt(ftWorst[i])).Append(" n").Append(ftCount[i]);
+                }
+                Append(sb.ToString());
+            }
+        }
+        catch (Exception) { }
+    }
+
+    public static bool FrameTimerSlow(int slot)
+    {
+        return slot >= 0 && slot < FrameTimerCount && ftAvg[slot] >= FrameTimerFileMs;
+    }
+
+    // one line per stage for the panel: the name, the five second average, the worst frame in it, and
+    // how many frames that average covers
+    public static string FrameTimerLine(int slot)
+    {
+        if (slot < 0 || slot >= FrameTimerCount || FrameTimerNames[slot] == null) return "";
+        return FrameTimerNames[slot] + " avg " + ftAvg[slot].ToString("F1") + "ms pk "
+             + Mathf.RoundToInt(ftWorst[slot]) + " n" + ftCount[slot];
+    }
+
     public static void Hitch(float ms, string where)
     {
         // an instrument that throws would take down the very thing it is measuring

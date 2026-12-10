@@ -67,7 +67,8 @@ public static class BlackoutProbe
         int od = GUI.depth;
         GUI.depth = -1000;
 
-        var r = new Rect(6f, 6f, 300f, 252f);
+        // 58 px taller than it was: five fixed per-frame timers are drawn under the five spans
+        var r = new Rect(6f, 6f, 300f, 310f);
         var white = Texture2D.whiteTexture;
         var old = GUI.color;
         GUI.color = new Color(0f, 0f, 0f, 0.72f);
@@ -124,6 +125,17 @@ public static class BlackoutProbe
             if (string.IsNullOrEmpty(sp)) continue;
             s.normal.textColor = i == 0 ? new Color(1f, 0.85f, 0.4f) : new Color(0.85f, 0.85f, 0.85f);
             GUI.Label(new Rect(x, r.y + 191f + i * 11f, w, 12f), sp, s);
+            s.normal.textColor = Color.white;
+        }
+        // The five per-frame timers, same names every frame: this frame's value and the worst since
+        // the last report. Red the moment one goes over the line the file also writes.
+        for (int i = 0; i < BlackoutDiag.FrameTimerCount; i++)
+        {
+            string tl = BlackoutDiag.FrameTimerLine(i);
+            if (string.IsNullOrEmpty(tl)) continue;
+            s.normal.textColor = BlackoutDiag.FrameTimerSlow(i) ? new Color(1f, 0.45f, 0.35f)
+                                                               : new Color(0.75f, 0.9f, 1f);
+            GUI.Label(new Rect(x, r.y + 191f + BlackoutDiag.SpanKeep * 11f + i * 11f, w, 12f), "T " + tl, s);
             s.normal.textColor = Color.white;
         }
 
