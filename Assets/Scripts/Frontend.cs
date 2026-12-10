@@ -403,11 +403,18 @@ public partial class FpsGame
     int verTaps;
     void DrawFrontMenu()
     {
+        // OnGUI runs the same body more than once a frame (layout, then repaint), so the clock is only
+        // read on the pass that draws: two entries for one slow frame would fill the five slots with a
+        // single step.
+        bool paint = Event.current != null && Event.current.type == EventType.Repaint;
+        float tAll = BlackoutDiag.NowMs, tPart = tAll;
         float W = Screen.width, H = Screen.height;
         bool rtl = Loc.Arabic;
         menuHover = 0;      // nothing is hovered until a row says so, this frame
         CrimsonBack(0.56f);
+        if (paint) { BlackoutDiag.Span("menu_back", BlackoutDiag.NowMs - tPart); tPart = BlackoutDiag.NowMs; }
         Logo(W * 0.055f, H * 0.070f, H * 0.105f);
+        if (paint) { BlackoutDiag.Span("menu_logo", BlackoutDiag.NowMs - tPart); tPart = BlackoutDiag.NowMs; }
         Txt(new Rect(W * 0.055f, H * 0.170f, W * 0.85f, H * 0.035f), Loc.T("menu.title"), sSmall, FS(0.023f), B3Dim,
             rtl ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft);
         // one column of type, no icon slabs and no coloured boxes. PLAY is the lit row and it sits at
@@ -437,6 +444,7 @@ public partial class FpsGame
         // the corner block that carried the name and the running kill count is gone: on the menu it read
         // as the match HUD drawn over the menu, and the count on a menu is a number from a match that is
         // not running. Only the version stays.
+        if (paint) { BlackoutDiag.Span("menu_rows", BlackoutDiag.NowMs - tPart); tPart = BlackoutDiag.NowMs; }
         Txt(new Rect(W * 0.055f, H * 0.895f, W * 0.4f, H * 0.035f), FrontVersion, sSmall, FS(0.018f),
             new Color(1f, 1f, 1f, 0.26f), TextAnchor.MiddleLeft);
 
@@ -455,6 +463,7 @@ public partial class FpsGame
                 Debug.Log("DIAG: overlay " + (BlackoutProbe.Show ? "on" : "off"));
             }
         }
+        if (paint) BlackoutDiag.Span("menu_draw", BlackoutDiag.NowMs - tAll);
     }
 
     // ---------------------------------------------------------------- settings

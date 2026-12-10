@@ -32,6 +32,16 @@ public static class BlackoutDiag
     public static int HitchCount { get; private set; }
     public static string HitchWhere = "-";
     static float hitchAt = -1000f;
+
+    // The freeze is 3.3 s in one place, and the state it lands in does not name that place: a step that
+    // runs before the state changes reports the state it started in. So the path itself is timed, step
+    // by step, and the last five slow ones stay on the panel to be read off a screenshot.
+    public const int SpanKeep = 5;
+    public static readonly string[] SpanLines = new string[SpanKeep];
+    public static int SpanShown { get; private set; }
+    public static float SpanMinMs = 50f;
+
+    public static float NowMs { get { return Time.realtimeSinceStartup * 1000f; } }
     public static string LastError { get; private set; }
     public static int ErrorCount { get; private set; }
 
@@ -125,6 +135,28 @@ public static class BlackoutDiag
         lines.Clear();
         try { File.AppendAllText(Path.Combine(Application.persistentDataPath, "blackout-diag.txt"), sb.ToString()); }
         catch (Exception e) { Debug.LogWarning("DIAG: cannot write the file: " + e.Message); }
+    }
+
+    // one named duration, kept only if it was long enough to matter. Newest first, five deep.
+    public static void Span(string name, float ms)
+    {
+        // an instrument that throws would take down the very thing it is measuring
+        try
+        {
+            if (ms < SpanMinMs) return;
+            for (int i = SpanKeep - 1; i > 0; i--) SpanLines[i] = SpanLines[i - 1];
+            SpanLines[0] = "SPAN " + name + " " + Mathf.RoundToInt(ms) + "ms";
+            if (SpanShown < SpanKeep) SpanShown++;
+            Debug.LogWarning("DIAG " + SpanLines[0]);
+        }
+        catch (Exception) { }
+    }
+
+    public static string SpanLine(int i)
+    {
+        if (i >= 0 && i < SpanShown && SpanLines[i] != null) return SpanLines[i];
+        if (i == 0) return "SPAN none over " + Mathf.RoundToInt(SpanMinMs) + "ms";
+        return "";
     }
 
     public static void Hitch(float ms, string where)

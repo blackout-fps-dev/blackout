@@ -3584,7 +3584,9 @@ public partial class FpsGame : MonoBehaviour
     void Respawn()
     {
         BlackoutDiag.Step(20, "respawn enter");
+        float span = BlackoutDiag.NowMs;
         dead = false; health = 100; regenDelay = 0f; hitDirT = 0f; throwT = 0f; kills = 0; grenCount = GrenMax; grenCd = 0f; for (int wi = 0; wi < wpns.Length; wi++) { ammoW[wi] = wpns[wi].mag; resW[wi] = wpns[wi].reserveMax; } int startW = ModeWeapon(); if (curW != startW) { curW = startW; BuildWeaponModel(startW); } mag = wpns[startW].mag; ammo = ammoW[startW]; reserve = resW[startW]; reloadT = 0;
+        BlackoutDiag.Span("respawn_weapon", BlackoutDiag.NowMs - span);
         BlackoutDiag.Step(21, "respawn ammo done");
         // a campaign death restarts the sub-stage he is on, not the chapter
         Vector3 at = Campaign.Running ? Campaign.Checkpoint : Level.PlayerStart;
@@ -3592,11 +3594,13 @@ public partial class FpsGame : MonoBehaviour
         yaw = Campaign.Running ? Campaign.CheckpointYaw : Level.PlayerYaw; pitch = 0; velY = 0;
         teamKills[0] = 0; teamKills[1] = 0;
         BlackoutDiag.Step(22, "respawn placed, enemies " + enemies.Count);
+        span = BlackoutDiag.NowMs;
         for (int i = 0; i < enemies.Count; i++)
         {
             BlackoutDiag.Step(200 + i, "revive " + i);
             ReviveEnemy(enemies[i]);
         }
+        BlackoutDiag.Span("respawn_revive", BlackoutDiag.NowMs - span);
         BlackoutDiag.Step(39, "respawn done");
     }
 
@@ -4016,6 +4020,7 @@ public partial class FpsGame : MonoBehaviour
 
     void SetStateCore(St s)
     {
+        float span = BlackoutDiag.NowMs;
         BlackoutDiag.Step(40, "setState " + s);
         state = s;
         if (s != St.Playing && sRun != null) sRun.volume = 0f;
@@ -4033,8 +4038,11 @@ public partial class FpsGame : MonoBehaviour
         pressId = 0; activeSlider = 0;
         if (s == St.Playing) { fireHeld = false; for (int i = 0; i < NBtn; i++) btnFinger[i] = -1; moveFinger = lookFinger = -1; moveVec = Vector2.zero; holdT = 0; }
         BlackoutDiag.Step(41, "setState weapon " + s);
+        float spanW = BlackoutDiag.NowMs;
         if (weapon != null) weapon.gameObject.SetActive(s != St.Splash && s != St.Title && s != St.Menu);
+        BlackoutDiag.Span("setstate_weapon", BlackoutDiag.NowMs - spanW);
         BlackoutDiag.Step(42, "setState done " + s);
+        BlackoutDiag.Span("setstate_" + s, BlackoutDiag.NowMs - span);
     }
 
     // Leaving a match: put the state back where the front end expects it, and let go of the map.
@@ -4051,7 +4059,10 @@ public partial class FpsGame : MonoBehaviour
     System.Collections.IEnumerator UnloadAssetsSoon()
     {
         yield return null;
+        // this is the one call in the menu path that can take seconds: it walks every asset in memory
+        float span = BlackoutDiag.NowMs;
         yield return Resources.UnloadUnusedAssets();
+        BlackoutDiag.Span("unload_assets", BlackoutDiag.NowMs - span);
     }
 
     // Campaign from the menu: the story picks up where it stopped, on that chapter's map. When the map
@@ -4089,6 +4100,7 @@ public partial class FpsGame : MonoBehaviour
     {
         BlackoutDiag.BeginWindow("StartGame", 5f);
         BlackoutDiag.Step(10, "startGame enter");
+        float span = BlackoutDiag.NowMs;
         Blackout.Cinematics.CinemaHooks.Reset();   // a match start inherits nothing from the menu
         WaveNumber = 0; WaveTotal = 0; lives = LivesMax; matchKills = 0; matchT = 0f; streak = 0; bestStreak = 0; matchWon = false; objT = 0f; objWaves = 0; stageKills = 0;
         // the building he is defending is the one he starts in front of
@@ -4096,13 +4108,20 @@ public partial class FpsGame : MonoBehaviour
         decisionStage = 0; decisionOpenT = 0f; decisionPick = -1; decisionTag = ""; decisionTitle = "";
         wavePrepT = 0f; waveDelayMul = 1f; waveHpMul = 1f; waveDrainMul = 1f;
         if (matchMode == Mode.District) Debug.Log("DISTRICT: 5 waves, building at " + buildingPos.ToString("F1") + ", " + BuildingMaxHp + " hp, radius " + BuildingRadius + " m");
+        BlackoutDiag.Span("start_fields", BlackoutDiag.NowMs - span);
         // the campaign builds its structure for the map being played; every other mode has none
         BlackoutDiag.Step(11, "fields reset");
+        span = BlackoutDiag.NowMs;
         if (InCampaign) Campaign.Begin(Level.Index); else Campaign.Stop();
+        BlackoutDiag.Span("start_campaign", BlackoutDiag.NowMs - span);
         BlackoutDiag.Step(12, "campaign ready");
+        span = BlackoutDiag.NowMs;
         Respawn();
+        BlackoutDiag.Span("start_respawn", BlackoutDiag.NowMs - span);
         BlackoutDiag.Step(16, "respawn returned");
+        span = BlackoutDiag.NowMs;
         SetState(St.Playing);
+        BlackoutDiag.Span("start_setstate", BlackoutDiag.NowMs - span);
         BlackoutDiag.Step(19, "startGame done");
         groundDbgT = 15f; groundDbgRefresh = 0f;
     }

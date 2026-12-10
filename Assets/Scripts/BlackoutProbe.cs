@@ -8,6 +8,7 @@ using UnityEngine;
 //   5. is the frame turning, and how slow        -> the last frame and the worst of the last ten seconds
 //   6. did something throw, and was a cinematic flag left set -> the ERR line and CINEMA
 //   7. how bad was the worst frame, and where was it  -> the HITCH line
+//   8. which step of the path took the time      -> the five SPAN lines
 // It never consumes an event, so it cannot cause the freeze it is measuring, and it is drawn from
 // recorded state only, so a throw in the draw pass still leaves the numbers on screen.
 // It is a diagnostic, not a feature, and it was drawing over the menu of the apk he installs. It is
@@ -43,7 +44,7 @@ public static class BlackoutProbe
         int od = GUI.depth;
         GUI.depth = -1000;
 
-        var r = new Rect(6f, 6f, 300f, 156f);
+        var r = new Rect(6f, 6f, 300f, 212f);
         var white = Texture2D.whiteTexture;
         var old = GUI.color;
         GUI.color = new Color(0f, 0f, 0f, 0.72f);
@@ -75,6 +76,14 @@ public static class BlackoutProbe
             s.normal.textColor = Color.white;
         }
         if (GUI.Button(new Rect(x, r.y + 126f, 150f, 24f), "PRESS ME " + btnHits)) btnHits++;
+        for (int i = 0; i < BlackoutDiag.SpanKeep; i++)
+        {
+            string sp = BlackoutDiag.SpanLine(i);
+            if (string.IsNullOrEmpty(sp)) continue;
+            s.normal.textColor = i == 0 ? new Color(1f, 0.85f, 0.4f) : new Color(0.85f, 0.85f, 0.85f);
+            GUI.Label(new Rect(x, r.y + 156f + i * 11f, w, 12f), sp, s);
+            s.normal.textColor = Color.white;
+        }
 
         GUI.depth = od;
     }
