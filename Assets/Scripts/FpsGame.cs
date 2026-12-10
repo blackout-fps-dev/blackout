@@ -2808,6 +2808,10 @@ public partial class FpsGame : MonoBehaviour
         var pp = cc.transform.position;
         HearPlayer(dt, pp);
         PairTick();
+        // the director is one shared decision for the whole field, not a per-man one: inside the
+        // soldier loop below it was called eight times for the same frame, and it only did its work
+        // on the first of them because of its own timer. It runs once here, before anybody reads it.
+        UpdateDirector(dt);
         if (Time.time > aiReportT)
         {
             aiReportT = Time.time + 3f;
@@ -2973,7 +2977,6 @@ public partial class FpsGame : MonoBehaviour
                 if (o.team == e.team) { mates++; mateNear = Mathf.Min(mateNear, Vector3.Distance(o.t.position, ep)); }
                 else foes++;
             }
-            UpdateDirector(dt);
             e.stT += dt; e.think -= dt; e.nadeCd -= dt; e.aimT = Mathf.Max(0f, e.aimT - dt);
             e.rageT = Mathf.Max(0f, e.rageT - dt);
             if (Time.time > squadNext[e.team])
