@@ -7529,19 +7529,18 @@ public partial class FpsGame : MonoBehaviour
         Debug.Log(sb.ToString());
         try
         {
-            BlackoutDiag.FileNote("CAMDUMP count=" + cams.Length + " live=" + live + " ok=" + ok
-                                  + " main=" + (main != null ? PathOf(main.transform) : "NONE"));
-            for (int i = 0; i < cams.Length; i++)
-            {
-                var cc2 = cams[i];
-                BlackoutDiag.FileNote("CAM " + PathOf(cc2.transform) + " tag=" + cc2.tag
-                                      + " en=" + cc2.enabled + " d=" + cc2.depth.ToString("0.##")
-                                      + " mask=" + cc2.cullingMask + " layers=" + MaskText(cc2.cullingMask)
-                                      + " clr=" + cc2.clearFlags
-                                      + " tt=" + (cc2.targetTexture != null ? cc2.targetTexture.name : "none")
-                                      + " far=" + cc2.farClipPlane.ToString("0.##")
-                                      + " hdr=" + cc2.allowHDR);
-            }
+            // ONE line, and short enough to read on a 576 wide screen: the whole dump above goes to
+            // the log, but the log never leaves the phone, and a line the panel truncates is a line
+            // nobody reads.
+            var m = main != null ? main : camComp;
+            BlackoutDiag.FileNote("CAMDUMP ok=" + (ok ? 1 : 0) + " live=" + live
+                                  + " cams=" + cams.Length
+                                  + " main=" + (m != null ? PathOf(m.transform) : "NONE")
+                                  + " mask=" + (m != null ? m.cullingMask.ToString() : "-")
+                                  + " far=" + (m != null ? Mathf.RoundToInt(m.farClipPlane).ToString() : "-")
+                                  + " hdr=" + (m != null && m.allowHDR ? 1 : 0)
+                                  + " tt=" + (m != null && m.targetTexture != null ? "yes" : "none")
+                                  + " body=" + (m != null && (m.cullingMask & (1 << PlayerBody.BodyLayer)) != 0 ? 1 : 0));
         }
         catch (Exception) { }
     }
@@ -7911,8 +7910,8 @@ public partial class FpsGame : MonoBehaviour
         {
             var c = Camera.main;
             if (c == null) return "CAM NONE";
-            return "CAM " + c.name + " mask=" + c.cullingMask + " far=" + Mathf.RoundToInt(c.farClipPlane)
-                   + " hdr " + (c.allowHDR ? 1 : 0) + " tt " + (c.targetTexture != null ? "yes" : "none");
+            return "CAM " + c.name + " mask " + c.cullingMask + " far " + Mathf.RoundToInt(c.farClipPlane)
+                   + " hdr " + (c.allowHDR ? "on" : "off") + " tt " + (c.targetTexture != null ? "yes" : "none");
         }
     }
 
@@ -7933,9 +7932,10 @@ public partial class FpsGame : MonoBehaviour
     void OnGUI()
     {
         BlackoutDiag.GuiTick();
-        // drawn before the body as well as after it: if the body never returns, the number on screen is
-        // still the last step reached rather than the one before it
-        try { BlackoutProbe.End(state.ToString()); } catch (Exception e0) { Debug.LogError("DIAG: the probe threw " + e0.Message); }
+        // The panel is drawn once, at the end of the body. It used to be drawn here as well, so every
+        // frame carried two panels with the numbers of two different moments, one over the other, and
+        // the lower one could not be read. A body that hangs still leaves the last finished panel on
+        // the screen, because that pass ended and drew it.
         bool threw = false;
         try { OnGUIBody(); }
         catch (Exception ex) { threw = true; BlackoutDiag.Record("OnGUI", ex); }
@@ -7966,12 +7966,15 @@ public partial class FpsGame : MonoBehaviour
         if (paint) { BlackoutDiag.Span("poll_tap", BlackoutDiag.NowMs - tGui); tGui = BlackoutDiag.NowMs; }
         BlackoutProbe.Begin();
         GUI.matrix = Matrix4x4.TRS(new Vector3(guiOff.x, guiOff.y, 0f), Quaternion.identity, new Vector3(guiSc, guiSc, 1f));
-        if (booting) { Fill(ScreenRect(), SplashBg); Brand(Screen.width * 0.5f, Screen.height * 0.5f, 0f, true, false); return; }
+        if (booting) { Fill(ScreenRect(), SplashBg); Brand(Screen.width * 0.5f, Screen.height * 0.5f, 0f, true, false); BlackoutProbe.End(state.ToString()); return; }
         float W = Screen.width, H = Screen.height;
         if (error != null)
         {
             Fill(ScreenRect(), Color.black);
             Txt(new Rect(20, 20, W - 40, H - 40), Version + " BOOT ERROR\n" + error, sSmall, FS(0.028f), new Color(1, 0.3f, 0.3f), TextAnchor.UpperLeft);
+            // the panel draws here too: a boot that failed is exactly when its numbers are wanted, and
+            // the pass guard means this can never put a second panel over the first
+            BlackoutProbe.End(state.ToString());
             return;
         }
         if (cc == null)

@@ -21,6 +21,8 @@ public static class BlackoutProbe
     static int guiDown, guiUp, repaint, btnHits, touchesSeen;
     static Vector2 lastPos;
     static string lastType = "-";
+    static int drawnFrame = -1;
+    static EventType drawnType;
 
     // first thing in OnGUI, before any control looks at the event
     public static void Begin()
@@ -54,6 +56,14 @@ public static class BlackoutProbe
     public static void End(string stateName)
     {
         if (!Show) return;
+        // OnGUI runs one pass per event, and this panel was being drawn twice in each of them: once at
+        // the top of OnGUI and once at the end of the body. Two panels, one on top of the other, and
+        // the numbers under the second one could not be read. One draw per pass, and the pass is named
+        // by the frame and the event type, so a second caller in the same pass is refused.
+        var ev0 = Event.current;
+        if (ev0 == null) return;
+        if (drawnFrame == Time.frameCount && drawnType == ev0.type) return;
+        drawnFrame = Time.frameCount; drawnType = ev0.type;
         int od = GUI.depth;
         GUI.depth = -1000;
 
@@ -117,21 +127,21 @@ public static class BlackoutProbe
             s.normal.textColor = Color.white;
         }
 
-        // The tail of the previous run's step log. A thread that stopped leaves its last line in the
-        // file and a STALLED marker next to it, and this block is how that line gets off the phone.
+        // The tail of the previous run's step log: the only way a line off the phone comes back. A
+        // fixed title, one line per entry, and the block is drawn even when there is nothing in it, so
+        // an empty read is a read and not a missing block.
         int prev = BlackoutDiag.PrevRunCount;
-        if (prev > 0)
-        {
-            var r2 = new Rect(6f, r.yMax + 6f, 360f, 16f + prev * 11f);
-            GUI.color = new Color(0f, 0f, 0f, 0.72f);
-            GUI.DrawTexture(r2, white);
-            GUI.color = old;
-            var s2 = ProbeStyle(ref sPrevStyle, 9);
-            s2.normal.textColor = new Color(1f, 0.78f, 0.45f);
-            GUI.Label(new Rect(r2.x + 4f, r2.y + 2f, r2.width - 8f, 12f), "LAST RUN", s2);
-            for (int i = 0; i < prev; i++)
-                GUI.Label(new Rect(r2.x + 4f, r2.y + 14f + i * 11f, r2.width - 8f, 11f), BlackoutDiag.PrevRunLine(i), s2);
-        }
+        var r2 = new Rect(6f, r.yMax + 6f, 420f, 30f + Mathf.Max(1, prev) * 12f);
+        GUI.color = new Color(0f, 0f, 0f, 0.78f);
+        GUI.DrawTexture(r2, white);
+        GUI.color = old;
+        var s2 = ProbeStyle(ref sPrevStyle, 10);
+        s2.normal.textColor = new Color(1f, 0.78f, 0.45f);
+        GUI.Label(new Rect(r2.x + 6f, r2.y + 3f, r2.width - 12f, 14f),
+                  "LAST RUN  " + (prev > 0 ? prev + " lines" : "nothing written"), s2);
+        s2.normal.textColor = new Color(1f, 0.9f, 0.75f);
+        for (int i = 0; i < prev; i++)
+            GUI.Label(new Rect(r2.x + 6f, r2.y + 17f + i * 12f, r2.width - 12f, 12f), BlackoutDiag.PrevRunLine(i), s2);
 
         GUI.depth = od;
     }

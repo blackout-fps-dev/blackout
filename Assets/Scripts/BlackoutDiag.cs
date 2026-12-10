@@ -127,7 +127,9 @@ public static class BlackoutDiag
     {
         if (i < 0 || i >= prevRun.Count) return "";
         string s = prevRun[i];
-        return s.Length > 58 ? s.Substring(0, 58) : s;
+        // 78 characters is what the LAST RUN block shows at its size on a 576 wide screen: a longer
+        // line was cut mid number, which reads as a wrong number
+        return s.Length > 78 ? s.Substring(0, 78) : s;
     }
 
     public static void StartWatchdog()
