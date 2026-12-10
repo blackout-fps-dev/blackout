@@ -3933,7 +3933,12 @@ public partial class FpsGame : MonoBehaviour
         // IntroVideo is on the running side of this switch on purpose: a paused clock is the one thing
         // that can leave a VideoPlayer sitting on its first frame for the whole clip, and the intro is
         // the first thing he sees. The match has not started yet, so nothing else moves.
-        Time.timeScale = (s == St.Playing || s == St.Splash || s == St.Title || s == St.Menu || s == St.IntroVideo) ? 1f : 0f;
+        // every screen a player reads runs on a live clock. Only the pause and the end-of-match card
+        // stop it, and nothing else in the tree writes Time.timeScale: a hit stop that was still
+        // counting when the player left the match used to leave the scale at 0.08 behind a screen
+        // that could not put it back.
+        hitStopT = 0f;
+        Time.timeScale = (s == St.Paused || s == St.Over) ? 0f : 1f;
         if (s == St.Playing) { fireHeld = false; for (int i = 0; i < NBtn; i++) btnFinger[i] = -1; moveFinger = lookFinger = -1; moveVec = Vector2.zero; holdT = 0; }
         if (weapon != null) weapon.gameObject.SetActive(s != St.Splash && s != St.Title && s != St.Menu);
     }
@@ -5539,7 +5544,7 @@ public partial class FpsGame : MonoBehaviour
         if (hitStopT > 0f)
         {
             hitStopT -= Time.unscaledDeltaTime;
-            if (hitStopT <= 0f) { hitStopT = 0f; if (state == St.Playing) Time.timeScale = 1f; }
+            if (hitStopT <= 0f) { hitStopT = 0f; if (state == St.Playing) Time.timeScale = 1f; }   // the one place the hit stop gives the clock back
         }
         for (int i = dmgNums.Count - 1; i >= 0; i--) { dmgNums[i].t -= dt; dmgNums[i].p += Vector3.up * dt * 1.2f; if (dmgNums[i].t <= 0f) dmgNums.RemoveAt(i); }
 

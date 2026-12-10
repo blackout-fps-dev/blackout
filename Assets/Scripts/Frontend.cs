@@ -655,11 +655,20 @@ public partial class FpsGame
     // the two buttons are drawn first and then veiled, so the label and the edge dim together.
     void DimRow(Rect r) { Fill(r, new Color(0.02f, 0.02f, 0.03f, 0.62f)); }
 
+    // one way out of the character screen, so the "seen" mark and the save cannot drift apart
+    void LookExit()
+    {
+        SaveLook();
+        LookDone();
+        PlayUi();
+        SetState(St.Menu);
+    }
+
     void DrawCustomize()
     {
         float W = Screen.width, H = Screen.height;
         CrimsonBack(0.88f);
-        if (UiBtn(new Rect(W * 0.03f, H * 0.04f, H * 0.11f, H * 0.11f), "", "back", false)) { LookDone(); SetState(St.Menu); return; }
+        if (UiBtn(new Rect(W * 0.03f, H * 0.04f, H * 0.11f, H * 0.11f), "", "back", false)) { LookExit(); return; }
         Txt(new Rect(0, H * 0.035f, W, H * 0.09f), Loc.T("front.custom"), sBig, FS(0.050f), CInk, TextAnchor.MiddleCenter);
         Divider(W * 0.5f, H * 0.145f, W * 0.026f, Mathf.Max(2f, H * 0.005f), CRedHot);
 
@@ -731,8 +740,8 @@ public partial class FpsGame
         if (!geared) Txt(new Rect(lx, y, cw, rh * 0.44f), Loc.T("front.gear.only"), sSmall, FS(0.019f), CDim, TextAnchor.MiddleLeft);
 
         y = H * 0.845f;
-        if (ParaBtn(new Rect(lx + bw + 16f, y, bw, rh * 0.86f), Loc.T("front.save"), true, false)) { SaveLook(); LookDone(); PlayUi(); SetState(St.Menu); }
-        if (ParaBtn(new Rect(lx, y, bw, rh * 0.86f), Loc.T("front.back"), false, true)) { SaveLook(); LookDone(); SetState(St.Menu); }
+        if (ParaBtn(new Rect(lx + bw + 16f, y, bw, rh * 0.86f), Loc.T("front.save"), true, false)) LookExit();
+        if (ParaBtn(new Rect(lx, y, bw, rh * 0.86f), Loc.T("front.back"), false, true)) LookExit();
         // the drag is claimed last: the stage is large enough to sit under the column on a portrait
         // screen, and a press claimed by a backdrop is a press the buttons never see
         if (TapDownIn(pr)) activeSlider = 74;
