@@ -3521,7 +3521,7 @@ public partial class FpsGame : MonoBehaviour
         BlackoutDiag.Step(22, "respawn placed, enemies " + enemies.Count);
         for (int i = 0; i < enemies.Count; i++)
         {
-            BlackoutDiag.Step(23 + i, "revive " + i);
+            BlackoutDiag.Step(200 + i, "revive " + i);
             ReviveEnemy(enemies[i]);
         }
         BlackoutDiag.Step(39, "respawn done");
@@ -3996,7 +3996,16 @@ public partial class FpsGame : MonoBehaviour
 
     // The action a tap runs. Guarded on its own, not only by the draw pass, because a throw here is the
     // difference between "the match started and the phone froze" and "the match never started".
+    // A tap that starts a match must not run inside the draw pass: it loads a weapon model, moves the
+    // player and changes the state, and anything slow or thrown there happens with a frame half drawn.
+    // The row queues it, and the next Update runs it with nothing being rendered.
+    System.Action pendingAction;
     void StartGame()
+    {
+        pendingAction = StartGameNow;
+    }
+
+    void StartGameNow()
     {
         try { StartGameCore(); }
         catch (Exception ex) { BlackoutDiag.Record("StartGame", ex); }
@@ -4006,6 +4015,7 @@ public partial class FpsGame : MonoBehaviour
     {
         BlackoutDiag.BeginWindow("StartGame", 5f);
         BlackoutDiag.Step(10, "startGame enter");
+        Blackout.Cinematics.CinemaHooks.Reset();   // a match start inherits nothing from the menu
         WaveNumber = 0; WaveTotal = 0; lives = LivesMax; matchKills = 0; matchT = 0f; streak = 0; bestStreak = 0; matchWon = false; objT = 0f; objWaves = 0; stageKills = 0;
         // the building he is defending is the one he starts in front of
         buildingHp = BuildingMaxHp; buildingPos = Level.PlayerStart;
@@ -4376,6 +4386,11 @@ public partial class FpsGame : MonoBehaviour
 
     void BuildWeaponModel(int w)
     {
+        // Destroy is deferred to the end of the frame, so the old fill light is still alive while this
+        // runs: the "if (vmLight == null)" below would see it, skip the rebuild, and the light would
+        // vanish for good the moment the frame ended. It is dropped by hand and forgotten here.
+        if (vmLight != null) Destroy(vmLight.gameObject);
+        vmLight = null;
         for (int i = weapon.childCount - 1; i >= 0; i--) Destroy(weapon.GetChild(i).gameObject);
         magObj = null; chargeObj = null;
         gripNow = GunGripAt[w];
@@ -5277,6 +5292,13 @@ public partial class FpsGame : MonoBehaviour
     int playFrame0 = -1;
     void UpdateBody()
     {
+        // whatever a row on a menu asked for, run here: outside the draw pass, one frame later
+        if (pendingAction != null)
+        {
+            var act = pendingAction; pendingAction = null;
+            try { act(); }
+            catch (Exception ex) { BlackoutDiag.Record("queued action", ex); }
+        }
         // the two frames either side of the start: if both are logged the match is running and only the
         // picture is wrong, which is the difference between a draw bug and a stuck thread
         if (state == St.Playing && playFrame0 < 0)
@@ -5337,7 +5359,11 @@ public partial class FpsGame : MonoBehaviour
         }
         if (state != St.Playing) return;
         // a cutscene owns the camera: no input, no AI, no mission ticking until it ends
-        if (Blackout.Cinematics.CinemaHooks.Active) return;
+        // the flag is set by the cutscene player's own events, so it can outlive the cutscene that set
+        // it. While it is set this tick returns every frame: the camera never moves, no input, no AI,
+        // the picture never changes and the sound keeps playing - a frozen start. Only a cutscene that
+        // is really playing may hold the match.
+        if (Blackout.Cinematics.CinemaHooks.Active && Blackout.Cinematics.CutscenePlayer.IsPlaying) return;
         TickSky(dt);
         TickFall(dt);
 

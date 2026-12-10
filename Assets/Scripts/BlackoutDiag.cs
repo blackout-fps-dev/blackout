@@ -38,7 +38,11 @@ public static class BlackoutDiag
 
     // A numbered marker on the way through the start path. If the thread stops, the last number drawn
     // is the step it stopped in, which is the only way to name the line without a log viewer.
-    public static void Step(int n, string label) { StepNo = n; StepLabel = label; }
+    public static void Step(int n, string label)
+    {
+        // an instrument that throws would take the very thing it is measuring down with it
+        try { StepNo = n; StepLabel = label; } catch (Exception) { }
+    }
 
     public static void UpdateTick() { UpdateTicks++; }
     public static void GuiTick() { GuiTicks++; }

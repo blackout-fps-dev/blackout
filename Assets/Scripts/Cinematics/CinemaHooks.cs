@@ -82,6 +82,17 @@ namespace Blackout.Cinematics
             CutscenePlayer.Play(id);
         }
 
+        /// <summary>
+        /// A match start inherits nothing from the menu. If the flag is set while no cutscene is
+        /// playing, the match returns out of its own tick every frame: the camera never moves, no
+        /// input, no AI, the picture never changes, and the sound keeps playing.
+        /// </summary>
+        public static void Reset()
+        {
+            if (Active) Debug.Log("[CINEMA] clearing a stale active flag at match start");
+            Active = false; Ar = null; En = null;
+        }
+
         static void OnState(bool playing)
         {
             Active = playing;
