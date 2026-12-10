@@ -1455,6 +1455,16 @@ public partial class FpsGame : MonoBehaviour
         Sfx.Ensure(gameObject);
         ApplyViewDist();
         ApplyPost();
+        // what the frame is actually made of, once, at the only moment it can be said: every camera in
+        // the scene and what it would draw, and which image effects are live. A second camera over the
+        // game camera, an empty mask or a leftover target texture reads on the phone as a world that is
+        // not there while the touch and the sound still work.
+        DumpCameras();
+        Debug.Log("GFX api=" + SystemInfo.graphicsDeviceType + " compute=" + SystemInfo.supportsComputeShaders
+                  + " rp=" + (UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline != null)
+                  + " ppv2=" + NightFX.Active + " postfx=" + (post != null && post.enabled)
+                  + " hdr=" + (camComp != null && camComp.allowHDR));
+        try { BlackoutDiag.FileNote("GFX api=" + SystemInfo.graphicsDeviceType + " ppv2=" + NightFX.Active + " postfx=" + (post != null && post.enabled)); } catch (Exception) { }
 
         camGoRef = camGo;
         weapon = new GameObject("Weapon").transform;
@@ -7351,6 +7361,28 @@ public partial class FpsGame : MonoBehaviour
     // slanted slashes and a near black wash. The frame is now the bf3 one - the live backdrop, a
     // heavy scrim, a gradient behind the column and two hairlines - so one call flips every screen
     // at once instead of the menus drifting apart one at a time.
+    void DumpCameras()
+    {
+        var cams = Camera.allCameras;
+        var sb = new System.Text.StringBuilder();
+        sb.Append("CAMDUMP count=").Append(cams.Length);
+        for (int i = 0; i < cams.Length; i++)
+        {
+            var cc2 = cams[i];
+            sb.Append("\nCAM ").Append(cc2.name)
+              .Append(" en=").Append(cc2.enabled)
+              .Append(" d=").Append(cc2.depth.ToString("0.##"))
+              .Append(" mask=").Append(cc2.cullingMask)
+              .Append(" clr=").Append(cc2.clearFlags)
+              .Append(" tt=").Append(cc2.targetTexture != null ? cc2.targetTexture.name : "none")
+              .Append(" disp=").Append(cc2.targetDisplay)
+              .Append(" rect=").Append(cc2.rect)
+              .Append(" far=").Append(cc2.farClipPlane);
+        }
+        Debug.Log(sb.ToString());
+        try { BlackoutDiag.FileNote("CAMDUMP count=" + cams.Length + (cams.Length > 0 ? " top=" + cams[cams.Length - 1].name : " NONE")); } catch (Exception) { }
+    }
+
     void CrimsonBack(float dim)
     {
         B3Back(dim);

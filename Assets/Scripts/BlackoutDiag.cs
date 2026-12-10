@@ -61,7 +61,27 @@ public static class BlackoutDiag
     static float traceUntil = -1f;
     static readonly List<string> prevRun = new List<string>();
 
-    static string StepsPath { get { return Path.Combine(Application.persistentDataPath, "blackout-steps.txt"); } }
+    // Application.persistentDataPath is a player-loop API and the watchdog reads this path from its
+    // own thread. Reading it there threw, and the catch around the write swallowed the failure, so the
+    // STALLED line could be missing from the only log that can be read off the phone. Both paths are
+    // cached on the main thread at StartWatchdog, before the thread exists.
+    static string stepsPath, diagPath;
+    static string StepsPath
+    {
+        get
+        {
+            if (stepsPath == null) stepsPath = Path.Combine(Application.persistentDataPath, "blackout-steps.txt");
+            return stepsPath;
+        }
+    }
+    static string DiagPath
+    {
+        get
+        {
+            if (diagPath == null) diagPath = Path.Combine(Application.persistentDataPath, "blackout-diag.txt");
+            return diagPath;
+        }
+    }
 
     // the main thread says it is alive; the watchdog reads the clock, not Time, because Time is not
     // legal off the main thread
@@ -112,7 +132,9 @@ public static class BlackoutDiag
 
     public static void StartWatchdog()
     {
-        try { File.WriteAllText(StepsPath, "== run " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " ==\n"); } catch (Exception) { }
+        // prime both paths here, on the main thread, before the watchdog thread is started
+        var stepsPrimed = StepsPath; var diagPrimed = DiagPath;
+        try { File.WriteAllText(stepsPrimed, "== run " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " ==\n"); } catch (Exception) { }
         if (watchdogOn) return;
         watchdogOn = true;
         var th = new Thread(() =>
@@ -229,7 +251,9 @@ public static class BlackoutDiag
     public static void Flush()
     {
         if (lines.Count == 0) return;
-        if (Time.realtimeSinceStartup - lastWrite < 0.5f) return;
+        // No debounce: this used to skip every write inside half a second of the last one, so a run
+        // that ended right after a record kept its last lines in memory and never wrote them. The
+        // lines only accumulate on real events, so the writes are as rare as those are.
         lastWrite = Time.realtimeSinceStartup;
         var sb = new StringBuilder(16384);
         sb.Append("BLACKOUT diag  ").Append(DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"))
@@ -237,7 +261,7 @@ public static class BlackoutDiag
           .Append('\n');
         for (int i = 0; i < lines.Count; i++) sb.Append(lines[i]);
         lines.Clear();
-        try { File.AppendAllText(Path.Combine(Application.persistentDataPath, "blackout-diag.txt"), sb.ToString()); }
+        try { File.AppendAllText(DiagPath, sb.ToString()); }
         catch (Exception e) { Debug.LogWarning("DIAG: cannot write the file: " + e.Message); }
     }
 
@@ -285,7 +309,10 @@ public static class BlackoutDiag
 
     public static string FrameLine()
     {
-        return "FRAME " + LastMs.ToString("F0") + "ms  WORST10 " + WorstMs.ToString("F0") + "ms";
+        // U and E are the two counters that tell a stuck thread from a running thread with no picture:
+        // U moves in Update, E moves at the end of a frame that actually finished. U climbing while E
+        // stands still is the render side, not the game loop.
+        return "FRAME " + LastMs.ToString("F0") + "ms  WORST10 " + WorstMs.ToString("F0") + "ms  U " + UpdateBeats + "  E " + FrameEndBeats;
     }
 
     public static string StepLine() { return "STEP " + StepNo + " " + StepLabel; }

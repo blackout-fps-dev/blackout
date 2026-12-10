@@ -35,6 +35,12 @@ public class PostFX : MonoBehaviour
 
     public bool AnyEffect { get { return grade || bloom > 0; } }
 
+    void OnDestroy()
+    {
+        // the material is HideAndDontSave, so nothing else owns it and nothing else would free it
+        if (mat != null) { Destroy(mat); mat = null; }
+    }
+
     void OnRenderImage(RenderTexture src, RenderTexture dst)
     {
         if (mat == null || !AnyEffect) { Graphics.Blit(src, dst); return; }
@@ -51,9 +57,13 @@ public class PostFX : MonoBehaviour
         if (bloom > 0)
         {
             int w = Mathf.Max(8, src.width / 4), h = Mathf.Max(8, src.height / 4);
-            bright = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.Default);
-            a = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.Default);
-            b = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.Default);
+            // The source's own format, not Default. With HDR on the camera hands over a float target,
+            // and an LDR temporary clamps every value at 1.0, so a threshold of 1.05 could never be
+            // crossed and the bright pass came back black: bloom did nothing on every HDR build.
+            var fmt = src.format;
+            bright = RenderTexture.GetTemporary(w, h, 0, fmt);
+            a = RenderTexture.GetTemporary(w, h, 0, fmt);
+            b = RenderTexture.GetTemporary(w, h, 0, fmt);
 
             Graphics.Blit(src, bright, mat, 0);                       // bright pass
             mat.SetTexture(BloomTex, bright);

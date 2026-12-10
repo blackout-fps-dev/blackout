@@ -38,6 +38,19 @@ public static class BlackoutProbe
 
     // kept small on purpose: it sits over the corner of the picture, so it carries the numbers and
     // nothing else. Everything here is read from recorded state.
+    static GUIStyle sMain, sPrevStyle;
+    static GUIStyle ProbeStyle(ref GUIStyle slot, int size)
+    {
+        if (slot == null)
+        {
+            slot = new GUIStyle(GUI.skin.label);
+            slot.fontSize = size;
+            slot.richText = false;
+            slot.normal.textColor = Color.white;
+        }
+        return slot;
+    }
+
     public static void End(string stateName)
     {
         if (!Show) return;
@@ -53,10 +66,9 @@ public static class BlackoutProbe
         GUI.DrawTexture(new Rect(r.x + 4f, r.y + 4f, 10f, 10f), white);
         GUI.color = old;
 
-        var s = new GUIStyle(GUI.skin.label);
-        s.fontSize = 10;
-        s.richText = false;
-        s.normal.textColor = Color.white;
+        // cached: this ran two or three times a frame and allocated a style each time, which is
+        // garbage on a phone for no gain - the style is the same every frame
+        var s = ProbeStyle(ref sMain, 10);
         float x = r.x + 18f, w = r.width - 24f;
 
         bool cin = Blackout.Cinematics.CinemaHooks.Active;
@@ -94,9 +106,7 @@ public static class BlackoutProbe
             GUI.color = new Color(0f, 0f, 0f, 0.72f);
             GUI.DrawTexture(r2, white);
             GUI.color = old;
-            var s2 = new GUIStyle(GUI.skin.label);
-            s2.fontSize = 9;
-            s2.richText = false;
+            var s2 = ProbeStyle(ref sPrevStyle, 9);
             s2.normal.textColor = new Color(1f, 0.78f, 0.45f);
             GUI.Label(new Rect(r2.x + 4f, r2.y + 2f, r2.width - 8f, 12f), "LAST RUN", s2);
             for (int i = 0; i < prev; i++)

@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.Video;
+using System;
 
 // The intro clip plays behind every menu, exactly as the approved art asks: moving picture instead
 // of a still, with a blur over it.
@@ -119,7 +120,13 @@ public class MenuBackdrop : MonoBehaviour
         var go = inst.gameObject;
         inst.ready = false;
         inst.wantOn = false;
-        if (inst.vp != null) { inst.vp.Stop(); Destroy(inst.vp); inst.vp = null; }
+        // Stop only on a player that is actually running or prepared: calling it on a decoder that is
+        // still opening is the case that can hang on Android, and the object is destroyed either way
+        if (inst.vp != null)
+        {
+            if (inst.ready || inst.vp.isPrepared) { try { inst.vp.Stop(); } catch (Exception) { } }
+            Destroy(inst.vp); inst.vp = null;
+        }
         if (inst.rt != null) { inst.rt.Release(); Destroy(inst.rt); inst.rt = null; }
         inst = null;
         Destroy(go);
@@ -131,6 +138,9 @@ public class MenuBackdrop : MonoBehaviour
     public static bool Draw(Rect r, float dim)
     {
         if (inst == null || !inst.ready || inst.rt == null) return false;
+        // every thirtieth frame, so the log says whether the backdrop is drawn after the match started
+        if (Time.frameCount % 30 == 0)
+            Debug.Log("MENUBG DRAW f=" + Time.frameCount + " play=" + BlackoutDiag.PlayFrame + " want=" + inst.wantOn);
         BlackoutDiag.StepLog("menubg draw enter");
         // the first draw of a render texture the video has just started writing to is the other place
         // this can stall, so it is timed apart from the rest of the frame
@@ -147,10 +157,12 @@ public class MenuBackdrop : MonoBehaviour
         var o = GUI.color;
         if (inst.shownAt < 0f) inst.shownAt = Time.unscaledTime;
         float fade = Mathf.Clamp01((Time.unscaledTime - inst.shownAt) / 0.45f);
+        // alphaBlend true: with it false the texture is drawn opaque and GUI.color's alpha is ignored,
+        // so the fade never happened and the wash over it was the only thing that could dim the frame
         GUI.color = new Color(1f, 1f, 1f, fade);
-        GUI.DrawTexture(r, inst.rt, ScaleMode.StretchToFill, false);
+        GUI.DrawTexture(r, inst.rt, ScaleMode.StretchToFill, true);
         GUI.color = new Color(0f, 0f, 0f, Mathf.Clamp01(0.42f + dim * 0.50f));
-        GUI.DrawTexture(r, Texture2D.whiteTexture, ScaleMode.StretchToFill, false);
+        GUI.DrawTexture(r, Texture2D.whiteTexture, ScaleMode.StretchToFill, true);
         GUI.color = o;
         BlackoutDiag.Span("menubg_draw", BlackoutDiag.NowMs - tSpan);
         return true;
