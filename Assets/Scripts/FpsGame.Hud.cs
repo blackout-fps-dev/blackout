@@ -150,6 +150,27 @@ public partial class FpsGame
         Txt(new Rect(x + W * 0.012f, y + lh * 6.2f, pw, lh), handsRig != null ? handsRig.PerfLine : "hands: none", hSmall, fs, amber, TextAnchor.MiddleLeft);
     }
 
+    // The viewmodel readout, under the perf box: the rig state, the material the arms and the rifle really
+    // ended up with (name, shader, colour map and its size), the rifle's measured length, and how far the
+    // receiver sits from the eye. Short lines on purpose: it is read off a phone screenshot.
+    void DrawHandsDiag(float W, float H)
+    {
+        if (handsRig == null) return;
+        var lines = handsRig.Diag;
+        if (lines == null || lines.Length == 0) return;
+        float lh = H * 0.026f;
+        float pw = W * 0.70f;
+        float x = W * 0.012f;
+        float y = H * 0.012f + H * 0.20f + H * 0.010f;
+        Fill(new Rect(x, y, pw, lh * lines.Length + H * 0.008f), new Color(0.06f, 0.06f, 0.07f, 0.80f));
+        int fs = FS(0.017f);
+        for (int i = 0; i < lines.Length; i++)
+        {
+            Color c = i <= 2 ? new Color(1f, 0.72f, 0.25f) : new Color(0.75f, 1f, 0.8f);
+            Txt(new Rect(x + W * 0.010f, y + H * 0.004f + lh * i, pw, lh), lines[i], hSmall, fs, c, TextAnchor.MiddleLeft);
+        }
+    }
+
     void DrawTouchControlsThemed()
     {
         HStyles(); var HT = HudTheme.Cur;
@@ -359,6 +380,10 @@ public partial class FpsGame
         DrawTouchControlsThemed();
         PerfOverlay.Sample(Time.unscaledDeltaTime);
         if (PerfOverlay.On) DrawPerf(W, H);
+        // the viewmodel block is drawn whether or not the perf box is on: it is what a screenshot from the
+        // phone is read for, and a readout that needs a setting turned on first is a readout that is
+        // missing when it is wanted
+        DrawHandsDiag(W, H);
         if (dead)
         {
             Dim(0.6f);

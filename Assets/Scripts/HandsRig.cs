@@ -121,6 +121,14 @@ public class HandsRig : MonoBehaviour
     // model back to the size of a real rifle before biasScale decides how big the viewmodel reads
     float modelScale = 1f;
     bool sizeChecked; int framesSeen;
+
+    // what the overlay carries so a screenshot answers what a build log cannot: the material each group
+    // ended with, whether its colour map is really bound and how big it is, the rifle's measured length,
+    // and how far the receiver sits from the eye. No logs have to come off the phone for any of it.
+    Renderer armShown, gunShown;
+    string texInfo = "TEX -", sizeInfo = "LEN -";
+    int sizeChecks;
+    float recZ = -1f;
     // the viewmodel's own field of view, as a scale (see SetAim)
     float vmScale = 1f, vmLogged = 1f;
 
@@ -152,6 +160,75 @@ public class HandsRig : MonoBehaviour
                  + " rrend " + (gunRenderers != null ? gunRenderers.Length : 0)
                  + " inView " + (InView ? "Y" : "N");
         }
+    }
+
+    // The overlay lines, in the order they are read off a screenshot: is the rig up and are the sights
+    // bound, what material the arms wear and what shader and map it really has on the device, the same for
+    // the rifle, what the rifle measures, and where its receiver sits relative to the eye.
+    public string[] Diag
+    {
+        get
+        {
+            return new string[]
+            {
+                "RIG " + (ready ? "up" : "NONE") + " sights " + (sightsBound ? "ok" : "NO")
+                    + " rrend " + (gunRenderers != null ? gunRenderers.Length : 0)
+                    + " clip " + (poseAnim != null && poseAnim.ok ? "ok" : "NO")
+                    + " inView " + (InView ? "Y" : "N"),
+                "ARM " + Describe(armShown),
+                "GUN " + Describe(gunShown),
+                sizeInfo,
+                texInfo,
+                "EYE receiver " + (recZ < 0f ? "-" : recZ.ToString("F2") + "m"),
+            };
+        }
+    }
+
+    // What a renderer really draws with, read back after the material was set, not what was intended
+    static string Describe(Renderer r)
+    {
+        if (r == null) return "no renderer";
+        var m = r.sharedMaterial;
+        if (m == null) return "NULL material";
+        var t = m.mainTexture;
+        return Short(m.name) + " | " + (m.shader != null ? Short(m.shader.name) : "noShader")
+             + " | " + (t == null ? "tex NONE" : "tex " + Short(t.name) + " " + t.width + "x" + t.height)
+             + (m.HasProperty("_Metallic") ? " m" + m.GetFloat("_Metallic").ToString("F2") : "");
+    }
+    static string Short(string s)
+    {
+        if (string.IsNullOrEmpty(s)) return "?";
+        return s.Length <= 16 ? s : s.Substring(0, 16);
+    }
+    static string MapName(Texture t)
+    {
+        return t == null ? "NONE" : Short(t.name) + " " + t.width + "x" + t.height;
+    }
+    // The shaders a phone build can be relied on to carry, best looking first. Standard is the one that
+    // reads like the rest of the game; Unlit/Texture is the last resort and is still better than a white
+    // surface, because it draws the map at full brightness with no lighting to wash it out.
+    static Shader ViewShader()
+    {
+        string[] order = { "Standard", "Universal Render Pipeline/Lit", "Legacy Shaders/Diffuse", "Mobile/Diffuse", "Unlit/Texture", "Sprites/Default" };
+        for (int i = 0; i < order.Length; i++)
+        {
+            var s = Shader.Find(order[i]);
+            if (s != null) return s;
+        }
+        return null;
+    }
+    // A colour map made in code, for the case where the model's texture file did not come through the
+    // build: a material with a null map draws white, and white is the exact thing being fixed.
+    static Texture2D Solid(Color c, string name)
+    {
+        var t = new Texture2D(4, 4, TextureFormat.RGBA32, false);
+        t.name = name;
+        var px = new Color32[16];
+        Color32 c32 = c;
+        for (int i = 0; i < px.Length; i++) px[i] = c32;
+        t.SetPixels32(px);
+        t.Apply(false, false);
+        return t;
     }
     public string State
     {
@@ -285,68 +362,66 @@ public class HandsRig : MonoBehaviour
             + ", gun base " + (gunTex != null ? gunTex.name : "MISSING")
             + ", gun normal " + (gunNor != null ? gunNor.name : "MISSING"));
 
-        var vmShader = Shader.Find("Standard");
-        if (vmShader == null) vmShader = Shader.Find("Legacy Shaders/Diffuse");
-        if (vmShader == null) vmShader = Shader.Find("Sprites/Default");
-        int skinned = 0, gunned = 0, kept = 0;
-        if (vmShader != null)
+        // THE MATERIAL IS SET HERE IN CODE, NOT LEFT TO THE IMPORT. The imported materials are logged
+        // above as evidence and then every renderer on the rig is given a material built here, because the
+        // one thing the phone screenshots kept showing was a bright untextured surface: either the imported
+        // material arrived with no colour map, or it arrived with a metallic value that draws white metal
+        // under the viewmodel light. Keeping the artist's material when it looked complete on the desktop
+        // is what let that survive a build, so it is no longer kept. Every step is written to the steps
+        // file and repeated on the on-screen overlay, which is read off a screenshot instead of a log.
+        var skinMap = skinTex != null ? (Texture)skinTex : Solid(new Color(0.55f, 0.40f, 0.30f, 1f), "SkinSolid");
+        var gunMap = gunTex != null ? (Texture)gunTex : Solid(new Color(0.22f, 0.22f, 0.23f, 1f), "GunSolid");
+        var vmShader = ViewShader();
+        if (vmShader == null)
+        {
+            Warn("HANDS: no usable shader on this device, the rig keeps the imported materials");
+            texInfo = "TEX arms " + MapName(skinTex) + " gun " + MapName(gunTex) + " SHADER NONE";
+        }
+        else
         {
             var skinMat = new Material(vmShader);
-            skinMat.name = "BlackoutViewmodelSkin";
-            skinMat.mainTexture = skinTex;
-            if (skinNor != null) { skinMat.SetTexture("_BumpMap", skinNor); skinMat.EnableKeyword("_NORMALMAP"); }
+            skinMat.name = "Skin";
+            skinMat.mainTexture = skinMap;
+            if (skinNor != null && skinMat.HasProperty("_BumpMap")) { skinMat.SetTexture("_BumpMap", skinNor); skinMat.EnableKeyword("_NORMALMAP"); }
             if (skinMat.HasProperty("_Metallic")) skinMat.SetFloat("_Metallic", 0f);
-            if (skinMat.HasProperty("_Glossiness")) skinMat.SetFloat("_Glossiness", 0.22f);
-            skinMat.color = skinTex != null ? Color.white : new Color(0.62f, 0.48f, 0.38f, 1f);
+            if (skinMat.HasProperty("_Glossiness")) skinMat.SetFloat("_Glossiness", 0.18f);
+            if (skinMat.HasProperty("_Color")) skinMat.SetColor("_Color", Color.white);
 
             var gunMat = new Material(vmShader);
-            gunMat.name = "BlackoutViewmodelGun";
-            gunMat.mainTexture = gunTex;
-            if (gunNor != null) { gunMat.SetTexture("_BumpMap", gunNor); gunMat.EnableKeyword("_NORMALMAP"); }
-            if (gunMat.HasProperty("_Metallic")) gunMat.SetFloat("_Metallic", 0.25f);
-            if (gunMat.HasProperty("_Glossiness")) gunMat.SetFloat("_Glossiness", 0.5f);
-            gunMat.color = gunTex != null ? Color.white : new Color(0.16f, 0.16f, 0.17f, 1f);
+            gunMat.name = "Gun";
+            gunMat.mainTexture = gunMap;
+            if (gunNor != null && gunMat.HasProperty("_BumpMap")) { gunMat.SetTexture("_BumpMap", gunNor); gunMat.EnableKeyword("_NORMALMAP"); }
+            if (gunMat.HasProperty("_Metallic")) gunMat.SetFloat("_Metallic", 0.2f);
+            if (gunMat.HasProperty("_Glossiness")) gunMat.SetFloat("_Glossiness", 0.45f);
+            if (gunMat.HasProperty("_Color")) gunMat.SetColor("_Color", Color.white);
 
+            int built = 0;
             foreach (var r0 in inst.GetComponentsInChildren<Renderer>())
             {
                 if (r0 == null) continue;
                 bool isGun = IsRifleRenderer(r0);
                 var mats = r0.sharedMaterials;
-                // A renderer is left alone only when every material on it has a shader and a colour map.
-                // Anything less is the state that draws white or black metal on the phone, and it gets a
-                // material built here. An empty array is given a slot: with no slot there is nothing for
-                // a material to sit in, and the renderer draws with the default white material.
-                bool complete = mats != null && mats.Length > 0;
-                if (complete)
-                    for (int k = 0; k < mats.Length; k++)
-                    {
-                        var m = mats[k];
-                        if (m == null || m.shader == null || m.mainTexture == null) complete = false;
-                    }
-                if (complete)
-                {
-                    kept++;
-                    Log("HANDS: kept imported material on " + r0.name + " (" + mats.Length + " slot" + (mats.Length == 1 ? "" : "s") + ")");
-                    continue;
-                }
+                // an empty array is given a slot: with no slot there is nothing for a material to sit in,
+                // and the renderer draws with the default white material
                 if (mats == null || mats.Length == 0) mats = new Material[1];
                 for (int k = 0; k < mats.Length; k++) mats[k] = isGun ? gunMat : skinMat;
                 r0.sharedMaterials = mats;
-                if (isGun) gunned++; else { skinned++; if (armMat == null) armMat = skinMat; }
-                Log("HANDS: built material " + (isGun ? "gun" : "skin") + " on " + r0.name + " (" + mats.Length
-                    + " slot" + (mats.Length == 1 ? "" : "s") + ", texture "
-                    + ((isGun ? gunTex : skinTex) != null ? "loaded" : "MISSING") + ")");
+                if (isGun) { if (gunShown == null) gunShown = r0; }
+                else if (armShown == null) armShown = r0;
+                built++;
             }
+            if (armMat == null) armMat = skinMat;
+            texInfo = "TEX arms " + MapName(skinMap) + " gun " + MapName(gunMap) + " | " + vmShader.name;
+            Log("HANDS: material set on " + built + " renderers, shader " + vmShader.name
+                + ", arm map " + MapName(skinMap) + ", gun map " + MapName(gunMap));
         }
-        Log("HANDS: viewmodel materials: built skin on " + skinned + ", built gun on " + gunned + ", kept "
-            + kept + ", shader " + (vmShader != null ? vmShader.name : "NONE"));
 
         // The model is authored at whatever unit its author used, and the rig has to end up the size of a
         // real rifle in front of a real camera. This gltf measures its rifle at 1.38 m in the mesh and its
         // arms at 0.66 m across, and its scene root carries a scale of 100: the estimate below is that
-        // product, and it is only an estimate, because a skinned mesh is drawn through its bones and not
-        // through its own node. CheckDrawnSize() measures what is really drawn a frame later and corrects
-        // this if the two disagree. Both numbers go to the steps file.
+        // product, and it is only a starting point, because a skinned mesh is drawn through its bones and
+        // not through its own node. CheckDrawnSize() measures what is really drawn a frame later and
+        // corrects this to one metre whatever this estimate said. Both numbers go to the overlay.
         if (gunRenderers.Length > 0 && gunRenderers[0] != null)
         {
             Mesh gm = null;
@@ -364,8 +439,8 @@ public class HandsRig : MonoBehaviour
                     + ", estimate " + world.ToString("F2") + " m drawn");
                 if (world > 0.05f)
                 {
-                    modelScale = Mathf.Clamp(0.94f / world, 0.0005f, 1.5f);
-                    Log("HANDS: model scale " + modelScale.ToString("F4") + " (rifle 0.94 m before the viewmodel scale)");
+                    modelScale = Mathf.Clamp(1.00f / world, 0.0002f, 8f);
+                    Log("HANDS: model scale estimate " + modelScale.ToString("F4") + " (rifle 1.00 m before the viewmodel scale)");
                 }
                 else Log("HANDS: rifle mesh estimate " + world.ToString("F3") + " m, too small to scale from, waiting for the drawn size");
             }
@@ -731,6 +806,12 @@ public class HandsRig : MonoBehaviour
         Vector3 target = Vector3.Lerp(HipSight, AdsSight, aim);
         Vector3 now = camT.InverseTransformPoint(rifleBody.TransformPoint(rearLocal));
         transform.position += camT.TransformVector(target - now);
+
+        // 4. never inside the man holding it: if the receiver lands closer to the eye than a rifle can sit
+        // and still be in front of the player's own body, it is pushed out along the camera axis. The step
+        // is measured from where the rig is now, so once it lands the next frame adds nothing.
+        recZ = camT.InverseTransformPoint(rifleBody.position).z;
+        if (recZ < 0.18f) { transform.position += camT.forward * (0.18f - recZ); recZ = 0.18f; }
         // five lines over the first ten seconds: the same rear sight position every time is what a rig that
         // stays put looks like in the log, and a rig that is still sliding shows it moving
         placeLogT -= Time.deltaTime;
@@ -748,9 +829,11 @@ public class HandsRig : MonoBehaviour
     void LateUpdate()
     {
         if (!ready) return;
-        // the drawn size can only be measured after the mesh has been skinned once, so it is checked a
-        // few frames in rather than at build time
-        if (!sizeChecked && ++framesSeen > 20) { sizeChecked = true; CheckDrawnSize(); }
+        // the drawn size can only be measured after the mesh has been skinned once, so it is measured a
+        // frame in and then three more times in case the first measurement landed before the pose settled.
+        // Each pass divides out every scale above the model, so a pass that finds the size already right
+        // changes nothing, and the four passes converge on one metre.
+        if (sizeChecks < 4 && ++framesSeen > 1) { framesSeen = 0; sizeChecks++; sizeChecked = sizeChecks >= 4; CheckDrawnSize(); }
         // the arms first, so the rifle they hold is where it really is before the sights are lined up
         if (retarget != null && retarget.ok) retarget.Tick(Time.deltaTime, rIdle, rWalk, rRun, rReload);
         if (want == Grip.Rifle && sightsBound) Place();
@@ -790,19 +873,27 @@ public class HandsRig : MonoBehaviour
     {
         if (gunRenderers == null || gunRenderers.Length == 0 || gunRenderers[0] == null) return;
         Bounds b = gunRenderers[0].bounds;
-        float longest = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
+        float drawn = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
         float rigK = Mathf.Max(0.0001f, transform.lossyScale.x);
-        float modelLength = longest / rigK;
-        Log("HANDS: drawn rifle " + longest.ToString("F2") + " m in the world, rig scale " + rigK.ToString("F3")
-            + ", so the model measures " + modelLength.ToString("F2") + " m");
-        if (modelLength < 0.01f) return;
-        float want = 0.94f / modelLength;
-        if (Mathf.Abs(want - 1f) > 0.25f)
+        // what the model measures on its own, with every scale above it divided out: the rig bias, the fov
+        // compensation, and whatever the gltf's own scene nodes carry. This is the number that is
+        // independent of the hierarchy, which is the whole point of measuring instead of estimating.
+        float modelLen = drawn / rigK;
+        if (modelLen < 0.02f)
         {
-            modelScale = Mathf.Clamp(modelScale * want, 0.0005f, 2f);
-            root.localScale = Vector3.one * (Poses[(int)shown].scale * modelScale);
-            Log("HANDS: drawn size disagreed with the estimate, model scale is now " + modelScale.ToString("F5"));
+            sizeInfo = "LEN model " + modelLen.ToString("F2") + "m too small to scale from";
+            return;
         }
+        // one metre of rifle in the model, whatever the scene scale says. The drawn length is the model
+        // length times every scale above it, so correcting the model is the only form of this that stays
+        // right when a parent scale changes.
+        modelScale = Mathf.Clamp(modelScale * (1f / modelLen), 0.0002f, 8f);
+        root.localScale = Vector3.one * (Poses[(int)shown].scale * modelScale);
+        sizeInfo = "LEN model " + modelLen.ToString("F2") + "m -> 1.00m, rig x" + rigK.ToString("F2")
+                 + ", scale " + modelScale.ToString("F4");
+        Log("HANDS: drawn rifle " + drawn.ToString("F2") + " m in the world, rig scale " + rigK.ToString("F3")
+            + ", so the model measures " + modelLen.ToString("F2") + " m, corrected to 1.00 m (model scale "
+            + modelScale.ToString("F4") + ")");
     }
 
     // A texture from the model's own folder. The typed load is tried first and the untyped one after it,
