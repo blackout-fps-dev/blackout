@@ -3215,16 +3215,28 @@ public partial class FpsGame : MonoBehaviour
                     if (e.stT > 1.2f) { e.st = AIState.Advance; e.stT = 0f; }
                     break;
                 default:
-                    // ADVANCE with nothing in sight walked to lastKnown, and at spawn lastKnown is his
-                    // own home point: the distance test then failed and the whole squad stood at its
-                    // spawns until somebody happened to walk into its line of sight. That is the
-                    // "they are standing, they are not running" in the screenshot. With no contact for
-                    // nine seconds he hunts now - the player's position, through the waypoint graph.
-                    bool huntsNow = e.lastSeen > 9f && cc != null;
+                    // NO MORE OMNISCIENCE. This line used to hand the whole squad the player's true
+                    // position nine seconds after losing him, so a man who had never seen or heard
+                    // anything walked straight to where the player was standing. What he gets now is
+                    // the last place he has a reason to believe in, and that belief expires: inside
+                    // twelve seconds it is a search of the ground around it, with each man taking his
+                    // own quarter of the ring instead of the squad piling onto one point, and after
+                    // that he has nothing and goes back to his post.
+                    // PLAYTEST: the twelve-second expiry and the nine-metre search ring are first
+                    // guesses. The real fix is a mission objective to advance on; until the game has
+                    // one, home is where a man with no information belongs.
+                    bool hasRecentInfo = e.lastSeen < 12f;
+                    bool huntsNow = hasRecentInfo && cc != null;
                     if (huntsNow && !e.hunted) SoldierVoice.Say(SoldierVoice.Line.Backup);
                     e.hunted = huntsNow;
                     hunting = huntsNow;
-                    var advGoal = hunting ? cc.transform.position : e.lastKnown;
+                    Vector3 advGoal;
+                    if (hasRecentInfo)
+                    {
+                        float sAng = (e.pair * 2 + (e.pairShooter ? 0 : 1)) * 90f + 45f;
+                        advGoal = e.lastKnown + (Quaternion.Euler(0f, sAng, 0f) * Vector3.forward) * 9f;
+                    }
+                    else advGoal = e.home;
                     // SQUAD ADVANCE. Four men handed the same point walk the same line and arrive as
                     // one clump, which reads as a single body with four heads. Each man now takes a
                     // slot on a line abreast around the squad's anchor - two metres apart, centred on
