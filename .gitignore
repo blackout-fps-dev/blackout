@@ -1,3 +1,4 @@
+# ---- standard Unity ignores ----
 [Ll]ibrary/
 [Tt]emp/
 [Oo]bj/
@@ -5,16 +6,53 @@
 [Bb]uilds/
 [Ll]ogs/
 [Uu]ser[Ss]ettings/
+[Mm]emoryCaptures/
+[Rr]ecordings/
+[Ee]xportedObj/
+
+# Never ignore Asset meta data
+!/[Aa]ssets/**/*.meta
+
+# Visual Studio / Rider / VS Code
+.vs/
+.vsconfig
+.idea/
+.vscode/
 *.csproj
-*.sln
-*.user
 *.unityproj
+*.sln
+*.suo
+*.user
+*.userprefs
 *.pidb
 *.booproj
 *.svd
-.vs/
-.idea/
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+
+# Unity3D generated
+sysinfo.txt
+*.stackdump
+crashlytics-build.properties
+*.unitypackage
+*.tmp
+*.bak
+
+# OS
 .DS_Store
+Thumbs.db
+
+# Build output that is not source
+*.apk
+*.aab
+*.ipa
+
+# Android gradle scratch
+.gradle/
+Assets/Plugins/Android/*.apk
+Assets/Plugins/Android/*.aab
 
 # generated launcher icon sizes
 Assets/AppIcons/
