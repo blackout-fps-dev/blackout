@@ -6881,7 +6881,7 @@ public partial class FpsGame : MonoBehaviour
     bool ParaBtn(Rect r, string label, bool primary, bool chevron)
     {
         var e = Event.current; int id = 3000 + (int)(r.x * 7 + r.y * 13);
-        bool inside = r.Contains(ToUi(e.mousePosition)), click = false;
+        bool inside = r.Contains(e.mousePosition), click = false;
         if (TapDownIn(r)) { pressId = id; click = true; e.Use(); }
         if (TapReleased && pressId == id) pressId = 0;
         bool down = pressId == id;
@@ -6980,7 +6980,7 @@ public partial class FpsGame : MonoBehaviour
     bool UiBtn(Rect r, string label, string icon, bool accent)
     {
         var e = Event.current; int id = 1000 + (int)(r.x * 7 + r.y * 13);
-        bool inside = r.Contains(ToUi(e.mousePosition)), click = false;
+        bool inside = r.Contains(e.mousePosition), click = false;
         if (TapDownIn(r)) { pressId = id; click = true; e.Use(); }
         if (TapReleased && pressId == id) pressId = 0;
         bool down = pressId == id;
@@ -7024,7 +7024,7 @@ public partial class FpsGame : MonoBehaviour
         if (TapDownIn(hit)) { activeSlider = id; e.Use(); }
         if (activeSlider == id && (e.type == EventType.MouseDrag || e.type == EventType.MouseDown || tapHeld))
         {
-            Vector2 cur = tapHeld ? PointerPosUi : ToUi(e.mousePosition);
+            Vector2 cur = tapHeld ? PointerPosUi : e.mousePosition;
             float t = Mathf.Clamp01((ToUi(cur).x - tr.x) / tr.width);
             v = Mathf.Lerp(min, max, rt ? 1f - t : t); e.Use();
         }
@@ -7104,6 +7104,7 @@ public partial class FpsGame : MonoBehaviour
             case St.Over: DrawOver(); break;
         }
         if (Blackout.Cinematics.CinemaHooks.Active) DrawCineSub();
+        if (state == St.Menu || state == St.Title || state == St.Splash) DrawTapDiag();
         BlackoutProbe.End(state.ToString());
     }
 
@@ -7530,7 +7531,7 @@ public partial class FpsGame : MonoBehaviour
     bool B3Row(Rect r, string label, bool sel, bool big)
     {
         var e = Event.current; int id = 5000 + Mathf.RoundToInt(r.y * 11f);
-        bool inside = r.Contains(ToUi(e.mousePosition)), click = false;
+        bool inside = r.Contains(e.mousePosition), click = false;
         if (TapDownIn(r)) { pressId = id; click = true; e.Use(); }
         if (TapReleased && pressId == id) pressId = 0;
         if (inside) menuHover = id;
@@ -7774,7 +7775,7 @@ public partial class FpsGame : MonoBehaviour
             Txt(new Rect(card.x + 12, card.y + card.height * 0.775f, card.width - 24, card.height * 0.14f), line, sSmall, FS(0.021f), new Color(1f, 1f, 1f, 0.52f), TextAnchor.MiddleLeft);
             // The pack is only his to choose from outside the campaign, where the mission decides what he
             // carries: a card that could be tapped there would promise a choice the match does not honour.
-            if (!InCampaign && ev.type == EventType.MouseDown && card.Contains(ToUi(ev.mousePosition)))
+            if (!InCampaign && ev.type == EventType.MouseDown && card.Contains(ev.mousePosition))
             {
                 if (i != curW) { curW = i; PlayerPrefs.SetInt("bl_weapon", i); }
                 ev.Use(); PlayUi();

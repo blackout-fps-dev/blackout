@@ -133,7 +133,7 @@ public partial class FpsGame
     bool BkItem(Rect r, string label, bool selected, bool chevron, bool disabled = false, string tag = null)
     {
         var e = Event.current;
-        bool over = r.Contains(ToUi(e.mousePosition)) && !disabled;
+        bool over = r.Contains(e.mousePosition) && !disabled;
         if (disabled) selected = false;
         if (selected)
         {
@@ -189,7 +189,7 @@ public partial class FpsGame
     bool BkBtn(Rect r, string label, bool primary)
     {
         var e = Event.current;
-        bool over = r.Contains(ToUi(e.mousePosition));
+        bool over = r.Contains(e.mousePosition);
         var edge = primary ? Bk.Amber : Bk.Dim(0.34f);
         Fill(r, primary ? new Color(Bk.Amber.r, Bk.Amber.g, Bk.Amber.b, over ? 0.16f : 0.06f)
                         : new Color(1f, 1f, 1f, over ? 0.08f : 0.03f));
@@ -222,7 +222,7 @@ public partial class FpsGame
         if (TapReleased && on) { activeSlider = 0; on = false; }
         if (on && (e.type == EventType.MouseDrag || e.type == EventType.MouseDown || tapHeld))
         {
-            float px = (tapHeld ? PointerPosUi : ToUi(e.mousePosition)).x;
+            float px = (tapHeld ? PointerPosUi : e.mousePosition).x;
             v = Mathf.Lerp(min, max, Mathf.Clamp01((px - track.x) / track.width));
             e.Use();
             return true;
@@ -284,7 +284,7 @@ public partial class FpsGame
         {
             var b = new Rect(r.x + i * seg, r.y + r.height * 0.18f, seg - r.width * 0.008f, r.height * 0.64f);
             bool on = i == idx;
-            bool over = b.Contains(ToUi(e.mousePosition));
+            bool over = b.Contains(e.mousePosition);
             Fill(b, on ? new Color(Bk.Amber.r, Bk.Amber.g, Bk.Amber.b, 0.85f) : new Color(1f, 1f, 1f, over ? 0.10f : 0.04f));
             float t = Mathf.Max(1f, b.height * 0.03f);
             var edge = on ? Bk.Amber : Bk.Dim(0.30f);

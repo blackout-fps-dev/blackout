@@ -659,7 +659,7 @@ public partial class FpsGame
     {
         float W = Screen.width, H = Screen.height;
         CrimsonBack(0.88f);
-        if (UiBtn(new Rect(W * 0.03f, H * 0.04f, H * 0.11f, H * 0.11f), "", "back", false)) { SetState(St.Menu); return; }
+        if (UiBtn(new Rect(W * 0.03f, H * 0.04f, H * 0.11f, H * 0.11f), "", "back", false)) { LookDone(); SetState(St.Menu); return; }
         Txt(new Rect(0, H * 0.035f, W, H * 0.09f), Loc.T("front.custom"), sBig, FS(0.050f), CInk, TextAnchor.MiddleCenter);
         Divider(W * 0.5f, H * 0.145f, W * 0.026f, Mathf.Max(2f, H * 0.005f), CRedHot);
 
@@ -676,9 +676,6 @@ public partial class FpsGame
             new Color(1f, 1f, 1f, 0.55f), TextAnchor.MiddleCenter);
         // drag across the stage turns him
         var e = Event.current;
-        if (TapDownIn(pr)) activeSlider = 74;
-        if (activeSlider == 74 && (e.type == EventType.MouseDrag || e.type == EventType.MouseDown)) pvYawTo += e.delta.x * 0.7f;
-        if (TapReleased && activeSlider == 74) activeSlider = 0;
 
         // the controls, one column on the left
         float lx = W * 0.035f, cw = W * 0.665f, y = H * 0.175f, rh = H * 0.088f;
@@ -703,7 +700,7 @@ public partial class FpsGame
             RBox(sr, LookColors[i], 3);
             bool sel = i == lookColor;
             if (sel) RBox(new Rect(sr.x - 3f, sr.y - 3f, sr.width + 6f, sr.height + 6f), new Color(CRedHot.r, CRedHot.g, CRedHot.b, 0.95f), 4);
-            bool inside = sr.Contains(ToUi(e.mousePosition));
+            bool inside = sr.Contains(e.mousePosition);
             if (inside && e.type == EventType.MouseDown) { lookColor = i; SaveLook(); PlayUi(); e.Use(); }
             if (sel)
             {
@@ -736,6 +733,11 @@ public partial class FpsGame
         y = H * 0.845f;
         if (ParaBtn(new Rect(lx + bw + 16f, y, bw, rh * 0.86f), Loc.T("front.save"), true, false)) { SaveLook(); LookDone(); PlayUi(); SetState(St.Menu); }
         if (ParaBtn(new Rect(lx, y, bw, rh * 0.86f), Loc.T("front.back"), false, true)) { SaveLook(); LookDone(); SetState(St.Menu); }
+        // the drag is claimed last: the stage is large enough to sit under the column on a portrait
+        // screen, and a press claimed by a backdrop is a press the buttons never see
+        if (TapDownIn(pr)) activeSlider = 74;
+        if (activeSlider == 74 && (e.type == EventType.MouseDrag || e.type == EventType.MouseDown)) pvYawTo += e.delta.x * 0.7f;
+        if (TapReleased && activeSlider == 74) activeSlider = 0;
     }
 
     // A section head that speaks the same icon language as the menu rows: the solid mark sits on the
