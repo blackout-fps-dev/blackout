@@ -52,7 +52,7 @@ public class HandsRig : MonoBehaviour
         new Pose { pos = new Vector3(0.15f, -0.21f, 0.42f), eul = Vector3.zero, aimPos = new Vector3(0.00f, -0.10f, 0.34f), scale = 1f, rifle = false },
     };
 
-    Transform root, camT, headCam, muzzleT, rifleBody;
+    Transform root, scaleRoot, camT, headCam, muzzleT, rifleBody;
     Animator anim;
     HandsAnim poseAnim;
     Renderer[] gunRenderers;
@@ -126,6 +126,7 @@ public class HandsRig : MonoBehaviour
     // ended with, whether its colour map is really bound and how big it is, the rifle's measured length,
     // and how far the receiver sits from the eye. No logs have to come off the phone for any of it.
     Renderer armShown, gunShown;
+    Quaternion handInRifle; bool handInRifleOk;
     string texInfo = "TEX -", sizeInfo = "LEN -";
     int sizeChecks;
     float recZ = -1f;
@@ -174,6 +175,7 @@ public class HandsRig : MonoBehaviour
                 "RIG " + (ready ? "up" : "NONE") + " sights " + (sightsBound ? "ok" : "NO")
                     + " rrend " + (gunRenderers != null ? gunRenderers.Length : 0)
                     + " clip " + (poseAnim != null && poseAnim.ok ? "ok" : "NO")
+                    + " wrist " + (handInRifleOk ? "snap" : "NO")
                     + " inView " + (InView ? "Y" : "N"),
                 "ARM " + Describe(armShown),
                 "GUN " + Describe(gunShown),
@@ -192,13 +194,20 @@ public class HandsRig : MonoBehaviour
         if (m == null) return "NULL material";
         var t = m.mainTexture;
         return Short(m.name) + " | " + (m.shader != null ? Short(m.shader.name) : "noShader")
-             + " | " + (t == null ? "tex NONE" : "tex " + Short(t.name) + " " + t.width + "x" + t.height)
+             + " | " + (t == null ? "tex NONE" : "tex " + Short(t.name) + " " + t.width + "x" + t.height + " " + FormatOf(t))
              + (m.HasProperty("_Metallic") ? " m" + m.GetFloat("_Metallic").ToString("F2") : "");
     }
     static string Short(string s)
     {
         if (string.IsNullOrEmpty(s)) return "?";
         return s.Length <= 16 ? s : s.Substring(0, 16);
+    }
+    // the format the map really arrived in on this device, which is the one import setting that can turn
+    // a map that loads on the desktop into something the gpu cannot sample
+    static string FormatOf(Texture t)
+    {
+        var t2 = t as Texture2D;
+        return t2 == null ? "" : t2.format.ToString();
     }
     static string MapName(Texture t)
     {
@@ -280,7 +289,14 @@ public class HandsRig : MonoBehaviour
         // it, so a real animation and the sight correction never write the same transform.
         poseGo = new GameObject("HandsPose");
         poseGo.transform.SetParent(transform, false);
-        root.SetParent(poseGo.transform, false);
+        // The normalisation scale lives on a node of its own, with nothing else writing it: the model root
+        // is left at the scale it was authored with, and the viewmodel bias and the fov compensation stay
+        // on the rig above. One transform, one owner, so a change to any of the three cannot quietly undo
+        // another, and the measurement below always has a known frame to measure in.
+        var scaleGo = new GameObject("WeaponScaleRoot");
+        scaleRoot = scaleGo.transform;
+        scaleRoot.SetParent(poseGo.transform, false);
+        root.SetParent(scaleRoot, false);
 
         // the model's own camera reference and muzzle: the first is what places the rig, the second is
         // where the flash and the tracer leave from, so neither is a guessed offset
@@ -301,6 +317,18 @@ public class HandsRig : MonoBehaviour
             if (armR == null && t.name.StartsWith("Arm_R")) armR = t;
             if (foreArmR == null && t.name.StartsWith("Forearm_R")) foreArmR = t;
         }
+
+        // The artist held the foregrip in the bind pose, so the wrist's rotation in the rifle's own frame
+        // is the authored grip and is captured here, before anything moves the rig. The support IK below
+        // puts the hand ON the grip point; this is what turns the wrist the way the artist had it, instead
+        // of leaving whatever rotation the clip happened to leave and guessing an offset by eye.
+        if (rifleBody != null && handBoneL != null)
+        {
+            handInRifle = Quaternion.Inverse(rifleBody.rotation) * handBoneL.rotation;
+            handInRifleOk = true;
+            Log("HANDS: authored left wrist captured, " + handInRifle.eulerAngles.ToString("F1") + " in rifle space");
+        }
+        else Log("HANDS: no authored left wrist to capture (rifle " + (rifleBody != null) + ", hand " + (handBoneL != null) + ")");
 
         anim = inst.GetComponentInChildren<Animator>();
         if (anim == null) anim = inst.AddComponent<Animator>();
@@ -445,7 +473,7 @@ public class HandsRig : MonoBehaviour
                 else Log("HANDS: rifle mesh estimate " + world.ToString("F3") + " m, too small to scale from, waiting for the drawn size");
             }
         }
-        root.localScale = Vector3.one * modelScale;
+        if (scaleRoot != null) scaleRoot.localScale = Vector3.one * modelScale;
 
         // the night level leaves the viewmodel in shadow, so the hands read as black gloves even with the
         // right material on them: a short range light on the camera puts light on the gun and the hands
@@ -652,7 +680,7 @@ public class HandsRig : MonoBehaviour
         var p = Poses[(int)g];
         fromPos = transform.localPosition; fromEul = transform.localEulerAngles;
         toPos = p.pos; toEul = p.eul;
-        root.localScale = Vector3.one * (p.scale * modelScale);
+        if (scaleRoot != null) scaleRoot.localScale = Vector3.one * (p.scale * modelScale);
         blendT = instant ? 1f : 0f;
         shown = g;
         // the model's rifle is drawn for the rifle grip only: the game's rifle mesh steps aside for it,
@@ -846,6 +874,11 @@ public class HandsRig : MonoBehaviour
             // the rifle's own grip point, carried with the rifle, when this rig is holding it
             if (supportAuthored && supportLocalOk && rifleBody != null) at = rifleBody.TransformPoint(supportLocal);
             TwoBone(upArmL, foreArmL, handBoneL, at, pole);
+            // and the wrist is turned the way the artist had it in the bind pose, in the rifle's own frame.
+            // TwoBone only moves the hand to the grip point; without this the hand can arrive at the right
+            // place facing the wrong way, which is a hand lying against the foregrip instead of holding it.
+            if (supportAuthored && handInRifleOk && rifleBody != null)
+                handBoneL.rotation = rifleBody.rotation * handInRifle;
         }
         if (backT > 0f)
         {
@@ -865,20 +898,23 @@ public class HandsRig : MonoBehaviour
         return "NONE";
     }
 
-    // What the rifle really measures once it is drawn: the renderer's own world bounds, which are the
-    // skinned vertices after every parent scale in the model. The build-time estimate above multiplies
-    // the mesh bounds by the hierarchy scale and can be wrong for a skinned mesh, so the two numbers are
-    // compared once, a frame in, and the model is corrected if they disagree by more than a quarter.
+    // What the rifle really measures once it is drawn: the renderer's own world bounds, taken into the
+    // scale node's frame, so every scale above the model is already divided out. The build-time estimate
+    // multiplies the mesh bounds by the hierarchy scale and is only a starting point for a skinned mesh,
+    // so this runs a frame in, after the first skinning and after the retarget, and then three more times.
     void CheckDrawnSize()
     {
         if (gunRenderers == null || gunRenderers.Length == 0 || gunRenderers[0] == null) return;
         Bounds b = gunRenderers[0].bounds;
         float drawn = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
         float rigK = Mathf.Max(0.0001f, transform.lossyScale.x);
-        // what the model measures on its own, with every scale above it divided out: the rig bias, the fov
-        // compensation, and whatever the gltf's own scene nodes carry. This is the number that is
-        // independent of the hierarchy, which is the whole point of measuring instead of estimating.
-        float modelLen = drawn / rigK;
+        // The box is taken into the scale node's own frame rather than divided by one axis of the rig
+        // scale: that frame sits below the rig, so the rig bias, the fov compensation and the pose clip are
+        // already out of it, and it is the frame the normalisation factor acts in. What is left is the
+        // model's own metres, the 100x nodes the gltf carries inside it included.
+        if (scaleRoot == null) return;
+        Vector3 ls = scaleRoot.InverseTransformVector(b.size);
+        float modelLen = Mathf.Max(Mathf.Abs(ls.x), Mathf.Max(Mathf.Abs(ls.y), Mathf.Abs(ls.z)));
         if (modelLen < 0.02f)
         {
             sizeInfo = "LEN model " + modelLen.ToString("F2") + "m too small to scale from";
@@ -887,8 +923,8 @@ public class HandsRig : MonoBehaviour
         // one metre of rifle in the model, whatever the scene scale says. The drawn length is the model
         // length times every scale above it, so correcting the model is the only form of this that stays
         // right when a parent scale changes.
-        modelScale = Mathf.Clamp(modelScale * (1f / modelLen), 0.0002f, 8f);
-        root.localScale = Vector3.one * (Poses[(int)shown].scale * modelScale);
+        modelScale = Mathf.Clamp(1f / modelLen, 0.0002f, 8f);
+        scaleRoot.localScale = Vector3.one * (Poses[(int)shown].scale * modelScale);
         sizeInfo = "LEN model " + modelLen.ToString("F2") + "m -> 1.00m, rig x" + rigK.ToString("F2")
                  + ", scale " + modelScale.ToString("F4");
         Log("HANDS: drawn rifle " + drawn.ToString("F2") + " m in the world, rig scale " + rigK.ToString("F3")

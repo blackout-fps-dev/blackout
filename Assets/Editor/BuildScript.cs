@@ -121,6 +121,10 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         try { Loc.Load(); } catch (System.Exception e) { Debug.LogWarning("LocCheck: " + e.Message); }
         try { ExtractArmsClips(); } catch (System.Exception e) { Debug.LogWarning("ARMCLIPS: " + e.Message); }
         try { ExtractMixamoClips(); } catch (System.Exception e) { Debug.LogWarning("MIXCLIPS: " + e.Message); }
+        // the viewmodel maps are the surface that kept coming back white on the phone, and this project
+        // does not commit .meta files, so their import settings are whatever the build machine generates.
+        // They are pinned here on every build, and the build log says what each one really became.
+        try { HandsTextureImport.Run(); } catch (System.Exception e) { Debug.LogWarning("HANDSTEX: " + e.Message); }
         try { BuildTemplateArmsAnimator(); } catch (System.Exception e) { Debug.LogWarning("TPLARMS: " + e.Message); }
         // the soldier's clips are not in the tree as assets: they are baked here from the Mixamo files
         // into Resources, where Models.cs looks for them by name
