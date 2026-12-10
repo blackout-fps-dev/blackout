@@ -122,12 +122,20 @@ public class BlackoutEgyptBlockBuilder : EditorWindow
         // folder the database does not know fails without throwing, which is how the street block
         // ended up "not written" on a build machine while working by hand.
         AssetDatabase.Refresh();
+        // Directory.CreateDirectory above makes the folders on disk, and the AssetDatabase can still
+        // refuse to register an empty one: a prefab or a material saved into a folder the database
+        // does not know fails without throwing, which is what has been failing every build since #70
+        // with "BlackoutEgyptBlock.prefab was not written". AssetDatabase.CreateFolder registers the
+        // folder properly, and the placeholder file keeps it from ever being empty again.
         foreach (var dir in new[] { MatDir, PrefabDir, SceneDir })
         {
             if (AssetDatabase.IsValidFolder(dir)) continue;
-            Debug.LogError("CITY: " + dir + " still unknown to the AssetDatabase after creating it");
-            Directory.CreateDirectory(dir);
+            if (!AssetDatabase.IsValidFolder(Root)) AssetDatabase.CreateFolder("Assets", "BlackoutCity");
+            string leaf = dir.Substring(dir.LastIndexOf('/') + 1);
+            string made = AssetDatabase.CreateFolder(Root, leaf);
             AssetDatabase.Refresh();
+            Debug.Log("CITY: folder " + dir + " registered as " + (string.IsNullOrEmpty(made) ? "FAILED" : made));
+            if (!AssetDatabase.IsValidFolder(dir)) Debug.LogError("CITY: " + dir + " still unknown to the AssetDatabase after creating it");
         }
 
         if (!LoadFacadeKit())
