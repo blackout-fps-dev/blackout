@@ -2818,6 +2818,13 @@ public partial class FpsGame : MonoBehaviour
         // soldier loop below it was called eight times for the same frame, and it only did its work
         // on the first of them because of its own timer. It runs once here, before anybody reads it.
         UpdateDirector(dt);
+        if (cc != null)
+        {
+            var pnow = cc.transform.position;
+            if (pPrevOk && dt > 0.0001f)
+                pSpeed = Mathf.Lerp(pSpeed, new Vector3(pnow.x - pPrev.x, 0f, pnow.z - pPrev.z).magnitude / dt, Mathf.Clamp01(dt * 12f));
+            pPrev = pnow; pPrevOk = true;
+        }
         if (Time.time > aiReportT)
         {
             aiReportT = Time.time + 3f;
@@ -3366,7 +3373,16 @@ public partial class FpsGame : MonoBehaviour
                     e.shootCd = baseCd * Mathf.Lerp(1.35f, 0.72f, aiAggro) * (e.temper == 0 ? 0.85f : 1.18f) * (e.rageT > 0f ? 0.75f : 1f);
                     float clsSpread = e.cls == 1 ? 0.12f : e.cls == 2 ? 0.85f : e.cls == 3 ? 0.75f : (e.st == AIState.Suppress ? 0.9f : 0.45f);
                     float spread = clsSpread * Mathf.Lerp(1.3f, 0.75f, aiAggro);
-                    var aim = tp + Vector3.up * 1.15f + new Vector3(UnityEngine.Random.Range(-spread, spread), UnityEngine.Random.Range(-0.35f, 0.35f), UnityEngine.Random.Range(-spread, spread));
+                    // MOTION ERROR. A running man is a harder target than a standing one, and the
+                    // squad had no model for that at all. The aim point now carries a lateral error
+                    // that grows with the player's speed and never goes away, plus the class spread,
+                    // which tightens over the first second and a half of held sight.
+                    // PLAYTEST: 0.08 m of error per metre per second, capped at 0.7 m, and the sight
+                    // curve reaching 45 percent of the base spread are first guesses
+                    float motionError = Mathf.Clamp(pSpeed * 0.08f, 0f, 0.7f);
+                    float sightK = Mathf.Clamp01((Time.time - e.engagedAt) / 1.4f);
+                    float aimError = spread * Mathf.Lerp(1f, 0.45f, sightK) + motionError;
+                    var aim = tp + Vector3.up * 1.15f + new Vector3(UnityEngine.Random.Range(-aimError, aimError), UnityEngine.Random.Range(-0.35f, 0.35f), UnityEngine.Random.Range(-aimError, aimError));
                     e.firedAt = Time.time;
                     teamLastShot[e.team] = Time.time;
                     fireToken[slot] = Time.time + 0.45f;
@@ -3405,6 +3421,13 @@ public partial class FpsGame : MonoBehaviour
                     // a firefight is loud: the rest of his squad comes to look, and so does the other one
                     HearNoise(e.t.position, 34f, 0.75f);
                     float hitP = Mathf.Clamp(0.60f - d * 0.010f, 0.12f, 0.5f) * (e.st == AIState.Suppress ? 0.6f : 1f);
+                    // THE MOTION ERROR HAS TO REACH THE HIT ROLL, or it only moves the tracer and a
+                    // sprinter is hit exactly as often as a man standing still. It is taken on its
+                    // own and not out of the aim point, so the class spread that was already tuned
+                    // keeps the accuracy it had: a standing player is hit exactly as often as before,
+                    // and only movement takes anything away.
+                    // PLAYTEST: free below 0.12 m of motion error, worth nothing at 0.67 m
+                    hitP *= Mathf.Clamp01(1f - Mathf.Max(0f, motionError - 0.12f) / 0.55f);
                     if (e.cls == 1) hitP = Mathf.Clamp(0.85f - d * 0.004f, 0.25f, 0.8f);   // the sniper is meant to reach
                     else
                     {
@@ -3894,6 +3917,10 @@ public partial class FpsGame : MonoBehaviour
     // AI director: it reads how the player is actually doing (accuracy, health, kills) and moves the
     // whole enemy team between cautious and aggressive instead of running one fixed difficulty.
     float aiAggro = 0.82f, aiDirT, dmgTaken; int shotsFired, shotsHit;
+    // the player's ground speed, measured from his own movement. A man crossing open ground at a
+    // run is a harder thing to hit than a man standing still, and the squad had no idea of it: every
+    // round was aimed at the point he occupied on the frame it was fired.
+    Vector3 pPrev; bool pPrevOk; float pSpeed;
     // He asked for the Call of Duty tempo: they come at you and get round you, and they still use
     // cover instead of standing in the open. aiAggro is the one number that decides how far the team
     // leans that way, and the floor is what keeps a director that reads a struggling player from
