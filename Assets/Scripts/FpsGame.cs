@@ -1,7 +1,9 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using UnityEngine;
+using UnityEngine.Networking;
 using UnityEngine.Video;
 
 // First-person shooter skeleton. Everything is built from code at startup so the
@@ -316,52 +318,115 @@ public partial class FpsGame : MonoBehaviour
     }
 
     // ---------------------------------------------------------------- launch intro
-    // The five second clip plays once on every launch, before the start screen. It is WebM (VP8),
-    // not MP4: the build machine's importer reads the mp4 the clip was sent as as "Error while
-    // reading movie" and leaves an empty asset behind, which is what killed builds 71 and 72. The thirty second
-    // IntroSeq is not on this path: it belongs to the first chapter of the campaign, so a player who
-    // only wants a match does not sit through thirty five seconds every time.
+    // The five second clip plays once on every launch, before the start screen. It lives in
+    // Assets/StreamingAssets, not in Resources, and the player reads it from a plain file: Unity never
+    // imports it as a video asset, so the importer that read the mp4 as "Error while reading movie" and
+    // left an empty asset behind (builds 71 and 72) has nothing to read and nothing to fail. The clip is
+    // WebM (VP8); there is no mp4 anywhere in the tree.
     //
-    // The clip carries its own audio track and it is the same music as the theme, quieter. Playing
-    // both would double it, so the clip is muted and the theme carries the sound, which also means
-    // the MUSIC slider moves it. Flip this one flag if the clip's own mix is wanted instead.
+    // On Android StreamingAssets lives inside the apk and the video player cannot open a jar: path, so
+    // the clip is copied once into persistentDataPath and played from there. If anything in that chain
+    // fails the intro gives up and the splash comes up, instead of holding the player on a black screen.
+    //
+    // The theme carries the sound, so the clip is muted; that also means the MUSIC slider moves it.
     const bool LaunchIntroUsesTheme = true;
-    static VideoClip cLaunchClip;
+    public const string LaunchClipFile = "intro.webm";
+    const float LaunchClipFallbackLen = 5.2f;   // used until the player reports the real length
+    const float LaunchClipGiveUp = 12f;         // no first frame by now: go to the splash
     VideoPlayer vpLaunch;
     RenderTexture rtLaunch;
     float launchT0 = -1f;
+    bool launchPlaying, launchAborted;
 
     void LaunchIntroBegin()
     {
-        if (cLaunchClip == null) cLaunchClip = Resources.Load<VideoClip>("intro_final");
-        if (cLaunchClip == null)
+        launchAborted = false;
+        StartCoroutine(LaunchIntroLoad());
+    }
+
+    // One path for the clip on the device: the launch intro and the menu backdrop both read it here, so
+    // there is one copy, one place to look in the log, and one failure story.
+    public static IEnumerator ClipToDevice(string file, Action<string> done)
+    {
+        string dst = Path.Combine(Application.persistentDataPath, file);
+        if (File.Exists(dst) && new FileInfo(dst).Length > 0L) { done(dst); yield break; }
+        string src = Path.Combine(Application.streamingAssetsPath, file);
+        string url = src.Contains("://") ? src : "file://" + src;
+        using (var req = UnityWebRequest.Get(url))
         {
-            Debug.Log("LAUNCH: no intro clip in Resources, going to the splash");
-            SetState(St.Splash);
-            return;
+            req.downloadHandler = new DownloadHandlerBuffer();
+            yield return req.SendWebRequest();
+            if (req.result != UnityWebRequest.Result.Success)
+            {
+                Debug.LogWarning("CLIP: could not read " + src + " (" + req.error + ")");
+                done(null);
+                yield break;
+            }
+            byte[] bytes = req.downloadHandler.data;
+            try
+            {
+                File.WriteAllBytes(dst, bytes);
+                Debug.Log("CLIP: copied " + file + " to " + dst + " " + bytes.Length + " bytes");
+            }
+            catch (Exception e) { Debug.LogWarning("CLIP: copy failed " + e.Message); }
         }
-        rtLaunch = new RenderTexture((int)cLaunchClip.width, (int)cLaunchClip.height, 0, RenderTextureFormat.ARGB32);
+        done(File.Exists(dst) ? dst : null);
+    }
+
+    IEnumerator LaunchIntroLoad()
+    {
+        string path = null;
+        yield return ClipToDevice(LaunchClipFile, p => path = p);
+        if (launchAborted) yield break;
+        if (string.IsNullOrEmpty(path))
+        {
+            Debug.Log("LAUNCH: no intro clip on the device, going to the splash");
+            LaunchIntroEnd();
+            yield break;
+        }
+        LaunchIntroStart(path);
+    }
+
+    void LaunchIntroStart(string path)
+    {
+        rtLaunch = new RenderTexture(1344, 768, 0, RenderTextureFormat.ARGB32);
         vpLaunch = gameObject.AddComponent<VideoPlayer>();
         vpLaunch.playOnAwake = false;
         vpLaunch.isLooping = false;
         vpLaunch.waitForFirstFrame = true;
+        vpLaunch.skipOnDrop = true;
         vpLaunch.timeReference = VideoTimeReference.Freerun;   // the clip keeps its own clock, never the game's
-        vpLaunch.source = VideoSource.VideoClip;
-        vpLaunch.clip = cLaunchClip;
+        vpLaunch.source = VideoSource.Url;
+        vpLaunch.url = path;
         vpLaunch.renderMode = VideoRenderMode.RenderTexture;
         vpLaunch.targetTexture = rtLaunch;
         vpLaunch.audioOutputMode = LaunchIntroUsesTheme ? VideoAudioOutputMode.None : VideoAudioOutputMode.Direct;
-        vpLaunch.prepareCompleted += vp => Debug.Log("LAUNCH: first frame ready " + (vp.texture != null ? vp.texture.width + "x" + vp.texture.height : "no texture"));
-        vpLaunch.Play();
+        vpLaunch.errorReceived += (vp, msg) => { Debug.LogWarning("LAUNCH: video error " + msg); launchAborted = true; };
+        vpLaunch.prepareCompleted += vp =>
+        {
+            launchPlaying = true;
+            Debug.Log("LAUNCH: first frame ready " + (vp.texture != null ? vp.texture.width + "x" + vp.texture.height : "no texture")
+                      + " len=" + LaunchClipLength().ToString("0.00") + "s");
+        };
+        vpLaunch.Prepare();
         launchT0 = Time.unscaledTime;
         SetState(St.IntroVideo);
-        Debug.Log("LAUNCH: intro " + cLaunchClip.length.ToString("0.0") + "s clip=" + cLaunchClip.width + "x" + cLaunchClip.height + " theme=" + LaunchIntroUsesTheme);
+        Debug.Log("LAUNCH: intro from " + path + " theme=" + LaunchIntroUsesTheme);
+    }
+
+    float LaunchClipLength()
+    {
+        if (vpLaunch != null && vpLaunch.frameRate > 0.01f && vpLaunch.frameCount > 0)
+            return (float)(vpLaunch.frameCount / vpLaunch.frameRate);
+        return LaunchClipFallbackLen;
     }
 
     void LaunchIntroEnd()
     {
+        launchAborted = true;
         if (vpLaunch != null) { vpLaunch.Stop(); Destroy(vpLaunch); vpLaunch = null; }
         if (rtLaunch != null) { rtLaunch.Release(); Destroy(rtLaunch); rtLaunch = null; }
+        launchPlaying = false;
         launchT0 = -1f;
         SetState(St.Splash);
     }
@@ -378,8 +443,13 @@ public partial class FpsGame : MonoBehaviour
             GUI.DrawTexture(new Rect((W - dw) * 0.5f, (H - dh) * 0.5f, dw, dh), rtLaunch, ScaleMode.StretchToFill, false);
         }
         float el = launchT0 > 0f ? Time.unscaledTime - launchT0 : 0f;
-        bool over = el >= (cLaunchClip != null ? cLaunchClip.length : 5f);
-        if (!over && vpLaunch != null && !vpLaunch.isPlaying && el > 0.5f) over = true;
+        bool over = el >= LaunchClipLength() + 0.2f;
+        if (!over && launchPlaying && vpLaunch != null && !vpLaunch.isPlaying && el > 1f) over = true;
+        if (!over && !launchPlaying && el > LaunchClipGiveUp)
+        {
+            Debug.Log("LAUNCH: no first frame in " + el.ToString("0.0") + "s, going to the splash");
+            over = true;
+        }
         bool skip = el > 0.6f && Event.current.type == EventType.MouseDown;
         if (over || skip) LaunchIntroEnd();
     }
@@ -7391,7 +7461,8 @@ public partial class FpsGame : MonoBehaviour
     }
 
     // The boot flow he picked: this logo splash for a second and a half, then one TAP TO START
-    // screen, then the menu. No intro video in the path; intro.webm stays in the project untouched.
+    // screen, then the menu. The intro clip plays before this screen (LaunchIntroBegin); the splash is
+    // also what the player lands on when the clip does not start.
     float splashT0 = -1f;
     void DrawSplash()
     {

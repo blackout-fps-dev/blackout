@@ -11,7 +11,6 @@ using UnityEngine.Video;
 // in the game untouched.
 public class MenuBackdrop : MonoBehaviour
 {
-    const string ClipPath = "intro";
     const int RTW = 320, RTH = 180;
     // seconds into the clip where its own wordmark starts; the backdrop never plays past it
     const float BackdropEnd = 4.8f;
@@ -33,13 +32,6 @@ public class MenuBackdrop : MonoBehaviour
     void Awake()
     {
         inst = this;
-        var clip = Resources.Load<VideoClip>(ClipPath);
-        if (clip == null)
-        {
-            Debug.LogWarning("MENUBG: no intro clip in Resources, the menus fall back to the dimmed game view");
-            enabled = false;
-            return;
-        }
         // ARGB32, not RGB565: five bits a channel, stretched by the bilinear filter, put green and red
         // fringes round every bright edge of the blurred backdrop. The texture is 320x180, so the wider
         // format costs nothing anyone can measure.
@@ -56,10 +48,28 @@ public class MenuBackdrop : MonoBehaviour
         vp.renderMode = VideoRenderMode.RenderTexture;
         vp.targetTexture = rt;
         vp.audioOutputMode = VideoAudioOutputMode.None;
-        vp.clip = clip;
-        vp.Play();
-        ready = true;
-        Debug.Log("MENUBG: intro behind the menus at " + RTW + "x" + RTH + " stretched to the screen, the stretch is the blur, " + clip.length.ToString("F1") + "s loop");
+        vp.errorReceived += (p, msg) => { Debug.LogWarning("MENUBG: video error " + msg); ready = false; };
+        // The clip is no longer a Resources asset: it sits in StreamingAssets and is read from the copy on
+        // the device, the same copy the launch intro plays.
+        StartCoroutine(FpsGame.ClipToDevice(FpsGame.LaunchClipFile, path =>
+        {
+            if (string.IsNullOrEmpty(path))
+            {
+                Debug.LogWarning("MENUBG: no intro clip on the device, the menus fall back to the dimmed game view");
+                enabled = false;
+                return;
+            }
+            vp.source = VideoSource.Url;
+            vp.url = path;
+            vp.prepareCompleted += p =>
+            {
+                ready = true;
+                string len = p.frameRate > 0.01f ? (p.frameCount / p.frameRate).ToString("F1") : "?";
+                Debug.Log("MENUBG: intro behind the menus at " + RTW + "x" + RTH + " stretched to the screen, the stretch is the blur, " + len + "s loop");
+                if (!wantOn) vp.Pause();
+            };
+            vp.Play();
+        }));
     }
 
     // Called every frame from the game loop: playback only runs while a menu is on screen.
