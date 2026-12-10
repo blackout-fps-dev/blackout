@@ -289,10 +289,10 @@ public partial class FpsGame : MonoBehaviour
         StartCoroutine(EndOfFrameBeat());
         BlackoutDiag.TraceOn(25f);
         BlackoutDiag.StepLog("boot enter");
-        // the clip behind the menus is copied out of the apk and prepared by the video player, which
-        // takes a second and a half. Start it here so it is running behind the boot screen instead of
-        // arriving a second after the menu does.
-        MenuBackdrop.Ensure(transform);
+        // The clip behind the menus is no longer started here. It runs on its own VideoPlayer, the
+        // launch intro runs on another, and both read the same file: the second decoder opened while
+        // the first is alive is what can wait for ever inside MediaCodec on a phone. MenuBackdrop now
+        // creates its player from the frame loop, and only once the intro's player is destroyed.
 
         bootStage = "SETTINGS"; yield return null;
         FpsSettings.Load(); LoadAtt(); Progress.Load(); FpsSettings.Apply(); Input.multiTouchEnabled = true;
@@ -411,12 +411,18 @@ public partial class FpsGame : MonoBehaviour
     const float LaunchClipGiveUp = 12f;         // no first frame by now: go to the splash
     VideoPlayer vpLaunch;
     RenderTexture rtLaunch;
+    // true while the launch intro's own VideoPlayer exists. The menu backdrop waits for this to go
+    // false before it opens a second decoder on the same file: phones have a hard limit on hardware
+    // decoder instances, and the second one can wait forever inside MediaCodec.
+    public static bool LaunchVideoAlive;
     float launchT0 = -1f;
     bool launchPlaying, launchAborted;
 
     void LaunchIntroBegin()
     {
         launchAborted = false;
+        // from here until LaunchIntroEnd the intro owns the decoder: the menu backdrop waits
+        LaunchVideoAlive = true;
         StartCoroutine(LaunchIntroLoad());
     }
 
@@ -462,7 +468,7 @@ public partial class FpsGame : MonoBehaviour
     {
         string path = null;
         yield return ClipToDevice(LaunchClipFile, p => path = p);
-        if (launchAborted) yield break;
+        if (launchAborted) { LaunchVideoAlive = false; yield break; }
         if (string.IsNullOrEmpty(path))
         {
             Debug.Log("LAUNCH: no intro clip on the device, going to the splash");
@@ -513,6 +519,7 @@ public partial class FpsGame : MonoBehaviour
         splashT0 = -1f;          // the splash that follows the clip gets its own second and a half
         launchAborted = true;
         if (vpLaunch != null) { vpLaunch.Stop(); Destroy(vpLaunch); vpLaunch = null; }
+        LaunchVideoAlive = false;
         if (rtLaunch != null) { rtLaunch.Release(); Destroy(rtLaunch); rtLaunch = null; }
         launchPlaying = false;
         launchT0 = -1f;

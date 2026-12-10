@@ -31,11 +31,15 @@ public class MenuBackdrop : MonoBehaviour
     // texture, no VideoPlayer, no coroutine, no clip copy - and the menus draw the flat dim background
     // they used before the clip existed. If the menu is alive with this false and hangs with it true,
     // the video player is the cause and this file is where the fix goes.
-    public const bool Enabled = false;
+    public const bool Enabled = true;
 
     public static void Ensure(Transform parent)
     {
         if (!Enabled) return;
+        // one decoder at a time: the launch intro plays the same clip on its own VideoPlayer, and on a
+        // phone a second hardware decoder opened while the first is alive can wait for ever inside
+        // MediaCodec. This waits for the intro's player to be destroyed first.
+        if (FpsGame.LaunchVideoAlive) return;
         if (inst != null) return;
         var go = new GameObject("MenuBackdrop");
         if (parent != null) go.transform.SetParent(parent, false);
