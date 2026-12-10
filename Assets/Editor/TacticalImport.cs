@@ -108,7 +108,9 @@ public static class TacticalImport
     // material still exists with sane constants, because a body with no material is invisible.
     static void MakeMaterial()
     {
-        string basePath = Dir + "/soldier-rigged_basecolor.jpg";
+        // the corrected package ships the base colour as PNG, not JPG: same name, same 2048 set, and the
+        // skin mask is the only thing that changed in it
+        string basePath = Dir + "/soldier-rigged_basecolor.png";
         string normPath = Dir + "/soldier-rigged_normal.jpg";
         string metalPath = Dir + "/soldier-rigged_metallic-roughness_metallic.jpg";
         string roughPath = Dir + "/soldier-rigged_metallic-roughness_roughness.jpg";
