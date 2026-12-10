@@ -57,7 +57,7 @@ public static class BlackoutProbe
         int od = GUI.depth;
         GUI.depth = -1000;
 
-        var r = new Rect(6f, 6f, 300f, 212f);
+        var r = new Rect(6f, 6f, 300f, 252f);
         var white = Texture2D.whiteTexture;
         var old = GUI.color;
         GUI.color = new Color(0f, 0f, 0f, 0.72f);
@@ -73,31 +73,47 @@ public static class BlackoutProbe
 
         bool cin = Blackout.Cinematics.CinemaHooks.Active;
         bool play = Blackout.Cinematics.CutscenePlayer.IsPlaying;
-        GUI.Label(new Rect(x, r.y + 2f, w, 14f), "STATE " + stateName + "  BG " + (MenuBackdrop.Enabled ? "on" : "off") + "  f" + Time.frameCount + "  C" + (cin ? "1" : "0") + "/" + (play ? "1" : "0"), s);
+        GUI.Label(new Rect(x, r.y + 2f, w, 14f), "STATE " + stateName + "  BG " + (MenuBackdrop.Live ? "on" : "off") + "  f" + Time.frameCount + "  C" + (cin ? "1" : "0") + "/" + (play ? "1" : "0"), s);
         GUI.Label(new Rect(x, r.y + 17f, w, 14f), "GUI " + guiDown + "/" + guiUp + "  INPUT " + FpsGame.ProbeInputDown + "/" + FpsGame.ProbeInputUp + "  " + lastType, s);
         GUI.Label(new Rect(x, r.y + 32f, w, 14f), BlackoutDiag.FrameLine(), s);
         GUI.Label(new Rect(x, r.y + 47f, w, 14f), BlackoutDiag.TickLine(), s);
         GUI.Label(new Rect(x, r.y + 62f, w, 14f), BlackoutDiag.StepLine(), s);
         GUI.Label(new Rect(x, r.y + 77f, w, 14f), FpsGame.ProbeSafe, s);
         GUI.Label(new Rect(x, r.y + 92f, w, 14f), BlackoutDiag.HitchLine(), s);
+        // what is switched on in the frame, and the one camera the picture is meant to come from:
+        // the four numbers that would make a black screen out of a running game
+        GUI.Label(new Rect(x, r.y + 107f, w, 14f), FpsGame.ProbeFx, s);
+        GUI.Label(new Rect(x, r.y + 122f, w, 14f), FpsGame.ProbeCam, s);
         // the Play breakdown, on the screen and not only in the log: this is the number he is asked to
         // read back, and the log is not what reaches us from his phone
         string pl = FpsGame.ProbePlay;
-        if (!string.IsNullOrEmpty(pl)) GUI.Label(new Rect(x, r.y + 140f, w, 14f), pl, s);
+        if (!string.IsNullOrEmpty(pl)) GUI.Label(new Rect(x, r.y + 176f, w, 14f), pl, s);
         string err = BlackoutDiag.ErrorLine();
         if (err != null)
         {
             s.normal.textColor = new Color(1f, 0.45f, 0.35f);
-            GUI.Label(new Rect(x, r.y + 107f, w, 14f), err, s);
+            GUI.Label(new Rect(x, r.y + 137f, w, 14f), err, s);
             s.normal.textColor = Color.white;
         }
-        if (GUI.Button(new Rect(x, r.y + 126f, 150f, 24f), "PRESS ME " + btnHits)) btnHits++;
+        // the three switches: each one turns off a thing that can take the picture away on its own,
+        // and every flip is written to the steps file, so the run says what was off
+        float bx = x;
+        if (GUI.Button(new Rect(bx, r.y + 152f, 78f, 22f), "PRESS ME " + btnHits)) btnHits++;
+        bx += 82f;
+        if (GUI.Button(new Rect(bx, r.y + 152f, 58f, 22f), MenuBackdrop.ForcedOff ? "BG off" : "BG on"))
+            MenuBackdrop.SetForcedOff(!MenuBackdrop.ForcedOff);
+        bx += 62f;
+        if (GUI.Button(new Rect(bx, r.y + 152f, 64f, 22f), FpsGame.NightFxOn ? "NIGHT on" : "NIGHT off"))
+            FpsGame.ToggleNightFx();
+        bx += 68f;
+        if (GUI.Button(new Rect(bx, r.y + 152f, 58f, 22f), FpsGame.PostFxOn ? "POST on" : "POST off"))
+            FpsGame.TogglePostFx();
         for (int i = 0; i < BlackoutDiag.SpanKeep; i++)
         {
             string sp = BlackoutDiag.SpanLine(i);
             if (string.IsNullOrEmpty(sp)) continue;
             s.normal.textColor = i == 0 ? new Color(1f, 0.85f, 0.4f) : new Color(0.85f, 0.85f, 0.85f);
-            GUI.Label(new Rect(x, r.y + 156f + i * 11f, w, 12f), sp, s);
+            GUI.Label(new Rect(x, r.y + 191f + i * 11f, w, 12f), sp, s);
             s.normal.textColor = Color.white;
         }
 

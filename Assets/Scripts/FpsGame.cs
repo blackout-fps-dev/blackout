@@ -445,6 +445,10 @@ public partial class FpsGame : MonoBehaviour
     public static bool LaunchVideoAlive;
     float launchT0 = -1f;
     bool launchPlaying, launchAborted;
+    // LaunchIntroEnd releases the clip, the texture and the decoder. It is reached from the draw pass,
+    // and OnGUI runs more than one pass per frame, so the second call is refused here instead of
+    // leaning on the state change that follows it.
+    bool launchEnded;
     // frames drawn since the match started, -1 before it ever did: the first three are traced
     int playFrames = -1;
     int playTraceLines;
@@ -462,6 +466,7 @@ public partial class FpsGame : MonoBehaviour
     void LaunchIntroBegin()
     {
         launchAborted = false;
+        launchEnded = false;
         // from here until LaunchIntroEnd the intro owns the decoder: the menu backdrop waits
         LaunchVideoAlive = true;
         StartCoroutine(LaunchIntroLoad());
@@ -544,6 +549,7 @@ public partial class FpsGame : MonoBehaviour
         vpLaunch.Prepare();
         BlackoutDiag.Span("launch_prepare", BlackoutDiag.NowMs - tPrep);
         launchT0 = Time.unscaledTime;
+        launchEnded = false;
         SetState(St.IntroVideo);
         Debug.Log("LAUNCH: intro from " + path + " theme=" + LaunchIntroUsesTheme);
     }
@@ -557,6 +563,8 @@ public partial class FpsGame : MonoBehaviour
 
     void LaunchIntroEnd()
     {
+        if (launchEnded) return;  // OnGUI runs several passes a frame, and this releases a decoder
+        launchEnded = true;
         splashT0 = -1f;          // the splash that follows the clip gets its own second and a half
         launchAborted = true;
         if (vpLaunch != null) { vpLaunch.Stop(); Destroy(vpLaunch); vpLaunch = null; }
@@ -1462,6 +1470,7 @@ public partial class FpsGame : MonoBehaviour
         cam = camGo.transform;
         camComp = camGo.GetComponent<Camera>();
         post = camGo.AddComponent<PostFX>();
+        postRef = post;   // the panel's switch needs it while no player is on screen
         // the night stack: bloom, occlusion, tone map, grade, vignette, grain. It is attached here
         // because this game builds its camera in code, and it says in the log whether it came up.
         NightFX.Attach(camGo);
@@ -5688,6 +5697,9 @@ public partial class FpsGame : MonoBehaviour
         // the draw pass, and that is a different bug with a different fix
         BlackoutDiag.UpdateTick();
         BlackoutDiag.Beat();
+        // the same two counters the panel draws, into the file: a phone that has frozen cannot be
+        // screenshotted, and the file is the only thing that comes back from that run
+        BlackoutDiag.Heartbeat(state.ToString());
         BlackoutDiag.Frame(Time.unscaledDeltaTime * 1000f);
         // a frame that took a quarter of a second is a stall he will see as a freeze: name it, with the
         // state it happened in, in the log and in the file the diag writes
@@ -7443,26 +7455,95 @@ public partial class FpsGame : MonoBehaviour
     // slanted slashes and a near black wash. The frame is now the bf3 one - the live backdrop, a
     // heavy scrim, a gradient behind the column and two hairlines - so one call flips every screen
     // at once instead of the menus drifting apart one at a time.
+    // A layer number says nothing on a screenshot, so the mask is written out as names.
+    static string MaskText(int mask)
+    {
+        var sb = new System.Text.StringBuilder();
+        int unnamed = 0;
+        for (int i = 0; i < 32; i++)
+        {
+            if ((mask & (1 << i)) == 0) continue;
+            string n = LayerMask.LayerToName(i);
+            if (string.IsNullOrEmpty(n)) { unnamed++; continue; }
+            if (sb.Length > 0) sb.Append('+');
+            sb.Append(i).Append(':').Append(n);
+        }
+        if (unnamed > 0) { if (sb.Length > 0) sb.Append('+'); sb.Append("unnamed x").Append(unnamed); }
+        if (sb.Length == 0) sb.Append("NOTHING");
+        return sb.ToString();
+    }
+
+    static string PathOf(Transform t)
+    {
+        string s = t.name;
+        while (t.parent != null) { t = t.parent; s = t.name + "/" + s; }
+        return s;
+    }
+
+    // Every camera in the scene, what it would draw and what it is aimed at, said once at the only
+    // moment it can be said. A second camera over the game camera, an empty mask or a leftover target
+    // texture reads on the phone as a world that is not there while the touch and the sound still
+    // work, so the whole dump goes to the file and not only to the log the phone cannot show.
     void DumpCameras()
     {
         var cams = Camera.allCameras;
+        var main = Camera.main;
         var sb = new System.Text.StringBuilder();
-        sb.Append("CAMDUMP count=").Append(cams.Length);
+        sb.Append("CAMDUMP count=").Append(cams.Length)
+          .Append(" main=").Append(main != null ? PathOf(main.transform) : "NONE");
+        int live = 0;
+        Camera top = null;
         for (int i = 0; i < cams.Length; i++)
         {
             var cc2 = cams[i];
-            sb.Append("\nCAM ").Append(cc2.name)
+            if (cc2.enabled && cc2.targetTexture == null)
+            {
+                live++;
+                if (top == null || cc2.depth >= top.depth) top = cc2;
+            }
+            sb.Append("\nCAM ").Append(PathOf(cc2.transform))
+              .Append(" tag=").Append(cc2.tag)
+              .Append(" isMain=").Append(cc2 == main)
               .Append(" en=").Append(cc2.enabled)
               .Append(" d=").Append(cc2.depth.ToString("0.##"))
               .Append(" mask=").Append(cc2.cullingMask)
+              .Append(" layers=").Append(MaskText(cc2.cullingMask))
               .Append(" clr=").Append(cc2.clearFlags)
               .Append(" tt=").Append(cc2.targetTexture != null ? cc2.targetTexture.name : "none")
               .Append(" disp=").Append(cc2.targetDisplay)
               .Append(" rect=").Append(cc2.rect)
-              .Append(" far=").Append(cc2.farClipPlane);
+              .Append(" near=").Append(cc2.nearClipPlane.ToString("0.##"))
+              .Append(" far=").Append(cc2.farClipPlane.ToString("0.##"))
+              .Append(" hdr=").Append(cc2.allowHDR)
+              .Append(" msaa=").Append(cc2.allowMSAA);
         }
+        // the verdict: exactly one camera drawing the screen, it is the one the player was built
+        // with, and its mask still carries the body layer
+        bool ok = live == 1 && top != null && camComp != null && top == camComp
+                  && top.cullingMask != 0
+                  && (top.cullingMask & (1 << PlayerBody.BodyLayer)) != 0;
+        sb.Append("\nCAMDUMP VERDICT live=").Append(live)
+          .Append(" top=").Append(top != null ? PathOf(top.transform) : "NONE")
+          .Append(" ok=").Append(ok)
+          .Append(" bodyLayer=").Append(PlayerBody.BodyLayer);
         Debug.Log(sb.ToString());
-        try { BlackoutDiag.FileNote("CAMDUMP count=" + cams.Length + (cams.Length > 0 ? " top=" + cams[cams.Length - 1].name : " NONE")); } catch (Exception) { }
+        try
+        {
+            BlackoutDiag.FileNote("CAMDUMP count=" + cams.Length + " live=" + live + " ok=" + ok
+                                  + " main=" + (main != null ? PathOf(main.transform) : "NONE"));
+            for (int i = 0; i < cams.Length; i++)
+            {
+                var cc2 = cams[i];
+                BlackoutDiag.FileNote("CAM " + PathOf(cc2.transform) + " tag=" + cc2.tag
+                                      + " en=" + cc2.enabled + " d=" + cc2.depth.ToString("0.##")
+                                      + " mask=" + cc2.cullingMask + " layers=" + MaskText(cc2.cullingMask)
+                                      + " clr=" + cc2.clearFlags
+                                      + " tt=" + (cc2.targetTexture != null ? cc2.targetTexture.name : "none")
+                                      + " far=" + cc2.farClipPlane.ToString("0.##")
+                                      + " hdr=" + cc2.allowHDR);
+            }
+        }
+        catch (Exception) { }
     }
 
     void CrimsonBack(float dim)
@@ -7796,6 +7877,44 @@ public partial class FpsGame : MonoBehaviour
     // What the safe area came back as, for the probe: if it is the whole screen then the interface is
     // not being inset at all and the band at the edge has some other cause.
     public static string ProbeSafe = "-";
+
+    // The panel's three switches. Each of them can take the picture away on its own, so the next run
+    // turns them off one at a time from the phone itself, with no new build and no log viewer: the
+    // menu backdrop, the post processing stack, and the game's own post pass.
+    static PostFX postRef;
+    public static bool PostFxOn { get { return postRef != null && postRef.enabled; } }
+    public static bool NightFxOn { get { return NightFX.EffectiveOn; } }
+    public static void ToggleNightFx()
+    {
+        NightFX.ToggleAB();
+        BlackoutDiag.FileNote("PANEL nightfx " + (NightFX.EffectiveOn ? "on" : "off") + " tier=" + NightFX.Tier);
+    }
+    public static void TogglePostFx()
+    {
+        if (postRef == null) { BlackoutDiag.FileNote("PANEL postfx no camera"); return; }
+        postRef.enabled = !postRef.enabled;
+        BlackoutDiag.FileNote("PANEL postfx " + (postRef.enabled ? "on" : "off"));
+    }
+    public static string ProbeFx
+    {
+        get
+        {
+            return "FX night " + (NightFX.EffectiveOn ? "on" : "off")
+                 + " post " + (PostFxOn ? "on" : "off")
+                 + " bg " + (MenuBackdrop.Live ? "on" : "off");
+        }
+    }
+    // one camera, the one the picture is meant to come from, and the four values that would stop it
+    public static string ProbeCam
+    {
+        get
+        {
+            var c = Camera.main;
+            if (c == null) return "CAM NONE";
+            return "CAM " + c.name + " mask=" + c.cullingMask + " far=" + Mathf.RoundToInt(c.farClipPlane)
+                   + " hdr " + (c.allowHDR ? 1 : 0) + " tt " + (c.targetTexture != null ? "yes" : "none");
+        }
+    }
 
     // The whole screen in the coordinates the interface is written in. Everything above is scaled
     // into the safe area, so a plain 0,0,W,H stops at the notch and whatever draws behind the

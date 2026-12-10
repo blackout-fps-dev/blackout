@@ -276,6 +276,9 @@ public static class BlackoutDiag
             SpanLines[0] = "SPAN " + name + " " + Mathf.RoundToInt(ms) + "ms";
             if (SpanShown < SpanKeep) SpanShown++;
             Debug.LogWarning("DIAG " + SpanLines[0]);
+            // the panel keeps five of these; the file keeps the ones long enough to be the freeze, so
+            // a run that never gets a screenshot still says which step took the time
+            if (ms >= SpanFileMs) Append(SpanLines[0]);
         }
         catch (Exception) { }
     }
@@ -293,7 +296,12 @@ public static class BlackoutDiag
         try
         {
             HitchCount++;
-            if (ms >= HitchMs) { HitchMs = ms; HitchWhere = where; hitchAt = Time.unscaledTime; }
+            if (ms >= HitchMs)
+            {
+                HitchMs = ms; HitchWhere = where; hitchAt = Time.unscaledTime;
+                // a new worst frame is one line in the file: the panel shows it, the file survives
+                Append("HITCH " + Mathf.RoundToInt(ms) + "ms in [" + where + "]");
+            }
         }
         catch (Exception) { }
     }
@@ -316,6 +324,37 @@ public static class BlackoutDiag
     }
 
     public static string StepLine() { return "STEP " + StepNo + " " + StepLabel; }
+
+    // ---- the heartbeat, into the file and not only onto the panel.
+    // The panel is read off a screenshot; a phone that has frozen gives no screenshot, and the file is
+    // the only thing that comes back from that run. U moves in Update, E at the end of a frame that
+    // actually finished: U climbing while E stands still is the render side, both standing still is the
+    // main thread itself. While the counters move the line is written every few beats; the moment one
+    // stops moving it is written on every beat, so the file keeps the second before the picture died.
+    public const float BeatEverySec = 0.5f;
+    public const float SpanFileMs = 200f;
+    static float nextBeatAt = -1f;
+    static int lastU = -1, lastE = -1, quietBeats;
+
+    public static void Heartbeat(string stateName)
+    {
+        try
+        {
+            float now = Time.unscaledTime;
+            if (nextBeatAt > 0f && now < nextBeatAt) return;
+            nextBeatAt = now + BeatEverySec;
+            bool moved = UpdateBeats != lastU || FrameEndBeats != lastE;
+            lastU = UpdateBeats; lastE = FrameEndBeats;
+            if (moved) { if (++quietBeats < 4) return; quietBeats = 0; }
+            else quietBeats = 0;
+            Append("BEAT " + stateName + " f" + Time.frameCount
+                   + " U=" + UpdateBeats + " E=" + FrameEndBeats
+                   + " ms=" + LastMs.ToString("F0")
+                   + " play=" + (PlayFrame < 0 ? "-" : PlayFrame.ToString())
+                   + " step=" + StepNo + " [" + LastStep + "]");
+        }
+        catch (Exception) { }
+    }
 
     public static string TickLine()
     {

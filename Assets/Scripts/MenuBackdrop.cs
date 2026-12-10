@@ -34,9 +34,34 @@ public class MenuBackdrop : MonoBehaviour
     // the video player is the cause and this file is where the fix goes.
     public const bool Enabled = true;
 
+    // The panel's switch, for the next run: with this set the backdrop is not created, not played and
+    // not drawn, and B3Back falls back to the flat dim background. That is the binary test above, but
+    // from the phone, on the run that is already installed, without a new build.
+    public static bool ForcedOff;
+
+    // the truth for the panel and the log: enabled in the build, allowed by the switch, and actually
+    // holding a prepared decoder and a texture
+    public static bool Live
+    {
+        get { return Enabled && !ForcedOff && inst != null && inst.ready && inst.rt != null; }
+    }
+
+    public static void SetForcedOff(bool off)
+    {
+        ForcedOff = off;
+        if (off && inst != null)
+        {
+            inst.wantOn = false;
+            // Pause only on a prepared player: stopping one that is still opening is the call that can
+            // hang inside MediaCodec on Android, and this is the switch used when things are wrong
+            if (inst.vp != null && inst.vp.isPrepared) { try { inst.vp.Pause(); } catch (Exception) { } }
+        }
+        BlackoutDiag.FileNote("PANEL menubg " + (off ? "forced off" : "allowed"));
+    }
+
     public static void Ensure(Transform parent)
     {
-        if (!Enabled) return;
+        if (!Enabled || ForcedOff) return;
         // one decoder at a time: the launch intro plays the same clip on its own VideoPlayer, and on a
         // phone a second hardware decoder opened while the first is alive can wait for ever inside
         // MediaCodec. This waits for the intro's player to be destroyed first.
@@ -104,6 +129,7 @@ public class MenuBackdrop : MonoBehaviour
     public static void Show(bool on)
     {
         if (inst == null || inst.vp == null || !inst.ready) return;
+        if (ForcedOff) on = false;
         if (on == inst.wantOn) return;
         inst.wantOn = on;
         if (on) { float tPlay = BlackoutDiag.NowMs; inst.vp.Play(); BlackoutDiag.Span("menubg_show_play", BlackoutDiag.NowMs - tPlay); }
@@ -137,6 +163,7 @@ public class MenuBackdrop : MonoBehaviour
     // fall back to what it did before.
     public static bool Draw(Rect r, float dim)
     {
+        if (ForcedOff) return false;
         if (inst == null || !inst.ready || inst.rt == null) return false;
         // every thirtieth frame, so the log says whether the backdrop is drawn after the match started
         if (Time.frameCount % 30 == 0)
@@ -147,23 +174,33 @@ public class MenuBackdrop : MonoBehaviour
         float tSpan = BlackoutDiag.NowMs;
         // The clip ends on its own BLACKOUT title card. Behind a screen that already draws the
         // wordmark that card reads as the logo drawn twice, so the backdrop loops before it starts.
-        if (inst.vp != null && !inst.seeking && inst.vp.time > BackdropEnd)
+        // The player can also be gone between two draw passes, and its clock throws once it is.
+        try
         {
-            inst.seeking = true;
-            float tSeek = BlackoutDiag.NowMs;
-            inst.vp.time = 0.1f;
-            BlackoutDiag.Span("menubg_seek", BlackoutDiag.NowMs - tSeek);
+            if (inst.vp != null && !inst.seeking && inst.vp.time > BackdropEnd)
+            {
+                inst.seeking = true;
+                float tSeek = BlackoutDiag.NowMs;
+                inst.vp.time = 0.1f;
+                BlackoutDiag.Span("menubg_seek", BlackoutDiag.NowMs - tSeek);
+            }
         }
+        catch (Exception) { }
+        // GUI.color is global state: it is put back in a finally, because a throw between the two
+        // draws would otherwise leave the whole interface tinted black for the rest of the run
         var o = GUI.color;
-        if (inst.shownAt < 0f) inst.shownAt = Time.unscaledTime;
-        float fade = Mathf.Clamp01((Time.unscaledTime - inst.shownAt) / 0.45f);
-        // alphaBlend true: with it false the texture is drawn opaque and GUI.color's alpha is ignored,
-        // so the fade never happened and the wash over it was the only thing that could dim the frame
-        GUI.color = new Color(1f, 1f, 1f, fade);
-        GUI.DrawTexture(r, inst.rt, ScaleMode.StretchToFill, true);
-        GUI.color = new Color(0f, 0f, 0f, Mathf.Clamp01(0.42f + dim * 0.50f));
-        GUI.DrawTexture(r, Texture2D.whiteTexture, ScaleMode.StretchToFill, true);
-        GUI.color = o;
+        try
+        {
+            if (inst.shownAt < 0f) inst.shownAt = Time.unscaledTime;
+            float fade = Mathf.Clamp01((Time.unscaledTime - inst.shownAt) / 0.45f);
+            // alphaBlend true: with it false the texture is drawn opaque and GUI.color's alpha is ignored,
+            // so the fade never happened and the wash over it was the only thing that could dim the frame
+            GUI.color = new Color(1f, 1f, 1f, fade);
+            GUI.DrawTexture(r, inst.rt, ScaleMode.StretchToFill, true);
+            GUI.color = new Color(0f, 0f, 0f, Mathf.Clamp01(0.42f + dim * 0.50f));
+            GUI.DrawTexture(r, Texture2D.whiteTexture, ScaleMode.StretchToFill, true);
+        }
+        finally { GUI.color = o; }
         BlackoutDiag.Span("menubg_draw", BlackoutDiag.NowMs - tSpan);
         return true;
     }
