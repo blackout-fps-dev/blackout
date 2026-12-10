@@ -112,6 +112,7 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         // loading it here puts the same line in the build log where it can be read
         try { Loc.Load(); } catch (System.Exception e) { Debug.LogWarning("LocCheck: " + e.Message); }
         try { ExtractArmsClips(); } catch (System.Exception e) { Debug.LogWarning("ARMCLIPS: " + e.Message); }
+        try { ExtractMixamoClips(); } catch (System.Exception e) { Debug.LogWarning("MIXCLIPS: " + e.Message); }
         try { BuildTemplateArmsAnimator(); } catch (System.Exception e) { Debug.LogWarning("TPLARMS: " + e.Message); }
         // the soldier's clips are not in the tree as assets: they are baked here from the Mixamo files
         // into Resources, where Models.cs looks for them by name
@@ -192,6 +193,50 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         }
         if (made > 0) AssetDatabase.SaveAssets();
         Debug.Log("ARMCLIPS: " + seen + " clips in the fbx, " + made + " written to Assets/Resources/Models/Arms/clips");
+    }
+
+    // The Mixamo rifle clips are fbx as well, so the arms ran into the same wall the PSX arms did: the
+    // takes live inside the model file, Resources does not hand out a model's sub-assets at run time, and
+    // HandsRetarget's load came back empty with the arms in bind pose. Copy the five takes into their own
+    // .anim under Resources, named exactly what HandsRetarget asks for, and leave the fbx as the source.
+    public static void ExtractMixamoClips()
+    {
+        const string dir = "Assets/Resources/Mixamo/anim";
+        string[] want = { "fp_rifle_idle", "fp_rifle_walk", "fp_rifle_run", "fp_rifle_reload", "fp_rifle_fire" };
+        if (!AssetDatabase.IsValidFolder("Assets/Resources/Mixamo/anim"))
+            AssetDatabase.CreateFolder("Assets/Resources/Mixamo", "anim");
+        int made = 0;
+        foreach (var want0 in want)
+        {
+            string fbx = "Assets/Resources/Mixamo/" + want0 + ".fbx";
+            if (!File.Exists(fbx)) { Debug.Log("MIXCLIPS: no " + fbx); continue; }
+            AnimationClip src = null;
+            foreach (var o in AssetDatabase.LoadAllAssetsAtPath(fbx))
+            {
+                var c = o as AnimationClip;
+                if (c == null || c.name.StartsWith("__preview__")) continue;
+                // a take may be named after the file (fp_rifle_idle) or prefixed with it (fp_rifle_idle|...)
+                if (src == null || c.name == want0 || c.name.EndsWith("|" + want0)) src = c;
+            }
+            if (src == null) { Debug.Log("MIXCLIPS: no clip inside " + fbx); continue; }
+            string path = dir + "/" + want0 + ".anim";
+            // rewritten every build, not kept if it exists: the fbx is the source, and a clip left over
+            // from an older fbx would load under the right name with the wrong animation in it
+            if (AssetDatabase.LoadAssetAtPath<AnimationClip>(path) != null) AssetDatabase.DeleteAsset(path);
+            var copy = Object.Instantiate(src);
+            copy.name = want0;
+            AssetDatabase.CreateAsset(copy, path);
+            // read back by the name the runtime asks for: the whole point of the copy is that
+            // HandsRetarget finds it under the exact literal, so the build log says it did
+            var back = AssetDatabase.LoadAssetAtPath<AnimationClip>(path);
+            if (back == null || back.name != want0)
+                Debug.LogWarning("MIXCLIPS: " + path + " reads back as "
+                    + (back == null ? "nothing" : back.name) + ", not " + want0);
+            made++;
+            Debug.Log("MIXCLIPS: " + want0 + " from " + src.name + " " + src.length.ToString("F2") + "s");
+        }
+        if (made > 0) AssetDatabase.SaveAssets();
+        Debug.Log("MIXCLIPS: " + made + "/5 written to " + dir);
     }
 
     static void MakeAssets()

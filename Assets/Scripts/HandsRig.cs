@@ -330,6 +330,9 @@ public class HandsRig : MonoBehaviour
         // the arms themselves: the Mixamo rifle clips retargeted onto this rig's arm bones
         retarget = new HandsRetarget(inst.transform, new Transform[] { upArmL, foreArmL, handBoneL, upArmR, foreArmR, handBoneR }, torsoL, torsoR);
         Log(retarget.ok ? "HANDS: arm retarget on" : "HANDS: arm retarget OFF, " + retarget.why);
+        // the count that came back, written whether the retarget turned on or not: an OFF line on its own
+        // says the arms are not animating but not whether the clips or the bones were the reason
+        Log(retarget.ClipsLine);
         // frame zero is already on screen: the align block would otherwise leave the rig at the camera
         // origin until it has run, which is inside the near clip and invisible
         transform.localPosition = HipSight;

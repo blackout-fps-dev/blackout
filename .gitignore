@@ -34,3 +34,6 @@ Assets/BlackoutCity/Scenes/BlackoutEgyptBlock.unity
 # generated at build time by HayyHumanoid (humanoid copy of the clip library)
 Assets/Resources/Models/Soldier/UAL1_Standard.fbx
 Assets/Resources/Models/Soldier/UAL1_Standard.fbx.meta
+
+# written at build time from the fbx by BuildScript.ExtractMixamoClips
+Assets/Resources/Mixamo/anim/

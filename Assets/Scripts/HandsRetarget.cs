@@ -30,6 +30,21 @@ public class HandsRetarget
     Quaternion[] acc, tAcc;
     public bool ok;
     public string why = "not built";
+    // What the clip load actually found. The steps file prints ClipsLine as it stands, so the count on the
+    // phone is the count that came back, not the count that was asked for, and a constructor that stopped
+    // before the load says so instead of reporting zero clips found.
+    public int ClipsLoaded;
+    bool clipsTried;
+    string clipSource = "none";
+
+    public string ClipsLine
+    {
+        get
+        {
+            if (!clipsTried) return "HANDS: retarget clips not loaded, stopped before the clip load: " + why;
+            return "HANDS: retarget clips " + ClipsLoaded + "/5 from " + clipSource + " (" + ClipNames() + ")";
+        }
+    }
 
     public HandsRetarget(Transform rigRoot, Transform[] armTargets, Transform[] torsoChainL, Transform[] torsoChainR)
     {
@@ -74,12 +89,15 @@ public class HandsRetarget
             torsoSrcRest[i] = t.localRotation;
         }
 
+        clipsTried = true;
         idle = Clip("fp_rifle_idle");
         walk = Clip("fp_rifle_walk");
         run = Clip("fp_rifle_run");
         reload = Clip("fp_rifle_reload");
         fire = Clip("fp_rifle_fire");
-        if (idle == null) { why = "fp_rifle_idle is not in Resources/Mixamo"; return; }
+        ClipsLoaded = (idle != null ? 1 : 0) + (walk != null ? 1 : 0) + (run != null ? 1 : 0)
+                    + (reload != null ? 1 : 0) + (fire != null ? 1 : 0);
+        if (idle == null) { why = "fp_rifle_idle is not in Resources/" + ClipDir + " or Resources/Mixamo"; return; }
         // A clip whose bone paths do not match the sampler binds nothing and leaves every bone at its rest
         // pose, which would look exactly like the retarget quietly doing nothing. Sample it twice and make
         // sure the arm actually moves before switching it on.
@@ -106,10 +124,26 @@ public class HandsRetarget
 
     static string Len(AnimationClip c) { return c == null ? "none" : c.length.ToString("F2") + "s"; }
 
-    // the clip library, by the name the fbx gives the clip (Unity may prefix it with the file name)
-    static AnimationClip Clip(string want)
+    // The takes live inside the fbx, and Resources does not hand out a model's sub-assets at run time, so
+    // asking for them straight out of Mixamo came back empty and the arms sat in bind pose. The build now
+    // writes each take into its own .anim under Mixamo/anim (BuildScript.ExtractMixamoClips) and that
+    // folder is what gets loaded. The fbx folder is still tried as a fallback, so a build that skipped the
+    // editor step plays the old way instead of losing the arms, and clipSource says which one answered.
+    const string ClipDir = "Mixamo/anim";
+
+    // by the name the clip carries (Unity may prefix a take with the file name, as file|take)
+    AnimationClip Clip(string want)
     {
-        var all = Resources.LoadAll<AnimationClip>("Mixamo");
+        var c = Find(want, ClipDir);
+        if (c != null) { if (clipSource == "none") clipSource = ClipDir; return c; }
+        c = Find(want, "Mixamo");
+        if (c != null) { if (clipSource == "none") clipSource = "Mixamo fbx (build step did not run)"; return c; }
+        return null;
+    }
+
+    static AnimationClip Find(string want, string dir)
+    {
+        var all = Resources.LoadAll<AnimationClip>(dir);
         for (int i = 0; i < all.Length; i++)
         {
             if (all[i] == null) continue;
@@ -117,6 +151,17 @@ public class HandsRetarget
             if (n == want || n.EndsWith("|" + want) || n.StartsWith(want)) return all[i];
         }
         return null;
+    }
+
+    string ClipNames()
+    {
+        var s = new List<string>();
+        if (idle != null) s.Add("idle");
+        if (walk != null) s.Add("walk");
+        if (run != null) s.Add("run");
+        if (reload != null) s.Add("reload");
+        if (fire != null) s.Add("fire");
+        return s.Count == 0 ? "none" : string.Join(",", s.ToArray());
     }
 
     static Transform Find(Transform t, string token)
