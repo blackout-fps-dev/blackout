@@ -7065,6 +7065,7 @@ public partial class FpsGame : MonoBehaviour
         uiRowH = 0f;
         UpdateSafeArea();
         PollTap();
+        BlackoutProbe.Begin();
         GUI.matrix = Matrix4x4.TRS(new Vector3(guiOff.x, guiOff.y, 0f), Quaternion.identity, new Vector3(guiSc, guiSc, 1f));
         float W = Screen.width, H = Screen.height;
         if (error != null)
@@ -7080,6 +7081,7 @@ public partial class FpsGame : MonoBehaviour
             // a second apart is what reads as the logo drawn twice.
             Fill(new Rect(0, 0, W, H), SplashBg);
             Brand(W * 0.5f, H * 0.5f, (Time.realtimeSinceStartup * 0.6f) % 1f, true, false);
+            BlackoutProbe.End(state.ToString());
             return;
         }
         if (state == St.Playing && dead) DrawDeploy();
@@ -7100,7 +7102,7 @@ public partial class FpsGame : MonoBehaviour
             case St.Over: DrawOver(); break;
         }
         if (Blackout.Cinematics.CinemaHooks.Active) DrawCineSub();
-        if (state == St.Menu || state == St.Title || state == St.Splash) DrawTapDiag();
+        BlackoutProbe.End(state.ToString());
     }
 
     // the end of a match: what happened, the two numbers that decided it, and the way out

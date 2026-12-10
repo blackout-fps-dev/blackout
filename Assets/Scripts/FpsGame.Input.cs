@@ -18,6 +18,10 @@ public partial class FpsGame
     int tapStamp = -1, tapClaim = -1;
     int imguiDown, imguiUp, inputDown, inputUp, touchSeen;
 
+    // what the on-screen probe reads: the two sources side by side, so a screenshot says which half
+    // of the tap is missing on the phone
+    public static int ProbeInputDown, ProbeInputUp;
+
     void PollTap()
     {
         if (tapStamp == Time.frameCount) return;
@@ -41,6 +45,8 @@ public partial class FpsGame
             else if (t.phase == TouchPhase.Ended || t.phase == TouchPhase.Canceled) { tapUpFrame = true; tapUpPos = t.position; inputUp++; }
         }
         tapHeld = n > 0 || Input.GetMouseButton(0);
+        ProbeInputDown = inputDown;
+        ProbeInputUp = inputUp;
     }
 
     // true once per frame, for the first rectangle that contains the press: a tap can never press
