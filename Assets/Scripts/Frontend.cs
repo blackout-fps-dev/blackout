@@ -116,6 +116,7 @@ public partial class FpsGame
             catch (System.Exception e) { Debug.LogWarning("FRONT: intro failed, falling through: " + e.Message); EndIntro(); }
         }
         else if (state == St.Customize) PreviewTick();
+        else if (pvCam != null && pvCam.enabled) pvCam.enabled = false;
     }
 
     // ---------------------------------------------------------------- start screen
@@ -588,6 +589,9 @@ public partial class FpsGame
         pvRT.antiAliasing = 4;
         pvRT.name = "FrontPreviewRT";
         pvCam.targetTexture = pvRT;
+        // it renders a 700x975 four-sample target every frame it is enabled, and the character screen
+        // is the only place that picture is used. Off by default, on only while that screen is up.
+        pvCam.enabled = false;
         Debug.Log("FRONT: preview rig built");
     }
 
@@ -642,6 +646,7 @@ public partial class FpsGame
 
     void PreviewTick()
     {
+        if (pvCam != null && !pvCam.enabled) pvCam.enabled = true;
         if (pvHuman == null) return;
         if (Time.frameCount == pvFrame) return;
         pvFrame = Time.frameCount;
