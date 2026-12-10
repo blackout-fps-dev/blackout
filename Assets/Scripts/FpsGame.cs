@@ -28,7 +28,7 @@ public partial class FpsGame : MonoBehaviour
     Light muzzleLight; PostFX post;
     // the unified grip rig: when the CC-BY hands model loads it becomes the viewmodel, and the capture
     // pass drives it one grip and one size at a time so a single build answers those questions
-    HandsRig handsRig; int handsGripOverride = -1; bool rigInUse, handsStateLogged;
+    HandsRig handsRig; int handsGripOverride = -1; bool rigInUse, handsStateLogged; int rigLogSig = -1;
     Renderer[] wpnRend; bool modelRifleOn;
     float yaw, pitch, velY, recoil, recoilVis, flashT, fireCd, reloadT;
     // the jump arc lives in one place: how high the jump goes, and how hard gravity pulls.
@@ -5283,6 +5283,27 @@ public partial class FpsGame : MonoBehaviour
         if (tt && tt33 == null) tt33 = Tt33Rig.Attach(cam, cam, LookUniform);
         bool useRig = rigOk && (curW == 0 || (armsMissing && (curW != 1 || tt33 == null)));
         rigInUse = useRig;
+        // One line, once per change, saying which rig owns the frame and whether either of them has
+        // anything switched on. The hands and the gun have now gone missing twice with nothing in
+        // any log that said which of the two was supposed to be drawing.
+        {
+            int sig = (rigOk ? 1 : 0) | (rigInUse ? 2 : 0) | (state == St.Playing ? 4 : 0);
+            if (sig != rigLogSig)
+            {
+                rigLogSig = sig;
+                int onRend = 0;
+                if (cam != null)
+                {
+                    var rs = cam.GetComponentsInChildren<Renderer>(true);
+                    for (int i = 0; i < rs.Length; i++) if (rs[i].enabled && rs[i].gameObject.activeInHierarchy) onRend++;
+                }
+                BlackoutDiag.StepLog("rig ok" + (rigOk ? 1 : 0) + " use" + (rigInUse ? 1 : 0)
+                    + " ready" + (handsRig != null && handsRig.Ready ? 1 : 0)
+                    + " arms" + (armRoot != null && armRoot.gameObject.activeSelf ? 1 : 0)
+                    + " gun" + (weapon != null && weapon.gameObject.activeSelf ? 1 : 0)
+                    + " rend" + onRend);
+            }
+        }
         if (rigOk)
         {
             if (handsRig.gameObject.activeSelf != useRig) handsRig.gameObject.SetActive(useRig);
@@ -7701,6 +7722,12 @@ public partial class FpsGame : MonoBehaviour
             BlackoutProbe.End(state.ToString());
             return;
         }
+        // the hud belongs to the match only: drawing it behind a menu left the move stick, the ammo
+        // block and the map button poking out of the corners of every screen. 4e6f7d7 replaced this
+        // line with the deploy screen instead of adding to it, so a match drew no hud, no stick and
+        // no buttons at all - while the touch hit-test in Update kept working underneath, which is
+        // exactly what "the buttons work but I cannot see them" was.
+        if (!Blackout.Cinematics.CinemaHooks.Active && state == St.Playing) DrawHudThemed();
         if (state == St.Playing && dead) DrawDeploy();
         switch (state)
         {
