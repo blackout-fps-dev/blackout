@@ -37,7 +37,7 @@ public static class BlackoutProbe
         int od = GUI.depth;
         GUI.depth = -1000;
 
-        var r = new Rect(6f, 6f, 300f, 164f);
+        var r = new Rect(6f, 6f, 300f, 182f);
         var white = Texture2D.whiteTexture;
         var old = GUI.color;
         GUI.color = new Color(0f, 0f, 0f, 0.80f);
@@ -56,14 +56,15 @@ public static class BlackoutProbe
         GUI.Label(new Rect(r.x + 6f, r.y + 56f, 288f, 16f), "SCREEN " + Screen.width + "x" + Screen.height, s);
         // the two numbers that tell a slow frame from a dead one, and the reason when there is one
         GUI.Label(new Rect(r.x + 6f, r.y + 74f, 288f, 16f), BlackoutDiag.FrameLine(), s);
+        GUI.Label(new Rect(r.x + 6f, r.y + 90f, 288f, 16f), BlackoutDiag.TickLine(), s);
         string err = BlackoutDiag.ErrorLine();
         if (err != null)
         {
             s.normal.textColor = new Color(1f, 0.45f, 0.35f);
-            GUI.Label(new Rect(r.x + 6f, r.y + 90f, 288f, 16f), err, s);
+            GUI.Label(new Rect(r.x + 6f, r.y + 106f, 288f, 16f), err, s);
             s.normal.textColor = Color.white;
         }
-        if (GUI.Button(new Rect(r.x + 6f, r.y + 110f, 150f, 46f), "PRESS ME " + btnHits)) btnHits++;
+        if (GUI.Button(new Rect(r.x + 6f, r.y + 126f, 150f, 46f), "PRESS ME " + btnHits)) btnHits++;
 
         GUI.depth = od;
     }

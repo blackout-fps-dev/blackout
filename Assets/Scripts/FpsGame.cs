@@ -5248,13 +5248,26 @@ public partial class FpsGame : MonoBehaviour
     // frame runs normally.
     void Update()
     {
+        // counted before anything can throw: if these stop rising the main thread itself is stuck, not
+        // the draw pass, and that is a different bug with a different fix
+        BlackoutDiag.UpdateTick();
         BlackoutDiag.Frame(Time.unscaledDeltaTime * 1000f);
         try { UpdateBody(); }
         catch (Exception ex) { BlackoutDiag.Record("Update", ex); }
     }
 
+    int playFrame0 = -1;
     void UpdateBody()
     {
+        // the two frames either side of the start: if both are logged the match is running and only the
+        // picture is wrong, which is the difference between a draw bug and a stuck thread
+        if (state == St.Playing && playFrame0 < 0)
+        {
+            playFrame0 = Time.frameCount; BlackoutDiag.PlayFrame = playFrame0;
+            Debug.Log("MATCH: first Playing frame " + playFrame0);
+        }
+        else if (state == St.Playing && playFrame0 > 0 && Time.frameCount == playFrame0 + 1)
+            Debug.Log("MATCH: second Playing frame reached, the first one finished");
         // the Input Manager half of the tap is read once per frame, before anything looks at it
         PollTapInput();
         if (error != null || cc == null) return;
@@ -7235,8 +7248,17 @@ public partial class FpsGame : MonoBehaviour
     // so the panel still draws and the reason is on it.
     void OnGUI()
     {
+        BlackoutDiag.GuiTick();
+        bool threw = false;
         try { OnGUIBody(); }
-        catch (Exception ex) { BlackoutDiag.Record("OnGUI", ex); BlackoutProbe.End(state.ToString()); }
+        catch (Exception ex) { threw = true; BlackoutDiag.Record("OnGUI", ex); }
+        // the panel is drawn outside the guarded body, so a throw in the body still leaves the numbers
+        // on screen: they are the only channel that reaches us from his phone
+        if (threw)
+        {
+            try { BlackoutProbe.End(state.ToString()); }
+            catch (Exception e2) { Debug.LogError("DIAG: the probe itself threw " + e2.Message); }
+        }
     }
 
     void OnGUIBody()

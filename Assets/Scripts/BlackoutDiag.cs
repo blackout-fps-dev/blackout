@@ -18,6 +18,9 @@ public static class BlackoutDiag
     static readonly float[] ring = new float[RingSize];
     static int ringAt;
 
+    public static int UpdateTicks { get; private set; }   // frames Update has started
+    public static int GuiTicks { get; private set; }      // OnGUI passes that started
+    public static int PlayFrame { get; set; } = -1;       // the frame the match first played on
     public static float LastMs { get; private set; }
     public static float WorstMs { get; private set; }
     public static string LastError { get; private set; }
@@ -30,6 +33,9 @@ public static class BlackoutDiag
     static float windowUntil = -1f;
     static string windowTag;
     static bool flushed;
+
+    public static void UpdateTick() { UpdateTicks++; }
+    public static void GuiTick() { GuiTicks++; }
 
     // once per frame, with the frame that just ended
     public static void Frame(float ms)
@@ -98,6 +104,11 @@ public static class BlackoutDiag
     public static string FrameLine()
     {
         return "FRAME " + LastMs.ToString("F0") + "ms  WORST10 " + WorstMs.ToString("F0") + "ms";
+    }
+
+    public static string TickLine()
+    {
+        return "U " + UpdateTicks + "  G " + GuiTicks + "  PLAY " + (PlayFrame < 0 ? "-" : PlayFrame.ToString());
     }
 
     public static string ErrorLine()
