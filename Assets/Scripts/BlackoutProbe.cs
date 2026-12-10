@@ -106,6 +106,18 @@ public static class BlackoutProbe
             GUI.Label(new Rect(x, r.y + 137f, w, 14f), err, s);
             s.normal.textColor = Color.white;
         }
+        // A start that failed says so in full: the step it died on, the exception and the first lines of
+        // the message, wrapped. The ERR line above is cut to 44 characters by design; this one is the
+        // line to photograph when a press does nothing.
+        string fail = BlackoutDiag.StartFail;
+        if (!string.IsNullOrEmpty(fail))
+        {
+            s.normal.textColor = new Color(1f, 0.32f, 0.28f);
+            string[] fl = fail.Split('\n');
+            for (int i = 0; i < fl.Length && i < 6; i++)
+                GUI.Label(new Rect(x, r.y + 196f + i * 13f, w, 14f), fl[i], s);
+            s.normal.textColor = Color.white;
+        }
         // the three switches: each one turns off a thing that can take the picture away on its own,
         // and every flip is written to the steps file, so the run says what was off
         float bx = x;

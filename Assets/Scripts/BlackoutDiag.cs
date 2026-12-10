@@ -285,7 +285,82 @@ public static class BlackoutDiag
         Flush();
     }
 
-    public static void Record(string where, Exception ex) { Record(where, ex == null ? "null" : ex.GetType().Name + ": " + ex.Message); }
+    public static void Record(string where, Exception ex)
+    {
+        string msg = ex == null ? "null" : ex.GetType().Name + ": " + ex.Message;
+        // the panel cuts the message to 44 characters and the log never leaves the phone, so the stack
+        // goes to the steps file. Only the first time a given throw is seen: a throw every frame would
+        // otherwise fill the file with the same fourteen lines.
+        bool fresh = (where + "|" + msg) != lastKey;
+        Record(where, msg);
+        if (!fresh || ex == null) return;
+        Append("!! at " + where + " " + ex.GetType().Name);
+        string st = ex.StackTrace;
+        if (!string.IsNullOrEmpty(st))
+        {
+            string[] sl = st.Split('\n');
+            for (int i = 0; i < sl.Length && i < 14; i++) Append("   " + sl[i].Trim());
+        }
+        if (ex.InnerException != null) Append("   inner " + ex.InnerException.GetType().Name + ": " + ex.InnerException.Message);
+        Flush();
+    }
+
+    // A start that failed is the one failure that looks like nothing happened: the exception was caught
+    // inside the start path, the state never changed, the menu stayed on screen and the only trace was a
+    // line the panel cuts to 44 characters. This writes the whole thing - the step the start path had
+    // reached, the type, the entire message, the stack and the inner exception - and says it on the
+    // screen, so a press that does nothing can be read instead of guessed at.
+    public static string StartFail { get; private set; }
+
+    // a new attempt starts clean: the old message would otherwise sit there after a start that worked
+    public static void ClearStartFail() { StartFail = null; }
+
+    public static void StartFailed(string where, Exception ex)
+    {
+        string head = "STARTFAIL " + where + " step " + StepNo + " [" + StepLabel + "] at "
+                    + Mathf.RoundToInt(NowMs) + "ms";
+        string type = ex == null ? "no exception object" : ex.GetType().Name;
+        string msg = ex == null ? "none" : (ex.Message ?? "");
+        string[] ml = msg.Split('\n');
+        Append(head);
+        Append("STARTFAIL type " + type);
+        for (int i = 0; i < ml.Length && i < 10; i++) Append("STARTFAIL msg " + ml[i]);
+        if (ex != null)
+        {
+            string st = ex.StackTrace;
+            if (!string.IsNullOrEmpty(st))
+            {
+                string[] sl = st.Split('\n');
+                for (int i = 0; i < sl.Length && i < 14; i++) Append("STARTFAIL at " + sl[i].Trim());
+            }
+            if (ex.InnerException != null)
+            {
+                Append("STARTFAIL inner " + ex.InnerException.GetType().Name + ": " + ex.InnerException.Message);
+                string it = ex.InnerException.StackTrace;
+                if (!string.IsNullOrEmpty(it))
+                {
+                    string[] il = it.Split('\n');
+                    for (int i = 0; i < il.Length && i < 8; i++) Append("STARTFAIL inner at " + il[i].Trim());
+                }
+            }
+        }
+        Flush();
+        LastError = where + ": " + type + ": " + msg;
+        ErrorCount++;
+        lines.Add("!! " + LastError + "\n");
+        Debug.LogError("STARTFAIL " + head + " " + type + ": " + msg
+                       + (ex != null && !string.IsNullOrEmpty(ex.StackTrace) ? "\n" + ex.StackTrace : ""));
+        // what the panel shows: the step, the type, and the first two lines of the message
+        var sb = new StringBuilder();
+        sb.Append("START FAILED step ").Append(StepNo).Append(" [").Append(StepLabel).Append("] ").Append(type).Append(": ");
+        for (int i = 0; i < ml.Length && i < 2; i++) { if (i > 0) sb.Append(' '); sb.Append(ml[i]); }
+        // 34 characters: the same text is drawn on the probe at font 10 and across the screen at a
+        // readable size, and this is the width that fits both without a second wrap
+        var wl = Wrap(sb.ToString(), 34);
+        var shown = new StringBuilder();
+        for (int i = 0; i < wl.Count && i < 6; i++) { if (i > 0) shown.Append('\n'); shown.Append(wl[i]); }
+        StartFail = shown.ToString();
+    }
 
     // a fact worth keeping that is not an error: a long frame, a state change, a copy that took a
     // second. Same file, same log, no exception formatting around it.

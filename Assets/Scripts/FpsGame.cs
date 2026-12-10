@@ -3682,12 +3682,40 @@ public partial class FpsGame : MonoBehaviour
     {
         BlackoutDiag.Step(20, "respawn enter");
         float span = BlackoutDiag.NowMs;
-        dead = false; health = 100; regenDelay = 0f; hitDirT = 0f; throwT = 0f; kills = 0; grenCount = GrenMax; grenCd = 0f; for (int wi = 0; wi < wpns.Length; wi++) { ammoW[wi] = wpns[wi].mag; resW[wi] = wpns[wi].reserveMax; } int startW = ModeWeapon(); if (curW != startW) { curW = startW; BuildWeaponModel(startW); } mag = wpns[startW].mag; ammo = ammoW[startW]; reserve = resW[startW]; reloadT = 0;
+        dead = false; health = 100; regenDelay = 0f; hitDirT = 0f; throwT = 0f; kills = 0; grenCount = GrenMax; grenCd = 0f; for (int wi = 0; wi < wpns.Length; wi++) { ammoW[wi] = wpns[wi].mag; resW[wi] = wpns[wi].reserveMax; }
+        // everything below is indexed by this number, so it is checked before the first use of it: a
+        // mode that asks for a slot the weapon table does not have threw here and left the whole start
+        // half done, with the menu still on screen and nothing said
+        int startW = 0;
+        try { startW = ModeWeapon(); }
+        catch (Exception ex)
+        {
+            BlackoutDiag.Record("ModeWeapon", ex);
+            BlackoutDiag.FileNote("STARTGUARD respawn: ModeWeapon threw, starting with slot 0");
+        }
+        if (startW < 0 || startW >= wpns.Length)
+        {
+            BlackoutDiag.FileNote("STARTGUARD respawn: weapon slot " + startW + " is outside the table of " + wpns.Length + ", using 0");
+            startW = 0;
+        }
+        if (curW != startW)
+        {
+            curW = startW;
+            try { BuildWeaponModel(startW); }
+            catch (Exception ex)
+            {
+                BlackoutDiag.Record("BuildWeaponModel", ex);
+                BlackoutDiag.FileNote("STARTGUARD respawn: weapon model " + startW + " did not build, the old one stays");
+            }
+        }
+        mag = wpns[startW].mag; ammo = ammoW[startW]; reserve = resW[startW]; reloadT = 0;
         BlackoutDiag.Span("respawn_weapon", BlackoutDiag.NowMs - span);
         BlackoutDiag.Step(21, "respawn ammo done");
         // a campaign death restarts the sub-stage he is on, not the chapter
         Vector3 at = Campaign.Running ? Campaign.Checkpoint : Level.PlayerStart;
-        cc.enabled = false; cc.transform.position = at; cc.enabled = true;
+        if (cc == null)
+            BlackoutDiag.FileNote("STARTGUARD respawn: the player has no CharacterController, placement skipped");
+        else { cc.enabled = false; cc.transform.position = at; cc.enabled = true; }
         yaw = Campaign.Running ? Campaign.CheckpointYaw : Level.PlayerYaw; pitch = 0; velY = 0;
         teamKills[0] = 0; teamKills[1] = 0;
         BlackoutDiag.Step(22, "respawn placed, enemies " + enemies.Count);
@@ -3695,7 +3723,18 @@ public partial class FpsGame : MonoBehaviour
         for (int i = 0; i < enemies.Count; i++)
         {
             BlackoutDiag.Step(200 + i, "revive " + i);
-            ReviveEnemy(enemies[i]);
+            var en = enemies[i];
+            if (en == null || en.t == null)
+            {
+                BlackoutDiag.FileNote("STARTGUARD respawn: enemy " + i + " has no transform, revive skipped");
+                continue;
+            }
+            try { ReviveEnemy(en); }
+            catch (Exception ex)
+            {
+                BlackoutDiag.Record("ReviveEnemy", ex);
+                BlackoutDiag.FileNote("STARTGUARD respawn: enemy " + i + " did not revive, the rest continue");
+            }
         }
         BlackoutDiag.Span("respawn_revive", BlackoutDiag.NowMs - span);
         BlackoutDiag.Step(39, "respawn done");
@@ -4141,7 +4180,10 @@ public partial class FpsGame : MonoBehaviour
         if (s == St.Playing) { fireHeld = false; for (int i = 0; i < NBtn; i++) btnFinger[i] = -1; moveFinger = lookFinger = -1; moveVec = Vector2.zero; holdT = 0; }
         BlackoutDiag.Step(41, "setState weapon " + s);
         float spanW = BlackoutDiag.NowMs;
-        if (weapon != null) weapon.gameObject.SetActive(s != St.Splash && s != St.Title && s != St.Menu);
+        if (weapon == null)
+            BlackoutDiag.FileNote("STARTGUARD setstate " + s + ": no weapon transform yet, the toggle is skipped");
+        else
+            weapon.gameObject.SetActive(s != St.Splash && s != St.Title && s != St.Menu);
         BlackoutDiag.Span("setstate_weapon", BlackoutDiag.NowMs - spanW);
         BlackoutDiag.Step(42, "setState done " + s);
         BlackoutDiag.StepLog("setstate " + s + " done");
@@ -4260,6 +4302,7 @@ public partial class FpsGame : MonoBehaviour
     {
         playTapMs = BlackoutDiag.NowMs;
         playLine = "";
+        BlackoutDiag.ClearStartFail();
         // The frame the last match started on belongs to that match. Without this, the second match
         // never logs its first Playing frame and the line reads as if the frame never came.
         playFrame0 = -1;
@@ -4270,7 +4313,16 @@ public partial class FpsGame : MonoBehaviour
     void StartGameNow()
     {
         try { StartGameCore(); }
-        catch (Exception ex) { BlackoutDiag.Record("StartGame", ex); }
+        catch (Exception ex)
+        {
+            // A start that throws used to leave the game sitting on the menu looking fine, with a 44
+            // character line as the only sign. Now the whole exception, its stack and the step the
+            // start path had reached go to the steps file behind a STARTFAIL line, the panel says it
+            // in red, and the state is put back to the menu instead of being left half built.
+            BlackoutDiag.StartFailed("StartGame", ex);
+            try { SetState(St.Menu); }
+            catch (Exception e2) { BlackoutDiag.Record("StartGame back to menu", e2); }
+        }
     }
 
     void StartGameCore()
@@ -4292,7 +4344,18 @@ public partial class FpsGame : MonoBehaviour
         // the campaign builds its structure for the map being played; every other mode has none
         BlackoutDiag.Step(11, "fields reset");
         span = BlackoutDiag.NowMs;
-        if (InCampaign) Campaign.Begin(Level.Index); else Campaign.Stop();
+        if (InCampaign)
+        {
+            // the campaign builds its structure for the map being played: a failure in it must not take
+            // the whole start down, because the match can run without it
+            try { Campaign.Begin(Level.Index); }
+            catch (Exception ex)
+            {
+                BlackoutDiag.Record("Campaign.Begin", ex);
+                BlackoutDiag.FileNote("STARTGUARD campaign begin failed, the match starts without its structure");
+            }
+        }
+        else Campaign.Stop();
         fCamp = BlackoutDiag.NowMs - span;
         BlackoutDiag.Span("start_campaign", fCamp);
         BlackoutDiag.Step(12, "campaign ready");
@@ -8027,6 +8090,12 @@ public partial class FpsGame : MonoBehaviour
             case St.Over: DrawOver(); break;
         }
         if (Blackout.Cinematics.CinemaHooks.Active) DrawCineSub();
+        // A start that failed is drawn here, not only on the probe: a press that threw must not look
+        // like a press that did nothing, and the probe can be off. The step, the exception and the first
+        // lines of the message stay on the screen until the next attempt.
+        if (!string.IsNullOrEmpty(BlackoutDiag.StartFail))
+            Txt(new Rect(W * 0.04f, H * 0.66f, W * 0.92f, H * 0.26f), BlackoutDiag.StartFail,
+                sSmall, FS(0.016f), new Color(1f, 0.28f, 0.24f), TextAnchor.UpperLeft);
         Beat("gui");
         BlackoutDiag.StepLog("gui drawn " + state);
         if (BlackoutProbe.Show && (state == St.Menu || state == St.Title || state == St.Splash)) DrawTapDiag();
