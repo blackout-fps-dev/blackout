@@ -864,8 +864,12 @@ public class Human
         // the box kit backpack is a box: he called it out on sight. The soldier model carries its own
         // gear, so the boxes only go on the fallback body that has none.
         try { if (plainBody) Pack(inst.transform, tint); } catch (System.Exception ex) { Debug.LogWarning("Pack: " + ex.Message); }
-        // the light body, bound to the bones the full one has just built
-        if (useQA) BuildQuantumLod(inst, tint, variant);
+        // the light body, bound to the bones the full one has just built. One line per body in LodFor,
+        // so a body that arrives with a light copy of its own needs nothing here.
+        {
+            var lodSrc = rigged ? LodFor(model) : null;
+            if (lodSrc != null) BuildBodyLod(inst, lodSrc, tint, variant);
+        }
         h.rs = inst.GetComponentsInChildren<Renderer>();
         h.visualBase = h.visual.localPosition; h.visualBaseRot = h.visual.localRotation;
         h.ok = true;
@@ -984,9 +988,17 @@ public class Human
     //
     // A light body whose bones do not all bind is dropped and the log says so: one standing in the
     // bind pose beside an animated one would read worse than no light body at all.
-    static void BuildQuantumLod(GameObject inst, Color tint, int variant)
+    // Which light copy belongs to which body. A body with no line here is drawn at full detail at
+    // every distance, which is what every body except the Quantum one does.
+    static GameObject LodFor(int model)
     {
-        if (protoQuantumLod == null) return;
+        if (model == 4) return protoQuantumLod;
+        return null;
+    }
+
+    static void BuildBodyLod(GameObject inst, GameObject lodSrc, Color tint, int variant)
+    {
+        if (lodSrc == null) return;
         try
         {
             var map = new Dictionary<string, Transform>();
@@ -994,7 +1006,7 @@ public class Human
                 if (!map.ContainsKey(t.name)) map[t.name] = t;
             var full = inst.GetComponentsInChildren<SkinnedMeshRenderer>();
             if (full.Length == 0) { Debug.LogWarning("QUANTUMLOD no skinned mesh on the full body"); return; }
-            var tmp = UnityEngine.Object.Instantiate(protoQuantumLod, inst.transform, false);
+            var tmp = UnityEngine.Object.Instantiate(lodSrc, inst.transform, false);
             tmp.name = "LOD1src";
             var tmpSmrs = tmp.GetComponentsInChildren<SkinnedMeshRenderer>(true);
             if (tmpSmrs.Length == 0)

@@ -1576,6 +1576,11 @@ public partial class FpsGame : MonoBehaviour
         var v = pool[i % pool.Count];
         return v + new Vector3(Mathf.Cos(a) * 2.4f, 0f, Mathf.Sin(a) * 2.4f);
     }
+    // The body every enemy is built from. One name, because the model behind it is about to change:
+    // a plain-clothes enemy with its own light copy is on the way, and when it lands this is the line
+    // that changes.
+    const int EnemyBody = 5;
+
     void SpawnEnemy(int i)
     {
         var e = new Enemy();
@@ -1596,13 +1601,15 @@ public partial class FpsGame : MonoBehaviour
         Human hm = null;
         try
         {
-            // The Quantum bodies: 4 is the full one with the cap, 5 the bald one. They alternate, so a
-            // squad is two different men instead of twelve copies, and a body that is asked for and is
-            // not in the build falls back to the SWAT soldier by itself.
+            // The enemy body. A plain-clothes enemy model is being prepared with its own light copy;
+            // until it lands the bald Quantum body stands in, so the field is still two different men.
+            // When the new pack is in the repo it becomes model 6 in Models.Create, one line in
+            // Models.LodFor gives it its light copy, and this constant changes to 6: nothing else in
+            // this file moves.
             hm = Human.Create(root, Resources.Load<Material>("FpsMats/CharBody"), Resources.Load<Material>("FpsMats/CharEyes"), Resources.Load<Material>("FpsMats/CharBrow"),
                 TeamTint(e.team, i, kind),
                 Resources.Load<GameObject>((i % 4) == 2 ? "Models/Guns/Suomi_KP" : (i % 4) == 1 ? "Models/Guns/Shotgun" : "Models/Guns/M4A1"),
-                (i % 2) == 0 ? 4 : 5);
+                EnemyBody);
         }
         catch (System.Exception ex) { Debug.LogWarning("Human fallback: " + ex.Message); hm = null; }
         if (hm != null && hm.ok)
