@@ -5221,6 +5221,8 @@ public partial class FpsGame : MonoBehaviour
 
     void Update()
     {
+        // the Input Manager half of the tap is read once per frame, before anything looks at it
+        PollTapInput();
         if (error != null || cc == null) return;
         if (FpsSettings.viewDirty) { FpsSettings.viewDirty = false; ApplyViewDist(); }
         // the render counter reports the frame that just finished, so the "after" number is only
@@ -7022,7 +7024,7 @@ public partial class FpsGame : MonoBehaviour
         if (TapDownIn(hit)) { activeSlider = id; e.Use(); }
         if (activeSlider == id && (e.type == EventType.MouseDrag || e.type == EventType.MouseDown || tapHeld))
         {
-            Vector2 cur = tapHeld ? PointerPos : e.mousePosition;
+            Vector2 cur = tapHeld ? PointerPosUi : ToUi(e.mousePosition);
             float t = Mathf.Clamp01((ToUi(cur).x - tr.x) / tr.width);
             v = Mathf.Lerp(min, max, rt ? 1f - t : t); e.Use();
         }
@@ -7064,7 +7066,7 @@ public partial class FpsGame : MonoBehaviour
         Styles();
         uiRowH = 0f;
         UpdateSafeArea();
-        PollTap();
+        PollTapEvent();
         BlackoutProbe.Begin();
         GUI.matrix = Matrix4x4.TRS(new Vector3(guiOff.x, guiOff.y, 0f), Quaternion.identity, new Vector3(guiSc, guiSc, 1f));
         float W = Screen.width, H = Screen.height;

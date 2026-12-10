@@ -222,7 +222,7 @@ public partial class FpsGame
         if (TapReleased && on) { activeSlider = 0; on = false; }
         if (on && (e.type == EventType.MouseDrag || e.type == EventType.MouseDown || tapHeld))
         {
-            float px = ToUi(tapHeld ? PointerPos : e.mousePosition).x;
+            float px = (tapHeld ? PointerPosUi : ToUi(e.mousePosition)).x;
             v = Mathf.Lerp(min, max, Mathf.Clamp01((px - track.x) / track.width));
             e.Use();
             return true;
