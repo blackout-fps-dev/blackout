@@ -11,6 +11,20 @@ using UnityEngine;
 // AK hold with that weapon's mesh hidden - good enough to see, not a real grip for those weapons yet.
 public class HandsRig : MonoBehaviour
 {
+    // Every line this file prints is the only record of whether the viewmodel ever got in front of the
+    // camera, and Debug.Log never leaves the phone. These two write to the steps file as well, which is
+    // the file the probe reads back as LAST RUN.
+    static void Log(string s)
+    {
+        Debug.Log(s);
+        try { BlackoutDiag.FileNote(s); } catch (System.Exception) { }
+    }
+    static void Warn(string s)
+    {
+        Debug.LogWarning(s);
+        try { BlackoutDiag.FileNote(s); } catch (System.Exception) { }
+    }
+
     public enum Grip { Rifle, Pistol, Knife, Grenade, Empty }
 
     // The one material the arms wear. The skin and the sleeve are the same texture, so the character's
@@ -100,6 +114,17 @@ public class HandsRig : MonoBehaviour
     // hanging on the grip of a rifle that is not there
     bool support; Vector3 supportAt; Transform upArmL, foreArmL, handBoneL; bool supportLogged;
 
+    // where the receiver sits in front of the eye, in metres: the one number that says whether the
+    // rifle ended up where the placement maths thinks it did
+    public float ReceiverZ
+    {
+        get
+        {
+            if (!ready || camT == null || rifleBody == null) return -999f;
+            return camT.InverseTransformPoint(rifleBody.position).z;
+        }
+    }
+
     public bool Ready { get { return ready; } }
     public bool RifleShown { get { return modelRifle; } }
     // what the build log has to say if the hands are still invisible on the phone: one line, printed
@@ -139,12 +164,12 @@ public class HandsRig : MonoBehaviour
     {
         if (cam == null) return null;
         var pf = Resources.Load<GameObject>(ModelPath);
-        if (pf == null) { Debug.LogWarning("HANDS: " + ModelPath + " not in Resources, keeping the old arms"); return null; }
+        if (pf == null) { Warn("HANDS: " + ModelPath + " not in Resources, keeping the old arms"); return null; }
         var go = new GameObject("HandsRig");
         go.transform.SetParent(cam, false);
         var r = go.AddComponent<HandsRig>();
         try { r.Build(pf, cam); }
-        catch (System.Exception e) { Debug.LogWarning("HANDS: rig build failed, " + e); }
+        catch (System.Exception e) { Warn("HANDS: rig build failed, " + e); }
         if (!r.Ready)
         {
             // A half-built rig hangs in front of the camera and its light is parented to the camera, not
@@ -194,7 +219,7 @@ public class HandsRig : MonoBehaviour
         if (anim == null) anim = inst.AddComponent<Animator>();
         var ctrl = Resources.Load<RuntimeAnimatorController>(CtrlPath);
         if (ctrl != null) { anim.runtimeAnimatorController = ctrl; anim.applyRootMotion = false; anim.cullingMode = AnimatorCullingMode.AlwaysAnimate; }
-        else Debug.LogWarning("HANDS: no animator controller at " + CtrlPath + ", the rig will stand still");
+        else Warn("HANDS: no animator controller at " + CtrlPath + ", the rig will stand still");
         // how long a one shot runs, so the rig can go back to idle on its own without transitions
         if (ctrl != null)
             foreach (var c in ctrl.animationClips)
@@ -250,7 +275,7 @@ public class HandsRig : MonoBehaviour
                 skinned++;
             }
         }
-        Debug.Log("HANDS: skin material " + (skinTex != null ? "with base colour" : "NO TEXTURE FOUND")
+        Log("HANDS: skin material " + (skinTex != null ? "with base colour" : "NO TEXTURE FOUND")
             + " on " + skinned + " renderers");
 
         // the night level leaves the viewmodel in shadow, so the hands read as black gloves even with the
@@ -265,7 +290,7 @@ public class HandsRig : MonoBehaviour
         viewLight.intensity = 2.6f;
         viewLight.color = new Color(1f, 0.96f, 0.90f);
         viewLight.shadows = LightShadows.None;
-        Debug.Log("HANDS: viewmodel light on the camera, range 1.6 m");
+        Log("HANDS: viewmodel light on the camera, range 1.6 m");
 
         // The model is authored at whatever unit its author used, and the rig has to end up the size of a
         // real rifle in front of a real camera. Measure the rifle mesh and scale to a known length, then
@@ -276,7 +301,7 @@ public class HandsRig : MonoBehaviour
         // this method), which is the size that reads on a phone. Measuring the renderer bounds at runtime is not a safe
         // scale source either: a skinned mesh reports a tiny bind pose box, which made the first attempt
         // scale the whole rig up and put the camera inside the arm.
-        Debug.Log("HANDS: rig scale " + biasScale.ToString("F2") + " (0.35 is the size the capture picked, 1 is life size), rifle renderers " + gunRenderers.Length);
+        Log("HANDS: rig scale " + biasScale.ToString("F2") + " (0.35 is the size the capture picked, 1 is life size), rifle renderers " + gunRenderers.Length);
         // The rifle group and the hands are siblings in this rig (PBody_058 and Hand_R_037 both hang off
         // Root_01), so the weapon stayed where it was while the hand moved, which is the rifle floating
         // beside the arm. Parent the rifle to the right hand once, keeping the world transform, so it is
@@ -289,7 +314,7 @@ public class HandsRig : MonoBehaviour
             if (pbody != null) pbody.SetParent(handBoneR, true);
             if (magA != null) magA.SetParent(handBoneR, true);
             if (magB != null) magB.SetParent(handBoneR, true);
-            Debug.Log("HANDS: rifle parented to " + handBoneR.name + " (body " + (pbody != null ? pbody.name : "NONE")
+            Log("HANDS: rifle parented to " + handBoneR.name + " (body " + (pbody != null ? pbody.name : "NONE")
                 + ", mag " + (magA != null ? magA.name : "NONE") + ")");
         }
         BindSights();
@@ -304,12 +329,12 @@ public class HandsRig : MonoBehaviour
         torsoR = Chain(armR, "R");
         // the arms themselves: the Mixamo rifle clips retargeted onto this rig's arm bones
         retarget = new HandsRetarget(inst.transform, new Transform[] { upArmL, foreArmL, handBoneL, upArmR, foreArmR, handBoneR }, torsoL, torsoR);
-        Debug.Log(retarget.ok ? "HANDS: arm retarget on" : "HANDS: arm retarget OFF, " + retarget.why);
+        Log(retarget.ok ? "HANDS: arm retarget on" : "HANDS: arm retarget OFF, " + retarget.why);
         // frame zero is already on screen: the align block would otherwise leave the rig at the camera
         // origin until it has run, which is inside the near clip and invisible
         transform.localPosition = HipSight;
         ready = true;
-        Debug.Log("HANDS: rig up, renderers " + inst.GetComponentsInChildren<Renderer>().Length
+        Log("HANDS: rig up, renderers " + inst.GetComponentsInChildren<Renderer>().Length
             + ", rifle renderers " + gunRenderers.Length
             + ", camera bone " + (headCam != null ? headCam.name : "NONE")
             + ", muzzle " + (muzzleT != null ? muzzleT.name : "NONE")
@@ -327,13 +352,13 @@ public class HandsRig : MonoBehaviour
     {
         if (rifleBody == null || handBoneL == null || handBoneR == null || root == null)
         {
-            Debug.Log("HANDS: sights NOT bound, bones rifle=" + (rifleBody != null) + " handL=" + (handBoneL != null) + " handR=" + (handBoneR != null));
+            Log("HANDS: sights NOT bound, bones rifle=" + (rifleBody != null) + " handL=" + (handBoneL != null) + " handR=" + (handBoneR != null));
             return;
         }
         Vector3 up0 = root.up;
         Vector3 raw = handBoneL.position - handBoneR.position;
         float span = raw.magnitude;
-        if (span < 1e-5f) { Debug.Log("HANDS: sights NOT bound, hands on the same point"); return; }
+        if (span < 1e-5f) { Log("HANDS: sights NOT bound, hands on the same point"); return; }
         float u = span / 0.4802f;   // the authored hand-to-hand span is 0.4802 m
         // THE MUZZLE BONE POINTS AT THE SHOOTER. The model's "Rif_end_079" sits 5.8 cm BEHIND the receiver
         // bone, so the line from the receiver to it is the line to the stock: aiming that at the camera
@@ -347,13 +372,13 @@ public class HandsRig : MonoBehaviour
         {
             Vector3 bar = muzzleT != null ? muzzleT.position - rifleBody.position : Vector3.zero;
             fwd0 = bar.sqrMagnitude > 1e-6f ? bar.normalized : (raw - Vector3.Dot(raw, up0) * up0);
-            Debug.Log("HANDS: no rifle mesh to measure, the bore falls back to "
+            Log("HANDS: no rifle mesh to measure, the bore falls back to "
                 + (bar.sqrMagnitude > 1e-6f ? "the muzzle bone" : "the hand line"));
         }
-        if (fwd0.sqrMagnitude < 1e-8f) { Debug.Log("HANDS: sights NOT bound, no barrel line"); return; }
+        if (fwd0.sqrMagnitude < 1e-8f) { Log("HANDS: sights NOT bound, no barrel line"); return; }
         fwd0.Normalize();
         Vector3 barBone = muzzleT != null ? muzzleT.position - rifleBody.position : Vector3.zero;
-        Debug.Log("HANDS: bore measured from the rifle mesh, the muzzle bone is "
+        Log("HANDS: bore measured from the rifle mesh, the muzzle bone is "
             + (barBone.sqrMagnitude > 1e-6f ? Vector3.Angle(barBone, fwd0).ToString("F1") + " deg off it" : "missing")
             + ", the hand line is " + Vector3.Angle(raw, fwd0).ToString("F1") + " deg off it");
         // the flash and the tracer leave from the muzzle end of the mesh, not from the bone that is not one
@@ -373,7 +398,7 @@ public class HandsRig : MonoBehaviour
         rearLocal = rifleBody.InverseTransformPoint(rearW);
         frontLocal = rifleBody.InverseTransformPoint(frontW);
         sightsBound = true;
-        Debug.Log("HANDS: sights bound, unit " + u.ToString("F3") + " (1 = metres), forward " + fwd0.ToString("F2")
+        Log("HANDS: sights bound, unit " + u.ToString("F3") + " (1 = metres), forward " + fwd0.ToString("F2")
             + ", rear " + rearW.ToString("F3") + ", front " + frontW.ToString("F3") + ", rifle bone " + p0.ToString("F3")
             + ", muzzle " + (muzzleT != null ? muzzleT.position.ToString("F3") : "NONE"));
     }
@@ -414,9 +439,9 @@ public class HandsRig : MonoBehaviour
     // per-character arm texture, which is art, not code.
     public void SetUniform(Color c)
     {
-        if (armMat == null) { Debug.LogWarning("HANDS: no arm material to tint"); return; }
+        if (armMat == null) { Warn("HANDS: no arm material to tint"); return; }
         armMat.color = Color.Lerp(Color.white, new Color(c.r, c.g, c.b, 1f), 0.35f);
-        Debug.Log("HANDS: arms tinted toward the character colour " + ColorUtility.ToHtmlStringRGB(c));
+        Log("HANDS: arms tinted toward the character colour " + ColorUtility.ToHtmlStringRGB(c));
     }
 
     public void SetGrip(Grip g)
@@ -437,7 +462,7 @@ public class HandsRig : MonoBehaviour
         // the model's rifle is drawn for the rifle grip only: the game's rifle mesh steps aside for it,
         // and for the other weapons there is exactly one weapon in the frame
         SetRifleVis();
-        Debug.Log("HANDS: grip " + g + (modelRifle ? " (model rifle drawn)" : " (model rifle hidden)"));
+        Log("HANDS: grip " + g + (modelRifle ? " (model rifle drawn)" : " (model rifle hidden)"));
     }
 
     // aim 0..1 slides the rig toward the eye, so ADS never snaps
@@ -473,7 +498,7 @@ public class HandsRig : MonoBehaviour
             cur = g.transform;
         }
         arm.SetParent(cur, true);   // keep the arm exactly where it was
-        Debug.Log("HANDS: torso chain " + names.Length + " nodes above " + arm.name + " (" + side + ")");
+        Log("HANDS: torso chain " + names.Length + " nodes above " + arm.name + " (" + side + ")");
         return made;
     }
 
@@ -580,7 +605,7 @@ public class HandsRig : MonoBehaviour
         {
             placeLogT = 2f; placeLogs++;
             Vector3 fnow = camT.InverseTransformPoint(rifleBody.TransformPoint(frontLocal));
-            Debug.Log("HANDS: rig placed, barrel " + off.ToString("F2") + " deg off the camera axis, roll "
+            Log("HANDS: rig placed, barrel " + off.ToString("F2") + " deg off the camera axis, roll "
                 + roll.ToString("F1") + " deg, rear sight at " + now.ToString("F3") + " (target " + target.ToString("F3")
                 + "), front sight at " + fnow.ToString("F3") + ", receiver "
                 + camT.InverseTransformPoint(rifleBody.position).z.ToString("F2") + " m from the eye");
@@ -623,7 +648,7 @@ public class HandsRig : MonoBehaviour
         if (on && !supportLogged)
         {
             supportLogged = true;
-            Debug.Log("HANDS: support IK " + ((upArmL != null && foreArmL != null && handBoneL != null)
+            Log("HANDS: support IK " + ((upArmL != null && foreArmL != null && handBoneL != null)
                 ? "on " + upArmL.name + " / " + foreArmL.name + " / " + handBoneL.name
                 : "UNAVAILABLE, arm bones not found in the model"));
         }
@@ -649,7 +674,7 @@ public class HandsRig : MonoBehaviour
         lower.rotation = Quaternion.FromToRotation((hand.position - lower.position).normalized, (target - lower.position).normalized) * lower.rotation;
     }
 
-    public void SetBias(Vector3 b, float sc, Vector3 eu) { bias = b; biasScale = sc; biasEul = eu; Debug.Log("HANDS: bias " + b.ToString("F3") + " scale " + sc.ToString("F3") + " eul " + eu.ToString("F1")); }
+    public void SetBias(Vector3 b, float sc, Vector3 eu) { bias = b; biasScale = sc; biasEul = eu; Log("HANDS: bias " + b.ToString("F3") + " scale " + sc.ToString("F3") + " eul " + eu.ToString("F1")); }
 
     public void Shoot()
     {

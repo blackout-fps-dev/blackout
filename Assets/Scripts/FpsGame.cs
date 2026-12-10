@@ -28,6 +28,8 @@ public partial class FpsGame : MonoBehaviour
     Light muzzleLight; PostFX post;
     // the unified grip rig: when the CC-BY hands model loads it becomes the viewmodel, and the capture
     // pass drives it one grip and one size at a time so a single build answers those questions
+    // the same reason the rig has its own: a HANDS line that only reaches Debug.Log never reaches us
+    static void HLog(string s) { Debug.Log(s); BlackoutDiag.FileNote(s); }
     HandsRig handsRig; int handsGripOverride = -1; bool rigInUse, handsStateLogged; int rigLogSig = -1;
     Renderer[] wpnRend; bool modelRifleOn;
     float yaw, pitch, velY, recoil, recoilVis, flashT, fireCd, reloadT;
@@ -1462,15 +1464,16 @@ public partial class FpsGame : MonoBehaviour
         BuildWeaponModel(0);
         BuildArms();
         // the unified grip rig takes over the viewmodel when the CC-BY hands model is in the build
-        handsRig = HandsRig.Attach(cam);
+        try { handsRig = HandsRig.Attach(cam); }
+        catch (Exception e) { BlackoutDiag.Record("HandsRig.Attach", e); handsRig = null; }
         // the viewmodel arms wear the chosen character's colour: the body under the camera is him, and
         // hands in somebody else's sleeve read as two people in one frame
         if (handsRig != null) handsRig.SetUniform(LookUniform);
-        Debug.Log("HANDS: attach " + (handsRig != null ? "ok" : "FAILED, old arms stay"));
+        HLog("HANDS: attach " + (handsRig != null ? "ok" : "FAILED, old arms stay"));
         if (handsRig != null)
         {
             if (armRoot != null) armRoot.gameObject.SetActive(false);
-            Debug.Log("HANDS: rig is the viewmodel, old arms hidden");
+            HLog("HANDS: rig is the viewmodel, old arms hidden");
         }
         if (!armsReady) { handR = MakeGlove("HandR", false); handL = MakeGlove("HandL", true); }
     }
@@ -4889,8 +4892,25 @@ public partial class FpsGame : MonoBehaviour
         new[] { "hand.L", "wrist.l", "hand_l", "hand.L" }
     };
 
+    // A viewmodel is decoration. It must never be able to take the boot down with it: the template
+    // branch below ran outside every guard, and it is the branch that runs on the phone because the
+    // fbx sits in Resources. One null clip in the controller's array was enough to stop the game from
+    // opening instead of leaving the player with the primitive gloves, so the whole build is wrapped
+    // and a failure is recorded where the probe can read it.
     void BuildArms()
     {
+        try { BuildArmsInner(); }
+        catch (Exception e)
+        {
+            Debug.LogWarning("ARMS: build failed, the primitive gloves stay: " + e);
+            BlackoutDiag.Record("BuildArms", e);
+            armsReady = false; armRoot = null; armsAnimator = null;
+        }
+    }
+
+    void BuildArmsInner()
+    {
+        if (cam == null) { Debug.LogWarning("ARMS: no camera yet, the primitive gloves stay"); return; }
         // The CC0 template arms come first: they are a modelled, skinned pair of hands with an authored
         // AssaultRifle_Idle animation, so the grip is drawn rather than solved. The clips are wired as an
         // Animator state, which is the part that kept failing when we asked Resources for them.
@@ -4907,8 +4927,12 @@ public partial class FpsGame : MonoBehaviour
             // The two clip lengths come from the controller, not from the fbx: the clips live inside the
             // model file and Resources does not hand out a model's sub-assets at run time.
             armsAnimator = ac != null ? an : null;
-            if (ac != null) foreach (var c0 in ac.animationClips)
+            // animationClips can come back null, or with null entries, when the controller is loaded
+            // at run time from a model file: that is the dereference that stopped the boot
+            var clips0 = ac != null ? ac.animationClips : null;
+            if (clips0 != null) foreach (var c0 in clips0)
             {
+                if (c0 == null) continue;
                 string n0 = c0.name.ToLower();
                 if (n0.Contains("shoot")) shootLen = Mathf.Max(0.08f, c0.length);
                 else if (n0.Contains("reload")) reloadLen = Mathf.Max(0.2f, c0.length);
@@ -5103,7 +5127,7 @@ public partial class FpsGame : MonoBehaviour
     // capture only: one grip per call so a single build can photograph every state of the rig
     public void CapHandsBias(int v)
     {
-        if (handsRig == null) { Debug.Log("HANDS: bias asked for with no rig"); return; }
+        if (handsRig == null) { HLog("HANDS: bias asked for with no rig"); return; }
         // scale 0.50 won the size question, so these four carry that size and change only the angle: the
         // arms clip holds the rifle tilted up and to the right in our camera
         float[] sc = { 0.50f, 0.50f, 0.50f, 0.50f };
@@ -5121,7 +5145,7 @@ public partial class FpsGame : MonoBehaviour
     // capture only: the size question, so one build answers it instead of one build per guess
     public void CapHandsSize(int v)
     {
-        if (handsRig == null) { Debug.Log("HANDS: size asked for with no rig"); return; }
+        if (handsRig == null) { HLog("HANDS: size asked for with no rig"); return; }
         float[] sc = { 0.35f, 0.28f, 0.50f };
         Vector3[] p = {
             new Vector3(0.14f, -0.18f, 0.42f),
@@ -5130,7 +5154,7 @@ public partial class FpsGame : MonoBehaviour
         };
         int i = Mathf.Clamp(v, 0, 2);
         handsRig.SetBias(p[i], sc[i], Vector3.zero);
-        Debug.Log("HANDS: size " + sc[i].ToString("F2") + " offset " + p[i].ToString("F2"));
+        HLog("HANDS: size " + sc[i].ToString("F2") + " offset " + p[i].ToString("F2"));
     }
 
     public void CapHandsGrip(int g)
@@ -5146,7 +5170,7 @@ public partial class FpsGame : MonoBehaviour
         if (handsRig != null) handsRig.gameObject.SetActive(true);
         handsGripOverride = g;
         if (handsRig != null) handsRig.SetGrip((HandsRig.Grip)Mathf.Clamp(g, 0, 4));
-        Debug.Log("HANDS: capture grip " + g + " rig " + (handsRig != null ? "yes" : "NO") + " ready " + (handsRig != null && handsRig.Ready));
+        HLog("HANDS: capture grip " + g + " rig " + (handsRig != null ? "yes" : "NO") + " ready " + (handsRig != null && handsRig.Ready));
     }
 
     public bool CapHandsReady { get { return handsRig != null && handsRig.Ready; } }
@@ -5301,6 +5325,8 @@ public partial class FpsGame : MonoBehaviour
                     + " ready" + (handsRig != null && handsRig.Ready ? 1 : 0)
                     + " arms" + (armRoot != null && armRoot.gameObject.activeSelf ? 1 : 0)
                     + " gun" + (weapon != null && weapon.gameObject.activeSelf ? 1 : 0)
+                    + " inv" + (handsRig != null && handsRig.InView ? 1 : 0)
+                    + " rz" + (handsRig != null ? handsRig.ReceiverZ.ToString("F2") : "na")
                     + " rend" + onRend);
             }
         }
@@ -5961,7 +5987,7 @@ public partial class FpsGame : MonoBehaviour
                     if (!handsStateLogged)
                     {
                         handsStateLogged = true;
-                        Debug.Log("HANDS: state at first shot " + (handsRig != null ? handsRig.State : "NO RIG (attach failed)")
+                        HLog("HANDS: state at first shot " + (handsRig != null ? handsRig.State : "NO RIG (attach failed)")
                             + " inUse=" + rigInUse + " curW=" + curW + " oldArms=" + armsReady);
                     }
                 }
