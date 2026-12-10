@@ -47,9 +47,10 @@ android:
         sleep 10
       done
       if [ "$ok" != "1" ]; then echo "ACTIVATION FAILED - stopping"; exit 1; fi
-    - /opt/unity/Editor/Unity -batchmode -nographics -projectPath "$CI_PROJECT_DIR" -executeMethod BuildScript.BuildAndroid -buildTarget Android -quit -logFile /tmp/u.log || echo "UNITY EXIT $?"
+    - /opt/unity/Editor/Unity -batchmode -nographics -projectPath "$CI_PROJECT_DIR" -executeMethod BuildScript.BuildAndroid -buildTarget Android -job-worker-count 1 -quit -logFile /tmp/u.log || echo "UNITY EXIT $?"
     - grep -aE "error CS|Scripts have compiler errors|SIGNING:" /tmp/u.log | sort -u | head -40 || true
     - if grep -qaE "error CS|Scripts have compiler errors" /tmp/u.log; then echo "COMPILE FAILED"; exit 1; fi
+    - ls Builds/*.apk >/dev/null 2>&1 || { echo "NO APK PRODUCED"; exit 1; }
     - df -h / || true
   artifacts:
     when: always
