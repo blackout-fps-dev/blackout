@@ -358,6 +358,10 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         // The version the player reads on the start screen comes from here, so it moves with the build
         // instead of being a constant somebody has to remember to edit. CircleCI sets CIRCLE_BUILD_NUM.
         string ciBuild = System.Environment.GetEnvironmentVariable("CIRCLE_BUILD_NUM");
+        // GitLab names the same two things differently. Reading both means the build names itself
+        // whichever CI runs it, instead of falling back to 0/local and leaving the start screen
+        // unable to say which apk the player is looking at.
+        if (string.IsNullOrEmpty(ciBuild)) ciBuild = System.Environment.GetEnvironmentVariable("CI_PIPELINE_IID");
         if (string.IsNullOrEmpty(ciBuild)) ciBuild = "0";
         int ciNum = 0; int.TryParse(ciBuild, out ciNum);
         PlayerSettings.bundleVersion = "0." + ciBuild;
@@ -367,6 +371,7 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         try
         {
             string sha = System.Environment.GetEnvironmentVariable("CIRCLE_SHA1");
+            if (string.IsNullOrEmpty(sha)) sha = System.Environment.GetEnvironmentVariable("CI_COMMIT_SHORT_SHA");
             if (string.IsNullOrEmpty(sha)) sha = "local";
             if (sha.Length > 7) sha = sha.Substring(0, 7);
             System.IO.Directory.CreateDirectory("Assets/Resources");
