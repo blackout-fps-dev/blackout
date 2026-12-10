@@ -27,6 +27,18 @@ public static class HayyHumanoid
     // humanoid ones because their names match exactly.
     const string Baked = "Assets/Resources/Models/Soldier/Retargeted";
 
+    // The rifle set. The body carries a rifle now, and every aim, shoot and reload clip in the UAL
+    // library is a pistol pose, so these three files are the ones the body's rifle slots are filled
+    // from. The build's model pass pins every fbx under /Anim/ to a generic rig, and a generic clip
+    // does not retarget onto a humanoid body: it plays nothing and reports nothing. Imported humanoid
+    // against the library's own avatar, they bind by muscle curve like any other humanoid clip.
+    static readonly string[] Rifle =
+    {
+        "Assets/Resources/Models/Anim/AbuSelim/abu_aim_idle.fbx",
+        "Assets/Resources/Models/Anim/AbuSelim/abu_shoot_rifle.fbx",
+        "Assets/Resources/Models/Anim/AbuSelim/abu_reload.fbx",
+    };
+
     static readonly string[] Want =
     {
         "Pistol_Idle_Loop", "Walk_Loop", "Jog_Fwd_Loop", "Pistol_Aim_Neutral",
@@ -39,6 +51,10 @@ public static class HayyHumanoid
         if (!File.Exists(Dst)) { Debug.LogWarning("HAYYHUMAN soldier fbx missing: " + Dst); return; }
 
         Import(Src, true);
+        var libAvatar = AvatarOf(Src);
+        int rifle = 0;
+        foreach (var r in Rifle) if (ImportRifle(r, libAvatar)) rifle++;
+        Debug.Log("HAYYHUMAN rifle clips imported humanoid: " + rifle + " of " + Rifle.Length);
         if (!File.Exists(Copy))
         {
             if (!AssetDatabase.CopyAsset(Src, Copy)) Debug.LogWarning("HAYYHUMAN copy of the clip library failed");
@@ -58,6 +74,40 @@ public static class HayyHumanoid
         var av = AvatarOf(Dst);
         Debug.Log("HAYYHUMAN clip library=" + srcClips + " wanted=" + mask + " soldier avatar=" +
                   (av != null ? (av.isValid ? (av.isHuman ? "human" : "valid, not human") : "invalid") : "none"));
+    }
+
+    // A rifle clip is a stationary pose, so the root is locked into the pose: without it the body
+    // carries whatever offset the clip was authored from and slides out of its own collider.
+    static bool ImportRifle(string path, Avatar libAvatar)
+    {
+        if (!File.Exists(path)) { Debug.LogWarning("HAYYHUMAN rifle clip missing: " + path); return false; }
+        AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);
+        var mi = AssetImporter.GetAtPath(path) as ModelImporter;
+        if (mi == null) { Debug.LogWarning("HAYYHUMAN no ModelImporter for " + path); return false; }
+        bool dirty = mi.animationType != ModelImporterAnimationType.Human || !mi.importAnimation;
+        mi.animationType = ModelImporterAnimationType.Human;
+        if (libAvatar != null)
+        {
+            if (mi.avatarSetup != ModelImporterAvatarSetup.CopyFromOther || mi.sourceAvatar != libAvatar) dirty = true;
+            mi.avatarSetup = ModelImporterAvatarSetup.CopyFromOther;
+            mi.sourceAvatar = libAvatar;
+        }
+        else if (mi.avatarSetup != ModelImporterAvatarSetup.CreateFromThisModel) dirty = true;
+        mi.importAnimation = true;
+        mi.importBlendShapes = false; mi.importCameras = false; mi.importLights = false;
+        mi.isReadable = false;
+        var clips = mi.defaultClipAnimations;
+        for (int i = 0; i < clips.Length; i++)
+        {
+            clips[i].lockRootRotation = true;
+            clips[i].lockRootHeightY = true;
+            clips[i].lockRootPositionXZ = true;
+            clips[i].loopTime = path.Contains("aim_idle");
+        }
+        if (clips.Length > 0) { mi.clipAnimations = clips; dirty = true; }
+        if (dirty) mi.SaveAndReimport();
+        Debug.Log("HAYYHUMAN rifle " + path + " -> humanoid" + (libAvatar != null ? " on the library avatar" : " from its own bones"));
+        return true;
     }
 
     static void Import(string path, bool animation)

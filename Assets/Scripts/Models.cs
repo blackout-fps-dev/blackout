@@ -260,14 +260,19 @@ public class Human
     public enum A
     {
         Idle, Walk, Run, Aim, Shoot, Hit, Death, CrouchIdle, CrouchWalk,
-        Jump, Fall, Land, StrafeL, StrafeR, WalkL, WalkR, Back, RunBack, CrouchBack, CrouchLeft, CrouchRight
+        Jump, Fall, Land, StrafeL, StrafeR, WalkL, WalkR, Back, RunBack, CrouchBack, CrouchLeft, CrouchRight,
+        // Appended, never inserted: the directional clips are indexed as 9 + i and the weight table
+        // names the slots by value, so a new slot in the middle would silently shift the whole set.
+        Reload
     }
     // The clip library the table above is written against. It is the Quaternius UAL1 pack, and it
     // lives here; the soldier's own folder only ever holds a copy of it.
     const string ClipLibrary = "Models/Anim/UAL1_Standard";
     static readonly string[] clipNames = {
         "Pistol_Idle_Loop", "Walk_Loop", "Jog_Fwd_Loop", "Pistol_Aim_Neutral", "Pistol_Shoot", "Hit_Chest", "Death01", "Crouch_Idle_Loop", "Crouch_Fwd_Loop",
-        "Jump_Up", "Fall_Loop", "Land", "Strafe_L", "Strafe_R", "Walk_L", "Walk_R", "Walk_Back", "Run_Back", "Crouch_Back", "Crouch_Left", "Crouch_Right" };
+        "Jump_Up", "Fall_Loop", "Land", "Strafe_L", "Strafe_R", "Walk_L", "Walk_R", "Walk_Back", "Run_Back", "Crouch_Back", "Crouch_Left", "Crouch_Right",
+        // No library clip carries this name: the rifle set fills it from the AbuSelim pack below.
+        "Reload" };
     // Capture only: which of the seven clips the build actually found, as a mask like 1110000.
     public static string CapClips()
     {
@@ -278,7 +283,8 @@ public class Human
     }
     static readonly bool[] looped = {
         true, true, true, true, false, false, false, true, true,
-        false, true, false, true, true, true, true, true, true, true, true, true };
+        false, true, false, true, true, true, true, true, true, true, true, true,
+        false };   // Reload: a one-shot pose, it must not wrap
     static AnimationClip[] clips; static GameObject proto; static bool loaded;
     static GameObject protoSoldier; static AnimationClip[] soldierClips; static bool soldierTried;
     static GameObject protoAbu; static AnimationClip[] abuClips;
@@ -439,12 +445,44 @@ public class Human
             if (idx >= soldierClips.Length) break;
             if (soldierClips[idx] == null) soldierClips[idx] = soldierClips[dirFallback[i]];
         }
+        FillRifle(soldierClips);
         // The only line that says whether the body can move, and it goes to the steps file the probe
         // reads back, because a soldier in bind pose looks exactly like a soldier with a missing clip.
         int filled = 0;
         for (int i = 0; i < soldierClips.Length; i++) if (soldierClips[i] != null) filled++;
         Debug.Log("SOLDIER clips: " + all.Length + " in the library, " + filled + " of " + clipNames.Length + " slots filled");
         try { BlackoutDiag.FileNote("SOLDIER clips: " + all.Length + " in library, " + filled + "/" + clipNames.Length + " filled"); } catch (System.Exception) { }
+    }
+
+    // The three rifle poses come from the AbuSelim pack. UAL's aim, shoot and reload are pistol poses
+    // and the body carries a rifle now, so those three slots are taken from the rifle set instead.
+    // They bind onto any humanoid body: HayyHumanoid imports them humanoid against the UAL avatar,
+    // because the build's own model pass pins every fbx under /Anim/ to a generic rig and a generic
+    // clip does not retarget onto a humanoid body, it just never shows.
+    static void FillRifle(AnimationClip[] into)
+    {
+        if (into == null || into.Length <= (int)A.Reload) return;
+        var all = Resources.LoadAll<AnimationClip>("Models/Anim/AbuSelim");
+        int got = 0;
+        foreach (var c in all)
+        {
+            if (c == null) continue;
+            string n = c.name.ToLowerInvariant();
+            // Specific names only: abu_firing_walking also contains "firing", and it is a walking
+            // clip, so a loose match would put it in the standing shoot slot.
+            int slot = n.Contains("aim_idle") ? (int)A.Aim
+                     : n.Contains("shoot_rifle") ? (int)A.Shoot
+                     : n.Contains("reload") ? (int)A.Reload
+                     : -1;
+            if (slot < 0) continue;
+            into[slot] = c; got++;
+        }
+        // A body is refused outright if any slot in its clip array is null, so the new slot can never
+        // be left empty: with no rifle reload it holds the rifle shoot pose, which is the same body
+        // stance for the length of a reload rather than no animation at all.
+        if (into[(int)A.Reload] == null) into[(int)A.Reload] = into[(int)A.Shoot] ?? into[(int)A.Aim] ?? into[0];
+        Debug.Log("SOLDIER rifle clips: " + got + " of 3 from AbuSelim, library=" + all.Length);
+        try { BlackoutDiag.FileNote("SOLDIER rifle clips: " + got + "/3, library=" + all.Length); } catch (System.Exception) { }
     }
 
     // Which slot a clip in Models/Anim/AbuSelim fills, read off the name the file is saved under.
@@ -557,6 +595,9 @@ public class Human
         // the two crouch clips are new entries; a rig that lacks them plays the standing clip instead of a null
         if (clips[7] == null) clips[7] = clips[0];
         if (clips[8] == null) clips[8] = clips[1];
+        // same rifle set as the soldier: the table is shared, so a slot left null here would refuse the
+        // hero body outright rather than show a wrong pose
+        FillRifle(clips);
     }
 
     static Transform Find(Transform t, string n)
@@ -1126,7 +1167,7 @@ public class Human
     }
 
     public void SetBase(A a) { if (!dead) baseA = a; }
-    public void Play(A a) { if (dead) return; one = a; float len = cps(a).length; oneT = Mathf.Min(len, a == A.Shoot ? 0.5f : 0.7f); tm[(int)a] = 0; }
+    public void Play(A a) { if (dead) return; one = a; float len = cps(a).length; oneT = Mathf.Min(len, a == A.Shoot ? 0.5f : a == A.Reload ? 2.0f : 0.7f); tm[(int)a] = 0; }
     // The clip behind an enum value, by index. It used to fold Aim, Shoot, Hit and Death onto the idle
     // clip, so their loop lengths came from a nine second clip; the index is the enum value now and
     // the clamp is only there for the older models whose library is shorter.

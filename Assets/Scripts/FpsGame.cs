@@ -3396,6 +3396,9 @@ public partial class FpsGame : MonoBehaviour
                     if (e.mag <= 0)
                     {
                         e.reloadT = UnityEngine.Random.Range(1.9f, 2.7f);
+                        // the body changes magazine while the timer runs: the reload pose is the rifle
+                        // set's own clip, and it lasts about as long as the pause it covers
+                        if (e.h != null) e.h.Play(Human.A.Reload);
                         e.burst = BurstFor(e.cls);
                         if (actLogs < 200) { actLogs++; Debug.Log("SOLDIER RELOAD " + e.t.name + " " + e.role); }
                     }
