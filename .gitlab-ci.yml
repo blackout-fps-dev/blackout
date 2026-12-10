@@ -18,6 +18,10 @@ stages: [build]
 android:
   stage: build
   image: unityci/editor:ubuntu-6000.3.30f1-android-4
+  # The small runner has a 30 GB disk and the Unity Android image does not fit: the first
+  # run died pulling it with "no space left on device". The medium runner has 50 GB, which
+  # does fit. It costs twice the compute minutes, so the job is still one build per push.
+  tags: [saas-linux-medium-amd64]
   interruptible: true
   resource_group: android-build
   timeout: 2h
