@@ -94,3 +94,68 @@ android:
       - Builds/unity.log
       - Builds/capture.mp4
       - Builds/vidframes
+
+# ---------------------------------------------------------------- dev build
+# Same project, same package id, same keystore, same arm64 - built to try a fix rather than to
+# measure one. Manual, so it never spends minutes on its own, and it keeps its own Library cache:
+# the dev job changes the IL2CPP compiler configuration and the stripping level, which rewrites the
+# scripting half of Library, and letting that land in the release cache would make the release job
+# re-import everything it had already done.
+android-dev:
+  stage: build
+  image: unityci/editor:ubuntu-6000.3.30f1-android-4
+  tags: [saas-linux-medium-amd64]
+  interruptible: true
+  resource_group: android-build
+  timeout: 1h
+  when: manual
+  variables:
+    GIT_DEPTH: "1"
+  cache:
+    - key:
+        files: [ci/tools/fetch_assets.py]
+      paths:
+        - Assets/BlackoutCity/Models/PH
+        - Assets/BlackoutCity/Textures/concrete
+        - Assets/BlackoutCity/Textures/asphalt_04
+        - Assets/BlackoutCity/Textures/concrete_pavement_02
+    - key:
+        files:
+          - Packages/manifest.json
+          - ProjectSettings/ProjectVersion.txt
+        prefix: library-dev
+      paths:
+        - Library/
+      policy: pull-push
+  script:
+    - python3 ci/tools/fetch_assets.py Assets/BlackoutCity
+    - python3 ci/tools/prep_block_assets.py Assets/BlackoutCity
+    - python3 ci/tools/fetch_assets.py Assets/BlackoutCity --check
+    - |
+      LC=$(find /opt/unity -name Unity.Licensing.Client -type f | head -1)
+      ok=0
+      for i in 1 2 3; do
+        out=$("$LC" --activate-all --include-personal --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD" 2>&1) || true
+        echo "$out" | tail -3
+        if echo "$out" | grep -qiE "success|activated|entitlement"; then ok=1; break; fi
+        sleep 10
+      done
+      if [ "$ok" != "1" ]; then echo "ACTIVATION FAILED - stopping"; exit 1; fi
+    - du -sh Library 2>/dev/null || echo "LIBRARY cold, nothing restored"
+    - /opt/unity/Editor/Unity -batchmode -nographics -projectPath "$CI_PROJECT_DIR" -executeMethod BuildScript.BuildAndroidDev -buildTarget Android -job-worker-count 1 -quit -logFile /tmp/u.log || echo "UNITY EXIT $?"
+    - grep -aE "error CS|Scripts have compiler errors|BUILD:|SIGNING:|BUILD RESULT:|Target architecture|Exception|Aborting" /tmp/u.log | sort -u | head -40 || true
+    - if grep -qaE "error CS|Scripts have compiler errors" /tmp/u.log; then echo "COMPILE FAILED"; exit 1; fi
+    - mkdir -p Builds && cp /tmp/u.log Builds/unity.log || true
+    - |
+      if ! ls Builds/FpsPrototype-dev.apk >/dev/null 2>&1; then
+        FOUND=$(find / -xdev -name "FpsPrototype-dev.apk" 2>/dev/null | head -1)
+        echo "APK FOUND ELSEWHERE: ${FOUND:-none}"
+        if [ -n "$FOUND" ]; then cp "$FOUND" Builds/FpsPrototype-dev.apk; fi
+      fi
+    - ls Builds/FpsPrototype-dev.apk >/dev/null 2>&1 || { echo "NO APK PRODUCED"; echo "--- last 120 lines of unity log ---"; tail -120 /tmp/u.log; exit 1; }
+  artifacts:
+    when: always
+    expire_in: 1 week
+    paths:
+      - Builds/FpsPrototype-dev.apk
+      - Builds/unity.log

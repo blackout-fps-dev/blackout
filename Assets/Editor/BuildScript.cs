@@ -663,6 +663,49 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         EditorApplication.Exit(report.summary.result == BuildResult.Succeeded ? 0 : 1);
     }
 
+    // The build for trying a fix, not for measuring one. A second entry point beside BuildAndroid:
+    // the release job keeps IL2CPP Release + High stripping and nothing here touches it.
+    //
+    // Mono was the first thing to try and it cannot be done. Unity's Android Mono backend has no
+    // ARM64 at all (the 6.x manual lists Mono support as "Android Armv7", and the Player settings
+    // page says ARM64 is enabled only with IL2CPP). Asked for Mono + ARM64 anyway, the editor takes
+    // the setting and then fails the build with "Target architecture not specified" - or, with ARMv7
+    // also ticked, exits 0 and quietly ships an armeabi-v7a apk. This phone is arm64-only, so a Mono
+    // apk either does not build or does not install.
+    //
+    // What is left that costs build time without changing the code under test:
+    //   - the C++ compiler at Debug instead of Release: that is Bee's clang stage, the stage that ran
+    //     the 8 GB runner out of memory four times and the largest block of the 32 minute script step
+    //   - Minimal managed stripping instead of High, less IL2CPP conversion work to do
+    //   - a Development player, which skips the release packaging pass
+    // A frame rate, a freeze duration or any other timing read off this apk belongs to this apk and
+    // must never be quoted as the release build's. That is the whole reason the release job stays.
+    public static void BuildAndroidDev()
+    {
+        Prepare();
+        BuildStreetBlock();
+        // after Prepare, because ApplySettings writes the release values back
+        PlayerSettings.SetIl2CppCompilerConfiguration(UnityEditor.Build.NamedBuildTarget.Android, Il2CppCompilerConfiguration.Debug);
+        PlayerSettings.SetManagedStrippingLevel(UnityEditor.Build.NamedBuildTarget.Android, ManagedStrippingLevel.Minimal);
+        PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+        Debug.Log("BUILD: dev variant backend=" + PlayerSettings.GetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Android)
+            + " stripping=" + PlayerSettings.GetManagedStrippingLevel(UnityEditor.Build.NamedBuildTarget.Android)
+            + " arch=" + PlayerSettings.Android.targetArchitectures + " development=on");
+        const string scenePath = "Assets/Scenes/Fps.unity";
+        Directory.CreateDirectory("Builds");
+        var options = new BuildPlayerOptions
+        {
+            scenes = new[] { scenePath },
+            locationPathName = "Builds/FpsPrototype-dev.apk",
+            target = BuildTarget.Android,
+            options = BuildOptions.Development
+        };
+        BuildReport report = BuildPipeline.BuildPlayer(options);
+        Debug.Log("BUILD RESULT: " + report.summary.result + " size=" + report.summary.totalSize);
+        // no capture pass here: it is a second editor launch, and this build exists to be quick
+        EditorApplication.Exit(report.summary.result == BuildResult.Succeeded ? 0 : 1);
+    }
+
     // The permission only counts if it is in the manifest Unity actually merged, so the build says
     // out loud whether it found it. The editor image ships no template to copy, so this also catches
     // the case where the gradle step quietly did nothing.
