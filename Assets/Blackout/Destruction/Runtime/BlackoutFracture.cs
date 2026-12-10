@@ -93,6 +93,10 @@ namespace Blackout.Destruction
                         var m = shardMaterial != null ? shardMaterial : (mr != null ? mr.sharedMaterial : mat);
                         if (m == null) continue;
                         Transform c = mf.transform;
+                        // c belongs to the prefab asset, not to the scene, so its position is its place
+                        // inside the prefab, which is the prop's own space. It goes through the prop's
+                        // transform once, and SpawnShard puts the shard at transform.position plus the
+                        // offset below, so the two cancel back to this same world point.
                         Vector3 worldPos = transform.TransformPoint(c.position);
                         Vector3 worldScale = Vector3.Scale(transform.lossyScale, c.lossyScale);
                         SpawnShard(pool, mf.sharedMesh, m, dir, worldPos - transform.position,

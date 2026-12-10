@@ -60,7 +60,10 @@ namespace Blackout.Destruction.EditorTools
             for (int i = 0; i < pieces; i++)
             {
                 int t = rng.Next(0, triCount);
-                seeds[i] = Centroid(verts, tris, t) + Random.insideUnitSphere * 0.02f;
+                // the jitter comes off the same generator: taking it from Unity's global Random made a
+                // run that was meant to be repeatable come out different every time
+                seeds[i] = Centroid(verts, tris, t) + new Vector3(
+                    (float)rng.NextDouble() - 0.5f, (float)rng.NextDouble() - 0.5f, (float)rng.NextDouble() - 0.5f) * 0.04f;
             }
 
             var buckets = new List<int>[pieces];
@@ -79,14 +82,32 @@ namespace Blackout.Destruction.EditorTools
                 buckets[best].Add(t);
             }
 
+            // A seed that landed on top of another one leaves its bucket empty, and an empty bucket is a
+            // piece that never appears: the prop breaks into fewer shards than it asked for and nothing
+            // says why. Each empty bucket takes one triangle off the fullest.
+            int repaired = 0;
+            for (int p = 0; p < pieces; p++)
+            {
+                if (buckets[p].Count > 0) continue;
+                int big = 0;
+                for (int q = 1; q < pieces; q++) if (buckets[q].Count > buckets[big].Count) big = q;
+                if (buckets[big].Count < 2) break;   // nothing left to take without emptying another
+                int last = buckets[big].Count - 1;
+                buckets[p].Add(buckets[big][last]);
+                buckets[big].RemoveAt(last);
+                repaired++;
+            }
+
             var root = new GameObject(source.name + "_FR");
             var rootRenderer = source.GetComponent<MeshRenderer>();
             Material fallback = rootRenderer != null ? rootRenderer.sharedMaterial : null;
             string baseName = Sanitize(source.name);
+            int made = 0;
 
             for (int p = 0; p < pieces; p++)
             {
                 if (buckets[p].Count == 0) continue;
+                made++;
 
                 var map = new Dictionary<int, int>();
                 var nv = new List<Vector3>();
@@ -139,6 +160,8 @@ namespace Blackout.Destruction.EditorTools
                 if (fallback != null) r.sharedMaterial = fallback;
             }
 
+            Debug.Log("[Blackout] " + source.name + " broke into " + made + " of " + pieces + " pieces"
+                      + (repaired > 0 ? " (" + repaired + " empty bucket(s) refilled)" : "") + " from " + triCount + " triangles");
             return root;
         }
 

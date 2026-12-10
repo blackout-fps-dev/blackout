@@ -571,7 +571,10 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
                 var android = ti.GetPlatformTextureSettings("Android");
                 android.overridden = true;
                 android.maxTextureSize = max;
-                android.format = TextureImporterFormat.ASTC_6x6;
+                // UI art carries thin lines and small type, and 6x6 blocks turn both to mush at the size
+                // it is drawn: the icons and the HUD get 4x4, which is the same block family at half the
+                // block width. Everything else stays 6x6, where the difference is not visible on a phone.
+                android.format = isUi ? TextureImporterFormat.ASTC_4x4 : TextureImporterFormat.ASTC_6x6;
                 android.compressionQuality = 50;
                 ti.SetPlatformTextureSettings(android);
 
@@ -587,8 +590,8 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
             }
         }
 
-        Debug.Log("FPSPREP textures: " + done + " of " + paths.Count + " set to ASTC 6x6 at 512" +
-                  " (normals marked " + normals + ", ui at 256 " + ui + ", failed " + failed +
+        Debug.Log("FPSPREP textures: " + done + " of " + paths.Count + " set to ASTC (6x6 at 512, ui 4x4 at 256)" +
+                  " (normals marked " + normals + ", ui " + ui + ", failed " + failed +
                   "), source " + (sourceBytes / 1048576) + " MB");
     }
 

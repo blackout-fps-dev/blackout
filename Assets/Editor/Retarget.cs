@@ -35,7 +35,20 @@ public static class Retarget
     static bool Done()
     {
         if (!File.Exists(OutDir + "/_bake_v3.txt")) return false;
-        foreach (var w in Want) if (!File.Exists(OutDir + "/" + w + ".anim")) return false;
+        foreach (var w in Want)
+        {
+            string p = OutDir + "/" + w + ".anim";
+            if (!File.Exists(p)) return false;
+            // A clip file that exists but carries no curve is worse than a missing one: the marker says
+            // the bake ran, the body plays nothing, and there is no line in any log to say so. The
+            // marker alone was never proof that the library is complete.
+            var clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(p);
+            if (clip == null || AnimationUtility.GetCurveBindings(clip).Length == 0)
+            {
+                Debug.LogWarning("RETARGET: " + p + " is empty, the bake runs again");
+                return false;
+            }
+        }
         return true;
     }
 

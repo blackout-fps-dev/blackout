@@ -17,6 +17,7 @@ namespace Blackout.Night
 
         Material _dry;
         bool _captured;
+        bool _applied;
 
         void Awake()
         {
@@ -37,7 +38,12 @@ namespace Blackout.Night
 
         public void SetWet(float w)
         {
-            wetness = Mathf.Clamp01(w);
+            w = Mathf.Clamp01(w);
+            // The rain calls this every frame while it wets and again while it dries, and a street of
+            // ground carries one of these per renderer: a value that has not moved writes nothing.
+            if (_applied && Mathf.Abs(w - wetness) < 0.001f) return;
+            wetness = w;
+            _applied = true;
             Capture();
             if (target == null) return;
             if (wetness > 0.02f) target.sharedMaterial = pavers ? BlackoutNightMaterials.WetPavers : BlackoutNightMaterials.WetConcrete;

@@ -386,7 +386,17 @@ public class BlackoutEgyptBlockBuilder : EditorWindow
     }
 
     // ---------------------------------------------------------------- buildings
+    // Random.InitState moves Unity's one global generator, and everything that runs after this street
+    // would come out on this street's numbers. The seed stays, because the street has to be the same
+    // every build; only the generator's state is put back when the street is done.
     int BuildStreet()
+    {
+        var prev = Random.state;
+        try { return BuildStreetSeeded(); }
+        finally { Random.state = prev; }
+    }
+
+    int BuildStreetSeeded()
     {
         float line = RoadWidth * 0.5f + SidewalkW;   // building line
         int count = 0;
