@@ -431,7 +431,7 @@ public partial class FpsGame
         y += rowH * 1.18f;
         if (B3Row(new Rect(x, y, colW, rowH), asking ? Loc.T("front.exit.confirm") : Loc.T("front.exit"), false, false))
         {
-            if (asking) { Application.Quit(); }
+            if (asking) { StopAllAudio(); Application.Quit(); }
             else exitAskAt = Time.unscaledTime;
         }
         // the corner block that carried the name and the running kill count is gone: on the menu it read

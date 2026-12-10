@@ -272,7 +272,7 @@ public partial class FpsGame : MonoBehaviour
 #endif
     }
 
-    void OnApplicationFocus(bool hasFocus) { if (hasFocus && !booting) Immersive(); }
+    void OnApplicationFocus(bool hasFocus) { PauseAudio(!hasFocus); if (hasFocus && !booting) Immersive(); }
 
     // ---------------------------------------------------------------- boot
     bool booting = true;
@@ -3941,6 +3941,7 @@ public partial class FpsGame : MonoBehaviour
     {
         while (true)
         {
+            if (audioHeld) { yield return new WaitForSeconds(0.25f); continue; }   // a paused source reports itself as not playing
             if (music.Count > 1 && sMusic != null && !sMusic.isPlaying)
             {
                 musicI = (musicI + 1) % music.Count;
@@ -5343,10 +5344,42 @@ public partial class FpsGame : MonoBehaviour
 
     void OnApplicationPause(bool paused)
     {
+        PauseAudio(paused);
         if (!paused) return;
         Progress.Flush();
         if (state == St.Playing) SetState(St.Paused);
     }
+
+    // The war theme is one source on this object, the ambience is a set of them on its own host and the
+    // run loop is a third, so the listener is what silences all of them at once. Home, the app switcher,
+    // a notification and the back button all reach us as a pause or as a lost focus; without this the
+    // music kept playing out of the speaker after he had left the game.
+    bool audioHeld;
+    void PauseAudio(bool hold)
+    {
+        if (hold == audioHeld) return;
+        audioHeld = hold;
+        AudioListener.pause = hold;
+        if (sMusic != null) { if (hold) sMusic.Pause(); else if (sMusic.clip != null && !sMusic.isPlaying) sMusic.UnPause(); }
+        if (sRun != null) { if (hold) sRun.Pause(); else sRun.UnPause(); }
+    }
+
+    // The exit row: finishing the activity does not always take the process with it, and a source that
+    // is still playing when the window goes away is exactly what plays on in the background.
+    void StopAllAudio()
+    {
+        audioHeld = false;
+        if (sMusic != null) sMusic.Stop();
+        if (sRun != null) sRun.Stop();
+        if (sFx != null) sFx.Stop();
+        if (sUi != null) sUi.Stop();
+        if (sVoice != null) sVoice.Stop();
+        if (sGun != null) sGun.Stop();
+        AudioListener.pause = false;
+        AudioListener.volume = 0f;
+    }
+
+    void OnApplicationQuit() { StopAllAudio(); }
 
     // The frame that just ended is the number that tells a slow frame apart from a dead one, so it is
     // taken before anything else. A throw inside the body used to end Update for that frame and print
