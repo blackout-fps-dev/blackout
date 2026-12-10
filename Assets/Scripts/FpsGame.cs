@@ -282,6 +282,12 @@ public partial class FpsGame : MonoBehaviour
         Screen.orientation = ScreenOrientation.LandscapeLeft;
         Screen.sleepTimeout = SleepTimeout.NeverSleep;
         Immersive();
+        // the step log and its watchdog come up before anything else, so the first thing that can stop
+        // is already being written down
+        BlackoutDiag.LoadPrevRun();
+        BlackoutDiag.StartWatchdog();
+        BlackoutDiag.TraceOn(25f);
+        BlackoutDiag.StepLog("boot enter");
         // the clip behind the menus is copied out of the apk and prepared by the video player, which
         // takes a second and a half. Start it here so it is running behind the boot screen instead of
         // arriving a second after the menu does.
@@ -4030,6 +4036,8 @@ public partial class FpsGame : MonoBehaviour
     {
         float span = BlackoutDiag.NowMs;
         BlackoutDiag.Step(40, "setState " + s);
+        BlackoutDiag.StepLog("setstate " + s + " enter");
+        if (s == St.Menu) BlackoutDiag.TraceOn(25f);
         state = s;
         if (s != St.Playing && sRun != null) sRun.volume = 0f;
         // IntroVideo is on the running side of this switch on purpose: a paused clock is the one thing
@@ -4050,6 +4058,7 @@ public partial class FpsGame : MonoBehaviour
         if (weapon != null) weapon.gameObject.SetActive(s != St.Splash && s != St.Title && s != St.Menu);
         BlackoutDiag.Span("setstate_weapon", BlackoutDiag.NowMs - spanW);
         BlackoutDiag.Step(42, "setState done " + s);
+        BlackoutDiag.StepLog("setstate " + s + " done");
         BlackoutDiag.Span("setstate_" + s, BlackoutDiag.NowMs - span);
     }
 
@@ -5434,6 +5443,7 @@ public partial class FpsGame : MonoBehaviour
         // counted before anything can throw: if these stop rising the main thread itself is stuck, not
         // the draw pass, and that is a different bug with a different fix
         BlackoutDiag.UpdateTick();
+        BlackoutDiag.Beat();
         BlackoutDiag.Frame(Time.unscaledDeltaTime * 1000f);
         // a frame that took a quarter of a second is a stall he will see as a freeze: name it, with the
         // state it happened in, in the log and in the file the diag writes
@@ -7086,6 +7096,7 @@ public partial class FpsGame : MonoBehaviour
 
     void Logo(float x, float y, float h)
     {
+        BlackoutDiag.StepLog("logo enter");
         Bk.Load();
         if (Bk.word != null)
         {
@@ -7509,6 +7520,7 @@ public partial class FpsGame : MonoBehaviour
 
     void OnGUIBody()
     {
+        BlackoutDiag.StepLog("gui enter " + state);
         bool paint = Event.current != null && Event.current.type == EventType.Repaint;
         float tGui = BlackoutDiag.NowMs;
         Styles();
@@ -7556,6 +7568,7 @@ public partial class FpsGame : MonoBehaviour
             case St.Over: DrawOver(); break;
         }
         if (Blackout.Cinematics.CinemaHooks.Active) DrawCineSub();
+        BlackoutDiag.StepLog("gui drawn " + state);
         if (BlackoutProbe.Show && (state == St.Menu || state == St.Title || state == St.Splash)) DrawTapDiag();
         BlackoutProbe.End(state.ToString());
     }
@@ -7970,6 +7983,7 @@ public partial class FpsGame : MonoBehaviour
         var full = ScreenRect();
         float tBack = BlackoutDiag.NowMs;
         bool video = MenuBackdrop.Draw(full, dim);
+        BlackoutDiag.StepLog("b3back video " + (video ? "on" : "off"));
         BlackoutDiag.Span("b3back_video", BlackoutDiag.NowMs - tBack);
         tBack = BlackoutDiag.NowMs;
         if (!video) Dim(dim);

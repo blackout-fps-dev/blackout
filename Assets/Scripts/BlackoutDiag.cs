@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using System.Threading;
 using UnityEngine;
 
 // On-device diagnosis for "the screen freezes when the match starts". It answers, on the phone
@@ -42,6 +43,89 @@ public static class BlackoutDiag
     public static float SpanMinMs = 50f;
 
     public static float NowMs { get { return Time.realtimeSinceStartup * 1000f; } }
+
+    // ---- the step log, for a main thread that stops instead of stalling.
+    // A SPAN only prints when the call returns, so a thread that never comes back leaves nothing. Every
+    // step is therefore written to a file as it happens; a watchdog thread notices that the main thread
+    // has stopped beating and writes the step it stopped in; and the next launch reads the tail of that
+    // file and draws it on the probe panel, which is the only way a log leaves his phone.
+    public static string LastStep = "-";
+    static readonly object fileLock = new object();
+    static int lastBeat = Environment.TickCount;
+    static bool watchdogOn;
+    static float traceUntil = -1f;
+    static readonly List<string> prevRun = new List<string>();
+
+    static string StepsPath { get { return Path.Combine(Application.persistentDataPath, "blackout-steps.txt"); } }
+
+    // the main thread says it is alive; the watchdog reads the clock, not Time, because Time is not
+    // legal off the main thread
+    public static void Beat() { lastBeat = Environment.TickCount; }
+
+    public static void TraceOn(float seconds) { traceUntil = Time.realtimeSinceStartup + seconds; }
+
+    static void Append(string text)
+    {
+        try { lock (fileLock) File.AppendAllText(StepsPath, DateTime.Now.ToString("HH:mm:ss.fff") + " " + text + "\n"); }
+        catch (Exception) { }
+    }
+
+    public static void StepLog(string text)
+    {
+        try { LastStep = text; } catch (Exception) { }
+        try { if (Time.realtimeSinceStartup > traceUntil) return; } catch (Exception) { return; }
+        Append(text);
+    }
+
+    // read before the file is truncated for this run
+    public static void LoadPrevRun()
+    {
+        try
+        {
+            if (!File.Exists(StepsPath)) return;
+            string all = File.ReadAllText(StepsPath);
+            if (all.Length > 6000) all = all.Substring(all.Length - 6000);
+            string[] l = all.Split('\n');
+            for (int i = Mathf.Max(0, l.Length - 12); i < l.Length; i++)
+                if (l[i].Trim().Length > 0) prevRun.Add(l[i].Trim());
+        }
+        catch (Exception) { }
+    }
+
+    public static int PrevRunCount { get { return prevRun.Count; } }
+
+    public static string PrevRunLine(int i)
+    {
+        if (i < 0 || i >= prevRun.Count) return "";
+        string s = prevRun[i];
+        return s.Length > 48 ? s.Substring(0, 48) : s;
+    }
+
+    public static void StartWatchdog()
+    {
+        try { File.WriteAllText(StepsPath, "== run " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " ==\n"); } catch (Exception) { }
+        if (watchdogOn) return;
+        watchdogOn = true;
+        var th = new Thread(() =>
+        {
+            while (true)
+            {
+                Thread.Sleep(700);
+                try
+                {
+                    int gap = Environment.TickCount - lastBeat;
+                    if (gap < 2500) continue;
+                    Append("!! STALLED " + gap + "ms in [" + LastStep + "]");
+                    while (Environment.TickCount - lastBeat > 2500) Thread.Sleep(1000);
+                    Append("-- main thread back");
+                }
+                catch (Exception) { }
+            }
+        });
+        th.IsBackground = true;
+        th.Name = "blackout-watchdog";
+        th.Start();
+    }
     public static string LastError { get; private set; }
     public static int ErrorCount { get; private set; }
 

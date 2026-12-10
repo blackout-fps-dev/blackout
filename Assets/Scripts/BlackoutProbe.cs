@@ -61,7 +61,7 @@ public static class BlackoutProbe
 
         bool cin = Blackout.Cinematics.CinemaHooks.Active;
         bool play = Blackout.Cinematics.CutscenePlayer.IsPlaying;
-        GUI.Label(new Rect(x, r.y + 2f, w, 14f), "STATE " + stateName + "  f" + Time.frameCount + "  C" + (cin ? "1" : "0") + "/" + (play ? "1" : "0"), s);
+        GUI.Label(new Rect(x, r.y + 2f, w, 14f), "STATE " + stateName + "  BG " + (MenuBackdrop.Enabled ? "on" : "off") + "  f" + Time.frameCount + "  C" + (cin ? "1" : "0") + "/" + (play ? "1" : "0"), s);
         GUI.Label(new Rect(x, r.y + 17f, w, 14f), "GUI " + guiDown + "/" + guiUp + "  INPUT " + FpsGame.ProbeInputDown + "/" + FpsGame.ProbeInputUp + "  " + lastType, s);
         GUI.Label(new Rect(x, r.y + 32f, w, 14f), BlackoutDiag.FrameLine(), s);
         GUI.Label(new Rect(x, r.y + 47f, w, 14f), BlackoutDiag.TickLine(), s);
@@ -83,6 +83,24 @@ public static class BlackoutProbe
             s.normal.textColor = i == 0 ? new Color(1f, 0.85f, 0.4f) : new Color(0.85f, 0.85f, 0.85f);
             GUI.Label(new Rect(x, r.y + 156f + i * 11f, w, 12f), sp, s);
             s.normal.textColor = Color.white;
+        }
+
+        // The tail of the previous run's step log. A thread that stopped leaves its last line in the
+        // file and a STALLED marker next to it, and this block is how that line gets off the phone.
+        int prev = BlackoutDiag.PrevRunCount;
+        if (prev > 0)
+        {
+            var r2 = new Rect(6f, r.yMax + 6f, 360f, 16f + prev * 11f);
+            GUI.color = new Color(0f, 0f, 0f, 0.72f);
+            GUI.DrawTexture(r2, white);
+            GUI.color = old;
+            var s2 = new GUIStyle(GUI.skin.label);
+            s2.fontSize = 9;
+            s2.richText = false;
+            s2.normal.textColor = new Color(1f, 0.78f, 0.45f);
+            GUI.Label(new Rect(r2.x + 4f, r2.y + 2f, r2.width - 8f, 12f), "LAST RUN", s2);
+            for (int i = 0; i < prev; i++)
+                GUI.Label(new Rect(r2.x + 4f, r2.y + 14f + i * 11f, r2.width - 8f, 11f), BlackoutDiag.PrevRunLine(i), s2);
         }
 
         GUI.depth = od;

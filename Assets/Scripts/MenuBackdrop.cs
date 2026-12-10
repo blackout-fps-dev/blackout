@@ -27,8 +27,15 @@ public class MenuBackdrop : MonoBehaviour
     // after the screen did
     float shownAt = -1f;
 
+    // BINARY TEST, this build only: with the backdrop off nothing in this file runs at all - no render
+    // texture, no VideoPlayer, no coroutine, no clip copy - and the menus draw the flat dim background
+    // they used before the clip existed. If the menu is alive with this false and hangs with it true,
+    // the video player is the cause and this file is where the fix goes.
+    public const bool Enabled = false;
+
     public static void Ensure(Transform parent)
     {
+        if (!Enabled) return;
         if (inst != null) return;
         var go = new GameObject("MenuBackdrop");
         if (parent != null) go.transform.SetParent(parent, false);
@@ -100,6 +107,7 @@ public class MenuBackdrop : MonoBehaviour
     public static bool Draw(Rect r, float dim)
     {
         if (inst == null || !inst.ready || inst.rt == null) return false;
+        BlackoutDiag.StepLog("menubg draw enter");
         // the first draw of a render texture the video has just started writing to is the other place
         // this can stall, so it is timed apart from the rest of the frame
         float tSpan = BlackoutDiag.NowMs;
