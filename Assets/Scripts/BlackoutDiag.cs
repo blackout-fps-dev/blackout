@@ -96,6 +96,15 @@ public static class BlackoutDiag
 
     public static void Record(string where, Exception ex) { Record(where, ex == null ? "null" : ex.GetType().Name + ": " + ex.Message); }
 
+    // a fact worth keeping that is not an error: a long frame, a state change, a copy that took a
+    // second. Same file, same log, no exception formatting around it.
+    public static void Note(string text)
+    {
+        lines.Add("-- " + text + "\n");
+        Debug.LogWarning("DIAG " + text);
+        Flush();
+    }
+
     public static void Flush()
     {
         if (lines.Count == 0) return;

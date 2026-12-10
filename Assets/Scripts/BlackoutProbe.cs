@@ -9,13 +9,12 @@ using UnityEngine;
 //   6. did something throw, and was a cinematic flag left set -> the ERR line and CINEMA
 // It never consumes an event, so it cannot cause the freeze it is measuring, and it is drawn from
 // recorded state only, so a throw in the draw pass still leaves the numbers on screen.
-// It is a diagnostic, not a feature, and it was drawing over the menu of the apk he installs: the box,
-// the PRESS ME button and the tap line. Compiled into development builds and the editor only, and the
-// build script passes BuildOptions.None, so nothing of it is in the apk that reaches him.
-#if DEVELOPMENT_BUILD || UNITY_EDITOR
+// It is a diagnostic, not a feature, and it was drawing over the menu of the apk he installs. It is
+// off until someone asks for it: four taps on the version line on the menu turn it on and four turn
+// it off. Off, it draws nothing and counts nothing, so the apk he installs looks like a game.
 public static class BlackoutProbe
 {
-    public const bool Show = true;
+    public static bool Show;
 
     static int guiDown, guiUp, repaint, btnHits, touchesSeen;
     static Vector2 lastPos;
@@ -78,11 +77,3 @@ public static class BlackoutProbe
         GUI.depth = od;
     }
 }
-#else
-// nothing on the phone, and the calls stay as they are so the game code is one build
-public static class BlackoutProbe
-{
-    public static void Begin() { }
-    public static void End(string stateName) { }
-}
-#endif

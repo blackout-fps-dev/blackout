@@ -362,6 +362,19 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         int ciNum = 0; int.TryParse(ciBuild, out ciNum);
         PlayerSettings.bundleVersion = "0." + ciBuild;
         PlayerSettings.Android.bundleVersionCode = Mathf.Max(1, ciNum);
+        // and the commit, so the start screen can name the apk it is running and we can tell which
+        // build he is looking at without guessing
+        try
+        {
+            string sha = System.Environment.GetEnvironmentVariable("CIRCLE_SHA1");
+            if (string.IsNullOrEmpty(sha)) sha = "local";
+            if (sha.Length > 7) sha = sha.Substring(0, 7);
+            System.IO.Directory.CreateDirectory("Assets/Resources");
+            System.IO.File.WriteAllText("Assets/Resources/buildinfo.txt", sha);
+            AssetDatabase.ImportAsset("Assets/Resources/buildinfo.txt");
+            Debug.Log("BUILD: stamp " + ciBuild + " " + sha);
+        }
+        catch (System.Exception e) { Debug.LogWarning("BUILD: no stamp: " + e.Message); }
         PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
         // ARM64 alone, and on Android that means IL2CPP: the 32-bit apk was refused by the phone
         // ("app isn't compatible with your phone"), so the architecture stopped being optional.

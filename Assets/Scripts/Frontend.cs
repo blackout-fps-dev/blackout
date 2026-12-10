@@ -35,7 +35,24 @@ public partial class FpsGame
         }
     }
     // the long build string belongs in the log, not on a start screen
-    static string FrontVersion { get { return "BLACKOUT  -  v" + BuildNumber; } }
+    static string FrontVersion { get { return "BLACKOUT  -  v" + BuildNumber + (BuildStamp.Length > 0 ? "  -  " + BuildStamp : ""); } }
+
+    // The build the apk was cut from: BuildScript writes Assets/Resources/buildinfo.txt with the first
+    // seven characters of the commit before it builds the player, so the start screen names the apk.
+    // Empty when the file is not there, and the version line just leaves that part out.
+    static string buildStamp;
+    static string BuildStamp
+    {
+        get
+        {
+            if (buildStamp == null)
+            {
+                var t = Resources.Load<TextAsset>("buildinfo");
+                buildStamp = t != null ? t.text.Trim() : "";
+            }
+            return buildStamp;
+        }
+    }
 
     static int lookModel, lookColor, lookGear, lookHelmet;
     static bool lookLoaded;
@@ -381,6 +398,9 @@ public partial class FpsGame
     float exitAskAt = -99f;
     // when the start screen took the tap, so the press is visible before the screen changes
     float enterT = -1f;
+    // the four taps on the version line that turn the diagnostic overlay on
+    float lastVerTap = -9f;
+    int verTaps;
     void DrawFrontMenu()
     {
         float W = Screen.width, H = Screen.height;
@@ -419,6 +439,22 @@ public partial class FpsGame
         // not running. Only the version stays.
         Txt(new Rect(W * 0.055f, H * 0.895f, W * 0.4f, H * 0.035f), FrontVersion, sSmall, FS(0.018f),
             new Color(1f, 1f, 1f, 0.26f), TextAnchor.MiddleLeft);
+
+        // Four taps on the version line turn the diagnostic overlay on, and four turn it off. Off, it
+        // draws nothing and counts nothing. It is the only way to read numbers off a phone we cannot
+        // attach a cable to, and it has no business being on the screen of a game.
+        if (TapDownIn(new Rect(W * 0.03f, H * 0.862f, W * 0.94f, H * 0.078f)))
+        {
+            if (Time.unscaledTime - lastVerTap > 2f) verTaps = 0;
+            lastVerTap = Time.unscaledTime;
+            if (++verTaps >= 4)
+            {
+                verTaps = 0;
+                BlackoutProbe.Show = !BlackoutProbe.Show;
+                PlayUi();
+                Debug.Log("DIAG: overlay " + (BlackoutProbe.Show ? "on" : "off"));
+            }
+        }
     }
 
     // ---------------------------------------------------------------- settings

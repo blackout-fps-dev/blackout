@@ -5363,9 +5363,12 @@ public partial class FpsGame : MonoBehaviour
         float hitchMs = Time.unscaledDeltaTime * 1000f;
         if (hitchMs > 250f)
         {
-            string h = "HITCH " + Mathf.RoundToInt(hitchMs) + "ms in " + state + (booting ? " (booting " + bootStage + ")" : "");
-            Debug.LogWarning(h);
-            BlackoutDiag.Record("hitch", new Exception(h));
+            // the state it happened in, the boot stage if the boot is what is running, and the last
+            // numbered step of the start path if one was marked: between them that names the line
+            string h = "HITCH " + Mathf.RoundToInt(hitchMs) + "ms in " + state
+                     + (booting ? " stage " + bootStage : "")
+                     + (BlackoutDiag.StepNo > 0 ? " step " + BlackoutDiag.StepNo + " " + BlackoutDiag.StepLabel : "");
+            BlackoutDiag.Note(h);
         }
         try { UpdateBody(); }
         catch (Exception ex) { BlackoutDiag.Record("Update", ex); }
@@ -7468,9 +7471,7 @@ public partial class FpsGame : MonoBehaviour
             case St.Over: DrawOver(); break;
         }
         if (Blackout.Cinematics.CinemaHooks.Active) DrawCineSub();
-#if DEVELOPMENT_BUILD || UNITY_EDITOR
-        if (state == St.Menu || state == St.Title || state == St.Splash) DrawTapDiag();
-#endif
+        if (BlackoutProbe.Show && (state == St.Menu || state == St.Title || state == St.Splash)) DrawTapDiag();
         BlackoutProbe.End(state.ToString());
     }
 
