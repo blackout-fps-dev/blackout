@@ -1596,9 +1596,13 @@ public partial class FpsGame : MonoBehaviour
         Human hm = null;
         try
         {
+            // The Quantum bodies: 4 is the full one with the cap, 5 the bald one. They alternate, so a
+            // squad is two different men instead of twelve copies, and a body that is asked for and is
+            // not in the build falls back to the SWAT soldier by itself.
             hm = Human.Create(root, Resources.Load<Material>("FpsMats/CharBody"), Resources.Load<Material>("FpsMats/CharEyes"), Resources.Load<Material>("FpsMats/CharBrow"),
                 TeamTint(e.team, i, kind),
-                Resources.Load<GameObject>((i % 4) == 2 ? "Models/Guns/Suomi_KP" : (i % 4) == 1 ? "Models/Guns/Shotgun" : "Models/Guns/M4A1"));
+                Resources.Load<GameObject>((i % 4) == 2 ? "Models/Guns/Suomi_KP" : (i % 4) == 1 ? "Models/Guns/Shotgun" : "Models/Guns/M4A1"),
+                (i % 2) == 0 ? 4 : 5);
         }
         catch (System.Exception ex) { Debug.LogWarning("Human fallback: " + ex.Message); hm = null; }
         if (hm != null && hm.ok)
@@ -1657,7 +1661,10 @@ public partial class FpsGame : MonoBehaviour
         e.src.playOnAwake = false; e.src.spatialBlend = 1f; e.src.minDistance = 2.5f; e.src.maxDistance = 65f;
         e.src.rolloffMode = AudioRolloffMode.Linear; e.src.volume = Mathf.Clamp01(FpsSettings.voice) * 0.85f; e.src.dopplerLevel = 0f;
         foreach (var tr in root.GetComponentsInChildren<Transform>(true)) tr.gameObject.layer = 8;
-        e.rs = root.GetComponentsInChildren<Renderer>();
+        // The light body the LOD group owns is left out of this list. Every flash, revive and detail
+        // pass in this file walks e.rs and sets enabled on each renderer, and doing that to a LOD level
+        // fights the group's own choice of level, which draws the same man twice.
+        e.rs = System.Array.FindAll(root.GetComponentsInChildren<Renderer>(), r => !r.gameObject.name.StartsWith("LOD1_"));
         // his hips and his own two numbers for where his feet are, measured from the rig itself
         e.hips = DeepBone(root, "pelvis"); if (e.hips == null) e.hips = DeepBone(root, "Hips");
         FitEnemyModel(e);

@@ -294,6 +294,14 @@ public class Human
     // replaced.
     static GameObject protoJosh;
     static bool swatModel;   // the loaded soldier is the SWAT rig, not the old CC0 one
+    // The Quantum bodies and the light copy of the first one. The light body is not a second
+    // character: it is the same skeleton with the fingers and the loose kit taken out, so it rides
+    // on the full body's own bones and there is only ever one animation to keep in step.
+    static GameObject protoQuantumA, protoQuantumB, protoQuantumLod;
+    // Screen-relative height at which a body switches. A 1.83 m man fills about a fifth of a phone's
+    // screen at 9 m, so the full body holds through the fight and the light one carries the rest;
+    // below the last value the body is not drawn at all.
+    const float LodFullAbove = 0.18f, LodLightAbove = 0.06f, LodCullBelow = 0.02f;
     public bool soldierMode; public Vector3 visualBase; public Quaternion visualBaseRot;
 
     public Transform root, visual, headBone, handBone; public GameObject gun; public Transform head;
@@ -528,6 +536,22 @@ public class Human
             Debug.Log("KARIM: model=" + (protoJosh != null ? protoJosh.name : "none")
                       + " clips=" + (soldierClips != null && soldierClips[0] != null ? "soldier library" : "none"));
         }
+        // The Quantum bodies. They carry no animation of their own, so they are only taken when the
+        // soldier's clip library is real: a humanoid body with no clip to play stands in bind pose,
+        // which is worse than the body it replaced. The light body is optional and never fatal.
+        {
+            string qWhy = "";
+            var qa = Resources.Load<GameObject>("Models/Quantum/SoldierA_Quantum");
+            if (qa != null && SwatUsable(qa, out qWhy)) protoQuantumA = qa;
+            else if (qa != null) Debug.LogWarning("QUANTUM A unusable: " + qWhy);
+            var qb = Resources.Load<GameObject>("Models/Quantum/SoldierB_Quantum");
+            if (qb != null && SwatUsable(qb, out qWhy)) protoQuantumB = qb;
+            else if (qb != null) Debug.LogWarning("QUANTUM B unusable: " + qWhy);
+            protoQuantumLod = Resources.Load<GameObject>("Models/Quantum/SoldierA_LOD1");
+            Debug.Log("QUANTUM: A=" + (protoQuantumA != null) + " B=" + (protoQuantumB != null)
+                      + " lod1=" + (protoQuantumLod != null)
+                      + " clips=" + (soldierClips != null && soldierClips[0] != null ? "soldier library" : "none"));
+        }
         // Abu Selim: the Mixamo rig with his own seven clips. The slots the package does not cover yet
         // fall back to the nearest clip he does have, so a body is never left holding a null.
         {
@@ -621,14 +645,24 @@ public class Human
         bool abuOk = protoAbu != null && abuClips != null && abuClips[0] != null;
         bool useJosh = model == 2 && joshOk;
         bool useAbu = model == 3 && abuOk;
+        // 4 is the Quantum body with the cap, 5 the bald one. Both are humanoid, so the soldier's own
+        // clip library retargets onto them; neither brings an animation of its own.
+        bool qaOk = protoQuantumA != null && soldierClips != null && soldierClips[0] != null;
+        bool qbOk = protoQuantumB != null && soldierClips != null && soldierClips[0] != null;
+        bool useQA = model == 4 && qaOk;
+        bool useQB = model == 5 && qbOk;
         bool useSoldier = soldierOk;
         if (model == 0) useSoldier = true;
         else if (model == 1) useSoldier = !heroOk;
         else if (model == 2) useSoldier = !joshOk;
         else if (model == 3) useSoldier = !abuOk;
+        else if (model == 4) useSoldier = !qaOk;
+        else if (model == 5) useSoldier = !qbOk;
+        bool useQuantum = useQA || useQB;
         // rigged: a mixamo model that plays a clip library rather than the superhero one
-        bool rigged = useSoldier || useJosh || useAbu;
-        var src = useAbu ? protoAbu : useJosh ? protoJosh : (useSoldier ? protoSoldier : proto);
+        bool rigged = useSoldier || useJosh || useAbu || useQuantum;
+        var src = useQB ? protoQuantumB : useQA ? protoQuantumA
+                : useAbu ? protoAbu : useJosh ? protoJosh : (useSoldier ? protoSoldier : proto);
         if (src == null) return null;
         if (!rigged) for (int i = 0; i < clips.Length; i++) if (clips[i] == null) return null;
         int variant = rigged ? soldierSeq++ % 3 : 0;
@@ -693,6 +727,17 @@ public class Human
         var bodyMat = pbrMat != null ? DyeMat(pbrMat, tint) : null;
         foreach (var r in inst.GetComponentsInChildren<Renderer>())
         {
+            if (useQuantum)
+            {
+                // The pack ships no textures: twelve temp-coloured materials, one per piece. The skin,
+                // the eyes and the teeth keep their own colour and everything that is cloth or kit
+                // takes the team's, so two squads are told apart at a glance.
+                var qs = r.sharedMaterials; var qc = new Material[qs.Length];
+                for (int i = 0; i < qs.Length; i++) qc[i] = QuantumMat(qs[i] != null ? qs[i].name : "Body", tint, variant);
+                r.sharedMaterials = qc;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+                continue;
+            }
             if (rigged && (swatModel || useJosh))
             {
                 // The SWAT model brings its own surface, and the soldier atlas is not its UV layout:
@@ -792,9 +837,13 @@ public class Human
                 try { h.graph.Evaluate(0f); } catch (System.Exception ex) { Debug.LogWarning("HUMANGUN pose sample failed: " + ex.Message); }
                 Quaternion worldRot = parent.rotation;            // barrel along the soldier's forward
                 Vector3 worldPos = h.handBone.position + parent.forward * 0.02f - worldRot * gripAt;
-                holder.SetParent(h.handBone, true);
+                // The Quantum rig carries a WeaponSocket under the right hand that no mesh is weighted
+                // to, so the weapon hangs off the socket the pack authored instead of off the wrist.
+                var sock = h.handBone.Find("WeaponSocket");
+                var hangOn = sock != null ? sock : h.handBone;
+                holder.SetParent(hangOn, true);
                 holder.rotation = worldRot; holder.position = worldPos;
-                Debug.Log("HUMANGUN " + inst.name + " gun on bone " + h.handBone.name + " local " + holder.localPosition.ToString("F3") + " euler " + holder.localEulerAngles.ToString("F0"));
+                Debug.Log("HUMANGUN " + inst.name + " gun on bone " + hangOn.name + " local " + holder.localPosition.ToString("F3") + " euler " + holder.localEulerAngles.ToString("F0"));
             }
             // the PBR weapon packs ship without materials, so pull the one the editor built for it
             var gm = Resources.Load<Material>("Models/Guns/" + gunPrefab.name + "_Mat");
@@ -808,10 +857,15 @@ public class Human
             foreach (var c in g.GetComponentsInChildren<Collider>()) UnityEngine.Object.Destroy(c);
             h.gun = holder.gameObject;
         }
-        if (!useSoldier) { try { DressMesh(inst, tint); } catch (System.Exception ex) { Debug.LogWarning("Cloth: " + ex.Message); } }
+        // A body that carries its own kit is not dressed again: the Quantum soldier already wears its
+        // cap, vest, pouches and patch, and a box backpack on top of them is the same box he called out.
+        bool plainBody = !useSoldier && !useQuantum;
+        if (plainBody) { try { DressMesh(inst, tint); } catch (System.Exception ex) { Debug.LogWarning("Cloth: " + ex.Message); } }
         // the box kit backpack is a box: he called it out on sight. The soldier model carries its own
         // gear, so the boxes only go on the fallback body that has none.
-        try { if (!useSoldier) Pack(inst.transform, tint); } catch (System.Exception ex) { Debug.LogWarning("Pack: " + ex.Message); }
+        try { if (plainBody) Pack(inst.transform, tint); } catch (System.Exception ex) { Debug.LogWarning("Pack: " + ex.Message); }
+        // the light body, bound to the bones the full one has just built
+        if (useQA) BuildQuantumLod(inst, tint, variant);
         h.rs = inst.GetComponentsInChildren<Renderer>();
         h.visualBase = h.visual.localPosition; h.visualBaseRot = h.visual.localRotation;
         h.ok = true;
@@ -881,6 +935,122 @@ public class Human
         t.SetPixels(px); t.wrapMode = TextureWrapMode.Repeat; t.filterMode = FilterMode.Trilinear; t.Apply(true);
         camoTex[key] = t;
         return t;
+    }
+
+    // The Quantum pack's own twelve materials, coloured here. Its temp colours are a flat grey, so
+    // every man on the field would look the same and the two teams could not be told apart. The skin,
+    // the eyes and the teeth keep their own colour, because a camo face reads as a mask; the cloth and
+    // the kit take the team's. Cached like the soldier's materials: a squad of eight must not build
+    // eight copies of the same twelve.
+    static Material QuantumMat(string name, Color team, int variant)
+    {
+        string key = "Q|" + (name ?? "") + "|" + variant + "|" + ColorUtility.ToHtmlStringRGB(team);
+        Material m;
+        if (solMats.TryGetValue(key, out m) && m != null) return m;
+        string n = (name ?? "").ToLower();
+        if (n.Contains("skin"))
+        {
+            m = GearMat(new Color(0.64f, 0.49f, 0.38f), 0.22f);
+        }
+        else if (n.Contains("eye") || n.Contains("lash") || n.Contains("teeth"))
+        {
+            m = GearMat(new Color(0.09f, 0.08f, 0.07f), 0.20f);
+        }
+        else if (n.Contains("weapon"))
+        {
+            m = GearMat(new Color(0.075f, 0.078f, 0.082f), 0.55f);
+            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0.65f);
+        }
+        else
+        {
+            m = new Material(Shader.Find("Standard"));
+            m.SetTexture("_MainTex", Camo(variant, team));
+            m.SetTextureScale("_MainTex", new Vector2(3f, 3f));
+            if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.28f);
+            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0.0f);
+        }
+        solMats[key] = m;
+        return m;
+    }
+
+    // The light body, hung on the full one.
+    //
+    // SoldierA_LOD1 is the same skeleton with the finger and twist bones and the loose kit taken out:
+    // 15,246 triangles against 59,279, and 22 bones against 276. It is bound to the full body's own
+    // bone transforms by name, so both meshes are driven by one animation and there is no second rig
+    // to keep in step. The light file's own skeleton is thrown away, because the only transforms it
+    // needs are the ones already standing there. A LODGroup does the switching and the cull; it is
+    // Unity's own path, not a per-frame script measuring distance.
+    //
+    // A light body whose bones do not all bind is dropped and the log says so: one standing in the
+    // bind pose beside an animated one would read worse than no light body at all.
+    static void BuildQuantumLod(GameObject inst, Color tint, int variant)
+    {
+        if (protoQuantumLod == null) return;
+        try
+        {
+            var map = new Dictionary<string, Transform>();
+            foreach (var t in inst.GetComponentsInChildren<Transform>(true))
+                if (!map.ContainsKey(t.name)) map[t.name] = t;
+            var full = inst.GetComponentsInChildren<SkinnedMeshRenderer>();
+            if (full.Length == 0) { Debug.LogWarning("QUANTUMLOD no skinned mesh on the full body"); return; }
+            var tmp = UnityEngine.Object.Instantiate(protoQuantumLod, inst.transform, false);
+            tmp.name = "LOD1src";
+            var tmpSmrs = tmp.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            if (tmpSmrs.Length == 0)
+            {
+                UnityEngine.Object.Destroy(tmp);
+                Debug.LogWarning("QUANTUMLOD the light body has no skinned mesh");
+                return;
+            }
+            var light = new List<Renderer>();
+            int bound = 0, missing = 0;
+            foreach (var s in tmpSmrs)
+            {
+                var go = new GameObject("LOD1_" + s.name);
+                go.transform.SetParent(inst.transform, false);
+                var r = go.AddComponent<SkinnedMeshRenderer>();
+                r.sharedMesh = s.sharedMesh;
+                var from = s.bones; var to = new Transform[from.Length];
+                for (int i = 0; i < from.Length; i++)
+                {
+                    Transform hit;
+                    if (from[i] != null && map.TryGetValue(from[i].name, out hit)) { to[i] = hit; bound++; }
+                    else { to[i] = from[i]; missing++; }
+                }
+                r.bones = to;
+                if (s.rootBone != null)
+                {
+                    Transform rb;
+                    r.rootBone = map.TryGetValue(s.rootBone.name, out rb) ? rb : s.rootBone;
+                }
+                // the same colours the full body was given, from the light body's own material names,
+                // so the two meshes do not change colour at the switch
+                var sm = s.sharedMaterials; var qm = new Material[Mathf.Max(1, sm.Length)];
+                for (int i = 0; i < qm.Length; i++) qm[i] = QuantumMat(sm.Length > 0 && sm[i] != null ? sm[i].name : "Body", tint, variant);
+                r.sharedMaterials = qm;
+                r.updateWhenOffscreen = false;
+                var lb = s.localBounds; lb.size = lb.size * 1.8f; r.localBounds = lb;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+                light.Add(r);
+            }
+            UnityEngine.Object.Destroy(tmp);
+            if (missing > 0)
+            {
+                foreach (var r in light) UnityEngine.Object.Destroy(r.gameObject);
+                Debug.LogWarning("QUANTUMLOD light body dropped: " + missing + " of " + (bound + missing) + " bones did not match the full rig");
+                return;
+            }
+            var lg = inst.AddComponent<LODGroup>();
+            lg.SetLODS(new LOD[] {
+                new LOD(LodFullAbove, full),
+                new LOD(LodLightAbove, light.ToArray()),
+                new LOD(LodCullBelow, new Renderer[0]) });
+            lg.RecalculateBounds();
+            Debug.Log("QUANTUMLOD " + inst.name + " bones=" + bound + " lod0=" + full.Length + " lod1=" + light.Count
+                      + " switch=" + LodFullAbove.ToString("0.00") + "/" + LodLightAbove.ToString("0.00") + " cull=" + LodCullBelow.ToString("0.00"));
+        }
+        catch (System.Exception ex) { Debug.LogWarning("QUANTUMLOD failed: " + ex.Message); }
     }
 
     static readonly Dictionary<string, Material> dyeMats = new Dictionary<string, Material>();
