@@ -298,6 +298,13 @@ public class Human
     // character: it is the same skeleton with the fingers and the loose kit taken out, so it rides
     // on the full body's own bones and there is only ever one animation to keep in step.
     static GameObject protoQuantumA, protoQuantumB, protoQuantumLod;
+    // the player's own body: the tactical soldier package, imported humanoid and readable so the arm and
+    // head cut can run on it. It plays the soldier's clip library, which is humanoid and retargets onto
+    // any valid humanoid avatar.
+    static GameObject protoTactical;
+    static Material tacticalMat;
+    static bool tacticalMatWarned;
+    public const int ModelTactical = 7;
     // The enemy body and its light copy: the same rig, plain clothes, no armour.
     static GameObject protoEnemyBody, protoEnemyLod;
     // Screen-relative height at which a body switches. A 1.83 m man fills about a fifth of a phone's
@@ -531,6 +538,21 @@ public class Human
         if (loaded) return; loaded = true;
         LoadSoldier();
         {
+            // the body the player wears from now on, when the package is in the build and its avatar is
+            // a real humanoid one: a body whose avatar is not human plays no clip at all and stands in
+            // bind pose, which reads as a broken character rather than as a missing model
+            string tWhy = "";
+            var tac = Resources.Load<GameObject>("Models/Tactical/Soldier_Tactical_LOD0");
+            if (tac != null && SwatUsable(tac, out tWhy)) protoTactical = tac;
+            else if (tac != null) Debug.LogWarning("TACTICAL body unusable: " + tWhy);
+            else Debug.LogWarning("TACTICAL body: Models/Tactical/Soldier_Tactical_LOD0 is not in Resources");
+            string tLine = "TACTICAL body: model=" + (protoTactical != null ? protoTactical.name : "none")
+                         + " avatar=" + (tac != null ? (protoTactical != null ? "human" : tWhy) : "no-file")
+                         + " clips=" + (soldierClips != null && soldierClips[0] != null ? "soldier library" : "none");
+            Debug.Log(tLine);
+            try { BlackoutDiag.FileNote(tLine); } catch (System.Exception) { }
+        }
+        {
             var josh = Resources.Load<GameObject>("Models/Karim/josh_final");
             string why = "";
             if (josh != null && SwatUsable(josh, out why)) protoJosh = josh;
@@ -657,9 +679,11 @@ public class Human
         bool qaOk = protoQuantumA != null && soldierClips != null && soldierClips[0] != null;
         bool qbOk = protoQuantumB != null && soldierClips != null && soldierClips[0] != null;
         bool enemyOk = protoEnemyBody != null && soldierClips != null && soldierClips[0] != null;
+        bool tacticalOk = protoTactical != null && soldierClips != null && soldierClips[0] != null;
         bool useQA = model == 4 && qaOk;
         bool useQB = model == 5 && qbOk;
         bool useEnemy = model == 6 && enemyOk;
+        bool useTactical = model == ModelTactical && tacticalOk;
         bool useSoldier = soldierOk;
         if (model == 0) useSoldier = true;
         else if (model == 1) useSoldier = !heroOk;
@@ -668,10 +692,12 @@ public class Human
         else if (model == 4) useSoldier = !qaOk;
         else if (model == 5) useSoldier = !qbOk;
         else if (model == 6) useSoldier = !enemyOk;
+        else if (model == ModelTactical) useSoldier = !tacticalOk;
         bool useQuantum = useQA || useQB || useEnemy;
         // rigged: a mixamo model that plays a clip library rather than the superhero one
-        bool rigged = useSoldier || useJosh || useAbu || useQuantum;
-        var src = useEnemy ? protoEnemyBody : useQB ? protoQuantumB : useQA ? protoQuantumA
+        bool rigged = useSoldier || useJosh || useAbu || useQuantum || useTactical;
+        var src = useTactical ? protoTactical
+                : useEnemy ? protoEnemyBody : useQB ? protoQuantumB : useQA ? protoQuantumA
                 : useAbu ? protoAbu : useJosh ? protoJosh : (useSoldier ? protoSoldier : proto);
         if (src == null) return null;
         if (!rigged) for (int i = 0; i < clips.Length; i++) if (clips[i] == null) return null;
@@ -745,6 +771,25 @@ public class Human
                 var qs = r.sharedMaterials; var qc = new Material[qs.Length];
                 for (int i = 0; i < qs.Length; i++) qc[i] = QuantumMat(qs[i], tint, variant);
                 r.sharedMaterials = qc;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+                continue;
+            }
+            if (useTactical)
+            {
+                // the package brings its own 2k set and its own UV layout, so it wears its own material
+                // rather than the soldier atlas. There is one player body, so the material is made once.
+                if (tacticalMat == null) tacticalMat = Resources.Load<Material>("FpsMats/TacticalBody");
+                if (tacticalMat != null)
+                {
+                    var tms = new Material[Mathf.Max(1, r.sharedMaterials.Length)];
+                    for (int i = 0; i < tms.Length; i++) tms[i] = tacticalMat;
+                    r.sharedMaterials = tms;
+                }
+                else if (!tacticalMatWarned)
+                {
+                    tacticalMatWarned = true;
+                    Debug.LogWarning("TACTICAL: no FpsMats/TacticalBody material in this build, the body keeps the bare fbx material");
+                }
                 r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
                 continue;
             }

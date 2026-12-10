@@ -62,10 +62,10 @@ public partial class FpsGame
     // choice was never saved.
     public static Color LookUniform { get { LoadLook(); return LookColors[Mathf.Clamp(lookColor, 0, LookColors.Length - 1)]; } }
     public static int LookModel { get { LoadLook(); return lookModel; } }
-    // The body the chosen card is drawn with. Adam's card is the Quantum soldier now; the other cards
-    // keep the body they were authored on. The card itself does not change, so the character screen
-    // still means what it says.
-    public static int LookBody { get { LoadLook(); return lookModel == 0 ? 4 : lookModel; } }
+    // The body the chosen card is drawn with. The default card is the tactical soldier now: that is the
+    // body the player wears in a match, and a preview of a different man is a preview of a different
+    // game. The other cards keep the body they were authored on.
+    public static int LookBody { get { LoadLook(); return lookModel == 0 ? Human.ModelTactical : lookModel; } }
     // The gear and the helmet are boxes built on the old geared soldier's bones, which came bare.
     // Adam's card is the Quantum soldier now and its kit is part of the model, so there is no card
     // left that needs them: the boxes are never drawn, and the match, the preview and the intro all

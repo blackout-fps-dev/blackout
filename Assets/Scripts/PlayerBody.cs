@@ -69,8 +69,12 @@ public class PlayerBody : MonoBehaviour
         follow.rotation = Quaternion.identity;
 
         // the card's body, not the card's number: Adam's card is the Quantum soldier
-        int model = FpsGame.LookBody;
+        // The body is the tactical soldier now: the CC0 package, humanoid, readable, with its own 2k
+        // surface. A build without it falls back to the look he chose in the front end, and then to the
+        // geared soldier, so the player always has a body that moves.
+        int model = Human.ModelTactical;
         h = Make(model);
+        if ((h == null || !h.ok) && FpsGame.LookBody != model) { model = FpsGame.LookBody; h = Make(model); }
         // the geared soldier is what the squad wears and what this was asked to use; if the first
         // choice produced nothing usable, take the soldier rather than no body at all
         if ((h == null || !h.ok) && model != 0) { model = 0; h = Make(0); }
@@ -113,7 +117,8 @@ public class PlayerBody : MonoBehaviour
         try
         {
             BlackoutDiag.FileNote("PLAYERBODY cut=" + (CutOk ? "yes" : "NO")
-                + " body=" + (CutOk ? "drawn" : "shadowsonly") + " model=" + model);
+                + " body=" + (CutOk ? "drawn" : "shadowsonly") + " model=" + model
+                + (model == Human.ModelTactical ? " tactical" : ""));
         }
         catch (System.Exception) { }
     }
@@ -250,6 +255,10 @@ public class PlayerBody : MonoBehaviour
                 touched = true;
                 Debug.Log("PLAYERBODY cut: " + sr.name + " dropped " + droppedArm + " arm and " + droppedHead
                           + " head triangles of " + total);
+                // the count that says the camera is not inside his own head goes to the file as well: on
+                // the phone it is the only evidence the cut ran on this model
+                try { BlackoutDiag.FileNote("PLAYERBODY cut " + sr.name + ": -" + droppedArm + " arm, -" + droppedHead + " head of " + total + " tris"); }
+                catch (System.Exception) { }
             }
             catch (System.Exception ex)
             {
