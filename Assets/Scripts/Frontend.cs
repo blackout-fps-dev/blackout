@@ -62,9 +62,15 @@ public partial class FpsGame
     // choice was never saved.
     public static Color LookUniform { get { LoadLook(); return LookColors[Mathf.Clamp(lookColor, 0, LookColors.Length - 1)]; } }
     public static int LookModel { get { LoadLook(); return lookModel; } }
-    // The gear and the helmet are boxes built on the geared soldier's bones, so the second model
-    // reports neither of them. The match, the preview and the intro all read these, so they agree.
-    public static bool LookGeared { get { LoadLook(); return lookModel == 0; } }
+    // The body the chosen card is drawn with. Adam's card is the Quantum soldier now; the other cards
+    // keep the body they were authored on. The card itself does not change, so the character screen
+    // still means what it says.
+    public static int LookBody { get { LoadLook(); return lookModel == 0 ? 4 : lookModel; } }
+    // The gear and the helmet are boxes built on the old geared soldier's bones, which came bare.
+    // Adam's card is the Quantum soldier now and its kit is part of the model, so there is no card
+    // left that needs them: the boxes are never drawn, and the match, the preview and the intro all
+    // read this one answer.
+    public static bool LookGeared { get { LoadLook(); return false; } }
     public static int LookGear { get { LoadLook(); return lookModel == 0 ? lookGear : 0; } }
     public static int LookHelmet { get { LoadLook(); return lookModel == 0 ? lookHelmet : 0; } }
     static int LookSig() { LoadLook(); return lookModel * 1000 + lookColor * 100 + lookGear * 10 + lookHelmet; }
@@ -686,11 +692,11 @@ public partial class FpsGame
         pvHuman = null;
         try
         {
-            pvHuman = Human.Create(rootGo.transform, matSkin, matSkin, matDark, LookUniform, null, lookModel);
+            pvHuman = Human.Create(rootGo.transform, matSkin, matSkin, matDark, LookUniform, null, LookBody);
         }
         catch (System.Exception e) { Debug.LogWarning("FRONT: preview soldier failed: " + e.Message); }
         if (pvHuman == null) { Debug.LogWarning("FRONT: no soldier model for the preview"); return; }
-        if (lookModel == 0)
+        if (LookGeared)
         {
             try
             {
@@ -707,7 +713,7 @@ public partial class FpsGame
         pvHuman.SetBase(Human.A.Idle);
         pvHuman.Tick(0.4f);
         Debug.Log("FRONT: preview soldier color=" + lookColor + " gear=" + lookGear + " helmet=" + lookHelmet
-            + " soldierMode=" + pvHuman.soldierMode + " model=" + lookModel);
+            + " soldierMode=" + pvHuman.soldierMode + " model=" + lookModel + " body=" + LookBody);
     }
 
     static Transform Deep(Transform t, string token)

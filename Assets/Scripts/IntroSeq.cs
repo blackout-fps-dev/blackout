@@ -175,10 +175,12 @@ public partial class FpsGame
             introSoldier = go.transform;
             // the man in the intro is the player's own soldier, so he wears the model picked on the
             // customization screen, not the default one
-            introHuman = Human.Create(introSoldier, matSkin, matSkin, matDark, LookUniform, null, LookModel);
+            introHuman = Human.Create(introSoldier, matSkin, matSkin, matDark, LookUniform, null, LookBody);
             if (introHuman != null)
             {
-                Human.Dress(introHuman.visual, LookUniform);
+                // the boxes only ever went on the old geared soldier: Adam's card carries its own kit
+                // now, and a box backpack on the Quantum body is the box he called out on sight
+                if (LookGeared) Human.Dress(introHuman.visual, LookUniform);
                 introHuman.SetBase(Human.A.Walk);
                 introHuman.speedBlend = true;
                 introHuman.blendSpeed = Human.WalkSpeed;

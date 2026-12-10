@@ -63,7 +63,8 @@ public class PlayerBody : MonoBehaviour
         follow.position = transform.position;
         follow.rotation = Quaternion.identity;
 
-        int model = FpsGame.LookModel;
+        // the card's body, not the card's number: Adam's card is the Quantum soldier
+        int model = FpsGame.LookBody;
         h = Make(model);
         // the geared soldier is what the squad wears and what this was asked to use; if the first
         // choice produced nothing usable, take the soldier rather than no body at all
