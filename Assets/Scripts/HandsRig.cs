@@ -117,6 +117,9 @@ public class HandsRig : MonoBehaviour
     // put it on the foregrip, so that is the point the support solve aims at when clips are driving the
     // arms. Without it the left hand goes wherever a clip authored on a different rifle puts it.
     Vector3 supportLocal; bool supportLocalOk; bool supportAuthored;
+    // the model's own unit scale: the gltf ships a 100 on its scene root, so the rig has to bring the
+    // model back to the size of a real rifle before biasScale decides how big the viewmodel reads
+    float modelScale = 1f;
     // the viewmodel's own field of view, as a scale (see SetAim)
     float vmScale = 1f, vmLogged = 1f;
 
@@ -236,53 +239,104 @@ public class HandsRig : MonoBehaviour
                 else if (n.Contains("reload")) reloadLen = Mathf.Max(0.1f, c.length);
             }
 
-        // the rifle and its magazine are separate skinned meshes on the same model, found by material
+        // The rifle and its magazine are separate skinned meshes on the same model. They are found by the
+        // mesh or the material that names the rifle, not by the material alone: a model that arrives with
+        // an empty material array still has to be recognised, and a material-name-only test missed it.
         var list = new System.Collections.Generic.List<Renderer>();
         foreach (var r0 in inst.GetComponentsInChildren<Renderer>())
         {
             if (r0 == null) continue;
             var smr = r0 as SkinnedMeshRenderer;   // updateWhenOffscreen lives on the skinned renderer, not on Renderer
             if (smr != null) smr.updateWhenOffscreen = true;
-            bool isGun = false;
-            foreach (var m in r0.sharedMaterials)
-                if (m != null && m.name.ToLower().Contains("ak74m")) isGun = true;
-            if (isGun) list.Add(r0);
+            if (IsRifleRenderer(r0)) list.Add(r0);
         }
         gunRenderers = list.ToArray();
 
-        // glTFast brings the model's own materials and the arms came out as black metal in the capture,
-        // which reads as an armoured glove, not a hand: the skin is set here from the model's own base
-        // colour map, unlit by any metalness, so the hand is skin in every frame
-        var skinTex = Resources.Load<Texture2D>("Hands/AK74M/textures/arms_baseColor");
-        var skinNor = Resources.Load<Texture2D>("Hands/AK74M/textures/arms_normal");
-        var skinShader = Shader.Find("Standard");
-        int skinned = 0;
-        if (skinShader != null)
+        // glTFast brings the model's own materials. The arms came out as black metal in the capture, and
+        // the rifle came out white, with no colour map at all. Both groups get a material built here from
+        // the model's own texture files, and a solid colour when a file cannot be loaded, so a texture
+        // that does not arrive is a plain arm and a plain rifle instead of a white one.
+        var skinTex = ViewTexture("Hands/AK74M/textures/arms_baseColor");
+        var skinNor = ViewTexture("Hands/AK74M/textures/arms_normal");
+        var gunTex = ViewTexture("Hands/AK74M/textures/ak74m_baseColor");
+        var gunNor = ViewTexture("Hands/AK74M/textures/ak74m_normal");
+        var vmShader = Shader.Find("Standard");
+        if (vmShader == null) vmShader = Shader.Find("Legacy Shaders/Diffuse");
+        if (vmShader == null) vmShader = Shader.Find("Sprites/Default");
+        int skinned = 0, gunned = 0;
+        if (vmShader != null)
         {
             // One material for every arm renderer. Made inside the loop it was a different material per
             // renderer, so armMat kept only the last one and a tint reached a single hand.
-            var skinMat = new Material(skinShader);
-            if (skinTex != null) skinMat.mainTexture = skinTex;
+            var skinMat = new Material(vmShader);
+            skinMat.mainTexture = skinTex;
             if (skinNor != null) { skinMat.SetTexture("_BumpMap", skinNor); skinMat.EnableKeyword("_NORMALMAP"); }
-            skinMat.SetFloat("_Metallic", 0f);
-            skinMat.SetFloat("_Glossiness", 0.22f);
-            skinMat.color = Color.white;
+            if (skinMat.HasProperty("_Metallic")) skinMat.SetFloat("_Metallic", 0f);
+            if (skinMat.HasProperty("_Glossiness")) skinMat.SetFloat("_Glossiness", 0.22f);
+            skinMat.color = skinTex != null ? Color.white : new Color(0.62f, 0.48f, 0.38f, 1f);
             armMat = skinMat;
+
+            var gunMat = new Material(vmShader);
+            gunMat.name = "BlackoutViewmodelGun";
+            gunMat.mainTexture = gunTex;
+            if (gunNor != null) { gunMat.SetTexture("_BumpMap", gunNor); gunMat.EnableKeyword("_NORMALMAP"); }
+            if (gunMat.HasProperty("_Metallic")) gunMat.SetFloat("_Metallic", 0.25f);
+            if (gunMat.HasProperty("_Glossiness")) gunMat.SetFloat("_Glossiness", 0.5f);
+            gunMat.color = gunTex != null ? Color.white : new Color(0.16f, 0.16f, 0.17f, 1f);
+
             foreach (var r0 in inst.GetComponentsInChildren<Renderer>())
             {
                 if (r0 == null) continue;
-                bool isGun = false;
-                foreach (var m in r0.sharedMaterials)
-                    if (m != null && m.name.ToLower().Contains("ak74m")) isGun = true;
-                if (isGun) continue;
+                bool isGun = IsRifleRenderer(r0);
                 var mats = r0.sharedMaterials;
-                for (int i = 0; i < mats.Length; i++) mats[i] = skinMat;
+                // an empty array is the state that leaves a renderer with no material at all, and no
+                // material draws white: one slot has to exist before anything can wear a material
+                if (mats == null || mats.Length == 0) mats = new Material[1];
+                for (int k = 0; k < mats.Length; k++) mats[k] = isGun ? gunMat : skinMat;
                 r0.sharedMaterials = mats;
-                skinned++;
+                if (isGun) gunned++; else skinned++;
+                Log("HANDS: material " + (isGun ? "gun" : "skin") + " on " + r0.name + " (" + mats.Length
+                    + " slot" + (mats.Length == 1 ? "" : "s") + ", texture "
+                    + ((isGun ? gunTex : skinTex) != null ? "loaded" : "MISSING") + ")");
             }
         }
         Log("HANDS: skin material " + (skinTex != null ? "with base colour" : "NO TEXTURE FOUND")
-            + " on " + skinned + " renderers");
+            + " on " + skinned + " renderers, gun material " + (gunTex != null ? "with base colour" : "NO TEXTURE FOUND")
+            + " on " + gunned + " renderers, shader " + (vmShader != null ? vmShader.name : "NONE"));
+
+        // The model is authored at whatever unit its author used, and the rig has to end up the size of a
+        // real rifle in front of a real camera. This gltf measures its rifle at 1.38 m in the mesh and its
+        // arms at 0.66 m across, but its scene root carries a scale of 100, and a skinned mesh is drawn
+        // through its bones rather than through its own node, so the model arrived a hundred times life
+        // size: at biasScale 0.35 it was still tens of metres across, the camera sat inside it, and what
+        // the player saw was a white wall with a hand on it. The mesh measured in the scale it is really
+        // drawn in, divided into the 0.94 m of an AK-74M, is the factor that makes the rig independent of
+        // the author's units. It is clamped, and both numbers are logged, because a bad measurement here
+        // once scaled the whole rig up and put the camera inside the arm.
+        if (gunRenderers.Length > 0 && gunRenderers[0] != null)
+        {
+            Mesh gm = null;
+            var gsmr = gunRenderers[0] as SkinnedMeshRenderer;
+            if (gsmr != null) gm = gsmr.sharedMesh;
+            else { var mf = gunRenderers[0].GetComponent<MeshFilter>(); if (mf != null) gm = mf.sharedMesh; }
+            if (gm != null)
+            {
+                Vector3 bs = gm.bounds.size;
+                float longest = Mathf.Max(bs.x, Mathf.Max(bs.y, bs.z));
+                Vector3 ls = gunRenderers[0].transform.lossyScale;
+                float unit = Mathf.Max(Mathf.Abs(ls.x), Mathf.Max(Mathf.Abs(ls.y), Mathf.Abs(ls.z)));
+                float world = longest * unit;
+                if (world > 0.05f)
+                {
+                    modelScale = Mathf.Clamp(0.94f / world, 0.001f, 1.5f);
+                    Log("HANDS: rifle mesh " + longest.ToString("F2") + " m in the model, hierarchy scale "
+                        + unit.ToString("F2") + ", so " + world.ToString("F2") + " m in the scene: model scale "
+                        + modelScale.ToString("F4") + " puts the rifle at 0.94 m");
+                }
+                else Log("HANDS: rifle mesh measured " + world.ToString("F3") + " m, too small to scale from, model scale left at 1");
+            }
+        }
+        root.localScale = Vector3.one * modelScale;
 
         // the night level leaves the viewmodel in shadow, so the hands read as black gloves even with the
         // right material on them: a short range light on the camera puts light on the gun and the hands
@@ -489,7 +543,7 @@ public class HandsRig : MonoBehaviour
         var p = Poses[(int)g];
         fromPos = transform.localPosition; fromEul = transform.localEulerAngles;
         toPos = p.pos; toEul = p.eul;
-        root.localScale = Vector3.one * p.scale;
+        root.localScale = Vector3.one * (p.scale * modelScale);
         blendT = instant ? 1f : 0f;
         shown = g;
         // the model's rifle is drawn for the rifle grip only: the game's rifle mesh steps aside for it,
@@ -678,6 +732,33 @@ public class HandsRig : MonoBehaviour
             backT -= Time.deltaTime;
             if (backT <= 0f && anim != null) anim.Play("Idle", 0, 0f);
         }
+    }
+
+    // A texture from the model's own folder. The typed load is tried first and the untyped one after it,
+    // because a texture that was imported as something other than a plain Texture2D answers the second
+    // call and not the first, and a null here is a white material on the phone.
+    static Texture2D ViewTexture(string path)
+    {
+        var t = Resources.Load<Texture2D>(path);
+        if (t == null) t = Resources.Load(path) as Texture2D;
+        return t;
+    }
+
+    // A renderer belongs to the rifle when its mesh or any of its materials names it. The mesh name is
+    // checked first because a model that arrives with an empty material array has no material to read.
+    static bool IsRifleRenderer(Renderer r)
+    {
+        if (r == null) return false;
+        string meshName = "";
+        var smr = r as SkinnedMeshRenderer;
+        if (smr != null && smr.sharedMesh != null) meshName = smr.sharedMesh.name.ToLower();
+        else { var mf = r.GetComponent<MeshFilter>(); if (mf != null && mf.sharedMesh != null) meshName = mf.sharedMesh.name.ToLower(); }
+        if (meshName.Contains("ak74m") || meshName.Contains("ak_")) return true;
+        var mats = r.sharedMaterials;
+        if (mats != null)
+            for (int k = 0; k < mats.Length; k++)
+                if (mats[k] != null && mats[k].name.ToLower().Contains("ak74m")) return true;
+        return false;
     }
 
     // the AK mesh inside the rig is drawn only for the AK; every other weapon is the game's own
