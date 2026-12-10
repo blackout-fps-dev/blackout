@@ -25,6 +25,13 @@ public static class BlackoutDiag
     public static string StepLabel = "-";
     public static float LastMs { get; private set; }
     public static float WorstMs { get; private set; }
+    // The worst frame of the whole run, with the state and the step it happened in. WORST10 answers
+    // "is it slow now"; by the time he has taken the screenshot a freeze has already rolled out of
+    // that window, so the run-wide number is the one that is still on the screen to be read.
+    public static float HitchMs { get; private set; }
+    public static int HitchCount { get; private set; }
+    public static string HitchWhere = "-";
+    static float hitchAt = -1000f;
     public static string LastError { get; private set; }
     public static int ErrorCount { get; private set; }
 
@@ -118,6 +125,26 @@ public static class BlackoutDiag
         lines.Clear();
         try { File.AppendAllText(Path.Combine(Application.persistentDataPath, "blackout-diag.txt"), sb.ToString()); }
         catch (Exception e) { Debug.LogWarning("DIAG: cannot write the file: " + e.Message); }
+    }
+
+    public static void Hitch(float ms, string where)
+    {
+        // an instrument that throws would take down the very thing it is measuring
+        try
+        {
+            HitchCount++;
+            if (ms >= HitchMs) { HitchMs = ms; HitchWhere = where; hitchAt = Time.unscaledTime; }
+        }
+        catch (Exception) { }
+    }
+
+    public static string HitchLine()
+    {
+        if (HitchCount == 0) return "HITCH none yet";
+        string w = HitchWhere ?? "-";
+        if (w.Length > 20) w = w.Substring(0, 20);
+        int ago = Mathf.Max(0, Mathf.RoundToInt(Time.unscaledTime - hitchAt));
+        return "HITCH " + Mathf.RoundToInt(HitchMs) + "ms " + ago + "s " + HitchCount + "x " + w;
     }
 
     public static string FrameLine()

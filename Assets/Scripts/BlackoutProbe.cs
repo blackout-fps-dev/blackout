@@ -7,6 +7,7 @@ using UnityEngine;
 //   4. is the main thread alive, and where is it -> the Update and OnGUI counters, and the step number
 //   5. is the frame turning, and how slow        -> the last frame and the worst of the last ten seconds
 //   6. did something throw, and was a cinematic flag left set -> the ERR line and CINEMA
+//   7. how bad was the worst frame, and where was it  -> the HITCH line
 // It never consumes an event, so it cannot cause the freeze it is measuring, and it is drawn from
 // recorded state only, so a throw in the draw pass still leaves the numbers on screen.
 // It is a diagnostic, not a feature, and it was drawing over the menu of the apk he installs. It is
@@ -42,7 +43,7 @@ public static class BlackoutProbe
         int od = GUI.depth;
         GUI.depth = -1000;
 
-        var r = new Rect(6f, 6f, 300f, 140f);
+        var r = new Rect(6f, 6f, 300f, 156f);
         var white = Texture2D.whiteTexture;
         var old = GUI.color;
         GUI.color = new Color(0f, 0f, 0f, 0.72f);
@@ -65,14 +66,15 @@ public static class BlackoutProbe
         GUI.Label(new Rect(x, r.y + 47f, w, 14f), BlackoutDiag.TickLine(), s);
         GUI.Label(new Rect(x, r.y + 62f, w, 14f), BlackoutDiag.StepLine(), s);
         GUI.Label(new Rect(x, r.y + 77f, w, 14f), FpsGame.ProbeSafe, s);
+        GUI.Label(new Rect(x, r.y + 92f, w, 14f), BlackoutDiag.HitchLine(), s);
         string err = BlackoutDiag.ErrorLine();
         if (err != null)
         {
             s.normal.textColor = new Color(1f, 0.45f, 0.35f);
-            GUI.Label(new Rect(x, r.y + 92f, w, 14f), err, s);
+            GUI.Label(new Rect(x, r.y + 107f, w, 14f), err, s);
             s.normal.textColor = Color.white;
         }
-        if (GUI.Button(new Rect(x, r.y + 111f, 150f, 24f), "PRESS ME " + btnHits)) btnHits++;
+        if (GUI.Button(new Rect(x, r.y + 126f, 150f, 24f), "PRESS ME " + btnHits)) btnHits++;
 
         GUI.depth = od;
     }

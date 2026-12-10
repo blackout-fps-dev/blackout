@@ -5368,6 +5368,9 @@ public partial class FpsGame : MonoBehaviour
             string h = "HITCH " + Mathf.RoundToInt(hitchMs) + "ms in " + state
                      + (booting ? " stage " + bootStage : "")
                      + (BlackoutDiag.StepNo > 0 ? " step " + BlackoutDiag.StepNo + " " + BlackoutDiag.StepLabel : "");
+            string where = state + (booting ? " s" + bootStage : "")
+                         + (BlackoutDiag.StepNo > 0 ? " p" + BlackoutDiag.StepNo : "");
+            BlackoutDiag.Hitch(hitchMs, where);
             BlackoutDiag.Note(h);
         }
         try { UpdateBody(); }
@@ -7457,13 +7460,13 @@ public partial class FpsGame : MonoBehaviour
         switch (state)
         {
             case St.Splash: DrawSplash(); break;
-            case St.Title: DrawFrontStart(); break;
-            case St.Menu: DrawFrontMenu(); break;
+            case St.Title: BlackoutDiag.Step(60, "draw title"); DrawFrontStart(); break;
+            case St.Menu: BlackoutDiag.Step(61, "draw menu"); DrawFrontMenu(); break;
             case St.Intro: DrawIntro(); break;
             case St.IntroVideo: DrawLaunchIntro(); break;
-            case St.Customize: DrawCharsel(); break;
+            case St.Customize: BlackoutDiag.Step(62, "draw chars"); DrawCharsel(); break;
             case St.Paused: DrawPause(); break;
-            case St.Settings: DrawSettings(); break;
+            case St.Settings: BlackoutDiag.Step(63, "draw settings"); DrawSettings(); break;
             case St.Credits: DrawCredits(); break;
             case St.Map: DrawFullMap(); break;
             case St.MapPick: DrawMapPick(); break;
