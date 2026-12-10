@@ -20,6 +20,9 @@ public class MenuBackdrop : MonoBehaviour
     RenderTexture rt;
     bool ready;
     bool wantOn;
+    // a seek flushes the decoder and is not free, and vp.time keeps reading past the mark until it
+    // lands: one seek per loop is held here instead of being asked for again on the next frame
+    bool seeking;
     // when the clip first appeared, so it comes up under the menu instead of snapping on a second
     // after the screen did
     float shownAt = -1f;
@@ -52,6 +55,7 @@ public class MenuBackdrop : MonoBehaviour
         vp.targetTexture = rt;
         vp.audioOutputMode = VideoAudioOutputMode.None;
         vp.errorReceived += (p, msg) => { Debug.LogWarning("MENUBG: video error " + msg); ready = false; };
+        vp.seekCompleted += p => seeking = false;
         // The clip is no longer a Resources asset: it sits in StreamingAssets and is read from the copy on
         // the device, the same copy the launch intro plays.
         StartCoroutine(FpsGame.ClipToDevice(FpsGame.LaunchClipFile, path =>
@@ -64,15 +68,20 @@ public class MenuBackdrop : MonoBehaviour
             }
             vp.source = VideoSource.Url;
             vp.url = path;
+            // Prepare, not Play. Opening the decoder and allocating its buffers is the part that can
+            // stall the main thread, so it is done here while the boot screen is up, and Play - which
+            // only starts the clock - waits for the first menu that actually wants the picture.
+            float tPlay = BlackoutDiag.NowMs;
             vp.prepareCompleted += p =>
             {
                 ready = true;
+                BlackoutDiag.Span("menubg_prepare", BlackoutDiag.NowMs - tPlay);
                 shownAt = -1f;
                 string len = p.frameRate > 0.01f ? (p.frameCount / p.frameRate).ToString("F1") : "?";
                 Debug.Log("MENUBG: intro behind the menus at " + RTW + "x" + RTH + " stretched to the screen, the stretch is the blur, " + len + "s loop");
-                if (!wantOn) vp.Pause();
             };
-            vp.Play();
+            vp.Prepare();
+            BlackoutDiag.Span("menubg_prepare_call", BlackoutDiag.NowMs - tPlay);
         }));
     }
 
@@ -82,7 +91,8 @@ public class MenuBackdrop : MonoBehaviour
         if (inst == null || inst.vp == null || !inst.ready) return;
         if (on == inst.wantOn) return;
         inst.wantOn = on;
-        if (on) inst.vp.Play(); else inst.vp.Pause();
+        if (on) { float tPlay = BlackoutDiag.NowMs; inst.vp.Play(); BlackoutDiag.Span("menubg_show_play", BlackoutDiag.NowMs - tPlay); }
+        else inst.vp.Pause();
     }
 
     // Draws the clip and a dark wash over it. Returns false when there is no clip, so the caller can
@@ -90,9 +100,18 @@ public class MenuBackdrop : MonoBehaviour
     public static bool Draw(Rect r, float dim)
     {
         if (inst == null || !inst.ready || inst.rt == null) return false;
+        // the first draw of a render texture the video has just started writing to is the other place
+        // this can stall, so it is timed apart from the rest of the frame
+        float tSpan = BlackoutDiag.NowMs;
         // The clip ends on its own BLACKOUT title card. Behind a screen that already draws the
         // wordmark that card reads as the logo drawn twice, so the backdrop loops before it starts.
-        if (inst.vp != null && inst.vp.time > BackdropEnd) inst.vp.time = 0.1f;
+        if (inst.vp != null && !inst.seeking && inst.vp.time > BackdropEnd)
+        {
+            inst.seeking = true;
+            float tSeek = BlackoutDiag.NowMs;
+            inst.vp.time = 0.1f;
+            BlackoutDiag.Span("menubg_seek", BlackoutDiag.NowMs - tSeek);
+        }
         var o = GUI.color;
         if (inst.shownAt < 0f) inst.shownAt = Time.unscaledTime;
         float fade = Mathf.Clamp01((Time.unscaledTime - inst.shownAt) / 0.45f);
@@ -101,6 +120,7 @@ public class MenuBackdrop : MonoBehaviour
         GUI.color = new Color(0f, 0f, 0f, Mathf.Clamp01(0.42f + dim * 0.50f));
         GUI.DrawTexture(r, Texture2D.whiteTexture, ScaleMode.StretchToFill, false);
         GUI.color = o;
+        BlackoutDiag.Span("menubg_draw", BlackoutDiag.NowMs - tSpan);
         return true;
     }
 }

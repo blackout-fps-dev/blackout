@@ -294,6 +294,12 @@ public partial class FpsGame : MonoBehaviour
 
         bootStage = "MATERIALS"; yield return null;
         Bk.Load();               // the wordmark and the loading art: loaded in the first menu frame otherwise
+        // The weapon models were loaded on the frame the match started, with their textures, and that
+        // frame is one he can see. Asking for the same assets here means the later Resources.Load finds
+        // them in memory and only the Instantiate is left on the frame that starts the match.
+        bootStage = "GUNS";
+        PreloadGuns();
+        yield return null;
         matGrey = LoadMat("Grey", new Color(0.55f, 0.56f, 0.58f), 0.1f);
         matDark = LoadMat("Dark", new Color(0.22f, 0.23f, 0.25f), 0.1f);
         matCrate = LoadMat("Crate", new Color(0.62f, 0.47f, 0.30f), 0.05f);
@@ -480,7 +486,9 @@ public partial class FpsGame : MonoBehaviour
             Debug.Log("LAUNCH: first frame ready " + (vp.texture != null ? vp.texture.width + "x" + vp.texture.height : "no texture")
                       + " len=" + LaunchClipLength().ToString("0.00") + "s");
         };
+        float tPrep = BlackoutDiag.NowMs;
         vpLaunch.Prepare();
+        BlackoutDiag.Span("launch_prepare", BlackoutDiag.NowMs - tPrep);
         launchT0 = Time.unscaledTime;
         SetState(St.IntroVideo);
         Debug.Log("LAUNCH: intro from " + path + " theme=" + LaunchIntroUsesTheme);
@@ -4085,6 +4093,23 @@ public partial class FpsGame : MonoBehaviour
     // player and changes the state, and anything slow or thrown there happens with a frame half drawn.
     // The row queues it, and the next Update runs it with nothing being rendered.
     System.Action pendingAction;
+    // ---------------------------------------------------------------- preload
+    // Async, so nothing waits: the point is that the bytes are in memory before the frame that needs
+    // them. The requests are kept, because an AsyncOperation nothing holds can be collected while it is
+    // still loading.
+    static readonly List<AsyncOperation> preloadOps = new List<AsyncOperation>();
+    void PreloadGuns()
+    {
+        for (int i = 0; i < GunModel.Length; i++)
+        {
+            if (string.IsNullOrEmpty(GunModel[i])) continue;
+            var op = Resources.LoadAsync<GameObject>("Models/Guns/" + GunModel[i]);
+            if (op != null) preloadOps.Add(op);
+        }
+        var knife = Resources.LoadAsync<GameObject>("Models/Guns/Knife"); if (knife != null) preloadOps.Add(knife);
+        var kmat = Resources.LoadAsync<Material>("Models/Guns/Knife_Mat"); if (kmat != null) preloadOps.Add(kmat);
+    }
+
     void StartGame()
     {
         pendingAction = StartGameNow;
@@ -7484,10 +7509,15 @@ public partial class FpsGame : MonoBehaviour
 
     void OnGUIBody()
     {
+        bool paint = Event.current != null && Event.current.type == EventType.Repaint;
+        float tGui = BlackoutDiag.NowMs;
         Styles();
+        if (paint) { BlackoutDiag.Span("styles", BlackoutDiag.NowMs - tGui); tGui = BlackoutDiag.NowMs; }
         uiRowH = 0f;
         UpdateSafeArea();
+        if (paint) { BlackoutDiag.Span("safe_area", BlackoutDiag.NowMs - tGui); tGui = BlackoutDiag.NowMs; }
         PollTapEvent();
+        if (paint) { BlackoutDiag.Span("poll_tap", BlackoutDiag.NowMs - tGui); tGui = BlackoutDiag.NowMs; }
         BlackoutProbe.Begin();
         GUI.matrix = Matrix4x4.TRS(new Vector3(guiOff.x, guiOff.y, 0f), Quaternion.identity, new Vector3(guiSc, guiSc, 1f));
         if (booting) { Fill(ScreenRect(), SplashBg); Brand(Screen.width * 0.5f, Screen.height * 0.5f, 0f, true, false); return; }
@@ -7938,7 +7968,11 @@ public partial class FpsGame : MonoBehaviour
         // camera behind them draws the whole screen, so anything the interface leaves uncovered
         // shows the game view moving in a band along the notch, which is what he saw.
         var full = ScreenRect();
-        if (!MenuBackdrop.Draw(full, dim)) Dim(dim);
+        float tBack = BlackoutDiag.NowMs;
+        bool video = MenuBackdrop.Draw(full, dim);
+        BlackoutDiag.Span("b3back_video", BlackoutDiag.NowMs - tBack);
+        tBack = BlackoutDiag.NowMs;
+        if (!video) Dim(dim);
         Fill(full, new Color(0.02f, 0.02f, 0.025f, 0.40f));
         // The scrim behind the column used to run to full strength and then stop at 0.62 of the width,
         // which left a hard vertical edge there: on the phone it read as the picture starting again
@@ -7955,6 +7989,7 @@ public partial class FpsGame : MonoBehaviour
                                : new Rect(full.x + bw * i, full.y, bw + 1, full.height);
             Fill(r, new Color(0.01f, 0.01f, 0.015f, a));
         }
+        BlackoutDiag.Span("b3back_scrim", BlackoutDiag.NowMs - tBack);
         // The two hairlines that used to sit at 3.5% and 96.5% of the height are gone. On a phone they
         // are two one pixel bright lines across the whole picture with no frame to belong to, which is
         // what he measured as a brightness jump from 22 to 79 at y 60 and y 1020.
