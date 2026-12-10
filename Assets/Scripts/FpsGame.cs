@@ -6972,14 +6972,64 @@ public partial class FpsGame : MonoBehaviour
             st2.richText = false;
             if (Loc.Arabic) st2.fontStyle = FontStyle.Normal;
         }
+        StartCoroutine(WarmFontAtlas());
     }
 
     void Fill(Rect r, Color c) { var o = GUI.color; GUI.color = c; GUI.DrawTexture(r, white); GUI.color = o; }
     void RBox(Rect r, Color c, float rad) { GUI.DrawTexture(r, white, ScaleMode.StretchToFill, true, 0, c, Vector4.zero, new Vector4(rad, rad, rad, rad)); }
     void Icon(Rect r, string n, Color c) { var o = GUI.color; GUI.color = c; GUI.DrawTexture(r, FpsIcons.Get(n), ScaleMode.ScaleToFit, true); GUI.color = o; }
+    // A GUIStyle carries its font size, and assigning fontSize marks that style dirty and asks the
+    // dynamic font atlas for the cut again. Txt used to do it on the three shared styles on every
+    // call, so a menu column drawn at six sizes asked the atlas for six cuts on every frame, and on a
+    // weak phone the first frame of the menu spends seconds building them - a tap that lands in that
+    // window is simply lost. Each size gets its own style once here, and its fontSize is never
+    // written a second time. Colour and alignment still change per call: neither touches the atlas.
+    Dictionary<GUIStyle, Dictionary<int, GUIStyle>> styleAtSize;
+    GUIStyle AtSize(GUIStyle st, int size)
+    {
+        if (styleAtSize == null) styleAtSize = new Dictionary<GUIStyle, Dictionary<int, GUIStyle>>();
+        Dictionary<int, GUIStyle> bySize;
+        if (!styleAtSize.TryGetValue(st, out bySize) || bySize == null)
+        {
+            bySize = new Dictionary<int, GUIStyle>();
+            styleAtSize[st] = bySize;
+        }
+        GUIStyle at;
+        if (bySize.TryGetValue(size, out at) && at != null) return at;
+        at = new GUIStyle(st);
+        at.fontSize = size;
+        bySize[size] = at;
+        return at;
+    }
     void Txt(Rect r, string s, GUIStyle st, int size, Color c, TextAnchor a)
     {
-        st.fontSize = size; st.alignment = a; var o = st.normal.textColor; st.normal.textColor = c; GUI.Label(r, s, st); st.normal.textColor = o;
+        var u = AtSize(st, size);
+        u.alignment = a; var o = u.normal.textColor; u.normal.textColor = c; GUI.Label(r, s, u); u.normal.textColor = o;
+    }
+
+    // The sizes the front end asks for, so their cuts exist before the first menu frame is drawn. The
+    // logo splash is already on screen for 1.5 seconds with nothing to press, which is where this
+    // belongs. A size added later that is not in this list still works; it just pays its own atlas
+    // cost on the frame it first draws.
+    static readonly float[] UiSizes = { 0.0115f, 0.014f, 0.016f, 0.017f, 0.018f, 0.019f, 0.02f, 0.021f,
+        0.022f, 0.023f, 0.024f, 0.026f, 0.028f, 0.03f, 0.032f, 0.034f, 0.036f, 0.038f, 0.04f, 0.042f,
+        0.048f, 0.05f, 0.055f, 0.056f, 0.06f, 0.065f, 0.068f, 0.075f };
+    IEnumerator WarmFontAtlas()
+    {
+        yield return null; yield return null;
+        Font f = sSmall != null ? sSmall.font : null;
+        if (f == null) yield break;
+        const string latin = "BLACKOUT 0123456789 /:-%.,";
+        const string arabic = "بلاك أوت ٠١٢٣٤٥٦٧٨٩";
+        int n = 0;
+        foreach (float k in UiSizes)
+        {
+            int px = FS(k);
+            f.RequestCharactersInTexture(latin, px, FontStyle.Normal);
+            if (Loc.Arabic) f.RequestCharactersInTexture(arabic, px, FontStyle.Normal);
+            if (++n % 6 == 0) yield return null;    // never one long frame: six sizes, then breathe
+        }
+        Debug.Log("FONT: warmed " + UiSizes.Length + " sizes for " + f.name);
     }
     // arabic reads larger than latin at the same pixel size, so it gets a slightly smaller cut of the
     // same row instead of crowding the control beside it
@@ -8087,6 +8137,8 @@ public partial class FpsGame : MonoBehaviour
         if (sBig != null) sBig.font = f;
         if (sMid != null) sMid.font = f;
         if (sSmall != null) sSmall.font = f;
+        // every cached cut was copied from the old face: drop them and let the new one be cut again
+        if (styleAtSize != null) styleAtSize.Clear();
     }
 
     void Row(float x, float y, string label) { Txt(new Rect(x, y, Screen.width * (Loc.Arabic ? 0.305f : 0.26f), Screen.height * 0.066f), label, sMid, RowFont(), Ink, TextAnchor.MiddleLeft); }
