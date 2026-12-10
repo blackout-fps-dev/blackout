@@ -1,0 +1,110 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using UnityEngine;
+
+// On-device diagnosis for "the screen freezes when the match starts". It answers, on the phone
+// itself, the two questions that tell a slow frame apart from an exception:
+//   1. is the frame still turning          -> the last frame's time and the worst of the last 10s
+//   2. did something throw                 -> the exception's type and message, on screen
+// It also keeps the first seconds after a match starts, frame by frame, in a file, and writes that
+// file the moment an exception lands, so a screenshot of the box is enough to know which it was.
+// Everything here is additive: it observes, it never changes what the game does.
+// Delete this file and its calls when the build is healthy.
+public static class BlackoutDiag
+{
+    public const int RingSize = 600;              // ~10s at 60fps
+    static readonly float[] ring = new float[RingSize];
+    static int ringAt;
+
+    public static float LastMs { get; private set; }
+    public static float WorstMs { get; private set; }
+    public static string LastError { get; private set; }
+    public static int ErrorCount { get; private set; }
+
+    static string lastKey;
+    static float lastWrite = -10f;
+    static readonly List<string> lines = new List<string>();
+    static StringBuilder window;
+    static float windowUntil = -1f;
+    static string windowTag;
+    static bool flushed;
+
+    // once per frame, with the frame that just ended
+    public static void Frame(float ms)
+    {
+        LastMs = ms;
+        ring[ringAt] = ms;
+        ringAt = (ringAt + 1) % RingSize;
+        float w = 0f;
+        for (int i = 0; i < RingSize; i++) if (ring[i] > w) w = ring[i];
+        WorstMs = w;
+
+        if (window != null)
+        {
+            window.Append("f").Append(Time.frameCount).Append(" t=").Append(Time.unscaledTime.ToString("F2"))
+                  .Append(" ms=").Append(ms.ToString("F1")).Append('\n');
+            if (Time.unscaledTime >= windowUntil) CloseWindow();
+        }
+    }
+
+    // the first seconds after a match starts are the ones that matter
+    public static void BeginWindow(string tag, float seconds)
+    {
+        window = new StringBuilder(8192);
+        window.Append("== ").Append(tag).Append(" from frame ").Append(Time.frameCount).Append('\n');
+        windowTag = tag;
+        windowUntil = Time.unscaledTime + seconds;
+        flushed = false;
+    }
+
+    static void CloseWindow()
+    {
+        if (window != null) lines.Add(window.ToString());
+        window = null;
+        Flush();
+    }
+
+    public static void Record(string where, string message)
+    {
+        string key = where + "|" + message;
+        if (key == lastKey) { ErrorCount++; return; }   // the same throw every frame is one fact, not a thousand
+        lastKey = key;
+        LastError = where + ": " + message;
+        ErrorCount++;
+        lines.Add("!! " + LastError + "\n");
+        Debug.LogError("DIAG " + LastError);
+        Flush();
+    }
+
+    public static void Record(string where, Exception ex) { Record(where, ex == null ? "null" : ex.GetType().Name + ": " + ex.Message); }
+
+    public static void Flush()
+    {
+        if (lines.Count == 0) return;
+        if (Time.realtimeSinceStartup - lastWrite < 0.5f) return;
+        lastWrite = Time.realtimeSinceStartup;
+        var sb = new StringBuilder(16384);
+        sb.Append("BLACKOUT diag  ").Append(DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"))
+          .Append("  screen ").Append(Screen.width).Append('x').Append(Screen.height)
+          .Append('\n');
+        for (int i = 0; i < lines.Count; i++) sb.Append(lines[i]);
+        lines.Clear();
+        try { File.AppendAllText(Path.Combine(Application.persistentDataPath, "blackout-diag.txt"), sb.ToString()); }
+        catch (Exception e) { Debug.LogWarning("DIAG: cannot write the file: " + e.Message); }
+    }
+
+    public static string FrameLine()
+    {
+        return "FRAME " + LastMs.ToString("F0") + "ms  WORST10 " + WorstMs.ToString("F0") + "ms";
+    }
+
+    public static string ErrorLine()
+    {
+        if (LastError == null) return null;
+        string s = LastError;
+        if (s.Length > 44) s = s.Substring(0, 44);
+        return "ERR " + s + (ErrorCount > 1 ? " x" + ErrorCount : "");
+    }
+}

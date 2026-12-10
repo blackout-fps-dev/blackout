@@ -3928,6 +3928,12 @@ public partial class FpsGame : MonoBehaviour
     // ================================================================ state changes
     void SetState(St s)
     {
+        try { SetStateCore(s); }
+        catch (Exception ex) { BlackoutDiag.Record("SetState(" + s + ")", ex); }
+    }
+
+    void SetStateCore(St s)
+    {
         state = s;
         if (s != St.Playing && sRun != null) sRun.volume = 0f;
         // IntroVideo is on the running side of this switch on purpose: a paused clock is the one thing
@@ -3977,8 +3983,17 @@ public partial class FpsGame : MonoBehaviour
         UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);
     }
 
+    // The action a tap runs. Guarded on its own, not only by the draw pass, because a throw here is the
+    // difference between "the match started and the phone froze" and "the match never started".
     void StartGame()
     {
+        try { StartGameCore(); }
+        catch (Exception ex) { BlackoutDiag.Record("StartGame", ex); }
+    }
+
+    void StartGameCore()
+    {
+        BlackoutDiag.BeginWindow("StartGame", 5f);
         WaveNumber = 0; WaveTotal = 0; lives = LivesMax; matchKills = 0; matchT = 0f; streak = 0; bestStreak = 0; matchWon = false; objT = 0f; objWaves = 0; stageKills = 0;
         // the building he is defending is the one he starts in front of
         buildingHp = BuildingMaxHp; buildingPos = Level.PlayerStart;
@@ -5227,7 +5242,18 @@ public partial class FpsGame : MonoBehaviour
         if (state == St.Playing) SetState(St.Paused);
     }
 
+    // The frame that just ended is the number that tells a slow frame apart from a dead one, so it is
+    // taken before anything else. A throw inside the body used to end Update for that frame and print
+    // to a log nobody can read on the phone; now it is caught, shown in the probe box, and the next
+    // frame runs normally.
     void Update()
+    {
+        BlackoutDiag.Frame(Time.unscaledDeltaTime * 1000f);
+        try { UpdateBody(); }
+        catch (Exception ex) { BlackoutDiag.Record("Update", ex); }
+    }
+
+    void UpdateBody()
     {
         // the Input Manager half of the tap is read once per frame, before anything looks at it
         PollTapInput();
@@ -6973,6 +6999,7 @@ public partial class FpsGame : MonoBehaviour
             if (Loc.Arabic) st2.fontStyle = FontStyle.Normal;
         }
         StartCoroutine(WarmFontAtlas());
+        StartCoroutine(WarmShaders());
     }
 
     void Fill(Rect r, Color c) { var o = GUI.color; GUI.color = c; GUI.DrawTexture(r, white); GUI.color = o; }
@@ -7030,6 +7057,90 @@ public partial class FpsGame : MonoBehaviour
             if (++n % 6 == 0) yield return null;    // never one long frame: six sizes, then breathe
         }
         Debug.Log("FONT: warmed " + UiSizes.Length + " sizes for " + f.name);
+    }
+
+    // Shaders are compiled the first time a material is drawn, and the first frame of a match draws
+    // every material in the level at once. On a Vulkan phone that is a multi-second stall that looks
+    // exactly like a hang, and it is the first thing that happens after the start tap. So each
+    // material is drawn once here, behind the logo splash, into an 8x8 texture nobody sees.
+    // It covers the variants this setup asks for and not every variant the match will ask for, so it
+    // is a guess that costs nothing rather than a fix.
+    List<Material> GatherWarmMaterials()
+    {
+        var mats = new List<Material>();
+        try
+        {
+            var seen = new HashSet<int>();
+            var rs = Resources.FindObjectsOfTypeAll<Renderer>();
+            for (int i = 0; i < rs.Length; i++)
+            {
+                var r = rs[i];
+                if (r == null) continue;
+                var ms = r.sharedMaterials;
+                if (ms == null) continue;
+                for (int j = 0; j < ms.Length; j++)
+                {
+                    var m = ms[j];
+                    if (m == null || m.shader == null) continue;
+                    if (seen.Add(m.GetInstanceID())) mats.Add(m);
+                }
+                if (mats.Count >= 400) break;
+            }
+        }
+        catch (Exception ex) { BlackoutDiag.Record("WarmShaders.gather", ex); }
+        return mats;
+    }
+
+    IEnumerator WarmShaders()
+    {
+        yield return null; yield return null;
+        var mats = GatherWarmMaterials();
+        if (mats.Count == 0) { Debug.Log("WARM: no materials to warm"); yield break; }
+
+        GameObject camGo = null, quad = null;
+        RenderTexture rt = null;
+        Camera cam = null;
+        Renderer qr = null;
+        try
+        {
+            camGo = new GameObject("WarmCam");
+            cam = camGo.AddComponent<Camera>();
+            cam.enabled = false;
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = Color.black;
+            cam.orthographic = true;
+            cam.orthographicSize = 1f;
+            cam.nearClipPlane = 0.1f;
+            cam.farClipPlane = 10f;
+            cam.cullingMask = 1 << 30;
+            camGo.transform.position = new Vector3(0f, 0f, -3f);
+            rt = RenderTexture.GetTemporary(8, 8, 16);
+            cam.targetTexture = rt;
+            quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            quad.layer = 30;
+            var col = quad.GetComponent<Collider>();
+            if (col != null) Destroy(col);
+            qr = quad.GetComponent<Renderer>();
+        }
+        catch (Exception ex) { BlackoutDiag.Record("WarmShaders.setup", ex); cam = null; }
+
+        int done = 0;
+        if (cam != null && qr != null)
+        {
+            for (int i = 0; i < mats.Count; i++)
+            {
+                var m = mats[i];
+                if (m == null) continue;
+                try { qr.sharedMaterial = m; cam.Render(); done++; }
+                catch (Exception ex) { BlackoutDiag.Record("WarmShaders.render", ex); }
+                if (done % 6 == 0) yield return null;      // the splash lasts 1.5s, nothing is waiting
+            }
+        }
+
+        if (quad != null) Destroy(quad);
+        if (camGo != null) Destroy(camGo);
+        if (rt != null) RenderTexture.ReleaseTemporary(rt);
+        Debug.Log("WARM: drew " + done + " of " + mats.Count + " materials once behind the splash");
     }
     // arabic reads larger than latin at the same pixel size, so it gets a slightly smaller cut of the
     // same row instead of crowding the control beside it
@@ -7119,7 +7230,16 @@ public partial class FpsGame : MonoBehaviour
 
     Vector2 ToUi(Vector2 p) { return new Vector2((p.x - guiOff.x) / guiSc, (p.y - guiOff.y) / guiSc); }
 
+    // An exception in the middle of a draw pass leaves the rest of the frame unpainted, including the
+    // probe's own panel, and does it again next frame: on screen that is a frozen picture. Caught here
+    // so the panel still draws and the reason is on it.
     void OnGUI()
+    {
+        try { OnGUIBody(); }
+        catch (Exception ex) { BlackoutDiag.Record("OnGUI", ex); BlackoutProbe.End(state.ToString()); }
+    }
+
+    void OnGUIBody()
     {
         Styles();
         uiRowH = 0f;
