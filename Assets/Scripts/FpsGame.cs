@@ -5523,8 +5523,15 @@ public partial class FpsGame : MonoBehaviour
         if (state == St.Playing) PoliceTick(dt);
         FrameStats(raw);
         fpsSmooth = avgFps;
-        MenuBackdrop.Ensure(transform);
-        MenuBackdrop.Show(state != St.Playing);
+        // the backdrop hands its decoder back the moment the match starts: nothing draws it while
+        // Playing, and a paused video player still holds one of the few hardware decoders a phone
+        // has. It is built again from here the next time a menu wants the picture.
+        if (state == St.Playing) MenuBackdrop.Release();
+        else
+        {
+            MenuBackdrop.Ensure(transform);
+            MenuBackdrop.Show(true);
+        }
         // the weapon cards render once, the first time the loadout is opened
         if (state == St.Loadout && !LoadoutCards.Ready) LoadoutCards.Build();
 

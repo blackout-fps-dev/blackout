@@ -71,6 +71,9 @@ public class MenuBackdrop : MonoBehaviour
         // the device, the same copy the launch intro plays.
         StartCoroutine(FpsGame.ClipToDevice(FpsGame.LaunchClipFile, path =>
         {
+            // Release() can destroy this object while the copy is still running: the callback must
+            // not touch a player that is gone
+            if (this == null || vp == null) return;
             if (string.IsNullOrEmpty(path))
             {
                 Debug.LogWarning("MENUBG: no intro clip on the device, the menus fall back to the dimmed game view");
@@ -104,6 +107,23 @@ public class MenuBackdrop : MonoBehaviour
         inst.wantOn = on;
         if (on) { float tPlay = BlackoutDiag.NowMs; inst.vp.Play(); BlackoutDiag.Span("menubg_show_play", BlackoutDiag.NowMs - tPlay); }
         else inst.vp.Pause();
+    }
+
+    // Give the decoder back. A paused VideoPlayer still owns its hardware decoder and its render
+    // texture; while the match runs nothing draws the backdrop, so holding either buys nothing and
+    // costs one of the few decoder instances the phone has. Ensure() builds it again the next time a
+    // menu wants the picture.
+    public static void Release()
+    {
+        if (inst == null) return;
+        var go = inst.gameObject;
+        inst.ready = false;
+        inst.wantOn = false;
+        if (inst.vp != null) { inst.vp.Stop(); Destroy(inst.vp); inst.vp = null; }
+        if (inst.rt != null) { inst.rt.Release(); Destroy(inst.rt); inst.rt = null; }
+        inst = null;
+        Destroy(go);
+        BlackoutDiag.StepLog("menubg released");
     }
 
     // Draws the clip and a dark wash over it. Returns false when there is no clip, so the caller can
