@@ -50,6 +50,11 @@ public static class BlackoutDiag
     // has stopped beating and writes the step it stopped in; and the next launch reads the tail of that
     // file and draws it on the probe panel, which is the only way a log leaves his phone.
     public static string LastStep = "-";
+    // Two counters, because a main thread that is alive while the picture is dead is a different bug
+    // from a main thread that has stopped: Update runs before the draw, the end-of-frame step runs
+    // after it. If Update climbs and this one does not, the wait is in the render side, not in the code.
+    public static int UpdateBeats;
+    public static int FrameEndBeats;
     static readonly object fileLock = new object();
     static int lastBeat = Environment.TickCount;
     static bool watchdogOn;
@@ -60,7 +65,9 @@ public static class BlackoutDiag
 
     // the main thread says it is alive; the watchdog reads the clock, not Time, because Time is not
     // legal off the main thread
-    public static void Beat() { lastBeat = Environment.TickCount; }
+    public static void Beat() { UpdateBeats++; lastBeat = Environment.TickCount; }
+
+    public static void EndOfFrameBeat() { FrameEndBeats++; }
 
     public static void TraceOn(float seconds) { traceUntil = Time.realtimeSinceStartup + seconds; }
 
@@ -115,7 +122,7 @@ public static class BlackoutDiag
                 {
                     int gap = Environment.TickCount - lastBeat;
                     if (gap < 2500) continue;
-                    Append("!! STALLED " + gap + "ms in [" + LastStep + "]");
+                    Append("!! STALLED " + gap + "ms in [" + LastStep + "] U=" + UpdateBeats + " E=" + FrameEndBeats);
                     while (Environment.TickCount - lastBeat > 2500) Thread.Sleep(1000);
                     Append("-- main thread back");
                 }

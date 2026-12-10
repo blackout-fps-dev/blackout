@@ -286,6 +286,7 @@ public partial class FpsGame : MonoBehaviour
         // is already being written down
         BlackoutDiag.LoadPrevRun();
         BlackoutDiag.StartWatchdog();
+        StartCoroutine(EndOfFrameBeat());
         BlackoutDiag.TraceOn(25f);
         BlackoutDiag.StepLog("boot enter");
         // the clip behind the menus is copied out of the apk and prepared by the video player, which
@@ -4117,6 +4118,16 @@ public partial class FpsGame : MonoBehaviour
         }
         var knife = Resources.LoadAsync<GameObject>("Models/Guns/Knife"); if (knife != null) preloadOps.Add(knife);
         var kmat = Resources.LoadAsync<Material>("Models/Guns/Knife_Mat"); if (kmat != null) preloadOps.Add(kmat);
+    }
+
+    // runs after the frame is drawn: with the Update counter it says which side of the frame stopped
+    System.Collections.IEnumerator EndOfFrameBeat()
+    {
+        while (true)
+        {
+            yield return new WaitForEndOfFrame();
+            BlackoutDiag.EndOfFrameBeat();
+        }
     }
 
     void StartGame()
