@@ -6071,7 +6071,10 @@ public partial class FpsGame : MonoBehaviour
         breathT += dt;
         float breath = Mathf.Sin(breathT * 1.3f) * 0.12f * (1f - bobBlend) * (1f - 0.6f * adsT);
         camRig.localPosition = new Vector3(bobX, Mathf.Lerp(1.62f, 1.12f, crouchT) + bobY + landDip, 0f);
-        rollT = Mathf.Lerp(rollT, -moveVec.x * FeelConfig.RollMul * (sprinting ? 1.5f : 1f), dt * 8f);
+        // The lean follows the strafe and the sign is the one that leans INTO it: pressing right rolls the
+        // view right. It was inverted on the phone (a right strafe rolled the view left, reported from the
+        // device), so the sign is what changed here, not the amount: RollMul still decides how far it goes.
+        rollT = Mathf.Lerp(rollT, moveVec.x * FeelConfig.RollMul * (sprinting ? 1.5f : 1f), dt * 8f);
         camRig.localRotation = Quaternion.Euler(pitch - recoilVis + breath, 0, rollT);
         // The peek: the camera and the gun lean out of cover and the body stays put, which is what keeps
         // it fair - the man behind the wall is still behind the wall. One sphere cast clamps a lean into
