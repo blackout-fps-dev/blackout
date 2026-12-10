@@ -20,6 +20,9 @@ public class MenuBackdrop : MonoBehaviour
     RenderTexture rt;
     bool ready;
     bool wantOn;
+    // when the clip first appeared, so it comes up under the menu instead of snapping on a second
+    // after the screen did
+    float shownAt = -1f;
 
     public static void Ensure(Transform parent)
     {
@@ -64,6 +67,7 @@ public class MenuBackdrop : MonoBehaviour
             vp.prepareCompleted += p =>
             {
                 ready = true;
+                shownAt = -1f;
                 string len = p.frameRate > 0.01f ? (p.frameCount / p.frameRate).ToString("F1") : "?";
                 Debug.Log("MENUBG: intro behind the menus at " + RTW + "x" + RTH + " stretched to the screen, the stretch is the blur, " + len + "s loop");
                 if (!wantOn) vp.Pause();
@@ -90,7 +94,9 @@ public class MenuBackdrop : MonoBehaviour
         // wordmark that card reads as the logo drawn twice, so the backdrop loops before it starts.
         if (inst.vp != null && inst.vp.time > BackdropEnd) inst.vp.time = 0.1f;
         var o = GUI.color;
-        GUI.color = Color.white;
+        if (inst.shownAt < 0f) inst.shownAt = Time.unscaledTime;
+        float fade = Mathf.Clamp01((Time.unscaledTime - inst.shownAt) / 0.45f);
+        GUI.color = new Color(1f, 1f, 1f, fade);
         GUI.DrawTexture(r, inst.rt, ScaleMode.StretchToFill, false);
         GUI.color = new Color(0f, 0f, 0f, Mathf.Clamp01(0.42f + dim * 0.50f));
         GUI.DrawTexture(r, Texture2D.whiteTexture, ScaleMode.StretchToFill, false);

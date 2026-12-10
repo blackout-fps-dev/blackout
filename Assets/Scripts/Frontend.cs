@@ -131,19 +131,33 @@ public partial class FpsGame
         Logo(W * 0.055f, H * 0.085f, H * 0.150f);
         Txt(new Rect(W * 0.055f, H * 0.235f, W * 0.85f, H * 0.045f), Loc.T("menu.sub"), sSmall, FS(0.021f), B3Dim,
             rtl ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft);
-        // the one instruction, in the same thin capitals as the menu, held at a fixed height
-        float pulse = 0.5f + 0.5f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 1.6f));
-        Txt(new Rect(W * 0.055f, H * 0.780f, W * 0.85f, H * 0.055f), Loc.T("start.tap"), sSmall, FS(0.034f),
-            new Color(B3Ink.r, B3Ink.g, B3Ink.b, 0.42f + 0.58f * pulse),
+        // The version and the unit used to sit at opposite ends of the same line, which reads as two
+        // captions that happen to be level rather than one line of small print. One caption, one margin,
+        // one size, one colour.
+        Txt(new Rect(W * 0.055f, H * 0.895f, W * 0.85f, H * 0.035f), FrontVersion + "  -  " + Loc.T("intro.unit"),
+            sSmall, FS(0.018f), new Color(1f, 1f, 1f, 0.30f),
             rtl ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft);
 
-        Txt(new Rect(W * 0.055f, H * 0.930f, W * 0.5f, H * 0.035f), FrontVersion, sSmall, FS(0.018f),
-            new Color(1f, 1f, 1f, 0.26f), TextAnchor.MiddleLeft);
-        Txt(new Rect(W * 0.54f, H * 0.930f, W * 0.405f, H * 0.035f), Loc.T("intro.unit"), sSmall, FS(0.018f),
-            new Color(1f, 1f, 1f, 0.26f), TextAnchor.MiddleRight);
-
-        if (TapAnywhere()) { PlayUi(); FrontEnter(); }
-        if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Space)) FrontEnter();
+        // A tap used to change the screen on the same frame it landed, so the only feedback was the next
+        // screen. It holds for a fifth of a second now: the word goes to full ink and a bar runs out
+        // under it. Long enough to see the press, short enough not to feel slow.
+        if (enterT < 0f && (TapAnywhere() || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Space)))
+        {
+            enterT = Time.unscaledTime;
+            PlayUi();
+        }
+        float pulse = 0.5f + 0.5f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 1.6f));
+        bool pressed = enterT >= 0f;
+        Txt(new Rect(W * 0.055f, H * 0.780f, W * 0.85f, H * 0.055f), Loc.T("start.tap"), sSmall, FS(0.034f),
+            pressed ? B3Ink : new Color(B3Ink.r, B3Ink.g, B3Ink.b, 0.42f + 0.58f * pulse),
+            rtl ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft);
+        if (pressed)
+        {
+            float pk = Mathf.Clamp01((Time.unscaledTime - enterT) / 0.20f);
+            float bw2 = W * 0.30f * pk, bh2 = Mathf.Max(2f, H * 0.004f);
+            Fill(rtl ? new Rect(W * 0.945f - bw2, H * 0.848f, bw2, bh2) : new Rect(W * 0.055f, H * 0.848f, bw2, bh2), B3Sel);
+            if (pk >= 1f) { enterT = -1f; FrontEnter(); return; }
+        }
     }
 
     // The first time the game is opened, the soldier screen comes before the menu: he picks the shape
@@ -355,6 +369,8 @@ public partial class FpsGame
     // One column, centred: play, the map list, the soldier, the settings, and the way out. The map
     // row only opens the picker; it does not start a match, so play stays the single way in.
     float exitAskAt = -99f;
+    // when the start screen took the tap, so the press is visible before the screen changes
+    float enterT = -1f;
     void DrawFrontMenu()
     {
         float W = Screen.width, H = Screen.height;
@@ -366,9 +382,13 @@ public partial class FpsGame
             rtl ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft);
         // one column of type, no icon slabs and no coloured boxes. PLAY is the lit row and it sits at
         // the same height on every screen size, so the start is always in the same place.
+        // one margin for the mark, the title and the column. The column used to sit at 7.5% while the
+        // mark sat at 5.5%, so it read as pushed in, and it started at 30% of the height while the
+        // title sat at 17%: a gap twice the space between two rows, right where the eye expects the
+        // next row.
         float colW = W * 0.52f, rowH = H * 0.060f;
-        float x = rtl ? W - W * 0.075f - colW : W * 0.075f;
-        float y = H * 0.300f;
+        float x = rtl ? W - W * 0.055f - colW : W * 0.055f;
+        float y = H * 0.245f;
         if (B3Row(new Rect(x, y, colW, rowH * 1.30f), Loc.T("menu.play"), true, true)) FrontPlay();
         y += rowH * 1.30f + rowH * 0.60f;
         if (B3Row(new Rect(x, y, colW, rowH), Loc.T("menu.map"), false, false)) SetState(St.MapPick);
@@ -387,7 +407,7 @@ public partial class FpsGame
         // the corner block that carried the name and the running kill count is gone: on the menu it read
         // as the match HUD drawn over the menu, and the count on a menu is a number from a match that is
         // not running. Only the version stays.
-        Txt(new Rect(W * 0.055f, H * 0.930f, W * 0.4f, H * 0.035f), FrontVersion, sSmall, FS(0.018f),
+        Txt(new Rect(W * 0.055f, H * 0.895f, W * 0.4f, H * 0.035f), FrontVersion, sSmall, FS(0.018f),
             new Color(1f, 1f, 1f, 0.26f), TextAnchor.MiddleLeft);
     }
 

@@ -223,23 +223,72 @@ public partial class FpsGame : MonoBehaviour
     bool ptOn; float ptT, ptSum, ptMin; int ptN;
     GUIStyle sBig, sMid, sSmall;
 
+    // The boot used to be one synchronous call: from the first frame until the level, the lighting,
+    // the navigation and the squad were all built, nothing repainted. On his phone that is 5.7 seconds
+    // of a frozen logo screen with a bar that never moves, which is what he timed. It is an iterator
+    // now, one frame between stages, so the screen keeps drawing and names the stage it is on. The
+    // try/catch has to live out here: C# refuses yield inside a try that has a catch.
     IEnumerator Start()
     {
         yield return null; yield return null;
-        try { Boot(); }
-        catch (Exception e) { error = e.ToString(); Debug.LogError("FPSBOOT: " + e); }
+        var it = BootSteps();
+        while (true)
+        {
+            bool more;
+            try { more = it.MoveNext(); }
+            catch (Exception e) { error = e.ToString(); Debug.LogError("FPSBOOT: " + e); break; }
+            if (!more) break;
+            yield return it.Current;
+        }
+        booting = false;
+        Debug.Log("BOOT: finished at " + Time.realtimeSinceStartup.ToString("F1") + "s");
     }
 
+    // A fullscreen game should own the screen: the clock, the battery and the gesture bar were drawn
+    // over the menu. IMMERSIVE_STICKY hides them and brings them back on a swipe from the edge, which
+    // is what every phone game does. Every call is wrapped: a device that refuses this still starts.
+    void Immersive()
+    {
+        try { Screen.fullScreen = true; } catch (Exception e) { Debug.LogWarning("FULLSCREEN: " + e.Message); }
+#if UNITY_ANDROID && !UNITY_EDITOR
+        try
+        {
+            using (var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+            using (var activity = player.GetStatic<AndroidJavaObject>("currentActivity"))
+            using (var window = activity.Call<AndroidJavaObject>("getWindow"))
+            using (var decor = window.Call<AndroidJavaObject>("getDecorView"))
+            {
+                // LAYOUT_STABLE | LAYOUT_HIDE_NAVIGATION | LAYOUT_FULLSCREEN | HIDE_NAVIGATION |
+                // FULLSCREEN | IMMERSIVE_STICKY
+                decor.Call("setSystemUiVisibility", 0x100 | 0x200 | 0x400 | 0x2 | 0x4 | 0x1000);
+            }
+            Debug.Log("FULLSCREEN: immersive sticky requested");
+        }
+        catch (Exception e) { Debug.LogWarning("FULLSCREEN: " + e.Message); }
+#endif
+    }
+
+    void OnApplicationFocus(bool hasFocus) { if (hasFocus && !booting) Immersive(); }
+
     // ---------------------------------------------------------------- boot
-    void Boot()
+    bool booting = true;
+    string bootStage = "";
+    IEnumerator BootSteps()
     {
         Screen.orientation = ScreenOrientation.LandscapeLeft;
         Screen.sleepTimeout = SleepTimeout.NeverSleep;
+        Immersive();
+        // the clip behind the menus is copied out of the apk and prepared by the video player, which
+        // takes a second and a half. Start it here so it is running behind the boot screen instead of
+        // arriving a second after the menu does.
+        MenuBackdrop.Ensure(transform);
 
+        bootStage = "SETTINGS"; yield return null;
         FpsSettings.Load(); LoadAtt(); Progress.Load(); FpsSettings.Apply(); Input.multiTouchEnabled = true;
         StartPerfCounters();
         white = new Texture2D(1, 1); white.SetPixel(0, 0, Color.white); white.Apply();
 
+        bootStage = "MATERIALS"; yield return null;
         matGrey = LoadMat("Grey", new Color(0.55f, 0.56f, 0.58f), 0.1f);
         matDark = LoadMat("Dark", new Color(0.22f, 0.23f, 0.25f), 0.1f);
         matCrate = LoadMat("Crate", new Color(0.62f, 0.47f, 0.30f), 0.05f);
@@ -254,10 +303,13 @@ public partial class FpsGame : MonoBehaviour
         matTracer = FxMat("Shaders/Fx", new Color(1f, 0.86f, 0.52f, 0.95f), true);
         matSmoke = FxMat("Shaders/Smoke", new Color(0.52f, 0.50f, 0.47f, 0.55f), false);
 
+        bootStage = "LIGHTING"; yield return null;
         BuildLighting();
+        bootStage = "BUILDING THE CITY"; yield return null;
         batchBefore = DrawCalls;
         BatchShell(Level.Build());
         // and the city's own sources: the map registered them while it was built, this turns them on
+        bootStage = "SOUND SOURCES"; yield return null;
         Ambience.Build();
         // does the yard actually have a floor collider everywhere a soldier can stand? A miss here is a
         // hole in the level, and it is the one thing that would leave a soldier with no floor to find.
@@ -272,12 +324,17 @@ public partial class FpsGame : MonoBehaviour
             }
             Debug.Log("YARD collider audit: " + wpn + " waypoints, " + miss + " with no floor under them");
         }
+        bootStage = "NAVIGATION"; yield return null;
         BuildNav();
+        bootStage = "BREAKABLES"; yield return null;
         BuildBreakables();
+        bootStage = "THE SOLDIER"; yield return null;
         BuildPlayer();
         yaw = Level.PlayerYaw;
+        bootStage = "AUDIO"; yield return null;
         BuildAudio();
         ApplyRedLights();
+        bootStage = "SQUAD"; yield return null;
         SetState(St.Splash);
         PerTeam = SquadFor(FpsSettings.preset);
         Debug.Log("SQUAD: preset=" + FpsSettings.preset + " perTeam=" + PerTeam + " police=" + PoliceCount + " on the field=" + (AllyCount + PerTeam));
@@ -5292,6 +5349,9 @@ public partial class FpsGame : MonoBehaviour
     int playFrame0 = -1;
     void UpdateBody()
     {
+        // the boot now runs across frames, so Update runs while the world is half built: nothing below
+        // this line is safe until it is finished
+        if (booting) return;
         // whatever a row on a menu asked for, run here: outside the draw pass, one frame later
         if (pendingAction != null)
         {
@@ -6952,13 +7012,22 @@ public partial class FpsGame : MonoBehaviour
         float y = top + wordH;
         if (tagline)
         {
-            Txt(new Rect(cx - W * 0.45f, y, W * 0.9f, tagH), Loc.T("hud.preparing"), sSmall,
+            string tag = booting && !string.IsNullOrEmpty(bootStage) ? bootStage : Loc.T("hud.preparing");
+            Txt(new Rect(cx - W * 0.45f, y, W * 0.9f, tagH), tag, sSmall,
                 FS(0.030f), new Color(1f, 1f, 1f, 0.60f), TextAnchor.MiddleCenter);
             y += tagH + gap;
         }
         float bx = cx - w * 0.5f;
         RBox(new Rect(bx, y, w, bh), new Color(1f, 1f, 1f, 0.16f), bh * 0.5f);
         if (k > 0.001f) RBox(new Rect(bx, y, w * Mathf.Clamp01(k), bh), CRedHot, bh * 0.5f);
+        else
+        {
+            // no progress to show, so the bar moves anyway: a short segment running the track. A still
+            // bar on a still screen is exactly what he read as a hang.
+            const float seg = 0.24f;
+            float ph = Mathf.Repeat(Time.unscaledTime * 0.55f, 1f);
+            RBox(new Rect(bx + w * ph * (1f - seg), y, w * seg, bh), CRedHot, bh * 0.5f);
+        }
     }
 
     // dimmed game view + the red edge slashes of the approved art
@@ -7113,7 +7182,7 @@ public partial class FpsGame : MonoBehaviour
             int px = FS(k);
             f.RequestCharactersInTexture(latin, px, FontStyle.Normal);
             if (Loc.Arabic) f.RequestCharactersInTexture(arabic, px, FontStyle.Normal);
-            if (++n % 6 == 0) yield return null;    // never one long frame: six sizes, then breathe
+            if (++n % 2 == 0) yield return null;    // never one long frame: two sizes, then breathe
         }
         Debug.Log("FONT: warmed " + UiSizes.Length + " sizes for " + f.name);
     }
@@ -7192,7 +7261,8 @@ public partial class FpsGame : MonoBehaviour
                 if (m == null) continue;
                 try { qr.sharedMaterial = m; cam.Render(); done++; }
                 catch (Exception ex) { BlackoutDiag.Record("WarmShaders.render", ex); }
-                if (done % 6 == 0) yield return null;      // the splash lasts 1.5s, nothing is waiting
+                yield return null;                          // one material a frame: six in one frame on
+                                                            // Vulkan is a second of frozen picture
             }
         }
 
@@ -7337,6 +7407,7 @@ public partial class FpsGame : MonoBehaviour
         PollTapEvent();
         BlackoutProbe.Begin();
         GUI.matrix = Matrix4x4.TRS(new Vector3(guiOff.x, guiOff.y, 0f), Quaternion.identity, new Vector3(guiSc, guiSc, 1f));
+        if (booting) { Fill(ScreenRect(), SplashBg); Brand(Screen.width * 0.5f, Screen.height * 0.5f, 0f, true, false); return; }
         float W = Screen.width, H = Screen.height;
         if (error != null)
         {
@@ -7775,8 +7846,8 @@ public partial class FpsGame : MonoBehaviour
     static readonly Color B3Sel = new Color(0.62f, 0.71f, 0.80f, 1f);
     int menuHover;
 
-    // The dark frame: the live menu backdrop, a heavy scrim over it, a gradient behind the column so
-    // the type has something to sit on, and two hairlines. No red slashes, no slabs.
+    // The dark frame: the live menu backdrop, a heavy scrim over it, and a gradient behind the column
+    // so the type has something to sit on. No hairlines, no red slashes, no slabs.
     void B3Back(float dim)
     {
         float H = Screen.height;
@@ -7801,8 +7872,9 @@ public partial class FpsGame : MonoBehaviour
                                : new Rect(full.x + bw * i, full.y, bw + 1, full.height);
             Fill(r, new Color(0.01f, 0.01f, 0.015f, a));
         }
-        Fill(new Rect(full.x, full.y + H * 0.035f, full.width, Mathf.Max(1f, H * 0.0012f)), new Color(1f, 1f, 1f, 0.09f));
-        Fill(new Rect(full.x, full.y + H * 0.965f, full.width, Mathf.Max(1f, H * 0.0012f)), new Color(1f, 1f, 1f, 0.09f));
+        // The two hairlines that used to sit at 3.5% and 96.5% of the height are gone. On a phone they
+        // are two one pixel bright lines across the whole picture with no frame to belong to, which is
+        // what he measured as a brightness jump from 22 to 79 at y 60 and y 1020.
     }
 
     // One row of the column: thin capitals, no box, and a single faint bar on the lit row.
@@ -7824,8 +7896,12 @@ public partial class FpsGame : MonoBehaviour
                             : new Rect(r.x - bar * 2f, r.y + r.height * 0.14f, bar, r.height * 0.72f),
                  down ? B3Ink : B3Sel);
         }
-        Txt(r, Loc.Arabic ? label : label.ToUpperInvariant(), sSmall, big ? FS(0.056f) : FS(0.036f),
-            on ? B3Ink : B3Dim, Loc.Arabic ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft);
+        // the lit row is a size bigger and full ink, the rest step back. On a phone the size step is the
+        // cue that survives a video: 38% white on the same size as its neighbours does not read as
+        // "this one is selected", it reads as slightly dimmer type.
+        int px = big ? FS(0.060f) : (sel ? FS(0.044f) : FS(0.034f));
+        Txt(r, Loc.Arabic ? label : label.ToUpperInvariant(), sSmall, px,
+            on ? B3Ink : new Color(1f, 1f, 1f, 0.30f), Loc.Arabic ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft);
         if (click) PlayUi();
         return click;
     }
