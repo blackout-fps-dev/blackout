@@ -912,37 +912,48 @@ public class HandsRig : MonoBehaviour
     // the correction lands on and looks right; the phone renders the frames after it and shows an empty
     // screen. Each step below is measured from where the rig is NOW and applied toward a target, so once it
     // lands the next frame's correction is zero and the pose is a fixed point.
+    // HOW HARD THE PLACEMENT IS ALLOWED TO PULL. Every step below is measured against the pose the clips
+    // put the rifle in THIS frame, and the clips move it every frame - that motion is the walk. Applied at
+    // full strength the corrections cancelled the clip's motion exactly and handed the residual back as a
+    // frame-rate vibration, which is the rifle buzzing in his hands. Damped, the rig walks toward the
+    // correction instead of snapping to it, so the clip's own bob survives and only real drift is fixed.
+    const float PlaceRate = 12f;        // 1/s: 63% of the correction in 83 ms, 95% in 250 ms
+    const float PlaceDeadDeg = 0.25f;   // below this the correction is the clip's own motion, not drift
+    const float PlaceDeadM = 0.002f;    // 2 mm of sight error is smaller than a pixel at the eye
+
     void Place()
     {
         if (rifleBody == null || camT == null) return;
+        float pk = 1f - Mathf.Exp(-PlaceRate * Time.deltaTime);
         // 1. the bore on the camera axis: the clips turn the rifle every frame, so this is measured every frame
         Vector3 bore = rifleBody.TransformDirection(rifLocalFwd);
         float off = Vector3.Angle(bore, camT.forward);
-        if (off > 0.01f)
+        if (off > PlaceDeadDeg)
         {
             Vector3 pivot = rifleBody.position;
-            transform.rotation = Quaternion.FromToRotation(bore, camT.forward) * transform.rotation;
+            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.FromToRotation(bore, camT.forward) * transform.rotation, pk);
             transform.position += pivot - rifleBody.position;   // turn about the receiver, not about the rig origin
         }
         // 2. no roll: the rifle's top square to the camera, turned about the bore so step 1 stays true
         Vector3 upCam = camT.InverseTransformDirection(rifleBody.TransformDirection(rifLocalUp));
         float roll = Mathf.Atan2(upCam.x, upCam.y) * Mathf.Rad2Deg;
-        if (Mathf.Abs(roll) > 0.01f)
+        if (Mathf.Abs(roll) > PlaceDeadDeg)
         {
             Vector3 pivot = rifleBody.position;
-            transform.rotation = Quaternion.AngleAxis(-roll, camT.forward) * transform.rotation;
+            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.AngleAxis(-roll, camT.forward) * transform.rotation, pk);
             transform.position += pivot - rifleBody.position;
         }
         // 3. the rear sight on the eye line for this aim: hip low and right, ADS on the centre line
         Vector3 target = Vector3.Lerp(HipSight, AdsSight, aim);
         Vector3 now = camT.InverseTransformPoint(rifleBody.TransformPoint(rearLocal));
-        transform.position += camT.TransformVector(target - now);
+        Vector3 err = camT.TransformVector(target - now);
+        if (err.magnitude > PlaceDeadM) transform.position += err * pk;
 
         // 4. never inside the man holding it: if the receiver lands closer to the eye than a rifle can sit
         // and still be in front of the player's own body, it is pushed out along the camera axis. The step
         // is measured from where the rig is now, so once it lands the next frame adds nothing.
         recZ = camT.InverseTransformPoint(rifleBody.position).z;
-        if (recZ < 0.18f) { transform.position += camT.forward * (0.18f - recZ); recZ = 0.18f; }
+        if (recZ < 0.18f) { transform.position += camT.forward * (0.18f - recZ) * pk; recZ = camT.InverseTransformPoint(rifleBody.position).z; }
         // five lines over the first ten seconds: the same rear sight position every time is what a rig that
         // stays put looks like in the log, and a rig that is still sliding shows it moving
         placeLogT -= Time.deltaTime;
