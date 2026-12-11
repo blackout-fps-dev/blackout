@@ -122,7 +122,7 @@ public class FPArmsRig : MonoBehaviour
 
         // the legs and the head are collapsed rather than hidden: one skinned mesh cannot be cut, and a
         // shin drawn at the bottom of the frame reads as a second person in the shot
-        foreach (var b in new[] { HumanBodyBones.LeftUpLeg, HumanBodyBones.RightUpLeg, HumanBodyBones.LeftFoot, HumanBodyBones.RightFoot, HumanBodyBones.Head })
+        foreach (var b in new[] { HumanBodyBones.LeftUpperLeg, HumanBodyBones.RightUpperLeg, HumanBodyBones.LeftFoot, HumanBodyBones.RightFoot, HumanBodyBones.Head })
         {
             var t = anim.GetBoneTransform(b);
             if (t != null) t.localScale = Vector3.one * 0.001f;
