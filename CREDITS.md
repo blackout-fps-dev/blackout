@@ -19,6 +19,15 @@ The same list is drawn in game, on the credits screen.
   in this build yet: the slots are wired and this line is written ahead of the files, so the set cannot
   ship uncredited. When it lands it belongs in the release page block above.
 
+- **Commander voice** - synthetic speech generated with **Piper**, **MIT Licence**, using the
+  **en_GB-alba-medium** model, trained on the Alba speech corpus by Cassia Valentini-Botinhao and
+  Junichi Yamagishi, University of Edinburgh, **CC BY 4.0**. Twenty-six lines, in
+  `Assets/Resources/Audio/CommanderVoices`. Both lines below must appear exactly, here and on the
+  in-game credits screen:
+
+  Voice performance: synthetic, generated with Piper (https://github.com/rhasspy/piper), MIT Licence.
+  Voice model: en_GB-alba-medium, trained on the Alba speech corpus by Cassia Valentini-Botinhao and Junichi Yamagishi, University of Edinburgh, licensed CC BY 4.0 (https://datashare.ed.ac.uk/handle/10283/3270).
+
 ## CC0 (no attribution required, recorded anyway)
 
 - Textures: ambientCG - Tiles138, Tiles074, Concrete034, Concrete047A, Concrete031,

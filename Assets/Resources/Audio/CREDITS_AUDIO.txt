@@ -220,3 +220,19 @@ so the bed sits under the gunfire. Numbers are in Assets/Scripts/SceneMusic.cs b
   CC0 needs no attribution; the credits are recorded here and on the credits screen anyway, because every
   file in the tree should have a known origin. A take delivered for the grenade slot saying "Artillery
   strike inbound" is NOT installed: nothing in the game calls artillery.
+
+
+Commander voice - Resources/Audio/CommanderVoices (26 lines, in this build)
+--------------------------------------------------------------------------
+Synthetic speech. Voice performance: synthetic, generated with Piper
+(https://github.com/rhasspy/piper), MIT Licence.
+Voice model: en_GB-alba-medium, trained on the Alba speech corpus by Cassia
+Valentini-Botinhao and Junichi Yamagishi, University of Edinburgh, licensed
+CC BY 4.0 (https://datashare.ed.ac.uk/handle/10283/3270).
+
+Both lines are reproduced verbatim on the in-game credits screen and in
+CREDITS.md. The files are named by slot, so a re-recorded take replaces one
+file and nothing else: contact, order_a, order_b, move, grenade, hold_a,
+hold_b, behind, flank, reload_push, revive, man_down, losing, lockdown, burn,
+suppress_a, suppress_b, roof, rally, taunt_kill, alone_a, alone_b, taunt_fight,
+last_a, last_b, last_stand.

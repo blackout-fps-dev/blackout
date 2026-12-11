@@ -3094,6 +3094,7 @@ public partial class FpsGame : MonoBehaviour
         if (v.hcol != null) v.hcol.enabled = true;
         if (v.h != null) v.h.Revive();
         Say(v, cCallMove, 1f, 0f);
+        CommanderVoice.Say(CommanderVoice.Line.Revive);
         reviving = null; reviveHeard = 0;
         if (actLogs < 220) { actLogs++; Debug.Log("SQUAD REVIVED " + v.t.name + " at " + ReviveHp.ToString("0") + " hp"); }
     }
@@ -3109,6 +3110,21 @@ public partial class FpsGame : MonoBehaviour
         Say(v, voicePain, 1f, 0f);
         // one call, from the one place a squadmate goes down: the squad reports it
         SoldierVoice.Say(SoldierVoice.Line.ManDown);
+        CommanderVoice.Say(CommanderVoice.Line.ManDown);
+        // and the commander follows it up: two men on the ground is a bad day, no one standing is the
+        // player on his own. Counted here because this is the only place a squadmate goes down.
+        int mates = 0, matesUp = 0, matesDown = 0;
+        foreach (var m in enemies)
+        {
+            if (m == v || m.team != TeamPlayer) continue;
+            mates++;
+            if (m.downed) matesDown++;
+            else if (m.hp > 0f && m.t != null && m.t.gameObject.activeSelf) matesUp++;
+        }
+        if (mates > 0 && matesUp == 0)
+            CommanderVoice.SayEitherSoon(CommanderVoice.Line.AloneA, CommanderVoice.Line.AloneB, 2.6f);
+        else if (matesDown >= 1)
+            CommanderVoice.SaySoon(CommanderVoice.Line.Losing, 2.6f);
         if (actLogs < 220) { actLogs++; Debug.Log("SQUAD DOWN " + v.t.name + " bleedout " + BleedoutSecs.ToString("0") + " s"); }
     }
 
@@ -3425,6 +3441,9 @@ public partial class FpsGame : MonoBehaviour
         // when one of ours does. The squad set has no man-down take yet; when one lands it goes in a
         // slot of its own, because a squadmate going down is a different call.
         if (v.team == TeamRival) SoldierVoice.Say(SoldierVoice.Line.Down);
+        // the taunt is aimed at the player, so it only lands on a rival that fell to him: his own fire
+        // or his grenade, which are the calls that carry no shooter
+        if (v.team == TeamRival && by == null) CommanderVoice.Say(CommanderVoice.Line.TauntKill);
         if (by != null) Say(by, cCallKill, 1f, 3f);
         foreach (var ally in enemies)
         {
@@ -3668,7 +3687,7 @@ public partial class FpsGame : MonoBehaviour
                     }
                 }
                 e.aware = Mathf.Min(1f, e.aware + dt * 4.2f);
-                if (first) { SoldierVoice.Say(SoldierVoice.Line.Spot); }
+                if (first) { SoldierVoice.Say(SoldierVoice.Line.Spot); CommanderVoice.Say(CommanderVoice.Line.Contact); }
             }
             else
             {
@@ -8276,6 +8295,7 @@ public partial class FpsGame : MonoBehaviour
                 if (matchMode == Mode.District && wavePrepT > 0f) return;
                 objWaves++; WaveNumber = objWaves; WaveTotal = m.waves;
                 Debug.Log("SOLDIER WAVE " + objWaves + "/" + m.waves);
+                CommanderVoice.Say(CommanderVoice.Line.Lockdown);
                 if (objWaves >= m.waves) { ObjectiveDone(); return; }
                 if (matchMode == Mode.District) wavePrepT = WavePrepBase * waveDelayMul;
                 else for (int i = 0; i < enemies.Count; i++) if (enemies[i].hp <= 0) ReviveEnemy(enemies[i]);
@@ -9838,7 +9858,7 @@ public partial class FpsGame : MonoBehaviour
                    + "  \"Bullet_Flyby_2.wav\" by kMoon, freesound.org/s/90782/, CC BY 3.0\n"
                    + "  \"Berretta 9mm Quick Reload & Single Cock.wav\" by Paul368, freesound.org/s/169194/, CC BY 4.0\n\n"
                    + "Textures: ambientCG (CC0): Tiles138, Tiles074, Concrete034, Concrete047A, Concrete031, PaintedPlaster017,\nPlaster003, Bricks105, Asphalt031, DiamondPlate009.  https://ambientcg.com\nNight sky: Poly Haven HDRI 'Moonless Golf' (CC0).  https://polyhaven.com\n\n" +
-                   "Models (CC0, by Quaternius): Universal Base Characters, Universal Animation Library, Ultimate Gun Pack, Realistic Car Pack, Downtown City MegaKit (buildings).  https://quaternius.com\n\nGun and reload sounds: OpenGameArt CC0 (Free Firearm Sound Library and reload packs).\nGrenade, ricochet, impact and movement sounds: Warfork free soundpacks, CC0, Team Forbidden LLC.\nMusic, scene beds: 'Brute Force' by vitalezzz (CC0), 'Hardwar' by cinameng (CC0), 'Bass 140' by Fupi (CC0), all OpenGameArt; 'Commando Team' by Gregoire Lourme, OpenGameArt, CC BY-SA 3.0, used under that licence.\nMenu music: 'Bass 140' by Fupi (CC0, OpenGameArt), the one track the menu plays.\nKept in the repository, unused: 'War Theme' by Spring Spring, 'The Final Battle' by skrjablin,\n'Epic March Loop' by Eldritch Grim (all CC0), and the owner's own recording bg_music.ogg.\nBackground music and sprint sound: the owner's own recordings.\n\nPlanned, not yet in this build: AK model by adeniky (CGTrader, free licence, credit required),\nPoly Haven CC0 props, CC0 audio.\nSquad voice set 'RADIO SOLDIER' by VoiceBosch, CC BY-SA 4.0 (credit required when it lands); distant\nstreet voices from qubodup's field recordings, CC0.\n\n" +
+                   "Models (CC0, by Quaternius): Universal Base Characters, Universal Animation Library, Ultimate Gun Pack, Realistic Car Pack, Downtown City MegaKit (buildings).  https://quaternius.com\n\nGun and reload sounds: OpenGameArt CC0 (Free Firearm Sound Library and reload packs).\nGrenade, ricochet, impact and movement sounds: Warfork free soundpacks, CC0, Team Forbidden LLC.\nMusic, scene beds: 'Brute Force' by vitalezzz (CC0), 'Hardwar' by cinameng (CC0), 'Bass 140' by Fupi (CC0), all OpenGameArt; 'Commando Team' by Gregoire Lourme, OpenGameArt, CC BY-SA 3.0, used under that licence.\nMenu music: 'Bass 140' by Fupi (CC0, OpenGameArt), the one track the menu plays.\nKept in the repository, unused: 'War Theme' by Spring Spring, 'The Final Battle' by skrjablin,\n'Epic March Loop' by Eldritch Grim (all CC0), and the owner's own recording bg_music.ogg.\nBackground music and sprint sound: the owner's own recordings.\n\nPlanned, not yet in this build: AK model by adeniky (CGTrader, free licence, credit required),\nPoly Haven CC0 props, CC0 audio.\nSquad voice set 'RADIO SOLDIER' by VoiceBosch, CC BY-SA 4.0 (credit required when it lands); distant\nstreet voices from qubodup's field recordings, CC0.\n\nCommander voice, 26 lines: synthetic, generated with Piper (https://github.com/rhasspy/piper), MIT Licence.\nVoice model: en_GB-alba-medium, trained on the Alba speech corpus by Cassia Valentini-Botinhao and Junichi Yamagishi, University of Edinburgh, licensed CC BY 4.0 (https://datashare.ed.ac.uk/handle/10283/3270).\n\n" +
                    "Sound effects from Freesound (full licence text ships as Resources/SFX_CREDITS.txt):\n"
                    + "  \"Bullet_Flyby_2.wav\" by kMoon, freesound.org/s/90782/, CC BY 3.0\n"
                    + "  \"Berretta 9mm Quick Reload & Single Cock.wav\" by Paul368, freesound.org/s/169194/, CC BY 4.0\n"
