@@ -166,6 +166,10 @@ public partial class FpsGame
             + " w" + curW
             + " vmL " + (vmLight != null ? vmLight.intensity.ToString("F2") + (vmLight.enabled ? "on" : "off") : "none"));
         if (handsRig != null && handsRig.Diag != null) lines.AddRange(handsRig.Diag);
+        // The body under the camera is drawn on purpose (layer 9), with its arms and head cut out of the
+        // mesh. If that cut did not run, the whole body is set to shadows only. So "his own arms are in the
+        // frame" is answered by this one line: cut 1 means the arms were removed from the mesh.
+        lines.Add("BODY cut " + (PlayerBody.CutOk ? 1 : 0) + " layer " + PlayerBody.BodyLayer);
         if (tt33 != null && tt33.Diag != null) lines.AddRange(tt33.Diag);
         // and when there is no rig at all, the reason it did not build: that is the case where the player
         // holds an empty pair of hands, and it used to be the one case with nothing on the screen
