@@ -767,6 +767,7 @@ public partial class FpsGame : MonoBehaviour
     {
         if (w < 0 || w >= wpns.Length || w == curW) return;
         curW = w; mag = wpns[w].mag; ammo = mag; reserve = resW[w]; drawT = 0f;
+        drawTotal = w < DrawTime.Length ? DrawTime[w] : 0.5f;
         BuildWeaponModel(w);
     }
 
@@ -4115,6 +4116,9 @@ public partial class FpsGame : MonoBehaviour
             BlackoutDiag.FileNote("STARTGUARD respawn: weapon slot " + startW + " is outside the table of " + wpns.Length + ", using 0");
             startW = 0;
         }
+        // what the match starts with is the primary slot, so the button comes back to it
+        primaryW = (startW == 1 || startW == 4) ? 0 : startW;
+        wslot = startW == 1 ? 1 : startW == 4 ? 2 : 0;
         if (curW != startW)
         {
             curW = startW;
@@ -4273,6 +4277,14 @@ public partial class FpsGame : MonoBehaviour
         if (mag > wpns[curW].mag) mag = wpns[curW].mag;
     }
     int curW = 0; readonly int[] ammoW = { 30, 12, 32, 6, 1, 5, 75 }; readonly int[] resW = { 120, 48, 128, 30, 0, 30, 225 };
+    // How long each weapon takes to come up, by class, in the order of wpns[]. A pistol is quick, an
+    // LMG is slow: this is the number that makes a swap a decision instead of a teleport, and it is what
+    // the draw animation is divided by, so the hands travel for as long as the timer says.
+    static readonly float[] DrawTime = { 0.55f, 0.30f, 0.48f, 0.72f, 0.28f, 0.78f, 0.68f };
+    // the slots a man carries, in the order he carries them: 0 primary, 1 sidearm, 2 knife
+    int wslot = 0;
+    int primaryW = 0;
+    float drawTotal = 0.42f;
     // MODE: the weapon system is split in two. The campaign hands the player a character and the
     // mission's weapon and neither is his to change: the story decided both. Every other mode is the
     // one where the pack is his to choose from, and the swap button cycles it in the field.
@@ -6242,16 +6254,38 @@ public partial class FpsGame : MonoBehaviour
         handL.rotation = Quaternion.Slerp(handL.rotation, weapon.rotation * Quaternion.Euler(8f, 0f, 14f), Mathf.Clamp01(dt * 16f));
     }
 
+    // One way in and out of a weapon, so every switch keeps its own magazine and takes its own time.
+    // Nothing else in the file should assign curW: the ammo in the gun has to be written back to the
+    // weapon it came from before the next one comes up, or a swap is a free reload.
+    void EquipWeapon(int w, bool sound)
+    {
+        if (w < 0 || w >= wpns.Length) return;
+        ammoW[curW] = ammo; resW[curW] = reserve;
+        curW = w;
+        ammo = ammoW[w]; reserve = resW[w]; mag = wpns[w].mag;
+        BuildWeaponModel(w);
+        adsTarget = 0; adsT = 0f; shotIdx = 0; idleT = 0f;
+        drawTotal = w < DrawTime.Length ? DrawTime[w] : 0.5f;
+        drawT = drawTotal;
+        fireCd = Mathf.Max(0.3f, drawTotal);
+        if (weapon != null) weapon.localPosition = new Vector3(0.22f, -0.45f, 0.45f);
+        if (sound) { if (Sfx.I != null) Sfx.I.WeaponSwitch(); else PlayFx(cCharge, 0.6f); }
+    }
+
+    // the slots he asked for: what is in his hands, his pistol, his knife, and back round
+    void EquipSlot(int s, bool sound)
+    {
+        wslot = Mathf.Clamp(s, 0, 2);
+        int w = wslot == 0 ? primaryW : wslot == 1 ? 1 : 4;
+        EquipWeapon(w, sound);
+    }
+
     void SwapWeapon()
     {
         if (reloadT > 0) return;
         // the campaign weapon is the mission's, so there is nothing to swap to
         if (InCampaign) return;
-        ammoW[curW] = ammo; resW[curW] = reserve;
-        curW = (curW + 1) % wpns.Length; ammo = ammoW[curW]; reserve = resW[curW]; mag = wpns[curW].mag;
-        BuildWeaponModel(curW); adsTarget = 0; shotIdx = 0; fireCd = 0.3f; drawT = 0.42f; idleT = 0f;
-        weapon.localPosition = new Vector3(0.22f, -0.45f, 0.45f);
-        if (Sfx.I != null) Sfx.I.WeaponSwitch(); else PlayFx(cCharge, 0.6f);
+        EquipSlot(wslot == 0 ? 1 : wslot == 1 ? 2 : 0, true);
     }
 
     // ================================================================ loop
@@ -6692,7 +6726,7 @@ public partial class FpsGame : MonoBehaviour
         {
             drawT = Mathf.Max(0f, drawT - dt);
             if (drawT == 0f && Sfx.I != null) Sfx.I.WeaponReady();
-            float k = drawT / 0.42f; k = k * k;
+            float k = drawT / Mathf.Max(0.01f, drawTotal); k = k * k;
             pos += new Vector3(0.05f * k, -0.34f * k, -0.04f * k);
             rx += 26f * k; rz += 18f * k;
         }
