@@ -3850,6 +3850,9 @@ public partial class FpsGame : MonoBehaviour
     // locomotion
     Camera camComp;
     Vector3 hvel; float stamina = 1f, staminaDelay, crouchT, stridePhase, landDip, adsT, adsTarget, rollT, sprintT, bobBlend, airT;
+    // how much of a stair or ledge rise the camera is still holding back, paid out over about an
+    // eighth of a second instead of in the frame the body stepped up
+    float stepSmooth;
     bool sprinting, crouchToggle, staminaLock, wasGrounded = true, firePrev, swapPressed, pausePressed, mapPressed;
     float fallSpeed, swayX, swayY; Vector2 lookDelta;
     // the view drags on a man the crosshair is already over, worked out once a frame and reused by
@@ -6106,7 +6109,27 @@ public partial class FpsGame : MonoBehaviour
         else { velY -= Gravity * dt; airT += dt; if (-velY > fallSpeed) fallSpeed = -velY; }
         wasGrounded = grounded;
         var vel = hvel; vel.y = velY;
+        float yBefore = cc.transform.position.y;
         cc.Move(vel * dt);
+        // PLAYTEST: the camera used to follow the body straight up a stair, so every step and every
+        // fifteen centimetre ledge threw the whole rise into the view in one frame.
+        // A rise of two to forty five centimetres while he is not jumping is taken back out of the
+        // camera here and paid out over about an eighth of a second. A jump is left alone: its rise
+        // is the jump, and smoothing it would eat the height.
+        if (grounded && velY <= 0.01f)
+        {
+            float rise = cc.transform.position.y - yBefore;
+            // a slope is not a step. On a hill the body rises a little every frame, and smoothing
+            // that would sink the eye further and further down the hill; a step rises far more than
+            // the ground it was walked over, so the ratio is what tells the two apart. A stair riser
+            // clears the horizontal travel three or four times over, a thirty degree slope not at all.
+            float horiz = new Vector2(vel.x, vel.z).magnitude * dt;
+            if (rise > 0.02f && rise < 0.45f && rise > horiz * 1.2f) stepSmooth = Mathf.Min(stepSmooth + rise, 0.20f);
+            // and down is the same in reverse: a fifteen centimetre drop holds the eye up for a
+            // moment instead of dropping it in one frame
+            else if (rise < -0.02f && rise > -0.45f && -rise > horiz * 1.2f) stepSmooth = Mathf.Max(stepSmooth + rise, -0.20f);
+        }
+        stepSmooth = Mathf.Lerp(stepSmooth, 0f, dt * 12f);
 
         // stride, bob, footsteps
         float hs = new Vector2(hvel.x, hvel.z).magnitude;
@@ -6121,7 +6144,7 @@ public partial class FpsGame : MonoBehaviour
         landDip = Mathf.Lerp(landDip, 0f, dt * 7f);
         breathT += dt;
         float breath = Mathf.Sin(breathT * 1.3f) * 0.12f * (1f - bobBlend) * (1f - 0.6f * adsT);
-        camRig.localPosition = new Vector3(bobX, Mathf.Lerp(1.62f, 1.12f, crouchT) + bobY + landDip, 0f);
+        camRig.localPosition = new Vector3(bobX, Mathf.Lerp(1.62f, 1.12f, crouchT) + bobY + landDip - stepSmooth, 0f);
         // The lean follows the strafe and the sign is the one that leans INTO it: pressing right rolls the
         // view right. It was inverted on the phone (a right strafe rolled the view left, reported from the
         // device), so the sign is what changed here, not the amount: RollMul still decides how far it goes.
