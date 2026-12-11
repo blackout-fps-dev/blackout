@@ -143,3 +143,11 @@ map.corniche	CORNICHE	الكورنيش
 map.corniche.tag	the sea wall, the walk, the road and a cafe you can sit in	سور البحر والممشى والطريق وقعدة كافيه
 map.district	DISTRICT	الحي
 map.district.tag	egyptian neighbourhood, shops you can walk into	حي مصري ومحلات تدخلها
+menu.campaign	CAMPAIGN	الحملة
+menu.defense	NEIGHBOURHOOD DEFENSE	الدفاع عن الحي
+menu.exit	EXIT	خروج
+tab.gameplay	GAMEPLAY	أسلوب اللعب
+tab.controls	CONTROLS	التحكم
+tab.video	VIDEO	الرسوميات
+tab.audio	AUDIO	الصوت
+tab.access	ACCESSIBILITY	سهولة الوصول

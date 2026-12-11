@@ -6014,6 +6014,7 @@ public partial class FpsGame : MonoBehaviour
             MenuBackdrop.Ensure(transform);
             MenuBackdrop.Show(true);
         }
+        Bf4MenuTick();
         // the weapon cards render once, the first time the loadout is opened
         if (state == St.Loadout && !LoadoutCards.Ready) LoadoutCards.Build();
 
@@ -8285,7 +8286,7 @@ public partial class FpsGame : MonoBehaviour
         {
             case St.Splash: DrawSplash(); break;
             case St.Title: BlackoutDiag.Step(60, "draw title"); DrawFrontStart(); break;
-            case St.Menu: BlackoutDiag.Step(61, "draw menu"); DrawFrontMenu(); break;
+            case St.Menu: BlackoutDiag.Step(61, "draw menu"); if (!Bf4MenuShown) DrawFrontMenu(); break;
             case St.Intro: DrawIntro(); break;
             case St.IntroVideo: DrawLaunchIntro(); break;
             case St.Customize: BlackoutDiag.Step(62, "draw chars"); DrawCharsel(); break;

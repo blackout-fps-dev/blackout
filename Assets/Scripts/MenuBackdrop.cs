@@ -159,6 +159,9 @@ public class MenuBackdrop : MonoBehaviour
         BlackoutDiag.StepLog("menubg released");
     }
 
+    // The front end draws the same clip inside its own canvas, so it needs the texture itself.
+    public static Texture Frame { get { return inst != null && inst.ready ? inst.rt : null; } }
+
     // Draws the clip and a dark wash over it. Returns false when there is no clip, so the caller can
     // fall back to what it did before.
     public static bool Draw(Rect r, float dim)
