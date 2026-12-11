@@ -28,7 +28,11 @@ jobs:
           df -h /
       - name: pull the unity editor image
         run: docker pull "$IMAGE"
-      - uses: actions/cache@v4
+      # RESTORE ONLY, NEVER SAVE. This job runs no build, so the Library it produces has assets imported with
+      # default settings: icon_master.png lands here without Read/Write, the game's prepare reads it with
+      # GetPixels32, and the apk job that restores this cache dies with "texture data is either not readable".
+      # That is exactly what happened on run 48787370957. This job may use a cache; it may not write one.
+      - uses: actions/cache/restore@v4
         with:
           path: Library
           key: vm-library-${{ hashFiles('Packages/manifest.json', 'ProjectSettings/ProjectVersion.txt') }}
@@ -126,6 +130,9 @@ jobs:
               grep -aE "error CS|Scripts have compiler errors|VMTEST|BUILD RESULT:" /project/Builds/unity.log | sort -u | head -40 || true
               if grep -qaE "error CS|Scripts have compiler errors" /project/Builds/unity.log; then echo "COMPILE FAILED"; exit 1; fi
               ls -la Builds/ || true
+              # A GREEN JOB WITH NO APK IS WORSE THAN A RED ONE: it reads as a build that worked.
+              if [ ! -f Builds/ViewmodelTest.apk ]; then echo "NO APK WAS PRODUCED"; exit 1; fi
+              ls -la Builds/ViewmodelTest.apk
             '
       - uses: actions/upload-artifact@v4
         with:
