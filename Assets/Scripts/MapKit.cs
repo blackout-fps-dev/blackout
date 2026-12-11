@@ -14,6 +14,14 @@ public static class MapKit
 {
     public static List<MapRect> Map = new List<MapRect>();
     public static List<Vector3> Spawns = new List<Vector3>();
+    // the anchors inside rooms, kept apart from Spawns: the deploy pool for the street is filtered by
+    // distance from the player and a room is always close to him, so an anchor in there would never be
+    // chosen. A map fills this from FlatKit, one per flat.
+    public static List<Vector3> InteriorSpawns = new List<Vector3>();
+    // nodes inside rooms. Kept out of Waypoints until the map is finished, because MapKit.Grid empties
+    // Waypoints and the flats are built before the navigation is laid: a node added straight into the
+    // list would be wiped by the grid that follows it.
+    public static List<Vector3> RoomNodes = new List<Vector3>();
     public static List<Vector3> Waypoints = new List<Vector3>();
     public static List<Light> Flicker = new List<Light>();
     // Lamp head positions, so StreetLights can put a pool of point lights on the nearest posts.
@@ -67,7 +75,7 @@ public static class MapKit
             {"Concrete", 4f}, {"Concrete2", 4f}, {"Asphalt", 5f}, {"Brick", 3f}, {"Metal", 2f},
             {"Wood", 2f}, {"Dark", 4f}, {"Lamp", 4f}, {"Glass", 4f}, {"Plaster", 4f}, {"Roof", 4f}
         };
-        Map.Clear(); Spawns.Clear(); Waypoints.Clear(); Flicker.Clear(); Covers.Clear(); Lamps.Clear();
+        Map.Clear(); Spawns.Clear(); InteriorSpawns.Clear(); RoomNodes.Clear(); Waypoints.Clear(); Flicker.Clear(); Covers.Clear(); Lamps.Clear();
         Floor = 0; FloorY.Clear(); FloorName.Clear(); Doors.Clear();
         var go = new GameObject(name + "Level");
         root = go.transform;
@@ -75,12 +83,14 @@ public static class MapKit
 
     public static GameObject End()
     {
+        // the rooms' nodes join the navigation last, after every grid has cleared and rebuilt the list
+        Waypoints.AddRange(RoomNodes);
         MergeStalls();
         Flush();
         var go = root.gameObject;
         // the numbers the build log needs to answer "did the district cost us the frame budget":
         // one draw group per material per 16 m cell, one collider object per solid box
-        Debug.Log("LEVEL " + tagName + ": spawns=" + Spawns.Count + " waypoints=" + Waypoints.Count
+        Debug.Log("LEVEL " + tagName + ": spawns=" + Spawns.Count + " indoor=" + InteriorSpawns.Count + " waypoints=" + Waypoints.Count
                   + " rects=" + Map.Count + " drawgroups=" + builtGroups + " verts=" + builtVerts
                   + " tris=" + builtTris + " colliders=" + builtCols + " lights=" + builtLights);
         return go;
@@ -608,4 +618,5 @@ public static class MapKit
     }
 
     public static void Spawn(float x, float z, float y = 0.1f) { Spawns.Add(new Vector3(x, y, z)); }
+    public static void SpawnIn(float x, float z, float y) { InteriorSpawns.Add(new Vector3(x, y, z)); }
 }

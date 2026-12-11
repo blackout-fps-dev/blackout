@@ -111,6 +111,12 @@ public static class FlatKit
         B(xa, xb, y, top, dz + 0.55f, zb, "Wall#D8CEB4", true);
         B(xa, xb, y + 2.1f, top, dz - 0.55f, dz + 0.55f, "Wall#D8CEB4", false);
         Door(c1, dz - 0.55f, 270f, 1.0f, 2.1f, dir > 0 ? 96f : -96f, y);
+        // A node on each side of the opening, on the door's own centre line. The room grid the map lays
+        // down is 2.6 m and the doors are 3.6 m apart, so without these a man in a room has no node he
+        // can see the corridor from, and a man who cannot see a node walks at the player through the
+        // wall. Two nodes 0.45 m apart either side of the opening give PathStep a clear line through it.
+        MapKit.RoomNodes.Add(new Vector3(c1 - dir * 0.45f, y + 0.1f, dz));
+        MapKit.RoomNodes.Add(new Vector3(c1 + dir * 0.45f, y + 0.1f, dz));
     }
 
     // A window in the outer wall, with its sill and, on some flats, a curtain beside it.
@@ -173,6 +179,13 @@ public static class FlatKit
         }
         // the corridor floor is tiled, and a bulb over it
         B(c0, c1, y, y + 0.02f, z0, z1, "Tile#9A9484", false);
+        // Nodes down the flat's own corridor, which is the only way out of any room in it, and the
+        // anchor a man waits on. A man needs a node in the room he is standing in for the path solver to
+        // have anything to aim at, and the corridor is where those paths meet.
+        MapKit.RoomNodes.Add(new Vector3((c0 + c1) * 0.5f, y + 0.1f, z0 + 1.2f));
+        MapKit.RoomNodes.Add(new Vector3((c0 + c1) * 0.5f, y + 0.1f, (z0 + z1) * 0.5f));
+        MapKit.RoomNodes.Add(new Vector3((c0 + c1) * 0.5f, y + 0.1f, z1 - 1.2f));
+        MapKit.SpawnIn((c0 + c1) * 0.5f, (z0 + z1) * 0.5f, y + 0.1f);
         B(c0 + dir * 0.1f, c1 - dir * 0.1f, y + 2.45f, y + 2.6f, (z0 + z1) * 0.5f - 0.1f, (z0 + z1) * 0.5f + 0.1f, "Lamp#FFD9A0", false);
         MapKit.Point(new Vector3((c0 + c1) * 0.5f, y + 2.3f, (z0 + z1) * 0.5f), 7f, 0.8f, new Color(1f, 0.86f, 0.66f));
         MapKit.MR(Mathf.Min(c0, c1), Mathf.Max(c0, c1), z0, z1, 3, null);
