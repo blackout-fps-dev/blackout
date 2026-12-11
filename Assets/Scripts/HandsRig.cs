@@ -92,7 +92,13 @@ public class HandsRig : MonoBehaviour
                 if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
             }
             if (!any) return false;
+            // The Camera component is not always on the transform the rig was attached to: it can sit on
+            // a parent or a child of it. Asking only that one transform answered null, and a null camera
+            // made every frame report the rig as off screen, which then kept the game's own rifle drawn
+            // beside the rig's one.
             var cam = camT.GetComponent<Camera>();
+            if (cam == null) cam = camT.GetComponentInParent<Camera>();
+            if (cam == null) cam = camT.GetComponentInChildren<Camera>();
             if (cam == null) cam = Camera.main;
             if (cam == null) return false;
             Vector3 v = cam.WorldToViewportPoint(b.center);
@@ -127,6 +133,7 @@ public class HandsRig : MonoBehaviour
     // and how far the receiver sits from the eye. No logs have to come off the phone for any of it.
     Renderer armShown, gunShown;
     Quaternion handInRifle; bool handInRifleOk;
+    string lightInfo = "LIGHT -";
     string texInfo = "TEX -", sizeInfo = "LEN -";
     int sizeChecks;
     float recZ = -1f;
@@ -179,6 +186,8 @@ public class HandsRig : MonoBehaviour
                     + " inView " + (InView ? "Y" : "N"),
                 "ARM " + Describe(armShown),
                 "GUN " + Describe(gunShown),
+                GunState(),
+                lightInfo,
                 sizeInfo,
                 texInfo,
                 "EYE receiver " + (recZ < 0f ? "-" : recZ.ToString("F2") + "m"),
@@ -186,14 +195,15 @@ public class HandsRig : MonoBehaviour
         }
     }
 
-    // What a renderer really draws with, read back after the material was set, not what was intended
+    // What a renderer really draws with, read back after the material was set, not what was intended. The
+    // renderer's own name is first, because the line is only useful if it says which object it is about.
     static string Describe(Renderer r)
     {
         if (r == null) return "no renderer";
         var m = r.sharedMaterial;
-        if (m == null) return "NULL material";
+        if (m == null) return Short(r.name) + " NULL material";
         var t = m.mainTexture;
-        return Short(m.name) + " | " + (m.shader != null ? Short(m.shader.name) : "noShader")
+        return Short(r.name) + " " + Short(m.name) + " | " + (m.shader != null ? Short(m.shader.name) : "noShader")
              + " | " + (t == null ? "tex NONE" : "tex " + Short(t.name) + " " + t.width + "x" + t.height + " " + FormatOf(t))
              + (m.HasProperty("_Metallic") ? " m" + m.GetFloat("_Metallic").ToString("F2") : "");
     }
@@ -202,6 +212,38 @@ public class HandsRig : MonoBehaviour
         if (string.IsNullOrEmpty(s)) return "?";
         return s.Length <= 16 ? s : s.Substring(0, 16);
     }
+    // Are the rifle renderers the ones being drawn, and where does the game think they are? "en 2/2 vis 1"
+    // is enabled out of found and how many the camera can see; vp is the viewport point of their box.
+    string GunState()
+    {
+        if (gunRenderers == null || gunRenderers.Length == 0) return "GUNR none found";
+        int en = 0; bool any = false; Bounds b = new Bounds();
+        for (int i = 0; i < gunRenderers.Length; i++)
+        {
+            var r = gunRenderers[i];
+            if (r == null) continue;
+            if (r.enabled) en++;
+            if (!r.enabled || !r.gameObject.activeInHierarchy) continue;
+            if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
+        }
+        string vp = "-";
+        Camera cam = null;
+        if (camT != null)
+        {
+            cam = camT.GetComponent<Camera>();
+            if (cam == null) cam = camT.GetComponentInParent<Camera>();
+            if (cam == null) cam = camT.GetComponentInChildren<Camera>();
+        }
+        if (cam == null) cam = Camera.main;
+        if (any && cam != null)
+        {
+            Vector3 v = cam.WorldToViewportPoint(b.center);
+            vp = v.x.ToString("F2") + "," + v.y.ToString("F2") + "," + v.z.ToString("F2");
+        }
+        return "GUNR " + gunRenderers.Length + " en " + en + "/" + gunRenderers.Length
+             + " vis " + (any ? 1 : 0) + " vp " + vp + (cam == null ? " noCam" : "");
+    }
+
     // the format the map really arrived in on this device, which is the one import setting that can turn
     // a map that loads on the desktop into something the gpu cannot sample
     static string FormatOf(Texture t)
@@ -349,7 +391,7 @@ public class HandsRig : MonoBehaviour
         // mesh or the material that names the rifle, not by the material alone: a model that arrives with
         // an empty material array still has to be recognised, and a material-name-only test missed it.
         var list = new System.Collections.Generic.List<Renderer>();
-        foreach (var r0 in inst.GetComponentsInChildren<Renderer>())
+        foreach (var r0 in inst.GetComponentsInChildren<Renderer>(true))
         {
             if (r0 == null) continue;
             var smr = r0 as SkinnedMeshRenderer;   // updateWhenOffscreen lives on the skinned renderer, not on Renderer
@@ -362,7 +404,10 @@ public class HandsRig : MonoBehaviour
         // the imported materials and their colour maps survive into the build, and it is read before the
         // decision, because a material that already has its shader and its colour map is the artist's and
         // is left exactly as it is.
-        foreach (var r0 in inst.GetComponentsInChildren<Renderer>())
+        // true: hidden children included. A renderer that is inactive at this moment is not configured by
+        // the active-only overload, and it keeps the material the import gave it, which is the one surface
+        // that can then appear with no map at all when something switches it on later.
+        foreach (var r0 in inst.GetComponentsInChildren<Renderer>(true))
         {
             if (r0 == null) continue;
             var mats = r0.sharedMaterials;
@@ -410,6 +455,7 @@ public class HandsRig : MonoBehaviour
             var skinMat = new Material(vmShader);
             skinMat.name = "Skin";
             skinMat.mainTexture = skinMap;
+            if (skinMat.HasProperty("_BaseMap")) skinMat.SetTexture("_BaseMap", skinMap);
             if (skinNor != null && skinMat.HasProperty("_BumpMap")) { skinMat.SetTexture("_BumpMap", skinNor); skinMat.EnableKeyword("_NORMALMAP"); }
             if (skinMat.HasProperty("_Metallic")) skinMat.SetFloat("_Metallic", 0f);
             if (skinMat.HasProperty("_Glossiness")) skinMat.SetFloat("_Glossiness", 0.18f);
@@ -418,13 +464,14 @@ public class HandsRig : MonoBehaviour
             var gunMat = new Material(vmShader);
             gunMat.name = "Gun";
             gunMat.mainTexture = gunMap;
+            if (gunMat.HasProperty("_BaseMap")) gunMat.SetTexture("_BaseMap", gunMap);
             if (gunNor != null && gunMat.HasProperty("_BumpMap")) { gunMat.SetTexture("_BumpMap", gunNor); gunMat.EnableKeyword("_NORMALMAP"); }
             if (gunMat.HasProperty("_Metallic")) gunMat.SetFloat("_Metallic", 0.2f);
             if (gunMat.HasProperty("_Glossiness")) gunMat.SetFloat("_Glossiness", 0.45f);
             if (gunMat.HasProperty("_Color")) gunMat.SetColor("_Color", Color.white);
 
             int built = 0;
-            foreach (var r0 in inst.GetComponentsInChildren<Renderer>())
+            foreach (var r0 in inst.GetComponentsInChildren<Renderer>(true))
             {
                 if (r0 == null) continue;
                 bool isGun = IsRifleRenderer(r0);
@@ -482,13 +529,22 @@ public class HandsRig : MonoBehaviour
         var viewLight = new GameObject("ViewmodelLight").AddComponent<Light>();
         viewLightGo = viewLight.gameObject;
         viewLight.transform.SetParent(camT != null ? camT : transform, false);
-        viewLight.transform.localPosition = new Vector3(0.12f, 0.05f, 0.10f);
+        viewLight.transform.localPosition = new Vector3(0.25f, 0.20f, 0.35f);
         viewLight.type = LightType.Point;
-        viewLight.range = 1.6f;
-        viewLight.intensity = 2.6f;
+        viewLight.range = 3f;
+        // THE INTENSITY IS WHAT DECIDES WHETHER THE VIEWMODEL HAS ANY SHADING AT ALL. A point light's
+        // falloff divides by the square of the distance, so at a quarter of a metre this one multiplies
+        // itself by about sixteen: 2.6 put roughly forty times the light on the arms that the surface can
+        // show, every pixel clipped to white with no gradient left. That is the white that survived three
+        // builds with the right material, the right map and metallic zero. 0.12 lands near 1.0 on the arms
+        // and still lifts them out of the night.
+        viewLight.intensity = 0.12f;
         viewLight.color = new Color(1f, 0.96f, 0.90f);
         viewLight.shadows = LightShadows.None;
-        Log("HANDS: viewmodel light on the camera, range 1.6 m");
+        lightInfo = "LIGHT " + viewLight.intensity.ToString("F2") + " range " + viewLight.range.ToString("F1")
+                  + " at " + viewLight.transform.localPosition.ToString("F2");
+        Log("HANDS: viewmodel light on the camera, intensity " + viewLight.intensity.ToString("F2")
+            + ", range " + viewLight.range.ToString("F1") + " m, at " + viewLight.transform.localPosition.ToString("F2"));
 
         // The model is authored at whatever unit its author used, and the rig has to end up the size of a
         // real rifle in front of a real camera. Measure the rifle mesh and scale to a known length, then
