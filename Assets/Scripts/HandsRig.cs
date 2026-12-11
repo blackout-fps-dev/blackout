@@ -201,6 +201,81 @@ public class HandsRig : MonoBehaviour
         }
     }
 
+    // ---- the frame audit ---------------------------------------------------------------
+    // ONE LINE PER RENDERER THE CAMERA DRAWS, in the terms the complaint was made in. "One hand is white
+    // and the other is coloured" is a fact about a renderer, and the two hands are not necessarily the same
+    // renderer: the arms of this model are a single skinned mesh, so a white hand beside a coloured one is
+    // either a second object in the frame or a second material slot nobody set. This prints which object
+    // each one is, which rig it belongs to, the material it really carries, its shader, whether that
+    // shader's colour map property is bound and to what, and whether it is switched on at all. Compared
+    // side by side on one screenshot, the white one names itself.
+    public static string Audit(Renderer r, string tag)
+    {
+        if (r == null) return "A " + tag + " null";
+        var sb = new System.Text.StringBuilder(96);
+        sb.Append("A ").Append(tag).Append(' ').Append(Short(r.name));
+        sb.Append(r is SkinnedMeshRenderer ? " S" : " M");
+        var ms = r.sharedMaterials;
+        sb.Append(" sl").Append(ms == null ? 0 : ms.Length);
+        if (ms != null && ms.Length > 0 && ms[0] != null)
+        {
+            var m = ms[0];
+            sb.Append(' ').Append(Short(m.name));
+            sb.Append(' ').Append(m.shader != null ? Short(m.shader.name) : "noSh");
+            sb.Append(" MT:").Append(Prop(m, "_MainTex")).Append(" BM:").Append(Prop(m, "_BaseMap"));
+        }
+        else sb.Append(" NOMAT");
+        sb.Append(r.enabled ? " en1" : " en0");
+        sb.Append(r.gameObject.activeInHierarchy ? " act1" : " act0");
+        return sb.ToString();
+    }
+
+    // HOW MANY PIXELS THE RIFLE COVERS ON SCREEN, from the camera's own projection rather than from the
+    // scale the code believes it set. The eight corners of the rifle's world box are projected and the span
+    // of the ones in front of the camera is the answer. This is the number he was promised would not change
+    // when he aims, so it is measured at the hip, at the sights and mid-reload and put on the overlay.
+    // A skinned mesh reports bounds that follow its bones, so this is the drawn box, not a guess.
+    public bool PxSize(out float w, out float h)
+    {
+        w = 0f; h = 0f;
+        var cam = ViewCam();
+        if (cam == null) return false;
+        Renderer r = gunShown;
+        if (r == null && gunRenderers != null && gunRenderers.Length > 0) r = gunRenderers[0];
+        if (r == null) return false;
+        Bounds b = r.bounds;
+        Vector3 c = b.center, e = b.extents;
+        float minX = float.MaxValue, maxX = float.MinValue, minY = float.MaxValue, maxY = float.MinValue;
+        int used = 0;
+        for (int i = 0; i < 8; i++)
+        {
+            Vector3 p = c + new Vector3((i & 1) == 0 ? -e.x : e.x, (i & 2) == 0 ? -e.y : e.y, (i & 4) == 0 ? -e.z : e.z);
+            Vector3 s = cam.WorldToScreenPoint(p);
+            if (s.z <= 0f) continue;
+            used++;
+            if (s.x < minX) minX = s.x;
+            if (s.x > maxX) maxX = s.x;
+            if (s.y < minY) minY = s.y;
+            if (s.y > maxY) maxY = s.y;
+        }
+        if (used < 2) return false;
+        w = maxX - minX; h = maxY - minY;
+        return true;
+    }
+
+    // The same question asked a second, independent way: the barrel and the receiver are two real points
+    // on the model, so the pixel distance between them is a length on screen that owes nothing to a bounding
+    // box. If one number moves and the other does not, the box is what moved.
+    public float AxisPx()
+    {
+        var cam = ViewCam();
+        if (cam == null || muzzleT == null || rifleBody == null) return -1f;
+        Vector3 a = cam.WorldToScreenPoint(muzzleT.position);
+        Vector3 b = cam.WorldToScreenPoint(rifleBody.position);
+        if (a.z <= 0f || b.z <= 0f) return -1f;
+        return Vector2.Distance(new Vector2(a.x, a.y), new Vector2(b.x, b.y));
+    }
+
     // What a renderer really draws with, read back after the material was set, not what was intended. The
     // renderer's own name is first, because the line is only useful if it says which object it is about.
     static string Describe(Renderer r)
