@@ -1,5 +1,8 @@
 using System.Collections.Generic;
 using UnityEngine;
+// the rig component lives in the Blackout namespace; without this the type is not visible from here, which is
+// exactly the CS0246 the build stopped on
+using Blackout;
 
 // THE VIEWMODEL, ALONE. One camera, one gun, two hands, and a wall behind them so a white surface is obvious.
 // No map, no menu backdrop, no grade, no post stack, no game code: this scene exists to answer one question
