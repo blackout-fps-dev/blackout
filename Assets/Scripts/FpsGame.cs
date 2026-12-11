@@ -3885,10 +3885,11 @@ public partial class FpsGame : MonoBehaviour
     readonly Wpn[] wpns = {
         new Wpn { name = "RIFLE", mag = 30, reserveMax = 150, cd = 0.085f, dmg = 34f, reloadTime = 2.0f, spreadBase = 0.5f, kick = 0.55f, auto = true },
         // the TT-33 is the pistol in the hand now, so the numbers are the pistol's: eight in the
-        // magazine and four magazines carried. The reload is 3.3 s because that is the length of the
-        // package's Reload_Full clip, and the clip is driven off this timer: at the old 1.4 s the
-        // magazine would come out at double speed.
-        new Wpn { name = "PISTOL", mag = 8, reserveMax = 32, cd = 0.20f, dmg = 30f, reloadTime = 3.3f, spreadBase = 0.35f, kick = 0.9f, auto = false },
+        // magazine and four magazines carried. The reload is 4.667 s because that is the measured length
+        // of the package's Reload_Full clip (read out of TT33_mobile.glb, not estimated), and the clip is
+        // driven off this timer: at the old 3.3 s the whole animation was scrubbed onto a shorter timer,
+        // so it played about 41% fast and its last frames were cut off when the timer ended.
+        new Wpn { name = "PISTOL", mag = 8, reserveMax = 32, cd = 0.20f, dmg = 30f, reloadTime = 4.667f, spreadBase = 0.35f, kick = 0.9f, auto = false },
         new Wpn { name = "SMG", mag = 32, reserveMax = 160, cd = 0.065f, dmg = 22f, reloadTime = 1.8f, spreadBase = 0.7f, kick = 0.38f, auto = true },
         new Wpn { name = "SHOTGUN", mag = 6, reserveMax = 36, cd = 0.85f, dmg = 15f, reloadTime = 2.6f, spreadBase = 1.0f, kick = 2.2f, auto = false },
         new Wpn { name = "KNIFE", mag = 1, reserveMax = 0, cd = 0.62f, dmg = 150f, reloadTime = 0f, spreadBase = 0f, kick = 0.35f, auto = false },
