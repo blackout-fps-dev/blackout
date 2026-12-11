@@ -56,6 +56,7 @@ jobs:
           restore-keys: library-
 
       - name: assets, licence, apk
+        if: github.ref_name != 'ui-deploycap'
         run: |
           docker run --rm --user root \
             -v "$PWD:/project" -w /project \
@@ -98,7 +99,49 @@ jobs:
               ls -la Builds/ || true
             '
 
+      # Screenshots of the settings page, on the branch that carries the new row. It renders the game
+      # in a virtual display and prints each frame as base64 into this log, so nothing is uploaded
+      # anywhere public. Nothing here builds an apk, so it cannot ship anything.
+      - name: capture the settings page
+        if: github.ref_name == 'ui-deploycap'
+        run: |
+          docker run --rm --user root \
+            -v "$PWD:/project" -w /project \
+            -e CI_PIPELINE_IID -e CI_COMMIT_SHORT_SHA \
+            -e UNITY_EMAIL -e UNITY_PASSWORD \
+            -e BLACKOUT_CAPTURE=trailer \
+            "$IMAGE" bash -lc '
+              set -o pipefail
+              git config --global --add safe.directory /project
+              python3 ci/tools/fetch_assets.py Assets/BlackoutCity
+              python3 ci/tools/prep_block_assets.py Assets/BlackoutCity
+
+              # the capture renders through a virtual display, which this image does not carry
+              (apt-get update -qq && apt-get install -y -qq xvfb) >/dev/null 2>&1 || true
+              which xvfb-run || echo "XVFB MISSING"
+
+              LC=$(find /opt/unity -name Unity.Licensing.Client -type f | head -1)
+              echo "licensing client: $LC"
+              ok=0
+              for i in 1 2 3; do
+                out=$("$LC" --activate-all --include-personal --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD" 2>&1) || true
+                echo "$out" | tail -3
+                if echo "$out" | grep -qiE "success|activated|entitlement"; then ok=1; break; fi
+                sleep 10
+              done
+              if [ "$ok" != "1" ]; then echo "ACTIVATION FAILED - stopping"; exit 1; fi
+
+              mkdir -p Builds
+              xvfb-run -a /opt/unity/Editor/Unity -batchmode -force-glcore -projectPath /project \
+                -executeMethod BuildScript.CaptureOnly -logFile /project/Builds/capture.log || echo "CAPTURE EXIT $?"
+              if grep -qaE "error CS|Scripts have compiler errors" /project/Builds/capture.log; then echo "COMPILE FAILED"; fi
+              grep -aE "SHOTS: settings|SHOTS: done|SHOTS: capture pass|SHOTS: no|SHOTS: skipped" /project/Builds/capture.log | head -40 || true
+              grep -ac "SHOTB64" /project/Builds/capture.log || true
+              ls -la /project/Builds/ || true
+            '
+
       - name: the apk has to be there
+        if: github.ref_name != 'ui-deploycap'
         run: ls -la Builds/*.apk
 
       - name: upload the apk
@@ -109,4 +152,5 @@ jobs:
           path: |
             Builds/FpsPrototype.apk
             Builds/unity.log
+            Builds/capture.log
           if-no-files-found: warn

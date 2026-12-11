@@ -746,6 +746,9 @@ public static class ShotCapture
                 Emit(name, Scale(tex, 640, 360), 76);
                 Emit(name + "_hand", Crop(tex, 0.30f, 0f, 1f, 0.66f), 84);
             }
+            // a menu page is the opposite of a hand crop: the text is the whole point, so it leaves at
+            // full size instead of the 640 wide thumbnail the arm shots use
+            else if (name.Length > 0 && name[0] == '9') Emit(name, Scale(tex, W, H), 88);
         }
         finally
         {
