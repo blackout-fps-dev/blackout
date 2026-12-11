@@ -63,6 +63,12 @@ public partial class FpsGame : MonoBehaviour
         // the street police: an ally with a post. He stands there until a shot is fired close enough
         // to hear, runs at it, and goes back when the street is quiet again.
         public bool police; public Vector3 postPos; public float policeCalm;
+        // A MAN WAITING IN A FLAT. post is the spot inside the room he holds, postFace the doorway he
+        // watches, and the flags are the whole of his state: engaged means the flat is a fight now,
+        // out means he has been pushed out of it and belongs to the street machine again.
+        public Vector3 post, postFace; public bool guardEngaged, indoorOut; public int doorSeen; public float guardSayT, guardPoll;
+        // when a round last landed on him, so the flat guard wakes when he is shot at in his room
+        public float shotAtT = -99f;
         public float cur; public AIState st; public float stT, think, nadeCd, lastSeen; public Vector3 cover, lastKnown; public int flankSide; public int cls; public float spd = 3.4f; public string role = "RIFLEMAN"; public bool snap; public int navTo = -1;
         // perception: how sure he is that somebody is out there, where the last sound came from and
         // how loud it was. aware is the one number the rest of the AI reads: 0 is nothing at all, 1
@@ -1834,6 +1840,8 @@ public partial class FpsGame : MonoBehaviour
         e.aware = 0f; e.hearT = -99f; e.hearLoud = 0f; e.react = 0f; e.canSee = false; e.senseT = 0f;
         e.mag = MagFor(e.cls); e.burst = BurstFor(e.cls); e.reloadT = 0f; e.burstGap = 0f;
         e.wantCover = false; e.peek = Vector3.zero; e.lookAt = e.t.position;
+        e.post = Vector3.zero; e.postFace = Vector3.zero; e.guardEngaged = false; e.indoorOut = false;
+        e.doorSeen = 0; e.guardSayT = 0f; e.guardPoll = 0f; e.shotAtT = -99f;
         foreach (var r in e.rs) r.enabled = true;
         if (e.h != null) { e.h.Revive(); }
         if (e.col != null) e.col.enabled = true; if (e.hcol != null) e.hcol.enabled = true;
@@ -2614,6 +2622,159 @@ public partial class FpsGame : MonoBehaviour
 
     int Alive(int team) { int n = 0; foreach (var e in enemies) if (e.team == team && e.t.gameObject.activeSelf && e.hp > 0) n++; return n; }
 
+    // ------------------------------------------------------------------ waiting in a flat
+    // A MAN WAITING IN A FLAT is the one soldier in this file who is not looking for the player. He is
+    // put on a spot inside the room, he watches the doorway, and he stays quiet until the door opens or
+    // he sees you. Three pieces: where he stands, what he watches, and the beat when the door goes.
+    bool InFlat(Enemy e)
+    {
+        var ins = MapKit.InteriorSpawns;
+        if (ins == null || ins.Count == 0) return false;
+        for (int i = 0; i < ins.Count; i++) if (Vector3.Distance(ins[i], e.home) < 1.5f) return true;
+        return false;
+    }
+
+    // THE DOOR OF HIS FLAT, not the neighbour's. Straight-line distance cannot tell those apart: in a
+    // corridor a neighbour's door can be nearer through a wall than his own door at the end of the
+    // room. The walking distance on the graph can, because the neighbour's door has to be reached
+    // round through the corridor. Straight line is only the fallback when the graph has no route.
+    Vector3 FlatDoor(Vector3 home)
+    {
+        var doors = DistrictDoor.All;
+        if (doors == null || doors.Count == 0) return Vector3.zero;
+        // the matrix and the node list have to be the same generation: a nav rebuild replaces both,
+        // and an index from one read against the other is an exception inside Update
+        bool haveGraph = pd != null && wp != null && wp.Count == pd.GetLength(0) && wp.Count == pd.GetLength(1);
+        int homeNode = haveGraph ? NearestNode(home) : -1;
+        Vector3 walkBest = Vector3.zero, lineBest = Vector3.zero;
+        float walkD = 1e9f, lineD = 8f;
+        for (int i = 0; i < doors.Count; i++)
+        {
+            var dr = doors[i];
+            if (dr == null) continue;
+            var dp = dr.transform.position;
+            float line = Vector3.Distance(dp, home);
+            if (line < lineD) { lineD = line; lineBest = dp; }
+            if (homeNode < 0) continue;
+            int dn = NearestNode(dp);
+            if (dn < 0 || dn >= pd.GetLength(1) || pd[homeNode, dn] > 1e8f) continue;
+            if (pd[homeNode, dn] < walkD) { walkD = pd[homeNode, dn]; walkBest = dp; }
+        }
+        return walkBest != Vector3.zero ? walkBest : lineBest;
+    }
+
+    // one post per man, never the same node twice
+    bool PostTaken(Vector3 node, Enemy who)
+    {
+        for (int i = 0; i < enemies.Count; i++)
+        {
+            var o = enemies[i];
+            if (o == null || o == who || o.post == Vector3.zero) continue;
+            if ((o.post - node).sqrMagnitude < 1.44f) return true;
+        }
+        return false;
+    }
+
+    // WHERE HE WAITS. A room node near his anchor, on his level, that the doorway cannot see into -
+    // that is the whole trick, you have to step in and look instead of seeing him from the corridor -
+    // and one he can shoot from if there is a choice.
+    Vector3 PickPost(Enemy e)
+    {
+        var rooms = MapKit.RoomNodes;
+        if (rooms == null || rooms.Count == 0) return Vector3.zero;
+        Vector3 door = FlatDoor(e.home);
+        Vector3 best = Vector3.zero; float bestScore = -1e9f;
+        for (int i = 0; i < rooms.Count; i++)
+        {
+            var n = rooms[i];
+            float fromHome = new Vector2(n.x - e.home.x, n.z - e.home.z).magnitude;
+            if (fromHome > 14f || fromHome < 0.6f) continue;
+            if (Mathf.Abs(n.y - e.home.y) > 1.2f) continue;
+            if (PostTaken(n, e)) continue;
+            var chest = n + Vector3.up * 1.15f;
+            // the doorway must not see into the post: a man standing in the opening is seen from the
+            // corridor before the player is in the room, which is the whole thing this is for
+            if (door != Vector3.zero && !Physics.Linecast(door + Vector3.up * 1.4f, chest, NavMask, QueryTriggerInteraction.Ignore)) continue;
+            // somewhere to shoot from: one of four directions is clear at six metres
+            bool peek = false;
+            for (int k = 0; k < 4 && !peek; k++)
+            {
+                var dir = Quaternion.Euler(0f, k * 90f + 45f, 0f) * Vector3.forward;
+                peek = !Physics.Raycast(chest, dir, 6f, NavMask, QueryTriggerInteraction.Ignore);
+            }
+            float score = (peek ? 5f : 0f) - fromHome * 0.12f;
+            if (score > bestScore) { bestScore = score; best = n; }
+        }
+        if (best == Vector3.zero) return Vector3.zero;
+        e.postFace = door != Vector3.zero ? door : best + Vector3.forward;
+        return best;
+    }
+
+    // PLAYTEST, the numbers this adds, all new (old value: none of them existed - a man whose home was
+    // a flat advanced on the player from the first frame like every other soldier):
+    //   post search 14 m from his anchor, same level within 1.2 m, 0.6 m off the anchor at least
+    //   the doorway he watches is the nearest door by walking distance on the graph, 8 m straight line
+    //   the door is polled every 0.25 s, and only the shut-to-open frame counts
+    //   the reaction pause is 0.35-0.6 s, one shout per 6 s
+    //   he counts as found at 10 m with aware over 0.6, or the moment he can see you, or when a round
+    //   lands on him inside 1.5 s
+    //   he fights from inside the flat until the player is inside 4 m with no cover node left
+    void GuardTick(Enemy e, float dt, float d)
+    {
+        if (e.indoorOut) return;
+        if (e.post == Vector3.zero)
+        {
+            if (!InFlat(e)) return;
+            e.post = PickPost(e);
+            if (e.post == Vector3.zero) return;
+            // he is already there when you open the door: nobody watches a soldier walk to a window
+            e.t.position = e.post; e.gy = e.post.y; e.snap = true;
+            e.lastPos = e.post; e.lastKnown = e.post;
+            e.lookAt = e.postFace != Vector3.zero ? e.postFace : e.post;
+            if (actLogs < 220) { actLogs++; Debug.Log("SOLDIER POST " + e.t.name + " " + e.role + " waiting in a flat"); }
+        }
+        e.guardPoll -= dt;
+        if (e.guardPoll <= 0f)
+        {
+            // THE DOOR. Four times a second per flat man, the nearest door within eight metres, and
+            // only the frame it goes from shut to open counts for anything.
+            e.guardPoll = 0.25f;
+            var doors = DistrictDoor.All;
+            if (doors != null)
+                for (int i = 0; i < doors.Count; i++)
+                {
+                    var dr = doors[i];
+                    if (dr == null || !dr.IsOpen) continue;
+                    if (Vector3.Distance(dr.transform.position, e.post) > 8f) continue;
+                    if (e.doorSeen == dr.GetInstanceID()) continue;
+                    e.doorSeen = dr.GetInstanceID();
+                    // PLAYTEST: the reaction pause is new (old value: none - he turned and fired on
+                    // the same frame). 0.35-0.6 s, the same field the flinch uses.
+                    e.react = Mathf.Max(e.react, UnityEngine.Random.Range(0.35f, 0.6f));
+                    e.aware = Mathf.Max(e.aware, 0.45f);
+                    e.hearPos = dr.transform.position; e.hearT = Time.time;
+                    e.guardEngaged = true;
+                    if (Time.time >= e.guardSayT) { SoldierVoice.Say(SoldierVoice.Line.Spot); e.guardSayT = Time.time + 6f; }
+                    if (actLogs < 220) { actLogs++; Debug.Log("SOLDIER DOOR " + e.t.name + " " + e.role + " the door opened"); }
+                    break;
+                }
+            // and he is pushed out only when there is nothing left in the room to fight from: the
+            // player is inside four metres and the graph has no cover node left inside the flat
+            if (e.guardEngaged && d < 4f)
+            {
+                var c = FindCover(e.t.position, cc != null ? cc.transform.position : e.t.position, 12f);
+                if (Vector3.Distance(c, e.t.position) < 1f || Vector3.Distance(c, e.post) > 12f)
+                {
+                    e.indoorOut = true;
+                    if (actLogs < 220) { actLogs++; Debug.Log("SOLDIER OUT " + e.t.name + " " + e.role + " pushed out of the flat"); }
+                }
+            }
+        }
+        // he stops waiting when he can see you, when he half knows you are in the flat with him, or
+        // when a round lands on him. A firefight outside the window is not enough.
+        if (!e.guardEngaged && (e.canSee || (e.aware > 0.6f && d < 10f) || Time.time - e.shotAtT < 1.5f)) e.guardEngaged = true;
+    }
+
     void Say(Enemy e, AudioClip[] pool, float vol, float gap)
     {
         // He asked for the man's voice out of the fight. Weapon, footstep and explosion audio is
@@ -2878,6 +3039,7 @@ public partial class FpsGame : MonoBehaviour
         // 0.28 s / 7 deg lean / 8 deg twist / 14 cm step back are first guesses
         Flinch(v, dir);
         v.hitFrom = by != null ? by.t.position : (cc != null ? cc.transform.position : v.t.position);
+        v.shotAtT = Time.time;
         v.aware = Mathf.Max(v.aware, 0.85f);
         v.react = Mathf.Max(v.react, 0.12f);
         v.lookAt = v.hitFrom;
@@ -3141,6 +3303,11 @@ public partial class FpsGame : MonoBehaviour
                 e.aware = Mathf.Max(0f, e.aware - dt * (e.lastSeen > 8f ? 0.4f : 0.07f));
             }
             e.lookAt = canSee ? tp : (Time.time - e.hearT < 2.5f ? e.hearPos : e.lastKnown);
+            // A MAN WAITING IN A FLAT is not in the street machine at all. He stands on his post,
+            // watches the doorway, and stays quiet until the door opens or he sees you. This runs
+            // before the state chain so that nothing downstream can walk him out of the room on the
+            // frame the match starts, which is what every other soldier in this file does.
+            GuardTick(e, dt, d);
             // a sound close by puts him on alert with nothing in sight at all
             if (Time.time - e.hearT < 2.5f) e.aware = Mathf.Max(e.aware, 0.22f + 0.55f * e.hearLoud);
             e.alert = e.aware > 0.45f;
@@ -3183,9 +3350,16 @@ public partial class FpsGame : MonoBehaviour
                 e.think = d > 45f ? UnityEngine.Random.Range(1.5f, 2.5f) : UnityEngine.Random.Range(0.55f, 1.15f);
                 AIState next = e.st;
                 bool hurt = e.hp < 32f, outnumbered = foes > mates + 1;
+                // WAITING beats every score below it: a man who has not been found yet does not
+                // advance, flank or take cover on his own initiative, he holds what he was given.
+                bool waiting = e.post != Vector3.zero && !e.guardEngaged && !e.indoorOut;
                 bool alone = mateNear > 14f;
-                if (e.wantCover && !hurt) { next = AIState.Cover; e.wantCover = false; e.cover = Vector3.zero; e.peek = Vector3.zero; }
+                if (waiting) next = AIState.Alert;
+                else if (e.wantCover && !hurt) { next = AIState.Cover; e.wantCover = false; e.cover = Vector3.zero; e.peek = Vector3.zero; }
                 else if (hurt) next = AIState.Retreat;
+                // and once it is a fight he fights it from inside the room: no charging out of a
+                // flat into the street while the man who came in is still in the corridor
+                else if (e.post != Vector3.zero && !e.indoorOut && (next == AIState.Advance || next == AIState.Flank)) next = AIState.Cover;
                 else if (teamDown[e.team] >= 2 && Time.time < regroupT[e.team]) next = AIState.Retreat;   // pull out and reform
                 else if (!canSee && e.aware > 0.2f && e.lastSeen > 0.5f && e.lastSeen < 7f) next = AIState.Alert;
                 else if (e.nadeCd <= 0f && !canSee && e.lastSeen < 4f && d > 9f && d < 26f) next = AIState.Grenade;
@@ -3290,6 +3464,14 @@ public partial class FpsGame : MonoBehaviour
                     if (e.stT > 5f) { e.st = AIState.Cover; e.stT = 0f; e.cover = Vector3.zero; }
                     break;
                 case AIState.Alert:
+                    // A POSTED MAN DOES NOT SWEEP. The sweep below is for a man who heard a noise in
+                    // the street; a man waiting in a room stands where he was put and watches the door.
+                    if (e.post != Vector3.zero && !e.indoorOut)
+                    {
+                        goal = e.post; move = Vector3.Distance(ep, e.post) > 0.9f;
+                        if (!e.guardEngaged && e.postFace != Vector3.zero) e.lookAt = e.postFace;
+                        break;
+                    }
                     // he heard something or half saw it. He walks to the spot at a walk, head
                     // sweeping, and commits to nothing until he finds a body there. Standing on the
                     // spot and giving up is what a noise is worth if he does nothing with it, so he
@@ -3317,6 +3499,9 @@ public partial class FpsGame : MonoBehaviour
                     // picked against where the fire came from.
                     // PLAYTEST: cover used to be chosen against the target position every time
                     if (e.cover == Vector3.zero) e.cover = FindCover(ep, (!canSee && e.hitFrom != Vector3.zero) ? e.hitFrom : tp, 10f);
+                    // the graph does not know about rooms, so a flat man handed a street node would
+                    // fight from the pavement he is not standing on: keep him on his own post instead
+                    if (e.post != Vector3.zero && !e.indoorOut && Vector3.Distance(e.cover, e.post) > 12f) { e.cover = e.post; e.peek = Vector3.zero; }
                     // behind it and still blind: step round the edge for a look and a burst rather
                     // than standing there waiting to be shot
                     if (e.peek == Vector3.zero && e.stT > 1.1f && !canSee)
