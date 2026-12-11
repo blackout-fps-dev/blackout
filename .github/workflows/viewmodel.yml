@@ -149,6 +149,8 @@ jobs:
                 -executeMethod FPArmsSmokeTest.Run -logFile /project/Builds/smoke.log || echo "SMOKE UNITY EXIT $?"
               echo "===== SMOKE ====="
               grep -aE "^SMOKE|^  ! " /project/Builds/smoke.log || true
+              echo "===== SMOKE LOG TAIL ====="
+              tail -60 /project/Builds/smoke.log || true
               echo "===== COMPILE ERRORS ====="
               grep -aE "error CS" /project/Builds/smoke.log | sort -u || true
               if grep -qaE "error CS|Scripts have compiler errors" /project/Builds/smoke.log; then echo "COMPILE FAILED"; exit 1; fi
@@ -194,6 +196,8 @@ jobs:
                 -logFile /project/Builds/shots.log || echo "SHOTS UNITY EXIT $?"
               echo "===== SHOTS ====="
               grep -aE "^SHOTS|^  ! |^GfxDevice|Failed to initialize" /project/Builds/shots.log | head -40 || true
+              echo "===== SHOTS LOG TAIL ====="
+              tail -60 /project/Builds/shots.log || true
               ls -la Builds/shots || true
               if grep -qa "SHOTS PASSED" /project/Builds/shots.log; then echo "SHOTS OK"; else echo "SHOTS DID NOT PASS"; exit 1; fi
             '
@@ -239,6 +243,7 @@ jobs:
               ls -la Builds/ViewmodelTest.apk
             '
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: viewmodel-test-apk
           path: |

@@ -61,6 +61,9 @@ public static class FPArmsBuild
 
         var mask = ArmsOnlyMask();
         var ctrl = Controller(mask, idle, shoot, reload);
+        // a refresh, because the rig loads these by path (Resources.Load) in the same session that just
+        // wrote them, and the asset database is not required to publish a new asset without one.
+        AssetDatabase.Refresh();
         Debug.Log("FPARMS: wrote " + MaskPath + " " + (mask != null ? "ok" : "MISSING")
                 + ", " + CtrlPath + " " + (ctrl != null ? "ok" : "MISSING"));
     }

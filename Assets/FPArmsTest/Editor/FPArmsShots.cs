@@ -1,113 +1,85 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using System.Text;
 using UnityEditor;
 using UnityEngine;
 
-// FRAMES OUT OF THE ENGINE CAMERA, NOT A SCREENSHOT OF A PHONE.
+// FRAMES OUT OF THE ENGINE CAMERA, NOT A PHONE SCREENSHOT.
 //
-// Builds the same scene and the same assets the apk gets, enters play mode, and renders the rig's own camera
-// into a 1080x2400 portrait RenderTexture at the states this scene has: idle with the rifle, and aiming down
-// the sights. Each frame is written as a PNG under Builds/shots/ and uploaded with the apk artifact.
+// Same setup as FPArmsSmokeTest - build the assets and the scene, invoke the rig's Start() directly - then
+// render the rig's own camera into a 1080x2400 portrait RenderTexture and write PNGs to Builds/shots/.
+// Edit mode, synchronously, for the same reason the numeric check is: `-batchmode -executeMethod` quits when
+// the method returns, so there is no frame loop to wait on.
 //
-// It also refuses to pass on a blank frame: the background is a known flat colour, so a frame where almost
-// every pixel is still that colour is an empty shot, and the run fails instead of shipping a black rectangle.
+// It refuses to pass on a blank frame: the background is a known flat colour, so a frame where under 2% of
+// pixels differ from it is an empty shot, and the run fails rather than shipping a black rectangle.
 //
 // WHAT THIS SCENE DOES NOT HAVE: one weapon (the AK-47 the rig is built around) and no pause screen. Those are
 // game features, not viewmodel-standalone ones; the shot list here is every state this scene can show.
 //
-// It needs a renderer. The runner has no GPU, so the workflow runs this one under Xvfb with Mesa's software
-// GL, without -nographics. That is why the numeric check (FPArmsSmokeTest) stays a separate step: the numbers
-// must survive even if the software renderer is the thing that breaks.
+// IT NEEDS A RENDERER. The workflow runs it under Xvfb with Mesa's software GL, without -nographics.
 public static class FPArmsShots
 {
-    const string Armed = "fparms.shots.armed";
     const int W = 1080, H = 2400;
     const string OutDir = "Builds/shots";
-    const float BlankFraction = 0.02f;   // at least 2% of the frame has to differ from the background
-
-    static readonly List<string> errors = new List<string>();
-    static readonly StringBuilder log = new StringBuilder();
-    static bool hooked, finished;
-    static double t0;
-    static int phase;
-    static int shotIndex;
-
-    [InitializeOnLoadMethod]
-    static void AfterDomainReload()
-    {
-        if (SessionState.GetBool(Armed, false)) Hook();
-    }
+    const float BlankFraction = 0.02f;
 
     public static void Run()
     {
-        SessionState.SetBool(Armed, true);
-        errors.Clear(); log.Length = 0;
-        phase = 0; shotIndex = 0; finished = false; t0 = 0;
-        Directory.CreateDirectory(OutDir);
-        FPArmsBuild.MakeAssets();
-        FPArmsBuild.MakeScene();
-        Hook();
-        Debug.Log("SHOTS: assets and scene built, entering play mode");
-        EditorApplication.EnterPlaymode();
-    }
-
-    static void Hook()
-    {
-        if (hooked) return;
-        hooked = true;
-        Application.logMessageReceived += OnLog;
-        EditorApplication.update += Tick;
-    }
-
-    static void OnLog(string message, string stack, LogType type)
-    {
-        if (type != LogType.Exception && type != LogType.Error && type != LogType.Assert) return;
-        string first = stack != null && stack.Length > 0 ? stack.Split('\n')[0] : "";
-        errors.Add(type + ": " + message + (first.Length > 0 ? " | " + first : ""));
-    }
-
-    static void Tick()
-    {
-        if (finished || !EditorApplication.isPlaying) return;
-        if (t0 <= 0) t0 = EditorApplication.timeSinceStartup;
-        float t = (float)(EditorApplication.timeSinceStartup - t0);
-
-        if (phase == 0 && t > 1.5f) { phase = 1; Capture("idle"); SetAim(true); }
-        else if (phase == 1 && t > 3.5f) { phase = 2; Capture("ads"); SetAim(false); }
-        else if (phase == 2 && t > 5.0f) { Finish(); }
-    }
-
-    static void SetAim(bool on)
-    {
-        var go = GameObject.Find("FPArmsTest");
-        if (go == null) { errors.Add("Error: no FPArmsTest object"); return; }
-        var rig = go.GetComponent<FPArmsRig>();
-        if (rig == null) { errors.Add("Error: no FPArmsRig"); return; }
-        var f = rig.GetType().GetField("aimed", BindingFlags.Instance | BindingFlags.NonPublic);
-        if (f == null) { errors.Add("Error: FPArmsRig has no 'aimed' field"); return; }
-        f.SetValue(rig, on);
-    }
-
-    static void Capture(string label)
-    {
-        var go = GameObject.Find("FPArmsTest");
-        if (go == null) { errors.Add("Error: no FPArmsTest object at shot " + label); return; }
-        var cam = go.GetComponentInChildren<Camera>(true);
-        if (cam == null) { errors.Add("Error: no camera at shot " + label); return; }
-
-        RenderTexture rt = null;
-        RenderTexture prev = cam.targetTexture;
-        float prevAspect = cam.aspect;
+        var log = new StringBuilder();
+        int failures = 0;
+        int shots = 0;
         try
         {
+            FPArmsBuild.MakeAssets();
+            FPArmsBuild.MakeScene();
+
+            var go = GameObject.Find("FPArmsTest");
+            if (go == null) { Console.Out.WriteLine("SHOTS FAILED: no FPArmsTest object"); EditorApplication.Exit(1); return; }
+            var rig = go.GetComponent<FPArmsRig>();
+            var start = typeof(FPArmsRig).GetMethod("Start", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+            if (rig == null || start == null) { Console.Out.WriteLine("SHOTS FAILED: no FPArmsRig or no Start()"); EditorApplication.Exit(1); return; }
+            try { start.Invoke(rig, null); }
+            catch (TargetInvocationException e) { Console.Out.WriteLine("SHOTS FAILED: FPArmsRig.Start threw " + e.InnerException); EditorApplication.Exit(1); return; }
+
+            var cam = go.GetComponentInChildren<Camera>(true);
+            if (cam == null) { Console.Out.WriteLine("SHOTS FAILED: no camera"); EditorApplication.Exit(1); return; }
+
+            Directory.CreateDirectory(OutDir);
+
+            // idle, at the hip field of view the rig starts with
+            if (!Shoot(cam, "idle", cam.fieldOfView, log)) failures++; else shots++;
+
+            // aiming down the sights: the rig lerps the fov towards AdsFov when aimed, so set it directly here
+            if (!Shoot(cam, "ads", rig.AdsFov, log)) failures++; else shots++;
+        }
+        catch (Exception e)
+        {
+            log.AppendLine("SHOTS FAILED: " + e.GetType().Name + ": " + e.Message);
+            log.AppendLine(e.StackTrace);
+            failures++;
+        }
+
+        log.AppendLine(failures == 0 ? "SHOTS PASSED: " + shots + " frames in " + OutDir : "SHOTS DID NOT PASS");
+        Console.Out.Write(log.ToString());
+        Console.Out.Flush();
+        EditorApplication.Exit(failures == 0 ? 0 : 1);
+    }
+
+    static bool Shoot(Camera cam, string label, float fov, StringBuilder log)
+    {
+        RenderTexture rt = null;
+        RenderTexture prev = cam.targetTexture;
+        float prevAspect = cam.aspect, prevFov = cam.fieldOfView;
+        try
+        {
+            cam.fieldOfView = fov;
+            cam.aspect = (float)W / H;
             rt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
             rt.antiAliasing = 1;
             rt.Create();
             cam.targetTexture = rt;
-            cam.aspect = (float)W / H;
             cam.Render();
 
             RenderTexture.active = rt;
@@ -116,34 +88,38 @@ public static class FPArmsShots
             tex.Apply();
 
             byte[] png = tex.EncodeToPNG();
-            shotIndex++;
-            string path = OutDir + "/" + shotIndex.ToString("00") + "_" + label + ".png";
+            string path = OutDir + "/" + label + ".png";
             File.WriteAllBytes(path, png);
 
             float lit = LitFraction(tex, cam.backgroundColor);
-            string line = "SHOTS " + path + " " + W + "x" + H + " bytes=" + png.Length
-                        + " non-background=" + (lit * 100f).ToString("F1") + "%";
-            log.AppendLine(line);
-            Debug.Log(line);
+            log.AppendLine("SHOTS " + path + " " + W + "x" + H + " fov=" + fov.ToString("F0")
+                         + " bytes=" + png.Length + " non-background=" + (lit * 100f).ToString("F1") + "%");
             UnityEngine.Object.DestroyImmediate(tex);
-            if (lit < BlankFraction) errors.Add("Error: " + path + " is blank (" + (lit * 100f).ToString("F2") + "% of the frame is not the background)");
+            if (lit < BlankFraction)
+            {
+                log.AppendLine("SHOTS FAILED: " + path + " is blank (" + (lit * 100f).ToString("F2") + "% of the frame is not the background)");
+                return false;
+            }
+            return true;
         }
         catch (Exception e)
         {
-            errors.Add("Exception: capture " + label + " failed: " + e.GetType().Name + " " + e.Message);
+            log.AppendLine("SHOTS FAILED: capture " + label + ": " + e.GetType().Name + " " + e.Message);
+            return false;
         }
         finally
         {
             cam.targetTexture = prev;
             cam.aspect = prevAspect;
+            cam.fieldOfView = prevFov;
             RenderTexture.active = null;
             if (rt != null) { rt.Release(); UnityEngine.Object.DestroyImmediate(rt); }
         }
     }
 
-    // how much of the frame is not the camera's own clear colour. A flat background reads ~0%; a gun and a
-    // wall in front of it read far above it. The threshold is on the difference, not on brightness, so a dark
-    // model on a dark background still counts as content.
+    // how much of the frame is not the camera's own clear colour. A flat background reads ~0%; a gun and a wall
+    // in front of it read far above. The threshold is on the difference, not on brightness, so a dark model on
+    // a dark background still counts as content.
     static float LitFraction(Texture2D tex, Color bg)
     {
         var px = tex.GetPixels32();
@@ -157,25 +133,5 @@ public static class FPArmsShots
             if (dr > 6 || dg > 6 || db > 6) lit++;
         }
         return px.Length > 0 ? (float)lit / px.Length : 0f;
-    }
-
-    static void Finish()
-    {
-        finished = true;
-        SessionState.SetBool(Armed, false);
-
-        var verdict = new StringBuilder();
-        verdict.AppendLine("SHOTS RESULT");
-        verdict.Append(log.ToString());
-        verdict.AppendLine("SHOTS errors=" + errors.Count);
-        foreach (var e in errors) verdict.AppendLine("  ! " + e);
-        verdict.AppendLine(errors.Count == 0
-            ? "SHOTS PASSED: " + shotIndex + " frames in " + OutDir
-            : "SHOTS FAILED: " + errors.Count + " problem(s)");
-        Console.Out.Write(verdict.ToString());
-        Console.Out.Flush();
-
-        EditorApplication.isPlaying = false;
-        EditorApplication.Exit(errors.Count == 0 ? 0 : 1);
     }
 }
