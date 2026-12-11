@@ -1,0 +1,205 @@
+using System.IO;
+using UnityEditor;
+using UnityEditor.Animations;
+using UnityEditor.Build.Reporting;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+// THE BUILD FOR THE MIXAMO VIEWMODEL, and nothing else. It writes the two assets the rig needs - an
+// arms-only avatar mask and a controller with the three Mixamo states - makes one scene, and builds that
+// scene as the only scene in the APK. It does not run the game's Prepare(), does not touch the grade, the
+// maps, the AI or the streaming assets, so this branch cannot change the game.
+//
+// WHY THE ASSETS ARE WRITTEN HERE AND NOT COMMITTED: this project commits no .meta files, so an asset
+// committed by hand arrives with import settings the build machine invents. Both of these are generated
+// from files that are in the tree, so the build machine can write them the same way every time, and the
+// log says what it wrote.
+public static class FPArmsBuild
+{
+    const string ScenePath = "Assets/FPArmsTest/FPArmsTest.unity";
+    const string ResDir = "Assets/Resources/FPArms";
+    const string CtrlPath = ResDir + "/FPArms.controller";
+    const string MaskPath = ResDir + "/FPArmsArmsOnly.mask";
+    const string ClipsDir = "Assets/Mixamo/Clips";
+
+    public static void BuildAndroid()
+    {
+        Directory.CreateDirectory(ResDir);
+
+        var idle = Clip("rifle_idle");
+        var shoot = Clip("firing_rifle");
+        var reload = Clip("reload");
+        Debug.Log("FPARMS: clips idle " + Name(idle) + ", shoot " + Name(shoot) + ", reload " + Name(reload));
+        if (idle == null) { idle = RifleFallback(0); Debug.Log("FPARMS: idle from the rifle set -> " + Name(idle)); }
+        if (shoot == null) { shoot = RifleFallback(1); Debug.Log("FPARMS: shoot from the rifle set -> " + Name(shoot)); }
+        if (reload == null) { reload = RifleFallback(2); Debug.Log("FPARMS: reload from the rifle set -> " + Name(reload)); }
+
+        var mask = ArmsOnlyMask();
+        var ctrl = Controller(mask, idle, shoot, reload);
+
+        var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        var go = new GameObject("FPArmsTest");
+        go.AddComponent<FPArmsRig>();
+
+        var camGo = new GameObject("Cam");
+        camGo.transform.SetParent(go.transform, false);
+        var cam = camGo.AddComponent<Camera>();
+        cam.clearFlags = CameraClearFlags.SolidColor;
+        cam.backgroundColor = new Color(0.10f, 0.12f, 0.15f);
+        cam.fieldOfView = 65f;
+        cam.nearClipPlane = 0.30f;
+        cam.farClipPlane = 60f;
+        camGo.AddComponent<AudioListener>();
+
+        var soldier = Resources.Load<GameObject>("Models/Soldier/swat_guy_clean");
+        var gun = Resources.Load<GameObject>("ViewmodelTest/gun_rifle_ak47_akm");
+        Debug.Log("FPARMS: soldier prefab " + (soldier != null ? "ok" : "MISSING")
+                + ", gun prefab " + (gun != null ? "ok" : "MISSING")
+                + ", controller " + (ctrl != null ? "ok" : "MISSING")
+                + ", mask " + (mask != null ? "ok" : "MISSING"));
+
+        Directory.CreateDirectory("Assets/FPArmsTest");
+        EditorSceneManager.SaveScene(scene, ScenePath);
+        AssetDatabase.SaveAssets();
+
+        Directory.CreateDirectory("Builds");
+        var options = new BuildPlayerOptions
+        {
+            scenes = new[] { ScenePath },
+            locationPathName = "Builds/ViewmodelTest.apk",
+            target = BuildTarget.Android,
+            options = BuildOptions.None
+        };
+        BuildReport report = BuildPipeline.BuildPlayer(options);
+        Debug.Log("FPARMS BUILD RESULT: " + report.summary.result + " size=" + report.summary.totalSize);
+        EditorApplication.Exit(report.summary.result == BuildResult.Succeeded ? 0 : 1);
+    }
+
+    static string Name(Object o) { return o != null ? o.name : "none"; }
+
+    // A GENERIC CLIP PLAYS NOTHING ON A HUMANOID BODY, and reports nothing. The Mixamo files in the tree
+    // have no committed .meta, so the build machine imports them generic and their curves never reach the
+    // soldier's muscle space. HayyHumanoid documents the same trap for the clip library. So the three rifle
+    // files are set to Humanoid here, against the soldier's own avatar, and reimported before their clips
+    // are read. If that fails the AbuSelim rifle set is used instead: it is already imported humanoid and
+    // it is the set the body's own rifle slots are filled from, so the scene still has a rifle hold in it.
+    static Avatar SoldierAvatar()
+    {
+        const string path = "Assets/Resources/Models/Soldier/swat_guy_clean.fbx";
+        foreach (var o in AssetDatabase.LoadAllAssetsAtPath(path))
+        {
+            var av = o as Avatar;
+            if (av != null && av.isValid && av.isHuman) return av;
+        }
+        return null;
+    }
+
+    static bool MakeHumanoid(string path, Avatar source)
+    {
+        if (!File.Exists(path)) return false;
+        var mi = AssetImporter.GetAtPath(path) as ModelImporter;
+        if (mi == null) return false;
+        if (mi.animationType == ModelImporterAnimationType.Human && mi.sourceAvatar == source) return true;
+        mi.animationType = ModelImporterAnimationType.Human;
+        mi.importAnimation = true;
+        mi.avatarSetup = ModelImporterAvatarSetup.CopyFromOther;
+        mi.sourceAvatar = source;
+        mi.SaveAndReimport();
+        var back = AssetImporter.GetAtPath(path) as ModelImporter;
+        bool ok = back != null && back.animationType == ModelImporterAnimationType.Human;
+        Debug.Log("FPARMS: humanoid import " + path + " -> " + (ok ? "ok" : "FAILED"));
+        return ok;
+    }
+
+    // the first clip in a Mixamo file. The take is often prefixed with the file name, so an exact match on
+    // the bare name misses and the file is read by prefix instead.
+    static AnimationClip Clip(string file)
+    {
+        string path = ClipsDir + "/" + file + ".fbx";
+        if (!File.Exists(path)) { Debug.LogWarning("FPARMS: no " + path); return null; }
+        var av = SoldierAvatar();
+        if (av == null) Debug.LogWarning("FPARMS: the soldier has no human avatar, the Mixamo clips cannot retarget onto it");
+        else MakeHumanoid(path, av);
+        AnimationClip best = null;
+        foreach (var o in AssetDatabase.LoadAllAssetsAtPath(path))
+        {
+            var c = o as AnimationClip;
+            if (c == null || c.name.StartsWith("__")) continue;
+            if (c.name.ToLowerInvariant().Contains(file.ToLowerInvariant())) return c;
+            if (best == null || c.length > best.length) best = c;
+        }
+        return best;
+    }
+
+    // the rifle set the body already uses, imported humanoid by HayyHumanoid: the fallback when a Mixamo
+    // file will not import as humanoid, so the first frame still shows a rifle hold
+    static AnimationClip RifleFallback(int slot)
+    {
+        string[] paths =
+        {
+            "Assets/Resources/Models/Anim/AbuSelim/abu_aim_idle.fbx",
+            "Assets/Resources/Models/Anim/AbuSelim/abu_shoot_rifle.fbx",
+            "Assets/Resources/Models/Anim/AbuSelim/abu_reload.fbx"
+        };
+        if (slot < 0 || slot >= paths.Length || !File.Exists(paths[slot])) return null;
+        AnimationClip best = null;
+        foreach (var o in AssetDatabase.LoadAllAssetsAtPath(paths[slot]))
+        {
+            var c = o as AnimationClip;
+            if (c == null || c.name.StartsWith("__")) continue;
+            if (best == null || c.length > best.length) best = c;
+        }
+        return best;
+    }
+
+    // ARMS ONLY. A humanoid mask is set by body part, not by transform path: AddTransformPath does nothing
+    // on a humanoid avatar, which is the trap this would otherwise fall into. The body, the head and both
+    // legs are off, both arms and the fingers are on, so the clip drives the arms and nothing else.
+    static AvatarMask ArmsOnlyMask()
+    {
+        var mask = AssetDatabase.LoadAssetAtPath<AvatarMask>(MaskPath);
+        if (mask == null)
+        {
+            mask = new AvatarMask();
+            AssetDatabase.CreateAsset(mask, MaskPath);
+        }
+        mask.SetHumanoidBodyPart(AvatarMaskBodyPart.Root, false);
+        mask.SetHumanoidBodyPart(AvatarMaskBodyPart.Body, false);
+        mask.SetHumanoidBodyPart(AvatarMaskBodyPart.Head, false);
+        mask.SetHumanoidBodyPart(AvatarMaskBodyPart.LeftLeg, false);
+        mask.SetHumanoidBodyPart(AvatarMaskBodyPart.RightLeg, false);
+        mask.SetHumanoidBodyPart(AvatarMaskBodyPart.LeftArm, true);
+        mask.SetHumanoidBodyPart(AvatarMaskBodyPart.RightArm, true);
+        mask.SetHumanoidBodyPart(AvatarMaskBodyPart.LeftFingers, true);
+        mask.SetHumanoidBodyPart(AvatarMaskBodyPart.RightFingers, true);
+        EditorUtility.SetDirty(mask);
+        AssetDatabase.SaveAssets();
+        Debug.Log("FPARMS: mask written, body/head/legs off, arms and fingers on");
+        return mask;
+    }
+
+    // Named states and no transitions, the same shape BuildTemplateArmsAnimator uses: the rig enters each
+    // state by name, so there is nothing to blend and nothing to get stuck in.
+    static AnimatorController Controller(AvatarMask mask, AnimationClip idle, AnimationClip shoot, AnimationClip reload)
+    {
+        if (idle == null) { Debug.LogWarning("FPARMS: no idle clip, no controller"); return null; }
+        var existing = AssetDatabase.LoadAssetAtPath<AnimatorController>(CtrlPath);
+        if (existing != null) AssetDatabase.DeleteAsset(CtrlPath);
+        var ac = AnimatorController.CreateAnimatorControllerAtPath(CtrlPath);
+        var sm = ac.layers[0].stateMachine;
+        var idleState = sm.AddState("idle");
+        idleState.motion = idle;
+        sm.defaultState = idleState;
+        if (shoot != null) { var s = sm.AddState("shoot"); s.motion = shoot; }
+        if (reload != null) { var s = sm.AddState("reload"); s.motion = reload; }
+
+        var layers = ac.layers;
+        layers[0].avatarMask = mask;
+        layers[0].name = "Arms";
+        ac.layers = layers;
+        AssetDatabase.SaveAssets();
+        Debug.Log("FPARMS: controller written, states idle" + (shoot != null ? ", shoot" : "") + (reload != null ? ", reload" : "")
+                + ", layer mask " + (ac.layers[0].avatarMask != null ? ac.layers[0].avatarMask.name : "NONE"));
+        return ac;
+    }
+}
