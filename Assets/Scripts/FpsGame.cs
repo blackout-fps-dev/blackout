@@ -429,6 +429,7 @@ public partial class FpsGame : MonoBehaviour
         // and the city's own sources: the map registered them while it was built, this turns them on
         BootStage("SOUND SOURCES", 8); yield return null;
         Ambience.Build();
+        SceneMusic.Build(this);
         // does the yard actually have a floor collider everywhere a soldier can stand? A miss here is a
         // hole in the level, and it is the one thing that would leave a soldier with no floor to find.
         Physics.SyncTransforms();
@@ -4412,7 +4413,9 @@ public partial class FpsGame : MonoBehaviour
 
     // audio
     readonly List<AudioClip> music = new List<AudioClip>(); int musicI;
-    AudioSource sFx, sUi, sMusic, sVoice, sGun; float gunT; AudioClip[] gunC = new AudioClip[5], gunP = new AudioClip[5], gunS = new AudioClip[5], gunSh = new AudioClip[5];
+    AudioSource sFx, sUi, sMusic, sVoice, sGun;
+    // the menu keeps its rotation; a match hands the music to SceneMusic, which plays one bed per place
+    public void StopRotationMusic() { if (sMusic != null) { sMusic.Stop(); sMusic.volume = 0f; } } float gunT; AudioClip[] gunC = new AudioClip[5], gunP = new AudioClip[5], gunS = new AudioClip[5], gunSh = new AudioClip[5];
     AudioClip[] gunCIn = new AudioClip[5], gunPIn = new AudioClip[5], gunSIn = new AudioClip[5], gunShIn = new AudioClip[5];
     AudioClip[] gunNear = new AudioClip[16];
     AudioClip[] gunFar40 = new AudioClip[4], gunFar120 = new AudioClip[4], gunFar300 = new AudioClip[4];
@@ -4574,7 +4577,7 @@ public partial class FpsGame : MonoBehaviour
         while (true)
         {
             if (audioHeld) { yield return new WaitForSeconds(0.25f); continue; }   // a paused source reports itself as not playing
-            if (music.Count > 1 && sMusic != null && !sMusic.isPlaying)
+            if (!SceneMusic.On && music.Count > 1 && sMusic != null && !sMusic.isPlaying)
             {
                 musicI = (musicI + 1) % music.Count;
                 sMusic.clip = music[musicI];
@@ -7097,8 +7100,12 @@ public partial class FpsGame : MonoBehaviour
 
     int LowAmmo() { return Mathf.Max(5, Mathf.RoundToInt(wpns[curW].mag * 0.25f)); }
 
+    // when the last round left a barrel, which is what turns a street from its night bed to its war bed
+    public static float LastShotAt;
+
     void Shoot()
     {
+        LastShotAt = Time.time;
         if (curW == 4) { MeleeStab(); return; }
         var w = wpns[curW];
         fireCd = w.cd; ammo--; if (ammo == LowAmmo()) PlayFx(cBeep, 0.55f); shotIdx++; recoilIdxT = 0.28f; shotsFired++;
