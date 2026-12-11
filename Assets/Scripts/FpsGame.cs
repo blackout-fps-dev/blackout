@@ -4667,23 +4667,11 @@ public partial class FpsGame : MonoBehaviour
     int lastStepIdx; float breathT;
 
     // weapons
-    class Wpn { public string name; public int mag, reserveMax; public float cd, dmg, reloadTime, spreadBase, kick; public bool auto; }
-    readonly Wpn[] wpns = {
-        // 3.3 s is the measured length of fp_rifle_reload (parsed from the fbx animation curves), and the
-        // clip is driven off this timer, so 2.0 s scrubbed the whole animation onto a shorter timer: it
-        // played about 65% fast and its last frames were cut. The user chose the animation over the speed.
-        new Wpn { name = "RIFLE", mag = 30, reserveMax = 150, cd = 0.085f, dmg = 34f, reloadTime = 3.3f, spreadBase = 0.5f, kick = 0.55f, auto = true },
-        // the TT-33 is the pistol in the hand now, so the numbers are the pistol's: eight in the
-        // magazine and four magazines carried. The reload is 4.667 s because that is the measured length
-        // of the package's Reload_Full clip (read out of TT33_mobile.glb, not estimated), and the clip is
-        // driven off this timer: at the old 3.3 s the whole animation was scrubbed onto a shorter timer,
-        // so it played about 41% fast and its last frames were cut off when the timer ended.
-        new Wpn { name = "PISTOL", mag = 8, reserveMax = 32, cd = 0.20f, dmg = 30f, reloadTime = 4.667f, spreadBase = 0.35f, kick = 0.9f, auto = false },
-        new Wpn { name = "SMG", mag = 32, reserveMax = 160, cd = 0.065f, dmg = 22f, reloadTime = 1.8f, spreadBase = 0.7f, kick = 0.38f, auto = true },
-        new Wpn { name = "SHOTGUN", mag = 6, reserveMax = 36, cd = 0.85f, dmg = 15f, reloadTime = 2.6f, spreadBase = 1.0f, kick = 2.2f, auto = false },
-        new Wpn { name = "KNIFE", mag = 1, reserveMax = 0, cd = 0.62f, dmg = 150f, reloadTime = 0f, spreadBase = 0f, kick = 0.35f, auto = false },
-        new Wpn { name = "SNIPER", mag = 5, reserveMax = 30, cd = 1.15f, dmg = 110f, reloadTime = 2.8f, spreadBase = 0.08f, kick = 2.6f, auto = false },
-        new Wpn { name = "LMG", mag = 75, reserveMax = 225, cd = 0.075f, dmg = 30f, reloadTime = 3.4f, spreadBase = 0.85f, kick = 0.72f, auto = true } };
+    // THE WEAPONS ARE DATA NOW. One WeaponDef per weapon lives in Assets/Scripts/WeaponCatalog.cs, and
+    // every array in this file that used to describe a weapon is built from that one table: the stats here,
+    // the draw time, the hand offsets, the grip, the model length, the sights and the starting ammo. Adding
+    // a weapon is one entry there, not eight lists kept in step here.
+    readonly Wpn[] wpns = WeaponCatalog.WpnTable();
     // weapon attachments, chosen in the loadout screen and applied to the real weapon stats
     bool attScope, attMag, attSup, attGrip; bool attApplied;
     float[] baseMag, baseKick, baseSpread; int[] baseRes;
@@ -4720,11 +4708,11 @@ public partial class FpsGame : MonoBehaviour
         }
         if (mag > wpns[curW].mag) mag = wpns[curW].mag;
     }
-    int curW = 0; readonly int[] ammoW = { 30, 12, 32, 6, 1, 5, 75 }; readonly int[] resW = { 120, 48, 128, 30, 0, 30, 225 };
+    int curW = 0; readonly int[] ammoW = WeaponCatalog.Ammo(); readonly int[] resW = WeaponCatalog.Reserve();
     // How long each weapon takes to come up, by class, in the order of wpns[]. A pistol is quick, an
     // LMG is slow: this is the number that makes a swap a decision instead of a teleport, and it is what
     // the draw animation is divided by, so the hands travel for as long as the timer says.
-    static readonly float[] DrawTime = { 0.55f, 0.30f, 0.48f, 0.72f, 0.28f, 0.78f, 0.68f };
+    static readonly float[] DrawTime = WeaponCatalog.DrawTimes();
     // the slots a man carries, in the order he carries them: 0 primary, 1 sidearm, 2 knife
     int wslot = 0;
     int primaryW = 0;
@@ -4747,7 +4735,7 @@ public partial class FpsGame : MonoBehaviour
         return Mathf.Clamp(w, 0, n - 1);
     }
     public static readonly string[] GunModel = { "M4A1", "Makarov", "Suomi_KP", "Shotgun", "", "Sniper", "Grease_Gun" };
-    public static readonly float[] GunLen = { 1.00f, 0.40f, 0.82f, 1.08f, 0f, 1.28f, 1.06f };
+    public static readonly float[] GunLen = WeaponCatalog.Lens();
     float reloadTotal = 2f; int reloadStage;
     int shotIdx; float recoilIdxT, spreadAdd, spread = 0.5f, hitMarkerT; bool hitKill;
     // how much of the world-holding beat on a kill is left to run, on unscaled time
@@ -5667,16 +5655,8 @@ public partial class FpsGame : MonoBehaviour
     // ================================================================ weapon models
     // The right hand's anchor in weapon space. Every gun model is slid until its own pistol grip
     // lands here, so the gun is held at the grip instead of being centred on its bounding box.
-    public static readonly Vector3[] GunGripAt = {
-        new Vector3(0f, -0.105f, 0.10f),   // M4A1
-        new Vector3(0f, -0.100f, 0.13f),   // Makarov
-        new Vector3(0f, -0.100f, 0.12f),   // Suomi
-        new Vector3(0f, -0.105f, 0.10f),   // Shotgun
-        new Vector3(0f, -0.090f, 0.03f),   // knife handle
-        new Vector3(0f, -0.105f, 0.10f),   // Sniper
-        new Vector3(0f, -0.105f, 0.10f)    // Grease gun
-    };
-    static readonly bool[] TwoHanded = { true, true, true, true, false, true, true };
+    public static readonly Vector3[] GunGripAt = WeaponCatalog.Grips();
+    static readonly bool[] TwoHanded = WeaponCatalog.TwoHanded();
 
     // Where each hand actually closes on each weapon, in weapon space, added to the grip point that
     // FitGun measured from the model.
@@ -5697,34 +5677,10 @@ public partial class FpsGame : MonoBehaviour
     //
     // The knife is the exception. Its handle runs along the blade, so the fist has to be turned 90
     // degrees to close around it, and the handle then sits through the middle of the fist.
-    static readonly Vector3[] HandRightAt = {
-        new Vector3(0.056f, -0.030f, 0.020f),   // M4A1
-        new Vector3(0.048f, -0.024f, 0.018f),   // Makarov
-        new Vector3(0.052f, -0.026f, 0.016f),   // Suomi
-        new Vector3(0.052f, -0.026f, 0.022f),   // Shotgun
-        new Vector3(0.030f, 0.006f, 0.000f),    // Knife
-        new Vector3(0.052f, -0.026f, 0.022f),   // Sniper
-        new Vector3(0.052f, -0.026f, 0.018f)    // Grease gun
-    };
-    static readonly Vector3[] HandRightRot = {
-        new Vector3(16f, 32f, -6f),   // M4A1
-        new Vector3(12f, 28f, -4f),   // Makarov
-        new Vector3(14f, 30f, -6f),   // Suomi
-        new Vector3(14f, 30f, -8f),   // Shotgun
-        new Vector3(90f, -8f, -10f),  // Knife: the fist closes around the handle
-        new Vector3(14f, 30f, -6f),   // Sniper
-        new Vector3(14f, 30f, -6f)    // Grease gun
-    };
+    static readonly Vector3[] HandRightAt = WeaponCatalog.HandRightAt();
+    static readonly Vector3[] HandRightRot = WeaponCatalog.HandRightRot();
     // left hand offset from the measured handguard point, and the pistol's two-handed wrap
-    static readonly Vector3[] HandLeftAt = {
-        new Vector3(-0.046f, -0.016f, 0.000f),   // M4A1
-        new Vector3(-0.048f, -0.044f, 0.020f),   // Makarov: wraps the right hand, not the gun
-        new Vector3(-0.046f, -0.012f, 0.000f),   // Suomi
-        new Vector3(-0.046f, -0.014f, 0.000f),   // Shotgun
-        new Vector3(0f, 0f, 0f),                 // Knife: one hand only
-        new Vector3(-0.046f, -0.014f, 0.000f),   // Sniper
-        new Vector3(-0.046f, -0.014f, 0.000f)    // Grease gun
-    };
+    static readonly Vector3[] HandLeftAt = WeaponCatalog.HandLeftAt();
 
     Vector3 gripNow = new Vector3(0f, -0.105f, 0.10f), foreNow = new Vector3(0f, -0.06f, 0.34f);
 
@@ -5778,8 +5734,8 @@ public partial class FpsGame : MonoBehaviour
     // Where the sight sits on each weapon, in the weapon's own space: above the bore and a little
     // forward of the grip. A table because every gun model was built at a different height, and it is
     // the only thing the aim correction needs to know about the model.
-    static readonly float[] SightRise = { 0.085f, 0.062f, 0.070f, 0.078f, 0.040f, 0.105f, 0.072f };
-    static readonly float[] SightAhead = { 0.26f, 0.20f, 0.22f, 0.24f, 0.18f, 0.30f, 0.22f };
+    static readonly float[] SightRise = WeaponCatalog.SightRise();
+    static readonly float[] SightAhead = WeaponCatalog.SightAhead();
     int sightLogW = -1;
 
     // ADS: the sight goes to the middle of the screen. The gun is built on the centre line, so it
