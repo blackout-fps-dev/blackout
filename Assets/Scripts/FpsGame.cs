@@ -5257,13 +5257,9 @@ public partial class FpsGame : MonoBehaviour
         // again here so a Play pressed late is still written down, and count the frames
         if (s == St.Playing) { BlackoutDiag.TraceOn(40f); playFrames = 0; playTraceLines = 0; }
         state = s;
-        // the menu is a place with its own music: every screen the player reads before the match, and
-        // the ones he reads from the pause card, all sit on the one menu track
         // The theme is the same clip everywhere now, so the only thing left to tell it is when the game
         // is actually frozen: the pause screen, and settings opened from the pause screen.
         BlackoutMusic.SetGamePaused(s == St.Paused || (s == St.Settings && settingsFrom == St.Paused));
-                         || s == St.Map || s == St.MapPick || s == St.Loadout || s == St.Customize
-                         || s == St.IntroVideo;
         if (s != St.Playing && sRun != null) sRun.volume = 0f;
         // IntroVideo is on the running side of this switch on purpose: a paused clock is the one thing
         // that can leave a VideoPlayer sitting on its first frame for the whole clip, and the intro is
