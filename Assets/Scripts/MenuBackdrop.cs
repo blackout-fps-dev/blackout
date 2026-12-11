@@ -28,11 +28,12 @@ public class MenuBackdrop : MonoBehaviour
     // after the screen did
     float shownAt = -1f;
 
-    // BINARY TEST, this build only: with the backdrop off nothing in this file runs at all - no render
-    // texture, no VideoPlayer, no coroutine, no clip copy - and the menus draw the flat dim background
-    // they used before the clip existed. If the menu is alive with this false and hangs with it true,
-    // the video player is the cause and this file is where the fix goes.
-    public const bool Enabled = true;
+    // OFF by his request: the clip behind the menus is gone. With this false nothing in this file runs
+    // at all - no render texture, no VideoPlayer, no coroutine, no clip copy - and every menu draws the
+    // flat dim background instead. It stays a switch rather than a deletion so the clip can come back
+    // without rebuilding the plumbing, and because the decoder is the one thing in the menu that has
+    // ever hung on the phone.
+    public const bool Enabled = false;
 
     // The panel's switch, for the next run: with this set the backdrop is not created, not played and
     // not drawn, and B3Back falls back to the flat dim background. That is the binary test above, but
