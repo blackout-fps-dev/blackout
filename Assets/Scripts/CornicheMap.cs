@@ -39,6 +39,12 @@ public static class CornicheMap
     public static GameObject Build()
     {
         MapKit.Begin("CORNICHE");
+        // The floor under the whole land side, the way every other map has one: this map had none at
+        // all, and the walk, the road and the cafe were drawn as thin boxes with collide=false, so
+        // there was nothing under any of them. One slab at y=0 under everything is the net; the
+        // surfaces themselves carry their own colliders below, so a man stands on the tile he sees
+        // and not five centimetres inside it.
+        MapKit.Slab(X0, X1, WallZ, BuildZ1, "Tile#8E8878", 0f, 0.4f);
         DistrictDoor.Clear();
         StreetCall.Clear();
         Sea();
@@ -130,7 +136,7 @@ public static class CornicheMap
     // ---------------------------------------------------------------- the promenade
     static void Promenade()
     {
-        B(X0, X1, 0f, 0.05f, PromZ, PromEndZ, "Tile#9A9484", false);
+        B(X0, X1, 0f, 0.05f, PromZ, PromEndZ, "Tile#9A9484", true);
         // palms, benches and lamps, spaced so the walk is not a corridor
         int i = 0;
         for (float x = X0 + 6f; x < X1 - 3f; x += 11f, i++)
@@ -203,7 +209,7 @@ public static class CornicheMap
     // ---------------------------------------------------------------- the road
     static void Road()
     {
-        B(X0, X1, 0f, 0.05f, RoadZ0, RoadZ1, "Asphalt#3A3A36", false);
+        B(X0, X1, 0f, 0.05f, RoadZ0, RoadZ1, "Asphalt#3A3A36", true);
         // the centre line, dashed, and the kerb
         for (float x = X0; x < X1; x += 6f)
             B(x, x + 2.6f, 0.05f, 0.07f, -5.35f, -5.15f, "Trim#D8D2C4", false);
@@ -341,7 +347,7 @@ public static class CornicheMap
             if (f == 0)
             {
                 Door(mx - 0.65f, z0 + WT * 0.5f, 0f, 1.3f, 2.35f, 96f, 0f);
-                B(mx - 1.1f, mx + 1.1f, 0f, 0.04f, z0 - 0.9f, z0, "Tile#8E8878", false);
+                B(mx - 1.1f, mx + 1.1f, 0f, 0.04f, z0 - 0.9f, z0, "Tile#8E8878", true);
                 B(mx - 0.16f, mx + 0.16f, 2.5f, 2.62f, z0 - 0.16f, z0, "Lamp#FFDCA8", false);
                 MapKit.Point(new Vector3(mx, 2.5f, z0 - 0.5f), 5f, 0.8f, new Color(1f, 0.85f, 0.65f));
             }
@@ -460,7 +466,7 @@ public static class CornicheMap
     // it, and an outside stair up the side alley to the terrace on the roof.
     static void Cafe()
     {
-        B(CX0, CX1, 0f, 0.04f, CZ0, CZ1, "Tile#8E8878", false);
+        B(CX0, CX1, 0f, 0.04f, CZ0, CZ1, "Tile#8E8878", true);
         // the walls: two sides, the back, and a pier at each end of the open front
         B(CX0, CX0 + 0.4f, 0f, CH, CZ0, CZ1, "Wall#C6BBA2", true);
         B(CX1 - 0.4f, CX1, 0f, CH, CZ0, CZ1, "Wall#C6BBA2", true);
