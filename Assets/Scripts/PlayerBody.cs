@@ -36,6 +36,8 @@ public class PlayerBody : MonoBehaviour
     // Collapsing the head bone leaves a headless neck looking straight down, so it stays off: the
     // layer above is the fix, not this.
     const bool HideHead = false;
+    // true while the arms are on the weapon: CutArms then takes the head only
+    static bool KeepArms;
 
     FpsGame game;
     CharacterController cc;
@@ -102,6 +104,16 @@ public class PlayerBody : MonoBehaviour
         // The cut is what keeps his own body off the lens. If it could not run, the fallback collapses the
         // arm and head bones, which leaves the shoulder cap and the neck exactly where the camera sits, so
         // a body that was not cut is not drawn at all.
+        // the arms stay on the body when the solver can put the hands on the weapon. They still animate:
+        // the clip drives them and the solve only corrects where the hands land, so he walks and turns
+        // with arms instead of with stumps. The head is still cut - that is what keeps the camera out of
+        // a closed skull - and if the solver cannot find the bones the arms are cut as before.
+        BodyArms arms = null;
+        if (game != null)
+        {
+            arms = BodyArms.Attach(h.visual, game);
+            KeepArms = arms != null && arms.ok;
+        }
         CutOk = CutArms(h.visual);
         SetBodyLayer(h.visual, BodyLayer);
         // A body that could not be cut is not drawn at all: shadows only. A layer the camera skips would
@@ -110,7 +122,8 @@ public class PlayerBody : MonoBehaviour
         if (!CutOk) ShadowsOnly(h.visual);
         if (HideHead && h.headBone != null) h.headBone.localScale = Vector3.one * 0.001f;
 
-        Debug.Log("PLAYERBODY ok: model=" + model + " soldier=" + h.soldierMode +
+        Debug.Log("PLAYERBODY ok: model=" + model + " soldier=" + h.soldierMode
+                  + " arms=" + (KeepArms ? "on the weapon" : "cut") +
                   " head=" + (h.headBone != null ? h.headBone.name : "none") + " hideHead=" + HideHead
                   + " dirBlend=" + h.dirBlend + " cut=" + CutOk
                   + " body=" + (CutOk ? "drawn" : "shadows only"));
@@ -220,7 +233,10 @@ public class PlayerBody : MonoBehaviour
                     string n = bones[i].name.ToLowerInvariant();
                     if (n.Contains("shoulder")) continue;   // the shoulder cap is the top of the torso, it stays
                     if (n.Contains("arm") || n.Contains("hand") || n.Contains("thumb") || n.Contains("finger"))
-                    { arm[i] = true; armBones++; }
+                    {
+                        // the arms are only dropped when nothing can hold the weapon with them
+                        if (!KeepArms) { arm[i] = true; armBones++; }
+                    }
                     // the neck stays: it is what is left under the jaw and it is what you see looking down
                     else if (n.Contains("head") || n.Contains("jaw") || n.Contains("eye"))
                     { head[i] = true; headBones++; }

@@ -742,6 +742,10 @@ public partial class FpsGame : MonoBehaviour
         return true;
     }
     public Transform CapCam { get { return cam; } }
+    // the two hands that hold the weapon in the viewmodel. The body's own arms are solved onto these,
+    // so the man under the camera holds the same grip the player sees.
+    public Transform HandRWorld { get { return handR; } }
+    public Transform HandLWorld { get { return handL; } }
     // Capture only: where the player really is in the level that really loaded. The rig used to read
     // a map class's static start, which is the metro's, nineteen metres outside the street map, so
     // every wide frame was shot from outside the level: sky, one building face, no ground.
