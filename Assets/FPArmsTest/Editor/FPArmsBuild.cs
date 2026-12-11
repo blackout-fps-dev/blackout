@@ -184,15 +184,15 @@ public static class FPArmsBuild
             mask = new AvatarMask();
             AssetDatabase.CreateAsset(mask, MaskPath);
         }
-        mask.SetHumanoidBodyPart(AvatarMaskBodyPart.Root, false);
-        mask.SetHumanoidBodyPart(AvatarMaskBodyPart.Body, true);
-        mask.SetHumanoidBodyPart(AvatarMaskBodyPart.Head, false);
-        mask.SetHumanoidBodyPart(AvatarMaskBodyPart.LeftLeg, false);
-        mask.SetHumanoidBodyPart(AvatarMaskBodyPart.RightLeg, false);
-        mask.SetHumanoidBodyPart(AvatarMaskBodyPart.LeftArm, true);
-        mask.SetHumanoidBodyPart(AvatarMaskBodyPart.RightArm, true);
-        mask.SetHumanoidBodyPart(AvatarMaskBodyPart.LeftFingers, true);
-        mask.SetHumanoidBodyPart(AvatarMaskBodyPart.RightFingers, true);
+        mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.Root, false);
+        mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.Body, true);
+        mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.Head, false);
+        mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.LeftLeg, false);
+        mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.RightLeg, false);
+        mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.LeftArm, true);
+        mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.RightArm, true);
+        mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.LeftFingers, true);
+        mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.RightFingers, true);
         EditorUtility.SetDirty(mask);
         AssetDatabase.SaveAssets();
         Debug.Log("FPARMS: mask written, root/head/legs off, body and both arms and fingers on");
