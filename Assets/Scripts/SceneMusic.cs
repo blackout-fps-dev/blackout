@@ -66,6 +66,10 @@ public static class SceneMusic
         Debug.Log("SCENEMUSIC up: " + lastWhy);
     }
 
+    // The music slider, linear, the same curve the other buses use: fx and voice are multiplied into
+    // their source volumes the same way, and master is applied once on the listener.
+    static float MusicVol() { return Mathf.Clamp01(FpsSettings.music); }
+
     public static string Report()
     {
         return "zone=" + cur + " fade=" + fade.ToString("F2") + " vol=" + (aIsCurrent ? a : b).volume.ToString("F2");
@@ -110,7 +114,7 @@ public static class SceneMusic
             var now = aIsCurrent ? a : b;
             var old = aIsCurrent ? b : a;
             float k = fade * fade * (3f - 2f * fade);          // smoothstep, no click at either end
-            if (want != Zone.None) now.volume = Master[(int)want] * Gain[(int)want] * k;
+            if (want != Zone.None) now.volume = Master[(int)want] * Gain[(int)want] * k * MusicVol();
             old.volume = Mathf.Max(0f, old.volume - dt * 0.4f);
             if (old.volume <= 0.001f && old.isPlaying) old.Stop();
         }
@@ -119,6 +123,13 @@ public static class SceneMusic
             var now = aIsCurrent ? a : b;
             now.volume = Mathf.MoveTowards(now.volume, 0f, dt * 0.4f);
             if (now.volume <= 0.001f && now.isPlaying) now.Stop();
+        }
+        else
+        {
+            // The music slider is read every frame, so moving it in the settings screen changes the bed
+            // under it while it plays, the same way the fx and voice sliders act on their own sources.
+            var now = aIsCurrent ? a : b;
+            now.volume = Master[(int)want] * Gain[(int)want] * MusicVol();
         }
     }
 
