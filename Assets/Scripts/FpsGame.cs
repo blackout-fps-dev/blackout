@@ -6507,6 +6507,31 @@ public partial class FpsGame : MonoBehaviour
         Time.timeScale = 0.08f;
     }
 
+    // ---------------------------------------------------------------- damage at range
+    // A round lost nothing on the way out: a rifle took three rounds to drop a man at five metres
+    // and the same three at eighty, and a shotgun still hurt at thirty. Each weapon now keeps its
+    // full number inside its own distance and gives the rest back along a straight line. The floor
+    // is set so the shot count at the far end is the one the weapon should be paying for the range
+    // with: the rifle goes from three rounds to four, the SMG from five to eight, the pistol from
+    // four to six, and the shotgun dies out completely past twenty two metres.
+    // PLAYTEST: every distance and every floor below is a first guess, set by the shot count each
+    // weapon should need at its far end, not by a measured table.
+    float DmgMul(int wi, float dist)
+    {
+        float full, far, floorMul;
+        switch (wi)
+        {
+            case 0: full = 25f; far = 65f; floorMul = 0.85f; break;   // RIFLE   34 -> 28.9, three rounds to four
+            case 1: full = 12f; far = 40f; floorMul = 0.60f; break;   // PISTOL  30 -> 18,   four rounds to six
+            case 2: full = 8f;  far = 32f; floorMul = 0.62f; break;   // SMG     22 -> 13.6, five rounds to eight
+            case 3: full = 4f;  far = 22f; floorMul = 0.30f; break;   // SHOTGUN 15 a pellet -> 4.5
+            case 6: full = 30f; far = 70f; floorMul = 0.88f; break;   // LMG     30 -> 26.4, still four rounds
+            default: return 1f;                                       // KNIFE and SNIPER keep their number
+        }
+        if (dist <= full) return 1f;
+        return Mathf.Lerp(1f, floorMul, Mathf.Clamp01((dist - full) / (far - full)));
+    }
+
     void MeleeStab()
     {
         var w = wpns[curW];
@@ -6672,9 +6697,13 @@ public partial class FpsGame : MonoBehaviour
             if (e != null && e.hp > 0)
             {
                 bool head = hit.collider.gameObject.name == "Head";
-                e.hp -= head ? 100f : w.dmg; e.flash = 0.08f; e.alert = true; Flinch(e, dir);
+                // PLAYTEST: the round did not care how far it had flown. Old: e.hp -= head ? 100f : w.dmg;
+                // A head stays a head at any distance, so only the body takes the curve; a rifle head
+                // shot at seventy metres that stopped killing would read as a broken gun, not as range.
+                float dmg = head ? 100f : w.dmg * DmgMul(curW, hit.distance);
+                e.hp -= dmg; e.flash = 0.08f; e.alert = true; Flinch(e, dir);
                 if (Sfx.I != null) Sfx.I.Hit(head ? 1 : 0, e.hp <= 0);
-                dmgNums.Add(new DmgNum { p = hit.point, v = head ? 100f : w.dmg, t = 0.9f, head = head ? 1f : 0f });
+                dmgNums.Add(new DmgNum { p = hit.point, v = dmg, t = 0.9f, head = head ? 1f : 0f });
                 if (e.h != null && e.hp > 0) e.h.Play(Human.A.Hit); hitMarkerT = 0.18f; hitKill = false; PlayFx(cHit, 0.9f); BloodBurst(hit.point, dir, e.hp <= 0); BloodDecal(hit.point, hit.normal); shotsHit++;
                 Buzz(e.hp <= 0 ? 34 : (head ? 20 : 12));
                 // a headshot is worth the same beat a kill is, whether or not it kills
