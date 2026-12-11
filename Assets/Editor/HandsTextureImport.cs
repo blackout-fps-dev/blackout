@@ -12,8 +12,15 @@ using UnityEngine;
 public static class HandsTextureImport
 {
     const string Dir = "Assets/Resources/Hands/AK74M/textures/";
+    // the pistol package's own arms, taken out of its glb as loose files so they go through this same
+    // pinned import instead of being created by the loader at runtime, which is the path that left them
+    // with no map bound at all
+    const string Tt33Dir = "Assets/Resources/Hands/TT33/";
 
     static readonly string[] Base = { "arms_baseColor.png", "ak74m_baseColor.png" };
+    static readonly string[] Tt33Base = {
+        "tt33_glove_r_albedo.png", "tt33_glove_l_albedo.png", "tt33_sleeve_albedo.png",
+        "tt33_barehand_r_albedo.png", "tt33_barehand_l_albedo.png" };
     static readonly string[] Normal = { "arms_normal.png", "ak74m_normal.png" };
     static readonly string[] Data = { "arms_metallicRoughness.png", "ak74m_metallicRoughness.png", "ak74m_specularf0.png" };
 
@@ -23,6 +30,7 @@ public static class HandsTextureImport
         foreach (var f in Base) n += One(Dir + f, TextureImporterType.Default, true);
         foreach (var f in Normal) n += One(Dir + f, TextureImporterType.NormalMap, false);
         foreach (var f in Data) n += One(Dir + f, TextureImporterType.Default, false);
+        foreach (var f in Tt33Base) n += One(Tt33Dir + f, TextureImporterType.Default, true);
         Debug.Log("HANDSTEX: viewmodel maps pinned, " + n + " reimported");
     }
 

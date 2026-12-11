@@ -19,6 +19,15 @@ using UnityEngine.Playables;
 public class Tt33Rig : MonoBehaviour
 {
     const string ModelPath = "Hands/TT33/TT33_mobile";
+    // The arms are this package's own meshes with this package's own atlas, so the rifle's arm map
+    // cannot be dropped on them: the UVs belong to a different texture. These five are the package's
+    // own albedos, pulled out of the glb into loose files so HandsTextureImport pins them the same way
+    // it pins the rifle's. An arm material with no map bound draws the shader's white, which is the
+    // flat white the phone showed while the rifle's arms were correct.
+    static readonly string[] ArmMapKey = { "glove_black_r", "glove_black_l", "sleeve", "barer", "barel" };
+    static readonly string[] ArmMapFile = {
+        "Hands/TT33/tt33_glove_r_albedo", "Hands/TT33/tt33_glove_l_albedo",
+        "Hands/TT33/tt33_sleeve_albedo", "Hands/TT33/tt33_barehand_r_albedo", "Hands/TT33/tt33_barehand_l_albedo" };
     // the package's own reload cues, in seconds into Reload_Full (Sound_Effects/timings.csv)
     static readonly float[] ReloadCueAt = { 0.90f, 2.15f, 2.96f, 3.25f };
     static readonly string[] ReloadCueName = { "mag_out", "mag_in", "slide_back", "slide_forward" };
@@ -42,6 +51,10 @@ public class Tt33Rig : MonoBehaviour
     int clipsFound, rendBefore, rendAfter, mergedGroups, mergedEaten, mergedEmpty;
     string mergeNote = "";
     Renderer gunRend;
+    // read back on the overlay: how many of the arm maps bound, and what the first one really is
+    int armMapped, armTotal = 5;
+    string armNote = "", armSample = "";
+    Color uniformCol = Color.white;
 
     enum C { Idle, AimIn, AimIdle, AimOut, Fire, AimFire, Reload, Equip }
 
@@ -86,6 +99,7 @@ public class Tt33Rig : MonoBehaviour
     void Build(GameObject pf, Transform cam, Color uniform)
     {
         camT = cam;
+        uniformCol = uniform;
         var inst = Instantiate(pf);
         inst.name = "TT33Model";
         model = inst.transform;
@@ -153,10 +167,13 @@ public class Tt33Rig : MonoBehaviour
         output.SetSourcePlayable(mix);
         graph.Play();
 
-        // the uniform colour has to reach the glove and the sleeve, or the player's hands are a
-        // different colour from the rest of him: the package's arm materials are tinted here, and the
-        // gun's own materials are left exactly as the artist authored them
+        // the arm maps first, then the uniform. The map is the colour the artist authored; the uniform
+        // is a multiplier on it and never a colour the base is lerped towards. Lerping the base 0.55 of
+        // the way to the uniform threw the map away and left the arms flat and pale, which is the white
+        // in the screenshot. The gun's own materials are left exactly as the artist authored them.
         int tinted = 0;
+        armMapped = 0; armNote = ""; armSample = "";
+        var std = Shader.Find("Standard");
         foreach (var r0 in inst.GetComponentsInChildren<Renderer>())
         {
             if (r0 == null) continue;
@@ -165,11 +182,38 @@ public class Tt33Rig : MonoBehaviour
             {
                 if (mats[i] == null) continue;
                 string mn = mats[i].name.ToLowerInvariant();
-                if (mn.Contains("glove") || mn.Contains("sleeve") || mn.Contains("bare") || mn.Contains("nail"))
+                if (!(mn.Contains("glove") || mn.Contains("sleeve") || mn.Contains("bare") || mn.Contains("nail"))) continue;
+                int k = -1;
+                for (int j = 0; j < ArmMapKey.Length; j++) if (mn.Contains(ArmMapKey[j])) { k = j; break; }
+                if (k >= 0)
                 {
-                    mats[i].color = Color.Lerp(mats[i].color, uniform, 0.55f);
-                    tinted++;
+                    var tex = Resources.Load<Texture2D>(ArmMapFile[k]);
+                    if (tex == null)
+                    {
+                        if (armNote.Length < 90) armNote += " miss" + k;
+                    }
+                    else
+                    {
+                        if (mats[i].shader == null || !mats[i].shader.isSupported)
+                        {
+                            if (std != null) mats[i].shader = std;
+                            if (armNote.Length < 90) armNote += " shader" + k;
+                        }
+                        if (mats[i].HasProperty("_BaseColorMap")) mats[i].SetTexture("_BaseColorMap", tex);
+                        mats[i].mainTexture = tex;
+                        if (mats[i].HasProperty("_Metallic")) mats[i].SetFloat("_Metallic", 0f);
+                        if (mats[i].HasProperty("_Glossiness")) mats[i].SetFloat("_Glossiness", 0.35f);
+                        armMapped++;
+                        if (armSample.Length == 0)
+                            armSample = mats[i].name + " " + (mats[i].shader != null ? mats[i].shader.name : "noShader")
+                                + (mats[i].shader != null && mats[i].shader.isSupported ? " sup " : " NOSUP ")
+                                + tex.width + "x" + tex.height;
+                    }
+                    var mul = Color.Lerp(Color.white, uniform, 0.35f);
+                    if (mats[i].HasProperty("_Color")) mats[i].color = new Color(mul.r, mul.g, mul.b, 1f);
+                    else if (mats[i].HasProperty("_BaseColor")) mats[i].SetColor("_BaseColor", new Color(mul.r, mul.g, mul.b, 1f));
                 }
+                tinted++;
             }
         }
 
@@ -188,7 +232,7 @@ public class Tt33Rig : MonoBehaviour
         // the draw-call number the merge has to beat, read off the object rather than guessed
         Debug.Log("TT33: built clips=" + found + "/8 renderers=" + rends + " after_merge=" + after + " material_slots=" + mats2
                   + " muzzle=" + (muzzle != null) + " sights=" + (frontSight != null && rearSight != null)
-                  + " tinted_mats=" + tinted);
+                  + " tinted_mats=" + tinted + " arm_maps=" + armMapped + "/" + armTotal + armNote);
     }
 
     static int CountRenderers(GameObject go)
@@ -411,6 +455,8 @@ public class Tt33Rig : MonoBehaviour
                 "TT33 " + gun,
                 "TT33 en " + en + "/" + tot + " gvis " + (gunRend != null && gunRend.isVisible ? 1 : 0)
                     + " s " + (model != null ? model.localScale.x.ToString("F3") : "?"),
+                "TT33 arm maps " + armMapped + "/" + armTotal + armNote + " uni #" + ColorUtility.ToHtmlStringRGB(uniformCol),
+                "TT33 arm " + (armSample.Length > 0 ? armSample : "none bound"),
             };
         }
     }
