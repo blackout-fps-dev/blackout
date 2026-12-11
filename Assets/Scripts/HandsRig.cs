@@ -314,10 +314,23 @@ public class HandsRig : MonoBehaviour
             {
                 if (r == null || r.sharedMaterial == null) continue;
                 var sh = r.sharedMaterial.shader;
-                if (sh != null && sh.name != "Hidden/InternalErrorShader") return sh;
+                if (sh == null) continue;
+                // THE THREE THINGS THAT DECIDE WHETHER THE VIEWMODEL CAN DRAW AT ALL. A null shader is a
+                // material with no shader; Hidden/InternalErrorShader is a build that stripped the one it was
+                // imported with; and isSupported false is the device refusing it, which no binding code can
+                // fix. One line, once, so the next log answers this instead of a screenshot.
+                if (shaderLogged == 0)
+                {
+                    shaderLogged = 1;
+                    Log("HANDS: shader on the model, first renderer " + r.name + " = " + sh.name
+                        + ", null False, isSupported " + sh.isSupported);
+                }
+                if (sh.name != "Hidden/InternalErrorShader") return sh;
             }
         return ViewShader();
     }
+
+    static int shaderLogged;
 
     // EVERY NAME THE COLOUR MAP GOES BY. mainTexture writes _MainTex, which is what Standard and the legacy
     // shaders read; URP reads _BaseMap and HDRP _BaseColorMap. Setting only the names that exist on the
@@ -409,9 +422,32 @@ public class HandsRig : MonoBehaviour
         for (int i = 0; i < order.Length; i++)
         {
             var s = Shader.Find(order[i]);
+            if (s == null) { Log("HANDS: Shader.Find missed " + order[i] + " (not in this build)"); continue; }
+            Log("HANDS: Shader.Find chose " + s.name + ", isSupported " + s.isSupported);
             if (s != null) return s;
         }
+        Log("HANDS: Shader.Find found none of the fallback list");
         return null;
+    }
+
+    // A MATERIAL ASSET IS A HARD REFERENCE, AND THAT IS THE POINT OF IT. A material built from Shader.Find
+    // leaves the shader unreferenced by any asset, and an unreferenced shader is one the build may strip: the
+    // viewmodel then draws with a missing shader, which on the phone is the white arms and the invisible
+    // rifle. The asset carries the shader into the build by being in it; this only borrows its shader and
+    // then sets the map and the blend mode as before. If the asset is missing or its shader did not survive,
+    // this says so and the old path runs unchanged, so the asset can never be the thing that breaks a build.
+    const string SkinMatPath = "Viewmodel/ViewmodelSkin";
+    static Material ViewMaterialAsset()
+    {
+        var m = Resources.Load<Material>(SkinMatPath);
+        if (m == null) { Warn("HANDS: no material asset at Resources/" + SkinMatPath + ", building the material from Shader.Find"); return null; }
+        if (m.shader == null || m.shader.name == "Hidden/InternalErrorShader")
+        {
+            Warn("HANDS: material asset " + SkinMatPath + " has no usable shader (" + (m.shader == null ? "null" : m.shader.name) + ")");
+            return null;
+        }
+        Log("HANDS: material asset " + SkinMatPath + " carries shader " + m.shader.name + ", isSupported " + m.shader.isSupported);
+        return m;
     }
     // A colour map made in code, for the case where the model's texture file did not come through the
     // build: a material with a null map draws white, and white is the exact thing being fixed.
@@ -596,7 +632,10 @@ public class HandsRig : MonoBehaviour
         // the material was rebuilt on a shader that never reads the map. The renderer's own shader is in the
         // build by definition, so it is tried first and the list is only the fallback.
         var vmShader = ViewShaderOf(inst);
-        if (vmShader == null)
+        // the material asset is looked for before the decision below, because it can rescue the case that branch
+        // exists for: an asset that carries a working shader is a shader the build has.
+        var matAsset = ViewMaterialAsset();
+        if (vmShader == null && matAsset == null)
         {
             // NO SHADER AT ALL. The imported materials used to be kept as they came, and that is the pair
             // that draws a white arm and no rifle at all: a gltf material arrives with no colour map bound
@@ -624,7 +663,8 @@ public class HandsRig : MonoBehaviour
         }
         else
         {
-            var skinMat = new Material(vmShader);
+            if (vmShader == null) vmShader = matAsset.shader;   // rescued by the asset
+            var skinMat = matAsset != null ? new Material(matAsset) : new Material(vmShader);
             skinMat.name = "Skin";
             string skinBound = SetMap(skinMat, skinMap);
             Opaque(skinMat);
@@ -633,7 +673,7 @@ public class HandsRig : MonoBehaviour
             if (skinMat.HasProperty("_Glossiness")) skinMat.SetFloat("_Glossiness", 0.18f);
             if (skinMat.HasProperty("_Color")) skinMat.SetColor("_Color", Color.white);
 
-            var gunMat = new Material(vmShader);
+            var gunMat = matAsset != null ? new Material(matAsset) : new Material(vmShader);
             gunMat.name = "Gun";
             string gunBound = SetMap(gunMat, gunMap);
             Opaque(gunMat);
@@ -659,7 +699,7 @@ public class HandsRig : MonoBehaviour
             }
             if (armMat == null) armMat = skinMat;
             texInfo = "TEX arms " + MapName(skinMap) + " " + TexSize(skinTex) + " gun " + MapName(gunMap) + " " + TexSize(gunTex)
-                    + " | " + vmShader.name + " | " + skinBound + " / " + gunBound;
+                    + " | " + vmShader.name + " sup " + vmShader.isSupported + " | " + skinBound + " / " + gunBound;
             Log("HANDS: material set on " + built + " renderers, shader " + vmShader.name
                 + ", arm map " + MapName(skinMap) + ", gun map " + MapName(gunMap));
         }

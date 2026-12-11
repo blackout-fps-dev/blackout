@@ -126,6 +126,10 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         // They are pinned here on every build, and the build log says what each one really became.
         try { HandsTextureImport.Run(); } catch (System.Exception e) { Debug.LogWarning("HANDSTEX: " + e.Message); }
         try { GradeImport.Run(); } catch (System.Exception e) { Debug.LogWarning("GRADEIMPORT: " + e.Message); }
+        // THE VIEWMODEL'S SHADER IS REACHED ONLY BY Shader.Find, so nothing references it and the build may
+        // strip it. This appends it to Always Included Shaders on whatever GraphicsSettings the machine
+        // generated, and prints the list it ended up with.
+        try { ShaderPin.Run(); } catch (System.Exception e) { Debug.LogWarning("SHADERPIN: " + e.Message); }
         try { BuildTemplateArmsAnimator(); } catch (System.Exception e) { Debug.LogWarning("TPLARMS: " + e.Message); }
         // the soldier's clips are not in the tree as assets: they are baked here from the Mixamo files
         // into Resources, where Models.cs looks for them by name
