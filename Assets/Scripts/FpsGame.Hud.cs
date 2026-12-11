@@ -155,16 +155,26 @@ public partial class FpsGame
     // receiver sits from the eye. Short lines on purpose: it is read off a phone screenshot.
     void DrawHandsDiag(float W, float H)
     {
-        if (handsRig == null) return;
-        var lines = handsRig.Diag;
-        if (lines == null || lines.Length == 0) return;
+        // The owner line comes first, because everything under it describes one rig and a rig that is
+        // switched off still reports itself: the white hands in build 1007 were a readout of the rifle rig
+        // while the pistol package was the thing on screen. Which of the three is drawing is a fact, not a
+        // deduction, so it is printed every frame next to the numbers.
+        var lines = new List<string>();
+        lines.Add("OWNER rig" + (rigInUse ? 1 : 0)
+            + " arms" + (armRoot != null && armRoot.gameObject.activeSelf ? 1 : 0)
+            + " tt" + (tt33 != null && tt33.gameObject.activeSelf ? 1 : 0)
+            + " w" + curW
+            + " vmL " + (vmLight != null ? vmLight.intensity.ToString("F2") + (vmLight.enabled ? "on" : "off") : "none"));
+        if (handsRig != null && handsRig.Diag != null) lines.AddRange(handsRig.Diag);
+        if (tt33 != null && tt33.Diag != null) lines.AddRange(tt33.Diag);
+        if (lines.Count == 0) return;
         float lh = H * 0.022f;
         float pw = W * 0.94f;
         float x = W * 0.012f;
         float y = H * 0.012f + H * 0.20f + H * 0.010f;
-        Fill(new Rect(x, y, pw, lh * lines.Length + H * 0.008f), new Color(0.06f, 0.06f, 0.07f, 0.80f));
+        Fill(new Rect(x, y, pw, lh * lines.Count + H * 0.008f), new Color(0.06f, 0.06f, 0.07f, 0.80f));
         int fs = FS(0.0145f);
-        for (int i = 0; i < lines.Length; i++)
+        for (int i = 0; i < lines.Count; i++)
         {
             Color c = i <= 2 ? new Color(1f, 0.72f, 0.25f) : new Color(0.75f, 1f, 0.8f);
             Txt(new Rect(x + W * 0.010f, y + H * 0.004f + lh * i, pw, lh), lines[i], hSmall, fs, c, TextAnchor.MiddleLeft);

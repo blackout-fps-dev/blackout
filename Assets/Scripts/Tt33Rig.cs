@@ -36,6 +36,12 @@ public class Tt33Rig : MonoBehaviour
     float aimT, fireT, equipT, reloadLast = -1f;
     int cuesFired; bool sightLogged;
     bool built;
+    // Read back on the on-screen overlay, not only in the log. The pistol and its hands went missing in
+    // a build with nothing on screen that said so, and a screenshot from the phone is the only evidence
+    // that survives a build: the counters below are the ones that answer it.
+    int clipsFound, rendBefore, rendAfter, mergedGroups, mergedEaten, mergedEmpty;
+    string mergeNote = "";
+    Renderer gunRend;
 
     enum C { Idle, AimIn, AimIdle, AimOut, Fire, AimFire, Reload, Equip }
 
@@ -159,6 +165,10 @@ public class Tt33Rig : MonoBehaviour
         int after = CountRenderers(inst);
         int rends = 0, mats2 = 0;
         foreach (var r0 in inst.GetComponentsInChildren<Renderer>()) { if (r0 == null) continue; rends++; mats2 += r0.sharedMaterials.Length; }
+        rendBefore = before; rendAfter = after; clipsFound = found;
+        // the frame of the pistol itself, taken after the merge so the line reports what is drawing
+        var gunT = FindByName(inst.transform, "Gun");
+        if (gunT != null) gunRend = gunT.GetComponentInChildren<Renderer>(true);
         built = true;
         // the draw-call number the merge has to beat, read off the object rather than guessed
         Debug.Log("TT33: built clips=" + found + "/8 renderers=" + rends + " after_merge=" + after + " material_slots=" + mats2
@@ -237,6 +247,18 @@ public class Tt33Rig : MonoBehaviour
             var mesh = new Mesh();
             mesh.name = "TT33_" + label + "_" + key;
             mesh.CombineMeshes(combines, true, true);
+            // An empty combine with the sources destroyed afterwards is a pistol that silently vanishes:
+            // the parts are kept, the counter goes up and the overlay says which group did it. If the
+            // combine is fine this costs nothing, and if it is not, the next screenshot says so instead
+            // of the player holding a pair of empty hands.
+            if (mesh.vertexCount == 0)
+            {
+                mergedEmpty++;
+                mergeNote = " EMPTY " + label + "/" + key;
+                Debug.Log("TT33: merge produced an empty mesh for " + label + "/" + key + ", originals kept");
+                Destroy(mesh);
+                continue;
+            }
             var go = new GameObject("TT33_" + label + "_" + key);
             go.transform.SetParent(keepUnder, false);
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
@@ -244,6 +266,7 @@ public class Tt33Rig : MonoBehaviour
             mr.sharedMaterial = group[0].sharedMaterial;
             for (int i = 0; i < group.Count; i++) Destroy(group[i].gameObject);
             eaten += group.Count; made++;
+            mergedGroups++; mergedEaten += group.Count;
         }
         if (made > 0) Debug.Log("TT33: merged " + label + " " + eaten + " meshes into " + made + " (" + label + " by material)");
     }
@@ -341,6 +364,41 @@ public class Tt33Rig : MonoBehaviour
         if (Sfx.I != null) Sfx.I.Tt33("fire");
     }
     public void Equip() { equipT = Length((int)C.Equip); }
+
+    // The pistol's own readout, on the same overlay as the rifle's and with the same rule: it reports
+    // the objects that are drawing, not what the build meant to do.
+    static string TexOf(Material m, string prop)
+    {
+        if (m == null) return "-";
+        if (!m.HasProperty(prop)) return "no" + prop;
+        var t = m.GetTexture(prop);
+        return t == null ? prop + ":none" : t.name + " " + t.width + "x" + t.height;
+    }
+    public string[] Diag
+    {
+        get
+        {
+            string gun = "gun none";
+            if (gunRend != null)
+            {
+                var m = gunRend.sharedMaterial;
+                gun = "gun " + (m != null ? m.name : "NULL")
+                    + " " + (m != null && m.shader != null ? m.shader.name : "noShader")
+                    + (m != null && m.shader != null && m.shader.isSupported ? " sup" : " NOSUP")
+                    + " " + TexOf(m, "_BaseColorMap") + " " + TexOf(m, "_MainTex");
+            }
+            int en = 0, tot = 0;
+            var all = model != null ? model.GetComponentsInChildren<Renderer>(true) : null;
+            if (all != null) for (int i = 0; i < all.Length; i++) { if (all[i] == null) continue; tot++; if (all[i].enabled) en++; }
+            return new string[] {
+                "TT33 built " + (built ? 1 : 0) + " clips " + clipsFound + "/8 rend " + rendBefore + "->" + rendAfter,
+                "TT33 merge " + mergedGroups + "grp " + mergedEaten + "eaten " + mergedEmpty + "empty" + mergeNote,
+                "TT33 " + gun,
+                "TT33 en " + en + "/" + tot + " gvis " + (gunRend != null && gunRend.isVisible ? 1 : 0)
+                    + " s " + (model != null ? model.localScale.x.ToString("F3") : "?"),
+            };
+        }
+    }
 
     void OnDestroy() { if (graph.IsValid()) graph.Destroy(); }
 }
