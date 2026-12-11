@@ -694,7 +694,7 @@ public class HandsRig : MonoBehaviour
                 else Log("HANDS: rifle mesh estimate " + world.ToString("F3") + " m, too small to scale from, waiting for the drawn size");
             }
         }
-        if (scaleRoot != null) scaleRoot.localScale = Vector3.one * modelScale;
+        WriteScale();          // the build-time estimate goes through the one writer too
 
         // the night level leaves the viewmodel in shadow, so the hands read as black gloves even with the
         // right material on them: a short range light on the camera puts light on the gun and the hands
@@ -905,14 +905,26 @@ public class HandsRig : MonoBehaviour
         Apply(g, false);
     }
 
+    // ONE WRITER FOR THE MODEL'S SCALE. Two numbers decide how big the model is drawn: the grip pose's own
+    // factor, and the normalisation measured from the drawn size. Each of them used to write
+    // scaleRoot.localScale itself, and two writers on one transform is the defect class that produced the
+    // frame-rate jitter in Place(). The drawn size is now the product of the two numbers this class owns and
+    // this is the only statement that reaches the transform: Apply() changes the pose, the build-time
+    // estimate and CheckDrawnSize() change the normalisation, and every one of them calls here.
+    void WriteScale()
+    {
+        if (scaleRoot == null) return;
+        scaleRoot.localScale = Vector3.one * (Poses[(int)shown].scale * modelScale);
+    }
+
     void Apply(Grip g, bool instant)
     {
         var p = Poses[(int)g];
         fromPos = transform.localPosition; fromEul = transform.localEulerAngles;
         toPos = p.pos; toEul = p.eul;
-        if (scaleRoot != null) scaleRoot.localScale = Vector3.one * (p.scale * modelScale);
         blendT = instant ? 1f : 0f;
         shown = g;
+        WriteScale();          // the grip's own factor, through the one writer
         // the model's rifle is drawn for the rifle grip only: the game's rifle mesh steps aside for it,
         // and for the other weapons there is exactly one weapon in the frame
         SetRifleVis();
@@ -1186,7 +1198,7 @@ public class HandsRig : MonoBehaviour
         // arms were scaled against it. An AK-74M with the stock out is 0.94 m, and that is what the viewmodel
         // is now scaled to.
         modelScale = Mathf.Clamp(RifleLen / modelLen, 0.0002f, 8f);
-        scaleRoot.localScale = Vector3.one * (Poses[(int)shown].scale * modelScale);
+        WriteScale();          // the measured normalisation, through the one writer
         sizeInfo = "LEN " + Short(gunBody.name) + " model " + modelLen.ToString("F2") + "m -> " + RifleLen.ToString("F2") + "m, rig x"
                  + rigK.ToString("F2") + ", scale " + modelScale.ToString("F4");
         Log("HANDS: drawn rifle (" + gunBody.name + ") " + drawn.ToString("F2") + " m in the world, rig scale " + rigK.ToString("F3")
