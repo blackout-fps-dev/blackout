@@ -63,6 +63,12 @@ public partial class FpsGame : MonoBehaviour
         // the street police: an ally with a post. He stands there until a shot is fired close enough
         // to hear, runs at it, and goes back when the street is quiet again.
         public bool police; public Vector3 postPos; public float policeCalm;
+        // THE SQUAD'S LOADOUT. Which weapon is in his hands, what is in each of them, when the one in
+        // his hands is ready, and the grenades he carries. Enemies leave all of this alone: their
+        // weapon comes from their class, and they never choose.
+        public int aw, awPrimary, nades; public float awDraw, awReload; public int[] awMag, awRes;
+        public float woundT;
+        public bool downed, dragging, squadGone; public float downT, reviveProg;
         // A MAN WAITING IN A FLAT. post is the spot inside the room he holds, postFace the doorway he
         // watches, and the flags are the whole of his state: engaged means the flat is a fight now,
         // out means he has been pushed out of it and belongs to the street machine again.
@@ -1748,6 +1754,7 @@ public partial class FpsGame : MonoBehaviour
         int teamIdx = e.team == TeamPlayer ? i : i - AllyCount;
         e.temper = teamIdx < Mathf.RoundToInt(PerTeam * AggressiveShare) ? 0 : 1;
         e.spd = e.temper == 0 ? 3.7f : 3.05f;
+        if (e.team == TeamPlayer) InitAllyLoadout(e);
         Human hm = null;
         try
         {
@@ -1855,6 +1862,7 @@ public partial class FpsGame : MonoBehaviour
         Debug.Log("ENEMY revive " + (e.t != null ? e.t.name : "?") + " hp=" + e.hp.ToString("0") + " maxHp=" + e.maxHp.ToString("0"));
         e.gy = e.t.position.y; e.snap = true; e.navTo = -1; e.stepAcc = 0f;
         e.st = AIState.Advance; e.stT = 0f; e.think = 0f; e.nadeCd = UnityEngine.Random.Range(6f, 16f); e.lastSeen = 99f; e.cover = Vector3.zero; e.lastKnown = e.home; e.flankSide = UnityEngine.Random.value < 0.5f ? -1 : 1;
+        if (e.awMag != null) RefillAllyLoadout(e);
         e.target = -1; e.shootCd = UnityEngine.Random.Range(0.6f, 1.6f); e.voiceCd = 0f;
         e.aware = 0f; e.hearT = -99f; e.hearLoud = 0f; e.react = 0f; e.canSee = false; e.senseT = 0f;
         e.mag = MagFor(e.cls); e.burst = BurstFor(e.cls); e.reloadT = 0f; e.burstGap = 0f;
@@ -2853,8 +2861,268 @@ public partial class FpsGame : MonoBehaviour
     static readonly float[] AllyAngle = { 140f, 220f, 90f, 270f };
     const float AllyRing = 4.5f, AllyLeash = 12f, AllySight = 34f;
 
+    // ---------------------------------------------------------------- the squad's loadout
+    // The player's side is not four men with one rifle each: every one of them carries a primary, a
+    // pistol, a knife and two grenades, and picks from that loadout by the fight in front of him.
+    // PLAYTEST: the draw times are Mohammed's numbers and nothing fires before its weapon is up.
+    // Old value: no weapon choice at all - an ally fired a tracer every 1.2-2.4 s with the same gun.
+    static readonly float[] AllyDraw = { 0.55f, 0.30f, 0.48f, 0.72f, 0.28f, 0.78f, 0.55f };  // wpns order
+    const int W_RIFLE = 0, W_PISTOL = 1, W_SMG = 2, W_SHOTGUN = 3, W_KNIFE = 4, W_SNIPER = 5;
+    // PLAYTEST: all new numbers. Knife at 2.2 m, close range 9 m, grenade between 12 and 26 m at two
+    // men inside 6 m of each other, never within 9 m of a mate or 8 m of the player.
+    const float AllyKnifeRange = 2.2f, AllyCloseRange = 9f;
+    const float AllyNadeMin = 12f, AllyNadeMax = 26f, AllyNadeCluster = 6f;
+    // A SQUAD ROUND WOUNDS. Mohammed's rule: the squad softens a man and the player is the one who
+    // finishes him. The floor lives in HitBot, which is the only place hp goes down, so no call site
+    // can route around it and a stray squad round can never be a kill.
+    // PLAYTEST: new - an ally's round used to do no damage at all, and before that it was placed
+    // 0.9-1.7 m to the side of the man it was aimed at. 6 hp and a 0.5 damage share are first guesses.
+    const float SquadHpFloor = 6f, AllyDmgShare = 0.5f, AllyWoundSlow = 7f;
+
+    // ---------------------------------------------------------------- downed, dragged, revived
+    // A squad mate does not die and does not come back from the reserve. Lethal damage puts him on
+    // the ground: hurt, calling for help, still on the field and still counted among the living, and
+    // only the player can bring him back. The bleedout is the clock that makes reviving urgent.
+    // PLAYTEST: new - old value: a squad mate died like an enemy and was redeployed from the reserve.
+    const float BleedoutSecs = 90f;
+    // REVIVE IS A HOLD, Battlefield 3 style: eight pulses of the context button, a third of a second
+    // each, 2.8 s in total, with the progress on screen over the man. He gets up on 45 hp, so a
+    // revived man is back in the fight and not whole.
+    // PLAYTEST: new - old value: a squad mate could not be revived at all.
+    const int RevivePulses = 8;
+    const float RevivePulseSecs = 0.35f, ReviveHp = 45f, ReviveReach = 2.5f;
+
+    void InitAllyLoadout(Enemy e)
+    {
+        e.awMag = new int[wpns.Length]; e.awRes = new int[wpns.Length];
+        // a cautious man carries the rifle and stays at range, an aggressive one carries the shotgun
+        // and closes. Both carry the pistol, the knife and two grenades.
+        e.awPrimary = e.temper == 0 ? W_SHOTGUN : W_RIFLE;
+        for (int i = 0; i < wpns.Length; i++) { e.awMag[i] = wpns[i].mag; e.awRes[i] = wpns[i].reserveMax; }
+        e.awMag[W_KNIFE] = 1; e.awRes[W_KNIFE] = 0;
+        e.aw = e.awPrimary; e.nades = 2; e.awDraw = 0f; e.awReload = 0f;
+    }
+
+    void RefillAllyLoadout(Enemy e)
+    {
+        for (int i = 0; i < wpns.Length && i < e.awMag.Length; i++) { e.awMag[i] = wpns[i].mag; e.awRes[i] = wpns[i].reserveMax; }
+        e.awMag[W_KNIFE] = 1; e.awRes[W_KNIFE] = 0;
+        e.aw = e.awPrimary; e.nades = 2; e.awDraw = 0f; e.awReload = 0f;
+    }
+
+    void AllyReload(Enemy e) { e.awReload = Mathf.Max(0.6f, wpns[e.aw].reloadTime * 0.9f); }
+
+    void AllySwitch(Enemy e, int w)
+    {
+        e.aw = w; e.awDraw = w < AllyDraw.Length ? AllyDraw[w] : 0.55f;
+        // the held model is the only silhouette a player can read at distance: the knife is stowed,
+        // the pistol reads smaller in the same hand, the long guns are full size
+        if (e.h != null && e.h.gun != null)
+            e.h.gun.transform.localScale = Vector3.one * (w == W_KNIFE ? 0.001f : w == W_PISTOL ? 0.62f : 1f);
+        if (actLogs < 220) { actLogs++; Debug.Log("ALLY WEAPON " + e.t.name + " " + wpns[w].name + (e.temper == 0 ? " aggressive" : " cautious")); }
+    }
+
+    // THE DECISION TABLE. Range first, then the magazine, then temperament, and never a swap in the
+    // middle of a firefight unless the weapon in his hands is empty.
+    void AllyWeaponTick(Enemy e, float dt, Enemy foe, float fd, bool seeFoe)
+    {
+        if (e.awMag == null) return;
+        if (e.awDraw > 0f) e.awDraw = Mathf.Max(0f, e.awDraw - dt);
+        if (e.awReload > 0f)
+        {
+            e.awReload -= dt;
+            if (e.awReload <= 0f)
+            {
+                int take = Mathf.Min(wpns[e.aw].mag - e.awMag[e.aw], e.awRes[e.aw]);
+                e.awMag[e.aw] += take; e.awRes[e.aw] -= take;
+            }
+            return;
+        }
+        bool contact = Time.time - e.firedAt < 2.4f || Time.time - e.shotAtT < 1.5f;
+        int want = e.aw;
+        if (e.awMag[e.aw] <= 0 && e.aw != W_KNIFE)
+        {
+            // EMPTY FORCES THE SWITCH. Reload if there is anything to reload, otherwise the pistol,
+            // otherwise the knife: he is never left standing with nothing in his hands.
+            if (e.awRes[e.aw] > 0) { AllyReload(e); return; }
+            want = (e.aw != W_PISTOL && e.awMag[W_PISTOL] > 0) ? W_PISTOL : W_KNIFE;
+        }
+        else if (seeFoe && foe != null && !contact)
+        {
+            bool behind = Vector3.Dot(foe.t.forward, (e.t.position - foe.t.position).normalized) > 0.3f;
+            if (fd < AllyKnifeRange && (behind || e.temper == 0)) want = W_KNIFE;
+            else if (fd < AllyCloseRange) want = (e.awPrimary == W_SHOTGUN || e.temper == 0) ? W_SHOTGUN : W_SMG;
+            else want = e.awPrimary;
+            // PLAYTEST: 3 m of slack so he does not swap back and forth across the 9 m line. Old value:
+            // no loadout at all. A weapon already suited to the range by this margin is kept.
+            if (e.aw == W_SMG && fd <= AllyCloseRange + 3f) want = W_SMG;
+            else if (e.aw == W_SHOTGUN && fd <= AllyCloseRange + 4f) want = W_SHOTGUN;
+        }
+        else if (!seeFoe && e.aw != e.awPrimary && Time.time - e.firedAt > 3f)
+            want = e.awPrimary;                                   // the fight is over, back to the primary
+        if (want != e.aw) AllySwitch(e, want);
+    }
+
+    // A GRENADE IS FOR MEN BEHIND SOMETHING. Two of them inside six metres of each other, out of his
+    // own line of sight, with no mate inside nine metres of where it lands and not at the player's feet.
+    void AllyNade(Enemy e, Enemy foe, float fd)
+    {
+        if (e.nades <= 0 || Time.time < e.nadeCd || foe == null || cc == null) return;
+        if (fd < AllyNadeMin || fd > AllyNadeMax) return;
+        if (Time.time - e.firedAt > 6f) return;        // no grenade into a street that has gone quiet
+        int n = 0; Vector3 c = Vector3.zero;
+        foreach (var o in enemies)
+        {
+            if (o.hp <= 0f || o.team == e.team || !o.t.gameObject.activeSelf) continue;
+            if (Vector3.Distance(o.t.position, foe.t.position) > AllyNadeCluster) continue;
+            n++; c += o.t.position;
+        }
+        if (n < 2) return;
+        c /= n;
+        // they have to be behind cover: a grenade at men standing in the open is a wasted grenade
+        if (SeesFree(e.t.position + Vector3.up * 1.5f, c + Vector3.up * 1.0f, e, 60f, 60f)) return;
+        // PLAYTEST: the blast reaches 9 m for soldiers and 8 m for the player, and the fuse runs 2.6 s,
+        // so the ground has to be clear by more than that: a mate walking in must not be caught.
+        foreach (var a in enemies)
+            if (a.team == e.team && a.hp > 0f && Vector3.Distance(a.t.position, c) < 13f) return;
+        if (Vector3.Distance(cc.transform.position, c) < 11f) return;
+        var go = new GameObject("Grenade");
+        var body = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        Destroy(body.GetComponent<Collider>());
+        body.transform.SetParent(go.transform, false);
+        body.transform.localScale = new Vector3(0.075f, 0.042f, 0.075f);
+        body.GetComponent<Renderer>().sharedMaterial = matGren;
+        body.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        Vector3 from = e.t.position + Vector3.up * 1.4f + e.t.forward * 0.35f;
+        go.transform.position = from;
+        grenades.Add(new Gren { t = go.transform, v = (c - from) / 1.15f + Vector3.up * 3.4f, fuse = 2.6f });
+        e.nades--; e.nadeCd = Time.time + UnityEngine.Random.Range(35f, 55f);
+        SoldierVoice.Say(SoldierVoice.Line.Grenade);
+        if (actLogs < 220) { actLogs++; Debug.Log("ALLY NADE " + e.t.name + " at " + n + " men behind cover"); }
+    }
+
+    // THE PLAYER'S HANDS. Press the context button at a man on the ground and he takes hold of him;
+    // press it again and he lets go. The body follows a step behind his shoulder, on the floor, so he
+    // can pull it out of the open and behind a wall instead of reviving it where it fell.
+    bool GrabDowned()
+    {
+        if (dragging != null) { ReleaseDrag(); return true; }
+        Enemy best = null; float bd = 2.6f;
+        foreach (var o in enemies)
+        {
+            if (!o.downed || !o.t.gameObject.activeSelf) continue;
+            float d = Vector3.Distance(o.t.position, cc.transform.position);
+            if (d < bd) { bd = d; best = o; }
+        }
+        if (best == null) return false;
+        dragging = best; best.dragging = true;
+        if (Sfx.I != null) Sfx.I.Gear();
+        if (actLogs < 220) { actLogs++; Debug.Log("SQUAD DRAG " + best.t.name + " grabbed at " + bd.ToString("0.0") + " m"); }
+        return true;
+    }
+
+    void ReleaseDrag()
+    {
+        if (dragging == null) return;
+        dragging.dragging = false;
+        dragging = null;
+    }
+
+    void DragTick(float dt)
+    {
+        if (dragging == null) return;
+        if (!dragging.downed || !dragging.t.gameObject.activeSelf) { dragging = null; return; }
+        var pp = cc.transform.position;
+        // he lets go if he walks off without releasing, or if the body is left behind
+        if (Vector3.Distance(pp, dragging.t.position) > 3.6f) { ReleaseDrag(); return; }
+        var fwd = cc.transform.forward; fwd.y = 0f;
+        if (fwd.sqrMagnitude < 0.01f) fwd = Vector3.forward; else fwd.Normalize();
+        var want = pp - fwd * 1.15f + cc.transform.right * 0.28f;
+        if (Physics.Raycast(want + Vector3.up * 2f, Vector3.down, out var hh, 4f, NavMask, QueryTriggerInteraction.Ignore)) want = hh.point;
+        // the body is pulled, not teleported: it eases to the spot so a fast turn does not snap it
+        dragging.t.position = Vector3.Lerp(dragging.t.position, want + Vector3.up * 0.02f, Mathf.Clamp01(dt * 9f));
+        var look = pp - dragging.t.position; look.y = 0f;
+        if (look.sqrMagnitude > 0.04f)
+            dragging.t.rotation = Quaternion.Slerp(dragging.t.rotation, Quaternion.LookRotation(look.normalized), Mathf.Clamp01(dt * 6f));
+    }
+
+    Enemy NearestDowned(float reach)
+    {
+        Enemy best = null; float bd = reach;
+        if (cc == null) return null;
+        foreach (var o in enemies)
+        {
+            if (!o.downed || !o.t.gameObject.activeSelf) continue;
+            float d = Vector3.Distance(o.t.position, cc.transform.position);
+            if (d < bd) { bd = d; best = o; }
+        }
+        return best;
+    }
+
+    // THE HOLD. Eight pulses, a click on each, and the bar over the man fills. Let go and the work
+    // he has already done drains back out, so leaving him half-done is not a free revive later.
+    void ReviveTick(float dt, bool held)
+    {
+        var near = dragging != null ? null : NearestDowned(ReviveReach);
+        if (held && near != null)
+        {
+            reviving = near;
+            near.reviveProg += dt;
+            int heard = Mathf.FloorToInt(near.reviveProg / RevivePulseSecs);
+            if (heard > reviveHeard) { reviveHeard = heard; if (Sfx.I != null) Sfx.I.Gear(); }
+            if (near.reviveProg >= RevivePulses * RevivePulseSecs) { Revive(near); }
+        }
+        else
+        {
+            if (reviving != null && reviving.downed && reviving.reviveProg > 0f)
+                reviving.reviveProg = Mathf.Max(0f, reviving.reviveProg - dt * 0.5f);
+            reviving = null; reviveHeard = 0;
+        }
+    }
+
+    void Revive(Enemy v)
+    {
+        v.downed = false; v.dragging = false; v.reviveProg = 0f; v.downT = 0f;
+        v.hp = ReviveHp; v.alert = true; v.shootCd = 1.2f; v.cur = 0f;
+        if (v.col != null) v.col.enabled = true;
+        if (v.hcol != null) v.hcol.enabled = true;
+        if (v.h != null) v.h.Revive();
+        Say(v, cCallMove, 1f, 0f);
+        reviving = null; reviveHeard = 0;
+        if (actLogs < 220) { actLogs++; Debug.Log("SQUAD REVIVED " + v.t.name + " at " + ReviveHp.ToString("0") + " hp"); }
+    }
+
+    void Down(Enemy v)
+    {
+        v.downed = true; v.dragging = false; v.hp = 1f; v.downT = BleedoutSecs; v.reviveProg = 0f;
+        v.cur = 0f; v.alert = false; v.wantCover = false; v.cover = Vector3.zero; v.peek = Vector3.zero;
+        v.awDraw = 0f; v.awReload = 0f; v.shootCd = 1f;
+        if (v.h != null) v.h.Down();
+        if (v.col != null) v.col.enabled = false;
+        if (v.hcol != null) v.hcol.enabled = false;
+        Say(v, voicePain, 1f, 0f);
+        // one call, from the one place a squadmate goes down: the squad reports it
+        SoldierVoice.Say(SoldierVoice.Line.ManDown);
+        if (actLogs < 220) { actLogs++; Debug.Log("SQUAD DOWN " + v.t.name + " bleedout " + BleedoutSecs.ToString("0") + " s"); }
+    }
+
+    // The clock on the ground. He calls for help, he bleeds, and at zero he is gone for good.
+    void DownTick(Enemy e, float dt)
+    {
+        e.downT -= dt;
+        if (UnityEngine.Random.value < dt * 0.14f) Say(e, voicePain, 0.9f, 5f);
+        if (e.downT <= 0f)
+        {
+            e.downed = false; e.squadGone = true; e.hp = 0f; e.deadT = 0f;
+            if (e.h != null) e.h.downed = false;
+            if (actLogs < 220) { actLogs++; Debug.Log("SQUAD LOST " + e.t.name + " bled out"); }
+        }
+    }
+
     void AllyTick(Enemy e, float dt, Vector3 ep, Vector3 eye)
     {
+        // a man on the ground runs nothing: no slot, no weapon, no fire
+        if (e.downed) { DownTick(e, dt); return; }
         if (e.h == null || cc == null) return;
         if (e.st != AIState.Escort) { e.st = AIState.Escort; e.stT = 0f; }
         e.stT += dt;
@@ -2869,7 +3137,11 @@ public partial class FpsGame : MonoBehaviour
 
         int slot = e.allySlot < 0 ? 0 : (e.allySlot & 3);
         var dirSlot = Quaternion.Euler(0f, AllyAngle[slot], 0f) * fwd;
-        var slotPos = e.alert ? pp + dirSlot * AllyRing : e.home;
+        // PLAYTEST: temperament was a speed difference and nothing else (old value: every ally kept the
+        // same 4.5 m ring). An aggressive man works at 3.4 m and a cautious one at 6.1 m, so the pair
+        // reads as two different soldiers from the player's shoulder.
+        float ring = AllyRing * (e.temper == 0 ? 0.75f : 1.35f);
+        var slotPos = e.alert ? pp + dirSlot * ring : e.home;
         RaycastHit gh;
         if (Physics.Raycast(slotPos + Vector3.up * 4f, Vector3.down, out gh, 9f, NavMask)) slotPos = gh.point;
 
@@ -2881,9 +3153,26 @@ public partial class FpsGame : MonoBehaviour
             if (dd < fd) { fd = dd; foe = o; }
         }
         bool seeFoe = foe != null && fd < AllySight && SeesFree(eye, foe.t.position + Vector3.up * 1.15f, e, AllySight, 80f);
+        AllyWeaponTick(e, dt, foe, fd, seeFoe);
+        bool weaponUp = e.awDraw <= 0f && e.awReload <= 0f;
+        // a grenade is for the men he cannot see, so it is asked for outside the sight test
+        if (weaponUp) AllyNade(e, foe, fd);
 
         float toSlot = Vector3.Distance(ep, slotPos);
         bool move = toSlot > (e.alert ? 2f : 2.5f) || Vector3.Distance(ep, pp) > AllyLeash;
+        // THE TEMPERAMENT SHOWS IN THE DISTANCE HE KEEPS. An aggressive man walks at the enemy until he
+        // is inside twelve metres; a cautious one gives ground back toward the player rather than let a
+        // rifleman close on him. Nothing else about the two differs.
+        if (seeFoe && foe != null && e.alert)
+        {
+            var toFoe = foe.t.position - ep; toFoe.y = 0f;
+            if (toFoe.sqrMagnitude > 0.04f)
+            {
+                toFoe.Normalize();
+                if (e.aw == W_KNIFE || (e.temper == 0 && fd > 12f && fd < AllySight)) { slotPos = ep + toFoe * 4f; move = true; }
+                else if (e.temper == 1 && fd < 9f) { slotPos = pp + dirSlot * (AllyRing * 1.5f); move = true; }
+            }
+        }
         var goal = slotPos;
         if (move)
         {
@@ -2972,7 +3261,8 @@ public partial class FpsGame : MonoBehaviour
             if (look.sqrMagnitude > 0.04f)
                 e.t.rotation = Quaternion.Slerp(e.t.rotation, Vector3.Dot(look, look) > 0f ? Quaternion.LookRotation(look.normalized) : e.t.rotation, Mathf.Clamp01(dt * 8f));
             e.shootCd -= dt;
-            if (e.shootCd <= 0f) { e.shootCd = UnityEngine.Random.Range(1.2f, 2.4f); AllyFire(e, foe); ShotHeard(e.t.position); }
+            bool canHit = e.aw != W_KNIFE || fd <= AllyKnifeRange;
+            if (weaponUp && canHit && e.shootCd <= 0f) { AllyFire(e, foe); ShotHeard(e.t.position); }
         }
 
         float sp = (e.t.position - e.lastPos).magnitude / Mathf.Max(dt, 0.0001f);
@@ -2989,7 +3279,8 @@ public partial class FpsGame : MonoBehaviour
         e.lastPos = e.t.position;
         e.src.volume = Mathf.Clamp01(FpsSettings.voice) * 0.85f;
         e.h.blendSpeed = sp;
-        e.h.SetBase(sp > 0.6f ? Human.A.Run : (seeFoe ? Human.A.Aim : Human.A.Idle));
+        // a man drawing a weapon or reloading has it down, which is the visible cost of the switch
+        e.h.SetBase(sp > 0.6f ? Human.A.Run : (!weaponUp ? Human.A.Idle : seeFoe ? Human.A.Aim : Human.A.Idle));
     }
 
     // A warning shot: the muzzle, the tracer and the crack are real, and the round is placed a metre
@@ -2997,18 +3288,56 @@ public partial class FpsGame : MonoBehaviour
     // than at him, and it cannot kill because nothing here is ever resolved as a hit.
     void AllyFire(Enemy e, Enemy foe)
     {
-        if (e.h == null || foe == null) return;
+        if (e.h == null || foe == null || e.awMag == null) return;
+        int w = e.aw;
+        e.firedAt = Time.time;
+        // THE KNIFE IS NOT A SHOT. At contact range he lunges: no tracer, no muzzle flash, and the
+        // sound is his boots and his breath, not a rifle.
+        if (w == W_KNIFE)
+        {
+            e.h.Play(Human.A.Shoot);
+            HearNoise(e.t.position, 12f, 0.35f);
+            e.shootCd = UnityEngine.Random.Range(0.7f, 1.1f);
+            if (UnityEngine.Random.value < 0.8f)
+            {
+                var chest = foe.t.position + Vector3.up * 1.15f;
+                HitBot(foe, wpns[w].dmg * AllyDmgShare, chest, (chest - e.t.position).normalized, e);
+            }
+            return;
+        }
+        // BURST SIZED BY THE WEAPON: five from an SMG, three from a rifle, one from a shotgun, a pistol
+        // or a sniper. The rounds leave together and the weapon's own cooldown is what the burst costs.
+        int rounds = w == W_SMG ? 5 : (w == W_RIFLE ? 3 : 1);
+        rounds = Mathf.Min(rounds, Mathf.Max(1, e.awMag[w]));
         var muz = e.h.gun != null ? e.h.gun.transform.Find("Muzzle") : null;
-        var side = Vector3.Cross(Vector3.up, (foe.t.position - e.t.position).normalized);
-        float off = UnityEngine.Random.Range(0.9f, 1.7f) * (UnityEngine.Random.value < 0.5f ? -1f : 1f);
-        var aim = foe.t.position + Vector3.up * 1.15f + side * off + new Vector3(0f, UnityEngine.Random.Range(-0.25f, 0.25f), 0f);
         var mz = muz != null ? muz.position : e.t.position + Vector3.up * 1.2f + e.t.forward * 0.3f;
-        AddTracer(mz, aim, 0.07f, 0.26f);
-        SpawnGlow(mz, 0.9f, 2.4f, 0.18f, new Color(1f, 0.88f, 0.55f, 1f), false);
+        // PLAYTEST: the round lands ON the man now. Old value: 0.9-1.7 m to the side, so a partner's
+        // fire was a light show. 0.18 m of visual jitter is the tracer only - the damage point is his
+        // chest, and HitBot's floor is what keeps it a wound.
+        float spread = w == W_SHOTGUN ? 0.34f : (w == W_SMG ? 0.26f : (w == W_PISTOL ? 0.14f : 0.18f));
+        for (int i = 0; i < rounds; i++)
+        {
+            var side = Vector3.Cross(Vector3.up, (foe.t.position - e.t.position).normalized);
+            float off = UnityEngine.Random.Range(0.9f, 1.7f) * spread * (UnityEngine.Random.value < 0.5f ? -1f : 1f);
+            var aim = foe.t.position + Vector3.up * 1.15f + side * off + new Vector3(0f, UnityEngine.Random.Range(-0.18f, 0.18f), 0f);
+            AddTracer(mz, aim, 0.07f, w == W_SNIPER ? 0.4f : 0.26f);
+            SpawnGlow(mz, w == W_SHOTGUN ? 1.2f : 0.9f, w == W_SHOTGUN ? 3.2f : 2.4f, 0.18f, new Color(1f, 0.88f, 0.55f, 1f), false);
+        }
         SpawnGlow(mz, 0.5f, 1.4f, 0.3f, new Color(1f, 0.62f, 0.22f, 0.85f), true);
+        e.awMag[w] -= rounds;
         e.h.Play(Human.A.Shoot);
         if (cc != null) PlayGunAt(e, EnemyShot(Vector3.Distance(e.t.position, cc.transform.position)), 0.7f);
         HearNoise(e.t.position, 34f, 0.75f);
+        // the burst costs the weapon's own cooldown, then he pauses: a cautious man pauses longer
+        e.shootCd = wpns[w].cd * rounds + UnityEngine.Random.Range(0.5f, 1.4f) + (e.temper == 0 ? 0f : 0.45f);
+        // and the burst can land. The damage goes through HitBot like every other round in the game,
+        // so it carries the floor with it: he can be brought to 6 hp and no further.
+        float land = w == W_SHOTGUN ? 0.8f : w == W_KNIFE ? 0.8f : w == W_SMG ? 0.5f : 0.6f;
+        if (UnityEngine.Random.value < land)
+        {
+            var chest = foe.t.position + Vector3.up * 1.15f;
+            HitBot(foe, wpns[w].dmg * AllyDmgShare, chest, (chest - e.t.position).normalized, e);
+        }
     }
 
     int PickTarget(Enemy e, Vector3 pp, out Vector3 tp, out bool isPlayer)
@@ -3020,7 +3349,7 @@ public partial class FpsGame : MonoBehaviour
         {
             var o = enemies[i];
             if (o == e || o.team == e.team) continue;
-            if (!o.t.gameObject.activeSelf || o.hp <= 0) continue;
+            if (!o.t.gameObject.activeSelf || o.hp <= 0 || o.downed) continue;
             float d = (o.t.position - e.t.position).sqrMagnitude;
             if (d < bd) { bd = d; best = i; tp = o.t.position; }
         }
@@ -3035,32 +3364,26 @@ public partial class FpsGame : MonoBehaviour
         return best;
     }
 
-    // How low a man a squad round, or any round on the player's own side, is allowed to take a target.
-    // One point of health is enough to keep him on his feet and out of the death path; raise this and
-    // the player has to spend more rounds finishing what the squad started.
-    const float WoundFloor = 1f;
-
     void HitBot(Enemy v, float dmg, Vector3 point, Vector3 dir, Enemy by)
     {
         if (v == null || v.hp <= 0) return;
+        // a man on the ground is out of the fight and cannot be shot any further
+        if (v.downed) return;
         // by == null means the player fired it, and the player stands on team 0
         if (!FriendlyFire && v.team == (by != null ? by.team : TeamPlayer)) return;
-        // A squad round lands now, but it only wounds. The player is the one who finishes a man, so a
-        // squad hit cannot take a target below the wound floor: with the floor held the death path
-        // further down is never reached from a squad shot, and no kill is credited to a policeman in
-        // the feed or in the end-of-match numbers.
-        bool squadShot = by != null && by.team == TeamPlayer;
-        // Nobody on the player's side dies either. A squadmate goes down, gets dragged to cover and
-        // revived, so lethal damage on him stops at the same floor: no corpse, no respawn, no kill
-        // credit. The downed state is the AI's to run; this path only refuses to end him.
-        bool mustSurvive = squadShot || v.team == TeamPlayer;
-        float raw = dmg * v.dmgTake;
-        // the moment a squadmate crosses the floor is the moment he goes down, and it is called once:
-        // further rounds on a man already down do not re-announce him every hit
-        bool downedNow = mustSurvive && v.team == TeamPlayer && v.hp > WoundFloor && v.hp - raw < WoundFloor;
-        if (mustSurvive && v.hp - raw < WoundFloor) raw = Mathf.Max(0f, v.hp - WoundFloor);
-        v.hp -= raw; v.flash = 0.08f; v.alert = true;
-        if (downedNow) SoldierVoice.Say(SoldierVoice.Line.ManDown);
+        // NOTHING A SQUAD MATE FIRES TAKES A MAN OFF THE FIELD. His round lands and it hurts, and it
+        // can take the man to SquadHpFloor and not one point past it. Everything that kills - the
+        // feed line, ConquestDeath, teamDown, the regroup window - is downstream of hp <= 0, so the
+        // clamp here is the whole guarantee: a squad round cannot be a kill anywhere in this file.
+        bool squadRound = by != null && by.team == TeamPlayer;
+        if (squadRound) dmg = Mathf.Min(dmg, Mathf.Max(0f, v.hp - SquadHpFloor));
+        // A SQUAD MATE GOES DOWN INSTEAD OF DYING, whatever hits him and from where.
+        if (v.team == TeamPlayer && v.hp - dmg * v.dmgTake <= 0f) { Down(v); return; }
+        if (dmg <= 0f) { v.alert = true; v.wantCover = true; return; }
+        v.hp -= dmg * v.dmgTake; v.flash = 0.08f; v.alert = true;
+        // A MAN WHO HAS BEEN SHOT BY THE SQUAD is hurt and slowed and looking for a wall, and that is
+        // what the player then walks up to finish. It reads as a wound, not as chip damage.
+        if (squadRound) v.woundT = AllyWoundSlow;
         // being hit is a reason to get behind something, not to keep walking into it.
         // PLAYTEST: the heavy (kind 2) used to ignore a hit completely while he was above 60 hp,
         // which is the man who stands in the open and eats the magazine; now everyone takes cover
@@ -3261,6 +3584,8 @@ public partial class FpsGame : MonoBehaviour
             }
             if (e.hp <= 0)
             {
+                // a squad mate who bled out stays where he fell: he is not in the reserve
+                if (e.squadGone) { if (e.h != null) e.h.Tick(dt); continue; }
                 if (e.deadT <= 0f)
                     // a short beat before his side may put the next man on, so a kill is felt as a gap
                     // instead of a replacement standing in the same frame the body dropped
@@ -3363,6 +3688,7 @@ public partial class FpsGame : MonoBehaviour
                 else foes++;
             }
             e.stT += dt; e.think -= dt; e.nadeCd -= dt; e.aimT = Mathf.Max(0f, e.aimT - dt);
+            e.woundT = Mathf.Max(0f, e.woundT - dt);
             e.rageT = Mathf.Max(0f, e.rageT - dt);
             if (Time.time > squadNext[e.team])
             {
@@ -3969,6 +4295,9 @@ public partial class FpsGame : MonoBehaviour
                                  : (e.st == AIState.Cover && !canSee) ? runSpd
                                  : hunting ? runSpd
                                  : (d > 20f ? runSpd : d > 8f ? e.spd * 1.05f : e.spd * 0.65f);
+                        // PLAYTEST: new - a man the squad has wounded moves at 0.7x for 7 s. Old value:
+                        // nothing, a squad round did not exist.
+                        if (e.woundT > 0f) wantSpeed *= 0.7f;
                     }
                     if (!canSee && !faceThreat)
                     {
@@ -4383,7 +4712,10 @@ public partial class FpsGame : MonoBehaviour
     // the door the player is standing at: the HUD puts a button up for it, and a press
     // swings it. Nothing else in the game uses a context button, so it is one field, not a system.
     DistrictDoor focusDoor;
-    bool doorPressed;
+    // the man the player has hold of, if any. One at a time, and only a man on the ground.
+    Enemy dragging;
+    Enemy reviving; int reviveHeard;
+    bool doorPressed, openHeld;
 
     // frame stats
     readonly float[] ft = new float[180]; int ftI; float statT, avgFps = 60f, lowFps = 60f, holdT; string holdWarn = "";
@@ -5082,7 +5414,7 @@ public partial class FpsGame : MonoBehaviour
         for (int b = 0; b < NBtn; b++)
         {
             if (!OnHud(b)) continue;
-            if ((Btn)b == Btn.Open && focusDoor == null) continue;   // no door in reach, no button to hit
+            if ((Btn)b == Btn.Open && focusDoor == null && NearestDowned(2.6f) == null) continue;   // nothing to open, nothing to pick up
             float r; var c = BtnCenter(b, out r);
             float d = (p - c).magnitude;
             if (d <= r * 1.25f && d < bd) { bd = d; best = b; }
@@ -6602,6 +6934,11 @@ public partial class FpsGame : MonoBehaviour
 
         // the door in front of the player, and the button that opens it
         focusDoor = DistrictDoor.Focus(cam.position, cam.forward);
+        // A MAN ON THE GROUND COMES BEFORE A DOOR: the same button takes hold of him and lets go.
+        openHeld = Input.GetKey(KeyCode.E) || btnFinger[(int)Btn.Open] >= 0;
+        if (doorPressed && GrabDowned()) doorPressed = false;
+        DragTick(dt);
+        ReviveTick(dt, openHeld);
         if (doorPressed && focusDoor != null) focusDoor.Toggle();
 
         var w = wpns[curW];
@@ -6639,6 +6976,8 @@ public partial class FpsGame : MonoBehaviour
         if (crouchT > 0.5f) tgt *= 0.55f;
         if (adsT > 0.5f) tgt *= FeelConfig.AdsMove;
         if (moveVec.y < -0.2f) tgt *= 0.75f;
+        // PLAYTEST: dragging a body costs him half his speed (old value: no dragging at all)
+        if (dragging != null) tgt *= 0.5f;
         Vector3 wish = cc.transform.right * moveVec.x + cc.transform.forward * moveVec.y;
         wish = wish.sqrMagnitude > 0.0001f ? wish.normalized * tgt : Vector3.zero;
         bool grounded = cc.isGrounded;
@@ -8978,6 +9317,35 @@ public partial class FpsGame : MonoBehaviour
                 float w2 = W * 0.16f, h2 = H * 0.05f;
                 Txt(new Rect(sp.x - w2 / 2f, H - sp.y - h2 / 2f, w2, h2), Mathf.RoundToInt(dn.v).ToString() + (dn.head > 0.5f ? "!" : ""), sBig, FS(sc), dc, TextAnchor.MiddleCenter);
             }
+        // A MAN ON THE GROUND IS MARKED. The thin bar over him is his bleedout, and it goes from blue
+        // to amber to red as it runs out. The green bar above it is the revive, and it only appears
+        // while the player is holding the button, so the work he has done is visible and so is the
+        // work he loses by letting go.
+        if (camc != null)
+            foreach (var o in enemies)
+            {
+                if (!o.downed || !o.t.gameObject.activeSelf) continue;
+                Vector3 sp = camc.WorldToScreenPoint(o.t.position + Vector3.up * 0.85f);
+                if (sp.z <= 0.2f) continue;
+                float by = H - sp.y;
+                float bw = Mathf.Max(60f, H * 0.12f), bh = Mathf.Max(4f, H * 0.008f);
+                float bx = sp.x - bw * 0.5f;
+                float left = Mathf.Clamp01(o.downT / BleedoutSecs);
+                Color tc = left > 0.5f ? new Color(0.55f, 0.85f, 1f, 0.95f)
+                          : left > 0.22f ? new Color(1f, 0.82f, 0.3f, 0.95f)
+                          : new Color(1f, 0.35f, 0.3f, 0.95f);
+                Fill(new Rect(bx, by, bw, bh), new Color(0f, 0f, 0f, 0.55f));
+                Fill(new Rect(bx, by, bw * left, bh), tc);
+                float rk = Mathf.Clamp01(o.reviveProg / (RevivePulses * RevivePulseSecs));
+                if (rk > 0f)
+                {
+                    Fill(new Rect(bx, by - bh * 1.7f, bw, bh), new Color(0f, 0f, 0f, 0.6f));
+                    Fill(new Rect(bx, by - bh * 1.7f, bw * rk, bh), new Color(0.4f, 0.95f, 0.45f, 1f));
+                }
+                // the eight pulses, so the revive is counted and not just a smear of green
+                for (int i = 1; i < RevivePulses; i++)
+                    Fill(new Rect(bx + bw * i / RevivePulses, by, Mathf.Max(1f, H * 0.0015f), bh), new Color(0f, 0f, 0f, 0.85f));
+            }
         if (hurtT > 0f)
         {
             // squared falloff over the length of this particular hit, scaled by how hard it was, so a
@@ -9119,7 +9487,7 @@ public partial class FpsGame : MonoBehaviour
         for (int b = 0; b < NBtn; b++)
         {
             if (!OnHud(b)) continue;   // the map opens from the pause menu; one fire disc is enough
-            if ((Btn)b == Btn.Open && focusDoor == null) continue;
+            if ((Btn)b == Btn.Open && focusDoor == null && NearestDowned(2.6f) == null) continue;
             float r; var c = BtnCenter(b, out r);
             bool on = btnFinger[b] >= 0 || (b == (int)Btn.Aim && adsTarget > 0.5f) || (b == (int)Btn.Crouch && crouchToggle) || (b == (int)Btn.Reload && reloadT > 0f);
             // style 2: a filled dark disc with a thin light rim, which is the option he picked

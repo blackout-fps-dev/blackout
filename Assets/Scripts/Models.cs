@@ -1432,16 +1432,26 @@ public class Human
     // dies - forward, backward, onto either shoulder, or somewhere between - with a little yaw.
     // PLAYTEST: new - the fall used to be one fixed forward rotation for every man
     public float fallPitch = -82f, fallRoll, fallYaw;
+    public bool downed;
+    // A DOWNED MAN IS NOT A CORPSE. He is on the ground, on his back with a shoulder up, and the body
+    // is still his: the pose is shallow and rolled instead of the forward fold of a man who is done,
+    // and the same code brings him back up when the player revives him.
+    public void Down()
+    {
+        if (dead) return;
+        dead = true; downed = true; tm[(int)A.Death] = 0; deadHold = 0;
+        fallPitch = 71f; fallRoll = 30f; fallYaw = UnityEngine.Random.Range(-30f, 30f);
+    }
     public void Die()
     {
         if (dead) return;
-        dead = true; tm[(int)A.Death] = 0; deadHold = 0;
+        dead = true; downed = false; tm[(int)A.Death] = 0; deadHold = 0;
         int fd = UnityEngine.Random.Range(0, 4);
         fallPitch = fd == 0 ? -82f : fd == 1 ? 76f : UnityEngine.Random.Range(-24f, 24f);
         fallRoll = fd == 2 ? -68f : fd == 3 ? 68f : UnityEngine.Random.Range(-14f, 14f);
         fallYaw = UnityEngine.Random.Range(-28f, 28f);
     }
-    public void Revive() { dead = false; baseA = A.Idle; oneT = 0; for (int i = 0; i < tm.Length; i++) tm[i] = 0; if (gun) gun.SetActive(true); if (soldierMode && visual != null) { visual.localRotation = visualBaseRot; visual.localPosition = visualBase; } }
+    public void Revive() { dead = false; downed = false; baseA = A.Idle; oneT = 0; for (int i = 0; i < tm.Length; i++) tm[i] = 0; if (gun) gun.SetActive(true); if (soldierMode && visual != null) { visual.localRotation = visualBaseRot; visual.localPosition = visualBase; } }
 
     // called every frame
     public void Tick(float dt)
