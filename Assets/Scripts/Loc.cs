@@ -280,7 +280,8 @@ public static class Loc
         {"RUN 8 SECOND TEST","اختبار ٨ ثوان"},{"BLOOM","توهج الإضاءة"},{"COLOR GRADE","تدريج الألوان"},{"measuring...","بيقس..."},{"avg","متوسط"},{"lowest","أقل"},
         {"FIRE","نار"},{"AIM","تصويب"},{"JUMP","نطة"},{"CROUCH","جلوس"},
         {"RELOAD","تلقيم"},{"SWAP","تبديل"},{"PAUSE","إيقاف"},{"GRENADE","قنبلة"},{"OPEN","افتح"},
-        {"MOVEMENT FEEL","إحساس الحركة"},{"CURRENT","الحالي"},{"NEW","الجديد"}
+        {"MOVEMENT FEEL","إحساس الحركة"},{"CURRENT","الحالي"},{"NEW","الجديد"},
+        {"ENEMIES ON FIELD","عدد الأعداء في الملعب"}
     };
 
     public static string L(string en)

@@ -9154,7 +9154,7 @@ public partial class FpsGame : MonoBehaviour
 
         float lx = pr.x + W * 0.03f, cx = pr.x + W * 0.31f, cw = pr.width - W * 0.35f;
         float y0 = pr.y + H * 0.15f, yEnd = pr.yMax - H * 0.125f;
-        int need = tab == 0 ? 13 : tab == 1 ? (FpsSettings.WeaponAnimIdeal ? 17 : 16) : tab == 2 ? 6 : tab == 3 ? 9 : tab == 4 ? 5 : 3;
+        int need = tab == 0 ? 14 : tab == 1 ? (FpsSettings.WeaponAnimIdeal ? 17 : 16) : tab == 2 ? 6 : tab == 3 ? 9 : tab == 4 ? 5 : 3;
         float rh = Mathf.Min(H * 0.082f, (yEnd - y0) / (need * (Loc.Arabic ? 1.26f : 1.14f)));
         uiRowH = rh;
         float y = y0;
@@ -9208,6 +9208,11 @@ public partial class FpsGame : MonoBehaviour
 
             Row(lx, y, Loc.L("AUTO AIM")); int aa = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { Loc.L("OFF"), Loc.L("LOW"), Loc.L("HIGH") }, FpsSettings.autoAim);
             if (aa != FpsSettings.autoAim) { FpsSettings.autoAim = aa; changed = true; } y += rh * 1.14f;
+
+            // how many enemies stand on the field at once: his number, not one derived from the squad
+            // size. 1 is one man at a time, and the next one comes when he kills the man in front of him.
+            Row(lx, y, Loc.L("ENEMIES ON FIELD")); int dc = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { "1", "2", "3" }, Mathf.Clamp(FpsSettings.deployCap, 1, 3) - 1);
+            if (dc + 1 != FpsSettings.deployCap) { FpsSettings.deployCap = dc + 1; changed = true; } y += rh * 1.14f;
 
             Row(lx, y, Loc.L("VIBRATION")); int vb = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { Loc.L("OFF"), Loc.L("ON") }, FpsSettings.vibration);
             if (vb != FpsSettings.vibration) { FpsSettings.vibration = vb; changed = true; } y += rh * 1.14f;
