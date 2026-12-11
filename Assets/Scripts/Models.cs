@@ -173,15 +173,29 @@ public static class Models
         // The pistol grip sits between the butt and the magazine, so the search runs over that band
         // only: the butt of a sniper stock hangs lower than its grip, and a rifle magazine hangs
         // lower than both, and neither of them is where the hand goes.
-        var rear = new List<Vector3>();
-        float rz0 = b2.min.z + L * 0.12f, rz1 = b2.min.z + L * 0.36f;
-        foreach (var p in v2) if (p.z >= rz0 && p.z <= rz1) rear.Add(p);
-        if (rear.Count < 3) foreach (var p in v2) if (p.z <= b2.min.z + L * 0.34f) rear.Add(p);
-        if (rear.Count == 0) rear = v2;
-        float rmin = 1e9f; foreach (var p in rear) if (p.y < rmin) rmin = p.y;
-        Vector3 grip = Vector3.zero; int gn = 0;
-        foreach (var p in rear) if (p.y <= rmin + b2.size.y * 0.12f) { grip += p; gn++; }
-        grip = gn > 0 ? grip / gn : b2.center;
+        // The pack names the grip too, and the socket is the answer when it exists. The band search
+        // below is the fallback: it looks in the rear 12-36 percent, which is where a rifle grip sits,
+        // but an UZI carries its magazine inside the grip at about the middle of the gun, so the band
+        // can land on the stock instead.
+        Vector3 grip;
+        var gripSocket = Find(inst.transform, "Socket_Grip");
+        if (gripSocket == null) gripSocket = Find(inst.transform, "Socket_Hand");
+        if (gripSocket != null)
+        {
+            grip = parent.InverseTransformPoint(gripSocket.position);
+        }
+        else
+        {
+            var rear = new List<Vector3>();
+            float rz0 = b2.min.z + L * 0.12f, rz1 = b2.min.z + L * 0.36f;
+            foreach (var p in v2) if (p.z >= rz0 && p.z <= rz1) rear.Add(p);
+            if (rear.Count < 3) foreach (var p in v2) if (p.z <= b2.min.z + L * 0.34f) rear.Add(p);
+            if (rear.Count == 0) rear = v2;
+            float rmin = 1e9f; foreach (var p in rear) if (p.y < rmin) rmin = p.y;
+            grip = Vector3.zero; int gn = 0;
+            foreach (var p in rear) if (p.y <= rmin + b2.size.y * 0.12f) { grip += p; gn++; }
+            grip = gn > 0 ? grip / gn : b2.center;
+        }
 
         // The support hand goes on the forend, a third of the gun ahead of the grip and halfway up
         // towards the bore, which keeps it off the magazine on every weapon.
