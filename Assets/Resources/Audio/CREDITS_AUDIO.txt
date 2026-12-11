@@ -175,3 +175,17 @@ Batch 3 ambience & foley: BMacZero; HaelDB; Iwan Gabovitch; JaggedStone; Kresiek
                  https://opengameart.org/content/beach-ocean-waves
                  Two of its four wave recordings, joined and crossfaded into a 22 s seamless
                  loop, re-encoded to ogg here. CC0 needs no attribution; recorded anyway.
+
+
+3g. Scene music, added 2026-12-11. One track per kind of place, played by SceneMusic.
+
+  music_combat.mp3   "Brute Force" by vitalezzz, OpenGameArt, CC0 1.0.
+                     https://opengameart.org/  (the author's page on OpenGameArt; CC0, no attribution required)
+  music_night.mp3    "Hardwar" by cinameng, OpenGameArt, CC0 1.0.
+  music_waves.mp3    "Commando Team" by Gregoire Lourme, OpenGameArt, CC BY-SA 3.0.
+                     Credit required, and the track itself stays share-alike: it may be reused by
+                     anyone under the same licence. The game is not affected by the share-alike.
+  music_menu.mp3     "Bass 140" by Fupi, OpenGameArt, CC0 1.0. Loaded, not yet wired to the menu.
+
+Levels: each file measured with ffmpeg volumedetect and gained to a common mean before the master,
+so the bed sits under the gunfire. Numbers are in Assets/Scripts/SceneMusic.cs beside the table.
