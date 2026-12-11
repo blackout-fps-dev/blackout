@@ -72,7 +72,11 @@ public class FPArmsRig : MonoBehaviour
         // cannot depend on which way a plane's normal happens to point.
         var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
         wall.name = "Wall";
-        Destroy(wall.GetComponent<Collider>());
+        // DestroyImmediate in the editor: the smoke check and the capture both run the rig from edit mode,
+        // where Destroy() is refused with "Destroy may not be called from edit mode" and the wall keeps a
+        // collider. In a player the two are the same thing to the caller.
+        var wallCol = wall.GetComponent<Collider>();
+        if (wallCol != null) { if (Application.isPlaying) Destroy(wallCol); else DestroyImmediate(wallCol); }
         wall.transform.SetParent(transform, false);
         wall.transform.position = new Vector3(0f, 0f, 1.6f);
         wall.transform.localRotation = Quaternion.identity;

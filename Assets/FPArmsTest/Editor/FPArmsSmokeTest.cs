@@ -50,6 +50,17 @@ public static class FPArmsSmokeTest
             bool gok = Box(GameObject.Find("FP_Weapon"), cam, out gw, out gh);
             bool bok = Box(GameObject.Find("FP_Soldier"), cam, out bw, out bh);
 
+            // the rig's own problem list, which is what says WHY a part is missing. Without it the verdict
+            // is "the weapon could not be projected" and the reason stays inside the rig.
+            var probs = typeof(FPArmsRig).GetField("problems", BindingFlags.Instance | BindingFlags.NonPublic);
+            var ready = typeof(FPArmsRig).GetField("ready", BindingFlags.Instance | BindingFlags.NonPublic);
+            if (ready != null) log.AppendLine("SMOKE rig.ready=" + ready.GetValue(rig));
+            var list = probs != null ? probs.GetValue(rig) as System.Collections.Generic.List<string> : null;
+            if (list != null && list.Count > 0)
+                foreach (var p2 in list) log.AppendLine("SMOKE rig problem: " + p2);
+            else
+                log.AppendLine("SMOKE rig problem: (none reported)");
+
             string hand = HandInEyeSpace(cam);
             log.AppendLine("SMOKE gun=" + (gok ? Pct(gw) + "x" + Pct(gh) : "none")
                          + " body=" + (bok ? Pct(bw) + "x" + Pct(bh) : "none")
