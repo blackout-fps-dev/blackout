@@ -131,6 +131,11 @@ public static class FlatKit
             B(wa, wb, y + 0.90f, y + 2.10f, wz + half + 0.04f, wz + half + 0.12f, st.Curtain, false);
             B(wa, wb, y + 2.06f, y + 2.10f, wz - half - 0.16f, wz + half + 0.16f, "Metal#6A6A60", false);
         }
+        // A node inside the window. With only the doorways and the corridor in a flat the peek test has
+        // nothing to prefer and every man posts beside his own door; this gives him a real window to
+        // shoot from. The inside is the side the wall is not on, which the outer face already says.
+        float inX = outer < 0f ? outer + wt + 0.6f : outer - wt - 0.6f;
+        MapKit.RoomNodes.Add(new Vector3(inX, y + 0.1f, wz));
     }
 
     // ---------------------------------------------------------------- the flat

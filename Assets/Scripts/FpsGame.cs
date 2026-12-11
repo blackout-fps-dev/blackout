@@ -1982,6 +1982,10 @@ public partial class FpsGame : MonoBehaviour
     // ---------------------------------------------------------------- navigation
     List<Vector3> wp; List<int>[] adj; int[,] nxt; float[,] pd;
     static readonly int NavMask = ~((1 << 8) | (1 << 2));
+    // the same mask without the door leaf. A door is something a man walks into and opens - DistrictDoor
+    // does that for the squad already - so a shut door must not break the route out of a room. Sight and
+    // rounds still use NavMask, so a closed door stops them.
+    static readonly int PathMask = ~((1 << 8) | (1 << 2) | (1 << DistrictDoor.DoorLayer));
     float lastShotT = -99f;
 
     void BuildNav()
@@ -1997,7 +2001,7 @@ public partial class FpsGame : MonoBehaviour
             {
                 float d = Vector3.Distance(wp[i], wp[j]);
                 if (d > 26f) continue;
-                if (Physics.Linecast(wp[i] + up, wp[j] + up, NavMask)) continue;
+                if (Physics.Linecast(wp[i] + up, wp[j] + up, PathMask)) continue;
                 adj[i].Add(j); adj[j].Add(i);
                 pd[i, j] = pd[j, i] = d; nxt[i, j] = j; nxt[j, i] = i;
             }
@@ -2014,7 +2018,7 @@ public partial class FpsGame : MonoBehaviour
             if (goalNode >= 0 && pd[i, goalNode] > 1e8f) continue;
             float c = d + (goalNode >= 0 ? pd[i, goalNode] : 0f);
             if (c >= bc) continue;
-            if (Physics.Linecast(eye, wp[i] + Vector3.up * 0.9f, NavMask)) continue;
+            if (Physics.Linecast(eye, wp[i] + Vector3.up * 0.9f, PathMask)) continue;
             bc = c; best = i;
         }
         return best;

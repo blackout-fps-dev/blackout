@@ -21,6 +21,14 @@ public class DistrictDoor : MonoBehaviour
     static readonly List<DistrictDoor> all = new List<DistrictDoor>();
     public static int Count { get { return all.Count; } }
     public static void Clear() { all.Clear(); }
+    // the live doors, for the squad: the AI polls this at its own think tick for the nearest door within
+    // 8 m and asks IsOpen, instead of sphere-casting for door colliders every frame
+    public static List<DistrictDoor> All { get { return all; } }
+
+    // The leaf's own layer. Path lines ignore it (FpsGame.PathMask), so a shut door is something a man
+    // paths to and opens by walking into it, not a wall he cannot route around. Sight and rounds still
+    // stop at the leaf, because NavMask - the mask the AI sees and shoots through - keeps this layer.
+    public const int DoorLayer = 9;
 
     float closedYaw;
     float t;                  // 0 shut, 1 wide open
@@ -31,7 +39,16 @@ public class DistrictDoor : MonoBehaviour
 
     void OnEnable() { if (!all.Contains(this)) all.Add(this); }
     void OnDisable() { all.Remove(this); }
-    void Start() { closedYaw = transform.localEulerAngles.y; }
+    void Start()
+    {
+        closedYaw = transform.localEulerAngles.y;
+        // the leaf, and only the leaf: the pivot stays where it is so nothing else moves layer
+        for (int i = 0; i < transform.childCount; i++)
+        {
+            var ch = transform.GetChild(i);
+            if (ch.GetComponent<Collider>() != null) ch.gameObject.layer = DoorLayer;
+        }
+    }
 
     public bool IsOpen { get { return open; } }
 
