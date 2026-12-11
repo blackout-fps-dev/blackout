@@ -19,12 +19,12 @@ using UnityEngine.Networking;
 // through it and are handed to glTFast.
 //
 // THE CACHE IS BOUNDED ON PURPOSE. Resident is how many weapon models may be alive at once; the least
-// recently used is destroyed, and its GltfImport disposed, when a new one arrives. Three is what the game
-// needs at once: the weapon in the hands, the one being drawn, and the one an enemy is carrying near the
-// player. Raise it only with a measurement.
+// recently used is destroyed, and its GltfImport disposed, when a new one arrives. Four is what the game
+// needs at once: the player's own weapon, the one being drawn, and the three enemy types a match draws from
+// minus the one he is already holding. Raise it only with a measurement.
 public static class WeaponModels
 {
-    public const int Resident = 3;
+    public const int Resident = 4;
 
     class Entry { public GameObject prefab; public GLTFast.GltfImport gltf; }
 

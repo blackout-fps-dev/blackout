@@ -1774,6 +1774,7 @@ public partial class FpsGame : MonoBehaviour
         e.temper = teamIdx < Mathf.RoundToInt(PerTeam * AggressiveShare) ? 0 : 1;
         e.spd = e.temper == 0 ? 3.7f : 3.05f;
         if (e.team == TeamPlayer) InitAllyLoadout(e);
+        else InitEnemyLoadout(e);
         Human hm = null;
         try
         {
@@ -2918,6 +2919,36 @@ public partial class FpsGame : MonoBehaviour
     const int RevivePulses = 5;
     const float RevivePulseSecs = 0.35f, ReviveHp = 45f, ReviveReach = 2.5f;
 
+    // THREE TYPES A MATCH, NOT ONE PER MAN. A street where every man carries a different gun reads as chaos,
+    // and a model cache that has to keep fourteen alive thrashes, which on a phone is a load stall every few
+    // seconds. Three silhouettes already read as an army with different kit, and the variety comes back
+    // across matches instead of within one.
+    void PickMatchEnemyGuns()
+    {
+        var pool = WeaponCatalog.EnemyPool;
+        var used = new List<int>();
+        int guard = 0;
+        while (used.Count < 3 && guard++ < 60 && pool.Length > 0)
+        {
+            int pick = pool[Random.Range(0, pool.Length)];
+            if (!used.Contains(pick)) used.Add(pick);
+        }
+        for (int i = 0; i < 3; i++) matchEnemyGuns[i] = used.Count > 0 ? used[i % used.Count] : 0;
+        gunsPicked = true;
+        Debug.Log("ENEMYGUNS: this match " + WeaponCatalog.All[matchEnemyGuns[0]].id + ", "
+            + WeaponCatalog.All[matchEnemyGuns[1]].id + ", " + WeaponCatalog.All[matchEnemyGuns[2]].id);
+    }
+
+    void InitEnemyLoadout(Enemy e)
+    {
+        if (!gunsPicked) PickMatchEnemyGuns();
+        e.awMag = new int[wpns.Length]; e.awRes = new int[wpns.Length];
+        for (int i = 0; i < wpns.Length; i++) { e.awMag[i] = wpns[i].mag; e.awRes[i] = wpns[i].reserveMax; }
+        e.awMag[W_KNIFE] = 1; e.awRes[W_KNIFE] = 0;
+        e.awPrimary = matchEnemyGuns[Random.Range(0, 3)];
+        e.aw = e.awPrimary; e.nades = 2; e.awDraw = 0f; e.awReload = 0f;
+    }
+
     void InitAllyLoadout(Enemy e)
     {
         e.awMag = new int[wpns.Length]; e.awRes = new int[wpns.Length];
@@ -2947,6 +2978,29 @@ public partial class FpsGame : MonoBehaviour
     // looked like: the same rifle on every man. His gun object is parented to his hand and oriented by the
     // body rig, so the pack model goes in under it, fitted by its real length with its grip on that origin.
     // Until the model is resident the code-built gun stays, so he is never empty-handed.
+    void EnemyGunReport()
+    {
+        if (enemies == null || cc == null) { PerfOverlay.Extra = "ENEMYGUN no player"; return; }
+        Enemy best = null; float bestD = 1e9f;
+        for (int i = 0; i < enemies.Count; i++)
+        {
+            var e = enemies[i];
+            if (e == null || e.t == null || e.h == null || e.h.gun == null) continue;
+            float d = (e.t.position - cc.transform.position).sqrMagnitude;
+            if (d < bestD) { bestD = d; best = e; }
+        }
+        if (best == null) { PerfOverlay.Extra = "ENEMYGUN no man with a gun"; return; }
+        int w = (best.aw >= 0 && best.aw < WeaponCatalog.Count) ? best.aw : 0;
+        string want = WeaponCatalog.All[w].modelKey;
+        bool pack = !string.IsNullOrEmpty(best.gunModelFor);
+        float cm = -1f;
+        var socket = WeaponModels.Find(best.h.gun.transform, "Socket_Grip");
+        if (socket != null && best.h.handBone != null) cm = Vector3.Distance(socket.position, best.h.handBone.position) * 100f;
+        PerfOverlay.Extra = "ENEMYGUN " + (pack ? "pack " + best.gunModelFor : "code " + want)
+            + " d " + Mathf.Sqrt(bestD).ToString("F1") + "m grip-hand " + (cm < 0f ? "n/a" : cm.ToString("F1") + "cm");
+        Debug.Log("ENEMYGUN: " + PerfOverlay.Extra);
+    }
+
     void FitEnemyGun(Enemy e)
     {
         if (e == null || e.h == null || e.h.gun == null) return;
@@ -4756,6 +4810,9 @@ public partial class FpsGame : MonoBehaviour
     // street stocked without filling it, and which spawn anchor the next box is measured from
     public string pickupMsg; public float pickupT;
     float pickupCool = 3f; int pickupAnchor;
+    // the three enemy weapon types this match draws from, and the clock that tells a new match from the last
+    static readonly int[] matchEnemyGuns = new int[3];
+    bool gunsPicked; float lastMatchT; int gunReportT;
     public Transform PlayerEye { get { return cam; } }
 
     // WHAT A BOX GIVES HIM. A weapon goes into the primary slot and comes up if he is holding it; ammunition
@@ -7077,6 +7134,14 @@ public partial class FpsGame : MonoBehaviour
         // more go down on map spawn anchors. If the map has no anchors yet the retry is quick, so the first
         // boxes appear as soon as the world does.
         if (pickupT > 0f) pickupT -= dt;
+        // a new match starts the clock again at zero, and that is the signal to draw three new enemy types
+        if (matchT < lastMatchT) gunsPicked = false;
+        lastMatchT = matchT;
+        if (!gunsPicked) PickMatchEnemyGuns();
+        // ONE LINE THAT SETTLES THE ENEMY GUN FIT. The nearest man's weapon: which model is on it, whether it
+        // is the pack model or the code-built stand-in, and how far the model's own grip socket is from the
+        // hand bone it should be in. Three lines a match, on the overlay and in the log.
+        if (!dead && gunReportT < 3 && matchT > 5f + gunReportT * 12f) { gunReportT++; EnemyGunReport(); }
         pickupCool -= dt;
         if (!dead && pickupCool <= 0f && WeaponPickup.Count < 4)
         {

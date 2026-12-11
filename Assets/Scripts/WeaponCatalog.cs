@@ -203,6 +203,20 @@ public static class WeaponCatalog
         return null;
     }
 
+    // the guns an enemy may be issued: the 512 px set the manifest sets aside for enemies and pickups, minus
+    // the rocket launcher, because a third of a street carrying RPGs is not a firefight. Three of these are
+    // chosen per match.
+    static readonly string[] enemyIds = { "ak74m", "hk416d", "uzi", "saiga12k", "svd", "m24", "makarov", "pkm" };
+    public static int[] EnemyPool
+    {
+        get
+        {
+            var a = new int[enemyIds.Length];
+            for (int i = 0; i < enemyIds.Length; i++) a[i] = IndexOf(enemyIds[i]);
+            return a;
+        }
+    }
+
     public static int IndexOf(string id)
     {
         for (int i = 0; i < All.Length; i++) if (All[i].id == id) return i;
