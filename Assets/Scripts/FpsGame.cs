@@ -3852,6 +3852,9 @@ public partial class FpsGame : MonoBehaviour
     Vector3 hvel; float stamina = 1f, staminaDelay, crouchT, stridePhase, landDip, adsT, adsTarget, rollT, sprintT, bobBlend, airT;
     bool sprinting, crouchToggle, staminaLock, wasGrounded = true, firePrev, swapPressed, pausePressed, mapPressed;
     float fallSpeed, swayX, swayY; Vector2 lookDelta;
+    // the view drags on a man the crosshair is already over, worked out once a frame and reused by
+    // every look call that frame
+    int aimSlowFrame = -1; float aimSlow = 1f;
     int lastStepIdx; float breathT;
 
     // weapons
@@ -4601,11 +4604,59 @@ public partial class FpsGame : MonoBehaviour
         return best;
     }
 
+    // ---------------------------------------------------------------- aim slowdown
+    // The crosshair drags on a man it is already over: the view slows while a live enemy sits
+    // inside a six degree cone around it, hardest from eight metres in and almost gone by thirty
+    // two. This is the half of aim assist a thumb can feel; the shot bend in Fire() is the half it
+    // cannot. Nothing here moves the crosshair, so a round still leaves where the player put it.
+    float AimSlow()
+    {
+        if (aimSlowFrame == Time.frameCount) return aimSlow;
+        aimSlowFrame = Time.frameCount; aimSlow = 1f;
+        // the setting the player already has: aim assist off means no drag either, or the switch
+        // would only turn off half of what it names
+        if (FpsSettings.autoAim <= 0) return aimSlow;
+        if (state != St.Playing || cc == null || cam == null || enemies == null || enemies.Count == 0) return aimSlow;
+        Vector3 eye = cam.position, fwd = cam.forward, bestTo = Vector3.zero;
+        float bestAng = 6f; bool found = false;
+        for (int i = 0; i < enemies.Count; i++)
+        {
+            var e2 = enemies[i];
+            if (e2 == null || e2.hp <= 0f || e2.team == TeamPlayer || !e2.t.gameObject.activeSelf) continue;
+            Vector3 to = (e2.t.position + Vector3.up * 1.2f) - eye;
+            float dist = to.magnitude;
+            if (dist > 60f || dist < 0.4f) continue;
+            float ang = Vector3.Angle(fwd, to);
+            if (ang >= bestAng) continue;
+            bestAng = ang; bestTo = to; found = true;
+        }
+        if (!found) return aimSlow;
+        // a man behind a wall is not a target: one ray, and only once something is already close
+        float len = bestTo.magnitude;
+        RaycastHit bh;
+        if (Physics.Raycast(eye, bestTo / len, out bh, len, NavMask, QueryTriggerInteraction.Ignore))
+        {
+            var who = EnemyFrom(bh.collider.transform, enemies);
+            if (who == null || who.hp <= 0f) return aimSlow;
+        }
+        // PLAYTEST: 0.45 of the look speed at eight metres and 0.85 at thirty two are first guesses,
+        // and the high level drags a little harder than the low one so the setting moves both halves
+        float lo = FpsSettings.autoAim >= 2 ? 0.35f : 0.45f, hi = FpsSettings.autoAim >= 2 ? 0.75f : 0.85f;
+        float near = Mathf.Lerp(lo, hi, Mathf.InverseLerp(8f, 32f, len));
+        // and it lets go at the edge of the cone, so a man walking past the crosshair does not hold
+        // the whole view back with him
+        aimSlow = Mathf.Lerp(1f, near, Mathf.Clamp01(1f - (bestAng - 3f) / 3f));
+        return aimSlow;
+    }
+
     void ApplyLook(Vector2 d)
     {
         float dpi = Screen.dpi > 0 ? Mathf.Clamp(420f / Screen.dpi, 0.5f, 2f) : 1f;
         float k = FeelConfig.TouchSens * FpsSettings.sens * FpsSettings.touchSens * dpi * (1f - (1f - 0.55f * FpsSettings.adsSens) * adsT);
-        yaw += d.x * k; pitch += d.y * k;
+        // PLAYTEST: the view used to move at the same speed whether a man was under the crosshair
+        // or empty sky was. Old: yaw += d.x * k; pitch += d.y * k;
+        float slow = AimSlow();
+        yaw += d.x * k * slow; pitch += d.y * k * slow;
         lookDelta += d;
     }
 
