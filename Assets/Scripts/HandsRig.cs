@@ -893,11 +893,17 @@ public class HandsRig : MonoBehaviour
         if (!ready) return;
         aim = Mathf.Clamp01(a);
         vmScale = Mathf.Clamp(viewK, 0.2f, 1.3f);
-        transform.localScale = Vector3.one * (biasScale * vmScale);
+        // THE DISTANCE COUNTS TOO. The view factor keeps the size right only while the rifle stays the same
+        // distance from the eye, and Place() puts the rear sight 0.40 m out at the hip and 0.24 m out when
+        // aiming: 1.67x of magnification that the field of view factor does not touch. That is the weapon
+        // getting bigger down the sights. Scaling by the same ratio cancels it, so aiming moves the rifle to
+        // the sight line and changes its size by nothing at all.
+        float distK = Mathf.Lerp(HipSight.z, AdsSight.z, aim) / HipSight.z;
+        transform.localScale = Vector3.one * (biasScale * vmScale * distK);
         if (Mathf.Abs(vmScale - vmLogged) > 0.03f)
         {
             vmLogged = vmScale;
-            Log("HANDS: viewmodel scale " + (biasScale * vmScale).ToString("F3") + " (rig " + biasScale.ToString("F2")
+            Log("HANDS: viewmodel scale " + (biasScale * vmScale * distK).ToString("F3") + " (rig " + biasScale.ToString("F2")
                 + " x fov " + vmScale.ToString("F2") + ") at aim " + aim.ToString("F2"));
         }
         // NO SIGHT GEOMETRY MEANS NOBODY ELSE PLACES THE RIG. The align block in LateUpdate is gated on
@@ -984,6 +990,13 @@ public class HandsRig : MonoBehaviour
         Vector3 target = Vector3.Lerp(HipSight, AdsSight, aim);
         Vector3 now = camT.InverseTransformPoint(rifleBody.TransformPoint(rearLocal));
         Vector3 err = camT.TransformVector(target - now);
+        // THE ALONG-VIEW PART IS BOUNDED. A clip that swings the rifle - the reload pulling the magazine in,
+        // the sprint carry - moves the sight point several centimetres, and chasing that dragged the whole
+        // rig toward the eye, which reads as the weapon growing while he reloads. Up to 2.5 cm a frame it is
+        // drift and it is corrected; past that it is the animation, and the rifle stays where it is.
+        Vector3 errCam = camT.InverseTransformVector(err);
+        errCam.z = Mathf.Clamp(errCam.z, -0.025f, 0.025f);
+        err = camT.TransformVector(errCam);
         if (err.magnitude > PlaceDeadM) transform.position += err * pk;
 
         // 4. never inside the man holding it: if the receiver lands closer to the eye than a rifle can sit

@@ -7253,6 +7253,12 @@ public partial class FpsGame : MonoBehaviour
         }
         // aimed, the sight goes to the middle of the screen, measured rather than assumed, and folded into
         // the target before the one write instead of being added to the transform after it
+        // THE GUN IS A CHILD OF THE CAMERA, SO THE ZOOM MAGNIFIES IT. Aiming narrowed the field of view from
+        // 65 to 46 degrees, which draws everything on that camera 1.5x bigger, and a 28 degree scope 2.6x:
+        // that is the weapon growing when he aims, for every weapon drawn by the game's own mesh. The hands
+        // rig already compensates for it and this did not. Same factor, and this is the only line in the
+        // project that writes weapon.localScale, so nothing else can fight it.
+        if (weapon != null) weapon.localScale = Vector3.one * ViewmodelK();
         Vector3 sightFix = ae > 0.02f ? CenterSightFix(ae) : Vector3.zero;
         weapon.localPosition = Vector3.Lerp(weapon.localPosition, pos + sightFix, 1f - Mathf.Exp(-WeaponFollow * dt));
         weapon.localRotation = Quaternion.Euler(rx + swayY * (1f - 0.85f * ae), ry + swayX * (1f - 0.85f * ae), rz);
