@@ -1,8 +1,5 @@
 using System.Collections.Generic;
 using UnityEngine;
-// the rig component lives in the Blackout namespace; without this the type is not visible from here, which is
-// exactly the CS0246 the build stopped on
-using Blackout;
 
 // THE VIEWMODEL, ALONE. One camera, one gun, two hands, and a wall behind them so a white surface is obvious.
 // No map, no menu backdrop, no grade, no post stack, no game code: this scene exists to answer one question
@@ -24,7 +21,9 @@ public class ViewmodelRig : MonoBehaviour
     public float HipFov = 65f, AdsFov = 46f;
 
     Camera cam;
-    BlackoutFirstPersonRig rig;
+    BlackoutViewmodelRig rig;
+    float modelRifleLen = -1f, weaponLen = -1f, handsScale = 1f, handToGrip = -1f;
+    string eyeNode = "none";
     Transform hands, gun, gripNode, muzzleNode, stockNode;
     Renderer[] gunRenders, handRenders;
     float aim;                 // 0 hip, 1 aimed
@@ -42,16 +41,11 @@ public class ViewmodelRig : MonoBehaviour
     {
         Application.targetFrameRate = 60;
 
-        var camGo = new GameObject("Cam");
-        camGo.transform.SetParent(transform, false);
-        cam = camGo.AddComponent<Camera>();
-        cam.clearFlags = CameraClearFlags.SolidColor;
-        cam.backgroundColor = new Color(0.10f, 0.12f, 0.15f);
-        cam.fieldOfView = HipFov;
-        cam.nearClipPlane = 0.01f;
-        cam.farClipPlane = 60f;
-        cam.transform.position = Vector3.zero;
-        cam.transform.rotation = Quaternion.identity;
+        // THE CAMERA AND THE RIG COME FROM THE SCENE. BlackoutViewmodelRig owns FP_Rig, Hands, GripPoint and the
+        // weapon, and nothing here writes any of those transforms: this scene drives look, aim and reload and
+        // prints the numbers.
+        cam = GetComponentInChildren<Camera>(true);
+        if (cam == null) { problems.Add("no camera in the scene"); return; }
 
         var key = new GameObject("Key").AddComponent<Light>();
         key.type = LightType.Directional; key.intensity = 1.1f; key.color = new Color(1f, 0.96f, 0.90f);
@@ -71,64 +65,56 @@ public class ViewmodelRig : MonoBehaviour
         if (wallMat != null) wall.GetComponent<Renderer>().sharedMaterial = wallMat;
         else problems.Add("ViewmodelWall.mat missing");
 
-        BuildRig();
+        WireRig();
     }
 
-    // THE RIG, AND THEN THE TWO CORRECTIONS THAT COME FROM THE ASSETS.
-    void BuildRig()
+    // the two corrections this scene makes, both read off the assets, neither of them a change to the rig script
+    void WireRig()
     {
-        var handsPf = Resources.Load<GameObject>("Hands/AK74M/scene");
-        handsSource = "Hands/AK74M/scene";
-        if (handsPf == null) { handsPf = Resources.Load<GameObject>("Models/ArmsTpl/Arms"); handsSource = "Models/ArmsTpl/Arms (fallback)"; }
-        if (handsPf == null) { problems.Add("no hands prefab in the build"); return; }
-        var gunPf = Resources.Load<GameObject>("ViewmodelTest/gun_rifle_ak47_akm");
-        if (gunPf == null) { problems.Add("gun prefab ViewmodelTest/gun_rifle_ak47_akm not found"); return; }
+        rig = cam.GetComponent<BlackoutViewmodelRig>();
+        if (rig == null) { problems.Add("BlackoutViewmodelRig not on the camera"); return; }
+        if (!rig.Ready) { problems.Add("BlackoutViewmodelRig is not initialised (its DebugCheck line says why)"); return; }
 
-        rig = cam.gameObject.AddComponent<BlackoutFirstPersonRig>();
-        rig.Configure(handsPf, gunPf);
+        hands = rig.Rig;
+        gripNode = rig.GripPoint;
+        var holder = hands != null ? hands.Find("Hands") : null;
+        var model = holder != null ? holder.Find("HandsModel") : null;
+        gun = gripNode != null && gripNode.childCount > 0 ? gripNode.GetChild(0) : null;
+        if (model == null) { problems.Add("no HandsModel under FP_Rig/Hands"); return; }
+        if (gun == null) { problems.Add("no weapon under GripPoint"); return; }
 
-        hands = rig.HandsRoot;
-        gun = rig.CurrentWeapon != null ? rig.CurrentWeapon.transform : null;
-        gripNode = rig.Grip;
-        if (hands == null || gun == null) { problems.Add("rig did not build (hands or weapon null)"); return; }
-
-        // THE MODEL'S OWN RIFLE, MEASURED BEFORE IT IS HIDDEN. Its length against the pack gun's is the only
-        // ratio that means anything, because the arms were authored around it.
+        // 1. THE MODEL IS BROUGHT TO THE WEAPON'S SIZE. Its own rifle measures 2.76 m and the pack gun 0.88 m: the
+        // ratio between them is the only honest scale, and at 1.0 the arms are 1.3 m across and fill the frame.
         float rawRifle = 0f;
-        foreach (var r in hands.GetComponentsInChildren<Renderer>(true))
+        foreach (var r in model.GetComponentsInChildren<Renderer>(true))
         {
             if (r == null || !IsRifleMesh(r)) continue;
             var sz = r.bounds.size;
             rawRifle = Mathf.Max(rawRifle, Mathf.Max(sz.x, Mathf.Max(sz.y, sz.z)));
         }
-        rig.ModelRifleLength = rawRifle;
-        float gunLen = rig.WeaponLength;
+        float gunLen = CombinedSize(gun);
+        modelRifleLen = rawRifle; weaponLen = gunLen;
         if (rawRifle > 0.01f && gunLen > 0.01f)
         {
-            rig.HandsScale = gunLen / rawRifle;
-            Transform hi = rig.HandsInstance;
-            if (hi != null)
-            {
-                hi.localScale = hi.localScale * rig.HandsScale;
-                // the eye alignment is redone on the scaled model: scaling moves the eye node, and the alignment
-                // is what puts it back at the camera
-                rig.AlignHandsToEye();
-            }
+            handsScale = gunLen / rawRifle;
+            model.localScale = model.localScale * handsScale;
             Debug.Log("VMFIT: model rifle " + rawRifle.ToString("F2") + "m, pack gun " + gunLen.ToString("F2")
-                + "m, hands scaled by " + rig.HandsScale.ToString("F3"));
+                + "m, hands scaled by " + handsScale.ToString("F3"));
         }
         else problems.Add("no length to normalise by: model rifle " + rawRifle.ToString("F2") + "m, gun " + gunLen.ToString("F2") + "m");
 
-        // the model's own rifle leaves the frame: the hands are the subject and the gun is the pack's. The imported
-        // objects are called Object_97 and Object_99, so this is matched on the mesh, not the object name.
+        // 2. THE MODEL IS MOVED SO ITS OWN CAMERA NODE SITS AT THE EYE. Without this the camera is at the model's
+        // origin, which is inside the arms: that is the frame with one hand across the whole screen.
+        AlignHandsToEye(model);
+
+        // the model's own rifle leaves the frame, matched on the mesh: the imported objects are Object_97/99
         int hidden = 0;
-        foreach (var r in hands.GetComponentsInChildren<Renderer>(true))
+        foreach (var r in model.GetComponentsInChildren<Renderer>(true))
             if (r != null && IsRifleMesh(r)) { r.gameObject.SetActive(false); hidden++; }
         if (hidden == 0) problems.Add("model's own rifle not found to hide");
 
-        // materials, from the assets, assigned as they are
         var skin = Resources.Load<Material>("ViewmodelTest/ViewmodelHands");
-        handRenders = hands.GetComponentsInChildren<Renderer>(true);
+        handRenders = model.GetComponentsInChildren<Renderer>(true);
         if (skin == null) problems.Add("ViewmodelHands.mat missing");
         else
         {
@@ -155,12 +141,24 @@ public class ViewmodelRig : MonoBehaviour
             }
         }
 
-        muzzleNode = BlackoutFirstPersonRig.Find(gun, "Socket_Muzzle");
-        stockNode = BlackoutFirstPersonRig.Find(gun, "Socket_Handguard");
+        muzzleNode = Find(gun, "Socket_Muzzle");
+        stockNode = Find(gun, "Socket_Handguard");
         if (muzzleNode == null) problems.Add("gun has no Socket_Muzzle");
-        rig.MeasureHandToGrip();
-        rig.PrintRigDebug();
+        var hand = FindPrefix(model, "Hand_R");
+        handToGrip = hand != null && gripNode != null ? Vector3.Distance(hand.position, gripNode.position) : -1f;
+        rig.DebugCheck();   // the rig's own line, printed after the two corrections
         Report();
+    }
+
+    void AlignHandsToEye(Transform model)
+    {
+        var eye = FindPrefix(model, "Head_Cam");
+        if (eye == null) { problems.Add("hands model has no Head_Cam node"); return; }
+        eyeNode = eye.name;
+        Quaternion eyeInInstance = eye.rotation * Quaternion.Inverse(model.rotation);
+        model.localRotation = Quaternion.Inverse(eyeInInstance);
+        Vector3 off = model.InverseTransformPoint(eye.position);
+        model.localPosition = -(model.localRotation * off);
     }
 
     void Update()
@@ -220,10 +218,11 @@ public class ViewmodelRig : MonoBehaviour
         // renderers counted one by one, so "the hands are not drawing" and "the hands are not there" stop looking
         // the same.
         string parent = hands != null && hands.parent != null ? hands.parent.name : "NULL";
-        float dist = Vector3.Distance(cam.transform.position, gripNode.position);
+        float dist = gripNode != null ? Vector3.Distance(cam.transform.position, gripNode.position) : -1f;
         rigReport = "RIG parent " + parent + " dist " + dist.ToString("F2") + "m"
-                  + " gripLocal (0.00, 0.00, 0.40) eye " + rig.EyeNode
-                  + " handToGrip " + (rig.HandToGrip >= 0f ? rig.HandToGrip.ToString("F2") + "m" : "na");
+                  + " gripLocal " + (gripNode != null ? gripNode.localPosition.ToString("F2") : "-")
+                  + " eye " + eyeNode
+                  + " handToGrip " + (handToGrip >= 0f ? handToGrip.ToString("F2") + "m" : "na");
         int hn = 0, hen = 0, hact = 0;
         if (handRenders != null)
             for (int i = 0; i < handRenders.Length; i++)
@@ -234,8 +233,8 @@ public class ViewmodelRig : MonoBehaviour
                 if (r != null && r.gameObject.activeInHierarchy) hact++;
             }
         handReport = "HREND " + hn + " found, " + hen + " enabled, " + hact + " active, box " + (hok ? "yes" : "NO");
-        fitReport = "ARMSSET model rifle " + rig.ModelRifleLength.ToString("F2") + "m gun " + rig.WeaponLength.ToString("F2")
-                  + "m scale " + rig.HandsScale.ToString("F3");
+        fitReport = "ARMSSET model rifle " + modelRifleLen.ToString("F2") + "m gun " + weaponLen.ToString("F2")
+                  + "m scale " + handsScale.ToString("F3");
     }
 
     // the length of the weapon on screen in pixels, muzzle to handguard, projected through the real camera
@@ -300,6 +299,45 @@ public class ViewmodelRig : MonoBehaviour
             for (int i = 0; i < mats.Length; i++)
                 if (mats[i] != null && mats[i].name.ToLowerInvariant().Contains("ak74")) return true;
         return false;
+    }
+
+    static float CombinedSize(Transform root)
+    {
+        var rs = root.GetComponentsInChildren<Renderer>(true);
+        bool any = false; Bounds b = new Bounds();
+        for (int i = 0; i < rs.Length; i++)
+        {
+            var r = rs[i];
+            if (r == null || !r.enabled || !r.gameObject.activeInHierarchy) continue;
+            if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
+        }
+        if (!any) return -1f;
+        return Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
+    }
+
+    static Transform Find(Transform root, string name)
+    {
+        if (root == null) return null;
+        if (root.name == name) return root;
+        for (int i = 0; i < root.childCount; i++)
+        {
+            var r = Find(root.GetChild(i), name);
+            if (r != null) return r;
+        }
+        return null;
+    }
+
+    // the bones and nodes carry numeric suffixes (Hand_R_037, Head_Cam_014), so an exact match never finds them
+    static Transform FindPrefix(Transform root, string prefix)
+    {
+        if (root == null) return null;
+        if (root.name.StartsWith(prefix)) return root;
+        for (int i = 0; i < root.childCount; i++)
+        {
+            var r = FindPrefix(root.GetChild(i), prefix);
+            if (r != null) return r;
+        }
+        return null;
     }
 
     void OnGUI()

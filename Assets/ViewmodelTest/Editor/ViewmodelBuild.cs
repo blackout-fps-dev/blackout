@@ -18,6 +18,29 @@ public static class ViewmodelBuild
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         var go = new GameObject("ViewmodelTest");
         go.AddComponent<ViewmodelRig>();
+
+        // THE CAMERA AND THE RIG ARE PART OF THE SCENE, not made at runtime. BlackoutViewmodelRig's references are
+        // private serialized fields - that is deliberate, and it is what stops a second script from reaching in and
+        // becoming a second writer - so they are set here, in the editor, where a reference is a real reference.
+        var camGo = new GameObject("Cam");
+        camGo.transform.SetParent(go.transform, false);
+        var cam = camGo.AddComponent<Camera>();
+        cam.clearFlags = CameraClearFlags.SolidColor;
+        cam.backgroundColor = new Color(0.10f, 0.12f, 0.15f);
+        cam.fieldOfView = 65f;
+        cam.nearClipPlane = 0.01f;
+        cam.farClipPlane = 60f;
+        var vmRig = camGo.AddComponent<BlackoutViewmodelRig>();
+        var handsPrefab = Resources.Load<GameObject>("Hands/AK74M/scene");
+        var weaponPrefab = Resources.Load<GameObject>("ViewmodelTest/gun_rifle_ak47_akm");
+        var so = new SerializedObject(vmRig);
+        so.FindProperty("fpsCamera").objectReferenceValue = cam;
+        so.FindProperty("handsPrefab").objectReferenceValue = handsPrefab;
+        so.FindProperty("startingWeapon").objectReferenceValue = weaponPrefab;
+        so.ApplyModifiedPropertiesWithoutUndo();
+        Debug.Log("VMTEST: scene rig wired camera " + (cam != null) + ", hands prefab " + (handsPrefab != null)
+            + ", starting weapon " + (weaponPrefab != null));
+
         Directory.CreateDirectory("Assets/ViewmodelTest");
         EditorSceneManager.SaveScene(scene, ScenePath);
         AssetDatabase.SaveAssets();

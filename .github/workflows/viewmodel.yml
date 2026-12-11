@@ -9,7 +9,67 @@ on:
   workflow_dispatch:
 
 jobs:
+  # THE COMPILE CHECK, AND NOTHING ELSE. It imports the project and lets Unity compile every script, then quits
+  # without building an apk: a compiler error costs three or four minutes here instead of fifty in the apk job,
+  # and the apk job does not even start when this one fails.
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      IMAGE: unityci/editor:ubuntu-6000.3.30f1-android-4
+    steps:
+      - uses: actions/checkout@v4
+      - name: free disk space for the unity image
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/local/.ghcup || true
+          sudo apt-get clean || true
+          df -h /
+      - name: pull the unity editor image
+        run: docker pull "$IMAGE"
+      - uses: actions/cache@v4
+        with:
+          path: Library
+          key: vm-library-${{ hashFiles('Packages/manifest.json', 'ProjectSettings/ProjectVersion.txt') }}
+          restore-keys: vm-library-
+      - name: compile every script, build nothing
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          docker run --rm --user root \
+            -v "$PWD:/project" -w /project \
+            -e UNITY_EMAIL -e UNITY_PASSWORD \
+            "$IMAGE" bash -lc '
+              set -o pipefail
+              git config --global --add safe.directory /project
+              LC=$(find /opt/unity -name Unity.Licensing.Client -type f | head -1)
+              echo "licensing client: $LC"
+              ok=0
+              for i in 1 2 3; do
+                out=$("$LC" --activate-all --include-personal --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD" 2>&1) || true
+                echo "$out" | tail -3
+                if echo "$out" | grep -qiE "success|activated|entitlement"; then ok=1; break; fi
+                sleep 10
+              done
+              if [ "$ok" != "1" ]; then echo "ACTIVATION FAILED - stopping"; exit 1; fi
+              mkdir -p Builds
+              # no -executeMethod and no build: Unity imports, compiles, and quits
+              /opt/unity/Editor/Unity -batchmode -nographics -projectPath /project \
+                -quit -logFile /project/Builds/compile.log || echo "UNITY EXIT $?"
+              grep -aE "error CS|Scripts have compiler errors|warning CS" /project/Builds/compile.log | sort -u | head -60 || true
+              if grep -qaE "error CS|Scripts have compiler errors" /project/Builds/compile.log; then echo "COMPILE FAILED"; exit 1; fi
+              echo "COMPILE OK"
+            '
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compile-log
+          path: Builds/compile.log
+
   apk:
+    needs: compile
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
