@@ -561,6 +561,21 @@ public static class ShotCapture
         err = SafeShot("64_enemy_mate_later");
         if (err != null) Debug.LogWarning("SHOTS: 64 failed " + err);
 
+        // ---- the settings page, in both languages. A row that has fallen off the bottom of a tab, or a
+        // label that stayed English in the Arabic build, is what a frame has to show; a description of a
+        // layout cannot catch either. The page is entered through the game's own state machine, so what
+        // is rendered is the page a player sees rather than a mock of it.
+        foreach (int lang in new[] { 0, 1 })
+        {
+            string se = SettingsShot(lang);
+            if (se != null) { Debug.LogWarning("SHOTS: settings lang=" + lang + " failed " + se); continue; }
+            foreach (var f in Frames(10)) yield return null;
+            err = SafeShot(lang == 1 ? "91_settings_ar" : "90_settings_en");
+            if (err != null) Debug.LogWarning("SHOTS: settings frame failed " + err);
+            else Debug.Log("SHOTS: settings lang=" + lang + " rendered");
+        }
+        LeaveSettingsPage();
+
         // ---- continuous pass: a short clip of the game playing, driven by scripted input, so the
         // motion (walk, bob, ADS, recoil) can be judged rather than guessed from stills
         try { game.CapView(true); } catch { }
@@ -568,6 +583,44 @@ public static class ShotCapture
         while (vid.MoveNext()) yield return vid.Current;
 
         Debug.Log("SHOTS: done");
+    }
+
+    // The settings page is reached by reflection: the state enum, the field that records where settings
+    // was opened from and SetState are all private, and this is an editor script. Widening the game's
+    // surface for a screenshot would be the wrong trade.
+    static int savedState = -1;
+    static string SettingsShot(int lang)
+    {
+        if (game == null) return "no game";
+        try
+        {
+            var t = game.GetType();
+            var st = t.GetNestedType("St", System.Reflection.BindingFlags.NonPublic);
+            if (st == null || !st.IsEnum) return "no St enum";
+            var m = t.GetMethod("SetState", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            if (m == null) return "no SetState";
+            var fState = t.GetField("state", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            var fFrom = t.GetField("settingsFrom", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            if (savedState < 0 && fState != null) savedState = System.Convert.ToInt32(fState.GetValue(game));
+            if (fFrom != null) fFrom.SetValue(game, System.Enum.Parse(st, "Paused"));
+            FpsSettings.language = lang;
+            m.Invoke(game, new object[] { System.Enum.Parse(st, "Settings") });
+            return null;
+        }
+        catch (System.Exception e) { return One(e); }
+    }
+    static void LeaveSettingsPage()
+    {
+        try
+        {
+            FpsSettings.language = 0;
+            if (game == null || savedState < 0) return;
+            var t = game.GetType();
+            var st = t.GetNestedType("St", System.Reflection.BindingFlags.NonPublic);
+            var fState = t.GetField("state", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            if (st != null && fState != null) fState.SetValue(game, System.Enum.Parse(st, System.Enum.GetName(st, savedState)));
+        }
+        catch { }
     }
 
     static string TryPlay()
