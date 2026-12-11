@@ -3065,6 +3065,7 @@ public partial class FpsGame : MonoBehaviour
         BloodBurst(point, dir, v.hp <= 0);
         if (v.hp > 0) { if (v.h != null) v.h.Play(Human.A.Hit); Say(v, voicePain, 0.8f, 1.2f); Say(v, cCallFire, 0.9f, 0f); return; }
         if (by != null) teamKills[by.team]++;
+        LastKillAt = Time.time;
         // REGROUP, first half: two men down and the survivors break contact instead of walking into
         // the same doorway one at a time until the last of them is dead.
         teamDown[v.team]++;
@@ -4627,24 +4628,30 @@ public partial class FpsGame : MonoBehaviour
         if (Time.time - radioSceneT < 1f) return;
         radioSceneT = Time.time;
         Vector3 p = cam.position;
-        bool police = false, hot = false, mate = false;
+        bool police = false, mate = false;
+        float near = 999f;
+        // the radio answers to the last shot anyone took, not only the player's: an exchange the player
+        // has not fired in is still an exchange the street is having
+        float shotAge = Time.time - LastShotAt;
         for (int i = 0; i < enemies.Count; i++)
         {
             var e = enemies[i];
             if (e == null || e.t == null || e.hp <= 0f) continue;
             if (!e.t.gameObject.activeSelf) continue;
-            float d2 = (e.t.position - p).sqrMagnitude;
+            float d = Vector3.Distance(e.t.position, p);
             // the street police are the only men on this map whose radio the player could be hearing
-            if (e.police) { if (d2 < 70f * 70f) police = true; continue; }
-            if (e.team == TeamPlayer) { if (d2 < 18f * 18f) mate = true; }
-            else if (d2 < 45f * 45f) hot = true;
+            if (e.police) { if (d < 70f) police = true; continue; }
+            if (e.team == TeamPlayer) { if (d < 18f) mate = true; continue; }
+            if (d < near) near = d;
+            float s = Time.time - e.firedAt;
+            if (s < shotAge) shotAge = s;
         }
-        // a shot anywhere near him counts too, so the radio comes alive with the first exchange
-        if (Time.time - LastShotAt < 25f) hot = true;
+        if (shotAge < 0f) shotAge = 0f;
         bool indoors = Roofed();
-        RadioChatter.Scene(hot, police, indoors && !mate,
+        RadioChatter.Scene(police, indoors && !mate,
             Blackout.Cinematics.CutscenePlayer.IsPlaying,
-            Level.Index >= 0 && Level.Index < Maps.All.Length ? Maps.All[Level.Index].name : "");
+            Level.Index >= 0 && Level.Index < Maps.All.Length ? Maps.All[Level.Index].name : "",
+            near, shotAge, Time.time - LastKillAt);
     }
     void PlayGun(AudioClip c, float v)
     {
@@ -7099,7 +7106,7 @@ public partial class FpsGame : MonoBehaviour
                 BloodDecal(hit.point, hit.normal);
                 if (e.hp <= 0)
                 {
-                    kills++; matchKills++; if (Campaign.Running) stageKills++; streak++; if (streak > bestStreak) bestStreak = streak; hitKill = true; teamKills[TeamPlayer]++; Say(e, voiceDeath, 1f, 0f); Progress.AddKill(false); HitStop();
+                    kills++; matchKills++; if (Campaign.Running) stageKills++; streak++; if (streak > bestStreak) bestStreak = streak; hitKill = true; teamKills[TeamPlayer]++; LastKillAt = Time.time; Say(e, voiceDeath, 1f, 0f); Progress.AddKill(false); HitStop();
                     if (Mission.Cur.kind == Scenario.Assault && ObjectiveKills >= Mission.Cur.kills) ObjectiveDone();
                     if (Sfx.I != null) { if (kills % 5 == 0) Sfx.I.Streak(); else if (kills % 3 == 0) Sfx.I.Reward(0.5f); }
                     if (e.h != null) { e.h.Die(); e.col.enabled = false; e.hcol.enabled = false; } else e.t.gameObject.SetActive(false);
@@ -7137,6 +7144,9 @@ public partial class FpsGame : MonoBehaviour
 
     // when the last round left a barrel, which is what turns a street from its night bed to its war bed
     public static float LastShotAt;
+    // when a man last went down, whoever put him down: the radio's "target down" needs a kill to
+    // answer to, and without this it had no way to know one had happened
+    public static float LastKillAt = -99f;
 
     void Shoot()
     {
@@ -7259,7 +7269,7 @@ public partial class FpsGame : MonoBehaviour
                 if (FpsSettings.blood > 0) { if (e.h != null) Human.Bloody(e.h.visual, 0.34f); else Human.Bloody(e.t, 0.34f); }
                 if (e.hp <= 0)
                 {
-                    kills++; matchKills++; if (Campaign.Running) stageKills++; streak++; if (streak > bestStreak) bestStreak = streak; hitKill = true; teamKills[TeamPlayer]++; Say(e, voiceDeath, 1f, 0f); Progress.AddKill(false); HitStop();
+                    kills++; matchKills++; if (Campaign.Running) stageKills++; streak++; if (streak > bestStreak) bestStreak = streak; hitKill = true; teamKills[TeamPlayer]++; LastKillAt = Time.time; Say(e, voiceDeath, 1f, 0f); Progress.AddKill(false); HitStop();
                     if (Mission.Cur.kind == Scenario.Assault && ObjectiveKills >= Mission.Cur.kills) ObjectiveDone();
                     if (Sfx.I != null) { if (kills % 5 == 0) Sfx.I.Streak(); else if (kills % 3 == 0) Sfx.I.Reward(0.5f); }
                     if (e.h != null) { e.h.Die(); e.col.enabled = false; e.hcol.enabled = false; } else e.t.gameObject.SetActive(false);
