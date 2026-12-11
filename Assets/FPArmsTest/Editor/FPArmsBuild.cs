@@ -47,9 +47,37 @@ public static class FPArmsBuild
 
     // THE MASK AND THE CONTROLLER, IN ONE PLACE, for the same reason the scene is: the smoke test has to run
     // the rig against the same assets the apk gets, and a fresh checkout has neither of them on disk.
+    // THE SOLDIER HAS TO BE HUMANOID BEFORE ANY OF THIS MEANS ANYTHING. The rig loads it from Resources
+    // and reads its Animator's avatar; the Mixamo clips are then imported humanoid against that avatar. A
+    // fresh checkout has no .meta for this fbx, so Unity invents the import settings, and in the run that
+    // exposed this the model arrived with no Animator at all: the rig reported "the soldier has no
+    // Animator", the weapon was never built, and the check could only say the gun could not be projected.
+    // The game's own import pass (Assets/Editor/HayyHumanoid.cs) sets this same thing; the viewmodel build
+    // does not run that pass, so it sets it here instead of depending on whatever the cache happened to
+    // hold.
+    const string SoldierPath = "Assets/Resources/Models/Soldier/swat_guy_clean.fbx";
+
+    static void EnsureHumanoidSoldier()
+    {
+        var mi = AssetImporter.GetAtPath(SoldierPath) as ModelImporter;
+        if (mi == null) { Debug.LogWarning("FPARMS: no ModelImporter at " + SoldierPath + ", the soldier stays as it imported"); return; }
+        bool dirty = mi.animationType != ModelImporterAnimationType.Human || !mi.importAnimation
+                     || mi.avatarSetup != ModelImporterAvatarSetup.CreateFromThisModel;
+        mi.animationType = ModelImporterAnimationType.Human;
+        mi.importAnimation = true;
+        mi.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+        if (dirty)
+        {
+            mi.SaveAndReimport();
+            Debug.Log("FPARMS: soldier reimported humanoid (animationType was not Human or animation was off)");
+        }
+        else Debug.Log("FPARMS: soldier already humanoid");
+    }
+
     public static void MakeAssets()
     {
         Directory.CreateDirectory(ResDir);
+        EnsureHumanoidSoldier();
 
         var idle = Clip("rifle_idle");
         var shoot = Clip("firing_rifle");
