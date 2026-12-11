@@ -3854,6 +3854,8 @@ public partial class FpsGame : MonoBehaviour
     // eighth of a second instead of in the frame the body stepped up
     float stepSmooth;
     bool sprinting, crouchToggle, staminaLock, wasGrounded = true, firePrev, swapPressed, pausePressed, mapPressed;
+    // how long the stick has been pinned forward, and whether the run it started is still latched on
+    float sprintHoldT; bool sprintLatch;
     float fallSpeed, swayX, swayY; Vector2 lookDelta;
     // the view drags on a man the crosshair is already over, worked out once a frame and reused by
     // every look call that frame
@@ -6079,7 +6081,18 @@ public partial class FpsGame : MonoBehaviour
 
         // sprint and stamina
         float mvMag = moveVec.magnitude;
-        bool want = moveVec.y > 0.75f && mvMag > 0.9f && !wantCrouch && adsT < 0.2f && !fireHeld && reloadT <= 0f && !staminaLock;
+        // PLAYTEST: the run needed the stick pinned at the top of its travel the whole time, so a
+        // thumb that eased back a centimetre dropped him to a walk mid-street.
+        // Old: want = moveVec.y > 0.75f && mvMag > 0.9f && !wantCrouch && adsT < 0.2f && !fireHeld && reloadT <= 0f && !staminaLock;
+        // A full push held for four tenths of a second now latches the run on. It comes off the
+        // moment the stick falls under a third of its travel, or he crouches, aims, fires, reloads
+        // or runs the stamina out, so a latch can never be the thing that keeps him running when he
+        // asked to stop.
+        bool push = moveVec.y > 0.75f && mvMag > 0.9f && !wantCrouch && adsT < 0.2f && reloadT <= 0f;
+        sprintHoldT = push ? sprintHoldT + dt : 0f;
+        if (sprintHoldT >= 0.4f) sprintLatch = true;
+        if (sprintLatch && (mvMag < 0.35f || moveVec.y < 0.35f || wantCrouch || adsT > 0.4f || fireHeld || reloadT > 0f || staminaLock)) sprintLatch = false;
+        bool want = (push || sprintLatch) && !staminaLock;
         sprinting = want && stamina > 0.02f;
         if (sprinting) { stamina = Mathf.Max(0f, stamina - dt * FeelConfig.SprintDrain); staminaDelay = 1f; if (stamina <= 0.02f) staminaLock = true; adsTarget = 0f; }
         else { staminaDelay -= dt; if (staminaDelay <= 0f) stamina = Mathf.Min(1f, stamina + dt * FeelConfig.StaminaRegen); }
