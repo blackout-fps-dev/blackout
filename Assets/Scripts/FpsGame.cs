@@ -755,7 +755,8 @@ public partial class FpsGame : MonoBehaviour
         return "cut=" + (PlayerBody.CutOk ? "ok" : "fallback")
              + " ms=" + PerfOverlay.Ms.ToString("F2")
              + " fps=" + PerfOverlay.Fps.ToString("F0")
-             + " tris=" + PerfOverlay.Triangles;
+             + " tris=" + PerfOverlay.Triangles
+             + " demolition[" + Blackout.Destruction.BlackoutDemolition.Report() + "]";
     }
     public void CapPose(Vector3 pos, float yawDeg, float pitchDeg, float ads)
     {
@@ -7190,6 +7191,9 @@ public partial class FpsGame : MonoBehaviour
             {
                 var bk = BrkFrom(hit.collider.transform);
                 if (bk != null && !bk.broken) { bk.hp--; if (bk.hp <= 0) Shatter(bk, hit.point); }
+                // and the demolition system gets the same round: a door leaf, a lamp head, a window
+                // frame, anything registered. What it breaks falls where it lands and stays there.
+                if (PerfOverlay.DestructionOn) Blackout.Destruction.BlackoutDemolition.Hit(hit, w.dmg, 3f, gameObject);
             }
             Spark(hit.point + hit.normal * 0.02f);
             if (e == null) SpawnPuff(hit.point, 1, new Color(0.50f, 0.46f, 0.42f));
@@ -7610,6 +7614,8 @@ public partial class FpsGame : MonoBehaviour
         float dp = Vector3.Distance(p, cc.transform.position + Vector3.up);
         if (dp < 8f) Damage(Mathf.Lerp(78f, 10f, dp / 8f), p);
         foreach (var b in brks) if (!b.broken && b.t != null && Vector3.Distance(p, b.t.position) < 8.5f) Shatter(b, p);
+        // the same blast reaches everything the demolition system knows about: doors, lamp heads, panes
+        Blackout.Destruction.BlackoutDemolition.Blast(p, 8.5f, 6f, 90f);
         foreach (var col in Physics.OverlapSphere(p, 8.5f, ~0, QueryTriggerInteraction.Ignore))
         {
             var r = col.transform;
@@ -7666,7 +7672,9 @@ public partial class FpsGame : MonoBehaviour
             if (dir.sqrMagnitude < 0.02f) dir = UnityEngine.Random.insideUnitSphere;
             rb.linearVelocity = dir.normalized * UnityEngine.Random.Range(2.5f, 7.5f) + Vector3.up * UnityEngine.Random.Range(1.5f, 5f);
             rb.angularVelocity = UnityEngine.Random.insideUnitSphere * 9f;
-            debs.Add(new Deb { t = part, rb = rb, life = 9f });
+            // it stays on the ground: a broken prop is not something that cleans itself up after nine
+            // seconds, it is something the player can walk past later and see where it landed
+            debs.Add(new Deb { t = part, rb = rb, life = 600f });
             if (++n > 40) break;
         }
         b.parts.Clear();
@@ -7760,9 +7768,11 @@ public partial class FpsGame : MonoBehaviour
             {
                 if (d.t != null) Destroy(d.t.gameObject);
                 debs.RemoveAt(i);
-                if (debs.Count > 110) { var o = debs[0]; if (o.t != null) Destroy(o.t.gameObject); debs.RemoveAt(0); }
             }
         }
+        // the cap is enforced every frame, not only when something expires: broken things stay now, so
+        // the list only grows
+        while (debs.Count > 110) { var o = debs[0]; if (o.t != null) Destroy(o.t.gameObject); debs.RemoveAt(0); }
         for (int i = puffs.Count - 1; i >= 0; i--)
         {
             var p = puffs[i];

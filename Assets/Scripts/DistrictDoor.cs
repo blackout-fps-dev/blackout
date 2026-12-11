@@ -48,7 +48,19 @@ public class DistrictDoor : MonoBehaviour
             var ch = transform.GetChild(i);
             if (ch.GetComponent<Collider>() != null) ch.gameObject.layer = DoorLayer;
         }
+        // the leaf can be shot off its hinge: it comes down, lands on the floor and stays there. From
+        // that moment the door is not a door any more - no button, no swing - because OnBreakableDestroyed
+        // disables this component before the leaf falls.
+        for (int i = 0; i < transform.childCount; i++)
+        {
+            var leaf = transform.GetChild(i);
+            if (leaf.GetComponent<Collider>() == null) continue;
+            Blackout.Destruction.BlackoutDemolition.Make(leaf.gameObject, 120f, Blackout.Destruction.BreakStyle.Topple);
+            break;
+        }
     }
+
+    void OnBreakableDestroyed() { enabled = false; }
 
     public bool IsOpen { get { return open; } }
 

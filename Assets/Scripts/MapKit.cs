@@ -475,7 +475,11 @@ public static class MapKit
         B(x - 0.5f, x + 0.5f, h - 0.1f, h + 0.05f, z - 0.05f, z + 0.05f, "Plaster#2D3A40", false);
         B(x - 0.45f, x + 0.45f, h - 0.22f, h - 0.1f, z - 0.22f, z + 0.22f, "Lamp#FFB45A", false);
         // the head is drawn, but nothing lit the street under it: StreetLights reads this list
-        Lamps.Add(new Vector3(x, h - 0.16f, z));
+        var head = new Vector3(x, h - 0.16f, z);
+        Lamps.Add(head);
+        // and the head is an object of its own with a collider, so it can be shot out: the demolition
+        // system drops the fixture, it lands on the street and stays there, and the light goes with it
+        Blackout.Destruction.BlackoutDemolition.MakeLamp(head, M("Lamp#FFB45A"), new Vector3(0.9f, 0.16f, 0.44f));
     }
 
     public static void Fence(float x0, float x1, float z, float h = 2.3f)

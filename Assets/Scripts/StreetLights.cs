@@ -37,6 +37,19 @@ public static class StreetLights
         }
     }
 
+    // a lamp that has been shot out stops being a lamp: the pool never puts a light back on that post,
+    // and the nearest posts get the light instead
+    public static void Kill(Vector3 head)
+    {
+        var lamps = MapKit.Lamps;
+        for (int i = lamps.Count - 1; i >= 0; i--)
+        {
+            if ((lamps[i] - head).sqrMagnitude > 1f) continue;
+            lamps.RemoveAt(i);
+            return;
+        }
+    }
+
     public static void Tick(float dt, Vector3 at)
     {
         if (lights == null) return;
