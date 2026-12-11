@@ -5635,7 +5635,12 @@ public partial class FpsGame : MonoBehaviour
         // left holding an AK beside the pistol. If the package does not load, tt33 stays null and the
         // rifle rig is the fallback rather than an empty frame.
         bool tt = curW == 1;
-        if (tt && tt33 == null) tt33 = Tt33Rig.Attach(cam, cam, LookUniform);
+        if (tt && (tt33 == null || !tt33.Ready)) tt33 = Tt33Rig.Attach(cam, cam, LookUniform);
+        // The pistol package has to be READY before the fallback weapon goes off, not merely requested.
+        // Hiding the game's own pistol because the slot says "pistol" is how a frame ends up with a pair of
+        // hands and nothing in them: the TT-33 is the only thing that can draw the pistol once the
+        // fallback is off, so it is the TT-33's readiness that decides, not the weapon index.
+        bool ttReady = tt && tt33 != null && tt33.Ready;
         bool useRig = rigOk && (curW == 0 || (armsMissing && (curW != 1 || tt33 == null)));
         rigInUse = useRig;
         // One line, once per change, saying which rig owns the frame and whether either of them has
@@ -5689,7 +5694,7 @@ public partial class FpsGame : MonoBehaviour
         // pistol is the weapon in hand and nothing about the rifle rig may decide whether it appears.
         if (tt33 != null)
         {
-            if (tt33.gameObject.activeSelf != tt) tt33.gameObject.SetActive(tt);
+            if (tt33.gameObject.activeSelf != ttReady) tt33.gameObject.SetActive(ttReady);
             if (handsRig != null && handsRig.gameObject.activeSelf == tt) handsRig.gameObject.SetActive(!tt);
             // the weapon is rebuilt on every swap, so the renderer list can be stale: gather it again
             // before touching it, or this hides the renderers of a gun that no longer exists
@@ -5699,8 +5704,8 @@ public partial class FpsGame : MonoBehaviour
             // more, so its renderers go off while the package is drawn and come back when it is not
             if (wpnRend != null)
                 for (int i = 0; i < wpnRend.Length; i++)
-                    if (wpnRend[i] != null && wpnRend[i].enabled == tt) wpnRend[i].enabled = !tt;
-            if (tt)
+                    if (wpnRend[i] != null && wpnRend[i].enabled == ttReady) wpnRend[i].enabled = !ttReady;
+            if (tt && ttReady)
             {
                 tt33.Drive(dt, ae, rp01, sprintT, bobBlend, stridePhase);
                 // the flash, the smoke and the tracer all leave from this transform, so it is put
@@ -5711,6 +5716,18 @@ public partial class FpsGame : MonoBehaviour
                     muzzle.rotation = tt33.MuzzlePoint.rotation;
                 }
             }
+        }
+        // The same rule when there is no package at all: after a failed Attach tt33 is null, the block
+        // above never runs, and the game's own pistol has to be the thing on screen instead of an empty
+        // pair of hands. Scoped to the pistol, because with the rifle out the rig owns its own AK model
+        // and forcing these on would draw a second rifle beside it.
+        if (tt && !ttReady)
+        {
+            if (wpnRend == null || wpnRend.Length == 0 || wpnRend[0] == null)
+                wpnRend = weapon != null ? weapon.GetComponentsInChildren<Renderer>(true) : null;
+            if (wpnRend != null)
+                for (int i = 0; i < wpnRend.Length; i++)
+                    if (wpnRend[i] != null && !wpnRend[i].enabled) wpnRend[i].enabled = true;
         }
         if (useRig)
         {

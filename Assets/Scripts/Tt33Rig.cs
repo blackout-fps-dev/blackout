@@ -49,23 +49,38 @@ public class Tt33Rig : MonoBehaviour
     public Transform FrontSight { get { return frontSight; } }
     public Transform RearSight { get { return rearSight; } }
     public bool Ready { get { return built; } }
+    // Why the last Attach failed, in one short phrase, kept on the type so the overlay can print it even
+    // when there is no rig to ask: a package that never built is exactly the case where the player sees
+    // hands and no weapon, and it was the one case with nothing on screen.
+    public static string LastFail = "";
 
     public static Tt33Rig Attach(Transform cam, Transform parent, Color uniform)
     {
-        if (cam == null) return null;
+        if (cam == null) { LastFail = "no camera"; return null; }
         var pf = Resources.Load<GameObject>(ModelPath);
         if (pf == null)
         {
             // glTFast names the imported prefab after the file and puts it in the folder, so a missing
             // one is a packaging problem, not a code problem, and the log has to say which
             Debug.LogWarning("TT33: no prefab at Resources/" + ModelPath);
+            LastFail = "no prefab";
             return null;
         }
         var go = new GameObject("Tt33Rig");
         go.transform.SetParent(parent != null ? parent : cam, false);
         var r = go.AddComponent<Tt33Rig>();
         r.Build(pf, cam, uniform);
-        return r.Ready ? r : null;
+        if (!r.Ready)
+        {
+            // A rig that did not finish is not left standing in the frame: it would draw its own arms
+            // with no weapon in them, which is the exact picture this is trying to explain. It is thrown
+            // away and the reason is kept for the overlay.
+            if (string.IsNullOrEmpty(LastFail)) LastFail = "build stopped";
+            Destroy(go);
+            return null;
+        }
+        LastFail = "";
+        return r;
     }
 
     void Build(GameObject pf, Transform cam, Color uniform)
@@ -122,7 +137,7 @@ public class Tt33Rig : MonoBehaviour
         }
         int found = 0;
         for (int i = 0; i < cl.Length; i++) if (cl[i] != null) found++;
-        if (cl[(int)C.Idle] == null) { Debug.LogWarning("TT33: no idle clip, the rig will stand still"); return; }
+        if (cl[(int)C.Idle] == null) { Debug.LogWarning("TT33: no idle clip, the rig will stand still"); LastFail = "no idle clip (" + found + "/8)"; return; }
 
         graph = PlayableGraph.Create("TT33");
         graph.SetTimeUpdateMode(DirectorUpdateMode.GameTime);
