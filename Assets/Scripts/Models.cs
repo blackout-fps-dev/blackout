@@ -7,6 +7,14 @@ using UnityEngine.Playables;
 // Real 3D models (CC0, Quaternius): loaded from Resources, measured and oriented at runtime.
 public static class Models
 {
+    // the models name their own attachment points; this walks the instance to find one by name
+    static Transform FindDeep(Transform t, string n)
+    {
+        if (t.name == n) return t;
+        for (int i = 0; i < t.childCount; i++) { var r = FindDeep(t.GetChild(i), n); if (r != null) return r; }
+        return null;
+    }
+
     public static List<Vector3> Verts(Transform inst, Transform space)
     {
         var l = new List<Vector3>();
@@ -126,7 +134,7 @@ public static class Models
         // blast cone as the muzzle, and turns those three weapons round. Measured on the 14 models in
         // StreamingAssets, those are the only three it gets wrong and all three carry a Socket_Muzzle.
         float dir;
-        var muzSocket = Find(inst.transform, "Socket_Muzzle");
+        var muzSocket = FindDeep(inst.transform, "Socket_Muzzle");
         if (muzSocket != null)
         {
             float mp = parent.InverseTransformPoint(muzSocket.position)[ax];
@@ -178,8 +186,8 @@ public static class Models
         // but an UZI carries its magazine inside the grip at about the middle of the gun, so the band
         // can land on the stock instead.
         Vector3 grip;
-        var gripSocket = Find(inst.transform, "Socket_Grip");
-        if (gripSocket == null) gripSocket = Find(inst.transform, "Socket_Hand");
+        var gripSocket = FindDeep(inst.transform, "Socket_Grip");
+        if (gripSocket == null) gripSocket = FindDeep(inst.transform, "Socket_Hand");
         if (gripSocket != null)
         {
             grip = parent.InverseTransformPoint(gripSocket.position);
