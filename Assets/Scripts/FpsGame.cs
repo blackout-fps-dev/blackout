@@ -4269,7 +4269,8 @@ public partial class FpsGame : MonoBehaviour
         lc = Resources.Load<AudioClip>("Audio/empty"); if (lc != null) cEmpty = lc;
         cBeep = ProcAudio.Tone(1180f, 0.10f);   // low-ammo warning, generated so it needs no asset
         voicePain = LoadVoice("voice_pain", 3); voiceShout = LoadVoice("voice_shout", 3); voiceDeath = LoadVoice("voice_death", 3);
-        cBoom = LoadVoice("explosion", 3);
+        cBoom = LoadVoice("explosion", 4);
+        cBoomSmall = LoadVoiceAny("gren_boom", 4);
         cCallContact = Resources.Load<AudioClip>("Audio/voice_call_contact");
         cCallReload = Resources.Load<AudioClip>("Audio/voice_call_reload");
         cCallGrenade = Resources.Load<AudioClip>("Audio/voice_call_grenade");
@@ -4306,6 +4307,32 @@ public partial class FpsGame : MonoBehaviour
         for (int i = 1; i <= n; i++) { var c = Resources.Load<AudioClip>("Audio/" + name + i); if (c != null) list.Add(c); }
         return list.ToArray();
     }
+
+    // the same, but it also looks in Audio/Sfx, where the grenade takes already live. LoadVoice on its
+    // own would have found nothing there and the small blast would have played silence.
+    static AudioClip[] LoadVoiceAny(string name, int n)
+    {
+        var list = new List<AudioClip>();
+        for (int i = 1; i <= n; i++)
+        {
+            var c = Resources.Load<AudioClip>("Audio/" + name + i);
+            if (c == null) c = Resources.Load<AudioClip>("Audio/Sfx/" + name + i);
+            if (c != null) list.Add(c);
+        }
+        return list.ToArray();
+    }
+
+    // The same stepping Sfx.Pick uses: never the same take twice running, so two blasts in a row are two
+    // different bangs and not the same one repeated.
+    void PickBlast(AudioClip[] pool, ref int last, float vol)
+    {
+        if (pool == null || pool.Length == 0) return;
+        int i = UnityEngine.Random.Range(0, pool.Length);
+        if (pool.Length > 1 && i == last) i = (i + 1) % pool.Length;
+        last = i;
+        PlayFx(pool[i], vol);
+    }
+    int lastBoom = -1, lastBoomSmall = -1;
 
     void ApplyVolumes()
     {
@@ -6999,7 +7026,7 @@ public partial class FpsGame : MonoBehaviour
     int grenCount = 3; const int GrenMax = 3; float grenCd; bool grenPressed;
     float shakeT, shakeAmp;
     Material matBrick, matGren; AudioClip cBeep;
-    AudioClip[] cBoom; AudioClip cCallContact, cCallReload, cCallGrenade, cCallFire, cCallDown, cCallMove, cCallCover, cCallKill;
+    AudioClip[] cBoom, cBoomSmall; AudioClip cCallContact, cCallReload, cCallGrenade, cCallFire, cCallDown, cCallMove, cCallCover, cCallKill;
     class Brk { public Transform t; public List<Transform> parts = new List<Transform>(); public int kind, hp; public bool broken; public BoxCollider col; }
     readonly List<Brk> brks = new List<Brk>();
     class Deb { public Transform t; public Rigidbody rb; public float life; }
@@ -7343,7 +7370,7 @@ public partial class FpsGame : MonoBehaviour
     {
         // a grenade is heard across the yard, whichever side threw it
         HearNoise(p, 55f, 1.3f);
-        if (Sfx.I != null) Sfx.I.GrenadeBoom(); else if (cBoom != null && cBoom.Length > 0) PlayFx(cBoom[UnityEngine.Random.Range(0, cBoom.Length)], 1.35f);
+        if (Sfx.I != null) Sfx.I.GrenadeBoom(); else PickBlast(cBoom, ref lastBoom, 1.35f);
         if (Sfx.I != null) Sfx.I.Gibs();
         if (Vfx.Ready) Vfx.Explosion(p, new Vector3(p.x, p.y - 0.15f, p.z));
         var lg = new GameObject("BoomLight");
@@ -7432,7 +7459,9 @@ public partial class FpsGame : MonoBehaviour
             if (++n > 40) break;
         }
         b.parts.Clear();
-        if (cBoom != null && cBoom.Length > 0) PlayFx(cBoom[UnityEngine.Random.Range(0, cBoom.Length)], 0.4f);
+        // the small blast has its own takes now, and reads quieter at the same number because the new
+        // ones are mid-forward rather than sub-heavy
+        PickBlast(cBoomSmall, ref lastBoomSmall, 0.5f);
         SpawnPuff(origin, 4, new Color(0.52f, 0.48f, 0.43f));
     }
 
@@ -7473,7 +7502,7 @@ public partial class FpsGame : MonoBehaviour
         fb.GetComponent<Renderer>().sharedMaterial = matFx;
         fb.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         StartCoroutine(BoomFx(fb.transform, li));
-        if (cBoom != null && cBoom.Length > 0) PlayFx(cBoom[UnityEngine.Random.Range(0, cBoom.Length)], 1.3f);
+        PickBlast(cBoom, ref lastBoom, 1.3f);
         SpawnPuff(p, 8, new Color(0.2f, 0.19f, 0.18f));
         float d = Vector3.Distance(p, cam.position);
         shakeAmp = Mathf.Clamp01(1.6f - d / 15f) * 3.4f; shakeT = 0.55f;

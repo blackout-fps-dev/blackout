@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 // Sampled sound kit for every cue the game plays by itself: hits, footsteps, bullet impacts by
@@ -95,8 +96,13 @@ public class Sfx : MonoBehaviour
         for (int i = 0; i < 2; i++) { var v = L("bodyfall" + (i + 1)); bodyC[i] = v != null ? v : bodyFallC[i]; }
         for (int i = 0; i < 2; i++) { var v = L("breath" + (i + 1)); breathC2[i] = v != null ? v : breathC[i]; }
         for (int i = 0; i < 3; i++) { var v = L("whizz" + (i + 1)); whizzC2[i] = v != null ? v : whizzC[i]; }
-        grenBounce = new AudioClip[2]; grenBoom = new AudioClip[2]; ric = new AudioClip[2];
-        for (int i = 0; i < 2; i++) { grenBounce[i] = L("gren_bounce" + (i + 1)); grenBoom[i] = L("gren_boom" + (i + 1)); ric[i] = L("ric" + (i + 1)); }
+        grenBounce = new AudioClip[2]; ric = new AudioClip[2];
+        for (int i = 0; i < 2; i++) { grenBounce[i] = L("gren_bounce" + (i + 1)); ric[i] = L("ric" + (i + 1)); }
+        // four grenade takes now. The pool is only as long as the files that are actually in the build,
+        // so a take that has not landed yet cannot turn a grenade into silence.
+        var gb = new List<AudioClip>();
+        for (int i = 1; i <= 4; i++) { var g = L("gren_boom" + i); if (g != null) gb.Add(g); }
+        grenBoom = gb.ToArray();
         casing = new AudioClip[3];
         for (int i = 0; i < 3; i++) casing[i] = L("casing" + (i + 1));
         casingAsphalt = new AudioClip[3]; casingMetal = new AudioClip[3]; casingWood = new AudioClip[3];
@@ -232,10 +238,10 @@ public class Sfx : MonoBehaviour
     public void GrenadeBounce() { Shot(grenBounce[Pick(grenBounce.Length, -1)], 0.45f, Random.Range(0.9f, 1.12f)); }
     public void GrenadeBoom()
     {
-        // the freesound explosion is the loudest and the most real of the takes, so it leads and the
-        // generated ones stay behind it for variety
-        LoadFs();
-        if (fsExplosion != null && Random.value < 0.6f) { Shot(fsExplosion, 1.0f, Random.Range(0.94f, 1.06f)); return; }
+        // No freesound branch. It used to take six blasts in ten away from the real takes and play one of
+        // the six old Freesound takes instead, so swapping gren_boom alone would have left most grenades
+        // sounding like the old set.
+        if (grenBoom == null || grenBoom.Length == 0) return;
         Shot(grenBoom[Pick(grenBoom.Length, -1)], 1.0f, Random.Range(0.94f, 1.06f));
     }
     public void Ricochet()
