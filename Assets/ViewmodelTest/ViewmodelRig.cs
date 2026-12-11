@@ -37,6 +37,7 @@ public class ViewmodelRig : MonoBehaviour
     string matReport = "-", shaderReport = "-", sizeReport = "-", geoReport = "-", handsSource = "none";
     string boxReport = "-", handReport = "-", rigReport = "-", fitReport = "-";
     float pxHip = -1f, pxAds = -1f;
+    Vector3 placedAxis = Vector3.zero;
     readonly List<string> problems = new List<string>();
 
     void Start()
@@ -154,8 +155,7 @@ public class ViewmodelRig : MonoBehaviour
         muzzleNode = Find(gun, "Socket_Muzzle");
         stockNode = Find(gun, "Socket_Handguard");
         if (muzzleNode == null) problems.Add("gun has no Socket_Muzzle");
-        var hand = FindPrefix(model, "Hand_R");
-        handToGrip = hand != null && gripNode != null ? Vector3.Distance(hand.position, gripNode.position) : -1f;
+        PlaceWeaponInHand(model);
         rig.DebugCheck();   // the rig's own line, printed after the two corrections
         Report();
     }
@@ -177,6 +177,67 @@ public class ViewmodelRig : MonoBehaviour
         // draws the weapon (a plain mesh) and not the arms. The game's own rig sets this for the same reason.
         foreach (var smr in model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             if (smr != null) smr.updateWhenOffscreen = true;
+    }
+
+    // 3. THE WEAPON GOES INTO THE HAND BY MEASUREMENT. The hands are placed by measuring where the model's
+    // own Head_Cam node really is, which is why they land right; the weapon used to be placed by numbers
+    // copied out of the glTF file, which are correct in the file and wrong in the scene because the prefab
+    // carries a root rotation of its own. So the gun is not moved by typed numbers any more: its grip socket
+    // is put on the right hand bone, its barrel takes the direction of the model's own authored rifle, and
+    // its roll is taken from the same rifle. handToGrip is then zero because the grip IS the hand, not
+    // because a number was typed to make it so.
+    void PlaceWeaponInHand(Transform model)
+    {
+        var hand = FindPrefix(model, "Hand_R");
+        var rifle = FindRifleBody(model);
+        var tip = FindPrefix(model, "Rif_end");
+        var gunGrip = Find(gun, "Socket_Grip");
+        if (hand == null) { problems.Add("hands model has no Hand_R bone"); return; }
+        if (gunGrip == null) { problems.Add("gun has no Socket_Grip"); return; }
+        if (muzzleNode == null) { problems.Add("gun has no Socket_Muzzle"); return; }
+
+        Vector3 axis = rifle != null && tip != null ? tip.position - rifle.position : Vector3.zero;
+        if (axis.sqrMagnitude < 1e-6f)
+        {
+            problems.Add("no authored rifle axis to align to (Rif_ or Rif_end missing)");
+            handToGrip = Vector3.Distance(hand.position, gunGrip.position);
+            return;
+        }
+        axis.Normalize();
+
+        // the gun's own barrel, in whatever frame it arrived in
+        Vector3 gunAxis = muzzleNode.position - gunGrip.position;
+        if (gunAxis.sqrMagnitude < 1e-6f) { problems.Add("gun muzzle and grip are the same point"); return; }
+        gun.rotation = Quaternion.FromToRotation(gunAxis.normalized, axis) * gun.rotation;
+
+        // and the roll, which FromToRotation leaves arbitrary: the gun's up is turned until it agrees with
+        // the rifle's up, about the barrel axis, so a correctly aimed gun is not lying on its side
+        Vector3 gunUp = Vector3.ProjectOnPlane(gun.up, axis);
+        Vector3 wantUp = Vector3.ProjectOnPlane(rifle.up, axis);
+        if (gunUp.sqrMagnitude > 1e-6f && wantUp.sqrMagnitude > 1e-6f)
+            gun.rotation = Quaternion.AngleAxis(Vector3.SignedAngle(gunUp, wantUp, axis), axis) * gun.rotation;
+
+        // the grip socket lands on the hand bone. Read after the rotations, which moved it.
+        gun.position += hand.position - gunGrip.position;
+
+        handToGrip = Vector3.Distance(hand.position, gunGrip.position);
+        placedAxis = axis;
+        Debug.Log("VMHAND: grip on " + hand.name + ", barrel along " + axis.ToString("F2")
+            + ", handToGrip " + handToGrip.ToString("F3") + "m, gun scale " + gun.localScale.x.ToString("F3")
+            + ", model pushed back " + ViewmodelBack.ToString("F2") + "m");
+    }
+
+    // the model's own rifle body, the node its muzzle tip belongs to: "Rif_059", and NOT "Rif_end_079"
+    static Transform FindRifleBody(Transform root)
+    {
+        if (root == null) return null;
+        if (root.name.StartsWith("Rif_") && !root.name.StartsWith("Rif_end")) return root;
+        for (int i = 0; i < root.childCount; i++)
+        {
+            var r = FindRifleBody(root.GetChild(i));
+            if (r != null) return r;
+        }
+        return null;
     }
 
     void Update()
@@ -253,7 +314,9 @@ public class ViewmodelRig : MonoBehaviour
         handReport = "HREND " + hn + " found, " + hen + " enabled, " + hact + " active, box " + (hok ? "yes" : "NO");
         fitReport = "ARMSSET model rifle " + modelRifleLen.ToString("F2") + "m gun " + weaponLen.ToString("F2")
                   + "m scale " + handsScale.ToString("F3")
-                  + " back " + ViewmodelBack.ToString("F2") + "m";
+                  + " | gun scale " + (gun != null ? gun.localScale.x.ToString("F2") : "-")
+                  + " back " + ViewmodelBack.ToString("F2") + "m"
+                  + " axis " + placedAxis.ToString("F2");
     }
 
     // the length of the weapon on screen in pixels, muzzle to handguard, projected through the real camera
