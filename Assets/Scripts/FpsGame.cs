@@ -2885,8 +2885,14 @@ public partial class FpsGame : MonoBehaviour
     // only the player can bring him back. The bleedout is the clock that makes reviving urgent.
     // PLAYTEST: new - old value: a squad mate died like an enemy and was redeployed from the reserve.
     const float BleedoutSecs = 90f;
-    // REVIVE IS A HOLD, Battlefield 3 style: eight pulses of the context button, a third of a second
-    // each, 2.8 s in total, with the progress on screen over the man. He gets up on 45 hp, so a
+    // THE MODE SWITCH, in one place, so the two cannot drift. A story mission has no bleedout: a man
+    // on the ground stays on the ground until the player picks him up, however long that takes, and
+    // nothing removes him from the mission and nothing fails because he is there. Every competitive
+    // mode - online and the district - keeps the 90 s clock. DownTick and the HUD read this and
+    // nothing else reads the mode for it.
+    static bool BleedoutOn { get { return !InCampaign; } }
+    // REVIVE IS A HOLD, Battlefield 3 style: five pulses of the context button, a third of a second
+    // each, 1.75 s in total, with the progress on screen over the man. He gets up on 45 hp, so a
     // revived man is back in the fight and not whole.
     // PLAYTEST: new - old value: a squad mate could not be revived at all.
     const int RevivePulses = 5;
@@ -3109,9 +3115,11 @@ public partial class FpsGame : MonoBehaviour
     // The clock on the ground. He calls for help, he bleeds, and at zero he is gone for good.
     void DownTick(Enemy e, float dt)
     {
-        e.downT -= dt;
+        // campaign: the clock never starts. He lies there and calls, and he is the player's problem for
+        // as long as the player leaves him there. Nothing removes him and nothing fails on him.
+        if (BleedoutOn) e.downT -= dt;
         if (UnityEngine.Random.value < dt * 0.14f) Say(e, voicePain, 0.9f, 5f);
-        if (e.downT <= 0f)
+        if (BleedoutOn && e.downT <= 0f)
         {
             e.downed = false; e.squadGone = true; e.hp = 0f; e.deadT = 0f;
             if (e.h != null) e.h.downed = false;
@@ -9330,21 +9338,31 @@ public partial class FpsGame : MonoBehaviour
                 float by = H - sp.y;
                 float bw = Mathf.Max(60f, H * 0.12f), bh = Mathf.Max(4f, H * 0.008f);
                 float bx = sp.x - bw * 0.5f;
-                float left = Mathf.Clamp01(o.downT / BleedoutSecs);
-                Color tc = left > 0.5f ? new Color(0.55f, 0.85f, 1f, 0.95f)
-                          : left > 0.22f ? new Color(1f, 0.82f, 0.3f, 0.95f)
-                          : new Color(1f, 0.35f, 0.3f, 0.95f);
-                Fill(new Rect(bx, by, bw, bh), new Color(0f, 0f, 0f, 0.55f));
-                Fill(new Rect(bx, by, bw * left, bh), tc);
+                // a story mission has no clock on him, so it draws no bleedout bar at all: a marker,
+                // and the revive bar while the player is holding
+                if (BleedoutOn)
+                {
+                    float left = Mathf.Clamp01(o.downT / BleedoutSecs);
+                    Color tc = left > 0.5f ? new Color(0.55f, 0.85f, 1f, 0.95f)
+                              : left > 0.22f ? new Color(1f, 0.82f, 0.3f, 0.95f)
+                              : new Color(1f, 0.35f, 0.3f, 0.95f);
+                    Fill(new Rect(bx, by, bw, bh), new Color(0f, 0f, 0f, 0.55f));
+                    Fill(new Rect(bx, by, bw * left, bh), tc);
+                    // the pulses, so the clock is counted and not just a smear of colour
+                    for (int i = 1; i < RevivePulses; i++)
+                        Fill(new Rect(bx + bw * i / RevivePulses, by, Mathf.Max(1f, H * 0.0015f), bh), new Color(0f, 0f, 0f, 0.85f));
+                }
+                else
+                {
+                    float mk = Mathf.Max(4f, H * 0.008f);
+                    Fill(new Rect(sp.x - mk, by, mk * 2f, mk), new Color(0.4f, 0.95f, 0.45f, 0.85f));
+                }
                 float rk = Mathf.Clamp01(o.reviveProg / (RevivePulses * RevivePulseSecs));
                 if (rk > 0f)
                 {
                     Fill(new Rect(bx, by - bh * 1.7f, bw, bh), new Color(0f, 0f, 0f, 0.6f));
                     Fill(new Rect(bx, by - bh * 1.7f, bw * rk, bh), new Color(0.4f, 0.95f, 0.45f, 1f));
                 }
-                // the eight pulses, so the revive is counted and not just a smear of green
-                for (int i = 1; i < RevivePulses; i++)
-                    Fill(new Rect(bx + bw * i / RevivePulses, by, Mathf.Max(1f, H * 0.0015f), bh), new Color(0f, 0f, 0f, 0.85f));
             }
         if (hurtT > 0f)
         {
