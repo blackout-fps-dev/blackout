@@ -154,6 +154,49 @@ jobs:
               if grep -qaE "error CS|Scripts have compiler errors" /project/Builds/smoke.log; then echo "COMPILE FAILED"; exit 1; fi
               if grep -qa "SMOKE PASSED" /project/Builds/smoke.log; then echo "SMOKE OK"; else echo "SMOKE DID NOT PASS"; exit 1; fi
             '
+      # REAL PIXELS OUT OF THE ENGINE CAMERA, which the numeric check cannot produce: that one runs with
+      # -nographics, so it proves the weapon is inside the frustum and nothing more. This step runs Unity
+      # without -nographics under Xvfb with Mesa's software GL, renders the rig's own camera into a 1080x2400
+      # portrait RenderTexture and writes PNGs to Builds/shots/, which ride along with the apk artifact. It
+      # fails the run on a blank frame (under 2% of pixels differing from the clear colour) or on any error.
+      - name: capture frames from the game camera
+        timeout-minutes: 25
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          docker run --rm --user root \
+            -v "$PWD:/project" -w /project \
+            -e UNITY_EMAIL -e UNITY_PASSWORD \
+            -e LIBGL_ALWAYS_SOFTWARE=1 -e GALLIUM_DRIVER=llvmpipe \
+            "$IMAGE" bash -lc '
+              set -o pipefail
+              git config --global --add safe.directory /project
+              export DEBIAN_FRONTEND=noninteractive
+              echo "===== software GL ====="
+              apt-get update -qq || true
+              apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 libglu1-mesa mesa-utils \
+                libxi6 libxrender1 libxrandr2 libxcursor1 libxinerama1 > /dev/null 2>&1 || echo "APT INSTALL FAILED"
+              which xvfb-run || echo "NO XVFB"
+              LC=$(find /opt/unity -name Unity.Licensing.Client -type f | head -1)
+              echo "licensing client: $LC"
+              ok=0
+              for i in 1 2 3; do
+                out=$("$LC" --activate-all --include-personal --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD" 2>&1) || true
+                echo "$out" | tail -3
+                if echo "$out" | grep -qiE "success|activated|entitlement"; then ok=1; break; fi
+                sleep 10
+              done
+              if [ "$ok" != "1" ]; then echo "ACTIVATION FAILED - stopping"; exit 1; fi
+              mkdir -p Builds/shots
+              xvfb-run -a -s "-screen 0 1280x2600x24" /opt/unity/Editor/Unity -batchmode \
+                -projectPath /project -executeMethod FPArmsShots.Run -force-glcore \
+                -logFile /project/Builds/shots.log || echo "SHOTS UNITY EXIT $?"
+              echo "===== SHOTS ====="
+              grep -aE "^SHOTS|^  ! |^GfxDevice|Failed to initialize" /project/Builds/shots.log | head -40 || true
+              ls -la Builds/shots || true
+              if grep -qa "SHOTS PASSED" /project/Builds/shots.log; then echo "SHOTS OK"; else echo "SHOTS DID NOT PASS"; exit 1; fi
+            '
       - name: the viewmodel apk
         timeout-minutes: 75
         env:
@@ -202,6 +245,8 @@ jobs:
             Builds/*.apk
             Builds/unity.log
             Builds/smoke.log
+            Builds/shots.log
+            Builds/shots/*.png
       # THE RUNNER HAS JUST ENOUGH DISK, AND THE CACHE SAVE IS THE LAST THING THAT RUNS. On run 48793798125 the
       # apk was built and uploaded, and then the post-job cache save died with "zstd: Write error ... No space
       # left on device" and marked the job failed - a good apk reported as a broken build. The apk is uploaded
