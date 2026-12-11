@@ -1,3 +1,14 @@
+NOT IN THE BUILD SINCE 2026-12-11
+Both glb files were removed. They required three glTF extensions - EXT_meshopt_compression,
+KHR_mesh_quantization and KHR_texture_basisu - and the importer here (glTFast 6.21.0, no
+meshopt decoder and no KTX2 transcoder installed) refused them on every build: "Failed to
+import" twice per build, and MapKit.ContainerModel fell back to its plain box container.
+So the detailed containers were never once seen in a build. To bring them back, supply the
+same models as plain glTF/GLB with no meshopt compression and PNG/JPEG textures, then drop
+them in this folder under the same names and nothing else has to change.
+
+The record below is kept so the licence trail survives while the files are out.
+
 Shipping containers: 20 ft and 40 ft ISO containers by tevy (tevy.dev)
 https://tevy.dev/models/shipping-container-20ft
 https://tevy.dev/models/shipping-container-40ft
