@@ -7,14 +7,34 @@ using UnityEngine;
 //  - any compression: a 1024x32 strip compressed to DXT is four texels of bleed per block, and the LUT is
 //    sampled bilinearly across slices.
 // Both are pinned here on every build and printed, so the build log says what the table really became.
+// The alternates are pinned too. They are not loaded, but a strip whose settings drift is a look that
+// changes with no code change, and the point of keeping them is that switching back is one line.
 public static class GradeImport
 {
-    const string Lut = "Assets/Resources/Grade/BLACKOUT_LUT_BF3Metro_32.png";
+    // the strip MetroGrade.ApplyLut() loads
+    const string Lut = "Assets/Resources/Grade/BLACKOUT_LUT_MetroDarkWarmLean_32.png";
+
+    static readonly string[] Kept =
+    {
+        "Assets/GradeAlternates/BLACKOUT_LUT_MetroMeasured_32.png",
+        "Assets/GradeAlternates/BLACKOUT_LUT_MetroDarkWarm_32.png",
+    };
 
     public static void Run()
     {
-        var ti = AssetImporter.GetAtPath(Lut) as TextureImporter;
-        if (ti == null) { Debug.LogWarning("GRADEIMPORT: no importer for " + Lut + " (file missing?)"); return; }
+        Pin(Lut, true);
+        foreach (var a in Kept) Pin(a, false);
+    }
+
+    static void Pin(string path, bool loud)
+    {
+        var ti = AssetImporter.GetAtPath(path) as TextureImporter;
+        if (ti == null)
+        {
+            if (loud) Debug.LogWarning("GRADEIMPORT: no importer for " + path + " (file missing?)");
+            else Debug.Log("GRADEIMPORT: alternate not in the tree: " + path);
+            return;
+        }
         bool dirty = false;
         if (ti.textureType != TextureImporterType.Default) { ti.textureType = TextureImporterType.Default; dirty = true; }
         if (ti.textureCompression != TextureImporterCompression.Uncompressed) { ti.textureCompression = TextureImporterCompression.Uncompressed; dirty = true; }
@@ -26,7 +46,7 @@ public static class GradeImport
         if (ti.alphaSource != TextureImporterAlphaSource.None) { ti.alphaSource = TextureImporterAlphaSource.None; dirty = true; }
         if (ti.maxTextureSize < 1024) { ti.maxTextureSize = 1024; dirty = true; }   // 1024x32: the width must survive
         if (dirty) ti.SaveAndReimport();
-        Debug.Log("GRADEIMPORT: " + Lut + " type " + ti.textureType + " compression " + ti.textureCompression
+        Debug.Log("GRADEIMPORT: " + (loud ? "ACTIVE " : "kept ") + path + " type " + ti.textureType + " compression " + ti.textureCompression
             + " mips " + ti.mipmapEnabled + " srgb " + ti.sRGBTexture + " wrap " + ti.wrapMode
             + " filter " + ti.filterMode + " max " + ti.maxTextureSize + (dirty ? " (changed)" : " (already set)"));
     }

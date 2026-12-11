@@ -3,8 +3,10 @@ using UnityEngine;
 using UnityEngine.Rendering.PostProcessing;
 #endif
 
-// THE BF3 OPERATION METRO GRADE, from the measured reference rather than from taste. Every number here is
-// the one in Assets/Resources/Grade/BLACKOUT_BF3Metro_Grade.md, which was read off the reference frames.
+// THE METRO GRADE. The default is the "B1" variant: the measured BF3 reference, darkened and leaned warm,
+// chosen by the user. Every number here is the lean column of Assets/GradeAlternates/BLACKOUT_BF3Metro_Grade_variants.md.
+// That file also holds the measured column this replaced, and the measured strip sits beside it in the same
+// folder, unused: the look can be switched back by changing one path here and the numbers from the table.
 //
 // Two halves, and they live in one file because they are one look:
 //  - the built-in pipeline: ambient trilight, fog, the moon, the practical lamps and their emissive, which
@@ -266,7 +268,7 @@ public static class MetroGrade
         var p = ScriptableObject.CreateInstance<PostProcessProfile>();
         p.hideFlags = HideFlags.DontSave;
 
-        // ---- colour grading: the measured numbers, then the LUT
+        // ---- colour grading: the chosen variant's numbers, then the LUT
         cg = p.AddSettings<ColorGrading>();
         cg.enabled.Override(true);
         // THE MODE IS LDR ON PURPOSE, AND IT IS THE ONLY MODE THAT USES THE DELIVERED LUT. Read out of this
@@ -277,28 +279,28 @@ public static class MetroGrade
         // squared: 32 x 32 = 1024, which is exactly the file that was delivered.
         cg.gradingMode.Override(GradingMode.LowDefinitionRange);
         cg.tonemapper.Override(Tonemapper.None);   // LDR grading: ACES over an 8-bit input is not what the numbers were measured for
-        cg.postExposure.Override(-0.35f);
-        cg.contrast.Override(14f);
-        cg.colorFilter.Override(new Color(0.90f, 0.99f, 1.00f));
-        cg.saturation.Override(-16f);
-        cg.temperature.Override(-14f);
-        cg.tint.Override(5f);
-        // the channel mixer is a percentage here and 100 is neutral, so the spec's +4 / -3 / -1 are 104 / 97 / 99
-        cg.mixerRedOutRedIn.Override(104f); cg.mixerRedOutGreenIn.Override(97f); cg.mixerRedOutBlueIn.Override(99f);
-        cg.mixerGreenOutRedIn.Override(98f); cg.mixerGreenOutGreenIn.Override(103f); cg.mixerGreenOutBlueIn.Override(99f);
-        cg.mixerBlueOutRedIn.Override(96f); cg.mixerBlueOutGreenIn.Override(102f); cg.mixerBlueOutBlueIn.Override(104f);
+        cg.postExposure.Override(-0.55f);
+        cg.contrast.Override(16f);
+        cg.colorFilter.Override(new Color(1.02f, 0.97f, 0.90f));
+        cg.saturation.Override(-12f);
+        cg.temperature.Override(6f);
+        cg.tint.Override(3f);
+        // the channel mixer is a percentage here and 100 is neutral, so the variant's +7 / -4 / -3 are 107 / 96 / 97
+        cg.mixerRedOutRedIn.Override(107f); cg.mixerRedOutGreenIn.Override(96f); cg.mixerRedOutBlueIn.Override(97f);
+        cg.mixerGreenOutRedIn.Override(99f); cg.mixerGreenOutGreenIn.Override(102f); cg.mixerGreenOutBlueIn.Override(99f);
+        cg.mixerBlueOutRedIn.Override(95f); cg.mixerBlueOutGreenIn.Override(102f); cg.mixerBlueOutBlueIn.Override(103f);
         // the three wheels. This package has no Shadows/Midtones/Highlights wheels; its three are Lift, Gamma
-        // and Gain, which are the same three bands under the names it uses. The spec's slider (22, 18, 8) has
-        // no field of its own either, so it is carried as how far each wheel is pulled off its neutral:
+        // and Gain, which are the same three bands under the names it uses. The variant's slider (16, 18, 10)
+        // has no field of its own either, so it is carried as how far each wheel is pulled off its neutral:
         // shadows lift off black, midtones and highlights off white.
-        Color sh = Hex(0x7FC8EA), mid = Hex(0xA9DCEC), hi = Hex(0xF4EFE2);
-        cg.lift.Override(new Vector4(sh.r * 0.22f, sh.g * 0.22f, sh.b * 0.22f, 0f));
+        Color sh = Hex(0x5C3A2A), mid = Hex(0x8A6A50), hi = Hex(0xFFE2C0);
+        cg.lift.Override(new Vector4(sh.r * 0.16f, sh.g * 0.16f, sh.b * 0.16f, 0f));
         cg.gamma.Override(new Vector4(Mathf.Lerp(1f, mid.r, 0.18f), Mathf.Lerp(1f, mid.g, 0.18f), Mathf.Lerp(1f, mid.b, 0.18f), 0f));
-        cg.gain.Override(new Vector4(Mathf.Lerp(1f, hi.r, 0.08f), Mathf.Lerp(1f, hi.g, 0.08f), Mathf.Lerp(1f, hi.b, 0.08f), 0f));
-        // the master curve, the four measured points
+        cg.gain.Override(new Vector4(Mathf.Lerp(1f, hi.r, 0.10f), Mathf.Lerp(1f, hi.g, 0.10f), Mathf.Lerp(1f, hi.b, 0.10f), 0f));
+        // the master curve, the variant's four points
         var mc = new AnimationCurve(
-            new Keyframe(0f, 0.020f), new Keyframe(0.12f, 0.100f),
-            new Keyframe(0.50f, 0.505f), new Keyframe(1f, 0.880f));
+            new Keyframe(0f, 0.014f), new Keyframe(0.12f, 0.088f),
+            new Keyframe(0.50f, 0.482f), new Keyframe(1f, 0.862f));
         cg.masterCurve.Override(new Spline(mc, 0f, false, new Vector2(0f, 1f)));
 
         // ---- bloom: the lamps, not the sky
@@ -339,13 +341,13 @@ public static class MetroGrade
     // no editor step: ldrLut is a 2D strip and the delivered file is that strip.
     static void ApplyLut()
     {
-        lut = Resources.Load<Texture2D>("Grade/BLACKOUT_LUT_BF3Metro_32");
+        lut = Resources.Load<Texture2D>("Grade/BLACKOUT_LUT_MetroDarkWarmLean_32");
         if (lut == null) { LutNote = "LUT png missing from Resources/Grade"; return; }
         lut.wrapMode = TextureWrapMode.Clamp;
         lut.filterMode = FilterMode.Bilinear;
         cg.ldrLut.Override(lut);
         cg.ldrLutContribution.Override(1.0f);
-        LutNote = "lut " + lut.width + "x" + lut.height + " -> ldrLut, width==height^2 "
+        LutNote = "lut MetroDarkWarmLean " + lut.width + "x" + lut.height + " -> ldrLut, width==height^2 "
                 + (lut.width == lut.height * lut.height) + ", contribution 1.0";
     }
 #endif
