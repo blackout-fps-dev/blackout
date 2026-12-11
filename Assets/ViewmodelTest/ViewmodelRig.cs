@@ -43,6 +43,9 @@ public class ViewmodelRig : MonoBehaviour
     Camera cam;
     Transform hands, gun, gripNode, muzzleNode, stockNode;
     Renderer[] gunRenders, handRenders;
+    // THE POSES ARE HELD IN THE CAMERA'S OWN SPACE, not in the world. The rig is a child of the camera, so a
+    // world-space pose is a pose that stays where it was while the camera turns - which is how the viewmodel
+    // ended up 8 to 13 metres away and drifting every time he moved his view.
     Vector3 gunHipPos, gunAdsPos;
     Quaternion gunHipRot, gunAdsRot;
     float aim;                 // 0 hip, 1 aimed
@@ -60,7 +63,7 @@ public class ViewmodelRig : MonoBehaviour
     float pxAfter = -1f, pxAfterH = -1f, handPxAfterW = -1f, handPxAfterH = -1f;
     int fitFrame, fitPasses;
     bool fitDone;
-    string boxReport = "-", fitReport = "-";
+    string boxReport = "-", fitReport = "-", parentReport = "-", handReport = "-";
     readonly List<string> problems = new List<string>();
 
     void Start()
@@ -209,9 +212,14 @@ public class ViewmodelRig : MonoBehaviour
         else gripAt = cam.transform.position + cam.transform.forward * 0.34f + cam.transform.right * 0.06f;
         gun.rotation = Quaternion.FromToRotation(bore.normalized, aimDir) * gun.rotation;
         gun.position += gripAt - gripNode.position;
-        gunHipPos = gun.position; gunHipRot = gun.rotation;
-        float dHip = Vector3.Distance(cam.transform.position, gunHipPos);
-        gunAdsPos = cam.transform.position + cam.transform.forward * Mathf.Max(0.16f, dHip * 0.62f);
+        // the gun becomes a child of the camera too, and from here on its pose is kept in camera space
+        gun.SetParent(cam.transform, true);
+        gunHipPos = gun.localPosition; gunHipRot = gun.localRotation;
+        // the aim pose: the same pose, closer along the camera's own forward axis
+        // the aim pose is the hip pose brought 38 percent closer, measured at the grip socket rather than at the
+        // gun's own origin, so it does not depend on where the pack put that origin
+        float gripZ = gripNode != null ? cam.transform.InverseTransformPoint(gripNode.position).z : 0.40f;
+        gunAdsPos = gunHipPos + Vector3.forward * (gripZ * 0.62f - gripZ);
         gunAdsRot = gunHipRot;
     }
 
@@ -240,16 +248,18 @@ public class ViewmodelRig : MonoBehaviour
         {
             // THE ONLY THING THAT MOVES THE GUN. No scale change anywhere: if the weapon grows it is the
             // field of view and nothing else, which is exactly the thing this scene is here to show.
+            // local to the camera: the weapon follows the view because its parent is the camera, not because
+            // anything writes a world position every frame
             Vector3 p = Vector3.Lerp(gunHipPos, gunAdsPos, aim);
             Quaternion r = Quaternion.Slerp(gunHipRot, gunAdsRot, aim);
             if (reload > 0f)
             {
                 float k = Mathf.Sin(reload * Mathf.PI);
-                p += cam.transform.right * -0.03f * k + cam.transform.up * -0.09f * k + cam.transform.forward * -0.02f * k;
+                p += new Vector3(-0.03f * k, -0.09f * k, -0.02f * k);
                 r = r * Quaternion.Euler(16f * k, 4f * k, 22f * k);
             }
-            gun.position = p;
-            gun.rotation = r;
+            gun.localPosition = p;
+            gun.localRotation = r;
             gun.localScale = Vector3.one;          // written every frame so nothing can drift it
         }
 
@@ -281,7 +291,12 @@ public class ViewmodelRig : MonoBehaviour
         Vector3 off = hands.InverseTransformPoint(camNode.position);
         hands.rotation = cam.transform.rotation * Quaternion.Inverse(camNode.rotation);
         hands.position = cam.transform.position - hands.rotation * off;
-        Debug.Log("VMFIT: eye at " + camNode.name + ", hands placed from it");
+        // AND THEN IT BECOMES A CHILD OF THE CAMERA. The rig was a sibling of the camera, both children of the
+        // scene root, so turning the view left the hands where they were: the distance read 12.84 m, then 7.97,
+        // then 12.86 while he stood still. A viewmodel has to be under the camera, and the world pose is kept
+        // so the alignment above is not undone by the move.
+        hands.SetParent(cam.transform, true);
+        Debug.Log("VMFIT: eye at " + camNode.name + ", hands parented to " + (hands.parent == cam.transform ? "the camera" : hands.parent.name));
     }
 
     // THE ARMS ARE BROUGHT TO THE GUN BY MEASUREMENT, NOT BY EYE. The arms model carries its own rifle: its
@@ -314,10 +329,11 @@ public class ViewmodelRig : MonoBehaviour
     {
         if (fitDone || gun == null || hands == null || cam == null) return;
         if (++fitFrame < 2) return;                 // the first frame is the one the transforms settle on
-        // A GUN BEHIND THE EYE CANNOT BE MEASURED, and it cannot be judged either: if the hand it was put on
-        // sits at or behind the camera plane, the assembly is pushed forward first so there is a box to read.
+        // A GUN BEHIND THE EYE CANNOT BE MEASURED, and it cannot be judged either: if it sits at or behind the
+        // camera plane, the assembly is brought forward first so there is a box to read. The shift is in the
+        // camera's own space, because the assembly is a child of the camera.
         if (cam.transform.InverseTransformPoint(gun.position).z < 0.12f)
-            MoveAssembly(cam.transform.forward * (0.35f - cam.transform.InverseTransformPoint(gun.position).z));
+            MoveAssembly(Vector3.forward * (0.35f - cam.transform.InverseTransformPoint(gun.position).z));
         float gw, gh; Vector2 gc;
         float hw, hh; Vector2 hc;
         if (!ProjectBox(gunRenders, out gw, out gh, out gc)) return;
@@ -333,9 +349,13 @@ public class ViewmodelRig : MonoBehaviour
             for (int i = 0; i < 6; i++)
             {
                 float d = cam.transform.InverseTransformPoint(gripNode.position).z;
-                float err = d - HoldDistance;
+                // THE SIGN IS THE WHOLE BUG OF THE LAST BUILD. The grip of this model sits BEHIND the eye
+                // (z = -0.07), so "d - hold" is negative, and moving by it pushed the rig further back on
+                // every pass until it was 12.84 m away. The shift is hold - d, and a positive value means
+                // "bring it forward", which is what a rig behind the eye needs.
+                float err = HoldDistance - d;
                 if (Mathf.Abs(err) <= 0.02f) break;
-                MoveAssembly(cam.transform.forward * err);
+                MoveAssembly(Vector3.forward * err);
                 passes++;
             }
         }
@@ -367,16 +387,20 @@ public class ViewmodelRig : MonoBehaviour
         }
         // the aim pose is rebuilt from the fitted hip pose, so the difference between the two numbers on the
         // overlay is the aim itself and not the fit
-        float dHip = Vector3.Distance(cam.transform.position, gunHipPos);
-        gunAdsPos = cam.transform.position + cam.transform.forward * Mathf.Max(0.16f, dHip * 0.62f);
+        // the aim pose is the hip pose brought 38 percent closer, measured at the grip socket rather than at the
+        // gun's own origin, so it does not depend on where the pack put that origin
+        float gripZ = gripNode != null ? cam.transform.InverseTransformPoint(gripNode.position).z : 0.40f;
+        gunAdsPos = gunHipPos + Vector3.forward * (gripZ * 0.62f - gripZ);
         gunAdsRot = gunHipRot;
         fitDone = true;
     }
 
+    // the shift is in the camera's own space, and the hands and the gun move together so the hand stays on
+    // the grip
     void MoveAssembly(Vector3 shift)
     {
-        hands.position += shift;
-        gun.position += shift;
+        hands.localPosition += shift;
+        gun.localPosition += shift;
         gunHipPos += shift;
         gunAdsPos += shift;
     }
@@ -505,6 +529,27 @@ public class ViewmodelRig : MonoBehaviour
         boxReport = "GUN " + (gok ? gw.ToString("F0") + "x" + gh.ToString("F0") + " px " + Mathf.RoundToInt(gw / Screen.width * 100f) + "% wide" : "-")
                   + " | HAND " + (hok ? hw.ToString("F0") + "x" + hh.ToString("F0") + " px " + Mathf.RoundToInt(hw / Screen.width * 100f) + "% wide" : "-")
                   + " | screen " + Screen.width + "x" + Screen.height;
+        // WHAT THE RIG IS PARENTED TO AND HOW FAR IT REALLY IS. The last build put the viewmodel 8 to 13 m from
+        // the camera and the overlay could not say whether that was parenting or placement, so both are printed:
+        // the parent by name, the distance the code is asserting (camera-space z of the grip socket) and the
+        // straight-line distance to the same socket. They must both read about 0.40.
+        string hp = hands != null && hands.parent != null ? hands.parent.name : "none";
+        string gp = gun != null && gun.parent != null ? gun.parent.name : "none";
+        float gz = gripNode != null ? cam.transform.InverseTransformPoint(gripNode.position).z : -1f;
+        float gw0 = gripNode != null ? Vector3.Distance(cam.transform.position, gripNode.position) : -1f;
+        parentReport = "PARENT hands:" + hp + " gun:" + gp + " | grip z " + gz.ToString("F2") + "m world " + gw0.ToString("F2") + "m";
+        // THE HANDS' RENDERERS, COUNTED. "HAND -" in every frame meant the box could not be built, and the
+        // overlay could not say whether the renderers were missing, switched off, or just off screen. Now it can.
+        int hn = 0, hen = 0, hact = 0;
+        if (handRenders != null)
+            for (int i = 0; i < handRenders.Length; i++)
+            {
+                var r = handRenders[i];
+                hn++;
+                if (r != null && r.enabled) hen++;
+                if (r != null && r.gameObject.activeInHierarchy) hact++;
+            }
+        handReport = "HREND " + hn + " found, " + hen + " enabled, " + hact + " active, box " + (hok ? "yes" : "NO");
     }
 
     // the length of the weapon on screen in pixels, muzzle to handguard, projected through the real camera
@@ -530,6 +575,8 @@ public class ViewmodelRig : MonoBehaviour
         GUI.Label(new Rect(10, y, Screen.width - 20, h), geoReport, st); y += h;
         GUI.Label(new Rect(10, y, Screen.width - 20, h), boxReport, st); y += h;
         GUI.Label(new Rect(10, y, Screen.width - 20, h), fitReport, st); y += h;
+        GUI.Label(new Rect(10, y, Screen.width - 20, h), parentReport, st); y += h;
+        GUI.Label(new Rect(10, y, Screen.width - 20, h), handReport, st); y += h;
         if (problems.Count > 0)
         {
             st.normal.textColor = new Color(1f, 0.45f, 0.35f);
