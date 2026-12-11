@@ -28,6 +28,12 @@ public class FPArmsRig : MonoBehaviour
     // grip is in the palm, nearer the knuckles than the wrist. The two points are both read off the rig, so
     // this is the one number in the file and it says what it means.
     public float PalmBlend = 0.65f;
+    // WHERE THE HAND HAS TO BE, IN CAMERA SPACE. The first build of this scene put the head on the camera
+    // and stopped there; a Mixamo pose hangs the arms about 1.4 m below the head, so the hand, and the
+    // weapon in it, sat under the bottom edge of the screen and the phone showed an empty frame with the
+    // report drawn on top of it (measured in that apk: GUN 2400x0 px, HAND y -1.41). What has to be in
+    // front of the eye is the hand, so the soldier is slid until the hand lands here.
+    public float HandForward = 0.50f, HandBelow = 0.25f, HandRight = 0.16f;
 
     Camera cam;
     GameObject soldier;
@@ -37,6 +43,7 @@ public class FPArmsRig : MonoBehaviour
     Renderer[] gunRenders;
 
     float aim, handToGrip = -1f, wristToGrip = -1f, modelHeight = -1f, modelScale = 1f;
+    Vector3 handToEye = new Vector3(0f, 0f, -1f);
     string gripSource = "-";
     bool aimed, reloading, ready;
     float reloadT;
@@ -59,13 +66,17 @@ public class FPArmsRig : MonoBehaviour
         fill.type = LightType.Directional; fill.intensity = 0.4f; fill.color = new Color(0.6f, 0.72f, 0.9f);
         fill.transform.rotation = Quaternion.Euler(-10f, 40f, 0f);
 
-        var wall = GameObject.CreatePrimitive(PrimitiveType.Quad);
+        // A BOX, NOT A QUAD. The quad was rotated 180 degrees about Y, which turns its one face away from
+        // the camera, and a single-sided quad then draws nothing at all: the wall that was supposed to be
+        // behind the arms was simply not there in the apk. A box has a face on every side, so the wall
+        // cannot depend on which way a plane's normal happens to point.
+        var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
         wall.name = "Wall";
         Destroy(wall.GetComponent<Collider>());
         wall.transform.SetParent(transform, false);
         wall.transform.position = new Vector3(0f, 0f, 1.6f);
-        wall.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
-        wall.transform.localScale = new Vector3(4f, 3f, 1f);
+        wall.transform.localRotation = Quaternion.identity;
+        wall.transform.localScale = new Vector3(4f, 3f, 0.05f);
 
         BuildArms();
         if (ready) BuildWeapon();
@@ -116,7 +127,7 @@ public class FPArmsRig : MonoBehaviour
         }
         else problems.Add("the soldier measured " + tall.ToString("F2") + " m tall, too small to normalise");
 
-        // the head goes to the eye, the same way the old rig placed its Head_Cam: measured, not typed
+        // the head goes to the eye first, the same way the old rig placed its Head_Cam: measured, not typed
         Vector3 headLocal = soldier.transform.InverseTransformPoint(head.position);
         soldier.transform.localPosition = -(Vector3.Scale(headLocal, soldier.transform.localScale));
 
@@ -128,10 +139,27 @@ public class FPArmsRig : MonoBehaviour
             if (t != null) t.localScale = Vector3.one * 0.001f;
         }
 
+        // THE POSE HAS TO BE APPLIED BEFORE THE HAND CAN BE PLACED. anim.Play alone only queues the state;
+        // anim.Update(0) applies the first frame of the clip so rightHand.position is the posed hand and not
+        // the rest pose the model was imported in.
         anim.Play("idle", 0, 0f);
+        anim.Update(0f);
+        PlaceHand();
         ready = true;
         Debug.Log("FPARMS: soldier up, scale " + modelScale.ToString("F3") + " (measured " + modelHeight.ToString("F2")
             + " m tall), right hand " + rightHand.name + ", head " + head.name + ", near " + NearClip.ToString("F2") + " m");
+    }
+
+    // the soldier slides until the right hand sits where a viewmodel's hand belongs: in front of the eye,
+    // a little below it, a little to the right. Camera space, so +z is forward and -y is down.
+    void PlaceHand()
+    {
+        if (rightHand == null || cam == null) return;
+        Vector3 want = new Vector3(HandRight, -HandBelow, HandForward);
+        Vector3 have = cam.transform.InverseTransformPoint(rightHand.position);
+        soldier.transform.localPosition += want - have;
+        handToEye = cam.transform.InverseTransformPoint(rightHand.position);
+        Debug.Log("FPARMS: hand in camera space " + handToEye.ToString("F3") + " (wanted " + want.ToString("F3") + ")");
     }
 
     // 3: the weapon is a child of the right hand bone, and its grip socket is put on that bone
@@ -249,7 +277,8 @@ public class FPArmsRig : MonoBehaviour
         animReport = "ANIM " + (anim != null ? (anim.runtimeAnimatorController != null ? anim.runtimeAnimatorController.name : "NO CONTROLLER") : "no animator")
                    + "  state " + st + "  avatar human " + (anim != null && anim.avatar != null && anim.avatar.isHuman);
 
-        handReport = "HAND " + (rightHand != null ? rightHand.name + " " + rightHand.position.ToString("F2") : "none")
+        handReport = "HAND " + (rightHand != null ? rightHand.name + " " + rightHand.position.ToString("F2")
+                   + " eye-space " + handToEye.ToString("F2") : "none")
                    + "  renders " + (soldierRenders == null ? 0 : soldierRenders.Length)
                    + "  gun renders " + (gunRenders == null ? 0 : gunRenders.Length);
     }

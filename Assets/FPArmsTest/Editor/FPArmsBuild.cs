@@ -25,6 +25,30 @@ public static class FPArmsBuild
 
     public static void BuildAndroid()
     {
+        MakeAssets();
+        MakeScene();
+
+        Directory.CreateDirectory("Assets/FPArmsTest");
+        EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), ScenePath);
+        AssetDatabase.SaveAssets();
+
+        Directory.CreateDirectory("Builds");
+        var options = new BuildPlayerOptions
+        {
+            scenes = new[] { ScenePath },
+            locationPathName = "Builds/ViewmodelTest.apk",
+            target = BuildTarget.Android,
+            options = BuildOptions.None
+        };
+        BuildReport report = BuildPipeline.BuildPlayer(options);
+        Debug.Log("FPARMS BUILD RESULT: " + report.summary.result + " size=" + report.summary.totalSize);
+        EditorApplication.Exit(report.summary.result == BuildResult.Succeeded ? 0 : 1);
+    }
+
+    // THE MASK AND THE CONTROLLER, IN ONE PLACE, for the same reason the scene is: the smoke test has to run
+    // the rig against the same assets the apk gets, and a fresh checkout has neither of them on disk.
+    public static void MakeAssets()
+    {
         Directory.CreateDirectory(ResDir);
 
         var idle = Clip("rifle_idle");
@@ -37,8 +61,16 @@ public static class FPArmsBuild
 
         var mask = ArmsOnlyMask();
         var ctrl = Controller(mask, idle, shoot, reload);
+        Debug.Log("FPARMS: wrote " + MaskPath + " " + (mask != null ? "ok" : "MISSING")
+                + ", " + CtrlPath + " " + (ctrl != null ? "ok" : "MISSING"));
+    }
 
-        var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+    // THE SCENE, IN ONE PLACE. BuildAndroid saves and builds it; FPArmsSmokeTest builds it and runs it
+    // in play mode. If these two ever drifted apart the smoke test would be testing a different scene
+    // than the one that ships, which is worse than no test.
+    public static void MakeScene()
+    {
+        EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         var go = new GameObject("FPArmsTest");
         go.AddComponent<FPArmsRig>();
 
@@ -54,26 +86,12 @@ public static class FPArmsBuild
 
         var soldier = Resources.Load<GameObject>("Models/Soldier/swat_guy_clean");
         var gun = Resources.Load<GameObject>("ViewmodelTest/gun_rifle_ak47_akm");
+        var ctrl = Resources.Load<RuntimeAnimatorController>("FPArms/FPArms");
+        var mask = AssetDatabase.LoadAssetAtPath<AvatarMask>(MaskPath);
         Debug.Log("FPARMS: soldier prefab " + (soldier != null ? "ok" : "MISSING")
                 + ", gun prefab " + (gun != null ? "ok" : "MISSING")
                 + ", controller " + (ctrl != null ? "ok" : "MISSING")
                 + ", mask " + (mask != null ? "ok" : "MISSING"));
-
-        Directory.CreateDirectory("Assets/FPArmsTest");
-        EditorSceneManager.SaveScene(scene, ScenePath);
-        AssetDatabase.SaveAssets();
-
-        Directory.CreateDirectory("Builds");
-        var options = new BuildPlayerOptions
-        {
-            scenes = new[] { ScenePath },
-            locationPathName = "Builds/ViewmodelTest.apk",
-            target = BuildTarget.Android,
-            options = BuildOptions.None
-        };
-        BuildReport report = BuildPipeline.BuildPlayer(options);
-        Debug.Log("FPARMS BUILD RESULT: " + report.summary.result + " size=" + report.summary.totalSize);
-        EditorApplication.Exit(report.summary.result == BuildResult.Succeeded ? 0 : 1);
     }
 
     static string Name(Object o) { return o != null ? o.name : "none"; }

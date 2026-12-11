@@ -117,6 +117,43 @@ jobs:
           path: Library
           key: vm-library-${{ hashFiles('Packages/manifest.json', 'ProjectSettings/ProjectVersion.txt') }}
           restore-keys: vm-library-
+      # THE AUTOMATED FIRST PASS, BEFORE THE BUILD. It builds the same scene the apk ships, runs it in play
+      # mode, drives the states the rig has, and measures the weapon's on-screen box. The apk that went to the
+      # phone had GUN 2400x0 px and an empty frame; that number now fails the run in about four minutes
+      # instead of after a fifty-minute build. FPArmsSmokeTest calls EditorApplication.Exit itself, so this
+      # step must not pass -quit.
+      - name: smoke test the viewmodel in play mode
+        timeout-minutes: 20
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          docker run --rm --user root \
+            -v "$PWD:/project" -w /project \
+            -e UNITY_EMAIL -e UNITY_PASSWORD \
+            "$IMAGE" bash -lc '
+              set -o pipefail
+              git config --global --add safe.directory /project
+              LC=$(find /opt/unity -name Unity.Licensing.Client -type f | head -1)
+              echo "licensing client: $LC"
+              ok=0
+              for i in 1 2 3; do
+                out=$("$LC" --activate-all --include-personal --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD" 2>&1) || true
+                echo "$out" | tail -3
+                if echo "$out" | grep -qiE "success|activated|entitlement"; then ok=1; break; fi
+                sleep 10
+              done
+              if [ "$ok" != "1" ]; then echo "ACTIVATION FAILED - stopping"; exit 1; fi
+              mkdir -p Builds
+              /opt/unity/Editor/Unity -batchmode -nographics -projectPath /project \
+                -executeMethod FPArmsSmokeTest.Run -logFile /project/Builds/smoke.log || echo "SMOKE UNITY EXIT $?"
+              echo "===== SMOKE ====="
+              grep -aE "^SMOKE|^  ! " /project/Builds/smoke.log || true
+              echo "===== COMPILE ERRORS ====="
+              grep -aE "error CS" /project/Builds/smoke.log | sort -u || true
+              if grep -qaE "error CS|Scripts have compiler errors" /project/Builds/smoke.log; then echo "COMPILE FAILED"; exit 1; fi
+              if grep -qa "SMOKE PASSED" /project/Builds/smoke.log; then echo "SMOKE OK"; else echo "SMOKE DID NOT PASS"; exit 1; fi
+            '
       - name: the viewmodel apk
         timeout-minutes: 75
         env:
@@ -164,6 +201,7 @@ jobs:
           path: |
             Builds/*.apk
             Builds/unity.log
+            Builds/smoke.log
       # THE RUNNER HAS JUST ENOUGH DISK, AND THE CACHE SAVE IS THE LAST THING THAT RUNS. On run 48793798125 the
       # apk was built and uploaded, and then the post-job cache save died with "zstd: Write error ... No space
       # left on device" and marked the job failed - a good apk reported as a broken build. The apk is uploaded
