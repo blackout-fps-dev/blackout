@@ -3055,8 +3055,12 @@ public partial class FpsGame : MonoBehaviour
         // credit. The downed state is the AI's to run; this path only refuses to end him.
         bool mustSurvive = squadShot || v.team == TeamPlayer;
         float raw = dmg * v.dmgTake;
+        // the moment a squadmate crosses the floor is the moment he goes down, and it is called once:
+        // further rounds on a man already down do not re-announce him every hit
+        bool downedNow = mustSurvive && v.team == TeamPlayer && v.hp > WoundFloor && v.hp - raw < WoundFloor;
         if (mustSurvive && v.hp - raw < WoundFloor) raw = Mathf.Max(0f, v.hp - WoundFloor);
         v.hp -= raw; v.flash = 0.08f; v.alert = true;
+        if (downedNow) SoldierVoice.Say(SoldierVoice.Line.ManDown);
         // being hit is a reason to get behind something, not to keep walking into it.
         // PLAYTEST: the heavy (kind 2) used to ignore a hit completely while he was above 60 hp,
         // which is the man who stands in the open and eats the magazine; now everyone takes cover
@@ -7602,6 +7606,8 @@ public partial class FpsGame : MonoBehaviour
 
     void ReleaseGrenade()
     {
+        // the shout belongs to the throw, not to a grenade landing near him
+        SoldierVoice.Say(SoldierVoice.Line.Grenade);
         Vector3 from = handL != null ? handL.position : cam.position + cam.forward * 0.45f;
         var go = new GameObject("Grenade");
         go.transform.position = from;
@@ -9450,7 +9456,7 @@ public partial class FpsGame : MonoBehaviour
                    "Sound effects from Freesound (full licence text ships as Resources/SFX_CREDITS.txt):\n"
                    + "  \"Bullet_Flyby_2.wav\" by kMoon, freesound.org/s/90782/, CC BY 3.0\n"
                    + "  \"Berretta 9mm Quick Reload & Single Cock.wav\" by Paul368, freesound.org/s/169194/, CC BY 4.0\n"
-                   + "  Rifle shot by LilMati, machine gun by pgi, footsteps by audioninja001 - all CC0.\n"
+                   + "  Rifle shot by LilMati, machine gun by pgi, footsteps by audioninja001 - all CC0.\nSquad voice fills by TyrantTim (\"I'm hit!\", the hit grunt) and qubodup (\"Fire in the hole!\") - CC0.\n"
                    + "  Explosion and small-blast takes: unfa, FusionWolf3740, deleted_user_1887925, Deganoth - all CC0.\n\n"
                    + "Level layout: reference prototype, to be replaced with an original design before any release.\n\nMade with Unity.";
         Txt(new Rect(W * 0.06f, H * 0.2f, W * 0.88f, H * 0.7f), t, sSmall, FS(0.03f), Ink, TextAnchor.UpperLeft);

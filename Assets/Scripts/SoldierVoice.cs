@@ -15,12 +15,12 @@ public static class SoldierVoice
     {
         Spot = 0, Direction = 1, Cover = 2, Grenade = 3, Behind = 4,
         Hurt = 5, Backup = 6, OpenFire = 7, Reloading = 8, Clear = 9,
-        // the two the squad set carries beyond the original ten, wired to events rather than to states:
-        // a man of the squad went down, and the objective was taken
-        Down = 10, Secured = 11
+        // the three the squad set carries beyond the original ten, wired to events rather than to
+        // states: one of theirs went down, the objective was taken, and one of ours went down
+        Down = 10, Secured = 11, ManDown = 12
     }
 
-    const int Lines = 12;
+    const int Lines = 13;
 
     // The squad set is one folder of named lines, dropped in as a set. Its names are the slots, so a
     // take lands in the right event without a code change:
@@ -33,11 +33,11 @@ public static class SoldierVoice
     static readonly string[] Slot =
     {
         "spot", "direction", "cover", "grenade", "behind", "hurt",
-        "backup", "openfire", "reload", "clear", "down", "secured"
+        "backup", "openfire", "reload", "clear", "down", "secured", "man_down"
     };
     // the fallback clip for a slot the two-voice folders do not have, so a man-down call exists before
     // the set lands
-    static readonly string[] SlotFallback = { null, null, null, null, null, null, null, null, null, null, "Audio/voice_call_down", null };
+    static readonly string[] SlotFallback = { null, null, null, null, null, null, null, null, null, null, "Audio/voice_call_down", null, null };
     const float MinGap = 3.5f;
 
     // The loudest line is +3.5 dB, so the master sits below 0.7 to keep every one of them under 1.0.
@@ -46,8 +46,8 @@ public static class SoldierVoice
 
     // How much each recording needs to sit at the same loudness as the others, in dB, measured from
     // the files as delivered. The files themselves are never touched.
-    static readonly float[] BoyDb = { -1.1f, -2.0f, -0.7f, -1.0f, -1.3f, 1.1f, -1.4f, -0.4f, -0.5f, 2.8f, 0f, 0f };
-    static readonly float[] GirlDb = { 2.2f, 0.5f, 1.7f, 1.1f, 1.7f, -1.0f, 1.4f, 0.0f, 3.5f, 2.3f, 0f, 0f };
+    static readonly float[] BoyDb = { -1.1f, -2.0f, -0.7f, -1.0f, -1.3f, 1.1f, -1.4f, -0.4f, -0.5f, 2.8f, 0f, 0f, 0f };
+    static readonly float[] GirlDb = { 2.2f, 0.5f, 1.7f, 1.1f, 1.7f, -1.0f, 1.4f, 0.0f, 3.5f, 2.3f, 0f, 0f, 0f };
 
     static readonly AudioClip[] clips = new AudioClip[Lines];
     static AudioSource src;

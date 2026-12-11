@@ -26,7 +26,10 @@ public static class SceneMusic
         "Audio/Music/music_menu"
     };
     static readonly float[] Gain = { 0f, 0.58f, 0.80f, 1.95f, 0.40f };
-    static readonly float[] Master = { 0f, 0.30f, 0.30f, 0.30f, 0.55f };
+    // Doubled on 2026-12-11 so that the slider's default (0.5) reproduces exactly the level he heard
+    // before the slider was wired to the beds: 0.60 * 0.5 is the 0.30 that used to play regardless. The
+    // slider still has room both ways, and nothing in the mix had to be re-measured by ear.
+    static readonly float[] Master = { 0f, 0.60f, 0.60f, 0.60f, 1.10f };
     const float FadeTime = 2.5f;
     // a street stops being a street when the shooting starts, and goes back to being one when it has
     // been quiet for this long
@@ -129,7 +132,9 @@ public static class SceneMusic
             // The music slider is read every frame, so moving it in the settings screen changes the bed
             // under it while it plays, the same way the fx and voice sliders act on their own sources.
             var now = aIsCurrent ? a : b;
-            now.volume = Master[(int)want] * Gain[(int)want] * MusicVol();
+            // clamped at 1: the loudest bed at the top of the slider would otherwise run past unity and
+            // clip on the device, and a slider that clips at the top is worse than one that tops out
+            now.volume = Mathf.Clamp01(Master[(int)want] * Gain[(int)want] * MusicVol());
         }
     }
 

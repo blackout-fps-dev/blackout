@@ -210,5 +210,13 @@ so the bed sits under the gunfire. Numbers are in Assets/Scripts/SceneMusic.cs b
   Both are clean to ship. Set A's credit stays on the credits screen and in CREDITS.md; it is not
   something to trim later for tidiness.
 
-  Status: neither set is in the tree yet. The slots are wired and the credits are written ahead of the
-  files, so they cannot ship uncredited.
+  Status 2026-12-11: ten of the set's slots are in the tree (Resources/Audio/SoldierVoices/radiosoldier),
+  and three slots the set has no line for are filled with CC0 takes:
+
+    man_down.ogg   "I'm hit!"        0.73 s   CC0, TyrantTim
+    grenade.ogg    "Fire in the hole!" 1.17 s  CC0, qubodup
+    hurt.ogg       "UGH"             0.60 s   CC0, TyrantTim
+
+  CC0 needs no attribution; the credits are recorded here and on the credits screen anyway, because every
+  file in the tree should have a known origin. A take delivered for the grenade slot saying "Artillery
+  strike inbound" is NOT installed: nothing in the game calls artillery.

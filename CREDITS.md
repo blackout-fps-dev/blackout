@@ -38,6 +38,7 @@ The same list is drawn in game, on the credits screen.
 - Ambience: BMacZero, HaelDB, Iwan Gabovitch, JaggedStone, Kresiek The Furry + isaiah658, LPC /
   OpenGameArt, Luke.RUSTLTD, rubberduck; "Beach Ocean Waves" by jasinski (via qubodup).
 - Breathing tired: mikeask.
+- Squad voice fills: "I'm hit!" and the hit grunt by TyrantTim, "Fire in the hole!" by qubodup - CC0.
 
 ## The owner's own work
 
