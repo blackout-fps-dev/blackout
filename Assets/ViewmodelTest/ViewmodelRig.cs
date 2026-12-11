@@ -100,8 +100,8 @@ public class ViewmodelRig : MonoBehaviour
         if (camNode != null)
         {
             Vector3 off = hands.InverseTransformPoint(camNode.position);
-            hands.rotation = cam.rotation * Quaternion.Inverse(camNode.rotation);
-            hands.position = cam.position - hands.rotation * off;
+            hands.rotation = cam.transform.rotation * Quaternion.Inverse(camNode.rotation);
+            hands.position = cam.transform.position - hands.rotation * off;
         }
         else problems.Add("hands have no Head_Cam node, placed at the camera origin");
         // the model's own rifle leaves the frame: the hands are the subject and the gun is the pack's
