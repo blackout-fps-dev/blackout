@@ -55,7 +55,15 @@ public partial class FpsGame
         // the clip behind every menu is the game's own backdrop; it is drawn from a 320x180 texture,
         // so stretching it here is the blur, the same way the other menus get it
         var frame = MenuBackdrop.Frame;
-        if (bf4Back != null && frame != null && bf4Back.texture != frame) bf4Back.texture = frame;
+        if (bf4Back != null)
+        {
+            if (frame == null) { if (bf4Back.enabled) bf4Back.enabled = false; }
+            else
+            {
+                if (bf4Back.texture != frame) bf4Back.texture = frame;
+                if (!bf4Back.enabled) bf4Back.enabled = true;
+            }
+        }
         if (bf4ExitHint != null)
         {
             var c = bf4ExitHint.color;
@@ -90,12 +98,17 @@ public partial class FpsGame
         var brt = back.rectTransform;
         brt.anchorMin = Vector2.zero; brt.anchorMax = Vector2.one; brt.offsetMin = brt.offsetMax = Vector2.zero;
         back.raycastTarget = false;
+        // with the clip gone this frame is null, and a RawImage with no texture draws a white quad.
+        // The card menu has its own flat backdrop under it, so the quad is simply switched off.
         back.texture = MenuBackdrop.Frame;
+        back.enabled = back.texture != null;
         var wash = new GameObject("Wash", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
         wash.transform.SetParent(root, false);
         var wrt = wash.rectTransform;
         wrt.anchorMin = Vector2.zero; wrt.anchorMax = Vector2.one; wrt.offsetMin = wrt.offsetMax = Vector2.zero;
-        wash.color = new Color(0.02f, 0.03f, 0.04f, 0.42f);
+        // over a moving clip a light wash is enough; with no clip it is the whole background, so it
+        // goes nearly solid instead of letting the live scene show through the cards
+        wash.color = back.texture != null ? new Color(0.02f, 0.03f, 0.04f, 0.42f) : new Color(0.02f, 0.03f, 0.04f, 0.93f);
         wash.raycastTarget = false;
         bf4Back = back;
 
