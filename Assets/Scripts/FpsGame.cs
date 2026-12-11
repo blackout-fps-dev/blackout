@@ -6828,6 +6828,13 @@ public partial class FpsGame : MonoBehaviour
         }
         if (useRig)
         {
+            // THE PRIMITIVE GLOVES ARE A FALLBACK, AND THE RIG OWNING THE FRAME MEANS THEY ARE NOT IN IT.
+            // They are switched on in the frame where the rig is not ready yet, and nothing switched them
+            // off when it became ready: that is a spare hand hanging beside the rig's own two. They are also
+            // the one surface in the frame still built from Shader.Find("Standard"), so a build that did not
+            // carry that shader draws them with no shader at all, which is a white hand.
+            if (handR != null && handR.gameObject.activeSelf) handR.gameObject.SetActive(false);
+            if (handL != null && handL.gameObject.activeSelf) handL.gameObject.SetActive(false);
             if (handsGripOverride < 0)
                 handsRig.SetGrip(curW == 4 ? HandsRig.Grip.Knife : (curW == 1 ? HandsRig.Grip.Pistol : HandsRig.Grip.Rifle));
             handsRig.SetAim(ae, ViewmodelK());
