@@ -70,6 +70,8 @@ public partial class FpsGame : MonoBehaviour
         // his hands is ready, and the grenades he carries. Enemies leave all of this alone: their
         // weapon comes from their class, and they never choose.
         public int aw, awPrimary, nades; public float awDraw, awReload; public int[] awMag, awRes;
+        // which pack model is on his gun right now, so a model that arrives later can replace it once
+        public string gunModelFor;
         public float woundT;
         public bool downed, dragging, squadGone; public float downT, reviveProg;
         // A MAN WAITING IN A FLAT. post is the spot inside the room he holds, postFace the doorway he
@@ -1573,6 +1575,7 @@ public partial class FpsGame : MonoBehaviour
         c.allowHDR = FpsSettings.hdrOn;
         camGo.AddComponent<AudioListener>();
         cam = camGo.transform;
+        WeaponLod.Focus = cam;
         camComp = camGo.GetComponent<Camera>();
         post = camGo.AddComponent<PostFX>();
         postRef = post;   // the panel's switch needs it while no player is on screen
@@ -1608,6 +1611,9 @@ public partial class FpsGame : MonoBehaviour
         {
             if (weapon == null) return;
             if (curW >= 0 && curW < WeaponCatalog.Count && WeaponCatalog.All[curW].modelKey == id) BuildWeaponModel(curW);
+            if (enemies != null)
+                for (int i = 0; i < enemies.Count; i++)
+                    if (enemies[i] != null && enemies[i].gunModelFor == id) { enemies[i].gunModelFor = null; FitEnemyGun(enemies[i]); }
         };
         BuildArms();
         // the unified grip rig takes over the viewmodel when the CC-BY hands model is in the build
@@ -1783,6 +1789,7 @@ public partial class FpsGame : MonoBehaviour
         if (hm != null && hm.ok)
         {
             e.h = hm; hm.speedBlend = true;
+            try { FitEnemyGun(e); } catch (System.Exception ex) { Debug.LogWarning("WEAPON: enemy gun " + ex.Message); }
             // A soldier the camera cannot see still has to move. With the Animator on CullCompletely the
             // skeleton freezes in its last pose while the body keeps sliding, so a man running in from the
             // far side of the yard arrives as a statue standing in the air. Twelve to fifteen of them is
@@ -2936,13 +2943,43 @@ public partial class FpsGame : MonoBehaviour
         Order(CommanderVoice.Line.ReloadPush, e, 8f);
     }
 
+    // THE ENEMY CARRIES THE WEAPON THE TABLE GAVE HIM. One model copied twenty times is what the street
+    // looked like: the same rifle on every man. His gun object is parented to his hand and oriented by the
+    // body rig, so the pack model goes in under it, fitted by its real length with its grip on that origin.
+    // Until the model is resident the code-built gun stays, so he is never empty-handed.
+    void FitEnemyGun(Enemy e)
+    {
+        if (e == null || e.h == null || e.h.gun == null) return;
+        int w = (e.aw >= 0 && e.aw < WeaponCatalog.Count) ? e.aw : e.awPrimary;
+        if (w < 0 || w >= WeaponCatalog.Count) return;
+        var def = WeaponCatalog.All[w];
+        if (string.IsNullOrEmpty(def.modelKey)) return;
+        if (e.gunModelFor == def.id) return;
+        if (!WeaponModels.Ensure(def.modelKey)) return;      // not resident yet: the code gun stands in
+        var slot = e.h.gun.transform;
+        var pg = WeaponModels.Spawn(def.modelKey, slot);
+        if (pg == null) return;
+        for (int i = slot.childCount - 1; i >= 0; i--)
+        {
+            var ch = slot.GetChild(i);
+            if (ch != null && ch != pg.transform) Destroy(ch.gameObject);
+        }
+        Models.FitGun(pg, slot, def.len, Vector3.zero);
+        WeaponLod.Attach(pg);
+        e.gunModelFor = def.id;
+        if (actLogs < 240) { actLogs++; Debug.Log("ENEMY WEAPON " + e.t.name + " " + def.id + " (" + def.modelKey + ")"); }
+    }
+
     void AllySwitch(Enemy e, int w)
     {
         e.aw = w; e.awDraw = w < AllyDraw.Length ? AllyDraw[w] : 0.55f;
         // the held model is the only silhouette a player can read at distance: the knife is stowed,
         // the pistol reads smaller in the same hand, the long guns are full size
-        if (e.h != null && e.h.gun != null)
+        // the scale trick belongs to the code-built gun, whose models were all authored at rifle size. A pack
+        // model is fitted by its measured length instead, so scaling it here would shrink it twice.
+        if (e.h != null && e.h.gun != null && string.IsNullOrEmpty(e.gunModelFor))
             e.h.gun.transform.localScale = Vector3.one * (w == W_KNIFE ? 0.001f : w == W_PISTOL ? 0.62f : 1f);
+        FitEnemyGun(e);
         if (actLogs < 220) { actLogs++; Debug.Log("ALLY WEAPON " + e.t.name + " " + wpns[w].name + (e.temper == 0 ? " aggressive" : " cautious")); }
     }
 
@@ -4715,6 +4752,37 @@ public partial class FpsGame : MonoBehaviour
         if (mag > wpns[curW].mag) mag = wpns[curW].mag;
     }
     int curW = 0; readonly int[] ammoW = WeaponCatalog.Ammo(); readonly int[] resW = WeaponCatalog.Reserve();
+    // the loot boxes: what the last one gave him and how long the line stays up, the throttle that keeps the
+    // street stocked without filling it, and which spawn anchor the next box is measured from
+    public string pickupMsg; public float pickupT;
+    float pickupCool = 3f; int pickupAnchor;
+    public Transform PlayerEye { get { return cam; } }
+
+    // WHAT A BOX GIVES HIM. A weapon goes into the primary slot and comes up if he is holding it; ammunition
+    // tops up the weapon in his hands. One line on the HUD says which, because the box is gone by then.
+    public void GrantPickup(string id, int amount)
+    {
+        string what;
+        if (!string.IsNullOrEmpty(id))
+        {
+            int idx = WeaponCatalog.IndexOf(id);
+            if (idx < 0) return;
+            var def = WeaponCatalog.All[idx];
+            primaryW = idx;
+            ammoW[idx] = Mathf.Min(wpns[idx].reserveMax, ammoW[idx] + amount);
+            if (wslot == 0 && curW != idx) EquipWeapon(idx, true);
+            what = def.name + "  +" + amount;
+        }
+        else
+        {
+            if (curW == 4) return;                       // the knife takes no ammunition
+            reserve = Mathf.Min(wpns[curW].reserveMax, reserve + amount);
+            what = wpns[curW].name + "  +" + amount;
+        }
+        pickupMsg = what; pickupT = 2.6f;
+        if (Sfx.I != null) Sfx.I.WeaponReady();
+        Debug.Log("PICKUP: " + what);
+    }
     // How long each weapon takes to come up, by class, in the order of wpns[]. A pistol is quick, an
     // LMG is slow: this is the number that makes a swap a decision instead of a teleport, and it is what
     // the draw animation is divided by, so the hands travel for as long as the timer says.
@@ -7005,6 +7073,18 @@ public partial class FpsGame : MonoBehaviour
             deathByFall = true;
         }
         if (state != St.Playing) return;
+        // THE STREET STAYS STOCKED, without a spawn table of its own: when fewer than four boxes are out, two
+        // more go down on map spawn anchors. If the map has no anchors yet the retry is quick, so the first
+        // boxes appear as soon as the world does.
+        if (pickupT > 0f) pickupT -= dt;
+        pickupCool -= dt;
+        if (!dead && pickupCool <= 0f && WeaponPickup.Count < 4)
+        {
+            WeaponPickup.Owner = this;
+            int made = WeaponPickup.SpawnAll(transform, 2, pickupAnchor);
+            pickupAnchor += 7;
+            pickupCool = made > 0 ? 20f : 2f;
+        }
         // a cutscene owns the camera: no input, no AI, no mission ticking until it ends
         // the flag is set by the cutscene player's own events, so it can outlive the cutscene that set
         // it. While it is set this tick returns every frame: the camera never moves, no input, no AI,

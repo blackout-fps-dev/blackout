@@ -203,6 +203,12 @@ public static class WeaponCatalog
         return null;
     }
 
+    public static int IndexOf(string id)
+    {
+        for (int i = 0; i < All.Length; i++) if (All[i].id == id) return i;
+        return -1;
+    }
+
     public static WeaponDef BySlot(int slot)
     {
         for (int i = 0; i < All.Length; i++) if (All[i].slot == slot) return All[i];
