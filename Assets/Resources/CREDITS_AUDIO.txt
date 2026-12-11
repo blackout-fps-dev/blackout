@@ -6,6 +6,7 @@ Explosions, all four from Freesound, CC0 1.0 (per-file URLs in Audio/CREDITS_AUD
   explosion3.ogg  "Explosion and Rubble/Debris" by deleted_user_1887925, freesound.org/s/132929/
   explosion4.ogg  "Explosion 1.wav" by Deganoth, freesound.org/s/165911/
   gren_boom1-4.ogg  the same four takes pitched and filtered down for small blasts, no separate credit
+  heart_beat.ogg  "Heartbeat 97 BPM" by Cloud-10, freesound.org/s/688735/, CC0 1.0
 Soldier shouts/grunts (pain, effort, death): "yelling sounds" pack - OpenGameArt, CC0
 Soldier voice callouts (Contact / Reloading / Grenade out / Taking fire / Man down / Move up / Cover me / Target down): generated for this project with a TTS voice, processed here (radio band-pass + drive), no third-party samples
 

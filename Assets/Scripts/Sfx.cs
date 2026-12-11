@@ -20,8 +20,9 @@ public class Sfx : MonoBehaviour
     AudioClip[] casingAsphalt, casingMetal, casingWood, doorOpen, doorClose, doorKnock, doorBreak;
     AudioClip[] magOutLong, boltPull, chargeHandle, weaponSwitch, weaponReady, gearC;
     AudioClip cityBed, humBed, battleBed, seaBed;
-    AudioClip heart, ring;
+    AudioClip heartBeat, ring;
     float heartT, ambT, ringT;
+    bool heartAlt;
     int lastHard = -1, lastTile = -1, lastMetal = -1;
     bool indoor;
 
@@ -38,7 +39,8 @@ public class Sfx : MonoBehaviour
     {
         I = this;
         a = gameObject.AddComponent<AudioSource>(); a.playOnAwake = false; a.spatialBlend = 0f;
-        b = gameObject.AddComponent<AudioSource>(); b.playOnAwake = false; b.spatialBlend = 0f; b.loop = true;
+        // one shot per beat now, not a looping clip: the beat is a recording and its rate is the cadence
+        b = gameObject.AddComponent<AudioSource>(); b.playOnAwake = false; b.spatialBlend = 0f; b.loop = false;
         c = gameObject.AddComponent<AudioSource>(); c.playOnAwake = false; c.spatialBlend = 0f;
         hitBody = L("hit_body"); hitHead = L("hit_head"); hitKill = L("hit_kill"); hitKnife = L("hit_knife");
         pain = L("pain"); gasp = L("gasp"); pickup = L("pickup"); reward = L("reward"); streak = L("streak");
@@ -148,8 +150,8 @@ public class Sfx : MonoBehaviour
         if (windBed != null) bedW.Play();
         if (roomBed != null) bedR.Play();
         if (cityBed != null) bedC.Play();
-        heart = Heartbeat(); ring = Ring();
-        b.clip = heart; b.volume = 0f; b.Play();
+        heartBeat = L("heart_beat"); ring = Ring();
+        b.volume = 0f;
     }
 
     // The pack ships its cues at the root of Audio, while the cues that were already in the project
@@ -415,18 +417,33 @@ public class Sfx : MonoBehaviour
         heartT = 0f;
     }
 
-    // health 0..1: the heart speeds up as it drops, and the breathing picks up with it
+    // health 0..1: the heart speeds up as it drops, and the breathing picks up with it.
+    // THE BEAT IS A RECORDING NOW. It used to be two 52 Hz sine thumps generated here, and 52 Hz is
+    // below what a phone speaker can reproduce, so he never once heard it in the game. The recording
+    // is one lub-dub cycle (0.477 s) played as a one-shot on a cadence, and the cadence is the rate:
+    // 62 bpm at half health, 105 bpm at a tenth, nothing above half. 105 bpm is 0.571 s between
+    // beats, so the clip always finishes before the next one starts.
     public void Vitals(float health, bool alive)
     {
-        if (!alive) { b.volume = 0f; return; }
-        float want = Mathf.Lerp(0.45f, 1.05f, Mathf.Clamp01(health));      // seconds per beat
-        float vol = health < 0.45f ? Mathf.Lerp(0.55f, 0.22f, health / 0.45f) : 0f;
-        if (ringT > 0f) { ringT -= Time.deltaTime; b.volume = 0f; return; }
-        b.volume = vol * Vol;
-        b.pitch = Mathf.Clamp(1f / want, 0.6f, 1.9f);
-        if (vol <= 0f) { heartT = 0f; return; }
-        heartT -= Time.deltaTime;
-        if (heartT <= 0f) { heartT = want; Shot(health < 0.25f ? gasp : pain, 0.22f, Random.Range(0.95f, 1.05f)); }
+        float dt = Time.deltaTime;
+        if (!alive) { b.volume = 0f; heartT = 0f; return; }
+        if (ringT > 0f) { ringT -= dt; b.volume = 0f; return; }
+        float h = Mathf.Clamp01(health);
+        float bpm = h >= 0.5f ? 62f : Mathf.Lerp(105f, 62f, Mathf.InverseLerp(0.1f, 0.5f, h));
+        float want = 60f / bpm;                                            // seconds per beat
+        float vol = h >= 0.5f ? 0f : Mathf.Lerp(0.32f, 0.20f, Mathf.InverseLerp(0.1f, 0.5f, h));
+        // above half health the beat fades out over a second and a half instead of cutting, and the
+        // fade needs no timer of its own: the source volume is the ramp, and because each beat is a
+        // one-shot at volume 1 the last one finishes at whatever level the source had - no click
+        b.volume = Mathf.MoveTowards(b.volume, vol * Vol, (Vol / 1.5f) * dt);
+        if (vol <= 0f && b.volume <= 0.001f) { heartT = 0f; return; }
+        heartT -= dt;
+        if (heartT > 0f) return;
+        heartT = want;
+        if (heartBeat != null) b.PlayOneShot(heartBeat, 1f);
+        // the gasp lands on every second beat, not every beat: at 105 bpm it machine-guns otherwise
+        heartAlt = !heartAlt;
+        if (heartAlt) Shot(h < 0.25f ? gasp : pain, 0.22f, Random.Range(0.95f, 1.05f));
     }
 
     // far away firefight so the street never sounds empty
@@ -453,24 +470,6 @@ public class Sfx : MonoBehaviour
         if (bedR != null) bedR.volume = Mathf.MoveTowards(bedR.volume, (indoor ? 0.26f : 0f) * Vol, dt * 0.4f);
         if (bedC != null) bedC.volume = Mathf.MoveTowards(bedC.volume, (indoor ? 0.06f : 0.11f) * Vol, dt * 0.3f);
         if (bedS != null) bedS.volume = Mathf.MoveTowards(bedS.volume, (indoor ? 0.02f : 0.13f) * Vol, dt * 0.25f);
-    }
-
-    // 58 Hz double thump, no assets needed
-    static AudioClip Heartbeat()
-    {
-        int n = (int)(44100 * 0.7f); var d = new float[n];
-        for (int i = 0; i < n; i++)
-        {
-            float t = i / 44100f, v = 0f;
-            for (int k = 0; k < 2; k++)
-            {
-                float s = t - k * 0.22f;
-                if (s < 0f || s > 0.2f) continue;
-                v += Mathf.Sin(2f * Mathf.PI * 52f * s) * Mathf.Exp(-22f * s) * (k == 0 ? 1f : 0.62f);
-            }
-            d[i] = v * 0.9f;
-        }
-        var c = AudioClip.Create("hb", n, 1, 44100, false); c.SetData(d, 0); return c;
     }
 
     // 3.7 kHz tone that fades out over three seconds

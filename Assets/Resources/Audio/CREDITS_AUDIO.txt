@@ -88,6 +88,14 @@ Machine-readable per-file detail for the Sfx folder and the music is in ASSETS_A
     replace this group; everything in 2 and 3a-3c above is documented file by file.
 
 
+3f. Added 2026-12-11, from Freesound, CC0 1.0.
+
+      heart_beat.ogg  "Heartbeat 97 BPM" by Cloud-10
+                      https://freesound.org/people/Cloud-10/sounds/688735/  CC0 1.0
+      One lub-dub cycle, 0.477 s, played as a one-shot on a cadence that follows health.
+      It replaces the 52 Hz thump that used to be generated in Sfx.Heartbeat(), which no
+      phone speaker can reproduce.
+
 3e. Added 2026-12-11, from Freesound, all CC0 1.0, each checked on its own Freesound page.
 
     Big blasts - Audio/explosion1-4.ogg, played by FpsGame's cBoom pool:
