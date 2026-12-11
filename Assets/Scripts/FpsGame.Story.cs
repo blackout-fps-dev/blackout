@@ -1,0 +1,261 @@
+using System.Collections.Generic;
+using UnityEngine;
+using Blackout.Story;
+
+// ============================================================ STORY
+// The stage director is machinery: one ordered cursor fires the beats and every side effect comes back
+// through IStoryHost. This file is that host, and it is the only place the director can touch the game.
+// It points the director at what this project already has: the mission line on the HUD, the subtitle
+// bar and its Arabic shaping, the save file, and the cutscene player that owns the camera.
+public partial class FpsGame : IStoryHost
+{
+    StoryDirector story;
+
+    // what the director last asked the screen to say
+    string storyObjAr = "", storyObjEn = "";
+    string storySpk = "", storyLineAr = "", storyLineEn = "";
+    bool storyControlLock;
+
+    // the story save: three numbers written while a stage runs and read on the boot that follows a
+    // scene reload. SaveVersion clears them together when the story changes.
+    public const string PrefStoryStage = "bl_story_stage";
+    public const string PrefStoryBeat = "bl_story_beat";
+    public const string PrefStorySec = "bl_story_sec";
+    float storySaveT;
+
+    readonly HashSet<string> storyWarned = new HashSet<string>();
+
+    bool StoryControlLock { get { return storyControlLock; } }
+
+    // ------------------------------------------------------------------ boot and tick
+    void StoryBoot()
+    {
+        if (story != null) return;
+        story = gameObject.AddComponent<StoryDirector>();
+        // the stages are content, not code: they are loaded from a resource so the story can change
+        // without this file changing, and an empty set is said out loud by the loader
+        story.LoadStagesFrom("Story/stages");
+        story.autoStartFirstStage = false;
+        StoryRestore();
+    }
+
+    void StoryTick()
+    {
+        if (story == null || !story.IsRunning) return;
+        // the pause menu stops the world with timeScale 0 and the director runs on unscaled time, so
+        // without this it would keep talking through a pause
+        if (state == St.Paused) story.Pause();
+        else if (state == St.Playing) story.Resume();
+        storySaveT -= Time.unscaledDeltaTime;
+        if (storySaveT <= 0f) { storySaveT = 5f; SaveStory(); }
+    }
+
+    void StoryRestore()
+    {
+        if (story == null || !PlayerPrefs.HasKey(PrefStoryStage)) return;
+        int st = PlayerPrefs.GetInt(PrefStoryStage, 0);
+        if (st <= 0) return;
+        int beat = PlayerPrefs.GetInt(PrefStoryBeat, 0);
+        float sec = PlayerPrefs.GetFloat(PrefStorySec, 0f);
+        if (story.RestoreState(st, beat, sec))
+            Debug.Log("STORY: restored stage " + st + ", beat " + beat + " at " + sec.ToString("0.0") + "s");
+        else
+            Debug.LogWarning("STORY: stage " + st + " was saved but no stage with that id is loaded");
+    }
+
+    void SaveStory()
+    {
+        if (story == null || !story.IsRunning) return;
+        int stageId, beat;
+        float sec;
+        story.SaveState(out stageId, out beat, out sec);
+        PlayerPrefs.SetInt(PrefStoryStage, stageId);
+        PlayerPrefs.SetInt(PrefStoryBeat, beat);
+        PlayerPrefs.SetFloat(PrefStorySec, sec);
+        PlayerPrefs.Save();
+    }
+
+    void ClearStorySave()
+    {
+        PlayerPrefs.DeleteKey(PrefStoryStage);
+        PlayerPrefs.DeleteKey(PrefStoryBeat);
+        PlayerPrefs.DeleteKey(PrefStorySec);
+        PlayerPrefs.Save();
+    }
+
+    // ------------------------------------------------------------------ driven by the mission system
+    // A stage is named by value. An id that names no loaded stage is a data error and the director
+    // refuses it out loud; nothing here guesses at "the next one".
+    public bool StoryStart(int stageId)
+    {
+        if (story == null) return false;
+        bool ok = story.StartStage(stageId);
+        if (!ok) Debug.LogError("STORY: no stage " + stageId + " to start");
+        return ok;
+    }
+
+    public void StorySkip()
+    {
+        if (story != null && story.IsRunning) story.SkipStage();
+    }
+
+    public void StoryCancel()
+    {
+        if (story != null && story.IsRunning) story.Cancel();
+    }
+
+    // the mission system's objective closed: the stage that is running closes with it
+    void StoryObjectiveDone()
+    {
+        if (story != null && story.IsRunning) story.CompleteStage(story.CurrentStageId);
+    }
+
+    // the HUD objective line: the stage's own line while a stage runs, the mission's otherwise
+    string HudObjectiveLine()
+    {
+        if (story != null && story.IsRunning)
+        {
+            bool ar = Loc.Arabic;
+            string s = ar ? storyObjAr : storyObjEn;
+            if (string.IsNullOrEmpty(s)) s = ar ? storyObjEn : storyObjAr;
+            if (!string.IsNullOrEmpty(s)) return Loc.ShapeCached(s);
+        }
+        return Mission.Line(ObjectiveKills, objT, objWaves, lives);
+    }
+
+    // ------------------------------------------------------------------ IStoryHost
+    void IStoryHost.OnStageStart(StoryStage stage)
+    {
+        int beats = stage != null && stage.beats != null ? stage.beats.Length : 0;
+        Debug.Log("STORY: stage " + (stage != null ? stage.stageId : 0) + " starts, " + beats + " beats, "
+            + (stage != null ? stage.durationSeconds.ToString("0.0") : "0") + "s");
+        storyControlLock = false;
+        storySaveT = 5f;
+        SaveStory();
+    }
+
+    void IStoryHost.OnStageEnd(StoryStage stage)
+    {
+        Debug.Log("STORY: stage " + (stage != null ? stage.stageId : 0) + " ends");
+        storyControlLock = false;
+        storyObjAr = storyObjEn = "";
+        storySpk = storyLineAr = storyLineEn = "";
+        ClearStorySave();
+    }
+
+    void IStoryHost.SetObjective(string ar, string en)
+    {
+        storyObjAr = ar != null ? ar : "";
+        storyObjEn = en != null ? en : "";
+    }
+
+    void IStoryHost.ShowLine(string speakerId, string ar, string en, float holdSeconds)
+    {
+        storySpk = speakerId != null ? speakerId : "";
+        storyLineAr = ar != null ? ar : "";
+        storyLineEn = en != null ? en : "";
+    }
+
+    void IStoryHost.HideLine()
+    {
+        storySpk = storyLineAr = storyLineEn = "";
+    }
+
+    void IStoryHost.PlayVoice(string voiceKey)
+    {
+        if (string.IsNullOrEmpty(voiceKey)) return;
+        var clip = Resources.Load<AudioClip>("Story/Voice/" + voiceKey);
+        if (clip == null) { StoryWarnOnce("voice clip Resources/Story/Voice/" + voiceKey); return; }
+        PlayFx(clip, 1f);
+    }
+
+    void IStoryHost.TriggerAnimation(string actorId, string trigger)
+    {
+        if (string.IsNullOrEmpty(actorId) || string.IsNullOrEmpty(trigger)) return;
+        var go = StoryFind(actorId);
+        if (go == null) { StoryWarnOnce("actor " + actorId); return; }
+        var an = go.GetComponentInChildren<Animator>();
+        if (an == null) { StoryWarnOnce("animator on " + actorId); return; }
+        an.SetTrigger(trigger);
+    }
+
+    void IStoryHost.Activate(string activateId, bool on)
+    {
+        if (string.IsNullOrEmpty(activateId)) return;
+        var go = StoryFind(activateId);
+        if (go == null) { StoryWarnOnce("object " + activateId); return; }
+        go.SetActive(on);
+    }
+
+    void IStoryHost.SetPlayerControl(bool enabled)
+    {
+        storyControlLock = !enabled;
+        if (!enabled)
+        {
+            // let go of everything the thumb was holding, or the player walks into the scene with the
+            // stick still pushed when the controls come back
+            moveVec = Vector2.zero;
+            lookDelta = Vector2.zero;
+            fireHeld = false;
+            moveFinger = lookFinger = -1;
+        }
+    }
+
+    // ------------------------------------------------------------------ the screen
+    void DrawStorySub()
+    {
+        if (story == null || !story.IsRunning) return;
+        float W = Screen.width, H = Screen.height;
+
+        // a stage reads as a scene, not as the hud talking to itself: the same bars the cutscenes draw
+        if (storyControlLock || storyLineAr.Length + storyLineEn.Length > 0)
+        {
+            float bar = H * 0.11f;
+            var full = ScreenRect();
+            Fill(new Rect(full.x, full.y, full.width, bar), Color.black);
+            Fill(new Rect(full.x, full.yMax - bar, full.width, bar), Color.black);
+        }
+
+        if (ParaBtn(new Rect(W - W * 0.24f, H * 0.90f, W * 0.20f, H * 0.06f), Loc.T("intro.skip"), false, false))
+            story.SkipStage();
+
+        if (FpsSettings.subtitles == 0) return;
+        if (storyLineAr.Length + storyLineEn.Length == 0) return;
+
+        // 0 = same as the game, 1 = English, 2 = Arabic: the same preference the cutscene subtitles read
+        bool wantArabic = FpsSettings.subtitleLang == 2 || (FpsSettings.subtitleLang == 0 && Loc.Arabic);
+        string s = wantArabic ? storyLineAr : storyLineEn;
+        if (string.IsNullOrEmpty(s)) { s = wantArabic ? storyLineEn : storyLineAr; wantArabic = false; }
+        if (string.IsNullOrEmpty(s)) return;
+        // the data carries plain Arabic letters: without the game's own shaper they come out
+        // disconnected and in the wrong order
+        if (wantArabic) s = Loc.ShapeCached(s);
+
+        var band = new Rect(W * 0.06f, H * 0.78f, W * 0.88f, H * 0.14f);
+        Fill(band, new Color(0f, 0f, 0f, 0.42f));
+        var inner = new Rect(band.x + W * 0.02f, band.y + H * 0.015f, band.width - W * 0.04f, band.height - H * 0.03f);
+        if (!string.IsNullOrEmpty(storySpk))
+            Txt(new Rect(inner.x, inner.y, inner.width, H * 0.026f), storySpk, sSmall, FS(0.020f),
+                new Color(1f, 1f, 1f, 0.55f), wantArabic ? TextAnchor.UpperRight : TextAnchor.UpperLeft);
+        Txt(new Rect(inner.x, inner.y + H * 0.028f, inner.width, inner.height - H * 0.028f), s, sSmall, FS(0.030f),
+            new Color(1f, 1f, 1f, 0.95f), wantArabic ? TextAnchor.UpperRight : TextAnchor.UpperLeft);
+    }
+
+    // ------------------------------------------------------------------ bits
+    static GameObject StoryFind(string id)
+    {
+        if (string.IsNullOrEmpty(id)) return null;
+        var all = UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsSortMode.None);
+        for (int i = 0; i < all.Length; i++)
+            if (string.Equals(all[i].name, id, System.StringComparison.OrdinalIgnoreCase)) return all[i].gameObject;
+        return null;
+    }
+
+    // one line per missing thing, not one per beat: a stage with no assets must not fill the log
+    void StoryWarnOnce(string what)
+    {
+        if (storyWarned.Count > 64) return;
+        if (!storyWarned.Add(what)) return;
+        Debug.LogWarning("STORY: no " + what + " - that beat did nothing");
+    }
+}

@@ -334,7 +334,7 @@ public partial class FpsGame
         // keeps them, and it leaves the top left free for the match text
         float mmS = H * 0.22f, mmX = W * 0.025f, mmY = H * 0.985f - mmS;
         Txt(new Rect(mmX, mmY - H * 0.112f, mmS * 2.6f, H * 0.026f), Loc.T("hud.objective"), hSmall, FS(0.019f), HT.hot, TextAnchor.MiddleLeft);
-        Txt(new Rect(mmX, mmY - H * 0.088f, mmS * 2.6f, H * 0.026f), Mission.Line(ObjectiveKills, objT, objWaves, lives), hSmall, FS(0.019f), new Color(1, 1, 1, 0.6f), TextAnchor.MiddleLeft);
+        Txt(new Rect(mmX, mmY - H * 0.088f, mmS * 2.6f, H * 0.026f), HudObjectiveLine(), hSmall, FS(0.019f), new Color(1, 1, 1, 0.6f), TextAnchor.MiddleLeft);
         // the district's second number: the building is the thing that can be lost, so it is on the
         // hud next to the wave count rather than hidden in a menu
         if (matchMode == Mode.District)

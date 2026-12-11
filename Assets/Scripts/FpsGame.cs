@@ -409,6 +409,8 @@ public partial class FpsGame : MonoBehaviour
             bool sok = Physics.Raycast(se.home + Vector3.up * 1.2f, Vector3.down, out sh, 3.5f, NavMask, QueryTriggerInteraction.Ignore);
             Debug.Log("SPAWN " + se.t.name + " team=" + se.team + " y=" + se.home.y.ToString("0.00") + " floor=" + (sok ? sh.point.y.ToString("0.00") : "none"));
         }
+        // the story director comes up with the world: it restores its own stage if the save has one
+        StoryBoot();
         // A chapter transition reloads the scene onto the next chapter's map. This boot is that
         // reload, so it drops straight back into play instead of the splash screen.
         if (Campaign.Resume >= 0)
@@ -4670,6 +4672,16 @@ public partial class FpsGame : MonoBehaviour
 
     void ReadInput()
     {
+        // a story stage can take the controls away without stopping the world: no move, no look, no
+        // fire, and the fingers are released so nothing stays held down when it hands them back
+        if (StoryControlLock)
+        {
+            jumpPressed = false; reloadPressed = false; swapPressed = false; pausePressed = false;
+            mapPressed = false; grenPressed = false; doorPressed = false;
+            lookDelta = Vector2.zero; moveVec = Vector2.zero; fireHeld = false;
+            moveFinger = lookFinger = -1;
+            return;
+        }
         jumpPressed = false; reloadPressed = false; swapPressed = false; pausePressed = false; mapPressed = false; grenPressed = false; lookDelta = Vector2.zero; doorPressed = false;
         float W = Screen.width, H = Screen.height;
         for (int i = 0; i < Input.touchCount; i++)
@@ -6015,6 +6027,7 @@ public partial class FpsGame : MonoBehaviour
             MenuBackdrop.Show(true);
         }
         Bf4MenuTick();
+        StoryTick();
         // the weapon cards render once, the first time the loadout is opened
         if (state == St.Loadout && !LoadoutCards.Ready) LoadoutCards.Build();
 
@@ -7522,6 +7535,8 @@ public partial class FpsGame : MonoBehaviour
     void ObjectiveDone()
     {
         if (state != St.Playing) return;
+        // the stage that is running closes with the objective it was hung on
+        StoryObjectiveDone();
         if (!Campaign.Running) { Win(); return; }
         if (Campaign.Advance())
         {
@@ -8299,6 +8314,7 @@ public partial class FpsGame : MonoBehaviour
             case St.Over: DrawOver(); break;
         }
         if (Blackout.Cinematics.CinemaHooks.Active) DrawCineSub();
+        DrawStorySub();
         // A start that failed is drawn here, not only on the probe: a press that threw must not look
         // like a press that did nothing, and the probe can be off. The step, the exception and the first
         // lines of the message stay on the screen until the next attempt.
@@ -8319,7 +8335,7 @@ public partial class FpsGame : MonoBehaviour
         Txt(new Rect(0, H * 0.20f, W, H * 0.11f), Loc.T(matchWon ? "match.win" : "match.lose"), sBig, FS(0.075f), matchWon ? CInk : CRedHot, TextAnchor.MiddleCenter);
         Txt(new Rect(0, H * 0.315f, W, H * 0.05f), Loc.T(matchWon ? "match.win.sub" : "match.lose.sub"), sSmall, FS(0.023f), CDim, TextAnchor.MiddleCenter);
         Divider(W * 0.5f, H * 0.395f, W * 0.026f, Mathf.Max(2, H * 0.005f), CRedHot);
-        Txt(new Rect(0, H * 0.43f, W, H * 0.045f), Mission.Line(ObjectiveKills, objT, objWaves, lives), sSmall, FS(0.024f), CDim, TextAnchor.MiddleCenter);
+        Txt(new Rect(0, H * 0.43f, W, H * 0.045f), HudObjectiveLine(), sSmall, FS(0.024f), CDim, TextAnchor.MiddleCenter);
         int accPct = shotsFired > 0 ? Mathf.RoundToInt(100f * shotsHit / shotsFired) : 0;
         int tMin = Mathf.FloorToInt(matchT / 60f), tSec = Mathf.FloorToInt(matchT - tMin * 60f);
         string statLine = (Loc.Arabic ? "قتلات " : "KILLS ") + matchKills
