@@ -91,12 +91,14 @@ Machine-readable per-file detail for the Sfx folder and the music is in ASSETS_A
 3e. Added 2026-12-11, from Freesound, all CC0 1.0, each checked on its own Freesound page.
 
     Big blasts - Audio/explosion1-4.ogg, played by FpsGame's cBoom pool:
-      explosion1.ogg  "Grenade Explosion (medium-sized, meaty, realistic)" by unfa,
-                      Freesound 609587, CC0 1.0
-      explosion2.ogg  "Self Destruct / Alpha-11 Warhead Explosion" by FusionWolf3740,
-                      Freesound 568877, CC0 1.0
-      explosion3.ogg  "Explosion and Rubble/Debris", Freesound 132929, CC0 1.0
-      explosion4.ogg  "Explosion 1.wav" by Deganoth, Freesound 165911, CC0 1.0
+      explosion1.ogg  "Grenade Explosion SFX (medium-sized, meaty, realistic)" by unfa
+                      https://freesound.org/people/unfa/sounds/609587/  CC0 1.0
+      explosion2.ogg  "Self Destruct/Alpha-11 Warhead Explosion" by FusionWolf3740
+                      https://freesound.org/people/FusionWolf3740/sounds/568877/  CC0 1.0
+      explosion3.ogg  "Explosion and Rubble/Debris" by deleted_user_1887925
+                      https://freesound.org/people/deleted_user_1887925/sounds/132929/  CC0 1.0
+      explosion4.ogg  "Explosion 1.wav" by Deganoth
+                      https://freesound.org/people/Deganoth/sounds/165911/  CC0 1.0
 
     Small blasts - Audio/Sfx/gren_boom1-4.ogg, played by FpsGame's cBoomSmall pool:
       the same four takes, pitched and filtered down for a grenade-sized blast.
@@ -104,7 +106,7 @@ Machine-readable per-file detail for the Sfx folder and the music is in ASSETS_A
 
     These replace the older explosion1-3.ogg takes (which were CC0 but had no per-file
     record) and the two Warfork grenade blast takes. Both of those are gone from the
-    project as of the same commit, so every blast in the game is now documented per file.
+    project as of the same commit, so every blast in the game is documented per file.
 
 
 4. GENERATED IN CODE (no licence, no file)

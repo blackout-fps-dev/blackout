@@ -196,16 +196,16 @@ public class Sfx : MonoBehaviour
     // Six takes from Freesound, credited in Resources/SFX_CREDITS.txt and on the credits screen: a
     // rifle shot, a machine gun shot, an explosion, a bullet passing the ear, footsteps on asphalt and
     // a pistol reload. Three of them are CC BY, so the credit is part of using them, not a courtesy.
-    AudioClip fsRifle, fsSmg, fsExplosion, fsFlyby, fsStepAsphalt, fsPistolReload;
+    AudioClip fsRifle, fsSmg, fsFlyby, fsStepAsphalt, fsPistolReload;
     bool fsTried;
     void LoadFs()
     {
         if (fsTried) return;
         fsTried = true;
-        fsRifle = L("fs_gun_rifle"); fsSmg = L("fs_gun_smg"); fsExplosion = L("fs_explosion");
+        fsRifle = L("fs_gun_rifle"); fsSmg = L("fs_gun_smg");
         fsFlyby = L("fs_bullet_flyby"); fsStepAsphalt = L("fs_step_asphalt"); fsPistolReload = L("fs_pistol_reload");
         int n = 0;
-        if (fsRifle != null) n++; if (fsSmg != null) n++; if (fsExplosion != null) n++;
+        if (fsRifle != null) n++; if (fsSmg != null) n++;
         if (fsFlyby != null) n++; if (fsStepAsphalt != null) n++; if (fsPistolReload != null) n++;
         Debug.Log("SFX: freesound takes present=" + n + " of 6");
     }

@@ -1,6 +1,6 @@
 SOUND EFFECTS - CREDITS AND LICENCES
 ====================================
-Six sound effects downloaded from Freesound.org. Each file below is the public
+Five sound effects downloaded from Freesound.org. Each file below is the public
 high-quality preview MP3 of the listed sound (the original upload needs a
 signed-in account; see NOTE at the bottom). Licence and attribution as stated
 on each sound's page.
@@ -19,15 +19,7 @@ on each sound's page.
    Licence: Creative Commons 0 (CC0 1.0) - public domain
             https://creativecommons.org/publicdomain/zero/1.0/
 
-3) explosion_156031.mp3
-   Title:  "Explosion"
-   Author: Iwiploppenisse
-   Source: https://freesound.org/people/Iwiploppenisse/sounds/156031/
-   Licence: Creative Commons Attribution 4.0 (CC BY 4.0)
-            https://creativecommons.org/licenses/by/4.0/
-   Credit line: "Explosion" by Iwiploppenisse, freesound.org/s/156031/, CC BY 4.0
-
-4) bullet_flyby_90782.mp3
+3) bullet_flyby_90782.mp3
    Title:  "Bullet_Flyby_2.wav"
    Author: kMoon
    Source: https://freesound.org/people/kMoon/sounds/90782/
@@ -35,14 +27,14 @@ on each sound's page.
             https://creativecommons.org/licenses/by/3.0/
    Credit line: "Bullet_Flyby_2.wav" by kMoon, freesound.org/s/90782/, CC BY 3.0
 
-5) footsteps_concrete_455056.mp3
+4) footsteps_concrete_455056.mp3
    Title:  "footsteps-concrete-asphalt.wav"
    Author: audioninja001
    Source: https://freesound.org/people/audioninja001/sounds/455056/
    Licence: Creative Commons 0 (CC0 1.0) - public domain
             https://creativecommons.org/publicdomain/zero/1.0/
 
-6) pistol_reload_169194.mp3
+5) pistol_reload_169194.mp3
    Title:  "Berretta 9mm Quick Reload & Single Cock.wav"
    Author: Paul368
    Source: https://freesound.org/people/Paul368/sounds/169194/
@@ -59,6 +51,11 @@ mono/stereo MP3 at 142-216 kbps. Unity imports MP3 directly. If lossless
 originals are required, either sign in on Freesound and download them, or ask
 for a swap to a CC0 source that offers direct WAV downloads.
 
-All six are cleared for commercial use inside a game. CC0 files need no
+The explosion_156031.mp3 entry that used to be item 3 here is gone: that file is
+deleted from the project (the blast sounds are now the four CC0 takes recorded in
+Audio/CREDITS_AUDIO.txt section 3e), so its CC BY credit is no longer owed and is no
+longer printed in the credits screen.
+
+All five are cleared for commercial use inside a game. CC0 files need no
 attribution but crediting is good practice; CC BY files require the credit
 lines above to appear in the game's credits.
