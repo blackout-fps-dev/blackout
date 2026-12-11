@@ -5783,14 +5783,22 @@ public partial class FpsGame : MonoBehaviour
     // fires. This measures where the sight actually is on screen and moves the weapon by exactly the
     // error, so the sight sits on the crosshair whatever the model does. The camera does not move to
     // the weapon: the weapon comes to the eye, and the zoom is the field of view.
-    void CenterSight(float ae)
+    // THE WEAPON TRANSFORM HAS ONE WRITER AND THESE ARE ITS RATES. Exponential smoothing, not dt * k: a
+    // frame that took longer than 40 ms used to make dt * 25 clamp to 1, which is no smoothing at all, so
+    // a phone that dipped snapped the rifle from pose to pose instead of easing it. A change of frame rate
+    // no longer changes how the weapon feels.
+    const float WeaponFollow = 25f;   // 1/s: 63% of the way to the target pose in 40 ms
+    const float SwayFollow = 10f;
+    const float LagFollow = 11f;
+
+    Vector3 CenterSightFix(float ae)
     {
-        if (cam == null || weapon == null || curW < 0 || curW >= SightRise.Length || curW == 4) return;  // 4 is the knife: no sight
+        if (cam == null || weapon == null || curW < 0 || curW >= SightRise.Length || curW == 4) return Vector3.zero;  // 4 is the knife: no sight
         var camc = camComp != null ? camComp : (camComp = cam.GetComponent<Camera>());
-        if (camc == null) return;
+        if (camc == null) return Vector3.zero;
         Vector3 sightLocal = gripNow + new Vector3(0f, SightRise[curW], SightAhead[curW]);
         Vector3 vp = camc.WorldToViewportPoint(weapon.TransformPoint(sightLocal));
-        if (vp.z <= 0.01f) return;                    // behind the lens: nothing to aim with
+        if (vp.z <= 0.01f) return Vector3.zero;       // behind the lens: nothing to aim with
         // the sight's distance in front of the lens turns a viewport error into metres on that plane,
         // and the weapon is a child of the camera, so those metres are its own x and y
         float halfTan = Mathf.Tan(camc.fieldOfView * 0.5f * Mathf.Deg2Rad);
@@ -5805,7 +5813,9 @@ public partial class FpsGame : MonoBehaviour
             sightLogW = curW;
             Debug.Log("SIGHT: w=" + curW + " correction " + (fix.x * 100f).ToString("F1") + " , " + (fix.y * 100f).ToString("F1") + " cm");
         }
-        weapon.localPosition += fix;
+        // returned, not applied: the weapon is written once a frame, below, from a target that already
+        // includes this. Adding it after the write made the second writer read the first one's result.
+        return fix;
     }
 
     void BuildWeaponModel(int w)
@@ -7102,7 +7112,10 @@ public partial class FpsGame : MonoBehaviour
         float hs = new Vector2(hvel.x, hvel.z).magnitude;
         bool moving = cc.isGrounded && hs > 0.3f;
         bobBlend = Mathf.MoveTowards(bobBlend, moving ? 1f : 0f, dt * 6f);
-        if (moving) stridePhase += dt * hs / 2.45f * Mathf.PI;
+        // one step per 1.4 m, which is what a man's stride is. At 2.45 m the bob ran at 0.4-0.8 Hz and the
+        // footsteps landed once every 1.2 s at walking pace: a slow swim, not a walk. The phase drives the
+        // camera bob, the weapon bob and the footstep, so this one number sets all three.
+        if (moving) stridePhase += dt * hs / 1.4f * Mathf.PI;
         int stepIdx = Mathf.FloorToInt(stridePhase / Mathf.PI);
         if (stepIdx != lastStepIdx) { lastStepIdx = stepIdx; if (moving && !(sprinting && runClip != null)) Footstep(hs); }
         if (sRun != null) sRun.volume = Mathf.MoveTowards(sRun.volume, (moving && sprinting) ? FpsSettings.fx * 0.75f : 0f, dt * 7f);
@@ -7201,13 +7214,15 @@ public partial class FpsGame : MonoBehaviour
         float swLim = Mathf.Lerp(1f, 0.3f, ae);
         float sw = Look.Sway;
         float tx = Mathf.Clamp(-lookDelta.x * 0.05f, -5f, 5f) * swLim * sw, ty = Mathf.Clamp(lookDelta.y * 0.05f, -4f, 4f) * swLim * sw;
-        swayX = Mathf.Lerp(swayX, tx, Mathf.Clamp01(dt * 10f)); swayY = Mathf.Lerp(swayY, ty, Mathf.Clamp01(dt * 10f));
+        float swayK = 1f - Mathf.Exp(-SwayFollow * dt);
+        swayX = Mathf.Lerp(swayX, tx, swayK); swayY = Mathf.Lerp(swayY, ty, swayK);
         float dyaw = Mathf.DeltaAngle(prevYaw, yaw), dpit = pitch - prevPitch;
         prevYaw = yaw; prevPitch = pitch;
         // the weight of the gun dragging behind the turn halves when the rifle is up at the eye
         float lagMul = Mathf.Lerp(1f, 0.5f, ae);
-        lagYaw = Mathf.Lerp(lagYaw, Mathf.Clamp(-dyaw * 1.6f * lagMul, -8f, 8f), Mathf.Clamp01(dt * 11f));
-        lagPitch = Mathf.Lerp(lagPitch, Mathf.Clamp(-dpit * 1.6f * lagMul, -7f, 7f), Mathf.Clamp01(dt * 11f));
+        float lagK = 1f - Mathf.Exp(-LagFollow * dt);
+        lagYaw = Mathf.Lerp(lagYaw, Mathf.Clamp(-dyaw * 1.6f * lagMul, -8f, 8f), lagK);
+        lagPitch = Mathf.Lerp(lagPitch, Mathf.Clamp(-dpit * 1.6f * lagMul, -7f, 7f), lagK);
         pos += new Vector3(lagYaw * 0.0018f, lagPitch * 0.0018f, 0f);
         rx += lagPitch * 0.55f; ry += lagYaw * 0.55f;
         if (drawT > 0f)
@@ -7236,10 +7251,11 @@ public partial class FpsGame : MonoBehaviour
             rx += need * 30f;
             rz += need * 10f;
         }
-        weapon.localPosition = Vector3.Lerp(weapon.localPosition, pos, Mathf.Clamp01(dt * 25f));
+        // aimed, the sight goes to the middle of the screen, measured rather than assumed, and folded into
+        // the target before the one write instead of being added to the transform after it
+        Vector3 sightFix = ae > 0.02f ? CenterSightFix(ae) : Vector3.zero;
+        weapon.localPosition = Vector3.Lerp(weapon.localPosition, pos + sightFix, 1f - Mathf.Exp(-WeaponFollow * dt));
         weapon.localRotation = Quaternion.Euler(rx + swayY * (1f - 0.85f * ae), ry + swayX * (1f - 0.85f * ae), rz);
-        // aimed, the sight goes to the middle of the screen, measured rather than assumed
-        if (ae > 0.02f) CenterSight(ae);
         HandHold(dt, ae);
         UpdateShells(dt);
         recoilVis = Mathf.Lerp(recoilVis, 0f, dt * 9f);
