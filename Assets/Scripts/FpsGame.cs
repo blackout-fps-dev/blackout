@@ -2889,7 +2889,7 @@ public partial class FpsGame : MonoBehaviour
     // each, 2.8 s in total, with the progress on screen over the man. He gets up on 45 hp, so a
     // revived man is back in the fight and not whole.
     // PLAYTEST: new - old value: a squad mate could not be revived at all.
-    const int RevivePulses = 8;
+    const int RevivePulses = 5;
     const float RevivePulseSecs = 0.35f, ReviveHp = 45f, ReviveReach = 2.5f;
 
     void InitAllyLoadout(Enemy e)
