@@ -3883,7 +3883,10 @@ public partial class FpsGame : MonoBehaviour
     // weapons
     class Wpn { public string name; public int mag, reserveMax; public float cd, dmg, reloadTime, spreadBase, kick; public bool auto; }
     readonly Wpn[] wpns = {
-        new Wpn { name = "RIFLE", mag = 30, reserveMax = 150, cd = 0.085f, dmg = 34f, reloadTime = 2.0f, spreadBase = 0.5f, kick = 0.55f, auto = true },
+        // 3.3 s is the measured length of fp_rifle_reload (parsed from the fbx animation curves), and the
+        // clip is driven off this timer, so 2.0 s scrubbed the whole animation onto a shorter timer: it
+        // played about 65% fast and its last frames were cut. The user chose the animation over the speed.
+        new Wpn { name = "RIFLE", mag = 30, reserveMax = 150, cd = 0.085f, dmg = 34f, reloadTime = 3.3f, spreadBase = 0.5f, kick = 0.55f, auto = true },
         // the TT-33 is the pistol in the hand now, so the numbers are the pistol's: eight in the
         // magazine and four magazines carried. The reload is 4.667 s because that is the measured length
         // of the package's Reload_Full clip (read out of TT33_mobile.glb, not estimated), and the clip is
