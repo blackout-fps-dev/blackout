@@ -9411,7 +9411,14 @@ public partial class FpsGame : MonoBehaviour
         Dim(0.93f);
         if (UiBtn(new Rect(W * 0.03f, H * 0.04f, H * 0.11f, H * 0.11f), "", "back", false)) SetState(St.Menu);
         Txt(new Rect(W * 0.03f + H * 0.14f, H * 0.04f, W * 0.5f, H * 0.11f), Loc.T("credits.title"), sBig, FS(0.075f), Ink, TextAnchor.MiddleLeft);
-        string t = "Textures: ambientCG (CC0): Tiles138, Tiles074, Concrete034, Concrete047A, Concrete031, PaintedPlaster017,\nPlaster003, Bricks105, Asphalt031, DiamondPlate009.  https://ambientcg.com\nNight sky: Poly Haven HDRI 'Moonless Golf' (CC0).  https://polyhaven.com\n\n" +
+        // The three lines that carry a licence obligation sit at the top of the screen, not in the
+        // middle of the block: the block runs past the bottom of a phone screen, and an attribution
+        // that has to be scrolled to find is not an attribution.
+        string t = "Used under licence, credit required:\n"
+                   + "  \"Commando Team\" by Gregoire Lourme, OpenGameArt, CC BY-SA 3.0 (music_waves)\n"
+                   + "  \"Bullet_Flyby_2.wav\" by kMoon, freesound.org/s/90782/, CC BY 3.0\n"
+                   + "  \"Berretta 9mm Quick Reload & Single Cock.wav\" by Paul368, freesound.org/s/169194/, CC BY 4.0\n\n"
+                   + "Textures: ambientCG (CC0): Tiles138, Tiles074, Concrete034, Concrete047A, Concrete031, PaintedPlaster017,\nPlaster003, Bricks105, Asphalt031, DiamondPlate009.  https://ambientcg.com\nNight sky: Poly Haven HDRI 'Moonless Golf' (CC0).  https://polyhaven.com\n\n" +
                    "Models (CC0, by Quaternius): Universal Base Characters, Universal Animation Library, Ultimate Gun Pack, Realistic Car Pack, Downtown City MegaKit (buildings).  https://quaternius.com\n\nGun and reload sounds: OpenGameArt CC0 (Free Firearm Sound Library and reload packs).\nGrenade, ricochet, impact and movement sounds: Warfork free soundpacks, CC0, Team Forbidden LLC.\nMusic, scene beds: 'Brute Force' by vitalezzz (CC0), 'Hardwar' by cinameng (CC0), 'Bass 140' by Fupi (CC0), all OpenGameArt; 'Commando Team' by Gregoire Lourme, OpenGameArt, CC BY-SA 3.0, used under that licence.\nMenu music: 'War Theme' by Spring Spring, 'The Final Battle' by skrjablin, 'Epic March Loop' by Eldritch Grim, all CC0 from OpenGameArt.\nBackground music and sprint sound: the owner's own recordings.\n\nPlanned, not yet in this build: AK model by adeniky (CGTrader, free licence, credit required),\nPoly Haven CC0 props, CC0 audio.\n\n" +
                    "Sound effects from Freesound (full licence text ships as Resources/SFX_CREDITS.txt):\n"
                    + "  \"Bullet_Flyby_2.wav\" by kMoon, freesound.org/s/90782/, CC BY 3.0\n"
