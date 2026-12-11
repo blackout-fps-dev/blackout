@@ -138,7 +138,7 @@ public static class Models
         if (muzSocket != null)
         {
             float mp = parent.InverseTransformPoint(muzSocket.position)[ax];
-            dir = mp < (lo[ax] + hi[ax]) * 0.5f ? -1f : 1f;
+            dir = mp < (b.min[ax] + b.max[ax]) * 0.5f ? -1f : 1f;
         }
         else
         {
