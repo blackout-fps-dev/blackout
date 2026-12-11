@@ -28,8 +28,17 @@ public class ViewmodelRig : MonoBehaviour
     // fifths of the screen's width and sits low and to the right of centre. Those are targets for the fit
     // below, and the fit prints what it measured before and after, so the next build is judged by the
     // overlay and not by an impression of a video.
-    const float TargetGunWidthFrac = 0.42f;
-    const float TargetCentreX = 0.60f, TargetCentreY = 0.36f;
+    // WHY THE TARGET IS A HOLD DISTANCE AND NOT A SHARE OF THE SCREEN. A rifle held with its bore on the
+    // camera's forward axis is seen almost end-on, so its box on screen is tall and narrow however far away it
+    // is: swept over yaw 0..20 degrees and every hold from 0.35 m to 0.9 m, the box came out 3 to 13 percent of
+    // the screen WIDTH in every case. A 42 percent width target is only reachable by putting the weapon about
+    // 0.15 m from the eye, and chasing it is what drove the hand to 95 percent of the screen in the last build.
+    // So the target is the distance the game's own rig holds its weapon at - the rear sight 0.40 m in front of
+    // the eye at the hip - and the pixel numbers are printed as the outcome of that hold rather than fought.
+    const float HoldDistance = 0.40f;
+    const float TargetCentreX = 0.62f, TargetCentreY = 0.36f;
+    // used only when a model has no eye node at all: the eye goes this far above the hands' own centre
+    const float EyeAboveHands = 0.14f;
 
     Camera cam;
     Transform hands, gun, gripNode, muzzleNode, stockNode;
@@ -48,8 +57,8 @@ public class ViewmodelRig : MonoBehaviour
     // box of the gun and of the hands before and after
     float rawModelRifleLen = -1f, handsScaleApplied = 1f;
     float pxBefore = -1f, handPxBeforeW = -1f, handPxBeforeH = -1f;
-    float pxAfter = -1f, handPxAfterW = -1f, handPxAfterH = -1f;
-    int fitFrame;
+    float pxAfter = -1f, pxAfterH = -1f, handPxAfterW = -1f, handPxAfterH = -1f;
+    int fitFrame, fitPasses;
     bool fitDone;
     string boxReport = "-", fitReport = "-";
     readonly List<string> problems = new List<string>();
@@ -183,10 +192,22 @@ public class ViewmodelRig : MonoBehaviour
         // where its own rifle's grip was, so putting the pack gun's grip socket there is what makes the hand
         // hold this weapon instead of floating next to it.
         var handBone = FindPrefix(hands, "Hand_R");
-        Vector3 gripAt = handBone != null ? handBone.position
-                       : cam.transform.position + cam.transform.forward * 0.34f + cam.transform.right * 0.06f;
+        var supportBone = FindPrefix(hands, "Hand_L");
         Vector3 bore = muzzleNode.position - gripNode.position;
-        gun.rotation = Quaternion.FromToRotation(bore.normalized, cam.transform.forward) * gun.rotation;
+        // THE RIFLE'S LINE IS THE LINE BETWEEN THE TWO HANDS. This rig was authored holding a rifle in those
+        // hands, so the vector from the right hand to the left one is where its own weapon pointed. The pack
+        // gun is put on that line and at that angle, which is the angle this model was built around, rather
+        // than parallel to the view axis - which is what made it read as a slab instead of a weapon.
+        Vector3 aimDir = cam.transform.forward;
+        Vector3 gripAt;
+        if (handBone != null && supportBone != null)
+        {
+            aimDir = (supportBone.position - handBone.position).normalized;
+            gripAt = handBone.position;
+        }
+        else if (handBone != null) gripAt = handBone.position;
+        else gripAt = cam.transform.position + cam.transform.forward * 0.34f + cam.transform.right * 0.06f;
+        gun.rotation = Quaternion.FromToRotation(bore.normalized, aimDir) * gun.rotation;
         gun.position += gripAt - gripNode.position;
         gunHipPos = gun.position; gunHipRot = gun.rotation;
         float dHip = Vector3.Distance(cam.transform.position, gunHipPos);
@@ -242,11 +263,25 @@ public class ViewmodelRig : MonoBehaviour
     void AlignHands()
     {
         if (hands == null) return;
-        var camNode = Find(hands, "Head_Cam");
-        if (camNode == null) { problems.Add("hands have no Head_Cam node, placed at the camera origin"); return; }
+        // THE EYE IS THE MODEL'S OWN CAMERA NODE, AND ITS NAME IS Head_Cam_014. The exported nodes carry a
+        // numeric suffix, so the exact-name search found nothing and the fallback put the camera at the
+        // model's origin - inside the arm. That is the frame he photographed: a hand at 95 percent of the
+        // screen with the weapon pushed to the edge. The node is found by prefix now.
+        var camNode = FindPrefix(hands, "Head_Cam");
+        if (camNode == null)
+        {
+            // a model with no eye node at all: the eye is put a defined distance above the centre of the
+            // hands, and the distance is a constant above rather than something guessed inside the fit
+            Bounds hb = CombinedBounds(handRenders);
+            Vector3 eye = hb.center + Vector3.up * EyeAboveHands;
+            hands.position += cam.transform.position - eye;
+            problems.Add("no Head_Cam node in the model, eye placed " + EyeAboveHands.ToString("F2") + "m above the hands");
+            return;
+        }
         Vector3 off = hands.InverseTransformPoint(camNode.position);
         hands.rotation = cam.transform.rotation * Quaternion.Inverse(camNode.rotation);
         hands.position = cam.transform.position - hands.rotation * off;
+        Debug.Log("VMFIT: eye at " + camNode.name + ", hands placed from it");
     }
 
     // THE ARMS ARE BROUGHT TO THE GUN BY MEASUREMENT, NOT BY EYE. The arms model carries its own rifle: its
@@ -289,14 +324,22 @@ public class ViewmodelRig : MonoBehaviour
         ProjectBox(handRenders, out hw, out hh, out hc);
         pxBefore = gw;
         handPxBeforeW = hw; handPxBeforeH = hh;
-        // 1) how far in front of the eye: the gun's on-screen length, to the target share of the width
-        float target = TargetGunWidthFrac * Screen.width;
-        if (gw > 1f && target > 1f)
+        // 1) the hold distance: the grip socket to the eye, along the camera's own forward, until it is within
+        // two centimetres of the game's number. A loop, because one clamped step is what stopped the last build
+        // at 4 percent of a target it could never have reached anyway.
+        int passes = 0;
+        if (gripNode != null)
         {
-            float k = Mathf.Clamp(gw / target, 0.3f, 4f);
-            Vector3 away = cam.transform.position + (gun.position - cam.transform.position) * k - gun.position;
-            MoveAssembly(away);
+            for (int i = 0; i < 6; i++)
+            {
+                float d = cam.transform.InverseTransformPoint(gripNode.position).z;
+                float err = d - HoldDistance;
+                if (Mathf.Abs(err) <= 0.02f) break;
+                MoveAssembly(cam.transform.forward * err);
+                passes++;
+            }
         }
+        fitPasses = passes;
         // 2) where in the frame: the gun's box centre, to the lower right
         if (ProjectBox(gunRenders, out gw, out gh, out gc))
         {
@@ -309,11 +352,13 @@ public class ViewmodelRig : MonoBehaviour
         }
         if (ProjectBox(gunRenders, out gw, out gh, out gc))
         {
-            pxAfter = gw;
+            pxAfter = gw; pxAfterH = gh;
             ProjectBox(handRenders, out hw, out hh, out hc);
             handPxAfterW = hw; handPxAfterH = hh;
-            fitReport = "FIT gun " + pxBefore.ToString("F0") + " -> " + pxAfter.ToString("F0") + " px ("
-                      + Mathf.RoundToInt(pxAfter / Screen.width * 100f) + "% of width), hand "
+            fitReport = "FIT grip " + (gripNode != null ? cam.transform.InverseTransformPoint(gripNode.position).z.ToString("F2") + "m" : "-")
+                      + " in " + fitPasses + " pass, gun " + pxBefore.ToString("F0") + " -> " + pxAfter.ToString("F0") + " px wide ("
+                      + Mathf.RoundToInt(pxAfter / Screen.width * 100f) + "%), " + Mathf.RoundToInt(pxAfterH / Screen.height * 100f)
+                      + "% of height, hand "
                       + handPxBeforeW.ToString("F0") + "x" + handPxBeforeH.ToString("F0") + " -> "
                       + handPxAfterW.ToString("F0") + "x" + handPxAfterH.ToString("F0")
                       + ", arms x" + handsScaleApplied.ToString("F3");
@@ -366,7 +411,13 @@ public class ViewmodelRig : MonoBehaviour
             if (sp.y > maxY) maxY = sp.y;
         }
         if (used < 2) return false;
-        w = maxX - minX; h = maxY - minY;
+        // WHAT IS ACTUALLY ON SCREEN. The full box of the arms includes shoulders and elbows that are behind the
+        // camera or off the edge, and quoting that as "the hand is 95 percent of the screen" is not true either.
+        // The numbers reported are the box cut to the screen, which is the area a person can see; the centre is
+        // taken from the whole box, because a centre taken from a cut box does not stay put when it is corrected.
+        float cx0 = Mathf.Clamp(minX, 0f, Screen.width), cx1 = Mathf.Clamp(maxX, 0f, Screen.width);
+        float cy0 = Mathf.Clamp(minY, 0f, Screen.height), cy1 = Mathf.Clamp(maxY, 0f, Screen.height);
+        w = Mathf.Max(0f, cx1 - cx0); h = Mathf.Max(0f, cy1 - cy0);
         centre = new Vector2((minX + maxX) * 0.5f / Screen.width, (minY + maxY) * 0.5f / Screen.height);
         return true;
     }
@@ -389,17 +440,23 @@ public class ViewmodelRig : MonoBehaviour
         return false;
     }
 
+    static Bounds CombinedBounds(Renderer[] rs)
+    {
+        bool any = false; Bounds b = new Bounds();
+        if (rs != null)
+            for (int i = 0; i < rs.Length; i++)
+            {
+                var r = rs[i];
+                if (r == null || !r.enabled || !r.gameObject.activeInHierarchy) continue;
+                if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
+            }
+        return b;
+    }
+
     static float CombinedSize(Renderer[] rs)
     {
-        if (rs == null) return 0f;
-        bool any = false; Bounds b = new Bounds();
-        for (int i = 0; i < rs.Length; i++)
-        {
-            var r = rs[i];
-            if (r == null || !r.enabled || !r.gameObject.activeInHierarchy) continue;
-            if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
-        }
-        if (!any) return 0f;
+        var b = CombinedBounds(rs);
+        if (b.size.sqrMagnitude <= 0f) return 0f;
         var s = b.size;
         return Mathf.Max(s.x, Mathf.Max(s.y, s.z));
     }
