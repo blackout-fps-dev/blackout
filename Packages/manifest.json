@@ -32,6 +32,7 @@
     "com.unity.modules.vr": "1.0.0",
     "com.unity.modules.wind": "1.0.0",
     "com.unity.modules.xr": "1.0.0",
-    "com.unity.postprocessing": "3.4.0"
+    "com.unity.postprocessing": "3.4.0",
+    "com.unity.ugui": "2.0.0"
   }
 }

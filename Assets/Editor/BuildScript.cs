@@ -305,7 +305,7 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         var go = new GameObject("FpsGame");
         go.AddComponent<FpsGame>();
         EditorSceneManager.SaveScene(scene, scenePath);
-        EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(scenePath, true) };
+        SetupTitleSceneOrder();
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
     }
@@ -402,10 +402,41 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         AssetDatabase.SaveAssets();
     }
 
+    // The approved BLACKOUT title is its own scene and runs before the game scene. The scene asset is
+    // generated here, the same way Fps.unity is: no .unity file is committed, so the editor makes it on
+    // the build machine the first time it is missing, and the scene list is written in this one place.
+    static void SetupTitleSceneOrder()
+    {
+        const string titlePath = BlackoutTitleScreen.TitleScene;
+        if (!File.Exists(titlePath))
+        {
+            Directory.CreateDirectory("Assets/Scenes");
+            var previous = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+            var title = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
+            try
+            {
+                var root = new GameObject("BLACKOUT Title");
+                UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(root, title);
+                root.AddComponent<BlackoutTitleScreen>();
+                if (!EditorSceneManager.SaveScene(title, titlePath))
+                    throw new IOException("Could not save BLACKOUT title scene");
+            }
+            finally
+            {
+                EditorSceneManager.CloseScene(title, true);
+                if (previous.IsValid() && previous.isLoaded)
+                    UnityEngine.SceneManagement.SceneManager.SetActiveScene(previous);
+            }
+        }
+        EditorBuildSettings.scenes = new[] {
+            new EditorBuildSettingsScene(titlePath, true),
+            new EditorBuildSettingsScene(BlackoutTitleScreen.GameScene, true)
+        };
+    }
+
     static void ApplySettings()
     {
-        const string scenePath = "Assets/Scenes/Fps.unity";
-        EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(scenePath, true) };
+        SetupTitleSceneOrder();
         PlayerSettings.companyName = "Instinct";
         // One commit can build two feel variants. They get separate package ids so both can sit on
         // the phone at once and he can flip between them instead of reinstalling to compare; the
@@ -715,11 +746,10 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
     {
         Prepare();
         BuildStreetBlock();
-        const string scenePath = "Assets/Scenes/Fps.unity";
         Directory.CreateDirectory("Builds");
         var options = new BuildPlayerOptions
         {
-            scenes = new[] { scenePath },
+            scenes = new[] { BlackoutTitleScreen.TitleScene, BlackoutTitleScreen.GameScene },
             locationPathName = "Builds/FpsPrototype.apk",
             target = BuildTarget.Android,
             options = BuildOptions.None

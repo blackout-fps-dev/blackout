@@ -423,7 +423,10 @@ public partial class FpsGame : MonoBehaviour
             // no start screen here: it is set after the clip and the splash, so the title appears once
             // instead of before the intro and again after it
             Ready = true;
-            LaunchIntroBegin();
+            // one entrance from the title scene: the clip and the splash are the title's job now, so
+            // this boot goes straight to the menu instead of playing a second start screen
+            if (BlackoutTitleScreen.ConsumeEntrance()) SetState(St.Menu);
+            else LaunchIntroBegin();
         }
     }
 
