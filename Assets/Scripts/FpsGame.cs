@@ -153,12 +153,11 @@ public partial class FpsGame : MonoBehaviour
     // men come on one at a time with a gap between them, they pick a spot that is not in the player's
     // face and not on top of a mate, and a man who dies leaves the field and waits his turn instead of
     // counting down his own timer to the same moment as everybody else.
-    // How many men of a side stand on the field at once. It used to be derived from the roster - 0.7 a
-    // side, so 3 of 4 at the normal preset - which moved whenever the squad size did and was not a thing
-    // anybody could set. It is now the one number in FpsSettings, default one man a side, and he moves it
-    // to 2 or 3 when he wants the field busier. He was told plainly that one at a time makes the game
-    // easy, so there is no difficulty scaling behind this to compensate: the number is the whole of it.
-    static int DeployCap { get { return Mathf.Clamp(FpsSettings.deployCap, 1, Mathf.Max(1, PerTeam)); } }
+    // The whole squad stands on the field: his words, «خلي الأعداء اعدادها زي باتل فيلد و واقعيه». No
+    // reserve, no queue filling a slot - every man of the side is out there from the first seconds, and
+    // the deploy code below only decides where a man comes back after he dies. It follows the preset
+    // instead of being a number of its own, so four a side at the normal preset and seven on ultra.
+    static int DeployCap { get { return Mathf.Max(1, PerTeam); } }
     const float DeployGap = 0.75f;      // seconds between two men of the same side coming on
     const float DeployFirst = 0.45f;    // the first man of a match, so the field is not empty at frame 0
     const float DeadLinger = 3.0f;      // how long the body stays where it fell before he leaves the field

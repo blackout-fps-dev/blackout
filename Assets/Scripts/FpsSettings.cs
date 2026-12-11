@@ -30,10 +30,6 @@ public static class FpsSettings
     public static float viewDist = 120f;                 // metres before the fog closes
     public static float particleBudget = 1f;             // share of the authored particles this level pays for
     public static int movingCap = 24;                    // moving bodies the level keeps alive
-    // How many men of a side stand on the field at once. One number, and it is the one Mohammed moves:
-    // 1 is one man at a time, 2 a pair, 3 a fireteam. It used to be computed from the roster
-    // (ceil(PerTeam * 0.7)) so it moved whenever the squad size did, which is not a thing he can set.
-    public static int deployCap = 2;
     public static int texLimit = 0;                      // mip levels dropped, 1 is half resolution
     public static bool viewDirty;                        // a preset moved the view distance, the camera applies it
     public static float footsteps = 1f;
@@ -108,7 +104,6 @@ public static class FpsSettings
         hudLayout = PlayerPrefs.GetInt("hudLayout", 0);
         hudStyle = Mathf.Clamp(PlayerPrefs.GetInt("hudStyle", 0), 0, HudTheme.All.Length - 1);
         motionFeel = Mathf.Clamp(PlayerPrefs.GetInt("motionFeel", 0), 0, 1);
-        deployCap = Mathf.Clamp(PlayerPrefs.GetInt("deployCap", 2), 1, 3);
         soldierVoice = Mathf.Clamp(PlayerPrefs.GetInt("soldierVoice", 0), 0, 1); SoldierVoice.Apply();
         hudOffX = PlayerPrefs.GetFloat("hudOffX", 0f); hudOffY = PlayerPrefs.GetFloat("hudOffY", 0f);
         viewDist = PlayerPrefs.GetFloat("viewDist", 120f); footsteps = PlayerPrefs.GetFloat("footsteps", 1f);
@@ -136,7 +131,6 @@ public static class FpsSettings
         PlayerPrefs.SetInt("invertY", invertY ? 1 : 0); PlayerPrefs.SetInt("showHitDir", showHitDir ? 1 : 0);
         PlayerPrefs.SetInt("hudLayout", hudLayout); PlayerPrefs.SetInt("hudStyle", hudStyle);
         PlayerPrefs.SetInt("motionFeel", motionFeel);
-        PlayerPrefs.SetInt("deployCap", Mathf.Clamp(deployCap, 1, 3));
         PlayerPrefs.SetInt("soldierVoice", soldierVoice);
         PlayerPrefs.SetFloat("hudOffX", hudOffX); PlayerPrefs.SetFloat("hudOffY", hudOffY);
         PlayerPrefs.SetFloat("viewDist", viewDist); PlayerPrefs.SetFloat("footsteps", footsteps);
