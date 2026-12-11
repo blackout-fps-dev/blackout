@@ -121,10 +121,23 @@ public static class Models
         if (sz.z > sz[ax]) ax = 2;
         int o1 = (ax + 1) % 3, o2 = (ax + 2) % 3;
         float lo = b.min[ax], hi = b.max[ax], len = Mathf.Max(hi - lo, 0.0001f), k = len * 0.18f;
-        // the muzzle is the thin end: barrels have a much smaller cross section than stocks and grips
-        float areaLo = EndArea(vs, ax, o1, o2, lo, lo + k);
-        float areaHi = EndArea(vs, ax, o1, o2, hi - k, hi);
-        float dir = areaLo <= areaHi ? -1f : 1f;
+        // The pack names its own muzzle, and when it does, that is the answer. The thin-end guess is
+        // only the fallback: it reads an MP5's retracted stock, an UZI's folded stock and the RPG's
+        // blast cone as the muzzle, and turns those three weapons round. Measured on the 14 models in
+        // StreamingAssets, those are the only three it gets wrong and all three carry a Socket_Muzzle.
+        float dir;
+        var muzSocket = Find(inst.transform, "Socket_Muzzle");
+        if (muzSocket != null)
+        {
+            float mp = parent.InverseTransformPoint(muzSocket.position)[ax];
+            dir = mp < (lo[ax] + hi[ax]) * 0.5f ? -1f : 1f;
+        }
+        else
+        {
+            float areaLo = EndArea(vs, ax, o1, o2, lo, lo + k);
+            float areaHi = EndArea(vs, ax, o1, o2, hi - k, hi);
+            dir = areaLo <= areaHi ? -1f : 1f;
+        }
         Vector3 fwd = Vector3.zero; fwd[ax] = dir;
         // up axis = the taller of the other two; the barrel sits high, so the muzzle slice is above the middle
         int up = sz[o1] >= sz[o2] ? o1 : o2;
