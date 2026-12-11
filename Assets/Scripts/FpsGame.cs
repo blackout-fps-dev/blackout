@@ -430,6 +430,9 @@ public partial class FpsGame : MonoBehaviour
         BootStage("SOUND SOURCES", 8); yield return null;
         Ambience.Build();
         SceneMusic.Build(this);
+        // the police radio bed: silent until takes land, and silent whenever the street it is heard on
+        // does not match what the takes say
+        RadioChatter.Build();
         // does the yard actually have a floor collider everywhere a soldier can stand? A miss here is a
         // hole in the level, and it is the one thing that would leave a soldier with no floor to find.
         Physics.SyncTransforms();
@@ -4613,6 +4616,36 @@ public partial class FpsGame : MonoBehaviour
         roofed = best < 8.5f;
         return roofed;
     }
+
+    // The radio bed has to describe the street it is heard on, so the street tells it what it is doing.
+    // Once a second is enough: a dispatch line runs for seconds, and a state that changes faster than
+    // that is a state the radio could not follow anyway.
+    float radioSceneT = -99f;
+    void RadioScene()
+    {
+        if (cam == null) return;
+        if (Time.time - radioSceneT < 1f) return;
+        radioSceneT = Time.time;
+        Vector3 p = cam.position;
+        bool police = false, hot = false, mate = false;
+        for (int i = 0; i < enemies.Count; i++)
+        {
+            var e = enemies[i];
+            if (e == null || e.t == null || e.hp <= 0f) continue;
+            if (!e.t.gameObject.activeSelf) continue;
+            float d2 = (e.t.position - p).sqrMagnitude;
+            // the street police are the only men on this map whose radio the player could be hearing
+            if (e.police) { if (d2 < 70f * 70f) police = true; continue; }
+            if (e.team == TeamPlayer) { if (d2 < 18f * 18f) mate = true; }
+            else if (d2 < 45f * 45f) hot = true;
+        }
+        // a shot anywhere near him counts too, so the radio comes alive with the first exchange
+        if (Time.time - LastShotAt < 25f) hot = true;
+        bool indoors = Roofed();
+        RadioChatter.Scene(hot, police, indoors && !mate,
+            Blackout.Cinematics.CutscenePlayer.IsPlaying,
+            Level.Index >= 0 && Level.Index < Maps.All.Length ? Maps.All[Level.Index].name : "");
+    }
     void PlayGun(AudioClip c, float v)
     {
         if (sGun == null || c == null) return;
@@ -6397,6 +6430,8 @@ public partial class FpsGame : MonoBehaviour
         }
         try { UpdateBody(); }
         catch (Exception ex) { BlackoutDiag.Record("Update", ex); }
+        try { RadioScene(); }
+        catch (Exception ex) { BlackoutDiag.Record("RadioScene", ex); }
         PlayTrace("update done");
     }
 
