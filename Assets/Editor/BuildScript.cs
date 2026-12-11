@@ -312,7 +312,7 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         // lightmaps to bake, so what this buys is that no realtime GI probes are ever created for it.
         try
         {
-            var ls = ScriptableObject.CreateInstance<LightingSettings>();
+            var ls = new LightingSettings();
             ls.name = "BlackoutLighting";
             ls.realtimeGI = false;
             ls.bakedGI = true;
