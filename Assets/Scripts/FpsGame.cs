@@ -1568,7 +1568,12 @@ public partial class FpsGame : MonoBehaviour
             if (ps.y >= -1f && !Level.HasUnderground) metroSpawns.Insert(0, cand);
         }
     }
-    static Vector3 SpawnPoint(int team, int i)
+    static Vector3 SpawnPoint(int team, int i) { return SpawnPoint(team, i, Level.PlayerStart); }
+    // The pool is measured from the point the men are coming back to, not from where the match started.
+    // Built around PlayerStart it was thirty-five metres from the match's first frame and five from the
+    // player ten minutes later, which is how a reinforcement arrived in his face: the distance filter
+    // was right, it was measuring to the wrong place.
+    static Vector3 SpawnPoint(int team, int i, Vector3 from)
     {
         SplitSpawns();
         float a = (i * 2.39f) + (team == 0 ? 0.7f : 2.1f);
@@ -1576,7 +1581,7 @@ public partial class FpsGame : MonoBehaviour
         // far enough that they are not standing on him. The other squad starts out of sight, at least
         // thirty-five metres out, so the first contact is a contact and not a spawn in the player's
         // face. Team 0 used to spawn underground with the metro, which is why nobody ever saw them.
-        var origin = Level.PlayerStart;
+        Vector3 origin = from;
         var pool = new List<Vector3>();
         foreach (var s in streetSpawns)
         {
@@ -1764,12 +1769,13 @@ public partial class FpsGame : MonoBehaviour
     {
         SplitSpawns();
         Vector3 origin = cc != null ? cc.transform.position : Level.PlayerStart;
+        Vector3 eye = cam != null ? cam.position : origin + Vector3.up * 1.6f;
         Vector3 fwd = cam != null ? cam.forward : Vector3.forward; fwd.y = 0f; fwd.Normalize();
-        Vector3 best = SpawnPoint(team, slot);
+        Vector3 best = SpawnPoint(team, slot, origin);
         float bestScore = -1e9f;
         for (int k = 0; k < 12; k++)
         {
-            Vector3 c = SpawnPoint(team, slot + k * 3 + k);
+            Vector3 c = SpawnPoint(team, slot + k * 3 + k, origin);
             float d = Vector3.Distance(c, origin);
             Vector3 to = c - origin; to.y = 0f;
             float facing = to.sqrMagnitude > 0.04f ? Vector3.Dot(to.normalized, fwd) : 1f;
@@ -1780,9 +1786,16 @@ public partial class FpsGame : MonoBehaviour
                 if (o == null || !o.deployed || o.hp <= 0f) continue;
                 nearest = Mathf.Min(nearest, Vector3.Distance(o.t.position, c));
             }
-            // far is good, in front of him is bad, standing on a mate is bad
-            float score = Mathf.Min(d, 45f) * 0.40f - facing * 16f + Mathf.Min(nearest, 12f) * 0.70f
+            // Can he see the spot? This was scored on the compass alone: a spot straight behind him was
+            // rewarded and nothing ever asked whether a wall was in the way, so men came back in his blind
+            // spot or in plain sight. The test is the same one the AI uses for its own vision - a linecast
+            // from the eye to the chest on NavMask, the layers the game already shoots and sees through.
+            bool seen = !Physics.Linecast(eye, c + Vector3.up * 1.2f, NavMask, QueryTriggerInteraction.Ignore);
+            // far is good, in front of him is bad, standing on a mate is bad, and a spot he can see is
+            // worse than all three together
+            float score = Mathf.Min(d, 45f) * 0.40f - Mathf.Max(0f, facing) * 14f + Mathf.Min(nearest, 12f) * 0.70f
                         + UnityEngine.Random.Range(0f, 3.5f);
+            if (seen) score -= 80f;
             if (d < 12f) score -= 70f;              // never inside his face
             if (score > bestScore) { bestScore = score; best = c; }
         }
@@ -7577,12 +7590,6 @@ public partial class FpsGame : MonoBehaviour
         curW = w; ammo = ammoW[w]; reserve = resW[w]; mag = wpns[w].mag;
         BuildWeaponModel(w); drawT = 0f;
         Debug.Log("CAMPAIGN: weapon " + w + " for this sub-stage");
-    }
-
-    void RespawnEnemies()
-    {
-        foreach (var e in enemies)
-            if (e.hp <= 0) { ReviveEnemy(e); break; }
     }
 
     // ---------------------------------------------------------------- fx
