@@ -76,6 +76,7 @@ public static class MapKit
             {"Wood", 2f}, {"Dark", 4f}, {"Lamp", 4f}, {"Glass", 4f}, {"Plaster", 4f}, {"Roof", 4f}
         };
         Map.Clear(); Spawns.Clear(); InteriorSpawns.Clear(); RoomNodes.Clear(); Waypoints.Clear(); Flicker.Clear(); Covers.Clear(); Lamps.Clear();
+        Blackout.Destruction.BlackoutGlass.Clear();
         Floor = 0; FloorY.Clear(); FloorName.Clear(); Doors.Clear();
         var go = new GameObject(name + "Level");
         root = go.transform;
@@ -205,6 +206,18 @@ public static class MapKit
     public static void B(float x0, float x1, float y0, float y1, float z0, float z1, string key, bool collide = true, bool render = true)
     {
         Box(new Vector3((x0 + x1) / 2f, (y0 + y1) / 2f, (z0 + z1) / 2f), new Vector3(Mathf.Abs(x1 - x0), Mathf.Abs(y1 - y0), Mathf.Abs(z1 - z0)), key, Quaternion.identity, collide, render);
+        // every pane of glass in every map is registered here, from the one place all of them are built.
+        // It is a rectangle, not a collider: the demolition system tests a round against the rectangles,
+        // so a street of windows costs no colliders and still breaks where the round went through.
+        if (render && key != null && key.StartsWith("Glass"))
+        {
+            float dx = Mathf.Abs(x1 - x0), dz = Mathf.Abs(z1 - z0), dy = Mathf.Abs(y1 - y0);
+            if (dy > 0.25f)
+            {
+                if (dz <= dx && dz <= 0.4f) Blackout.Destruction.BlackoutGlass.Band(1, (z0 + z1) * 0.5f, x0, x1, y0, y1, M(key));
+                else if (dx <= dz && dx <= 0.4f) Blackout.Destruction.BlackoutGlass.Band(0, (x0 + x1) * 0.5f, z0, z1, y0, y1, M(key));
+            }
+        }
     }
 
     static void Flush()

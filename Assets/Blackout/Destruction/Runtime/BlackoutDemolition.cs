@@ -195,6 +195,34 @@ namespace Blackout.Destruction
             Trim();
         }
 
+        // one box piece, for the things that are only drawn by the batched map mesh: a pane of glass, a
+        // lamp head, a tile. Same lifecycle as everything else: it falls, it lands, it stays.
+        public static void DropBox(Material mat, Vector3 pos, Quaternion rot, Vector3 size,
+                                   Vector3 velocity, Vector3 spin, float life = 0f)
+        {
+            if (mat == null) return;
+            EnsureTicker();
+            var go = new GameObject("Rubble");
+            go.transform.position = pos;
+            go.transform.rotation = rot;
+            go.transform.localScale = size;
+            go.AddComponent<MeshFilter>().sharedMesh = UnitBox();
+            var mr = go.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = mat;
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+            var bc = go.AddComponent<BoxCollider>();
+            bc.size = Vector3.one;
+            var rb = go.AddComponent<Rigidbody>();
+            rb.mass = 1.2f;
+            rb.interpolation = RigidbodyInterpolation.None;
+            rb.collisionDetectionMode = CollisionDetectionMode.Discrete;
+            rb.linearVelocity = velocity;
+            rb.angularVelocity = spin;
+            live.Add(new Body { t = go.transform, rb = rb, born = Time.time, life = life });
+            Trim();
+        }
+
         // an explosion: everything breakable inside the radius takes damage with distance falloff and
         // is pushed away from the centre
         public static int Blast(Vector3 centre, float radius, float force, float damage)
@@ -272,6 +300,80 @@ namespace Blackout.Destruction
         void Update() { BlackoutRubble.Tick(Time.deltaTime); }
     }
 
+    // Glass. The panes are part of the batched map mesh and have no collider of their own, so a round
+    // passes through them and hits the wall behind. Rather than put a collider on every pane - hundreds
+    // of them in a street - the builder records each window band as a rectangle, and a hit is tested
+    // against those rectangles. One list lookup per round, no extra colliders at all.
+    public static class BlackoutGlass
+    {
+        struct Pane
+        {
+            public int axis;        // 0: the band faces along x, 1: it faces along z
+            public float plane;     // where the pane sits on that axis
+            public float a0, a1;    // its span across the face
+            public float y0, y1;
+            public Material mat;
+            public bool broken;
+        }
+
+        static readonly List<Pane> panes = new List<Pane>();
+
+        public static int Count { get { return panes.Count; } }
+        public static int Broken { get { int n = 0; for (int i = 0; i < panes.Count; i++) if (panes[i].broken) n++; return n; } }
+
+        public static void Band(int axis, float plane, float a0, float a1, float y0, float y1, Material mat)
+        {
+            if (mat == null) return;
+            panes.Add(new Pane { axis = axis, plane = plane, a0 = Mathf.Min(a0, a1), a1 = Mathf.Max(a0, a1), y0 = y0, y1 = y1, mat = mat });
+        }
+
+        public static void Clear() { panes.Clear(); }
+
+        // true when the round went through a window: the pane is gone, and its pieces fall and stay
+        public static bool TryBreak(Vector3 p, Vector3 n)
+        {
+            int axis = Mathf.Abs(n.x) >= Mathf.Abs(n.z) ? 0 : 1;
+            float along = axis == 0 ? p.z : p.x;
+            float planeAt = axis == 0 ? p.x : p.z;
+            for (int i = 0; i < panes.Count; i++)
+            {
+                var q = panes[i];
+                if (q.broken || q.axis != axis) continue;
+                if (Mathf.Abs(q.plane - planeAt) > 0.25f) continue;
+                if (along < q.a0 || along > q.a1) continue;
+                if (p.y < q.y0 || p.y > q.y1) continue;
+                q.broken = true;
+                panes[i] = q;
+                Shards(q, p);
+                return true;
+            }
+            return false;
+        }
+
+        // three pieces off the pane, each the size of a shard, pushed the way the round was going
+        static void Shards(Pane q, Vector3 hit)
+        {
+            Vector3 centre = q.axis == 0
+                ? new Vector3(q.plane, (q.y0 + q.y1) * 0.5f, (q.a0 + q.a1) * 0.5f)
+                : new Vector3((q.a0 + q.a1) * 0.5f, (q.y0 + q.y1) * 0.5f, q.plane);
+            float w = Mathf.Min(0.55f, Mathf.Abs(q.a1 - q.a0) * 0.25f);
+            float h = Mathf.Min(0.5f, Mathf.Abs(q.y1 - q.y0) * 0.6f);
+            for (int i = 0; i < 3; i++)
+            {
+                Vector3 off = q.axis == 0
+                    ? new Vector3(0f, Random.Range(-0.15f, 0.15f), Random.Range(-w, w))
+                    : new Vector3(Random.Range(-w, w), Random.Range(-0.15f, 0.15f), 0f);
+                Vector3 dir = q.axis == 0
+                    ? new Vector3(Mathf.Sign(centre.x - hit.x), 0f, 0f)
+                    : new Vector3(0f, 0f, Mathf.Sign(centre.z - hit.z));
+                if (dir.sqrMagnitude < 0.5f) dir = Vector3.forward;
+                DropBox(q.mat, centre + off, Quaternion.Euler(Random.Range(-20f, 20f), Random.Range(0f, 360f), Random.Range(-20f, 20f)),
+                        new Vector3(w, h, 0.03f), dir * Random.Range(0.8f, 1.8f) + Vector3.down * 0.2f,
+                        Random.insideUnitSphere * 6f);
+            }
+        }
+    }
+
     // What the rest of the game talks to. One call registers a breakable, one call reports a hit, one
     // call is an explosion.
     public static class BlackoutDemolition
@@ -319,7 +421,12 @@ namespace Blackout.Destruction
         {
             if (!hit.collider) return false;
             var b = hit.collider.GetComponentInParent<BlackoutBreakable>();
-            if (b == null || b.Broken) return false;
+            if (b == null || b.Broken)
+            {
+                // nothing of ours on the collider: the round may have gone through a window on its way
+                // into the wall behind it
+                return BlackoutGlass.TryBreak(hit.point, hit.normal);
+            }
             b.TakeHit(hit.point, hit.normal, damage, impulse);
             return true;
         }
@@ -334,7 +441,8 @@ namespace Blackout.Destruction
         public static string Report()
         {
             return "registered=" + Count + " broken=" + Broken
-                 + " rubble=" + BlackoutRubble.Count + " frozen=" + BlackoutRubble.Frozen;
+                 + " rubble=" + BlackoutRubble.Count + " frozen=" + BlackoutRubble.Frozen
+                 + " panes=" + BlackoutGlass.Count + " glass=" + BlackoutGlass.Broken;
         }
     }
 }
