@@ -60,6 +60,9 @@ public partial class FpsGame : MonoBehaviour
     // ---- enemies ----
     enum AIState { Advance, Cover, Flank, Suppress, Retreat, Grenade, Alert, Escort }
     class Enemy { public Animator anim; public float maxHp = 100f; public float firedAt = -99f; public float footFix = 0.7f; public Transform t; public float hp; public float cd; public Renderer[] rs; public float flash; public Vector3 home; public bool indoor; public bool alert; public float repath, shootCd = 1.5f; public int target = -1; public float gy; public float gunT; public float stepAcc; public Human h; public CapsuleCollider col; public SphereCollider hcol; public float deadT; public Vector3 lastPos; public int team; public AudioSource src; public float voiceCd; public int allySlot = -1; public float engagedAt; public float suppT;
+        // the commander's order budget, per man: a man who keeps doing the same thing must not keep
+        // saying it, and these three carry the two transitions an order is raised on
+        public float orderT; public bool wasMove, wasFar;
         // the street police: an ally with a post. He stands there until a shot is fired close enough
         // to hear, runs at it, and goes back when the street is quiet again.
         public bool police; public Vector3 postPos; public float policeCalm;
@@ -2916,7 +2919,12 @@ public partial class FpsGame : MonoBehaviour
         e.aw = e.awPrimary; e.nades = 2; e.awDraw = 0f; e.awReload = 0f;
     }
 
-    void AllyReload(Enemy e) { e.awReload = Mathf.Max(0.6f, wpns[e.aw].reloadTime * 0.9f); }
+    void AllyReload(Enemy e)
+    {
+        e.awReload = Mathf.Max(0.6f, wpns[e.aw].reloadTime * 0.9f);
+        // the magazine is the event, so the order is raised on the frame it goes dry
+        Order(CommanderVoice.Line.ReloadPush, e, 8f);
+    }
 
     void AllySwitch(Enemy e, int w)
     {
@@ -3128,6 +3136,39 @@ public partial class FpsGame : MonoBehaviour
         if (actLogs < 220) { actLogs++; Debug.Log("SQUAD DOWN " + v.t.name + " bleedout " + BleedoutSecs.ToString("0") + " s"); }
     }
 
+    // ---- THE COMMANDER'S ORDERS -------------------------------------------------------------
+    // She speaks about what her men are actually doing, so every call below sits on the frame the
+    // action starts. She only speaks while she is in contact: an order in an empty street is a voice
+    // with nobody there, and it would give away the shape of the fight before the player meets it.
+    bool InContact()
+    {
+        if (cc == null) return false;
+        var pp0 = cc.transform.position;
+        foreach (var o in enemies)
+        {
+            if (o.team == TeamPlayer || o.hp <= 0f || !o.alert) continue;
+            if (o.t == null || !o.t.gameObject.activeSelf) continue;
+            if (Vector3.Distance(pp0, o.t.position) <= 50f) return true;
+        }
+        return false;
+    }
+
+    void Order(CommanderVoice.Line line, Enemy who, float cool)
+    {
+        if (who == null || who.t == null || cc == null || who.orderT > 0f) return;
+        if (!InContact()) return;
+        who.orderT = cool;
+        CommanderVoice.Order(line, Vector3.Distance(cc.transform.position, who.t.position));
+    }
+
+    void OrderEither(CommanderVoice.Line a, CommanderVoice.Line b, Enemy who, float cool)
+    {
+        if (who == null || who.t == null || cc == null || who.orderT > 0f) return;
+        if (!InContact()) return;
+        who.orderT = cool;
+        CommanderVoice.OrderEither(a, b, Vector3.Distance(cc.transform.position, who.t.position));
+    }
+
     // The clock on the ground. He calls for help, he bleeds, and at zero he is gone for good.
     void DownTick(Enemy e, float dt)
     {
@@ -3151,6 +3192,7 @@ public partial class FpsGame : MonoBehaviour
         if (e.st != AIState.Escort) { e.st = AIState.Escort; e.stT = 0f; }
         e.stT += dt;
         if (e.flash > 0f) e.flash -= dt;
+        if (e.orderT > 0f) e.orderT -= dt;
         var pp = cc.transform.position;
         var fwd = cc.transform.forward; fwd.y = 0f;
         if (fwd.sqrMagnitude < 0.01f) fwd = Vector3.forward; else fwd.Normalize();
@@ -3193,10 +3235,20 @@ public partial class FpsGame : MonoBehaviour
             if (toFoe.sqrMagnitude > 0.04f)
             {
                 toFoe.Normalize();
-                if (e.aw == W_KNIFE || (e.temper == 0 && fd > 12f && fd < AllySight)) { slotPos = ep + toFoe * 4f; move = true; }
-                else if (e.temper == 1 && fd < 9f) { slotPos = pp + dirSlot * (AllyRing * 1.5f); move = true; }
+                // he walks at the enemy, or he gives ground back toward the player: the two moments the
+                // commander has a name for, and each one is the man actually doing it
+                if (e.aw == W_KNIFE || (e.temper == 0 && fd > 12f && fd < AllySight)) { slotPos = ep + toFoe * 4f; move = true; Order(CommanderVoice.Line.Flank, e, 10f); }
+                else if (e.temper == 1 && fd < 9f) { slotPos = pp + dirSlot * (AllyRing * 1.5f); move = true; OrderEither(CommanderVoice.Line.HoldA, CommanderVoice.Line.HoldB, e, 10f); }
             }
         }
+        // he starts walking: the order for a squad that moves
+        if (move && !e.wasMove) Order(CommanderVoice.Line.Move, e, 10f);
+        e.wasMove = move;
+        // and the one who was away and is back with the player: "with me", not "move"
+        float dpp0 = Vector3.Distance(ep, pp);
+        if (dpp0 > 22f) e.wasFar = true;
+        else if (e.wasFar && dpp0 < 14f) { e.wasFar = false; Order(CommanderVoice.Line.Rally, e, 12f); }
+
         var goal = slotPos;
         if (move)
         {
@@ -3441,9 +3493,6 @@ public partial class FpsGame : MonoBehaviour
         // when one of ours does. The squad set has no man-down take yet; when one lands it goes in a
         // slot of its own, because a squadmate going down is a different call.
         if (v.team == TeamRival) SoldierVoice.Say(SoldierVoice.Line.Down);
-        // the taunt is aimed at the player, so it only lands on a rival that fell to him: his own fire
-        // or his grenade, which are the calls that carry no shooter
-        if (v.team == TeamRival && by == null) CommanderVoice.Say(CommanderVoice.Line.TauntKill);
         if (by != null) Say(by, cCallKill, 1f, 3f);
         foreach (var ally in enemies)
         {
@@ -3970,6 +4019,8 @@ public partial class FpsGame : MonoBehaviour
                         Explode(e.lastKnown);
                         e.nadeCd = UnityEngine.Random.Range(18f, 30f);
                         SoldierVoice.Say(SoldierVoice.Line.Grenade);
+                        // a live grenade is the one order that cannot wait its turn
+                        CommanderVoice.Say(CommanderVoice.Line.Grenade);
                     }
                     if (e.stT > 1.2f) { e.st = AIState.Advance; e.stT = 0f; }
                     break;
@@ -4424,6 +4475,9 @@ public partial class FpsGame : MonoBehaviour
         hurtDur = Mathf.Lerp(0.2f, 0.5f, hurtAmt);
         hurtT = hurtDur;
         health -= a; Buzz(30); regenDelay = 5f;
+        // nearly out, and she can hear it: once every 75 s, and only while she is in contact
+        if (health > 0f && health <= 30f && Time.time >= lastChanceAt && InContact())
+        { lastChanceAt = Time.time + 75f; CommanderVoice.SayEither(CommanderVoice.Line.LastA, CommanderVoice.Line.LastB); }
         Vector3 hd = from - cc.transform.position; hd.y = 0f;
         if (hd.sqrMagnitude > 0.01f) { hitDirDeg = Mathf.DeltaAngle(yaw, Mathf.Atan2(hd.x, hd.z) * Mathf.Rad2Deg); hitDirT = 1.4f; }
         if (FpsSettings.shake > 0) { shakeAmp = Mathf.Max(shakeAmp, FpsSettings.shake == 2 ? 0.55f : 0.3f); shakeT = Mathf.Max(shakeT, 0.16f); }
@@ -4582,7 +4636,7 @@ public partial class FpsGame : MonoBehaviour
     float matchT; int streak, bestStreak;
     bool matchWon, deathByFall;
     // campaign: the mission's own progress, reset with the match
-    float objT; int objWaves;
+    float objT; int objWaves; float lastChanceAt;
     // campaign: kills inside the current sub-stage. matchKills runs for the whole match and is what
     // the free modes count, so an assault sub-stage needs its own counter or the second one would be
     // complete the moment it starts.
@@ -7659,6 +7713,9 @@ public partial class FpsGame : MonoBehaviour
                     if (Sfx.I != null) { if (kills % 5 == 0) Sfx.I.Streak(); else if (kills % 3 == 0) Sfx.I.Reward(0.5f); }
                     if (e.h != null) { e.h.Die(); e.col.enabled = false; e.hcol.enabled = false; } else e.t.gameObject.SetActive(false);
                     FeedAdd(PlayerTag(), FoeName(e), head, true);
+                    // this is the player's own shot - the shooter is known here, it is not inferred
+                    // from a missing one - so the taunt belongs to this path and to nothing else
+                    if (e.team == TeamRival) CommanderVoice.Say(CommanderVoice.Line.TauntKill);
                 }
             }
             if (e == null) AddHole(hit.point, hit.normal);

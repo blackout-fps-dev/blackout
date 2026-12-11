@@ -62,11 +62,23 @@ public static class CommanderVoice
     static int queued = -1;
     static float queuedAt;
 
+    // ---- the order lines -------------------------------------------------------------------
+    // She talks about what her men are actually doing, so an order is raised on the frame the action
+    // starts and dropped if it cannot be spoken while that action is still on screen. The budget is
+    // what keeps her a commander and not a radio that never stops: one order every 12 s, never the
+    // same slot twice in a row, and when two orders are true at once the one nearest the player wins,
+    // because that is the one he can see.
+    const float OrderGap = 12f;
+    const float OrderLife = 2.5f;
+    static int orderPending = -1;
+    static float orderAt, orderDist = 1e9f;
+    static int lastOrder = -1;
+
     // A critical call may interrupt a line already playing; nothing else may.
     static bool Critical(Line l)
     {
         return l == Line.ManDown || l == Line.Revive || l == Line.Losing || l == Line.Lockdown
-            || l == Line.AloneA || l == Line.AloneB || l == Line.LastStand;
+            || l == Line.AloneA || l == Line.AloneB || l == Line.LastStand || l == Line.Grenade;
     }
 
     // The only thing that needs a frame update is the one deferred line, so it gets a component rather
@@ -156,6 +168,31 @@ public static class CommanderVoice
         queuedAt = Time.time + delay;
     }
 
+    public static void Order(Line line, float distToPlayer)
+    {
+        Ensure();
+        if (src == null) return;
+        int i = (int)line;
+        if (i < 0 || i >= Lines || clips[i] == null) return;
+        if (i == lastOrder) return;                                  // never the same slot twice running
+        if (orderPending >= 0 && distToPlayer >= orderDist) return;   // the nearer one wins
+        orderPending = i; orderDist = distToPlayer; orderAt = Time.time;
+    }
+
+    public static void OrderEither(Line a, Line b, float distToPlayer)
+    {
+        Ensure();
+        int pick = Pick(a, b);
+        if (pick < 0) return;
+        if (pick == lastOrder)
+        {
+            pick = pick == (int)a ? (int)b : (int)a;
+            if (pick == lastOrder || clips[pick] == null) return;
+        }
+        if (orderPending >= 0 && distToPlayer >= orderDist) return;
+        orderPending = pick; orderDist = distToPlayer; orderAt = Time.time;
+    }
+
     static int Pick(Line a, Line b)
     {
         int ia = (int)a, ib = (int)b;
@@ -169,6 +206,17 @@ public static class CommanderVoice
 
     static void Tick()
     {
+        if (orderPending >= 0)
+        {
+            // a stale order is worse than silence: the man has stopped doing it by the time she says it
+            if (Time.time > orderAt + OrderLife) { orderPending = -1; orderDist = 1e9f; }
+            else if (src != null && !src.isPlaying && Time.time - lastAt >= OrderGap)
+            {
+                lastOrder = orderPending;
+                Play(orderPending);
+                orderPending = -1; orderDist = 1e9f;
+            }
+        }
         if (queued < 0) return;
         if (Time.time < queuedAt) return;
         if (src == null || src.isPlaying) return;
