@@ -124,6 +124,36 @@ public static class ShotCapture
         Debug.Log("SHOTS: ready after " + n + " frames, game=" + (game != null));
         if (game == null) yield break;
 
+        // ---- the boot screen, one frame. It is uGUI, and a camera render does not see a screen-space
+        // overlay canvas, so for this shot it is put on the capture camera and taken off it after.
+        {
+            LoadingScreen ls = null;
+            string lerr = "";
+            try
+            {
+                string mapN = Level.Name, tag = "";
+                try { tag = Maps.All[Level.Index].tagline; } catch { }
+                ls = LoadingScreen.Show("CAMPAIGN", mapN, "BUILD " + Application.version, tag, null);
+                ls.transform.SetParent(game.transform, false);
+                ls.FitForCapture(W, H);
+                // part way through, so the cube is visibly filling instead of empty or full
+                ls.SetProgress(0.62f);
+                var lcam = game.CapCam != null ? game.CapCam.GetComponent<Camera>() : null;
+                ls.SetCamera(lcam);
+                if (lcam == null) lerr = "no capture camera";
+            }
+            catch (System.Exception e) { lerr = One(e); }
+            if (ls == null) Debug.LogWarning("SHOTS: 05_loading could not be built " + lerr);
+            else
+            {
+                foreach (var f in Frames(8)) yield return null;
+                string le = SafeShot("05_loading");
+                if (le != null) Debug.LogWarning("SHOTS: 05_loading failed " + le);
+                else Debug.Log("SHOTS: 05_loading rendered");
+                ls.Hide();
+            }
+        }
+
         foreach (var f in Frames(40)) yield return null;
         string err = TryPlay();
         if (err != null) { Debug.LogWarning("SHOTS: start game failed " + err); yield break; }
@@ -693,6 +723,9 @@ public static class ShotCapture
                 Emit(name, Scale(tex, 640, 360), 76);
                 Emit(name + "_hand", Crop(tex, 0.30f, 0f, 1f, 0.66f), 84);
             }
+            // a screen of type is judged from its type: the loading frame leaves at 1600 wide, not as a
+            // 640 thumbnail where every word is a smudge
+            if (name.StartsWith("05_loading")) Emit(name, Scale(tex, 1600, 900), 88);
         }
         finally
         {

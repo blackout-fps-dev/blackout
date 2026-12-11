@@ -246,6 +246,7 @@ public partial class FpsGame : MonoBehaviour
     // try/catch has to live out here: C# refuses yield inside a try that has a catch.
     IEnumerator Start()
     {
+        ShowBootScreen();
         yield return null; yield return null;
         // the loading screen and the state now agree: the probe used to read Title while the loading
         // screen was on the screen, because Title was the default and nothing had set it yet
@@ -261,6 +262,7 @@ public partial class FpsGame : MonoBehaviour
             yield return it.Current;
         }
         booting = false;
+        if (loadScreen != null) { loadScreen.Hide(); loadScreen = null; }
         Debug.Log("BOOT: finished at " + Time.realtimeSinceStartup.ToString("F1") + "s");
     }
 
@@ -293,6 +295,55 @@ public partial class FpsGame : MonoBehaviour
     // ---------------------------------------------------------------- boot
     bool booting = true;
     string bootStage = "";
+    // The boot screen's own numbers. The indicator fills by the named stage the boot is on, not by a
+    // clock: thirteen stages, so a cube that stops filling is a stage that stopped, and the word
+    // LOADING carries no number because there is none to carry.
+    const int BootStages = 13;
+    int bootStageN;
+    LoadingScreen loadScreen;
+
+    void BootStage(string s, int n)
+    {
+        bootStage = s;
+        bootStageN = n;
+        if (loadScreen != null) loadScreen.SetProgress((n - 1f) / BootStages);
+    }
+
+    // The screen is built before the first frame that could draw anything, so the five seconds of
+    // stages are a screen with a name on it instead of a black rectangle with a bar on it.
+    void ShowBootScreen()
+    {
+        try
+        {
+            loadScreen = LoadingScreen.Show(ModeWord(), BootMapName(), "BUILD " + FrontVersion, BootTip(), null);
+            loadScreen.transform.SetParent(transform, false);
+        }
+        catch (Exception ex) { BlackoutDiag.Record("boot screen", ex); loadScreen = null; }
+    }
+
+    // the language is only known after the settings are read, and the screen is built before that
+    void RefreshBootWords()
+    {
+        if (loadScreen == null) return;
+        try { loadScreen.SetWords(ModeWord(), BootMapName(), "BUILD " + FrontVersion, BootTip()); }
+        catch (Exception ex) { BlackoutDiag.Record("boot screen words", ex); }
+    }
+
+    static string ModeWord()
+    {
+        return matchMode == Mode.District ? "DISTRICT" : matchMode == Mode.Online ? "ONLINE" : "CAMPAIGN";
+    }
+
+    static bool MapInRange { get { return Level.Index >= 0 && Level.Index < Maps.Count; } }
+    static string BootMapName()
+    {
+        try { return MapInRange ? MapName(Level.Index) : Level.Name; } catch (Exception) { return ""; }
+    }
+    static string BootTip()
+    {
+        try { return MapInRange ? MapTagline(Level.Index) : ""; } catch (Exception) { return ""; }
+    }
+
     IEnumerator BootSteps()
     {
         Screen.orientation = ScreenOrientation.LandscapeLeft;
@@ -310,17 +361,18 @@ public partial class FpsGame : MonoBehaviour
         // the first is alive is what can wait for ever inside MediaCodec on a phone. MenuBackdrop now
         // creates its player from the frame loop, and only once the intro's player is destroyed.
 
-        bootStage = "SETTINGS"; yield return null;
+        BootStage("SETTINGS", 1); yield return null;
         FpsSettings.Load(); LoadAtt(); Progress.Load(); FpsSettings.Apply(); Input.multiTouchEnabled = true;
         StartPerfCounters();
+        RefreshBootWords();
         white = new Texture2D(1, 1); white.SetPixel(0, 0, Color.white); white.Apply();
 
-        bootStage = "MATERIALS"; yield return null;
+        BootStage("MATERIALS", 2); yield return null;
         Bk.Load();               // the wordmark and the loading art: loaded in the first menu frame otherwise
         // The weapon models were loaded on the frame the match started, with their textures, and that
         // frame is one he can see. Asking for the same assets here means the later Resources.Load finds
         // them in memory and only the Instantiate is left on the frame that starts the match.
-        bootStage = "GUNS";
+        BootStage("GUNS", 3);
         PreloadGuns();
         yield return null;
         matGrey = LoadMat("Grey", new Color(0.55f, 0.56f, 0.58f), 0.1f);
@@ -339,7 +391,7 @@ public partial class FpsGame : MonoBehaviour
 
         // Every variant of every shader in the build, compiled while the boot screen is up. The first
         // frame that draws a material otherwise pays for it, and that frame is one he can see.
-        bootStage = "SHADERS"; yield return null;
+        BootStage("SHADERS", 4); yield return null;
         {
             float tWarm = BlackoutDiag.NowMs;
             try { Shader.WarmupAllShaders(); }
@@ -350,16 +402,16 @@ public partial class FpsGame : MonoBehaviour
         }
         yield return null;
 
-        bootStage = "LIGHTING"; yield return null;
+        BootStage("LIGHTING", 5); yield return null;
         BuildLighting();
-        bootStage = "BUILDING THE CITY"; yield return null;
+        BootStage("BUILDING THE CITY", 6); yield return null;
         batchBefore = DrawCalls;
         BatchShell(Level.Build());
         // The warm at the top of this method ran before the map existed, so every material the map
         // creates was still unknown to it and the first frame that drew them paid for their variants.
         // That frame is the press on Play, and on a phone the bill was seconds. Warmed again here,
         // behind the boot screen, where a pause is a loading screen and not a frozen game.
-        bootStage = "CITY SHADERS"; yield return null;
+        BootStage("CITY SHADERS", 7); yield return null;
         {
             float tW = BlackoutDiag.NowMs;
             try { Shader.WarmupAllShaders(); } catch (Exception ex) { BlackoutDiag.Record("WarmupAllShaders city", ex); }
@@ -369,7 +421,7 @@ public partial class FpsGame : MonoBehaviour
         }
         yield return null;
         // and the city's own sources: the map registered them while it was built, this turns them on
-        bootStage = "SOUND SOURCES"; yield return null;
+        BootStage("SOUND SOURCES", 8); yield return null;
         Ambience.Build();
         // does the yard actually have a floor collider everywhere a soldier can stand? A miss here is a
         // hole in the level, and it is the one thing that would leave a soldier with no floor to find.
@@ -384,17 +436,17 @@ public partial class FpsGame : MonoBehaviour
             }
             Debug.Log("YARD collider audit: " + wpn + " waypoints, " + miss + " with no floor under them");
         }
-        bootStage = "NAVIGATION"; yield return null;
+        BootStage("NAVIGATION", 9); yield return null;
         BuildNav();
-        bootStage = "BREAKABLES"; yield return null;
+        BootStage("BREAKABLES", 10); yield return null;
         BuildBreakables();
-        bootStage = "THE SOLDIER"; yield return null;
+        BootStage("THE SOLDIER", 11); yield return null;
         BuildPlayer();
         yaw = Level.PlayerYaw;
-        bootStage = "AUDIO"; yield return null;
+        BootStage("AUDIO", 12); yield return null;
         BuildAudio();
         ApplyRedLights();
-        bootStage = "SQUAD"; yield return null;
+        BootStage("SQUAD", 13); yield return null;
         SetState(St.Splash);
         PerTeam = SquadFor(FpsSettings.preset);
         Debug.Log("SQUAD: preset=" + FpsSettings.preset + " perTeam=" + PerTeam + " police=" + PoliceCount + " on the field=" + (AllyCount + PerTeam));
@@ -8337,7 +8389,9 @@ public partial class FpsGame : MonoBehaviour
         if (paint) { BlackoutDiag.Span("poll_tap", BlackoutDiag.NowMs - tGui); tGui = BlackoutDiag.NowMs; }
         BlackoutProbe.Begin();
         GUI.matrix = Matrix4x4.TRS(new Vector3(guiOff.x, guiOff.y, 0f), Quaternion.identity, new Vector3(guiSc, guiSc, 1f));
-        if (booting) { Fill(ScreenRect(), SplashBg); Brand(Screen.width * 0.5f, Screen.height * 0.5f, 0f, true, false); BlackoutProbe.End(state.ToString()); return; }
+        // the boot screen owns the screen while it is up: the drawn splash stays as the fallback for
+        // a boot that could not build the screen at all
+        if (booting) { if (loadScreen == null) { Fill(ScreenRect(), SplashBg); Brand(Screen.width * 0.5f, Screen.height * 0.5f, 0f, true, false); } BlackoutProbe.End(state.ToString()); return; }
         float W = Screen.width, H = Screen.height;
         if (error != null)
         {
