@@ -144,3 +144,14 @@ jobs:
           path: |
             Builds/*.apk
             Builds/unity.log
+      # THE RUNNER HAS JUST ENOUGH DISK, AND THE CACHE SAVE IS THE LAST THING THAT RUNS. On run 48793798125 the
+      # apk was built and uploaded, and then the post-job cache save died with "zstd: Write error ... No space
+      # left on device" and marked the job failed - a good apk reported as a broken build. The apk is uploaded
+      # by now, so it and the log are removed here to give the cache its room back.
+      - name: free the apk before the cache is saved
+        if: always()
+        run: |
+          df -h / || true
+          rm -f Builds/*.apk Builds/unity.log || true
+          rm -rf /tmp/cc || true
+          df -h / || true
