@@ -35,7 +35,7 @@ public class ViewmodelRig : MonoBehaviour
     bool reloading;
     Vector2 look;
     Vector3 lastPos;
-    string matReport = "-", shaderReport = "-", sizeReport = "-", geoReport = "-";
+    string matReport = "-", shaderReport = "-", sizeReport = "-", geoReport = "-", handsSource = "none";
     float pxHip = -1f, pxAds = -1f;
     readonly List<string> problems = new List<string>();
 
@@ -83,8 +83,14 @@ public class ViewmodelRig : MonoBehaviour
 
     void BuildHands()
     {
-        var pf = Resources.Load<GameObject>("Models/ArmsTpl/Arms");
-        if (pf == null) { problems.Add("hands prefab Models/ArmsTpl/Arms not found"); return; }
+        // THE HANDS THE GAME ACTUALLY USES, not a stand-in: Hands/AK74M/scene is the model the rig loads, so a
+        // material bug in that model has to show up here. It carries its own AK, which is hidden below because
+        // this scene holds a pack gun instead. The template arms are the fallback if that model is not in the
+        // build, and the overlay says which one is in the scene.
+        var pf = Resources.Load<GameObject>("Hands/AK74M/scene");
+        handsSource = "Hands/AK74M/scene";
+        if (pf == null) { pf = Resources.Load<GameObject>("Models/ArmsTpl/Arms"); handsSource = "Models/ArmsTpl/Arms (fallback)"; }
+        if (pf == null) { problems.Add("no hands prefab in the build"); return; }
         var go = Instantiate(pf);
         go.name = "Hands";
         hands = go.transform;
@@ -98,6 +104,10 @@ public class ViewmodelRig : MonoBehaviour
             hands.position = cam.position - hands.rotation * off;
         }
         else problems.Add("hands have no Head_Cam node, placed at the camera origin");
+        // the model's own rifle leaves the frame: the hands are the subject and the gun is the pack's
+        int hidden = 0;
+        foreach (var r in hands.GetComponentsInChildren<Renderer>(true))
+            if (r.gameObject.name.StartsWith("Rif")) { r.gameObject.SetActive(false); hidden++; }
         handRenders = hands.GetComponentsInChildren<Renderer>(true);
         var skin = Resources.Load<Material>("ViewmodelTest/ViewmodelHands");
         if (skin == null) problems.Add("ViewmodelHands.mat missing");
@@ -216,7 +226,7 @@ public class ViewmodelRig : MonoBehaviour
                       + "/" + (m.GetTexture("_BumpMap") != null ? "normal" : "NO-NORMAL");
             shaderReport = (m.shader == null ? "NO SHADER" : m.shader.name) + " supported " + (m.shader != null && m.shader.isSupported);
         }
-        geoReport = "renderers gun " + (gunRenders == null ? 0 : gunRenders.Length) + " hands " + (handRenders == null ? 0 : handRenders.Length)
+        geoReport = handsSource + " | renderers gun " + (gunRenders == null ? 0 : gunRenders.Length) + " hands " + (handRenders == null ? 0 : handRenders.Length)
                   + " sockets " + (gripNode != null ? "grip " : "") + (muzzleNode != null ? "muzzle" : "");
     }
 
