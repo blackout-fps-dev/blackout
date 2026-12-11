@@ -12,7 +12,8 @@ Machine-readable per-file detail for the Sfx folder and the music is in ASSETS_A
 1. THE OWNER'S OWN RECORDINGS
 -----------------------------
   bg_music.ogg   background music, recorded and sent by the game's owner (22 s).
-                 Kept in the music rotation as an alternate track.
+                 Kept in the repository, UNUSED since 2026-12-11: the menu moved to music_menu.mp3 at
+                 his instruction, and he asked for this file to stay rather than be deleted.
   run_loop.ogg   sprint loop, recorded and sent by the game's owner (1.6 s).
 
   These two are the owner's own work and are not covered by any third-party licence.
@@ -29,7 +30,10 @@ Machine-readable per-file detail for the Sfx folder and the music is in ASSETS_A
                     (shipped as WAV by the author, converted here to Ogg Vorbis)
 
   All three are CC0 1.0. The authors ask for credit if convenient; it is given here.
-  The game plays them in rotation and falls back to bg_music.ogg as the last track.
+
+  STATUS 2026-12-11: these three are kept in the repository and are no longer played. The menu plays
+  one track now - music_menu.mp3, "Bass 140" by Fupi (CC0) - looping, crossfaded like every other bed.
+  The owner's own recording bg_music.ogg is also kept, unused, at his instruction: do not delete it.
 
 
 3. SOUND EFFECTS

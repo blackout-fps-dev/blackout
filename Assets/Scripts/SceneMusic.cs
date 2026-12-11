@@ -33,6 +33,8 @@ public static class SceneMusic
     const float HotAfter = 8f;
 
     public static bool On { get; private set; }
+    // set by FpsGame on every screen change: true on every screen the player reads before a match
+    public static bool InMenu;
     public static Zone Current { get { return cur; } }
 
     static Zone cur = Zone.None, want = Zone.None;
@@ -72,6 +74,8 @@ public static class SceneMusic
     // the place, from what the game already knows
     static Zone ZoneNow()
     {
+        // the menu is its own place, and it is the one track he picked for it
+        if (InMenu) return Zone.Menu;
         string n = (Level.Name ?? "").ToUpperInvariant();
         if (n.Contains("SEA WALL")) return Zone.None;                 // water and wind only
         if (Mission.Cur.kind == Scenario.Defend) return Zone.Waves;    // the defend waves

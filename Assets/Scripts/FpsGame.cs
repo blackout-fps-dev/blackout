@@ -4515,19 +4515,12 @@ public partial class FpsGame : MonoBehaviour
         cCallCover = Resources.Load<AudioClip>("Audio/voice_call_cover");
         cCallKill = Resources.Load<AudioClip>("Audio/voice_call_kill");
         cHit = ProcAudio.Hit(); cUi = ProcAudio.Tick(); cTone = ProcAudio.Tone(880f, 0.25f); cPad = ProcAudio.Pad(); cMusicTest = ProcAudio.Tone(220f, 0.6f);
-        // the user's own recording stays in the rotation, behind the two longer CC0 war themes
-        var bg = Resources.Load<AudioClip>("Audio/bg_music");
-        var mu1 = Resources.Load<AudioClip>("Audio/music_war");
-        var mu2 = Resources.Load<AudioClip>("Audio/music_final");
-        var mu3 = Resources.Load<AudioClip>("Audio/music_march");
+        // The menu plays one track now, and it is not this source: SceneMusic plays music_menu.mp3,
+        // looping, crossfaded like every other bed. The old rotation is gone with it, and the owner's
+        // own recording (Audio/bg_music.ogg) stays in the repository unused - he asked for it kept, not
+        // deleted, and it is listed in CREDITS_AUDIO.txt as his.
         music.Clear();
-        if (mu1 != null) music.Add(mu1);
-        if (mu2 != null) music.Add(mu2);
-        if (mu3 != null) music.Add(mu3);
-        if (bg != null) music.Add(bg);
-        if (music.Count == 0) music.Add(cPad);
-        musicI = 0; sMusic.loop = music.Count == 1; sMusic.clip = music[0]; sMusic.Play();
-        StartCoroutine(MusicLoop());
+        musicI = 0;
         Vfx.Init(cam, matTracer, matSmoke, matDark);
         runClip = Resources.Load<AudioClip>("Audio/run_loop");
         sRun = gameObject.AddComponent<AudioSource>(); sRun.playOnAwake = false; sRun.loop = true; sRun.clip = runClip; sRun.volume = 0f;
@@ -4716,6 +4709,11 @@ public partial class FpsGame : MonoBehaviour
         // again here so a Play pressed late is still written down, and count the frames
         if (s == St.Playing) { BlackoutDiag.TraceOn(40f); playFrames = 0; playTraceLines = 0; }
         state = s;
+        // the menu is a place with its own music: every screen the player reads before the match, and
+        // the ones he reads from the pause card, all sit on the one menu track
+        SceneMusic.InMenu = s == St.Title || s == St.Menu || s == St.Settings || s == St.Credits
+                         || s == St.Map || s == St.MapPick || s == St.Loadout || s == St.Customize
+                         || s == St.IntroVideo;
         if (s != St.Playing && sRun != null) sRun.volume = 0f;
         // IntroVideo is on the running side of this switch on purpose: a paused clock is the one thing
         // that can leave a VideoPlayer sitting on its first frame for the whole clip, and the intro is
@@ -9448,7 +9446,7 @@ public partial class FpsGame : MonoBehaviour
                    + "  \"Bullet_Flyby_2.wav\" by kMoon, freesound.org/s/90782/, CC BY 3.0\n"
                    + "  \"Berretta 9mm Quick Reload & Single Cock.wav\" by Paul368, freesound.org/s/169194/, CC BY 4.0\n\n"
                    + "Textures: ambientCG (CC0): Tiles138, Tiles074, Concrete034, Concrete047A, Concrete031, PaintedPlaster017,\nPlaster003, Bricks105, Asphalt031, DiamondPlate009.  https://ambientcg.com\nNight sky: Poly Haven HDRI 'Moonless Golf' (CC0).  https://polyhaven.com\n\n" +
-                   "Models (CC0, by Quaternius): Universal Base Characters, Universal Animation Library, Ultimate Gun Pack, Realistic Car Pack, Downtown City MegaKit (buildings).  https://quaternius.com\n\nGun and reload sounds: OpenGameArt CC0 (Free Firearm Sound Library and reload packs).\nGrenade, ricochet, impact and movement sounds: Warfork free soundpacks, CC0, Team Forbidden LLC.\nMusic, scene beds: 'Brute Force' by vitalezzz (CC0), 'Hardwar' by cinameng (CC0), 'Bass 140' by Fupi (CC0), all OpenGameArt; 'Commando Team' by Gregoire Lourme, OpenGameArt, CC BY-SA 3.0, used under that licence.\nMenu music: 'War Theme' by Spring Spring, 'The Final Battle' by skrjablin, 'Epic March Loop' by Eldritch Grim, all CC0 from OpenGameArt.\nBackground music and sprint sound: the owner's own recordings.\n\nPlanned, not yet in this build: AK model by adeniky (CGTrader, free licence, credit required),\nPoly Haven CC0 props, CC0 audio.\nSquad voice set 'RADIO SOLDIER' by VoiceBosch, CC BY-SA 4.0 (credit required when it lands); distant\nstreet voices from qubodup's field recordings, CC0.\n\n" +
+                   "Models (CC0, by Quaternius): Universal Base Characters, Universal Animation Library, Ultimate Gun Pack, Realistic Car Pack, Downtown City MegaKit (buildings).  https://quaternius.com\n\nGun and reload sounds: OpenGameArt CC0 (Free Firearm Sound Library and reload packs).\nGrenade, ricochet, impact and movement sounds: Warfork free soundpacks, CC0, Team Forbidden LLC.\nMusic, scene beds: 'Brute Force' by vitalezzz (CC0), 'Hardwar' by cinameng (CC0), 'Bass 140' by Fupi (CC0), all OpenGameArt; 'Commando Team' by Gregoire Lourme, OpenGameArt, CC BY-SA 3.0, used under that licence.\nMenu music: 'Bass 140' by Fupi (CC0, OpenGameArt), the one track the menu plays.\nKept in the repository, unused: 'War Theme' by Spring Spring, 'The Final Battle' by skrjablin,\n'Epic March Loop' by Eldritch Grim (all CC0), and the owner's own recording bg_music.ogg.\nBackground music and sprint sound: the owner's own recordings.\n\nPlanned, not yet in this build: AK model by adeniky (CGTrader, free licence, credit required),\nPoly Haven CC0 props, CC0 audio.\nSquad voice set 'RADIO SOLDIER' by VoiceBosch, CC BY-SA 4.0 (credit required when it lands); distant\nstreet voices from qubodup's field recordings, CC0.\n\n" +
                    "Sound effects from Freesound (full licence text ships as Resources/SFX_CREDITS.txt):\n"
                    + "  \"Bullet_Flyby_2.wav\" by kMoon, freesound.org/s/90782/, CC BY 3.0\n"
                    + "  \"Berretta 9mm Quick Reload & Single Cock.wav\" by Paul368, freesound.org/s/169194/, CC BY 4.0\n"

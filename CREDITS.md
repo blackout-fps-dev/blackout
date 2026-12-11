@@ -28,9 +28,11 @@ The same list is drawn in game, on the credits screen.
   Realistic Car Pack, Downtown City MegaKit.
 - Gun and reload sounds: OpenGameArt Free Firearm Sound Library and reload packs.
 - Grenade, ricochet, impact and movement sounds: Warfork free soundpacks, Team Forbidden LLC.
-- Music: "Brute Force" by vitalezzz, "Hardwar" by cinameng, "Bass 140" by Fupi - OpenGameArt.
-- Menu music: "War Theme" by Spring Spring, "The Final Battle" by skrjablin, "Epic March Loop" by
-  Eldritch Grim - OpenGameArt.
+- Music: "Brute Force" by vitalezzz, "Hardwar" by cinameng, "Bass 140" by Fupi (the menu track) -
+  OpenGameArt.
+- Kept in the repository, no longer played: "War Theme" by Spring Spring, "The Final Battle" by
+  skrjablin, "Epic March Loop" by Eldritch Grim (OpenGameArt), and the owner's own recording
+  `Audio/bg_music.ogg`.
 - Rifle shot by LilMati, machine gun by pgi, footsteps by audioninja001.
 - Explosion and small-blast takes: unfa, FusionWolf3740, deleted_user_1887925, Deganoth.
 - Ambience: BMacZero, HaelDB, Iwan Gabovitch, JaggedStone, Kresiek The Furry + isaiah658, LPC /
