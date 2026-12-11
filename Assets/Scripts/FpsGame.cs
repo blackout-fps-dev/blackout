@@ -221,6 +221,13 @@ public partial class FpsGame : MonoBehaviour
     readonly List<Glow> glows = new List<Glow>();
     Transform flashQuad;
     Transform handR, handL; Light vmLight;
+    // The on-screen size he was promised stays constant. Measured in pixels off the camera projection at
+    // three moments - at the hip, down the sights, and halfway through a reload - and printed on the
+    // overlay, because "it still grows" is a number and this is where it gets written down.
+    Vector2 pxHip, pxAds, pxMid;
+    bool pxHipOk, pxAdsOk, pxMidOk;
+    float pxAxisHip = -1f, pxAxisAds = -1f, pxAxisMid = -1f;
+    int pxLogSig;
 
     // ---- first person arms
     // CC0 WRAD arms: a real rigged pair of arms with finger bones, posed every frame by a two bone
@@ -2930,7 +2937,7 @@ public partial class FpsGame : MonoBehaviour
         int guard = 0;
         while (used.Count < 3 && guard++ < 60 && pool.Length > 0)
         {
-            int pick = pool[Random.Range(0, pool.Length)];
+            int pick = pool[UnityEngine.Random.Range(0, pool.Length)];
             if (!used.Contains(pick)) used.Add(pick);
         }
         for (int i = 0; i < 3; i++) matchEnemyGuns[i] = used.Count > 0 ? used[i % used.Count] : 0;
@@ -2945,7 +2952,7 @@ public partial class FpsGame : MonoBehaviour
         e.awMag = new int[wpns.Length]; e.awRes = new int[wpns.Length];
         for (int i = 0; i < wpns.Length; i++) { e.awMag[i] = wpns[i].mag; e.awRes[i] = wpns[i].reserveMax; }
         e.awMag[W_KNIFE] = 1; e.awRes[W_KNIFE] = 0;
-        e.awPrimary = matchEnemyGuns[Random.Range(0, 3)];
+        e.awPrimary = matchEnemyGuns[UnityEngine.Random.Range(0, 3)];
         e.aw = e.awPrimary; e.nades = 2; e.awDraw = 0f; e.awReload = 0f;
     }
 
@@ -6633,6 +6640,77 @@ public partial class FpsGame : MonoBehaviour
         return Mathf.Clamp(k, 0.2f, 1.3f);
     }
 
+    // THE MEASUREMENT THE PLAYER ASKED FOR, IN PIXELS. Hip, sights and mid-reload are each sampled where
+    // that state is unambiguous, and each keeps its last value so a screenshot at any moment carries all
+    // three. Nothing here changes what is drawn: it reads the projection and writes numbers.
+    void SampleVmPx(float ae, float rp01)
+    {
+        if (handsRig == null || !handsRig.Ready) return;
+        float w, h;
+        if (!handsRig.PxSize(out w, out h)) return;
+        float ax = handsRig.AxisPx();
+        if (ae <= 0.05f && rp01 < 0f && sprintT < 0.2f)
+        { pxHip = new Vector2(w, h); pxHipOk = true; pxAxisHip = ax; }
+        else if (ae >= 0.90f && rp01 < 0f)
+        { pxAds = new Vector2(w, h); pxAdsOk = true; pxAxisAds = ax; }
+        else if (rp01 >= 0.30f && rp01 <= 0.70f)
+        { pxMid = new Vector2(w, h); pxMidOk = true; pxAxisMid = ax; }
+        if (!pxHipOk || !pxAdsOk || !pxMidOk) return;
+        int sig = Mathf.RoundToInt(pxAds.x) * 7919 + Mathf.RoundToInt(pxMid.x) * 104729 + Mathf.RoundToInt(pxHip.y);
+        if (sig == pxLogSig) return;
+        pxLogSig = sig;
+        BlackoutDiag.StepLog(VmPxLine() + " ax " + F0(pxAxisHip) + "/" + F0(pxAxisAds) + "/" + F0(pxAxisMid));
+    }
+    // Which rig a renderer belongs to, in one word. Both the overlay and the steps file label their audit
+    // lines with it, so a line read off a screenshot and a line read off the file mean the same thing.
+    string AuditTag(Renderer r)
+    {
+        if (r == null) return "?";
+        if (handsRig != null && r.transform.IsChildOf(handsRig.transform)) return "RIG";
+        if (armRoot != null && r.transform.IsChildOf(armRoot)) return "OLDARM";
+        if (handR != null && r.transform.IsChildOf(handR)) return "GLOVE";
+        if (handL != null && r.transform.IsChildOf(handL)) return "GLOVE";
+        if (tt33 != null && r.transform.IsChildOf(tt33.transform)) return "TT";
+        if (weapon != null && r.transform.IsChildOf(weapon)) return "WPN";
+        return "CAM";
+    }
+
+    // THE COMPLETE AUDIT, IN THE STEPS FILE. The overlay shows the first nine so they can be read off a
+    // screenshot; this writes every one of them, so the answer to "which renderer is the white one" is in
+    // the log after the match even if the line was below the fold on the phone.
+    void LogFrameAudit()
+    {
+        if (cam == null) return;
+        var rs = cam.GetComponentsInChildren<Renderer>(true);
+        BlackoutDiag.FileNote("AUDIT frame " + rs.Length + " rend, rig " + (handsRig != null && handsRig.Ready ? 1 : 0)
+            + " inUse " + (rigInUse ? 1 : 0) + " oldArms " + (armRoot != null && armRoot.gameObject.activeSelf ? 1 : 0)
+            + " curW " + curW + " owner " + (rigInUse ? "rig" : armsReady ? "oldarms" : "gloves"));
+        for (int i = 0; i < rs.Length; i++)
+        {
+            var r = rs[i];
+            if (r == null) continue;
+            BlackoutDiag.FileNote(HandsRig.Audit(r, AuditTag(r)));
+        }
+    }
+    static string F0(float v) { return v < 0f ? "-" : v.ToString("F0"); }
+    static string Px(Vector2 v) { return Mathf.RoundToInt(v.x) + "x" + Mathf.RoundToInt(v.y); }
+    // the overlay line: the three sizes, how much bigger the sights are than the hip in percent, and the
+    // barrel-to-receiver length as the same three moments. The screen size is on it because the same
+    // weapon is a different number of pixels on a different phone, and the ratio is what must not move.
+    public string VmPxLine()
+    {
+        string s = "PXS hip " + (pxHipOk ? Px(pxHip) : "-")
+                 + " ads " + (pxAdsOk ? Px(pxAds) : "-")
+                 + " mid " + (pxMidOk ? Px(pxMid) : "-");
+        if (pxHipOk && pxAdsOk && pxHip.x > 1f)
+        {
+            int g = Mathf.RoundToInt((pxAds.x - pxHip.x) / pxHip.x * 100f);
+            s += " grow " + (g >= 0 ? "+" : "") + g + "%";
+        }
+        s += " scr " + Screen.width + "x" + Screen.height;
+        return s;
+    }
+
     void HandHold(float dt, float ae)
     {
         // The authored hands and rifle are right for the AK only. Every other weapon is the game's own mesh,
@@ -6680,6 +6758,9 @@ public partial class FpsGame : MonoBehaviour
                     + " inv" + (handsRig != null && handsRig.InView ? 1 : 0)
                     + " rz" + (handsRig != null ? handsRig.ReceiverZ.ToString("F2") : "na")
                     + " rend" + onRend);
+                // the whole frame, per renderer, at the moment the rig takes over: this is the pass that
+                // names the white hand, and it runs once per change of owner rather than every frame
+                LogFrameAudit();
             }
         }
         if (rigOk)
@@ -6747,6 +6828,13 @@ public partial class FpsGame : MonoBehaviour
         }
         if (useRig)
         {
+            // THE PRIMITIVE GLOVES ARE A FALLBACK, AND THE RIG OWNING THE FRAME MEANS THEY ARE NOT IN IT.
+            // They are switched on in the frame where the rig is not ready yet, and nothing switched them
+            // off when it became ready: that is a spare hand hanging beside the rig's own two. They are also
+            // the one surface in the frame still built from Shader.Find("Standard"), so a build that did not
+            // carry that shader draws them with no shader at all, which is a white hand.
+            if (handR != null && handR.gameObject.activeSelf) handR.gameObject.SetActive(false);
+            if (handL != null && handL.gameObject.activeSelf) handL.gameObject.SetActive(false);
             if (handsGripOverride < 0)
                 handsRig.SetGrip(curW == 4 ? HandsRig.Grip.Knife : (curW == 1 ? HandsRig.Grip.Pistol : HandsRig.Grip.Rifle));
             handsRig.SetAim(ae, ViewmodelK());
@@ -6795,6 +6883,9 @@ public partial class FpsGame : MonoBehaviour
                 muzzle.position = handsRig.MuzzlePoint.position;
                 muzzle.rotation = handsRig.MuzzlePoint.rotation;
             }
+            // the three numbers, taken after the pose for this frame has been written, so they describe the
+            // frame the player is looking at and not the one before it
+            SampleVmPx(ae, rp01);
             return;
         }
         if (armsReady) { PoseArms(dt); return; }

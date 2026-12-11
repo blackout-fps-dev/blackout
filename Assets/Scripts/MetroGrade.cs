@@ -1,4 +1,6 @@
 using UnityEngine;
+// LightShadowResolution lives here, and the grade sets it on every lamp it makes
+using UnityEngine.Rendering;
 #if UNITY_POST_PROCESSING_STACK_V2
 using UnityEngine.Rendering.PostProcessing;
 #endif
