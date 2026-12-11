@@ -3035,15 +3035,28 @@ public partial class FpsGame : MonoBehaviour
         return best;
     }
 
+    // How low a man a squad round, or any round on the player's own side, is allowed to take a target.
+    // One point of health is enough to keep him on his feet and out of the death path; raise this and
+    // the player has to spend more rounds finishing what the squad started.
+    const float WoundFloor = 1f;
+
     void HitBot(Enemy v, float dmg, Vector3 point, Vector3 dir, Enemy by)
     {
         if (v == null || v.hp <= 0) return;
         // by == null means the player fired it, and the player stands on team 0
         if (!FriendlyFire && v.team == (by != null ? by.team : TeamPlayer)) return;
-        // nothing an ally fires takes a man off the field. The player is the only one who kills, so
-        // no kill is ever credited to a policeman in the feed or in the end-of-match numbers.
-        if (by != null && by.team == TeamPlayer) return;
-        v.hp -= dmg * v.dmgTake; v.flash = 0.08f; v.alert = true;
+        // A squad round lands now, but it only wounds. The player is the one who finishes a man, so a
+        // squad hit cannot take a target below the wound floor: with the floor held the death path
+        // further down is never reached from a squad shot, and no kill is credited to a policeman in
+        // the feed or in the end-of-match numbers.
+        bool squadShot = by != null && by.team == TeamPlayer;
+        // Nobody on the player's side dies either. A squadmate goes down, gets dragged to cover and
+        // revived, so lethal damage on him stops at the same floor: no corpse, no respawn, no kill
+        // credit. The downed state is the AI's to run; this path only refuses to end him.
+        bool mustSurvive = squadShot || v.team == TeamPlayer;
+        float raw = dmg * v.dmgTake;
+        if (mustSurvive && v.hp - raw < WoundFloor) raw = Mathf.Max(0f, v.hp - WoundFloor);
+        v.hp -= raw; v.flash = 0.08f; v.alert = true;
         // being hit is a reason to get behind something, not to keep walking into it.
         // PLAYTEST: the heavy (kind 2) used to ignore a hit completely while he was above 60 hp,
         // which is the man who stands in the open and eats the magazine; now everyone takes cover
@@ -3073,9 +3086,10 @@ public partial class FpsGame : MonoBehaviour
             regroupT[v.team] = Time.time + UnityEngine.Random.Range(5f, 7f);
         if (v.h != null) { v.h.Die(); v.col.enabled = false; v.hcol.enabled = false; } else v.t.gameObject.SetActive(false);
         Say(v, voiceDeath, 1f, 0f);
-        // a man of the squad going down is a call the squad makes, not the sound the dying man makes:
-        // the death cry is his own voice, this is the man beside him telling the others
-        if (v.team == TeamPlayer) SoldierVoice.Say(SoldierVoice.Line.Down);
+        // "Tango down" is a report about an enemy, so it plays when one of theirs goes down and never
+        // when one of ours does. The squad set has no man-down take yet; when one lands it goes in a
+        // slot of its own, because a squadmate going down is a different call.
+        if (v.team == TeamRival) SoldierVoice.Say(SoldierVoice.Line.Down);
         if (by != null) Say(by, cCallKill, 1f, 3f);
         foreach (var ally in enemies)
         {

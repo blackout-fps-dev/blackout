@@ -95,21 +95,27 @@ public static class SoldierVoice
         if (loadedGender == gender) return;
         loadedGender = gender;
 
-        // the set first: named slots, and whatever it does not fill comes from the two-voice folders
+        // the set first: named slots, one file per slot
         setA = false;
         for (int i = 0; i < Lines; i++)
         {
             clips[i] = Resources.Load<AudioClip>(SetFolder + "/" + Slot[i]);
             if (clips[i] != null) setA = true;
         }
-        string folder = gender == 1 ? "girl" : "boy";
-        for (int i = 0; i < Lines; i++)
+        if (!setA)
         {
-            if (clips[i] != null) continue;
-            clips[i] = Resources.Load<AudioClip>("Audio/SoldierVoices/" + folder + "/v" + (i + 1).ToString("00"));
-            if (clips[i] == null && SlotFallback[i] != null)
-                clips[i] = Resources.Load<AudioClip>(SlotFallback[i]);
+            // no set in the tree: the two-voice folders, exactly as they were, plus the one clip the
+            // old folders never had so a man-down call still exists
+            string folder = gender == 1 ? "girl" : "boy";
+            for (int i = 0; i < Lines; i++)
+            {
+                clips[i] = Resources.Load<AudioClip>("Audio/SoldierVoices/" + folder + "/v" + (i + 1).ToString("00"));
+                if (clips[i] == null && SlotFallback[i] != null)
+                    clips[i] = Resources.Load<AudioClip>(SlotFallback[i]);
+            }
         }
+        // With the set in the tree there is no fallback into the old folders on purpose: a slot the set
+        // does not fill stays silent rather than mixing a second voice into the squad mid-sentence.
         if (lpF != null) lpF.cutoffFrequency = setA ? 5200f : 3200f;
         if (distF != null) distF.distortionLevel = setA ? 0.05f : 0.12f;
         Debug.Log("SOLDIERVOICE: " + (setA ? "squad set (radiosoldier) with a lighter radio filter" : "two-voice folders")
@@ -124,7 +130,9 @@ public static class SoldierVoice
         if (Time.time - lastAt < MinGap) return;
         int i = (int)line;
         if (i < 0 || i >= Lines || clips[i] == null) return;
-        float db = gender == 1 ? GirlDb[i] : BoyDb[i];
+        // the squad set is delivered at matched loudness, so its own gain table would be a second
+        // correction on top of one already made; the two-voice folders still need theirs
+        float db = setA ? 0f : (gender == 1 ? GirlDb[i] : BoyDb[i]);
         src.clip = clips[i];
         src.volume = Mathf.Clamp01(FpsSettings.voice) * BaseGain * Mathf.Pow(10f, db / 20f);
         src.Play();
