@@ -1,0 +1,165 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using UnityEngine;
+using UnityEngine.Networking;
+
+// THE WEAPON MODELS ARE NOT IN THE BUILD AS ASSETS. They are .glb files in StreamingAssets/Weapons, loaded
+// on first use with glTFast and dropped again when more than a few are resident, because the pack is large
+// and the APK is already 142 MB: 14 guns at the tiers the manifest names are 27.5 MB of files, and none of
+// that is in memory until a weapon is actually held or carried.
+//
+// WHY STREAMINGASSETS AND NOT RESOURCES. A file in Resources ships in the APK as an imported asset and is
+// available by name, but every one of them is also imported by the build, which costs build time and memory
+// budget. StreamingAssets files are shipped as they are and read on demand, which is what a model that is
+// only sometimes needed wants.
+//
+// WHY UnityWebRequest AND NOT File.ReadAllBytes. On Android, StreamingAssets is inside the APK: the path is a
+// jar:file:// URL and File.IO cannot read it. UnityWebRequest can, on every platform, so the bytes come
+// through it and are handed to glTFast.
+//
+// THE CACHE IS BOUNDED ON PURPOSE. Resident is how many weapon models may be alive at once; the least
+// recently used is destroyed, and its GltfImport disposed, when a new one arrives. Four is what the game
+// needs at once: the player's own weapon, the one being drawn, and the three enemy types a match draws from
+// minus the one he is already holding. Raise it only with a measurement.
+public static class WeaponModels
+{
+    public const int Resident = 4;
+
+    class Entry { public GameObject prefab; public GLTFast.GltfImport gltf; }
+
+    static readonly Dictionary<string, Entry> cache = new Dictionary<string, Entry>();
+    static readonly HashSet<string> loading = new HashSet<string>();
+    static readonly List<string> lru = new List<string>();
+
+    // fired when a model finishes loading, so the game can rebuild the weapon if it is the one in hand
+    public static Action<string> Loaded;
+    public static string LastError = "-";
+
+    public static bool Ready(string id) { return id != null && cache.ContainsKey(id); }
+    public static bool Busy(string id) { return id != null && loading.Contains(id); }
+
+    public static GameObject Get(string id)
+    {
+        if (id == null) return null;
+        Entry e;
+        if (!cache.TryGetValue(id, out e)) return null;
+        Touch(id);
+        return e.prefab;
+    }
+
+    // ask for a model now; returns false when it is not resident yet and a load has been started
+    public static bool Ensure(string id)
+    {
+        if (string.IsNullOrEmpty(id)) return false;
+        if (cache.ContainsKey(id)) { Touch(id); return true; }
+        if (!loading.Contains(id)) Load(id);
+        return false;
+    }
+
+    static void Touch(string id)
+    {
+        lru.Remove(id);
+        lru.Add(id);
+        Evict();
+    }
+
+    static void Evict()
+    {
+        while (lru.Count > Resident)
+        {
+            string victim = lru[0];
+            lru.RemoveAt(0);
+            Entry e;
+            if (!cache.TryGetValue(victim, out e)) continue;
+            cache.Remove(victim);
+            if (e.prefab != null) UnityEngine.Object.Destroy(e.prefab);
+            if (e.gltf != null) { try { e.gltf.Dispose(); } catch (Exception) { } }
+            Debug.Log("WEAPONMODEL: unloaded " + victim + " (cache now " + cache.Count + ")");
+        }
+    }
+
+    static async void Load(string id)
+    {
+        loading.Add(id);
+        string path = Application.streamingAssetsPath + "/Weapons/" + id + ".glb";
+        string uri = path.Contains("://") ? path : "file://" + path;
+        try
+        {
+            using (var req = UnityWebRequest.Get(uri))
+            {
+                var op = req.SendWebRequest();
+                while (!op.isDone) await Task.Yield();
+                if (req.result != UnityWebRequest.Result.Success)
+                {
+                    LastError = id + ": " + req.result + " " + req.error;
+                    Debug.LogWarning("WEAPONMODEL: " + LastError + " (" + uri + ")");
+                    return;
+                }
+                byte[] bytes = req.downloadHandler.data;
+                var gltf = new GLTFast.GltfImport();
+                bool ok = await gltf.Load(bytes);
+                if (!ok)
+                {
+                    LastError = id + ": gltf import failed";
+                    Debug.LogWarning("WEAPONMODEL: " + LastError);
+                    gltf.Dispose();
+                    return;
+                }
+                var go = new GameObject("WeaponModel_" + id);
+                go.SetActive(false);
+                bool made = await gltf.InstantiateMainSceneAsync(go.transform);
+                if (!made)
+                {
+                    LastError = id + ": scene instantiate failed";
+                    Debug.LogWarning("WEAPONMODEL: " + LastError);
+                    UnityEngine.Object.Destroy(go);
+                    gltf.Dispose();
+                    return;
+                }
+                cache[id] = new Entry { prefab = go, gltf = gltf };
+                Touch(id);
+                Debug.Log("WEAPONMODEL: loaded " + id + " " + (bytes.Length / 1024) + " KB, cache " + cache.Count);
+                if (Loaded != null) { try { Loaded(id); } catch (Exception e) { Debug.LogWarning("WEAPONMODEL: Loaded handler threw " + e.Message); } }
+            }
+        }
+        catch (Exception e)
+        {
+            LastError = id + ": " + e.Message;
+            Debug.LogWarning("WEAPONMODEL: " + LastError);
+        }
+        finally { loading.Remove(id); }
+    }
+
+    // a model is a template: every holder instantiates its own copy, so the meshes and textures are shared
+    // and the cost is per weapon type, not per enemy carrying one
+    public static GameObject Spawn(string id, Transform parent)
+    {
+        var t = Get(id);
+        if (t == null) return null;
+        var go = UnityEngine.Object.Instantiate(t, parent, false);
+        go.name = "GunModel";
+        go.SetActive(true);
+        foreach (var c in go.GetComponentsInChildren<Collider>(true)) UnityEngine.Object.Destroy(c);
+        return go;
+    }
+
+    // the pack names its own attachment points, so the muzzle and the support hand come from the model
+    // instead of from a guess at the bounding box
+    public static Transform Find(Transform root, string name)
+    {
+        if (root == null) return null;
+        if (root.name == name) return root;
+        for (int i = 0; i < root.childCount; i++)
+        {
+            var r = Find(root.GetChild(i), name);
+            if (r != null) return r;
+        }
+        return null;
+    }
+
+    public static string Report
+    {
+        get { return "models " + cache.Count + "/" + Resident + (loading.Count > 0 ? ", loading " + loading.Count : "") + (LastError != "-" ? ", last error " + LastError : ""); }
+    }
+}

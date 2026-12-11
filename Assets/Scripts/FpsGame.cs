@@ -70,6 +70,8 @@ public partial class FpsGame : MonoBehaviour
         // his hands is ready, and the grenades he carries. Enemies leave all of this alone: their
         // weapon comes from their class, and they never choose.
         public int aw, awPrimary, nades; public float awDraw, awReload; public int[] awMag, awRes;
+        // which pack model is on his gun right now, so a model that arrives later can replace it once
+        public string gunModelFor;
         public float woundT;
         public bool downed, dragging, squadGone; public float downT, reviveProg;
         // A MAN WAITING IN A FLAT. post is the spot inside the room he holds, postFace the doorway he
@@ -1573,12 +1575,17 @@ public partial class FpsGame : MonoBehaviour
         c.allowHDR = FpsSettings.hdrOn;
         camGo.AddComponent<AudioListener>();
         cam = camGo.transform;
+        WeaponLod.Focus = cam;
         camComp = camGo.GetComponent<Camera>();
         post = camGo.AddComponent<PostFX>();
         postRef = post;   // the panel's switch needs it while no player is on screen
         // the night stack: bloom, occlusion, tone map, grade, vignette, grain. It is attached here
         // because this game builds its camera in code, and it says in the log whether it came up.
         NightFX.Attach(camGo);
+        // and the measured BF3 Operation Metro grade over it: the ambient, the fog, the moon, the lamps and
+        // their emissive, and the post stack with the LUT. It owns the look, so the night volume is switched
+        // off inside it rather than stacked on top.
+        MetroGrade.Apply(camGo);
         Sfx.Ensure(gameObject);
         ApplyViewDist();
         ApplyPost();
@@ -1599,6 +1606,15 @@ public partial class FpsGame : MonoBehaviour
         weapon.localPosition = new Vector3(0.22f, -0.22f, 0.45f);
         ApplyAttachments();
         BuildWeaponModel(0);
+        // a model that finishes loading rebuilds the weapon only if it is the one in the hands
+        WeaponModels.Loaded = id =>
+        {
+            if (weapon == null) return;
+            if (curW >= 0 && curW < WeaponCatalog.Count && WeaponCatalog.All[curW].modelKey == id) BuildWeaponModel(curW);
+            if (enemies != null)
+                for (int i = 0; i < enemies.Count; i++)
+                    if (enemies[i] != null && enemies[i].gunModelFor == id) { enemies[i].gunModelFor = null; FitEnemyGun(enemies[i]); }
+        };
         BuildArms();
         // the unified grip rig takes over the viewmodel when the CC-BY hands model is in the build
         try { handsRig = HandsRig.Attach(cam); }
@@ -1758,6 +1774,7 @@ public partial class FpsGame : MonoBehaviour
         e.temper = teamIdx < Mathf.RoundToInt(PerTeam * AggressiveShare) ? 0 : 1;
         e.spd = e.temper == 0 ? 3.7f : 3.05f;
         if (e.team == TeamPlayer) InitAllyLoadout(e);
+        else InitEnemyLoadout(e);
         Human hm = null;
         try
         {
@@ -1773,6 +1790,7 @@ public partial class FpsGame : MonoBehaviour
         if (hm != null && hm.ok)
         {
             e.h = hm; hm.speedBlend = true;
+            try { FitEnemyGun(e); } catch (System.Exception ex) { Debug.LogWarning("WEAPON: enemy gun " + ex.Message); }
             // A soldier the camera cannot see still has to move. With the Animator on CullCompletely the
             // skeleton freezes in its last pose while the body keeps sliding, so a man running in from the
             // far side of the yard arrives as a statue standing in the air. Twelve to fifteen of them is
@@ -2901,6 +2919,36 @@ public partial class FpsGame : MonoBehaviour
     const int RevivePulses = 5;
     const float RevivePulseSecs = 0.35f, ReviveHp = 45f, ReviveReach = 2.5f;
 
+    // THREE TYPES A MATCH, NOT ONE PER MAN. A street where every man carries a different gun reads as chaos,
+    // and a model cache that has to keep fourteen alive thrashes, which on a phone is a load stall every few
+    // seconds. Three silhouettes already read as an army with different kit, and the variety comes back
+    // across matches instead of within one.
+    void PickMatchEnemyGuns()
+    {
+        var pool = WeaponCatalog.EnemyPool;
+        var used = new List<int>();
+        int guard = 0;
+        while (used.Count < 3 && guard++ < 60 && pool.Length > 0)
+        {
+            int pick = pool[Random.Range(0, pool.Length)];
+            if (!used.Contains(pick)) used.Add(pick);
+        }
+        for (int i = 0; i < 3; i++) matchEnemyGuns[i] = used.Count > 0 ? used[i % used.Count] : 0;
+        gunsPicked = true;
+        Debug.Log("ENEMYGUNS: this match " + WeaponCatalog.All[matchEnemyGuns[0]].id + ", "
+            + WeaponCatalog.All[matchEnemyGuns[1]].id + ", " + WeaponCatalog.All[matchEnemyGuns[2]].id);
+    }
+
+    void InitEnemyLoadout(Enemy e)
+    {
+        if (!gunsPicked) PickMatchEnemyGuns();
+        e.awMag = new int[wpns.Length]; e.awRes = new int[wpns.Length];
+        for (int i = 0; i < wpns.Length; i++) { e.awMag[i] = wpns[i].mag; e.awRes[i] = wpns[i].reserveMax; }
+        e.awMag[W_KNIFE] = 1; e.awRes[W_KNIFE] = 0;
+        e.awPrimary = matchEnemyGuns[Random.Range(0, 3)];
+        e.aw = e.awPrimary; e.nades = 2; e.awDraw = 0f; e.awReload = 0f;
+    }
+
     void InitAllyLoadout(Enemy e)
     {
         e.awMag = new int[wpns.Length]; e.awRes = new int[wpns.Length];
@@ -2926,13 +2974,66 @@ public partial class FpsGame : MonoBehaviour
         Order(CommanderVoice.Line.ReloadPush, e, 8f);
     }
 
+    // THE ENEMY CARRIES THE WEAPON THE TABLE GAVE HIM. One model copied twenty times is what the street
+    // looked like: the same rifle on every man. His gun object is parented to his hand and oriented by the
+    // body rig, so the pack model goes in under it, fitted by its real length with its grip on that origin.
+    // Until the model is resident the code-built gun stays, so he is never empty-handed.
+    void EnemyGunReport()
+    {
+        if (enemies == null || cc == null) { PerfOverlay.Extra = "ENEMYGUN no player"; return; }
+        Enemy best = null; float bestD = 1e9f;
+        for (int i = 0; i < enemies.Count; i++)
+        {
+            var e = enemies[i];
+            if (e == null || e.t == null || e.h == null || e.h.gun == null) continue;
+            float d = (e.t.position - cc.transform.position).sqrMagnitude;
+            if (d < bestD) { bestD = d; best = e; }
+        }
+        if (best == null) { PerfOverlay.Extra = "ENEMYGUN no man with a gun"; return; }
+        int w = (best.aw >= 0 && best.aw < WeaponCatalog.Count) ? best.aw : 0;
+        string want = WeaponCatalog.All[w].modelKey;
+        bool pack = !string.IsNullOrEmpty(best.gunModelFor);
+        float cm = -1f;
+        var socket = WeaponModels.Find(best.h.gun.transform, "Socket_Grip");
+        if (socket != null && best.h.handBone != null) cm = Vector3.Distance(socket.position, best.h.handBone.position) * 100f;
+        PerfOverlay.Extra = "ENEMYGUN " + (pack ? "pack " + best.gunModelFor : "code " + want)
+            + " d " + Mathf.Sqrt(bestD).ToString("F1") + "m grip-hand " + (cm < 0f ? "n/a" : cm.ToString("F1") + "cm");
+        Debug.Log("ENEMYGUN: " + PerfOverlay.Extra);
+    }
+
+    void FitEnemyGun(Enemy e)
+    {
+        if (e == null || e.h == null || e.h.gun == null) return;
+        int w = (e.aw >= 0 && e.aw < WeaponCatalog.Count) ? e.aw : e.awPrimary;
+        if (w < 0 || w >= WeaponCatalog.Count) return;
+        var def = WeaponCatalog.All[w];
+        if (string.IsNullOrEmpty(def.modelKey)) return;
+        if (e.gunModelFor == def.id) return;
+        if (!WeaponModels.Ensure(def.modelKey)) return;      // not resident yet: the code gun stands in
+        var slot = e.h.gun.transform;
+        var pg = WeaponModels.Spawn(def.modelKey, slot);
+        if (pg == null) return;
+        for (int i = slot.childCount - 1; i >= 0; i--)
+        {
+            var ch = slot.GetChild(i);
+            if (ch != null && ch != pg.transform) Destroy(ch.gameObject);
+        }
+        Models.FitGun(pg, slot, def.len, Vector3.zero);
+        WeaponLod.Attach(pg);
+        e.gunModelFor = def.id;
+        if (actLogs < 240) { actLogs++; Debug.Log("ENEMY WEAPON " + e.t.name + " " + def.id + " (" + def.modelKey + ")"); }
+    }
+
     void AllySwitch(Enemy e, int w)
     {
         e.aw = w; e.awDraw = w < AllyDraw.Length ? AllyDraw[w] : 0.55f;
         // the held model is the only silhouette a player can read at distance: the knife is stowed,
         // the pistol reads smaller in the same hand, the long guns are full size
-        if (e.h != null && e.h.gun != null)
+        // the scale trick belongs to the code-built gun, whose models were all authored at rifle size. A pack
+        // model is fitted by its measured length instead, so scaling it here would shrink it twice.
+        if (e.h != null && e.h.gun != null && string.IsNullOrEmpty(e.gunModelFor))
             e.h.gun.transform.localScale = Vector3.one * (w == W_KNIFE ? 0.001f : w == W_PISTOL ? 0.62f : 1f);
+        FitEnemyGun(e);
         if (actLogs < 220) { actLogs++; Debug.Log("ALLY WEAPON " + e.t.name + " " + wpns[w].name + (e.temper == 0 ? " aggressive" : " cautious")); }
     }
 
@@ -4663,23 +4764,11 @@ public partial class FpsGame : MonoBehaviour
     int lastStepIdx; float breathT;
 
     // weapons
-    class Wpn { public string name; public int mag, reserveMax; public float cd, dmg, reloadTime, spreadBase, kick; public bool auto; }
-    readonly Wpn[] wpns = {
-        // 3.3 s is the measured length of fp_rifle_reload (parsed from the fbx animation curves), and the
-        // clip is driven off this timer, so 2.0 s scrubbed the whole animation onto a shorter timer: it
-        // played about 65% fast and its last frames were cut. The user chose the animation over the speed.
-        new Wpn { name = "RIFLE", mag = 30, reserveMax = 150, cd = 0.085f, dmg = 34f, reloadTime = 3.3f, spreadBase = 0.5f, kick = 0.55f, auto = true },
-        // the TT-33 is the pistol in the hand now, so the numbers are the pistol's: eight in the
-        // magazine and four magazines carried. The reload is 4.667 s because that is the measured length
-        // of the package's Reload_Full clip (read out of TT33_mobile.glb, not estimated), and the clip is
-        // driven off this timer: at the old 3.3 s the whole animation was scrubbed onto a shorter timer,
-        // so it played about 41% fast and its last frames were cut off when the timer ended.
-        new Wpn { name = "PISTOL", mag = 8, reserveMax = 32, cd = 0.20f, dmg = 30f, reloadTime = 4.667f, spreadBase = 0.35f, kick = 0.9f, auto = false },
-        new Wpn { name = "SMG", mag = 32, reserveMax = 160, cd = 0.065f, dmg = 22f, reloadTime = 1.8f, spreadBase = 0.7f, kick = 0.38f, auto = true },
-        new Wpn { name = "SHOTGUN", mag = 6, reserveMax = 36, cd = 0.85f, dmg = 15f, reloadTime = 2.6f, spreadBase = 1.0f, kick = 2.2f, auto = false },
-        new Wpn { name = "KNIFE", mag = 1, reserveMax = 0, cd = 0.62f, dmg = 150f, reloadTime = 0f, spreadBase = 0f, kick = 0.35f, auto = false },
-        new Wpn { name = "SNIPER", mag = 5, reserveMax = 30, cd = 1.15f, dmg = 110f, reloadTime = 2.8f, spreadBase = 0.08f, kick = 2.6f, auto = false },
-        new Wpn { name = "LMG", mag = 75, reserveMax = 225, cd = 0.075f, dmg = 30f, reloadTime = 3.4f, spreadBase = 0.85f, kick = 0.72f, auto = true } };
+    // THE WEAPONS ARE DATA NOW. One WeaponDef per weapon lives in Assets/Scripts/WeaponCatalog.cs, and
+    // every array in this file that used to describe a weapon is built from that one table: the stats here,
+    // the draw time, the hand offsets, the grip, the model length, the sights and the starting ammo. Adding
+    // a weapon is one entry there, not eight lists kept in step here.
+    readonly Wpn[] wpns = WeaponCatalog.WpnTable();
     // weapon attachments, chosen in the loadout screen and applied to the real weapon stats
     bool attScope, attMag, attSup, attGrip; bool attApplied;
     float[] baseMag, baseKick, baseSpread; int[] baseRes;
@@ -4716,11 +4805,45 @@ public partial class FpsGame : MonoBehaviour
         }
         if (mag > wpns[curW].mag) mag = wpns[curW].mag;
     }
-    int curW = 0; readonly int[] ammoW = { 30, 12, 32, 6, 1, 5, 75 }; readonly int[] resW = { 120, 48, 128, 30, 0, 30, 225 };
+    int curW = 0; readonly int[] ammoW = WeaponCatalog.Ammo(); readonly int[] resW = WeaponCatalog.Reserve();
+    // the loot boxes: what the last one gave him and how long the line stays up, the throttle that keeps the
+    // street stocked without filling it, and which spawn anchor the next box is measured from
+    public string pickupMsg; public float pickupT;
+    float pickupCool = 3f; int pickupAnchor;
+    // the three enemy weapon types this match draws from, and the clock that tells a new match from the last
+    static readonly int[] matchEnemyGuns = new int[3];
+    bool gunsPicked; float lastMatchT; int gunReportT;
+    public Transform PlayerEye { get { return cam; } }
+
+    // WHAT A BOX GIVES HIM. A weapon goes into the primary slot and comes up if he is holding it; ammunition
+    // tops up the weapon in his hands. One line on the HUD says which, because the box is gone by then.
+    public void GrantPickup(string id, int amount)
+    {
+        string what;
+        if (!string.IsNullOrEmpty(id))
+        {
+            int idx = WeaponCatalog.IndexOf(id);
+            if (idx < 0) return;
+            var def = WeaponCatalog.All[idx];
+            primaryW = idx;
+            ammoW[idx] = Mathf.Min(wpns[idx].reserveMax, ammoW[idx] + amount);
+            if (wslot == 0 && curW != idx) EquipWeapon(idx, true);
+            what = def.name + "  +" + amount;
+        }
+        else
+        {
+            if (curW == 4) return;                       // the knife takes no ammunition
+            reserve = Mathf.Min(wpns[curW].reserveMax, reserve + amount);
+            what = wpns[curW].name + "  +" + amount;
+        }
+        pickupMsg = what; pickupT = 2.6f;
+        if (Sfx.I != null) Sfx.I.WeaponReady();
+        Debug.Log("PICKUP: " + what);
+    }
     // How long each weapon takes to come up, by class, in the order of wpns[]. A pistol is quick, an
     // LMG is slow: this is the number that makes a swap a decision instead of a teleport, and it is what
     // the draw animation is divided by, so the hands travel for as long as the timer says.
-    static readonly float[] DrawTime = { 0.55f, 0.30f, 0.48f, 0.72f, 0.28f, 0.78f, 0.68f };
+    static readonly float[] DrawTime = WeaponCatalog.DrawTimes();
     // the slots a man carries, in the order he carries them: 0 primary, 1 sidearm, 2 knife
     int wslot = 0;
     int primaryW = 0;
@@ -4743,7 +4866,7 @@ public partial class FpsGame : MonoBehaviour
         return Mathf.Clamp(w, 0, n - 1);
     }
     public static readonly string[] GunModel = { "M4A1", "Makarov", "Suomi_KP", "Shotgun", "", "Sniper", "Grease_Gun" };
-    public static readonly float[] GunLen = { 1.00f, 0.40f, 0.82f, 1.08f, 0f, 1.28f, 1.06f };
+    public static readonly float[] GunLen = WeaponCatalog.Lens();
     float reloadTotal = 2f; int reloadStage;
     int shotIdx; float recoilIdxT, spreadAdd, spread = 0.5f, hitMarkerT; bool hitKill;
     // how much of the world-holding beat on a kill is left to run, on unscaled time
@@ -5663,16 +5786,8 @@ public partial class FpsGame : MonoBehaviour
     // ================================================================ weapon models
     // The right hand's anchor in weapon space. Every gun model is slid until its own pistol grip
     // lands here, so the gun is held at the grip instead of being centred on its bounding box.
-    public static readonly Vector3[] GunGripAt = {
-        new Vector3(0f, -0.105f, 0.10f),   // M4A1
-        new Vector3(0f, -0.100f, 0.13f),   // Makarov
-        new Vector3(0f, -0.100f, 0.12f),   // Suomi
-        new Vector3(0f, -0.105f, 0.10f),   // Shotgun
-        new Vector3(0f, -0.090f, 0.03f),   // knife handle
-        new Vector3(0f, -0.105f, 0.10f),   // Sniper
-        new Vector3(0f, -0.105f, 0.10f)    // Grease gun
-    };
-    static readonly bool[] TwoHanded = { true, true, true, true, false, true, true };
+    public static readonly Vector3[] GunGripAt = WeaponCatalog.Grips();
+    static readonly bool[] TwoHanded = WeaponCatalog.TwoHanded();
 
     // Where each hand actually closes on each weapon, in weapon space, added to the grip point that
     // FitGun measured from the model.
@@ -5693,34 +5808,10 @@ public partial class FpsGame : MonoBehaviour
     //
     // The knife is the exception. Its handle runs along the blade, so the fist has to be turned 90
     // degrees to close around it, and the handle then sits through the middle of the fist.
-    static readonly Vector3[] HandRightAt = {
-        new Vector3(0.056f, -0.030f, 0.020f),   // M4A1
-        new Vector3(0.048f, -0.024f, 0.018f),   // Makarov
-        new Vector3(0.052f, -0.026f, 0.016f),   // Suomi
-        new Vector3(0.052f, -0.026f, 0.022f),   // Shotgun
-        new Vector3(0.030f, 0.006f, 0.000f),    // Knife
-        new Vector3(0.052f, -0.026f, 0.022f),   // Sniper
-        new Vector3(0.052f, -0.026f, 0.018f)    // Grease gun
-    };
-    static readonly Vector3[] HandRightRot = {
-        new Vector3(16f, 32f, -6f),   // M4A1
-        new Vector3(12f, 28f, -4f),   // Makarov
-        new Vector3(14f, 30f, -6f),   // Suomi
-        new Vector3(14f, 30f, -8f),   // Shotgun
-        new Vector3(90f, -8f, -10f),  // Knife: the fist closes around the handle
-        new Vector3(14f, 30f, -6f),   // Sniper
-        new Vector3(14f, 30f, -6f)    // Grease gun
-    };
+    static readonly Vector3[] HandRightAt = WeaponCatalog.HandRightAt();
+    static readonly Vector3[] HandRightRot = WeaponCatalog.HandRightRot();
     // left hand offset from the measured handguard point, and the pistol's two-handed wrap
-    static readonly Vector3[] HandLeftAt = {
-        new Vector3(-0.046f, -0.016f, 0.000f),   // M4A1
-        new Vector3(-0.048f, -0.044f, 0.020f),   // Makarov: wraps the right hand, not the gun
-        new Vector3(-0.046f, -0.012f, 0.000f),   // Suomi
-        new Vector3(-0.046f, -0.014f, 0.000f),   // Shotgun
-        new Vector3(0f, 0f, 0f),                 // Knife: one hand only
-        new Vector3(-0.046f, -0.014f, 0.000f),   // Sniper
-        new Vector3(-0.046f, -0.014f, 0.000f)    // Grease gun
-    };
+    static readonly Vector3[] HandLeftAt = WeaponCatalog.HandLeftAt();
 
     Vector3 gripNow = new Vector3(0f, -0.105f, 0.10f), foreNow = new Vector3(0f, -0.06f, 0.34f);
 
@@ -5774,8 +5865,8 @@ public partial class FpsGame : MonoBehaviour
     // Where the sight sits on each weapon, in the weapon's own space: above the bore and a little
     // forward of the grip. A table because every gun model was built at a different height, and it is
     // the only thing the aim correction needs to know about the model.
-    static readonly float[] SightRise = { 0.085f, 0.062f, 0.070f, 0.078f, 0.040f, 0.105f, 0.072f };
-    static readonly float[] SightAhead = { 0.26f, 0.20f, 0.22f, 0.24f, 0.18f, 0.30f, 0.22f };
+    static readonly float[] SightRise = WeaponCatalog.SightRise();
+    static readonly float[] SightAhead = WeaponCatalog.SightAhead();
     int sightLogW = -1;
 
     // ADS: the sight goes to the middle of the screen. The gun is built on the centre line, so it
@@ -5831,7 +5922,47 @@ public partial class FpsGame : MonoBehaviour
         foreNow = gripNow + new Vector3(0f, 0.035f, 0.30f);
         Vector3 muz = gripNow + new Vector3(0f, 0.10f, 0.50f);
         bool real = false;
-        if (w == 4)
+        // THE PACK MODEL COMES FIRST, WHEN THIS WEAPON HAS ONE. It is a .glb in StreamingAssets, loaded on
+        // demand; if it is not resident yet the load starts here and the code-built mesh stands in for the
+        // frames until it lands, so the hands are never empty. When it does land, WeaponModels.Loaded brings
+        // us back here for the weapon in hand.
+        var def = (w >= 0 && w < WeaponCatalog.Count) ? WeaponCatalog.All[w] : null;
+        if (def != null && !string.IsNullOrEmpty(def.modelKey))
+        {
+            if (WeaponModels.Ensure(def.modelKey))
+            {
+                var pg = WeaponModels.Spawn(def.modelKey, weapon);
+                if (pg != null)
+                {
+                    // FitGun puts the measured grip on the grip point and aligns the barrel to the weapon
+                    // object, which is what makes the pack's own pivot (grip, receiver, or forward of it on
+                    // the RPG) irrelevant. The pack's sockets then give the exact muzzle and handguard.
+                    var rig = Models.FitGun(pg, weapon, def.len, gripNow);
+                    gripNow = rig.grip; foreNow = rig.fore; muz = rig.muzzle;
+                    var mn = WeaponModels.Find(pg.transform, "Socket_Muzzle");
+                    if (mn != null) muz = weapon.InverseTransformPoint(mn.position);
+                    var hg = WeaponModels.Find(pg.transform, "Socket_Handguard");
+                    if (hg != null) foreNow = weapon.InverseTransformPoint(hg.position);
+                    if (!Progress.Plain)
+                    {
+                        var tint = Progress.GunTint();
+                        foreach (var r in pg.GetComponentsInChildren<Renderer>())
+                        {
+                            var arr = r.materials;
+                            for (int i = 0; i < arr.Length; i++)
+                                if (arr[i] != null && arr[i].HasProperty("_Color"))
+                                    arr[i].color = new Color(arr[i].color.r * tint.r, arr[i].color.g * tint.g, arr[i].color.b * tint.b);
+                            r.materials = arr;
+                        }
+                    }
+                    real = true;
+                    Debug.Log("WEAPON: " + def.id + " drawn from " + def.modelKey + ", grip " + gripNow.ToString("F3") + ", muzzle " + muz.ToString("F3"));
+                }
+            }
+            else if (!WeaponModels.Busy(def.modelKey))
+                Debug.LogWarning("WEAPON: " + def.modelKey + " not resident and not loading, code mesh stands in");
+        }
+        if (!real && w == 4)
         {
             var kpf = Resources.Load<GameObject>("Models/Guns/Knife");
             if (kpf != null)
@@ -5862,7 +5993,7 @@ public partial class FpsGame : MonoBehaviour
                 muz = new Vector3(0f, 0.02f, 0.36f);
             }
         }
-        else
+        else if (!real)
         {
             var pf = Resources.Load<GameObject>("Models/Guns/" + GunModel[w]);
             if (pf != null)
@@ -6999,6 +7130,26 @@ public partial class FpsGame : MonoBehaviour
             deathByFall = true;
         }
         if (state != St.Playing) return;
+        // THE STREET STAYS STOCKED, without a spawn table of its own: when fewer than four boxes are out, two
+        // more go down on map spawn anchors. If the map has no anchors yet the retry is quick, so the first
+        // boxes appear as soon as the world does.
+        if (pickupT > 0f) pickupT -= dt;
+        // a new match starts the clock again at zero, and that is the signal to draw three new enemy types
+        if (matchT < lastMatchT) gunsPicked = false;
+        lastMatchT = matchT;
+        if (!gunsPicked) PickMatchEnemyGuns();
+        // ONE LINE THAT SETTLES THE ENEMY GUN FIT. The nearest man's weapon: which model is on it, whether it
+        // is the pack model or the code-built stand-in, and how far the model's own grip socket is from the
+        // hand bone it should be in. Three lines a match, on the overlay and in the log.
+        if (!dead && gunReportT < 3 && matchT > 5f + gunReportT * 12f) { gunReportT++; EnemyGunReport(); }
+        pickupCool -= dt;
+        if (!dead && pickupCool <= 0f && WeaponPickup.Count < 4)
+        {
+            WeaponPickup.Owner = this;
+            int made = WeaponPickup.SpawnAll(transform, 2, pickupAnchor);
+            pickupAnchor += 7;
+            pickupCool = made > 0 ? 20f : 2f;
+        }
         // a cutscene owns the camera: no input, no AI, no mission ticking until it ends
         // the flag is set by the cutscene player's own events, so it can outlive the cutscene that set
         // it. While it is set this tick returns every frame: the camera never moves, no input, no AI,

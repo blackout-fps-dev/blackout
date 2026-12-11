@@ -135,11 +135,11 @@ public partial class FpsGame
     // and the triangles, plus which load level is running.
     void DrawPerf(float W, float H)
     {
-        float pw = W * 0.46f, ph = H * 0.20f;
+        float pw = W * 0.46f, ph = H * 0.225f;
         float x = W * 0.012f, y = H * 0.012f;
         Fill(new Rect(x, y, pw, ph), new Color(0.06f, 0.06f, 0.07f, 0.78f));
         Color amber = new Color(1f, 0.72f, 0.25f);
-        float lh = ph / 7f;
+        float lh = ph / 8f;
         int fs = FS(0.020f);
         Txt(new Rect(x + W * 0.012f, y + lh * 0.2f, pw, lh), Mathf.RoundToInt(PerfOverlay.Fps) + " FPS", hSmall, fs, amber, TextAnchor.MiddleLeft);
         Txt(new Rect(x + W * 0.012f, y + lh * 1.2f, pw, lh), PerfOverlay.Ms.ToString("0.0") + " ms", hSmall, fs, amber, TextAnchor.MiddleLeft);
@@ -148,6 +148,7 @@ public partial class FpsGame
         Txt(new Rect(x + W * 0.012f, y + lh * 4.2f, pw, lh), "dc " + DrawCalls + "  tri " + PerfOverlay.Triangles, hSmall, fs, amber, TextAnchor.MiddleLeft);
         Txt(new Rect(x + W * 0.012f, y + lh * 5.2f, pw, lh), PerfOverlay.LoadName, hSmall, fs, new Color(0.75f, 1f, 0.8f), TextAnchor.MiddleLeft);
         Txt(new Rect(x + W * 0.012f, y + lh * 6.2f, pw, lh), handsRig != null ? handsRig.PerfLine : "hands: none", hSmall, fs, amber, TextAnchor.MiddleLeft);
+        Txt(new Rect(x + W * 0.012f, y + lh * 7.2f, pw * 1.6f, lh), PerfOverlay.Extra, hSmall, fs, new Color(0.7f, 0.9f, 1f), TextAnchor.MiddleLeft);
     }
 
     // The viewmodel readout, under the perf box: the rig state, the material the arms and the rifle really
@@ -330,6 +331,11 @@ public partial class FpsGame
             Txt(new Rect(W * 0.735f, H * 0.898f, W * 0.160f, H * 0.078f), ammo.ToString(), hBig, FS(0.068f), acol, TextAnchor.MiddleRight);
             Txt(new Rect(W * 0.900f, H * 0.905f, W * 0.09f, H * 0.050f), "| " + reserve, hMid, FS(0.028f), new Color(HT.hot.r, HT.hot.g, HT.hot.b, 0.9f), TextAnchor.MiddleLeft);
         }
+        // what he just picked up: the box is gone by then, so this line is the only thing that says what it
+        // was. The weapon's own name and the amount, no sentence, so it reads in either language.
+        if (pickupT > 0f)
+            Txt(new Rect(W * 0.40f, H * 0.792f, W * 0.55f, H * 0.034f), pickupMsg, hSmall, FS(0.024f),
+                new Color(1f, 0.90f, 0.66f, Mathf.Clamp01(pickupT)), TextAnchor.MiddleRight);
         // health meter on the ammo's left, its number in the label above the bar
         float hbw = W * 0.115f, hbh = H * 0.013f, hbx = W * 0.615f;
         Txt(new Rect(hbx, H * 0.862f, hbw, H * 0.026f), Loc.F("hud.health", Mathf.CeilToInt(health)), hSmall, FS(0.018f), new Color(1, 1, 1, 0.6f), TextAnchor.MiddleLeft);

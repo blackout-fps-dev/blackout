@@ -14,6 +14,8 @@ using UnityEngine;
 public static class PerfOverlay
 {
     public static bool On = false;
+    // one line for whatever the build needs measured that has no home of its own; the enemy gun fit uses it
+    public static string Extra = "-";
 
     // 0 the city alone, 1 the city with enemies, 2 everything. The point of the switch is that he can
     // stand in one place, change it, and read three numbers instead of waiting twenty minutes for a

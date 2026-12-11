@@ -314,10 +314,23 @@ public class HandsRig : MonoBehaviour
             {
                 if (r == null || r.sharedMaterial == null) continue;
                 var sh = r.sharedMaterial.shader;
-                if (sh != null && sh.name != "Hidden/InternalErrorShader") return sh;
+                if (sh == null) continue;
+                // THE THREE THINGS THAT DECIDE WHETHER THE VIEWMODEL CAN DRAW AT ALL. A null shader is a
+                // material with no shader; Hidden/InternalErrorShader is a build that stripped the one it was
+                // imported with; and isSupported false is the device refusing it, which no binding code can
+                // fix. One line, once, so the next log answers this instead of a screenshot.
+                if (shaderLogged == 0)
+                {
+                    shaderLogged = 1;
+                    Log("HANDS: shader on the model, first renderer " + r.name + " = " + sh.name
+                        + ", null False, isSupported " + sh.isSupported);
+                }
+                if (sh.name != "Hidden/InternalErrorShader") return sh;
             }
         return ViewShader();
     }
+
+    static int shaderLogged;
 
     // EVERY NAME THE COLOUR MAP GOES BY. mainTexture writes _MainTex, which is what Standard and the legacy
     // shaders read; URP reads _BaseMap and HDRP _BaseColorMap. Setting only the names that exist on the
@@ -409,9 +422,32 @@ public class HandsRig : MonoBehaviour
         for (int i = 0; i < order.Length; i++)
         {
             var s = Shader.Find(order[i]);
+            if (s == null) { Log("HANDS: Shader.Find missed " + order[i] + " (not in this build)"); continue; }
+            Log("HANDS: Shader.Find chose " + s.name + ", isSupported " + s.isSupported);
             if (s != null) return s;
         }
+        Log("HANDS: Shader.Find found none of the fallback list");
         return null;
+    }
+
+    // A MATERIAL ASSET IS A HARD REFERENCE, AND THAT IS THE POINT OF IT. A material built from Shader.Find
+    // leaves the shader unreferenced by any asset, and an unreferenced shader is one the build may strip: the
+    // viewmodel then draws with a missing shader, which on the phone is the white arms and the invisible
+    // rifle. The asset carries the shader into the build by being in it; this only borrows its shader and
+    // then sets the map and the blend mode as before. If the asset is missing or its shader did not survive,
+    // this says so and the old path runs unchanged, so the asset can never be the thing that breaks a build.
+    const string SkinMatPath = "Viewmodel/ViewmodelSkin";
+    static Material ViewMaterialAsset()
+    {
+        var m = Resources.Load<Material>(SkinMatPath);
+        if (m == null) { Warn("HANDS: no material asset at Resources/" + SkinMatPath + ", building the material from Shader.Find"); return null; }
+        if (m.shader == null || m.shader.name == "Hidden/InternalErrorShader")
+        {
+            Warn("HANDS: material asset " + SkinMatPath + " has no usable shader (" + (m.shader == null ? "null" : m.shader.name) + ")");
+            return null;
+        }
+        Log("HANDS: material asset " + SkinMatPath + " carries shader " + m.shader.name + ", isSupported " + m.shader.isSupported);
+        return m;
     }
     // A colour map made in code, for the case where the model's texture file did not come through the
     // build: a material with a null map draws white, and white is the exact thing being fixed.
@@ -596,7 +632,10 @@ public class HandsRig : MonoBehaviour
         // the material was rebuilt on a shader that never reads the map. The renderer's own shader is in the
         // build by definition, so it is tried first and the list is only the fallback.
         var vmShader = ViewShaderOf(inst);
-        if (vmShader == null)
+        // the material asset is looked for before the decision below, because it can rescue the case that branch
+        // exists for: an asset that carries a working shader is a shader the build has.
+        var matAsset = ViewMaterialAsset();
+        if (vmShader == null && matAsset == null)
         {
             // NO SHADER AT ALL. The imported materials used to be kept as they came, and that is the pair
             // that draws a white arm and no rifle at all: a gltf material arrives with no colour map bound
@@ -624,7 +663,8 @@ public class HandsRig : MonoBehaviour
         }
         else
         {
-            var skinMat = new Material(vmShader);
+            if (vmShader == null) vmShader = matAsset.shader;   // rescued by the asset
+            var skinMat = matAsset != null ? new Material(matAsset) : new Material(vmShader);
             skinMat.name = "Skin";
             string skinBound = SetMap(skinMat, skinMap);
             Opaque(skinMat);
@@ -633,7 +673,7 @@ public class HandsRig : MonoBehaviour
             if (skinMat.HasProperty("_Glossiness")) skinMat.SetFloat("_Glossiness", 0.18f);
             if (skinMat.HasProperty("_Color")) skinMat.SetColor("_Color", Color.white);
 
-            var gunMat = new Material(vmShader);
+            var gunMat = matAsset != null ? new Material(matAsset) : new Material(vmShader);
             gunMat.name = "Gun";
             string gunBound = SetMap(gunMat, gunMap);
             Opaque(gunMat);
@@ -659,7 +699,7 @@ public class HandsRig : MonoBehaviour
             }
             if (armMat == null) armMat = skinMat;
             texInfo = "TEX arms " + MapName(skinMap) + " " + TexSize(skinTex) + " gun " + MapName(gunMap) + " " + TexSize(gunTex)
-                    + " | " + vmShader.name + " | " + skinBound + " / " + gunBound;
+                    + " | " + vmShader.name + " sup " + vmShader.isSupported + " | " + skinBound + " / " + gunBound;
             Log("HANDS: material set on " + built + " renderers, shader " + vmShader.name
                 + ", arm map " + MapName(skinMap) + ", gun map " + MapName(gunMap));
         }
@@ -694,7 +734,7 @@ public class HandsRig : MonoBehaviour
                 else Log("HANDS: rifle mesh estimate " + world.ToString("F3") + " m, too small to scale from, waiting for the drawn size");
             }
         }
-        if (scaleRoot != null) scaleRoot.localScale = Vector3.one * modelScale;
+        WriteScale();          // the build-time estimate goes through the one writer too
 
         // the night level leaves the viewmodel in shadow, so the hands read as black gloves even with the
         // right material on them: a short range light on the camera puts light on the gun and the hands
@@ -905,14 +945,33 @@ public class HandsRig : MonoBehaviour
         Apply(g, false);
     }
 
+    // the nominal pose SetAim hands to Place on the frames Place owns the transform, and the depth probe's
+    // own state: three lines, once each, so the next build answers the depth question with a number
+    Vector3 poseNominal, poseNominalEul;
+    bool poseNominalValid;
+    float depthLogT;
+    bool hipLogged, adsLogged, reloadLogged;
+
+    // ONE WRITER FOR THE MODEL'S SCALE. Two numbers decide how big the model is drawn: the grip pose's own
+    // factor, and the normalisation measured from the drawn size. Each of them used to write
+    // scaleRoot.localScale itself, and two writers on one transform is the defect class that produced the
+    // frame-rate jitter in Place(). The drawn size is now the product of the two numbers this class owns and
+    // this is the only statement that reaches the transform: Apply() changes the pose, the build-time
+    // estimate and CheckDrawnSize() change the normalisation, and every one of them calls here.
+    void WriteScale()
+    {
+        if (scaleRoot == null) return;
+        scaleRoot.localScale = Vector3.one * (Poses[(int)shown].scale * modelScale);
+    }
+
     void Apply(Grip g, bool instant)
     {
         var p = Poses[(int)g];
         fromPos = transform.localPosition; fromEul = transform.localEulerAngles;
         toPos = p.pos; toEul = p.eul;
-        if (scaleRoot != null) scaleRoot.localScale = Vector3.one * (p.scale * modelScale);
         blendT = instant ? 1f : 0f;
         shown = g;
+        WriteScale();          // the grip's own factor, through the one writer
         // the model's rifle is drawn for the rifle grip only: the game's rifle mesh steps aside for it,
         // and for the other weapons there is exactly one weapon in the frame
         SetRifleVis();
@@ -982,6 +1041,7 @@ public class HandsRig : MonoBehaviour
     {
         if (!ready) return;
         aim = Mathf.Clamp01(a);
+        poseNominalValid = false;      // only the rifle branch below may hand Place a nominal pose this frame
         vmScale = Mathf.Clamp(viewK, 0.2f, 1.3f);
         // THE DISTANCE COUNTS TOO. The view factor keeps the size right only while the rifle stays the same
         // distance from the eye, and Place() puts the rear sight 0.40 m out at the hip and 0.24 m out when
@@ -1017,10 +1077,30 @@ public class HandsRig : MonoBehaviour
             if (root != null) root.localEulerAngles = fe;
             return;
         }
-        // with the clips up the rifle pose comes from DrivePose() and the align block owns the transform
-        if (poseAnim != null && poseAnim.ok && want == Grip.Rifle) return;
+        // ONE OWNER FOR THE POSE, AND IT IS NOT CONDITIONAL ON THE CLIP. Place() writes this transform's
+        // position and rotation in LateUpdate whenever the sights are bound and the rifle grip is in hand, and
+        // on those frames this method writes the scale above and nothing else. Before, the pose write here was
+        // skipped only when the clip path was up, so a rig with bound sights and no clip had two writers on one
+        // transform in the same frame - the same defect class as the scale and the Place() jitter. The nominal
+        // pose is still the starting point when there is no clip, so it is handed over as a value and Place
+        // applies it before it corrects: same numbers, one writer.
+        if (want == Grip.Rifle)
+        {
+            if (poseAnim != null && poseAnim.ok) return;      // the clip places the rifle, Place corrects it
+            var pr = Poses[(int)want];
+            Vector3 np = pr.pos + bias;
+            Vector3 ne = Vector3.Lerp(pr.eul, Vector3.zero, aim) + biasEul;
+            if (blendT < 1f)
+            {
+                blendT = Mathf.Clamp01(blendT + Time.deltaTime / Blend);
+                np = Vector3.Lerp(fromPos, np, blendT);
+                ne = Vector3.Lerp(fromEul, ne, blendT);
+            }
+            poseNominal = np; poseNominalEul = ne; poseNominalValid = true;
+            return;
+        }
         var p = Poses[(int)want];
-        Vector3 target = (sightsBound && want == Grip.Rifle) ? p.pos : Vector3.Lerp(p.pos, p.aimPos, aim);
+        Vector3 target = Vector3.Lerp(p.pos, p.aimPos, aim);
         Vector3 eul = Vector3.Lerp(p.eul, Vector3.zero, aim);
         if (blendT < 1f)
         {
@@ -1057,6 +1137,10 @@ public class HandsRig : MonoBehaviour
     void Place()
     {
         if (rifleBody == null || camT == null) return;
+        // THE NOMINAL POSE, WHEN THERE IS NO CLIP TO PLACE THE RIFLE. SetAim used to write it here itself; now it
+        // hands it over as a value and this method is the only writer of this transform's position and rotation
+        // on the frames it runs. One owner, and the starting point is the same as it was.
+        if (poseNominalValid) { transform.localPosition = poseNominal; transform.localEulerAngles = poseNominalEul; poseNominalValid = false; }
         float pk = 1f - Mathf.Exp(-PlaceRate * Time.deltaTime);
         // 1. the bore on the camera axis: the clips turn the rifle every frame, so this is measured every frame
         Vector3 bore = rifleBody.TransformDirection(rifLocalFwd);
@@ -1094,6 +1178,21 @@ public class HandsRig : MonoBehaviour
         // is measured from where the rig is now, so once it lands the next frame adds nothing.
         recZ = camT.InverseTransformPoint(rifleBody.position).z;
         if (recZ < 0.18f) { transform.position += camT.forward * (0.18f - recZ) * pk; recZ = camT.InverseTransformPoint(rifleBody.position).z; }
+        // THE ONE NUMBER THE SCALE ASSUMES. distK in SetAim is computed from the nominal sight depths (0.40 m
+        // hip, 0.24 m ADS) and this method drives the sight to that same nominal, so whatever is left over is
+        // the clip's own motion that the damped correction has not caught up with yet. Three lines - hip, ADS
+        // and mid-reload - print that leftover in millimetres and as a percentage of the depth, so the next
+        // build answers "millimetres or centimetres" with a measurement instead of an estimate.
+        depthLogT -= Time.deltaTime;
+        if (depthLogT <= 0f && ((aim < 0.05f && !hipLogged) || (aim > 0.95f && !adsLogged) || (rReload > 0.3f && rReload < 0.7f && !reloadLogged)))
+        {
+            depthLogT = 1f;
+            string tag = aim > 0.95f ? "ADS" : ((rReload > 0.3f && rReload < 0.7f) ? "mid-reload" : "hip");
+            if (tag == "ADS") adsLogged = true; else if (tag == "mid-reload") reloadLogged = true; else hipLogged = true;
+            float gapMm = (now.z - target.z) * 1000f;
+            Log("HANDS: sight depth " + tag + " actual " + now.z.ToString("F3") + " m, nominal " + target.z.ToString("F3")
+                + " m, gap " + gapMm.ToString("F1") + " mm = " + (Mathf.Abs(gapMm) / Mathf.Max(1f, target.z * 1000f) * 100f).ToString("F1") + "% of the size factor");
+        }
         // five lines over the first ten seconds: the same rear sight position every time is what a rig that
         // stays put looks like in the log, and a rig that is still sliding shows it moving
         placeLogT -= Time.deltaTime;
@@ -1186,7 +1285,7 @@ public class HandsRig : MonoBehaviour
         // arms were scaled against it. An AK-74M with the stock out is 0.94 m, and that is what the viewmodel
         // is now scaled to.
         modelScale = Mathf.Clamp(RifleLen / modelLen, 0.0002f, 8f);
-        scaleRoot.localScale = Vector3.one * (Poses[(int)shown].scale * modelScale);
+        WriteScale();          // the measured normalisation, through the one writer
         sizeInfo = "LEN " + Short(gunBody.name) + " model " + modelLen.ToString("F2") + "m -> " + RifleLen.ToString("F2") + "m, rig x"
                  + rigK.ToString("F2") + ", scale " + modelScale.ToString("F4");
         Log("HANDS: drawn rifle (" + gunBody.name + ") " + drawn.ToString("F2") + " m in the world, rig scale " + rigK.ToString("F3")
