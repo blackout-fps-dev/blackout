@@ -170,6 +170,17 @@ public partial class FpsGame
         // mesh. If that cut did not run, the whole body is set to shadows only. So "his own arms are in the
         // frame" is answered by this one line: cut 1 means the arms were removed from the mesh.
         lines.Add("BODY cut " + (PlayerBody.CutOk ? 1 : 0) + " layer " + PlayerBody.BodyLayer);
+        // the root the game's own weapon meshes hang off: when the rig is not the thing drawing, this is, and
+        // an object that is off, at zero scale, or on a layer the camera skips draws nothing at all
+        {
+            int wren = 0, wtot = 0;
+            if (weapon != null)
+                foreach (var wr in weapon.GetComponentsInChildren<Renderer>(true))
+                { wtot++; if (wr != null && wr.enabled && wr.gameObject.activeInHierarchy) wren++; }
+            lines.Add("WPN " + (weapon == null ? "none" : (weapon.gameObject.activeSelf ? "act" : "OFF")
+                + " sc " + weapon.localScale.x.ToString("F3") + " layer " + weapon.gameObject.layer
+                + " rend " + wren + "/" + wtot));
+        }
         if (tt33 != null && tt33.Diag != null) lines.AddRange(tt33.Diag);
         // and when there is no rig at all, the reason it did not build: that is the case where the player
         // holds an empty pair of hands, and it used to be the one case with nothing on the screen

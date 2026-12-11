@@ -194,6 +194,8 @@ public class HandsRig : MonoBehaviour
                 lightInfo,
                 sizeInfo,
                 texInfo,
+                "MAT " + MatLine(gunShown, "gun") + " | " + MatLine(armShown, "arm"),
+                ScaleLine(),
                 "EYE receiver " + (recZ < 0f ? "-" : recZ.ToString("F2") + "m"),
             };
         }
@@ -335,6 +337,71 @@ public class HandsRig : MonoBehaviour
     // the size of the map that actually loaded, because a map that arrives at a quarter of its pixels is a
     // map that was imported too small, and that is a number, not an impression
     static string TexSize(Texture t) { return t == null ? "none" : t.width + "x" + t.height; }
+
+    // A gltf material can arrive transparent, and a rifle drawn with alpha blending and no opaque pass draws
+    // nothing at all: a viewmodel that is there in the hierarchy and invisible on the screen. Everything the
+    // rig draws is opaque by construction, so this is applied to every material it touches.
+    static void Opaque(Material m)
+    {
+        if (m == null) return;
+        if (m.HasProperty("_Mode")) m.SetFloat("_Mode", 0f);
+        if (m.HasProperty("_SrcBlend")) m.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.One);
+        if (m.HasProperty("_DstBlend")) m.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.Zero);
+        if (m.HasProperty("_ZWrite")) m.SetFloat("_ZWrite", 1f);
+        m.DisableKeyword("_ALPHATEST_ON");
+        m.DisableKeyword("_ALPHABLEND_ON");
+        m.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+        m.SetOverrideTag("RenderType", "Opaque");
+        m.renderQueue = -1;
+    }
+
+    // WHAT ONE RENDERER IS ACTUALLY DRAWING WITH. A rifle that is not on screen is one of three things: no
+    // material, a material whose blend mode makes it invisible, or a shader with no colour map. This says
+    // which, per renderer, on the device rather than in a guess.
+    static string MatLine(Renderer r, string tag)
+    {
+        if (r == null) return tag + " none";
+        var m = r.sharedMaterial;
+        if (m == null) return tag + " NOMAT";
+        string blend = m.IsKeywordEnabled("_ALPHABLEND_ON") ? "ALPHA"
+                     : m.IsKeywordEnabled("_ALPHATEST_ON") ? "cut" : "opaque";
+        return tag + " " + (m.shader != null ? Short(m.shader.name) : "NOshader")
+             + " rq" + m.renderQueue + " " + blend
+             + " main " + Prop(m, "_MainTex") + " base " + Prop(m, "_BaseMap");
+    }
+
+    Camera ViewCam()
+    {
+        if (camT == null) return Camera.main;
+        var c = camT.GetComponent<Camera>();
+        if (c == null) c = camT.GetComponentInParent<Camera>();
+        if (c == null) c = camT.GetComponentInChildren<Camera>();
+        return c != null ? c : Camera.main;
+    }
+
+    // WHERE THE RIFLE REALLY IS AND WHETHER THE CAMERA IS ALLOWED TO DRAW IT: the world scale the renderer
+    // ends up with, its layer against the camera's mask, and the distance from the eye to the nearest point
+    // of its box against the near clip. A scale of zero, a layer outside the mask and a box inside the near
+    // plane are the three ways a renderer that exists is not drawn, and each has a number here.
+    string ScaleLine()
+    {
+        var r = gunShown;
+        if (r == null && gunRenderers != null && gunRenderers.Length > 0) r = gunRenderers[0];
+        if (r == null) return "SCALE no rifle renderer";
+        var cam = ViewCam();
+        float gap = -1f;
+        if (camT != null)
+        {
+            var b = r.bounds;
+            gap = Vector3.Distance(camT.position, b.ClosestPoint(camT.position));
+        }
+        int layer = r.gameObject.layer;
+        bool inMask = cam != null && (cam.cullingMask & (1 << layer)) != 0;
+        return "SCALE world " + r.transform.lossyScale.x.ToString("F4")
+             + " layer " + layer + " mask " + (inMask ? 1 : 0)
+             + " gap " + gap.ToString("F2") + "m near " + (cam != null ? cam.nearClipPlane.ToString("F2") : "-")
+             + " shadows " + r.shadowCastingMode.ToString();
+    }
 
     static Shader ViewShader()
     {
@@ -531,14 +598,36 @@ public class HandsRig : MonoBehaviour
         var vmShader = ViewShaderOf(inst);
         if (vmShader == null)
         {
-            Warn("HANDS: no usable shader on this device, the rig keeps the imported materials");
-            texInfo = "TEX arms " + MapName(skinTex) + " gun " + MapName(gunTex) + " SHADER NONE";
+            // NO SHADER AT ALL. The imported materials used to be kept as they came, and that is the pair
+            // that draws a white arm and no rifle at all: a gltf material arrives with no colour map bound
+            // (white) and the rifle's arrives transparent (nothing drawn). They are given the map and forced
+            // opaque here instead, so the worst case is a flat-coloured rifle rather than no rifle.
+            Warn("HANDS: no usable shader on this device, the imported materials are forced opaque");
+            int fixedM = 0;
+            foreach (var r0 in inst.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r0 == null) continue;
+                bool isGun = IsRifleRenderer(r0);
+                var mats0 = r0.sharedMaterials;
+                if (mats0 == null || mats0.Length == 0) mats0 = new Material[1];
+                for (int k = 0; k < mats0.Length; k++)
+                {
+                    var m0 = mats0[k];
+                    if (m0 == null) continue;
+                    SetMap(m0, isGun ? gunMap : skinMap);
+                    Opaque(m0);
+                    fixedM++;
+                }
+                r0.sharedMaterials = mats0;
+            }
+            texInfo = "TEX arms " + MapName(skinTex) + " gun " + MapName(gunTex) + " SHADER NONE, opaque forced on " + fixedM;
         }
         else
         {
             var skinMat = new Material(vmShader);
             skinMat.name = "Skin";
             string skinBound = SetMap(skinMat, skinMap);
+            Opaque(skinMat);
             if (skinNor != null && skinMat.HasProperty("_BumpMap")) { skinMat.SetTexture("_BumpMap", skinNor); skinMat.EnableKeyword("_NORMALMAP"); }
             if (skinMat.HasProperty("_Metallic")) skinMat.SetFloat("_Metallic", 0f);
             if (skinMat.HasProperty("_Glossiness")) skinMat.SetFloat("_Glossiness", 0.18f);
@@ -547,6 +636,7 @@ public class HandsRig : MonoBehaviour
             var gunMat = new Material(vmShader);
             gunMat.name = "Gun";
             string gunBound = SetMap(gunMat, gunMap);
+            Opaque(gunMat);
             if (gunNor != null && gunMat.HasProperty("_BumpMap")) { gunMat.SetTexture("_BumpMap", gunNor); gunMat.EnableKeyword("_NORMALMAP"); }
             if (gunMat.HasProperty("_Metallic")) gunMat.SetFloat("_Metallic", 0.2f);
             if (gunMat.HasProperty("_Glossiness")) gunMat.SetFloat("_Glossiness", 0.45f);
