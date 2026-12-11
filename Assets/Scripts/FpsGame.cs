@@ -748,6 +748,15 @@ public partial class FpsGame : MonoBehaviour
     public Vector3 CapPlayerPos { get { return cc != null ? cc.transform.position : transform.position; } }
     public float CapYaw { get { return yaw; } }
     public void CapPlay() { StartGame(); }
+    // Capture only: what the body you play is doing and what it costs in the frame, so the capture log
+    // carries the number instead of an estimate.
+    public string CapBodyReport()
+    {
+        return "cut=" + (PlayerBody.CutOk ? "ok" : "fallback")
+             + " ms=" + PerfOverlay.Ms.ToString("F2")
+             + " fps=" + PerfOverlay.Fps.ToString("F0")
+             + " tris=" + PerfOverlay.Triangles;
+    }
     public void CapPose(Vector3 pos, float yawDeg, float pitchDeg, float ads)
     {
         if (cc != null) { cc.enabled = false; cc.transform.position = pos; cc.enabled = true; }
