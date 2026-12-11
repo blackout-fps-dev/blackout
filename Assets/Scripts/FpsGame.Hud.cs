@@ -397,10 +397,10 @@ public partial class FpsGame
         DrawTouchControlsThemed();
         PerfOverlay.Sample(Time.unscaledDeltaTime);
         if (PerfOverlay.On) DrawPerf(W, H);
-        // the viewmodel block is drawn whether or not the perf box is on: it is what a screenshot from the
-        // phone is read for, and a readout that needs a setting turned on first is a readout that is
-        // missing when it is wanted
-        DrawHandsDiag(W, H);
+        // the viewmodel block is what a screenshot from the phone is read for, so it goes with the perf box
+        // on the same corner tap rather than living on every frame of every build: it covers the left half
+        // of the screen, and a build he plays is not a build he is reading diagnostics off
+        if (PerfOverlay.On) DrawHandsDiag(W, H);
         if (dead)
         {
             Dim(0.6f);

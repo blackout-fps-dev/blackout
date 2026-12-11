@@ -303,6 +303,39 @@ public class HandsRig : MonoBehaviour
     // The shaders a phone build can be relied on to carry, best looking first. Standard is the one that
     // reads like the rest of the game; Unlit/Texture is the last resort and is still better than a white
     // surface, because it draws the map at full brightness with no lighting to wash it out.
+    // The shader of the first renderer on the model that has one: whatever the imported material was built
+    // on is a shader this build contains, which is exactly the property a Shader.Find list does not have.
+    static Shader ViewShaderOf(GameObject root)
+    {
+        if (root != null)
+            foreach (var r in root.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r == null || r.sharedMaterial == null) continue;
+                var sh = r.sharedMaterial.shader;
+                if (sh != null && sh.name != "Hidden/InternalErrorShader") return sh;
+            }
+        return ViewShader();
+    }
+
+    // EVERY NAME THE COLOUR MAP GOES BY. mainTexture writes _MainTex, which is what Standard and the legacy
+    // shaders read; URP reads _BaseMap and HDRP _BaseColorMap. Setting only the names that exist on the
+    // shader in hand is the difference between a textured rifle and a white one, and which names took is
+    // written to the overlay, so the next screenshot says it instead of a guess.
+    static string SetMap(Material m, Texture t)
+    {
+        if (m == null || t == null) return "NO MAP";
+        m.mainTexture = t;
+        string stuck = "main";
+        if (m.HasProperty("_MainTex")) { m.SetTexture("_MainTex", t); stuck += "+MainTex"; }
+        if (m.HasProperty("_BaseMap")) { m.SetTexture("_BaseMap", t); stuck += "+BaseMap"; }
+        if (m.HasProperty("_BaseColorMap")) { m.SetTexture("_BaseColorMap", t); stuck += "+BaseColorMap"; }
+        return stuck;
+    }
+
+    // the size of the map that actually loaded, because a map that arrives at a quarter of its pixels is a
+    // map that was imported too small, and that is a number, not an impression
+    static string TexSize(Texture t) { return t == null ? "none" : t.width + "x" + t.height; }
+
     static Shader ViewShader()
     {
         string[] order = { "Standard", "Universal Render Pipeline/Lit", "Legacy Shaders/Diffuse", "Mobile/Diffuse", "Unlit/Texture", "Sprites/Default" };
@@ -490,7 +523,12 @@ public class HandsRig : MonoBehaviour
         // file and repeated on the on-screen overlay, which is read off a screenshot instead of a log.
         var skinMap = skinTex != null ? (Texture)skinTex : Solid(new Color(0.55f, 0.40f, 0.30f, 1f), "SkinSolid");
         var gunMap = gunTex != null ? (Texture)gunTex : Solid(new Color(0.22f, 0.22f, 0.23f, 1f), "GunSolid");
-        var vmShader = ViewShader();
+        // THE SHADER THE RENDERERS ALREADY DRAW WITH COMES FIRST. Shader.Find only answers for a shader the
+        // build kept, and the imported gltf material arrives on the phone with no colour map bound - the
+        // two together are a white viewmodel, whether the list missed and the imported material stayed or
+        // the material was rebuilt on a shader that never reads the map. The renderer's own shader is in the
+        // build by definition, so it is tried first and the list is only the fallback.
+        var vmShader = ViewShaderOf(inst);
         if (vmShader == null)
         {
             Warn("HANDS: no usable shader on this device, the rig keeps the imported materials");
@@ -500,8 +538,7 @@ public class HandsRig : MonoBehaviour
         {
             var skinMat = new Material(vmShader);
             skinMat.name = "Skin";
-            skinMat.mainTexture = skinMap;
-            if (skinMat.HasProperty("_BaseMap")) skinMat.SetTexture("_BaseMap", skinMap);
+            string skinBound = SetMap(skinMat, skinMap);
             if (skinNor != null && skinMat.HasProperty("_BumpMap")) { skinMat.SetTexture("_BumpMap", skinNor); skinMat.EnableKeyword("_NORMALMAP"); }
             if (skinMat.HasProperty("_Metallic")) skinMat.SetFloat("_Metallic", 0f);
             if (skinMat.HasProperty("_Glossiness")) skinMat.SetFloat("_Glossiness", 0.18f);
@@ -509,8 +546,7 @@ public class HandsRig : MonoBehaviour
 
             var gunMat = new Material(vmShader);
             gunMat.name = "Gun";
-            gunMat.mainTexture = gunMap;
-            if (gunMat.HasProperty("_BaseMap")) gunMat.SetTexture("_BaseMap", gunMap);
+            string gunBound = SetMap(gunMat, gunMap);
             if (gunNor != null && gunMat.HasProperty("_BumpMap")) { gunMat.SetTexture("_BumpMap", gunNor); gunMat.EnableKeyword("_NORMALMAP"); }
             if (gunMat.HasProperty("_Metallic")) gunMat.SetFloat("_Metallic", 0.2f);
             if (gunMat.HasProperty("_Glossiness")) gunMat.SetFloat("_Glossiness", 0.45f);
@@ -532,7 +568,8 @@ public class HandsRig : MonoBehaviour
                 built++;
             }
             if (armMat == null) armMat = skinMat;
-            texInfo = "TEX arms " + MapName(skinMap) + " gun " + MapName(gunMap) + " | " + vmShader.name;
+            texInfo = "TEX arms " + MapName(skinMap) + " " + TexSize(skinTex) + " gun " + MapName(gunMap) + " " + TexSize(gunTex)
+                    + " | " + vmShader.name + " | " + skinBound + " / " + gunBound;
             Log("HANDS: material set on " + built + " renderers, shader " + vmShader.name
                 + ", arm map " + MapName(skinMap) + ", gun map " + MapName(gunMap));
         }
@@ -1016,6 +1053,10 @@ public class HandsRig : MonoBehaviour
     // scale node's frame, so every scale above the model is already divided out. The build-time estimate
     // multiplies the mesh bounds by the hierarchy scale and is only a starting point for a skinned mesh,
     // so this runs a frame in, after the first skinning and after the retarget, and then three more times.
+    // an AK-74M with the stock out, in metres. The number the viewmodel is scaled to, instead of a metre
+    // that made every rifle the same wrong length.
+    const float RifleLen = 0.94f;
+
     void CheckDrawnSize()
     {
         var gunBody = LongestGun();
@@ -1035,15 +1076,18 @@ public class HandsRig : MonoBehaviour
             sizeInfo = "LEN model " + modelLen.ToString("F2") + "m too small to scale from";
             return;
         }
-        // one metre of rifle in the model, whatever the scene scale says. The drawn length is the model
-        // length times every scale above it, so correcting the model is the only form of this that stays
-        // right when a parent scale changes.
-        modelScale = Mathf.Clamp(1f / modelLen, 0.0002f, 8f);
+        // The drawn length is the model length times every scale above it, so correcting the model is the
+        // only form of this that stays right when a parent scale changes.
+        // THE RIFLE'S REAL LENGTH, NOT ONE METRE. Normalising every model to 1.00 m stretched the AK-74M by
+        // 6% and, worse, made a rifle that is already 3.83 m in its own units read as a long blade once the
+        // arms were scaled against it. An AK-74M with the stock out is 0.94 m, and that is what the viewmodel
+        // is now scaled to.
+        modelScale = Mathf.Clamp(RifleLen / modelLen, 0.0002f, 8f);
         scaleRoot.localScale = Vector3.one * (Poses[(int)shown].scale * modelScale);
-        sizeInfo = "LEN " + Short(gunBody.name) + " model " + modelLen.ToString("F2") + "m -> 1.00m, rig x"
+        sizeInfo = "LEN " + Short(gunBody.name) + " model " + modelLen.ToString("F2") + "m -> " + RifleLen.ToString("F2") + "m, rig x"
                  + rigK.ToString("F2") + ", scale " + modelScale.ToString("F4");
         Log("HANDS: drawn rifle (" + gunBody.name + ") " + drawn.ToString("F2") + " m in the world, rig scale " + rigK.ToString("F3")
-            + ", so the model measures " + modelLen.ToString("F2") + " m, corrected to 1.00 m (model scale "
+            + ", so the model measures " + modelLen.ToString("F2") + " m, corrected to " + RifleLen.ToString("F2") + " m (model scale "
             + modelScale.ToString("F4") + ")");
     }
 
