@@ -2937,7 +2937,7 @@ public partial class FpsGame : MonoBehaviour
         int guard = 0;
         while (used.Count < 3 && guard++ < 60 && pool.Length > 0)
         {
-            int pick = pool[Random.Range(0, pool.Length)];
+            int pick = pool[UnityEngine.Random.Range(0, pool.Length)];
             if (!used.Contains(pick)) used.Add(pick);
         }
         for (int i = 0; i < 3; i++) matchEnemyGuns[i] = used.Count > 0 ? used[i % used.Count] : 0;
@@ -2952,7 +2952,7 @@ public partial class FpsGame : MonoBehaviour
         e.awMag = new int[wpns.Length]; e.awRes = new int[wpns.Length];
         for (int i = 0; i < wpns.Length; i++) { e.awMag[i] = wpns[i].mag; e.awRes[i] = wpns[i].reserveMax; }
         e.awMag[W_KNIFE] = 1; e.awRes[W_KNIFE] = 0;
-        e.awPrimary = matchEnemyGuns[Random.Range(0, 3)];
+        e.awPrimary = matchEnemyGuns[UnityEngine.Random.Range(0, 3)];
         e.aw = e.awPrimary; e.nades = 2; e.awDraw = 0f; e.awReload = 0f;
     }
 
