@@ -14,6 +14,7 @@ public static class FpsSettings
     public static bool vignette = true;
     public static bool showFps = true;
     public static float master = 0.9f, fx = 1f, music = 0.5f, voice = 1f, sens = 1f, hud = 1f;
+    public static bool musicMute = false;   // the theme's mute, separate from its slider
     public static int maxHz = 60;
     public static int perfMode = 1;        // 0 performance, 1 balanced, 2 battery, 3 auto-detect
     // gameplay, accessibility and language options
@@ -89,6 +90,7 @@ public static class FpsSettings
         if (weaponAnim == 1 && !WeaponAnimIdeal) weaponAnim = 0;
         master = PlayerPrefs.GetFloat("master", 0.9f); fx = PlayerPrefs.GetFloat("fx", 1f);
         music = PlayerPrefs.GetFloat("music", 0.5f); voice = PlayerPrefs.GetFloat("voice", 1f);
+        musicMute = PlayerPrefs.GetInt("musicMute", 0) == 1;
         sens = PlayerPrefs.GetFloat("sens", 1f); hud = PlayerPrefs.GetFloat("hud", 1f);
         perfMode = PlayerPrefs.GetInt("perfMode", 1);
         difficulty = PlayerPrefs.GetInt("difficulty", 1); blood = PlayerPrefs.GetInt("blood", 2);
@@ -118,6 +120,7 @@ public static class FpsSettings
         PlayerPrefs.SetInt("vignette", vignette ? 1 : 0); PlayerPrefs.SetInt("showFps", showFps ? 1 : 0);
         PlayerPrefs.SetInt("weaponAnim", weaponAnim);
         PlayerPrefs.SetFloat("master", master); PlayerPrefs.SetFloat("fx", fx); PlayerPrefs.SetFloat("music", music); PlayerPrefs.SetFloat("voice", voice);
+        PlayerPrefs.SetInt("musicMute", musicMute ? 1 : 0);
         PlayerPrefs.SetFloat("sens", sens); PlayerPrefs.SetFloat("hud", hud); PlayerPrefs.SetInt("perfMode", perfMode);
         PlayerPrefs.SetInt("difficulty", difficulty); PlayerPrefs.SetInt("blood", blood);
         PlayerPrefs.SetInt("hudSize", hudSize); PlayerPrefs.SetInt("autoAim", autoAim);

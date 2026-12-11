@@ -28,6 +28,7 @@ public sealed class BlackoutTitleScreen : MonoBehaviour
 
     void Awake()
     {
+        BlackoutMusic.EnsurePlaying();   // the theme starts here and keeps playing into the match
         Screen.orientation = ScreenOrientation.LandscapeLeft;
         if (EventSystem.current == null && FindAnyObjectByType<EventSystem>() == null)
         {
