@@ -1,5 +1,8 @@
 using System.IO;
 using UnityEditor;
+// BuildReport and BuildResult live in the build reporting namespace, and the result of the build is the
+// one thing this file has to be able to read back
+using UnityEditor.Build.Reporting;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 
