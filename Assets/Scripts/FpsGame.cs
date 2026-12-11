@@ -4519,6 +4519,22 @@ public partial class FpsGame : MonoBehaviour
     }
     int lastBoom = -1, lastBoomSmall = -1;
 
+    // THE ONE HE PICKED GETS 40%. Four takes, and take 3 by ear is now explosion1, so index 0 is his
+    // and it is weighted double the others: 0, 0, 1, 2, 3. The lastBoom guard stops a 40% take landing
+    // twice running, which is the one thing that would make the set sound like a loop. PickBlast steps
+    // evenly and would make his pick one of four, so it is not used here.
+    AudioClip PickBoom()
+    {
+        if (cBoom == null || cBoom.Length == 0) return null;
+        int n = cBoom.Length;
+        int i;
+        if (n < 4) i = UnityEngine.Random.Range(0, n);
+        else { int r = UnityEngine.Random.Range(0, 5); i = r < 2 ? 0 : r - 1; }
+        if (n > 1 && i == lastBoom) i = (i + 1) % n;
+        lastBoom = i;
+        return cBoom[i];
+    }
+
     void ApplyVolumes()
     {
         AudioListener.volume = FpsSettings.master;
@@ -7555,7 +7571,8 @@ public partial class FpsGame : MonoBehaviour
     {
         // a grenade is heard across the yard, whichever side threw it
         HearNoise(p, 55f, 1.3f);
-        if (Sfx.I != null) Sfx.I.GrenadeBoom(); else PickBlast(cBoom, ref lastBoom, 1.35f);
+        if (Sfx.I != null) Sfx.I.GrenadeBoom();
+        else { var bm = PickBoom(); if (bm != null) PlayFx(bm, 1.35f); }
         if (Sfx.I != null) Sfx.I.Gibs();
         if (Vfx.Ready) Vfx.Explosion(p, new Vector3(p.x, p.y - 0.15f, p.z));
         var lg = new GameObject("BoomLight");
@@ -7687,7 +7704,7 @@ public partial class FpsGame : MonoBehaviour
         fb.GetComponent<Renderer>().sharedMaterial = matFx;
         fb.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         StartCoroutine(BoomFx(fb.transform, li));
-        PickBlast(cBoom, ref lastBoom, 1.3f);
+        { var bm = PickBoom(); if (bm != null) PlayFx(bm, 1.3f); }
         SpawnPuff(p, 8, new Color(0.2f, 0.19f, 0.18f));
         float d = Vector3.Distance(p, cam.position);
         shakeAmp = Mathf.Clamp01(1.6f - d / 15f) * 3.4f; shakeT = 0.55f;
