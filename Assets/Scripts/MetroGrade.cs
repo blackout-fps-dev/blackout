@@ -1,4 +1,3 @@
-using System.Reflection;
 using UnityEngine;
 #if UNITY_POST_PROCESSING_STACK_V2
 using UnityEngine.Rendering.PostProcessing;
@@ -239,8 +238,11 @@ public static class MetroGrade
         }
         layer.Init(res);
         layer.antialiasingMode = PostProcessLayer.Antialiasing.FastApproximateAntialiasing;
-        // dithering: this package exposes it on the layer, and the teal gradient bands on 8-bit without it
-        Dithering(layer);
+        // DITHERING IS NOT A SWITCH IN THIS PACKAGE. PostProcessLayer keeps a private Dithering effect that
+        // Init() creates and the render path runs unconditionally, so the teal gradients are already dithered
+        // on 8-bit. There is nothing to turn on and nothing to turn off, which is why this is a comment and
+        // not a line: an earlier attempt to set a "dithering" field by name was setting a bool into an
+        // object field and could only throw.
 
         // one volume, global, on its own object. The night look's volume is switched off rather than
         // stacked on top: two grades over one frame is neither of the two looks.
@@ -267,25 +269,37 @@ public static class MetroGrade
         // ---- colour grading: the measured numbers, then the LUT
         cg = p.AddSettings<ColorGrading>();
         cg.enabled.Override(true);
-        cg.tonemapper.Override(Tonemapper.ACES);
+        // THE MODE IS LDR ON PURPOSE, AND IT IS THE ONLY MODE THAT USES THE DELIVERED LUT. Read out of this
+        // package's own ColorGrading.Render: externalLut is only read when the mode is External, and that
+        // path needs 3D render textures plus compute shaders and is explicitly refused on OpenGLES3 - a
+        // phone. The HDR path builds its own log LUT from these same parameters and never looks at a user
+        // texture at all. Only the LDR path reads ldrLut, and it wants a strip whose width is the height
+        // squared: 32 x 32 = 1024, which is exactly the file that was delivered.
+        cg.gradingMode.Override(GradingMode.LowDefinitionRange);
+        cg.tonemapper.Override(Tonemapper.None);   // LDR grading: ACES over an 8-bit input is not what the numbers were measured for
         cg.postExposure.Override(-0.35f);
         cg.contrast.Override(14f);
         cg.colorFilter.Override(new Color(0.90f, 0.99f, 1.00f));
         cg.saturation.Override(-16f);
         cg.temperature.Override(-14f);
         cg.tint.Override(5f);
-        // the fields below are the ones this package version keeps non-public, so they go in by name and
-        // the report says which of them actually took. A missing name is a value that did not land, not a
-        // build that does not start.
-        LutNote = "";
-        SetEnum(cg, "gradingMode", "HighDefinitionRange");
-        SetFloat(cg, "mixerRedOutRedIn", 4f); SetFloat(cg, "mixerRedOutGreenIn", -3f); SetFloat(cg, "mixerRedOutBlueIn", -1f);
-        SetFloat(cg, "mixerGreenOutRedIn", -2f); SetFloat(cg, "mixerGreenOutGreenIn", 3f); SetFloat(cg, "mixerGreenOutBlueIn", -1f);
-        SetFloat(cg, "mixerBlueOutRedIn", -4f); SetFloat(cg, "mixerBlueOutGreenIn", 2f); SetFloat(cg, "mixerBlueOutBlueIn", 4f);
-        SetWheel(cg, "shadows", Hex(0x7FC8EA), 22f);
-        SetWheel(cg, "midtones", Hex(0xA9DCEC), 18f);
-        SetWheel(cg, "highlights", Hex(0xF4EFE2), 8f);
-        SetCurve(cg, "masterCurve", new[] { new Vector2(0f, 0.020f), new Vector2(0.12f, 0.100f), new Vector2(0.50f, 0.505f), new Vector2(1f, 0.880f) });
+        // the channel mixer is a percentage here and 100 is neutral, so the spec's +4 / -3 / -1 are 104 / 97 / 99
+        cg.mixerRedOutRedIn.Override(104f); cg.mixerRedOutGreenIn.Override(97f); cg.mixerRedOutBlueIn.Override(99f);
+        cg.mixerGreenOutRedIn.Override(98f); cg.mixerGreenOutGreenIn.Override(103f); cg.mixerGreenOutBlueIn.Override(99f);
+        cg.mixerBlueOutRedIn.Override(96f); cg.mixerBlueOutGreenIn.Override(102f); cg.mixerBlueOutBlueIn.Override(104f);
+        // the three wheels. This package has no Shadows/Midtones/Highlights wheels; its three are Lift, Gamma
+        // and Gain, which are the same three bands under the names it uses. The spec's slider (22, 18, 8) has
+        // no field of its own either, so it is carried as how far each wheel is pulled off its neutral:
+        // shadows lift off black, midtones and highlights off white.
+        Color sh = Hex(0x7FC8EA), mid = Hex(0xA9DCEC), hi = Hex(0xF4EFE2);
+        cg.lift.Override(new Vector4(sh.r * 0.22f, sh.g * 0.22f, sh.b * 0.22f, 0f));
+        cg.gamma.Override(new Vector4(Mathf.Lerp(1f, mid.r, 0.18f), Mathf.Lerp(1f, mid.g, 0.18f), Mathf.Lerp(1f, mid.b, 0.18f), 0f));
+        cg.gain.Override(new Vector4(Mathf.Lerp(1f, hi.r, 0.08f), Mathf.Lerp(1f, hi.g, 0.08f), Mathf.Lerp(1f, hi.b, 0.08f), 0f));
+        // the master curve, the four measured points
+        var mc = new AnimationCurve(
+            new Keyframe(0f, 0.020f), new Keyframe(0.12f, 0.100f),
+            new Keyframe(0.50f, 0.505f), new Keyframe(1f, 0.880f));
+        cg.masterCurve.Override(new Spline(mc, 0f, false, new Vector2(0f, 1f)));
 
         // ---- bloom: the lamps, not the sky
         bloom = p.AddSettings<Bloom>();
@@ -321,122 +335,18 @@ public static class MetroGrade
         return p;
     }
 
-    // the LUT the spec asks for is baked into the profile by the inspector, and that bake does not exist
-    // outside the editor. The delivered strip is exactly the layout this package samples, so it is handed
-    // over directly; which field took it is written into LutNote and printed with the rest.
+    // THE LUT, handed to the field this package actually reads. Not baked, not imported as a 3D texture, and
+    // no editor step: ldrLut is a 2D strip and the delivered file is that strip.
     static void ApplyLut()
     {
         lut = Resources.Load<Texture2D>("Grade/BLACKOUT_LUT_BF3Metro_32");
         if (lut == null) { LutNote = "LUT png missing from Resources/Grade"; return; }
         lut.wrapMode = TextureWrapMode.Clamp;
         lut.filterMode = FilterMode.Bilinear;
-        bool a = SetTexture(cg, "ldrLut", lut);
-        bool b = SetTexture(cg, "hdrLut", lut);
-        bool c = SetTexture(cg, "externalLut", lut);
-        LutNote = "lut " + lut.width + "x" + lut.height + " ldr=" + a + " hdr=" + b + " external=" + c;
+        cg.ldrLut.Override(lut);
+        cg.ldrLutContribution.Override(1.0f);
+        LutNote = "lut " + lut.width + "x" + lut.height + " -> ldrLut, width==height^2 "
+                + (lut.width == lut.height * lut.height) + ", contribution 1.0";
     }
 #endif
-
-    // ---- reflection helpers: names this package version may or may not expose ----------------------
-    static void SetFloat(object o, string name, float v)
-    {
-#if UNITY_POST_PROCESSING_STACK_V2
-        var f = o.GetType().GetField(name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
-        if (f == null) { LutNote += " no " + name + ";"; return; }
-        var p = f.GetValue(o);
-        var val = p != null ? p.GetType().GetProperty("value") : null;
-        if (val != null && val.CanWrite) { val.SetValue(p, v); LutNote += " " + name + " ok;"; }
-        else LutNote += " " + name + " !;";
-#endif
-    }
-
-    static void SetEnum(object o, string name, string valueName)
-    {
-#if UNITY_POST_PROCESSING_STACK_V2
-        var f = o.GetType().GetField(name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
-        if (f == null) { LutNote += " no " + name + ";"; return; }
-        var p = f.GetValue(o);
-        if (p == null) { LutNote += " " + name + " null;"; return; }
-        var vf = p.GetType().GetField("value", BindingFlags.Public | BindingFlags.Instance);
-        if (vf == null) { LutNote += " " + name + " !;"; return; }
-        var et = vf.FieldType;
-        if (!et.IsEnum) { LutNote += " " + name + " notenum;"; return; }
-        try { vf.SetValue(p, System.Enum.Parse(et, valueName)); LutNote += " " + name + " " + valueName + ";"; }
-        catch { LutNote += " " + name + " novalue;"; }
-#endif
-    }
-
-    static void SetWheel(object o, string name, Color c, float gain)
-    {
-#if UNITY_POST_PROCESSING_STACK_V2
-        var f = o.GetType().GetField(name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
-        if (f == null) { LutNote += " no " + name + ";"; return; }
-        var p = f.GetValue(o);
-        if (p == null) { LutNote += " " + name + " null;"; return; }
-        var vf = p.GetType().GetField("value", BindingFlags.Public | BindingFlags.Instance);
-        if (vf == null) { LutNote += " " + name + " !;"; return; }
-        // the wheel's colour in xyz and its slider as a fraction in w: this package has no per-wheel slider,
-        // so 22 / 18 / 8 are carried as 0.22 / 0.18 / 0.08 of full lift
-        vf.SetValue(p, new Vector4(c.r, c.g, c.b, gain / 100f));
-        LutNote += " " + name + " " + gain.ToString("0") + "%;";
-#endif
-    }
-
-    static void SetCurve(object o, string name, Vector2[] pts)
-    {
-#if UNITY_POST_PROCESSING_STACK_V2
-        var f = o.GetType().GetField(name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
-        if (f == null) { LutNote += " no " + name + ";"; return; }
-        var p = f.GetValue(o);
-        if (p == null) { LutNote += " " + name + " null;"; return; }
-        var vf = p.GetType().GetField("value", BindingFlags.Public | BindingFlags.Instance);
-        if (vf == null) { LutNote += " " + name + " !;"; return; }
-        var curve = new AnimationCurve();
-        for (int i = 0; i < pts.Length; i++) curve.AddKey(new Keyframe(pts[i].x, pts[i].y));
-        var tex = new Texture2D(256, 1, TextureFormat.RGBAFloat, false, true);
-        tex.wrapMode = TextureWrapMode.Clamp;
-        tex.filterMode = FilterMode.Bilinear;
-        var px = new Color[256];
-        for (int i = 0; i < 256; i++) { float v = curve.Evaluate(i / 255f); px[i] = new Color(v, v, v, 1f); }
-        tex.SetPixels(px); tex.Apply();
-        try
-        {
-            // this package stores the curve as its own TextureCurve, which needs the same constructor the
-            // inspector uses: the curve, its length, and whether it loops
-            var t = vf.FieldType;
-            var ctor = t.GetConstructor(new[] { typeof(AnimationCurve), typeof(int), typeof(bool), typeof(Vector2) });
-            if (ctor != null) { vf.SetValue(p, ctor.Invoke(new object[] { curve, 256, false, Vector2.zero })); LutNote += " " + name + " ok;"; }
-            else if (vf.FieldType == typeof(Texture2D)) { vf.SetValue(p, tex); LutNote += " " + name + " tex;"; }
-            else LutNote += " " + name + " notexturecurve;";
-        }
-        catch { LutNote += " " + name + " throw;"; }
-#endif
-    }
-
-    static bool SetTexture(object o, string name, Texture t)
-    {
-#if UNITY_POST_PROCESSING_STACK_V2
-        var f = o.GetType().GetField(name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
-        if (f == null) return false;
-        var p = f.GetValue(o);
-        if (p == null) return false;
-        var vf = p.GetType().GetField("value", BindingFlags.Public | BindingFlags.Instance);
-        if (vf == null) return false;
-        vf.SetValue(p, t);
-        return true;
-#else
-        return false;
-#endif
-    }
-
-    static void Dithering(object layer)
-    {
-#if UNITY_POST_PROCESSING_STACK_V2
-        var t = layer.GetType();
-        var f = t.GetField("dithering", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
-        if (f == null) { LutNote += " dithering NOFIELD;"; return; }
-        try { f.SetValue(layer, true); LutNote += " dithering on;"; }
-        catch { LutNote += " dithering throw;"; }
-#endif
-    }
 }

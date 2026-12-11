@@ -125,6 +125,7 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         // does not commit .meta files, so their import settings are whatever the build machine generates.
         // They are pinned here on every build, and the build log says what each one really became.
         try { HandsTextureImport.Run(); } catch (System.Exception e) { Debug.LogWarning("HANDSTEX: " + e.Message); }
+        try { GradeImport.Run(); } catch (System.Exception e) { Debug.LogWarning("GRADEIMPORT: " + e.Message); }
         try { BuildTemplateArmsAnimator(); } catch (System.Exception e) { Debug.LogWarning("TPLARMS: " + e.Message); }
         // the soldier's clips are not in the tree as assets: they are baked here from the Mixamo files
         // into Resources, where Models.cs looks for them by name
@@ -301,6 +302,23 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         // (no hand-written MonoBehaviour reference that can point at nothing).
         const string scenePath = "Assets/Scenes/Fps.unity";
         Directory.CreateDirectory("Assets/Scenes");
+        // THE LIGHTING SETTINGS ARE AN ASSET AND THE SCENE IS BUILT HERE, so this is the place they are set:
+        // realtime GI off and baked GI on, which is what the grade spec asks for. It is not an editor-only
+        // step - it is this file, which the build runs. The world itself is made at runtime and has no
+        // lightmaps to bake, so what this buys is that no realtime GI probes are ever created for it.
+        try
+        {
+            var ls = ScriptableObject.CreateInstance<LightingSettings>();
+            ls.name = "BlackoutLighting";
+            ls.realtimeGI = false;
+            ls.bakedGI = true;
+            const string lsPath = "Assets/Scenes/BlackoutLighting.lighting";
+            AssetDatabase.DeleteAsset(lsPath);
+            AssetDatabase.CreateAsset(ls, lsPath);
+            Lightmapping.lightingSettings = ls;
+            Debug.Log("LIGHTING: realtime GI " + ls.realtimeGI + ", baked GI " + ls.bakedGI + ", settings at " + lsPath);
+        }
+        catch (System.Exception e) { Debug.LogWarning("LIGHTING: settings not set: " + e.Message); }
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         var go = new GameObject("FpsGame");
         go.AddComponent<FpsGame>();
