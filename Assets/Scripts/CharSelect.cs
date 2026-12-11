@@ -83,8 +83,8 @@ public partial class FpsGame
         else Fill(pr, new Color(0.07f, 0.07f, 0.08f));
         // the name plate under the stage, then the line that says the stage can be turned
         var cur = Chars[Mathf.Clamp(charSel, 0, Chars.Length - 1)];
-        Txt(new Rect(pr.x, pr.yMax + H * 0.014f, pr.width, H * 0.050f), cur.name, sBig, FS(0.040f), CInk, TextAnchor.MiddleCenter);
-        Txt(new Rect(pr.x, pr.yMax + H * 0.064f, pr.width, H * 0.030f), cur.role, sSmall, FS(0.022f), CDim, TextAnchor.MiddleCenter);
+        Txt(new Rect(pr.x, pr.yMax + H * 0.014f, pr.width, H * 0.050f), Loc.ShapeCached(cur.name), sBig, FS(0.040f), CInk, TextAnchor.MiddleCenter);
+        Txt(new Rect(pr.x, pr.yMax + H * 0.064f, pr.width, H * 0.030f), Loc.ShapeCached(cur.role), sSmall, FS(0.022f), CDim, TextAnchor.MiddleCenter);
         Txt(new Rect(pr.x, H * 0.940f, pr.width, H * 0.028f), Loc.T("front.drag"), sSmall, FS(0.018f),
             new Color(1f, 1f, 1f, 0.50f), TextAnchor.MiddleCenter);
         // drag across the stage turns him
@@ -136,9 +136,9 @@ public partial class FpsGame
             float ih = th * 0.50f;
             MenuIcon(new Rect(cr.center.x - ih * 0.5f, cr.y + th * 0.5f - ih * 0.5f, ih, ih), "person",
                 new Color(1f, 1f, 1f, sel ? 0.42f : 0.26f));
-            Txt(new Rect(cr.x, cr.y + th, cr.width, tb * 0.52f), Chars[i].name, sMid, FS(chh / H * 0.095f),
+            Txt(new Rect(cr.x, cr.y + th, cr.width, tb * 0.52f), Loc.ShapeCached(Chars[i].name), sMid, FS(chh / H * 0.095f),
                 sel ? CInk : new Color(1f, 1f, 1f, 0.60f), TextAnchor.MiddleCenter);
-            Txt(new Rect(cr.x, cr.y + th + tb * 0.50f, cr.width, tb * 0.44f), Chars[i].role, sSmall, FS(chh / H * 0.060f),
+            Txt(new Rect(cr.x, cr.y + th + tb * 0.50f, cr.width, tb * 0.44f), Loc.ShapeCached(Chars[i].role), sSmall, FS(chh / H * 0.060f),
                 new Color(1f, 1f, 1f, sel ? 0.55f : 0.34f), TextAnchor.MiddleCenter);
             if (TapDownIn(cr))
             {
