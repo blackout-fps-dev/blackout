@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Rendering;
 
 // One rig for every weapon. The arms, the rifle and eight clips come from a single CC-BY model
 // (Cransh, fps_ak-74m_animations) that ships them together, so the grip is authored rather than solved.
@@ -132,6 +133,7 @@ public class HandsRig : MonoBehaviour
     // ended with, whether its colour map is really bound and how big it is, the rifle's measured length,
     // and how far the receiver sits from the eye. No logs have to come off the phone for any of it.
     Renderer armShown, gunShown;
+    Renderer[] modelRenderers;
     Quaternion handInRifle; bool handInRifleOk;
     string lightInfo = "LIGHT -";
     string texInfo = "TEX -", sizeInfo = "LEN -";
@@ -186,7 +188,9 @@ public class HandsRig : MonoBehaviour
                     + " inView " + (InView ? "Y" : "N"),
                 "ARM " + Describe(armShown),
                 "GUN " + Describe(gunShown),
+                RendererList(),
                 GunState(),
+                PipelineLine(),
                 lightInfo,
                 sizeInfo,
                 texInfo,
@@ -203,15 +207,48 @@ public class HandsRig : MonoBehaviour
         var m = r.sharedMaterial;
         if (m == null) return Short(r.name) + " NULL material";
         var t = m.mainTexture;
-        return Short(r.name) + " " + Short(m.name) + " | " + (m.shader != null ? Short(m.shader.name) : "noShader")
+        // mainTexture is only a shorthand for whichever property the shader calls its main one. Built-in
+        // Standard reads _MainTex and URP Lit reads _BaseMap, so both are asked for by name and both are
+        // printed: a material can look right in the inspector and bind nothing the shader ever samples.
+        string bind = " MT:" + Prop(m, "_MainTex") + " BM:" + Prop(m, "_BaseMap");
+        return Short(r.name) + " " + Short(m.name) + " " + (m.shader != null ? Short(m.shader.name) : "noShader")
+             + (m.shader != null && m.shader.isSupported ? " sup" : " UNSUPPORTED")
              + " | " + (t == null ? "tex NONE" : "tex " + Short(t.name) + " " + t.width + "x" + t.height + " " + FormatOf(t))
-             + (m.HasProperty("_Metallic") ? " m" + m.GetFloat("_Metallic").ToString("F2") : "");
+             + (m.HasProperty("_Metallic") ? " m" + m.GetFloat("_Metallic").ToString("F2") : "") + bind;
     }
     static string Short(string s)
     {
         if (string.IsNullOrEmpty(s)) return "?";
         return s.Length <= 16 ? s : s.Substring(0, 16);
     }
+    // Every renderer on the model with its slot count and the first material on it, because assuming one
+    // material stands for all of them is how a renderer keeps the material the import gave it.
+    string RendererList()
+    {
+        if (modelRenderers == null || modelRenderers.Length == 0) return "REND none";
+        var sb = new System.Text.StringBuilder("REND " + modelRenderers.Length + ":");
+        int n = Mathf.Min(modelRenderers.Length, 5);
+        for (int i = 0; i < n; i++)
+        {
+            var r = modelRenderers[i];
+            if (r == null) { sb.Append(" null"); continue; }
+            var ms = r.sharedMaterials;
+            sb.Append(" ").Append(Short(r.name)).Append("[").Append(ms == null ? 0 : ms.Length).Append(":");
+            if (ms != null && ms.Length > 0 && ms[0] != null) sb.Append(Short(ms[0].name));
+            sb.Append("]");
+        }
+        if (modelRenderers.Length > n) sb.Append(" +").Append(modelRenderers.Length - n);
+        return sb.ToString();
+    }
+
+    // The pipeline the build really runs and the device's graphics api: a null currentRenderPipeline is
+    // built-in, and a shader that is right on the desktop can still be unsupported here.
+    static string PipelineLine()
+    {
+        var rp = GraphicsSettings.currentRenderPipeline;
+        return "PIPE " + (rp == null ? "builtin" : Short(rp.name)) + " dev " + SystemInfo.graphicsDeviceType;
+    }
+
     // Are the rifle renderers the ones being drawn, and where does the game think they are? "en 2/2 vis 1"
     // is enabled out of found and how many the camera can see; vp is the viewport point of their box.
     string GunState()
@@ -250,6 +287,14 @@ public class HandsRig : MonoBehaviour
     {
         var t2 = t as Texture2D;
         return t2 == null ? "" : t2.format.ToString();
+    }
+    // what one named texture property holds: the map's name, "none" when the property exists and is empty,
+    // "noProp" when this shader has no such property at all
+    static string Prop(Material m, string name)
+    {
+        if (m == null || !m.HasProperty(name)) return "noProp";
+        var t = m.GetTexture(name);
+        return t == null ? "none" : Short(t.name);
     }
     static string MapName(Texture t)
     {
@@ -390,6 +435,7 @@ public class HandsRig : MonoBehaviour
         // The rifle and its magazine are separate skinned meshes on the same model. They are found by the
         // mesh or the material that names the rifle, not by the material alone: a model that arrives with
         // an empty material array still has to be recognised, and a material-name-only test missed it.
+        modelRenderers = inst.GetComponentsInChildren<Renderer>(true);
         var list = new System.Collections.Generic.List<Renderer>();
         foreach (var r0 in inst.GetComponentsInChildren<Renderer>(true))
         {

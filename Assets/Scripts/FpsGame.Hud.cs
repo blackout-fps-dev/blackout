@@ -158,12 +158,12 @@ public partial class FpsGame
         if (handsRig == null) return;
         var lines = handsRig.Diag;
         if (lines == null || lines.Length == 0) return;
-        float lh = H * 0.026f;
-        float pw = W * 0.70f;
+        float lh = H * 0.022f;
+        float pw = W * 0.94f;
         float x = W * 0.012f;
         float y = H * 0.012f + H * 0.20f + H * 0.010f;
         Fill(new Rect(x, y, pw, lh * lines.Length + H * 0.008f), new Color(0.06f, 0.06f, 0.07f, 0.80f));
-        int fs = FS(0.017f);
+        int fs = FS(0.0145f);
         for (int i = 0; i < lines.Length; i++)
         {
             Color c = i <= 2 ? new Color(1f, 0.72f, 0.25f) : new Color(0.75f, 1f, 0.8f);
