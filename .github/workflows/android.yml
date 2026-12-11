@@ -110,6 +110,7 @@ jobs:
             -e CI_PIPELINE_IID -e CI_COMMIT_SHORT_SHA \
             -e UNITY_EMAIL -e UNITY_PASSWORD \
             -e BLACKOUT_CAPTURE=trailer \
+            -e BLACKOUT_CAPTURE_MAP=CORNICHE \
             "$IMAGE" bash -lc '
               set -o pipefail
               git config --global --add safe.directory /project
