@@ -24,6 +24,10 @@ public class FPArmsRig : MonoBehaviour
     public float HipFov = 65f, AdsFov = 46f;
     public float NearClip = 0.30f;
     public float BodyHeight = 1.80f;   // the soldier is normalised to this, measured from its own renderers
+    // where in the hand the grip sits. 0 is the wrist bone, 1 is the knuckles of the middle finger: a rifle
+    // grip is in the palm, nearer the knuckles than the wrist. The two points are both read off the rig, so
+    // this is the one number in the file and it says what it means.
+    public float PalmBlend = 0.65f;
 
     Camera cam;
     GameObject soldier;
@@ -32,7 +36,8 @@ public class FPArmsRig : MonoBehaviour
     Renderer[] soldierRenders;
     Renderer[] gunRenders;
 
-    float aim, handToGrip = -1f, modelHeight = -1f, modelScale = 1f;
+    float aim, handToGrip = -1f, wristToGrip = -1f, modelHeight = -1f, modelScale = 1f;
+    string gripSource = "-";
     bool aimed, reloading, ready;
     float reloadT;
     Vector2 look, lastPos;
@@ -146,8 +151,17 @@ public class FPArmsRig : MonoBehaviour
         if (gunGrip == null) { problems.Add("the weapon has no Socket_Grip"); return; }
         if (gunMuzzle == null) { problems.Add("the weapon has no Socket_Muzzle"); return; }
 
-        // the barrel points where the camera looks, and the grip socket sits on the hand. Both are measured
-        // against the camera and the bone at this moment; neither is a number copied out of the model file.
+        // THE GRIP IS IN THE PALM, NOT ON THE WRIST BONE. RightHand is the wrist joint in every humanoid rig,
+        // so putting the grip socket there leaves the gun sitting on the forearm side of the hand. The palm
+        // point is measured between the wrist and the knuckles of the middle finger, both of which the avatar
+        // resolves by name, so nothing here is a typed offset in model space.
+        var palmBone = anim.GetBoneTransform(HumanBodyBones.RightMiddleProximal);
+        Vector3 palmPoint = palmBone != null
+            ? Vector3.Lerp(rightHand.position, palmBone.position, PalmBlend)
+            : rightHand.position + rightHand.forward * 0.07f;
+
+        // the barrel points where the camera looks, and the grip socket sits on the palm. Both are measured
+        // against the camera and the bones at this moment; neither is a number copied out of the model file.
         Vector3 axis = cam.transform.forward;
         Vector3 gunAxis = gunMuzzle.position - gunGrip.position;
         if (gunAxis.sqrMagnitude < 1e-6f) { problems.Add("the weapon's muzzle and grip are the same point"); return; }
@@ -158,9 +172,12 @@ public class FPArmsRig : MonoBehaviour
         if (gunUp.sqrMagnitude > 1e-6f && wantUp.sqrMagnitude > 1e-6f)
             weapon.rotation = Quaternion.AngleAxis(Vector3.SignedAngle(gunUp, wantUp, axis), axis) * weapon.rotation;
 
-        weapon.position += rightHand.position - gunGrip.position;
-        handToGrip = Vector3.Distance(rightHand.position, gunGrip.position);
-        Debug.Log("FPARMS: weapon is a child of " + rightHand.name + ", handToGrip " + handToGrip.ToString("F3") + " m");
+        weapon.position += palmPoint - gunGrip.position;
+        handToGrip = Vector3.Distance(palmPoint, gunGrip.position);
+        wristToGrip = Vector3.Distance(rightHand.position, gunGrip.position);
+        gripSource = palmBone != null ? "palm " + palmBone.name + " blend " + PalmBlend.ToString("F2") : "wrist + forward 0.07 m";
+        Debug.Log("FPARMS: weapon is a child of " + rightHand.name + ", grip on " + gripSource
+            + ", palm to grip " + handToGrip.ToString("F3") + " m, wrist to grip " + wristToGrip.ToString("F3") + " m");
     }
 
     void Update()
@@ -218,7 +235,9 @@ public class FPArmsRig : MonoBehaviour
                    + " | muzzle-grip " + (px < 0f ? "-" : Mathf.RoundToInt(px) + " px");
 
         string parent = weapon != null && weapon.parent != null ? weapon.parent.name : "NULL";
-        rigReport = "RIG weapon parent " + parent + "  handToGrip " + (handToGrip < 0f ? "na" : handToGrip.ToString("F2") + "m")
+        rigReport = "RIG weapon parent " + parent + "  palm-to-grip " + (handToGrip < 0f ? "na" : handToGrip.ToString("F3") + "m")
+                  + "  wrist-to-grip " + (wristToGrip < 0f ? "na" : wristToGrip.ToString("F3") + "m")
+                  + "  grip " + gripSource
                   + "  model scale " + modelScale.ToString("F3") + "  height " + modelHeight.ToString("F2") + "m";
 
         string st = "-";

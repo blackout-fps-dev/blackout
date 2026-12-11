@@ -21,6 +21,7 @@ public static class FPArmsBuild
     const string CtrlPath = ResDir + "/FPArms.controller";
     const string MaskPath = ResDir + "/FPArmsArmsOnly.mask";
     const string ClipsDir = "Assets/Mixamo/Clips";
+    const string LocalDir = "Assets/FPArmsTest/Clips";
 
     public static void BuildAndroid()
     {
@@ -113,10 +114,24 @@ public static class FPArmsBuild
 
     // the first clip in a Mixamo file. The take is often prefixed with the file name, so an exact match on
     // the bare name misses and the file is read by prefix instead.
+    // the local copy of a Mixamo file, made once. Copying the fbx leaves the original's import settings
+    // alone - Assets/Mixamo/Clips is the source SoldierAnim.cs bakes the soldier's own clips from, so its
+    // settings are not this scene's to change - and the copy sits outside Resources, so only the clips the
+    // controller references are shipped.
+    static string LocalCopy(string file)
+    {
+        string src = ClipsDir + "/" + file + ".fbx";
+        string dst = LocalDir + "/" + file + ".fbx";
+        if (!File.Exists(src)) { Debug.LogWarning("FPARMS: no " + src); return null; }
+        Directory.CreateDirectory(LocalDir);
+        if (!File.Exists(dst)) { File.Copy(src, dst); AssetDatabase.ImportAsset(dst); Debug.Log("FPARMS: copied " + file + " to " + dst); }
+        return dst;
+    }
+
     static AnimationClip Clip(string file)
     {
-        string path = ClipsDir + "/" + file + ".fbx";
-        if (!File.Exists(path)) { Debug.LogWarning("FPARMS: no " + path); return null; }
+        string path = LocalCopy(file);
+        if (path == null) return null;
         var av = SoldierAvatar();
         if (av == null) Debug.LogWarning("FPARMS: the soldier has no human avatar, the Mixamo clips cannot retarget onto it");
         else MakeHumanoid(path, av);
@@ -155,6 +170,12 @@ public static class FPArmsBuild
     // ARMS ONLY. A humanoid mask is set by body part, not by transform path: AddTransformPath does nothing
     // on a humanoid avatar, which is the trap this would otherwise fall into. The body, the head and both
     // legs are off, both arms and the fingers are on, so the clip drives the arms and nothing else.
+    //
+    // BODY IS TRUE, AND THAT IS THE POINT. Body is the hips-spine-chest chain. With it false those bones do
+    // not move, so they stay in the bind pose, which on a Mixamo rig is a T-pose: the arms would then be
+    // animated off a T-posed torso and the hands would swing out to the sides instead of forward. The torso
+    // is kept out of the frame by the camera's near plane, not by the mask. Head, both legs and the root are
+    // off, so nothing above the collar or below the chest moves.
     static AvatarMask ArmsOnlyMask()
     {
         var mask = AssetDatabase.LoadAssetAtPath<AvatarMask>(MaskPath);
@@ -164,7 +185,7 @@ public static class FPArmsBuild
             AssetDatabase.CreateAsset(mask, MaskPath);
         }
         mask.SetHumanoidBodyPart(AvatarMaskBodyPart.Root, false);
-        mask.SetHumanoidBodyPart(AvatarMaskBodyPart.Body, false);
+        mask.SetHumanoidBodyPart(AvatarMaskBodyPart.Body, true);
         mask.SetHumanoidBodyPart(AvatarMaskBodyPart.Head, false);
         mask.SetHumanoidBodyPart(AvatarMaskBodyPart.LeftLeg, false);
         mask.SetHumanoidBodyPart(AvatarMaskBodyPart.RightLeg, false);
@@ -174,7 +195,7 @@ public static class FPArmsBuild
         mask.SetHumanoidBodyPart(AvatarMaskBodyPart.RightFingers, true);
         EditorUtility.SetDirty(mask);
         AssetDatabase.SaveAssets();
-        Debug.Log("FPARMS: mask written, body/head/legs off, arms and fingers on");
+        Debug.Log("FPARMS: mask written, root/head/legs off, body and both arms and fingers on");
         return mask;
     }
 
