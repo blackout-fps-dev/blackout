@@ -1,0 +1,300 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+// THE MIXAMO VIEWMODEL, ALONE.
+//
+// The hand-built rig is gone from this scene on purpose. Nothing here poses an arm: the arms are the
+// game's own soldier, the animation is a Mixamo clip played by an Animator, and the weapon is a child of
+// the right hand bone. If the hand moves, the weapon moves, because it is inside the hand.
+//
+// Four things this file does, and nothing else:
+//   1. instantiate Models/Soldier/swat_guy_clean, which carries a valid human avatar (Models.cs checks the
+//      same three things before it uses it),
+//   2. drive it with a controller whose only layer is masked to the arms,
+//   3. put the weapon under the right hand bone and line its grip socket up with that bone,
+//   4. print the numbers that say whether any of that worked.
+//
+// THE NEAR PLANE IS THE ARM-ONLY TRICK. The soldier is one skinned mesh: an avatar mask decides which
+// BONES the clip drives, it cannot decide which part of the mesh is drawn. What keeps the chest and legs
+// out of the frame is the camera's near plane: the camera sits at the head, the torso is behind it, and at
+// 0.30 m only the forearms and hands reach into view. That is why NearClip is a number on this component
+// and not 0.01.
+public class FPArmsRig : MonoBehaviour
+{
+    public float HipFov = 65f, AdsFov = 46f;
+    public float NearClip = 0.30f;
+    public float BodyHeight = 1.80f;   // the soldier is normalised to this, measured from its own renderers
+
+    Camera cam;
+    GameObject soldier;
+    Animator anim;
+    Transform weapon, gunGrip, gunMuzzle, rightHand, head;
+    Renderer[] soldierRenders;
+    Renderer[] gunRenders;
+
+    float aim, handToGrip = -1f, modelHeight = -1f, modelScale = 1f;
+    bool aimed, reloading, ready;
+    float reloadT;
+    Vector2 look, lastPos;
+    string stateReport = "-", sizeReport = "-", rigReport = "-", animReport = "-", handReport = "-";
+    readonly List<string> problems = new List<string>();
+
+    void Start()
+    {
+        Application.targetFrameRate = 60;
+        cam = GetComponentInChildren<Camera>(true);
+        if (cam == null) { problems.Add("no camera in the scene"); return; }
+        cam.nearClipPlane = NearClip;
+        cam.fieldOfView = HipFov;
+
+        var key = new GameObject("Key").AddComponent<Light>();
+        key.type = LightType.Directional; key.intensity = 1.1f; key.color = new Color(1f, 0.96f, 0.90f);
+        key.transform.rotation = Quaternion.Euler(35f, -140f, 0f);
+        var fill = new GameObject("Fill").AddComponent<Light>();
+        fill.type = LightType.Directional; fill.intensity = 0.4f; fill.color = new Color(0.6f, 0.72f, 0.9f);
+        fill.transform.rotation = Quaternion.Euler(-10f, 40f, 0f);
+
+        var wall = GameObject.CreatePrimitive(PrimitiveType.Quad);
+        wall.name = "Wall";
+        Destroy(wall.GetComponent<Collider>());
+        wall.transform.SetParent(transform, false);
+        wall.transform.position = new Vector3(0f, 0f, 1.6f);
+        wall.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+        wall.transform.localScale = new Vector3(4f, 3f, 1f);
+
+        BuildArms();
+        if (ready) BuildWeapon();
+        Report();
+    }
+
+    // 1 and 2: the soldier, its animator, and the arms-only controller
+    void BuildArms()
+    {
+        var prefab = Resources.Load<GameObject>("Models/Soldier/swat_guy_clean");
+        if (prefab == null) { problems.Add("Models/Soldier/swat_guy_clean is not in Resources"); return; }
+        soldier = Instantiate(prefab);
+        soldier.name = "FP_Soldier";
+        soldier.transform.SetParent(cam.transform, false);
+        soldier.transform.localPosition = Vector3.zero;
+        soldier.transform.localRotation = Quaternion.identity;
+
+        anim = soldier.GetComponentInChildren<Animator>();
+        if (anim == null) { problems.Add("the soldier has no Animator"); return; }
+        if (anim.avatar == null || !anim.avatar.isValid || !anim.avatar.isHuman)
+        {
+            problems.Add("the soldier's avatar is not a valid human avatar, so no humanoid clip can drive it");
+            return;
+        }
+
+        var ctrl = Resources.Load<RuntimeAnimatorController>("FPArms/FPArms");
+        if (ctrl == null) { problems.Add("Resources/FPArms/FPArms.controller is missing, the build step did not write it"); return; }
+        anim.runtimeAnimatorController = ctrl;
+        anim.applyRootMotion = false;
+        anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+
+        rightHand = anim.GetBoneTransform(HumanBodyBones.RightHand);
+        head = anim.GetBoneTransform(HumanBodyBones.Head);
+        if (rightHand == null) { problems.Add("the avatar resolved no RightHand bone"); return; }
+        if (head == null) { problems.Add("the avatar resolved no Head bone"); return; }
+
+        // the soldier is normalised to a human height, measured from its own renderers. Mixamo files arrive
+        // at whatever unit their author used, and an arm that is 100x too big is the same picture as an arm
+        // that is missing.
+        soldierRenders = soldier.GetComponentsInChildren<Renderer>(true);
+        float tall = 0f;
+        foreach (var r in soldierRenders) if (r != null) tall = Mathf.Max(tall, r.bounds.size.y);
+        modelHeight = tall;
+        if (tall > 0.05f)
+        {
+            modelScale = BodyHeight / tall;
+            soldier.transform.localScale = Vector3.one * modelScale;
+        }
+        else problems.Add("the soldier measured " + tall.ToString("F2") + " m tall, too small to normalise");
+
+        // the head goes to the eye, the same way the old rig placed its Head_Cam: measured, not typed
+        Vector3 headLocal = soldier.transform.InverseTransformPoint(head.position);
+        soldier.transform.localPosition = -(Vector3.Scale(headLocal, soldier.transform.localScale));
+
+        // the legs and the head are collapsed rather than hidden: one skinned mesh cannot be cut, and a
+        // shin drawn at the bottom of the frame reads as a second person in the shot
+        foreach (var b in new[] { HumanBodyBones.LeftUpLeg, HumanBodyBones.RightUpLeg, HumanBodyBones.LeftFoot, HumanBodyBones.RightFoot, HumanBodyBones.Head })
+        {
+            var t = anim.GetBoneTransform(b);
+            if (t != null) t.localScale = Vector3.one * 0.001f;
+        }
+
+        anim.Play("idle", 0, 0f);
+        ready = true;
+        Debug.Log("FPARMS: soldier up, scale " + modelScale.ToString("F3") + " (measured " + modelHeight.ToString("F2")
+            + " m tall), right hand " + rightHand.name + ", head " + head.name + ", near " + NearClip.ToString("F2") + " m");
+    }
+
+    // 3: the weapon is a child of the right hand bone, and its grip socket is put on that bone
+    void BuildWeapon()
+    {
+        var prefab = Resources.Load<GameObject>("ViewmodelTest/gun_rifle_ak47_akm");
+        if (prefab == null) { problems.Add("ViewmodelTest/gun_rifle_ak47_akm is not in Resources"); return; }
+        var go = Instantiate(prefab, rightHand, false);
+        go.name = "FP_Weapon";
+        weapon = go.transform;
+        gunRenders = weapon.GetComponentsInChildren<Renderer>(true);
+        foreach (var c in weapon.GetComponentsInChildren<Collider>(true)) c.enabled = false;
+        foreach (var rb in weapon.GetComponentsInChildren<Rigidbody>(true)) { rb.isKinematic = true; rb.detectCollisions = false; }
+
+        gunGrip = Find(weapon, "Socket_Grip");
+        gunMuzzle = Find(weapon, "Socket_Muzzle");
+        if (gunGrip == null) { problems.Add("the weapon has no Socket_Grip"); return; }
+        if (gunMuzzle == null) { problems.Add("the weapon has no Socket_Muzzle"); return; }
+
+        // the barrel points where the camera looks, and the grip socket sits on the hand. Both are measured
+        // against the camera and the bone at this moment; neither is a number copied out of the model file.
+        Vector3 axis = cam.transform.forward;
+        Vector3 gunAxis = gunMuzzle.position - gunGrip.position;
+        if (gunAxis.sqrMagnitude < 1e-6f) { problems.Add("the weapon's muzzle and grip are the same point"); return; }
+        weapon.rotation = Quaternion.FromToRotation(gunAxis.normalized, axis) * weapon.rotation;
+
+        Vector3 gunUp = Vector3.ProjectOnPlane(weapon.up, axis);
+        Vector3 wantUp = Vector3.ProjectOnPlane(cam.transform.up, axis);
+        if (gunUp.sqrMagnitude > 1e-6f && wantUp.sqrMagnitude > 1e-6f)
+            weapon.rotation = Quaternion.AngleAxis(Vector3.SignedAngle(gunUp, wantUp, axis), axis) * weapon.rotation;
+
+        weapon.position += rightHand.position - gunGrip.position;
+        handToGrip = Vector3.Distance(rightHand.position, gunGrip.position);
+        Debug.Log("FPARMS: weapon is a child of " + rightHand.name + ", handToGrip " + handToGrip.ToString("F3") + " m");
+    }
+
+    void Update()
+    {
+        if (Input.touchCount > 0)
+        {
+            var t = Input.GetTouch(0);
+            if (t.phase == TouchPhase.Began)
+            {
+                lastPos = t.position;
+                if (t.position.x > Screen.width * 0.5f) StartReload();
+                else aimed = !aimed;
+            }
+            else if (t.phase == TouchPhase.Moved)
+            {
+                Vector2 d = (t.position - lastPos) / Screen.height;
+                lastPos = t.position;
+                look.y += d.x * 60f; look.x -= d.y * 60f;
+                look.x = Mathf.Clamp(look.x, -30f, 30f);
+            }
+        }
+        cam.transform.localRotation = Quaternion.Euler(look.x, look.y, 0f);
+        aim = Mathf.MoveTowards(aim, aimed ? 1f : 0f, Time.deltaTime * 6f);
+        cam.fieldOfView = Mathf.Lerp(HipFov, AdsFov, aim);
+
+        if (reloading)
+        {
+            reloadT -= Time.deltaTime;
+            if (reloadT <= 0f) { reloading = false; if (ready) anim.Play("idle", 0, 0f); }
+        }
+        if (Time.frameCount % 15 == 0) Report();
+    }
+
+    void StartReload()
+    {
+        if (!ready) return;
+        reloading = true; reloadT = 1.6f;
+        anim.Play("reload", 0, 0f);
+    }
+
+    void Report()
+    {
+        stateReport = "fov " + cam.fieldOfView.ToString("F0") + "  near " + cam.nearClipPlane.ToString("F2")
+                    + "m  screen " + Screen.width + "x" + Screen.height;
+        float px = -1f;
+        if (gunMuzzle != null && gunGrip != null)
+        {
+            Vector3 a = cam.WorldToScreenPoint(gunMuzzle.position), b = cam.WorldToScreenPoint(gunGrip.position);
+            if (a.z > 0f && b.z > 0f) px = Vector2.Distance(a, b);
+        }
+        float gw, gh; bool gok = ProjectBox(gunRenders, out gw, out gh);
+        float hw, hh; bool hok = ProjectBox(soldierRenders, out hw, out hh);
+        sizeReport = "GUN " + (gok ? Mathf.RoundToInt(gw) + "x" + Mathf.RoundToInt(gh) + " px " + Mathf.RoundToInt(gw / Screen.width * 100f) + "% wide" : "-")
+                   + " | BODY " + (hok ? Mathf.RoundToInt(hw) + " px " + Mathf.RoundToInt(hw / Screen.width * 100f) + "% wide" : "-")
+                   + " | muzzle-grip " + (px < 0f ? "-" : Mathf.RoundToInt(px) + " px");
+
+        string parent = weapon != null && weapon.parent != null ? weapon.parent.name : "NULL";
+        rigReport = "RIG weapon parent " + parent + "  handToGrip " + (handToGrip < 0f ? "na" : handToGrip.ToString("F2") + "m")
+                  + "  model scale " + modelScale.ToString("F3") + "  height " + modelHeight.ToString("F2") + "m";
+
+        string st = "-";
+        if (anim != null && anim.runtimeAnimatorController != null)
+        {
+            var inf = anim.GetCurrentAnimatorStateInfo(0);
+            st = (inf.IsName("idle") ? "idle" : inf.IsName("shoot") ? "shoot" : inf.IsName("reload") ? "reload" : "?") + " " + inf.normalizedTime.ToString("F2");
+        }
+        animReport = "ANIM " + (anim != null ? (anim.runtimeAnimatorController != null ? anim.runtimeAnimatorController.name : "NO CONTROLLER") : "no animator")
+                   + "  state " + st + "  avatar human " + (anim != null && anim.avatar != null && anim.avatar.isHuman);
+
+        handReport = "HAND " + (rightHand != null ? rightHand.name + " " + rightHand.position.ToString("F2") : "none")
+                   + "  renders " + (soldierRenders == null ? 0 : soldierRenders.Length)
+                   + "  gun renders " + (gunRenders == null ? 0 : gunRenders.Length);
+    }
+
+    bool ProjectBox(Renderer[] rs, out float w, out float h)
+    {
+        w = 0f; h = 0f;
+        if (rs == null || cam == null) return false;
+        bool any = false; Bounds b = new Bounds();
+        for (int i = 0; i < rs.Length; i++)
+        {
+            var r = rs[i];
+            if (r == null || !r.enabled || !r.gameObject.activeInHierarchy) continue;
+            if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
+        }
+        if (!any) return false;
+        float minX = float.MaxValue, maxX = float.MinValue, minY = float.MaxValue, maxY = float.MinValue;
+        int used = 0;
+        for (int i = 0; i < 8; i++)
+        {
+            Vector3 p = b.center + new Vector3((i & 1) == 0 ? -b.extents.x : b.extents.x,
+                                               (i & 2) == 0 ? -b.extents.y : b.extents.y,
+                                               (i & 4) == 0 ? -b.extents.z : b.extents.z);
+            Vector3 sp = cam.WorldToScreenPoint(p);
+            if (sp.z <= 0f) continue;
+            used++;
+            minX = Mathf.Min(minX, sp.x); maxX = Mathf.Max(maxX, sp.x);
+            minY = Mathf.Min(minY, sp.y); maxY = Mathf.Max(maxY, sp.y);
+        }
+        if (used < 2) return false;
+        w = Mathf.Max(0f, Mathf.Clamp(maxX, 0f, Screen.width) - Mathf.Clamp(minX, 0f, Screen.width));
+        h = Mathf.Max(0f, Mathf.Clamp(maxY, 0f, Screen.height) - Mathf.Clamp(minY, 0f, Screen.height));
+        return true;
+    }
+
+    static Transform Find(Transform root, string name)
+    {
+        if (root == null) return null;
+        if (root.name == name) return root;
+        for (int i = 0; i < root.childCount; i++)
+        {
+            var r = Find(root.GetChild(i), name);
+            if (r != null) return r;
+        }
+        return null;
+    }
+
+    void OnGUI()
+    {
+        var st = new GUIStyle(GUI.skin.label);
+        st.fontSize = Mathf.Max(14, Screen.height / 40);
+        st.normal.textColor = Color.white;
+        float y = 10f, h = st.fontSize + 6f;
+        GUI.Label(new Rect(10, y, Screen.width - 20, h), "BLACKOUT mixamo viewmodel", st); y += h * 1.2f;
+        foreach (var line in new[] { stateReport, sizeReport, rigReport, animReport, handReport })
+        {
+            GUI.Label(new Rect(10, y, Screen.width - 20, h), line, st); y += h;
+        }
+        if (problems.Count > 0)
+        {
+            st.normal.textColor = new Color(1f, 0.45f, 0.35f);
+            for (int i = 0; i < problems.Count; i++) { GUI.Label(new Rect(10, y, Screen.width - 20, h), "! " + problems[i], st); y += h; }
+        }
+        st.normal.textColor = new Color(1f, 0.9f, 0.6f);
+        GUI.Label(new Rect(10, Screen.height - h * 2f, Screen.width - 20, h), "left half: aim   right half: reload   drag: look", st);
+    }
+}
