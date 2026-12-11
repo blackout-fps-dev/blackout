@@ -28,22 +28,26 @@ jobs:
           df -h /
       - name: pull the unity editor image
         run: docker pull "$IMAGE"
-      # RESTORE ONLY, NEVER SAVE. This job runs no build, so the Library it produces has assets imported with
-      # default settings: icon_master.png lands here without Read/Write, the game's prepare reads it with
-      # GetPixels32, and the apk job that restores this cache dies with "texture data is either not readable".
-      # That is exactly what happened on run 48787370957. This job may use a cache; it may not write one.
-      - uses: actions/cache/restore@v4
-        with:
-          path: Library
-          key: vm-library-${{ hashFiles('Packages/manifest.json', 'ProjectSettings/ProjectVersion.txt') }}
-          restore-keys: vm-library-
+      # NO CACHE HERE AT ALL, IN EITHER DIRECTION. This job runs no build, so any Library it writes has assets
+      # imported with default settings: icon_master.png landed without Read/Write, the game's prepare read it
+      # with GetPixels32, and the apk job that restored that cache died with "texture data is either not
+      # readable" (run 48787370957). A check that is meant to be read-only must not leave a trace, so it also
+      # does not read a cache it could confuse itself with.
       - name: compile every script, build nothing
         env:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         run: |
+          # A THROWAWAY COPY, AND WITHOUT THE ART. The check needs the scripts and the project settings, not
+          # 700 MB of models and textures, and it must not import a single asset into anything the build reads.
+          # Assets/Branding is left out entirely: it is the icon the last failure came from.
+          rm -rf /tmp/cc && mkdir -p /tmp/cc
+          rsync -a --exclude Library --exclude Builds --exclude .git --exclude Temp ./ /tmp/cc/
+          rm -rf /tmp/cc/Assets/Branding
+          mkdir -p /tmp/cc/Builds
+          echo "compile copy: $(du -sh /tmp/cc | cut -f1), branding removed"
           docker run --rm --user root \
-            -v "$PWD:/project" -w /project \
+            -v /tmp/cc:/project -w /project \
             -e UNITY_EMAIL -e UNITY_PASSWORD \
             "$IMAGE" bash -lc '
               set -o pipefail
@@ -70,7 +74,7 @@ jobs:
         if: always()
         with:
           name: compile-log
-          path: Builds/compile.log
+          path: /tmp/cc/Builds/compile.log
 
   apk:
     needs: compile
