@@ -367,7 +367,7 @@ namespace Blackout.Destruction
                     ? new Vector3(Mathf.Sign(centre.x - hit.x), 0f, 0f)
                     : new Vector3(0f, 0f, Mathf.Sign(centre.z - hit.z));
                 if (dir.sqrMagnitude < 0.5f) dir = Vector3.forward;
-                DropBox(q.mat, centre + off, Quaternion.Euler(Random.Range(-20f, 20f), Random.Range(0f, 360f), Random.Range(-20f, 20f)),
+                BlackoutRubble.DropBox(q.mat, centre + off, Quaternion.Euler(Random.Range(-20f, 20f), Random.Range(0f, 360f), Random.Range(-20f, 20f)),
                         new Vector3(w, h, 0.03f), dir * Random.Range(0.8f, 1.8f) + Vector3.down * 0.2f,
                         Random.insideUnitSphere * 6f);
             }
