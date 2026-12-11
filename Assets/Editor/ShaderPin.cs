@@ -18,7 +18,10 @@ public static class ShaderPin
     // the same order ViewShader() tries them in: Standard first, then what a phone build can be relied on
     static readonly string[] Pin =
     {
-        "Standard", "Legacy Shaders/Diffuse", "Mobile/Diffuse", "Unlit/Texture", "Sprites/Default"
+        "Standard", "Legacy Shaders/Diffuse", "Mobile/Diffuse", "Unlit/Texture", "Sprites/Default",
+        // the weapon models come in through glTFast at runtime, and glTFast builds its materials on these by
+        // name: a shader only reached that way is exactly the one a build may strip
+        "glTF/PbrMetallicRoughness", "glTF/PbrSpecularGlossiness", "glTF/Unlit"
     };
 
     public static void Run()

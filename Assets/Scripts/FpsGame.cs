@@ -1603,6 +1603,12 @@ public partial class FpsGame : MonoBehaviour
         weapon.localPosition = new Vector3(0.22f, -0.22f, 0.45f);
         ApplyAttachments();
         BuildWeaponModel(0);
+        // a model that finishes loading rebuilds the weapon only if it is the one in the hands
+        WeaponModels.Loaded = id =>
+        {
+            if (weapon == null) return;
+            if (curW >= 0 && curW < WeaponCatalog.Count && WeaponCatalog.All[curW].modelKey == id) BuildWeaponModel(curW);
+        };
         BuildArms();
         // the unified grip rig takes over the viewmodel when the CC-BY hands model is in the build
         try { handsRig = HandsRig.Attach(cam); }
@@ -5791,7 +5797,47 @@ public partial class FpsGame : MonoBehaviour
         foreNow = gripNow + new Vector3(0f, 0.035f, 0.30f);
         Vector3 muz = gripNow + new Vector3(0f, 0.10f, 0.50f);
         bool real = false;
-        if (w == 4)
+        // THE PACK MODEL COMES FIRST, WHEN THIS WEAPON HAS ONE. It is a .glb in StreamingAssets, loaded on
+        // demand; if it is not resident yet the load starts here and the code-built mesh stands in for the
+        // frames until it lands, so the hands are never empty. When it does land, WeaponModels.Loaded brings
+        // us back here for the weapon in hand.
+        var def = (w >= 0 && w < WeaponCatalog.Count) ? WeaponCatalog.All[w] : null;
+        if (def != null && !string.IsNullOrEmpty(def.modelKey))
+        {
+            if (WeaponModels.Ensure(def.modelKey))
+            {
+                var pg = WeaponModels.Spawn(def.modelKey, weapon);
+                if (pg != null)
+                {
+                    // FitGun puts the measured grip on the grip point and aligns the barrel to the weapon
+                    // object, which is what makes the pack's own pivot (grip, receiver, or forward of it on
+                    // the RPG) irrelevant. The pack's sockets then give the exact muzzle and handguard.
+                    var rig = Models.FitGun(pg, weapon, def.len, gripNow);
+                    gripNow = rig.grip; foreNow = rig.fore; muz = rig.muzzle;
+                    var mn = WeaponModels.Find(pg.transform, "Socket_Muzzle");
+                    if (mn != null) muz = weapon.InverseTransformPoint(mn.position);
+                    var hg = WeaponModels.Find(pg.transform, "Socket_Handguard");
+                    if (hg != null) foreNow = weapon.InverseTransformPoint(hg.position);
+                    if (!Progress.Plain)
+                    {
+                        var tint = Progress.GunTint();
+                        foreach (var r in pg.GetComponentsInChildren<Renderer>())
+                        {
+                            var arr = r.materials;
+                            for (int i = 0; i < arr.Length; i++)
+                                if (arr[i] != null && arr[i].HasProperty("_Color"))
+                                    arr[i].color = new Color(arr[i].color.r * tint.r, arr[i].color.g * tint.g, arr[i].color.b * tint.b);
+                            r.materials = arr;
+                        }
+                    }
+                    real = true;
+                    Debug.Log("WEAPON: " + def.id + " drawn from " + def.modelKey + ", grip " + gripNow.ToString("F3") + ", muzzle " + muz.ToString("F3"));
+                }
+            }
+            else if (!WeaponModels.Busy(def.modelKey))
+                Debug.LogWarning("WEAPON: " + def.modelKey + " not resident and not loading, code mesh stands in");
+        }
+        if (!real && w == 4)
         {
             var kpf = Resources.Load<GameObject>("Models/Guns/Knife");
             if (kpf != null)
@@ -5822,7 +5868,7 @@ public partial class FpsGame : MonoBehaviour
                 muz = new Vector3(0f, 0.02f, 0.36f);
             }
         }
-        else
+        else if (!real)
         {
             var pf = Resources.Load<GameObject>("Models/Guns/" + GunModel[w]);
             if (pf != null)
