@@ -24,6 +24,13 @@ public class ViewmodelRig : MonoBehaviour
 {
     public float HipFov = 65f, AdsFov = 46f;
 
+    // THE FRAME THIS SCENE AIMS AT, AS NUMBERS. A first-person weapon reads as one when it is about two
+    // fifths of the screen's width and sits low and to the right of centre. Those are targets for the fit
+    // below, and the fit prints what it measured before and after, so the next build is judged by the
+    // overlay and not by an impression of a video.
+    const float TargetGunWidthFrac = 0.42f;
+    const float TargetCentreX = 0.60f, TargetCentreY = 0.36f;
+
     Camera cam;
     Transform hands, gun, gripNode, muzzleNode, stockNode;
     Renderer[] gunRenders, handRenders;
@@ -37,6 +44,14 @@ public class ViewmodelRig : MonoBehaviour
     Vector3 lastPos;
     string matReport = "-", shaderReport = "-", sizeReport = "-", geoReport = "-", handsSource = "none";
     float pxHip = -1f, pxAds = -1f;
+    // the fit, measured: what the two assets really measure, what the arms were scaled by, and the on-screen
+    // box of the gun and of the hands before and after
+    float rawModelRifleLen = -1f, handsScaleApplied = 1f;
+    float pxBefore = -1f, handPxBeforeW = -1f, handPxBeforeH = -1f;
+    float pxAfter = -1f, handPxAfterW = -1f, handPxAfterH = -1f;
+    int fitFrame;
+    bool fitDone;
+    string boxReport = "-", fitReport = "-";
     readonly List<string> problems = new List<string>();
 
     void Start()
@@ -77,6 +92,9 @@ public class ViewmodelRig : MonoBehaviour
 
         BuildHands();
         BuildGun();
+        // the arms are normalised against the rifle before anything is placed: an arms model at its authored
+        // scale is three times the size of the gun in this scene, and no placement can fix that
+        NormalizeHands();
         PlaceHip();
         Report();
     }
@@ -95,19 +113,24 @@ public class ViewmodelRig : MonoBehaviour
         go.name = "Hands";
         hands = go.transform;
         hands.SetParent(transform, false);
-        // the model carries its own camera node, the way the AK rig does: the node goes where the eye is
-        var camNode = Find(hands, "Head_Cam");
-        if (camNode != null)
+        AlignHands();
+        // THE MODEL'S OWN RIFLE, MEASURED BEFORE IT IS HIDDEN. Its length is the only honest thing to
+        // normalise the arms against, because it was authored in the same rig as the hands. It is measured
+        // here, while it is still drawn, and the number goes to the overlay.
+        float rawLen = 0f;
+        foreach (var r in hands.GetComponentsInChildren<Renderer>(true))
         {
-            Vector3 off = hands.InverseTransformPoint(camNode.position);
-            hands.rotation = cam.transform.rotation * Quaternion.Inverse(camNode.rotation);
-            hands.position = cam.transform.position - hands.rotation * off;
+            if (r == null || !IsRifleMesh(r)) continue;
+            var sz = r.bounds.size;
+            rawLen = Mathf.Max(rawLen, Mathf.Max(sz.x, Mathf.Max(sz.y, sz.z)));
         }
-        else problems.Add("hands have no Head_Cam node, placed at the camera origin");
-        // the model's own rifle leaves the frame: the hands are the subject and the gun is the pack's
+        rawModelRifleLen = rawLen;
+        // AND IT LEAVES THE FRAME. The imported objects are called Object_97 and Object_99, so the old test -
+        // the object's name starting with "Rif" - hid nothing at all, and what the phone showed was this
+        // model's own rifle, 2.76 m long, standing beside the pack gun. It is recognised by its mesh now.
         int hidden = 0;
         foreach (var r in hands.GetComponentsInChildren<Renderer>(true))
-            if (r.gameObject.name.StartsWith("Rif")) { r.gameObject.SetActive(false); hidden++; }
+            if (r != null && IsRifleMesh(r)) { r.gameObject.SetActive(false); hidden++; }
         handRenders = hands.GetComponentsInChildren<Renderer>(true);
         var skin = Resources.Load<Material>("ViewmodelTest/ViewmodelHands");
         if (skin == null) problems.Add("ViewmodelHands.mat missing");
@@ -156,12 +179,18 @@ public class ViewmodelRig : MonoBehaviour
     void PlaceHip()
     {
         if (gripNode == null || muzzleNode == null) return;
-        gun.position = cam.transform.position + cam.transform.forward * 0.34f + cam.transform.right * 0.06f + cam.transform.up * -0.06f;
+        // THE GRIP SOCKET GOES TO THE HAND, not to a point in space beside it. The model's right-hand bone is
+        // where its own rifle's grip was, so putting the pack gun's grip socket there is what makes the hand
+        // hold this weapon instead of floating next to it.
+        var handBone = FindPrefix(hands, "Hand_R");
+        Vector3 gripAt = handBone != null ? handBone.position
+                       : cam.transform.position + cam.transform.forward * 0.34f + cam.transform.right * 0.06f;
         Vector3 bore = muzzleNode.position - gripNode.position;
         gun.rotation = Quaternion.FromToRotation(bore.normalized, cam.transform.forward) * gun.rotation;
-        gun.position += cam.transform.position + cam.transform.forward * 0.34f - gripNode.position;
+        gun.position += gripAt - gripNode.position;
         gunHipPos = gun.position; gunHipRot = gun.rotation;
-        gunAdsPos = cam.transform.position + cam.transform.forward * 0.24f;
+        float dHip = Vector3.Distance(cam.transform.position, gunHipPos);
+        gunAdsPos = cam.transform.position + cam.transform.forward * Mathf.Max(0.16f, dHip * 0.62f);
         gunAdsRot = gunHipRot;
     }
 
@@ -203,7 +232,190 @@ public class ViewmodelRig : MonoBehaviour
             gun.localScale = Vector3.one;          // written every frame so nothing can drift it
         }
 
+        FitFrame();
         if (Time.frameCount % 10 == 0) Report();
+    }
+
+    // ---- the fit ------------------------------------------------------------------------------
+    // The camera node of the model is put where the eye is. Split out of BuildHands because the arms are
+    // scaled after they are measured, and the alignment has to be redone on the scaled model.
+    void AlignHands()
+    {
+        if (hands == null) return;
+        var camNode = Find(hands, "Head_Cam");
+        if (camNode == null) { problems.Add("hands have no Head_Cam node, placed at the camera origin"); return; }
+        Vector3 off = hands.InverseTransformPoint(camNode.position);
+        hands.rotation = cam.transform.rotation * Quaternion.Inverse(camNode.rotation);
+        hands.position = cam.transform.position - hands.rotation * off;
+    }
+
+    // THE ARMS ARE BROUGHT TO THE GUN BY MEASUREMENT, NOT BY EYE. The arms model carries its own rifle: its
+    // length and the pack gun's length are both measured, and the arms are scaled by the ratio between them.
+    // A real forearm and hand is about half a metre; this is what turns 1.32 m of arm into 0.42 m, and it is
+    // the ratio of the two assets rather than a number somebody liked.
+    void NormalizeHands()
+    {
+        if (hands == null || gun == null) return;
+        float gunLen = CombinedSize(gunRenders);
+        if (rawModelRifleLen <= 0.01f || gunLen <= 0.01f)
+        {
+            problems.Add("no length to normalise by: model rifle " + rawModelRifleLen.ToString("F2")
+                + "m, gun " + gunLen.ToString("F2") + "m");
+            return;
+        }
+        handsScaleApplied = gunLen / rawModelRifleLen;
+        hands.localScale = hands.localScale * handsScaleApplied;
+        AlignHands();
+        float span = CombinedSize(handRenders);
+        Debug.Log("VMFIT: model rifle " + rawModelRifleLen.ToString("F2") + "m, pack gun " + gunLen.ToString("F2")
+            + "m, arms scaled by " + handsScaleApplied.ToString("F3") + ", arms now " + span.ToString("F2") + "m across");
+    }
+
+    // THE DISTANCE AND THE CORNER, CORRECTED BY WHAT THE CAMERA ACTUALLY SEES. Two measured corrections, once:
+    // the gun's length on screen to the target fraction of the width, then the gun's box centre to the lower
+    // right. Both move the hands with the gun, so the hand stays on the grip. Everything is printed before
+    // and after, which is the proof the next build is judged on.
+    void FitFrame()
+    {
+        if (fitDone || gun == null || hands == null || cam == null) return;
+        if (++fitFrame < 2) return;                 // the first frame is the one the transforms settle on
+        // A GUN BEHIND THE EYE CANNOT BE MEASURED, and it cannot be judged either: if the hand it was put on
+        // sits at or behind the camera plane, the assembly is pushed forward first so there is a box to read.
+        if (cam.transform.InverseTransformPoint(gun.position).z < 0.12f)
+            MoveAssembly(cam.transform.forward * (0.35f - cam.transform.InverseTransformPoint(gun.position).z));
+        float gw, gh; Vector2 gc;
+        float hw, hh; Vector2 hc;
+        if (!ProjectBox(gunRenders, out gw, out gh, out gc)) return;
+        ProjectBox(handRenders, out hw, out hh, out hc);
+        pxBefore = gw;
+        handPxBeforeW = hw; handPxBeforeH = hh;
+        // 1) how far in front of the eye: the gun's on-screen length, to the target share of the width
+        float target = TargetGunWidthFrac * Screen.width;
+        if (gw > 1f && target > 1f)
+        {
+            float k = Mathf.Clamp(gw / target, 0.3f, 4f);
+            Vector3 away = cam.transform.position + (gun.position - cam.transform.position) * k - gun.position;
+            MoveAssembly(away);
+        }
+        // 2) where in the frame: the gun's box centre, to the lower right
+        if (ProjectBox(gunRenders, out gw, out gh, out gc))
+        {
+            // the depth along the camera's own axis, not the straight-line distance: the viewport point is
+            // converted at that depth, which is what makes the correction land where it says it will
+            float dz = Mathf.Max(0.05f, cam.transform.InverseTransformPoint(gun.position).z);
+            Vector3 want = cam.ViewportToWorldPoint(new Vector3(TargetCentreX, TargetCentreY, dz));
+            Vector3 cur = cam.ViewportToWorldPoint(new Vector3(gc.x, gc.y, dz));
+            MoveAssembly(want - cur);
+        }
+        if (ProjectBox(gunRenders, out gw, out gh, out gc))
+        {
+            pxAfter = gw;
+            ProjectBox(handRenders, out hw, out hh, out hc);
+            handPxAfterW = hw; handPxAfterH = hh;
+            fitReport = "FIT gun " + pxBefore.ToString("F0") + " -> " + pxAfter.ToString("F0") + " px ("
+                      + Mathf.RoundToInt(pxAfter / Screen.width * 100f) + "% of width), hand "
+                      + handPxBeforeW.ToString("F0") + "x" + handPxBeforeH.ToString("F0") + " -> "
+                      + handPxAfterW.ToString("F0") + "x" + handPxAfterH.ToString("F0")
+                      + ", arms x" + handsScaleApplied.ToString("F3");
+            Debug.Log("VMFIT: " + fitReport + " | centre " + gc.x.ToString("F2") + "," + gc.y.ToString("F2")
+                + " | dist " + Vector3.Distance(cam.transform.position, gun.position).ToString("F2") + "m");
+        }
+        // the aim pose is rebuilt from the fitted hip pose, so the difference between the two numbers on the
+        // overlay is the aim itself and not the fit
+        float dHip = Vector3.Distance(cam.transform.position, gunHipPos);
+        gunAdsPos = cam.transform.position + cam.transform.forward * Mathf.Max(0.16f, dHip * 0.62f);
+        gunAdsRot = gunHipRot;
+        fitDone = true;
+    }
+
+    void MoveAssembly(Vector3 shift)
+    {
+        hands.position += shift;
+        gun.position += shift;
+        gunHipPos += shift;
+        gunAdsPos += shift;
+    }
+
+    // the on-screen box of a set of renderers in pixels, from the camera's own projection. Only the ones
+    // that are actually drawn count: the model's own rifle is switched off and must not widen the hands.
+    bool ProjectBox(Renderer[] rs, out float w, out float h, out Vector2 centre)
+    {
+        w = 0f; h = 0f; centre = new Vector2(-1f, -1f);
+        if (rs == null || cam == null) return false;
+        bool any = false; Bounds b = new Bounds();
+        for (int i = 0; i < rs.Length; i++)
+        {
+            var r = rs[i];
+            if (r == null || !r.enabled || !r.gameObject.activeInHierarchy) continue;
+            if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
+        }
+        if (!any) return false;
+        float minX = float.MaxValue, maxX = float.MinValue, minY = float.MaxValue, maxY = float.MinValue;
+        int used = 0;
+        for (int i = 0; i < 8; i++)
+        {
+            Vector3 p = b.center + new Vector3((i & 1) == 0 ? -b.extents.x : b.extents.x,
+                                               (i & 2) == 0 ? -b.extents.y : b.extents.y,
+                                               (i & 4) == 0 ? -b.extents.z : b.extents.z);
+            Vector3 sp = cam.WorldToScreenPoint(p);
+            if (sp.z <= 0f) continue;
+            used++;
+            if (sp.x < minX) minX = sp.x;
+            if (sp.x > maxX) maxX = sp.x;
+            if (sp.y < minY) minY = sp.y;
+            if (sp.y > maxY) maxY = sp.y;
+        }
+        if (used < 2) return false;
+        w = maxX - minX; h = maxY - minY;
+        centre = new Vector2((minX + maxX) * 0.5f / Screen.width, (minY + maxY) * 0.5f / Screen.height);
+        return true;
+    }
+
+    // the model's own rifle and magazine, recognised by their mesh or their material. The imported objects
+    // are named Object_11/97/99, so the object name says nothing about what it draws.
+    static bool IsRifleMesh(Renderer r)
+    {
+        if (r == null) return false;
+        Mesh m = null;
+        var smr = r as SkinnedMeshRenderer;
+        if (smr != null) m = smr.sharedMesh;
+        if (m == null) { var mf = r.GetComponent<MeshFilter>(); if (mf != null) m = mf.sharedMesh; }
+        string mn = m != null ? m.name.ToLowerInvariant() : "";
+        if (mn.StartsWith("ak") || mn.Contains("_ak74") || mn.Contains("mag_")) return true;
+        var mats = r.sharedMaterials;
+        if (mats != null)
+            for (int i = 0; i < mats.Length; i++)
+                if (mats[i] != null && mats[i].name.ToLowerInvariant().Contains("ak74")) return true;
+        return false;
+    }
+
+    static float CombinedSize(Renderer[] rs)
+    {
+        if (rs == null) return 0f;
+        bool any = false; Bounds b = new Bounds();
+        for (int i = 0; i < rs.Length; i++)
+        {
+            var r = rs[i];
+            if (r == null || !r.enabled || !r.gameObject.activeInHierarchy) continue;
+            if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
+        }
+        if (!any) return 0f;
+        var s = b.size;
+        return Mathf.Max(s.x, Mathf.Max(s.y, s.z));
+    }
+
+    // the first transform under root whose name starts with prefix: the bones are named Hand_R_012, so an
+    // exact match never finds the hand
+    static Transform FindPrefix(Transform root, string prefix)
+    {
+        if (root == null) return null;
+        if (root.name.StartsWith(prefix)) return root;
+        for (int i = 0; i < root.childCount; i++)
+        {
+            var r = FindPrefix(root.GetChild(i), prefix);
+            if (r != null) return r;
+        }
+        return null;
     }
 
     // the numbers that answer the report: does the weapon keep its size, and is its material really bound
@@ -228,6 +440,14 @@ public class ViewmodelRig : MonoBehaviour
         }
         geoReport = handsSource + " | renderers gun " + (gunRenders == null ? 0 : gunRenders.Length) + " hands " + (handRenders == null ? 0 : handRenders.Length)
                   + " sockets " + (gripNode != null ? "grip " : "") + (muzzleNode != null ? "muzzle" : "");
+        // THE TWO BOXES, in pixels and as a share of the screen. This is what "the hand is bigger than the
+        // gun" is, as a number, and it is read off the phone instead of being described.
+        float gw, gh, hw, hh; Vector2 gc, hc;
+        bool gok = ProjectBox(gunRenders, out gw, out gh, out gc);
+        bool hok = ProjectBox(handRenders, out hw, out hh, out hc);
+        boxReport = "GUN " + (gok ? gw.ToString("F0") + "x" + gh.ToString("F0") + " px " + Mathf.RoundToInt(gw / Screen.width * 100f) + "% wide" : "-")
+                  + " | HAND " + (hok ? hw.ToString("F0") + "x" + hh.ToString("F0") + " px " + Mathf.RoundToInt(hw / Screen.width * 100f) + "% wide" : "-")
+                  + " | screen " + Screen.width + "x" + Screen.height;
     }
 
     // the length of the weapon on screen in pixels, muzzle to handguard, projected through the real camera
@@ -251,6 +471,8 @@ public class ViewmodelRig : MonoBehaviour
         GUI.Label(new Rect(10, y, Screen.width - 20, h), matReport, st); y += h;
         GUI.Label(new Rect(10, y, Screen.width - 20, h), shaderReport, st); y += h;
         GUI.Label(new Rect(10, y, Screen.width - 20, h), geoReport, st); y += h;
+        GUI.Label(new Rect(10, y, Screen.width - 20, h), boxReport, st); y += h;
+        GUI.Label(new Rect(10, y, Screen.width - 20, h), fitReport, st); y += h;
         if (problems.Count > 0)
         {
             st.normal.textColor = new Color(1f, 0.45f, 0.35f);
