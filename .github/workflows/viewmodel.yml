@@ -129,9 +129,9 @@ jobs:
 
               mkdir -p Builds
               /opt/unity/Editor/Unity -batchmode -nographics -projectPath /project \
-                -executeMethod ViewmodelBuild.BuildAndroid -buildTarget Android \
+                -executeMethod FPArmsBuild.BuildAndroid -buildTarget Android \
                 -job-worker-count 1 -quit -logFile /project/Builds/unity.log || echo "UNITY EXIT $?"
-              grep -aE "error CS|Scripts have compiler errors|VMTEST|BUILD RESULT:" /project/Builds/unity.log | sort -u | head -40 || true
+              grep -aE "error CS|Scripts have compiler errors|FPARMS|BUILD RESULT:" /project/Builds/unity.log | sort -u | head -40 || true
               if grep -qaE "error CS|Scripts have compiler errors" /project/Builds/unity.log; then echo "COMPILE FAILED"; exit 1; fi
               ls -la Builds/ || true
               # A GREEN JOB WITH NO APK IS WORSE THAN A RED ONE: it reads as a build that worked.
