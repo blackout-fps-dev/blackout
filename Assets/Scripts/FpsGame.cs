@@ -5578,9 +5578,12 @@ public partial class FpsGame : MonoBehaviour
             case Btn.Fire: r = 0.0845f * H * s; c = new Vector2(W - 0.121f * H, H - 0.280f * H); break;
             case Btn.Aim: r = 0.050f * H * s; c = new Vector2(W - 0.121f * H, H - 0.460f * H); break;
             // the two lean buttons sit under the aim button, in the same thumb column, because leaning is
-            // most useful while aimed and the thumb is already there
-            case Btn.LeanL: r = 0.042f * H * s; c = new Vector2(W - 0.280f * H, H - 0.560f * H); break;
-            case Btn.LeanR: r = 0.042f * H * s; c = new Vector2(W - 0.390f * H, H - 0.560f * H); break;
+            // most useful while aimed and the thumb is already there.
+            // LEFT is the disc nearer the left edge of the screen and it leans left. The pair was the other
+            // way round, so the disc on the left leaned right and the input read as inverted on the phone;
+            // what was wrong was the layout, not the lean sign.
+            case Btn.LeanL: r = 0.042f * H * s; c = new Vector2(W - 0.390f * H, H - 0.560f * H); break;
+            case Btn.LeanR: r = 0.042f * H * s; c = new Vector2(W - 0.280f * H, H - 0.560f * H); break;
             case Btn.Crouch: r = 0.047f * H * s; c = new Vector2(W - 0.280f * H, H - 0.460f * H); break;
             case Btn.Gren: r = 0.045f * H * s; c = new Vector2(W - 0.390f * H, H - 0.460f * H); break;
             case Btn.Reload: r = 0.047f * H * s; c = new Vector2(W - 0.280f * H, H - 0.280f * H); break;
@@ -9751,7 +9754,7 @@ public partial class FpsGame : MonoBehaviour
             RBox(new Rect(k.x - kr, k.y - kr, kr * 2, kr * 2), new Color(1, 1, 1, 0.5f), kr);
             if (sprinting) Icon(new Rect(o.x - R * 0.3f, o.y - R * 1.45f, R * 0.6f, R * 0.6f), "sprint", Accent);
         }
-        string[] ic = { "fire", "aim", "jump", "crouch", "reload", "swap", "pause", "fire", "info", "grenade", "door" };
+        string[] ic = { "fire", "aim", "jump", "crouch", "reload", "swap", "pause", "fire", "info", "grenade", "door", "leanl", "leanr" };
         for (int b = 0; b < NBtn; b++)
         {
             if (!OnHud(b)) continue;   // the map opens from the pause menu; one fire disc is enough

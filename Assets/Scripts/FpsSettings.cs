@@ -357,6 +357,11 @@ public static class FpsIcons
                 Poly(0.32f, 0.76f, 0.68f, 0.60f, 0.68f, 0.28f, 0.32f, 0.22f);
                 Disc(0.62f, 0.46f, 0.045f);
                 break;
+            // the two lean keys: an arrow for the way the view goes. Both of them used to fall through to
+            // the plain ring, so the pair read as two identical circles and nothing on screen said which
+            // one leaned which way.
+            case "leanl": Seg(0.80f, 0.50f, 0.36f, 0.50f); Tri(0.24f, 0.50f, 0.44f, 0.64f, 0.44f, 0.36f); break;
+            case "leanr": Seg(0.20f, 0.50f, 0.64f, 0.50f); Tri(0.76f, 0.50f, 0.56f, 0.64f, 0.56f, 0.36f); break;
             default: Ring(0.5f, 0.5f, 0.3f); break;
         }
     }

@@ -217,7 +217,7 @@ public partial class FpsGame
             HShape(HT.padShape == HudShape.Square ? HudShape.Square : HudShape.Circle, k, kr, new Color(HT.accent.r, HT.accent.g, HT.accent.b, 0.95f));
             if (sprinting) Icon(new Rect(o.x - R * 0.3f, o.y - R * 1.45f, R * 0.6f, R * 0.6f), "sprint", HT.accent);
         }
-        string[] ic = { "fire", "aim", "jump", "crouch", "reload", "swap", "pause", "fire", "info", "grenade", "door", "lean", "lean" };
+        string[] ic = { "fire", "aim", "jump", "crouch", "reload", "swap", "pause", "fire", "info", "grenade", "door", "leanl", "leanr" };
         for (int b = 0; b < NBtn; b++)
         {
             if (!OnHud(b)) continue;   // the map opens from the pause menu; one fire disc is enough
