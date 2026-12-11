@@ -19,6 +19,8 @@ using UnityEngine;
 public class ViewmodelRig : MonoBehaviour
 {
     public float HipFov = 65f, AdsFov = 46f;
+    // how far the whole viewmodel is pushed away from the eye. See step 2b in WireRig.
+    public float ViewmodelBack = 0.45f;
 
     Camera cam;
     BlackoutViewmodelRig rig;
@@ -106,6 +108,14 @@ public class ViewmodelRig : MonoBehaviour
         // 2. THE MODEL IS MOVED SO ITS OWN CAMERA NODE SITS AT THE EYE. Without this the camera is at the model's
         // origin, which is inside the arms: that is the frame with one hand across the whole screen.
         AlignHandsToEye(model);
+
+        // 2b. AND THEN THE WHOLE MODEL IS PUSHED BACK. The asset holds its rifle with the eye 0.42 m behind
+        // the grip, and at this camera's field of view that draws the gun across 68% of the screen and the
+        // arms across 74%: a life-size rifle at a life-size distance fills the frame, which is exactly why no
+        // game draws one there. 0.45 m back is the whole of the fix for both numbers - 0.40 m becomes 0.85 m
+        // and both read about a third of the screen - and the hands and the gun keep their proportions
+        // because the whole model moves together, not the gun alone.
+        model.localPosition += Vector3.forward * ViewmodelBack;
 
         // the model's own rifle leaves the frame, matched on the mesh: the imported objects are Object_97/99
         int hidden = 0;
@@ -242,7 +252,8 @@ public class ViewmodelRig : MonoBehaviour
             }
         handReport = "HREND " + hn + " found, " + hen + " enabled, " + hact + " active, box " + (hok ? "yes" : "NO");
         fitReport = "ARMSSET model rifle " + modelRifleLen.ToString("F2") + "m gun " + weaponLen.ToString("F2")
-                  + "m scale " + handsScale.ToString("F3");
+                  + "m scale " + handsScale.ToString("F3")
+                  + " back " + ViewmodelBack.ToString("F2") + "m";
     }
 
     // the length of the weapon on screen in pixels, muzzle to handguard, projected through the real camera
