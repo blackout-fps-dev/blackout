@@ -905,9 +905,12 @@ public class HandsRig : MonoBehaviour
         Apply(g, false);
     }
 
-    // the nominal pose SetAim hands to Place on the frames Place owns the transform
+    // the nominal pose SetAim hands to Place on the frames Place owns the transform, and the depth probe's
+    // own state: three lines, once each, so the next build answers the depth question with a number
     Vector3 poseNominal, poseNominalEul;
     bool poseNominalValid;
+    float depthLogT;
+    bool hipLogged, adsLogged, reloadLogged;
 
     // ONE WRITER FOR THE MODEL'S SCALE. Two numbers decide how big the model is drawn: the grip pose's own
     // factor, and the normalisation measured from the drawn size. Each of them used to write
@@ -1135,6 +1138,21 @@ public class HandsRig : MonoBehaviour
         // is measured from where the rig is now, so once it lands the next frame adds nothing.
         recZ = camT.InverseTransformPoint(rifleBody.position).z;
         if (recZ < 0.18f) { transform.position += camT.forward * (0.18f - recZ) * pk; recZ = camT.InverseTransformPoint(rifleBody.position).z; }
+        // THE ONE NUMBER THE SCALE ASSUMES. distK in SetAim is computed from the nominal sight depths (0.40 m
+        // hip, 0.24 m ADS) and this method drives the sight to that same nominal, so whatever is left over is
+        // the clip's own motion that the damped correction has not caught up with yet. Three lines - hip, ADS
+        // and mid-reload - print that leftover in millimetres and as a percentage of the depth, so the next
+        // build answers "millimetres or centimetres" with a measurement instead of an estimate.
+        depthLogT -= Time.deltaTime;
+        if (depthLogT <= 0f && ((aim < 0.05f && !hipLogged) || (aim > 0.95f && !adsLogged) || (rReload > 0.3f && rReload < 0.7f && !reloadLogged)))
+        {
+            depthLogT = 1f;
+            string tag = aim > 0.95f ? "ADS" : ((rReload > 0.3f && rReload < 0.7f) ? "mid-reload" : "hip");
+            if (tag == "ADS") adsLogged = true; else if (tag == "mid-reload") reloadLogged = true; else hipLogged = true;
+            float gapMm = (now.z - target.z) * 1000f;
+            Log("HANDS: sight depth " + tag + " actual " + now.z.ToString("F3") + " m, nominal " + target.z.ToString("F3")
+                + " m, gap " + gapMm.ToString("F1") + " mm = " + (Mathf.Abs(gapMm) / Mathf.Max(1f, target.z * 1000f) * 100f).ToString("F1") + "% of the size factor");
+        }
         // five lines over the first ten seconds: the same rear sight position every time is what a rig that
         // stays put looks like in the log, and a rig that is still sliding shows it moving
         placeLogT -= Time.deltaTime;
