@@ -16,9 +16,15 @@ jobs:
       IMAGE: unityci/editor:ubuntu-6000.3.30f1-android-4
     steps:
       - uses: actions/checkout@v4
+      # THE SAME STEP android.yml RUNS, VERBATIM. A trimmed version of this left the Android SDK and the
+      # hosted tool cache on the runner, the unity image did not fit beside them, and the job died inside
+      # docker pull before Unity ever started - with no log written at all.
       - name: free disk space for the unity image
         run: |
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android/sdk/ndk || true
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/local/.ghcup || true
+          sudo apt-get clean || true
           df -h /
       - name: pull the unity editor image
         run: docker pull "$IMAGE"
