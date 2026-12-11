@@ -24,6 +24,8 @@ public static class Level
     public static Vector3 PlayerStart { get { return Cur.start(); } }
     public static float PlayerYaw { get { return Cur.yaw(); } }
     public static List<Vector3> Spawns { get { return Cur.spawns(); } }
+    // the anchors inside the flats, from the map's own builder. They are the men who wait in a room.
+    public static List<Vector3> InteriorSpawns { get { return MapKit.InteriorSpawns; } }
     public static List<Vector3> Waypoints { get { return Cur.waypoints(); } }
     public static List<MapRect> Map { get { return Cur.map(); } }
     public static List<Light> Flicker { get { return Cur.flicker(); } }
@@ -34,7 +36,8 @@ public static class Level
         var go = Cur.build();
         // the minimap is a picture of the map that was just built, so it is baked here, once
         FpsGame.BakeMiniMap();
-        Debug.Log("LEVEL: " + Name + " (" + (Index + 1) + " of " + Maps.Count + ") spawns=" + Spawns.Count + " waypoints=" + Waypoints.Count + " killY=" + KillY);
+        Debug.Log("LEVEL: " + Name + " (" + (Index + 1) + " of " + Maps.Count + ") spawns=" + Spawns.Count
+                  + " indoor=" + InteriorSpawns.Count + " waypoints=" + Waypoints.Count + " killY=" + KillY);
         // The chapter belongs to the map, not to the scene. Only the souq ever played one, so chapters
         // two to six were written, shipped and never called; now the map's own chapter opens on it.
         // The anchors come first: a chapter's shots are filmed from them, and an anchor that does not

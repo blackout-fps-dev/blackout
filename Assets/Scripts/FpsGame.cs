@@ -59,7 +59,7 @@ public partial class FpsGame : MonoBehaviour
 
     // ---- enemies ----
     enum AIState { Advance, Cover, Flank, Suppress, Retreat, Grenade, Alert, Escort }
-    class Enemy { public Animator anim; public float maxHp = 100f; public float firedAt = -99f; public float footFix = 0.7f; public Transform t; public float hp; public float cd; public Renderer[] rs; public float flash; public Vector3 home; public bool alert; public float repath, shootCd = 1.5f; public int target = -1; public float gy; public float gunT; public float stepAcc; public Human h; public CapsuleCollider col; public SphereCollider hcol; public float deadT; public Vector3 lastPos; public int team; public AudioSource src; public float voiceCd; public int allySlot = -1; public float engagedAt; public float suppT;
+    class Enemy { public Animator anim; public float maxHp = 100f; public float firedAt = -99f; public float footFix = 0.7f; public Transform t; public float hp; public float cd; public Renderer[] rs; public float flash; public Vector3 home; public bool indoor; public bool alert; public float repath, shootCd = 1.5f; public int target = -1; public float gy; public float gunT; public float stepAcc; public Human h; public CapsuleCollider col; public SphereCollider hcol; public float deadT; public Vector3 lastPos; public int team; public AudioSource src; public float voiceCd; public int allySlot = -1; public float engagedAt; public float suppT;
         // the street police: an ally with a post. He stands there until a shot is fired close enough
         // to hear, runs at it, and goes back when the street is quiet again.
         public bool police; public Vector3 postPos; public float policeCalm;
@@ -1596,8 +1596,13 @@ public partial class FpsGame : MonoBehaviour
     static readonly Color[] MetroTint = { new Color(0.24f,0.30f,0.44f), new Color(0.27f,0.33f,0.47f), new Color(0.21f,0.27f,0.40f), new Color(0.30f,0.36f,0.50f) };
     static readonly Color[] StreetTint = { new Color(0.40f,0.34f,0.24f), new Color(0.44f,0.36f,0.22f), new Color(0.36f,0.30f,0.21f), new Color(0.46f,0.38f,0.26f) };
     static readonly List<Vector3> metroSpawns = new List<Vector3>(), streetSpawns = new List<Vector3>();
+    // the anchors inside the flats. They are not in streetSpawns on purpose: the street pool is
+    // filtered by distance from the player (35 m out for the other squad), and a flat is 5 to 20 m
+    // away, so a flat anchor in that list could never be chosen for the men it exists for.
+    static readonly List<Vector3> flatSpawns = new List<Vector3>();
     static void SplitSpawns()
     {
+        if (flatSpawns.Count == 0) foreach (var s in Level.InteriorSpawns) flatSpawns.Add(s);
         if (metroSpawns.Count > 0) return;
         foreach (var s in Level.Spawns) (s.y < -1f ? metroSpawns : streetSpawns).Add(s);
         if (metroSpawns.Count == 0) metroSpawns.Add(Level.PlayerStart);
@@ -1670,13 +1675,32 @@ public partial class FpsGame : MonoBehaviour
         return pool;
     }
 
+    // the anchors inside the flats, for the men whose home is one of them
+    static List<Vector3> InteriorPool() { return new List<Vector3>(flatSpawns); }
+
+    static bool IsInterior(Vector3 p)
+    {
+        for (int i = 0; i < flatSpawns.Count; i++) if (Vector3.Distance(flatSpawns[i], p) < 0.8f) return true;
+        return false;
+    }
+
+    static List<Vector3> WithoutInterior(List<Vector3> pool)
+    {
+        var keep = new List<Vector3>();
+        for (int i = 0; i < pool.Count; i++) if (!IsInterior(pool[i])) keep.Add(pool[i]);
+        return keep.Count > 0 ? keep : pool;
+    }
+
     // One spot on one anchor, with the ring offset that keeps two men from standing inside each other.
     // j drives the offset and nothing else, so the caller picks the anchor.
     static Vector3 SpawnPointAt(List<Vector3> pool, int team, int anchor, int j)
     {
         float a = (j * 2.39f) + (team == 0 ? 0.7f : 2.1f);
         var v = pool[((anchor % pool.Count) + pool.Count) % pool.Count];
-        return v + new Vector3(Mathf.Cos(a) * 2.4f, 0f, Mathf.Sin(a) * 2.4f);
+        // a flat's corridor is 1.45 m wide: the 2.4 m ring the street anchors use would put the man
+        // inside a wall, so an interior anchor gets a jitter small enough to stay in the room
+        float r = IsInterior(v) ? 0.28f : 2.4f;
+        return v + new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r);
     }
     // The body every enemy is built from. Model 6 is SoldierB_Enemy: the same rig as the player, plain
     // dark shirt and jeans, no armour, no pouch, no holster, with its own light copy for distance.
@@ -1822,9 +1846,25 @@ public partial class FpsGame : MonoBehaviour
 
     // Put one man on the field: the spot is chosen, the body is placed on that floor, and he is switched
     // on. Everything the old revive did about position lives here now.
+    // how many of a team are the flat men. Counted over the roster and not over the field, so a man
+    // who is dead and due back still holds his flat and the count does not promote somebody else into
+    // it and then drop him out again.
+    int IndoorMen(int team)
+    {
+        int n = 0;
+        for (int i = 0; i < enemies.Count; i++) if (enemies[i] != null && enemies[i].team == team && enemies[i].indoor) n++;
+        return n;
+    }
+
     void Deploy(Enemy e)
     {
-        e.home = DeployPoint(e.team, e.slot);
+        SplitSpawns();   // the flat anchors have to exist before a man can be given one
+        // A flat man stays a flat man, and while there are fewer of them than there are flats the next
+        // man put on the field takes one: that is how every flat ends up with somebody waiting in it
+        // instead of the whole squad standing in the street.
+        if (!e.indoor && e.team != TeamPlayer && flatSpawns.Count > 0 && IndoorMen(e.team) < flatSpawns.Count)
+            e.indoor = true;
+        e.home = DeployPoint(e.team, e.slot, e.indoor);
         e.t.position = e.home;
         e.gy = e.home.y; e.snap = true; e.navTo = -1; e.stepAcc = 0f;
         e.lastPos = e.home; e.lastKnown = e.home; e.lookAt = e.home;
@@ -1842,13 +1882,20 @@ public partial class FpsGame : MonoBehaviour
     // Where a man comes on. Scattered rather than one point: twelve candidates from his side's own pool,
     // scored for far away, out of the player's line of sight and clear of the men already standing there,
     // plus a little noise so two deployments never pick the same spot.
-    Vector3 DeployPoint(int team, int slot)
+    Vector3 DeployPoint(int team, int slot) { return DeployPoint(team, slot, false); }
+
+    Vector3 DeployPoint(int team, int slot, bool indoor)
     {
         SplitSpawns();
         Vector3 origin = cc != null ? cc.transform.position : Level.PlayerStart;
         Vector3 eye = cam != null ? cam.position : origin + Vector3.up * 1.6f;
         Vector3 fwd = cam != null ? cam.forward : Vector3.forward; fwd.y = 0f; fwd.Normalize();
         var pool = SpawnPool(team, origin);
+        if (flatSpawns.Count > 0)
+        {
+            if (indoor) pool = InteriorPool();
+            else pool = WithoutInterior(pool);
+        }
         int n = Mathf.Max(1, pool.Count);
         int prevAnchor = lastAnchor[team];
         Vector3 prevPos = lastDeployPos[team];
