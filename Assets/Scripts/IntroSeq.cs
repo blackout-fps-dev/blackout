@@ -107,7 +107,7 @@ public partial class FpsGame
         CapView(false);
 
         introShot = Resources.Load<AudioClip>("Audio/gun_rifle_far");
-        introBoom = Resources.Load<AudioClip>("Audio/explosion3");
+        introBoom = Resources.Load<AudioClip>("Audio/explosion2");
         introVoice = new AudioClip[3];
         for (int i = 0; i < 3; i++) introVoice[i] = Resources.Load<AudioClip>("Audio/vo_intro" + (i + 1));
         int have = 0;
