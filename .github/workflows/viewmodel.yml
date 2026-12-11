@@ -1,0 +1,69 @@
+# THE STANDALONE VIEWMODEL BUILD. It exists so the viewmodel can be proven on his phone without the game in
+# the frame: one camera, one gun, two hands, a wall. It builds one scene with ViewmodelBuild.BuildAndroid and
+# uploads that apk. It never runs the game's BuildScript, so it cannot ship the game or touch its branch.
+name: viewmodel-standalone
+
+on:
+  push:
+    branches: [viewmodel-standalone]
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      IMAGE: unityci/editor:ubuntu-6000.3.30f1-android-4
+    steps:
+      - uses: actions/checkout@v4
+      - name: free disk space for the unity image
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android/sdk/ndk || true
+          df -h /
+      - name: pull the unity editor image
+        run: docker pull "$IMAGE"
+      - uses: actions/cache@v4
+        with:
+          path: Library
+          key: vm-library-${{ hashFiles('Packages/manifest.json', 'ProjectSettings/ProjectVersion.txt') }}
+          restore-keys: vm-library-
+      - name: the viewmodel apk
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          ANDROID_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          ANDROID_KEY_ALIAS_PASS: ${{ secrets.ANDROID_KEY_ALIAS_PASS }}
+        run: |
+          docker run --rm --user root \
+            -v "$PWD:/project" -w /project \
+            -e UNITY_EMAIL -e UNITY_PASSWORD \
+            -e ANDROID_KEYSTORE_B64 -e ANDROID_KEYSTORE_PASS -e ANDROID_KEY_ALIAS_PASS \
+            "$IMAGE" bash -lc '
+              set -o pipefail
+              git config --global --add safe.directory /project
+              LC=$(find /opt/unity -name Unity.Licensing.Client -type f | head -1)
+              echo "licensing client: $LC"
+              ok=0
+              for i in 1 2 3; do
+                out=$("$LC" --activate-all --include-personal --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD" 2>&1) || true
+                echo "$out" | tail -3
+                if echo "$out" | grep -qiE "success|activated|entitlement"; then ok=1; break; fi
+                sleep 10
+              done
+              if [ "$ok" != "1" ]; then echo "ACTIVATION FAILED - stopping"; exit 1; fi
+
+              mkdir -p Builds
+              /opt/unity/Editor/Unity -batchmode -nographics -projectPath /project \
+                -executeMethod ViewmodelBuild.BuildAndroid -buildTarget Android \
+                -job-worker-count 1 -quit -logFile /project/Builds/unity.log || echo "UNITY EXIT $?"
+              grep -aE "error CS|Scripts have compiler errors|VMTEST|BUILD RESULT:" /project/Builds/unity.log | sort -u | head -40 || true
+              if grep -qaE "error CS|Scripts have compiler errors" /project/Builds/unity.log; then echo "COMPILE FAILED"; exit 1; fi
+              ls -la Builds/ || true
+            '
+      - uses: actions/upload-artifact@v4
+        with:
+          name: viewmodel-test-apk
+          path: |
+            Builds/*.apk
+            Builds/unity.log
