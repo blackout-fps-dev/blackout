@@ -153,8 +153,12 @@ public partial class FpsGame : MonoBehaviour
     // men come on one at a time with a gap between them, they pick a spot that is not in the player's
     // face and not on top of a mate, and a man who dies leaves the field and waits his turn instead of
     // counting down his own timer to the same moment as everybody else.
-    // 0.7 a side on the field: 3 of 4 at the normal preset, 2 of 3 on the lowest, 5 of 6 on ultra.
-    static int DeployCap { get { return Mathf.Clamp(Mathf.CeilToInt(PerTeam * 0.7f), 2, Mathf.Max(2, PerTeam)); } }
+    // How many men of a side stand on the field at once. It used to be derived from the roster - 0.7 a
+    // side, so 3 of 4 at the normal preset - which moved whenever the squad size did and was not a thing
+    // anybody could set. It is now the one number in FpsSettings, default one man a side, and he moves it
+    // to 2 or 3 when he wants the field busier. He was told plainly that one at a time makes the game
+    // easy, so there is no difficulty scaling behind this to compensate: the number is the whole of it.
+    static int DeployCap { get { return Mathf.Clamp(FpsSettings.deployCap, 1, Mathf.Max(1, PerTeam)); } }
     const float DeployGap = 0.75f;      // seconds between two men of the same side coming on
     const float DeployFirst = 0.45f;    // the first man of a match, so the field is not empty at frame 0
     const float DeadLinger = 3.0f;      // how long the body stays where it fell before he leaves the field
@@ -164,6 +168,11 @@ public partial class FpsGame : MonoBehaviour
     // when each side is next allowed to put a man on, and when its last man arrived, so a group that
     // arrives after a quiet gap counts as a new wave instead of more of the last one
     readonly float[] teamDeployT = new float[2], teamLastIn = new float[2];
+    // Where each side's last man actually came on, so the next one does not walk out of the same place.
+    // Consecutive arrivals used to reuse one anchor: the candidate index stepped by four, and with a pool
+    // of four that is the same anchor twelve times over, which is why men kept appearing in one spot.
+    readonly int[] lastAnchor = new int[2] { -1, -1 };
+    readonly Vector3[] lastDeployPos = new Vector3[2];
     static int SquadFor(int preset)
     {
         // he asked for more enemies and more teams, so the default is twelve soldiers on the field:
@@ -1576,13 +1585,21 @@ public partial class FpsGame : MonoBehaviour
     static Vector3 SpawnPoint(int team, int i, Vector3 from)
     {
         SplitSpawns();
-        float a = (i * 2.39f) + (team == 0 ? 0.7f : 2.1f);
+        var pool = SpawnPool(team, from);
+        return SpawnPointAt(pool, team, i, i);
+    }
+
+    // The candidate anchors for a side, measured from the point the men are coming back to. Split out of
+    // SpawnPoint so the deploy code can walk the anchors one by one instead of taking whatever index the
+    // arithmetic lands on, and so it can tell which anchor a man actually used.
+    static List<Vector3> SpawnPool(int team, Vector3 from)
+    {
+        Vector3 origin = from;
+        var pool = new List<Vector3>();
         // The police stand in the street around the player, close enough to be part of the scene and
         // far enough that they are not standing on him. The other squad starts out of sight, at least
         // thirty-five metres out, so the first contact is a contact and not a spawn in the player's
         // face. Team 0 used to spawn underground with the metro, which is why nobody ever saw them.
-        Vector3 origin = from;
-        var pool = new List<Vector3>();
         foreach (var s in streetSpawns)
         {
             float ds = Vector3.Distance(s, origin);
@@ -1598,7 +1615,16 @@ public partial class FpsGame : MonoBehaviour
             int take = Mathf.Min(4, all.Count);
             pool = team == TeamPlayer ? all.GetRange(0, take) : all.GetRange(Mathf.Max(0, all.Count - take), take);
         }
-        var v = pool[i % pool.Count];
+        if (pool.Count == 0) pool.Add(origin + Vector3.forward * 6f);
+        return pool;
+    }
+
+    // One spot on one anchor, with the ring offset that keeps two men from standing inside each other.
+    // j drives the offset and nothing else, so the caller picks the anchor.
+    static Vector3 SpawnPointAt(List<Vector3> pool, int team, int anchor, int j)
+    {
+        float a = (j * 2.39f) + (team == 0 ? 0.7f : 2.1f);
+        var v = pool[((anchor % pool.Count) + pool.Count) % pool.Count];
         return v + new Vector3(Mathf.Cos(a) * 2.4f, 0f, Mathf.Sin(a) * 2.4f);
     }
     // The body every enemy is built from. Model 6 is SoldierB_Enemy: the same rig as the player, plain
@@ -1759,7 +1785,7 @@ public partial class FpsGame : MonoBehaviour
         float d = Vector3.Distance(e.t.position, cc != null ? cc.transform.position : Level.PlayerStart);
         Debug.Log("DEPLOY " + e.t.name + " team=" + e.team + " " + e.role + " at " + e.home.ToString("F1")
             + " " + d.ToString("0") + " m from the player, alive on his side " + Alive(e.team) + "/" + PerTeam
-            + " cap " + DeployCap + ", wave " + WaveNumber);
+            + " cap " + DeployCap + ", wave " + WaveNumber + ", anchor " + lastAnchor[e.team]);
     }
 
     // Where a man comes on. Scattered rather than one point: twelve candidates from his side's own pool,
@@ -1771,11 +1797,20 @@ public partial class FpsGame : MonoBehaviour
         Vector3 origin = cc != null ? cc.transform.position : Level.PlayerStart;
         Vector3 eye = cam != null ? cam.position : origin + Vector3.up * 1.6f;
         Vector3 fwd = cam != null ? cam.forward : Vector3.forward; fwd.y = 0f; fwd.Normalize();
-        Vector3 best = SpawnPoint(team, slot, origin);
+        var pool = SpawnPool(team, origin);
+        int n = Mathf.Max(1, pool.Count);
+        int prevAnchor = lastAnchor[team];
+        Vector3 prevPos = lastDeployPos[team];
+        int bestAnchor = ((slot % n) + n) % n;
+        Vector3 best = SpawnPointAt(pool, team, bestAnchor, slot);
         float bestScore = -1e9f;
+        // Every anchor in turn, not one anchor twelve times. The old index stepped by four and a pool of
+        // four anchors therefore gave the same anchor for all twelve candidates, which is why men kept
+        // coming back in the same place however the score came out.
         for (int k = 0; k < 12; k++)
         {
-            Vector3 c = SpawnPoint(team, slot + k * 3 + k, origin);
+            int anchor = ((slot + k) % n + n) % n;
+            Vector3 c = SpawnPointAt(pool, team, anchor, slot + k * 3 + k);
             float d = Vector3.Distance(c, origin);
             Vector3 to = c - origin; to.y = 0f;
             float facing = to.sqrMagnitude > 0.04f ? Vector3.Dot(to.normalized, fwd) : 1f;
@@ -1797,8 +1832,14 @@ public partial class FpsGame : MonoBehaviour
                         + UnityEngine.Random.Range(0f, 3.5f);
             if (seen) score -= 80f;
             if (d < 12f) score -= 70f;              // never inside his face
-            if (score > bestScore) { bestScore = score; best = c; }
+            // the same anchor, or within four metres of where this side's last man came on, is not the
+            // next man's place: scored down hard rather than skipped, so a one-anchor map still answers
+            if (n > 1 && anchor == prevAnchor) score -= 60f;
+            if (prevPos.sqrMagnitude > 0f && Vector3.Distance(c, prevPos) < 4f) score -= 30f;
+            if (score > bestScore) { bestScore = score; best = c; bestAnchor = anchor; }
         }
+        lastAnchor[team] = bestAnchor;
+        lastDeployPos[team] = best;
         return best;
     }
 
