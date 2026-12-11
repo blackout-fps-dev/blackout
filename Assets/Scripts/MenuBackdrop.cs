@@ -163,6 +163,22 @@ public class MenuBackdrop : MonoBehaviour
     // The front end draws the same clip inside its own canvas, so it needs the texture itself.
     public static Texture Frame { get { return inst != null && inst.ready ? inst.rt : null; } }
 
+    // The backdrop the design was actually drawn against, and the reason removing the clip changes
+    // nothing about the layout: it is a still. rooftop.jpg with the front end's own recipe baked into
+    // it - blurred at 18 at 1600 wide, mixed 30% with #3A6078, brightness +12%, saturation +25%, a soft
+    // halo over the middle 70% at 41%, and a bottom shade to #04080C from 45% of the height down.
+    // Baked rather than computed on the phone: a still does not need a per-frame gaussian, and the menu
+    // is the one place that cannot pay for one.
+    static Texture still;
+    public static Texture Still
+    {
+        get
+        {
+            if (still == null) still = Resources.Load<Texture2D>("Blackout/TitleStudy/menu_backdrop");
+            return still;
+        }
+    }
+
     // Draws the clip and a dark wash over it. Returns false when there is no clip, so the caller can
     // fall back to what it did before.
     public static bool Draw(Rect r, float dim)

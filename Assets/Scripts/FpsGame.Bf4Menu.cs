@@ -54,7 +54,8 @@ public partial class FpsGame
         if (bf4Dirty || size != bf4Size || safe != bf4Area) Bf4Layout();
         // the clip behind every menu is the game's own backdrop; it is drawn from a 320x180 texture,
         // so stretching it here is the blur, the same way the other menus get it
-        var frame = MenuBackdrop.Frame;
+        // the clip if it ever comes back, otherwise the still the design was drawn against
+        var frame = MenuBackdrop.Frame != null ? MenuBackdrop.Frame : MenuBackdrop.Still;
         if (bf4Back != null)
         {
             if (frame == null) { if (bf4Back.enabled) bf4Back.enabled = false; }
@@ -100,7 +101,7 @@ public partial class FpsGame
         back.raycastTarget = false;
         // with the clip gone this frame is null, and a RawImage with no texture draws a white quad.
         // The card menu has its own flat backdrop under it, so the quad is simply switched off.
-        back.texture = MenuBackdrop.Frame;
+        back.texture = MenuBackdrop.Frame != null ? MenuBackdrop.Frame : MenuBackdrop.Still;
         back.enabled = back.texture != null;
         var wash = new GameObject("Wash", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
         wash.transform.SetParent(root, false);
@@ -108,7 +109,9 @@ public partial class FpsGame
         wrt.anchorMin = Vector2.zero; wrt.anchorMax = Vector2.one; wrt.offsetMin = wrt.offsetMax = Vector2.zero;
         // over a moving clip a light wash is enough; with no clip it is the whole background, so it
         // goes nearly solid instead of letting the live scene show through the cards
-        wash.color = back.texture != null ? new Color(0.02f, 0.03f, 0.04f, 0.42f) : new Color(0.02f, 0.03f, 0.04f, 0.93f);
+        // the still already carries the design's own halo and bottom shade, so nothing is washed over
+        // it; a moving clip would still need the light wash it had
+        wash.color = MenuBackdrop.Frame != null ? new Color(0.02f, 0.03f, 0.04f, 0.42f) : new Color(0.02f, 0.03f, 0.04f, 0f);
         wash.raycastTarget = false;
         bf4Back = back;
 

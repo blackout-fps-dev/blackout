@@ -16,6 +16,10 @@ public static class HandsTextureImport
     // pinned import instead of being created by the loader at runtime, which is the path that left them
     // with no map bound at all
     const string Tt33Dir = "Assets/Resources/Hands/TT33/";
+    // The menu backdrop is not a hand, but it hits the same trap: 1600x900 is not a power of two, and
+    // with no committed .meta files the build machine picks the import settings. ToNearest would resize
+    // it and stretch the picture, so it is pinned here with the rest of the viewmodel's maps.
+    const string MenuDir = "Assets/Resources/Blackout/TitleStudy/";
 
     static readonly string[] Base = { "arms_baseColor.png", "ak74m_baseColor.png" };
     static readonly string[] Tt33Base = {
@@ -31,6 +35,7 @@ public static class HandsTextureImport
         foreach (var f in Normal) n += One(Dir + f, TextureImporterType.NormalMap, false);
         foreach (var f in Data) n += One(Dir + f, TextureImporterType.Default, false);
         foreach (var f in Tt33Base) n += One(Tt33Dir + f, TextureImporterType.Default, true);
+        n += One(MenuDir + "menu_backdrop.jpg", TextureImporterType.Default, true);
         Debug.Log("HANDSTEX: viewmodel maps pinned, " + n + " reimported");
     }
 
