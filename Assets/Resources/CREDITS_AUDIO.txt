@@ -1,6 +1,11 @@
 
 
-Explosions: explosion.wav, explosion_1.wav, Chunky Explosion.mp3 - OpenGameArt, CC0
+Explosions, all four from Freesound, CC0 1.0 (per-file detail in Audio/CREDITS_AUDIO.txt section 3e):
+  explosion1.ogg  "Grenade Explosion (medium-sized, meaty, realistic)" by unfa, Freesound 609587
+  explosion2.ogg  "Self Destruct / Alpha-11 Warhead Explosion" by FusionWolf3740, Freesound 568877
+  explosion3.ogg  "Explosion and Rubble/Debris", Freesound 132929
+  explosion4.ogg  "Explosion 1.wav" by Deganoth, Freesound 165911
+  gren_boom1-4.ogg  the same four takes pitched and filtered down for small blasts, no separate credit
 Soldier shouts/grunts (pain, effort, death): "yelling sounds" pack - OpenGameArt, CC0
 Soldier voice callouts (Contact / Reloading / Grenade out / Taking fire / Man down / Move up / Cover me / Target down): generated for this project with a TTS voice, processed here (radio band-pass + drive), no third-party samples
 
