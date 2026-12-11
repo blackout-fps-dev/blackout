@@ -134,6 +134,16 @@ public static class Campaign
     // is this one, which is how a chapter transition lands on the right chapter after its reload.
     public static bool Begin(int map)
     {
+        // The story is data. With no chapters defined the match still runs, it just has no story
+        // structure over it - which is the state the tree is in between the old story going and the
+        // new campaign's stages being written in. Without this guard an empty chapter list was read
+        // as All[-1] and took the whole start down.
+        if (All.Length == 0)
+        {
+            Running = false;
+            Debug.LogWarning("CAMPAIGN: no chapters are defined, the match runs without the story");
+            return false;
+        }
         int ch = StoredChapter();
         if (ch < 0 || All[ch].map != map) ch = ChapterForMap(map);
         if (ch < 0) ch = 0;
