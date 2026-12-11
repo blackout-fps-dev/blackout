@@ -157,8 +157,16 @@ public class ViewmodelRig : MonoBehaviour
         eyeNode = eye.name;
         Quaternion eyeInInstance = eye.rotation * Quaternion.Inverse(model.rotation);
         model.localRotation = Quaternion.Inverse(eyeInInstance);
+        // THE SCALE COUNTS. InverseTransformPoint hands back the eye in the model's own units, and the model is
+        // scaled by 0.319, so placing it at -(rotation * off) leaves the eye short by off * (1 - scale) - a
+        // quarter of a metre on this model, which is enough to put the arms out of the frame entirely.
         Vector3 off = model.InverseTransformPoint(eye.position);
-        model.localPosition = -(model.localRotation * off);
+        Vector3 scaled = Vector3.Scale(off, model.localScale);
+        model.localPosition = -(model.localRotation * scaled);
+        // and a skinned mesh whose bounds were not updated after the model was moved is culled by Unity, which
+        // draws the weapon (a plain mesh) and not the arms. The game's own rig sets this for the same reason.
+        foreach (var smr in model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            if (smr != null) smr.updateWhenOffscreen = true;
     }
 
     void Update()

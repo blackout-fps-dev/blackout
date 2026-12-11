@@ -37,6 +37,14 @@ public static class ViewmodelBuild
         so.FindProperty("fpsCamera").objectReferenceValue = cam;
         so.FindProperty("handsPrefab").objectReferenceValue = handsPrefab;
         so.FindProperty("startingWeapon").objectReferenceValue = weaponPrefab;
+        // THE PACK GUN POINTS BACKWARDS IN ITS OWN SPACE, and the sockets say so: Socket_Grip is at z=+0.155,
+        // Socket_Handguard at z=-0.139 and Socket_Muzzle at z=-0.431. Under GripPoint with an identity rotation
+        // the muzzle points out of the back of the camera, which is the "weapon is inverted" he photographed.
+        // These are the weapon correction fields the rig was written with, so the fix is a value and not code:
+        // half a turn about Y to point the muzzle down the camera's forward, then the grip socket moved onto
+        // GripPoint, which after the turn sits at (0, +0.0486, +0.1549) in the parent's space.
+        so.FindProperty("weaponLocalPosition").vector3Value = new Vector3(0f, 0.0486f, 0.1549f);
+        so.FindProperty("weaponLocalEuler").vector3Value = new Vector3(0f, 180f, 0f);
         so.ApplyModifiedPropertiesWithoutUndo();
         Debug.Log("VMTEST: scene rig wired camera " + (cam != null) + ", hands prefab " + (handsPrefab != null)
             + ", starting weapon " + (weaponPrefab != null));
