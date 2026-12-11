@@ -905,6 +905,10 @@ public class HandsRig : MonoBehaviour
         Apply(g, false);
     }
 
+    // the nominal pose SetAim hands to Place on the frames Place owns the transform
+    Vector3 poseNominal, poseNominalEul;
+    bool poseNominalValid;
+
     // ONE WRITER FOR THE MODEL'S SCALE. Two numbers decide how big the model is drawn: the grip pose's own
     // factor, and the normalisation measured from the drawn size. Each of them used to write
     // scaleRoot.localScale itself, and two writers on one transform is the defect class that produced the
@@ -994,6 +998,7 @@ public class HandsRig : MonoBehaviour
     {
         if (!ready) return;
         aim = Mathf.Clamp01(a);
+        poseNominalValid = false;      // only the rifle branch below may hand Place a nominal pose this frame
         vmScale = Mathf.Clamp(viewK, 0.2f, 1.3f);
         // THE DISTANCE COUNTS TOO. The view factor keeps the size right only while the rifle stays the same
         // distance from the eye, and Place() puts the rear sight 0.40 m out at the hip and 0.24 m out when
@@ -1029,10 +1034,30 @@ public class HandsRig : MonoBehaviour
             if (root != null) root.localEulerAngles = fe;
             return;
         }
-        // with the clips up the rifle pose comes from DrivePose() and the align block owns the transform
-        if (poseAnim != null && poseAnim.ok && want == Grip.Rifle) return;
+        // ONE OWNER FOR THE POSE, AND IT IS NOT CONDITIONAL ON THE CLIP. Place() writes this transform's
+        // position and rotation in LateUpdate whenever the sights are bound and the rifle grip is in hand, and
+        // on those frames this method writes the scale above and nothing else. Before, the pose write here was
+        // skipped only when the clip path was up, so a rig with bound sights and no clip had two writers on one
+        // transform in the same frame - the same defect class as the scale and the Place() jitter. The nominal
+        // pose is still the starting point when there is no clip, so it is handed over as a value and Place
+        // applies it before it corrects: same numbers, one writer.
+        if (want == Grip.Rifle)
+        {
+            if (poseAnim != null && poseAnim.ok) return;      // the clip places the rifle, Place corrects it
+            var pr = Poses[(int)want];
+            Vector3 np = pr.pos + bias;
+            Vector3 ne = Vector3.Lerp(pr.eul, Vector3.zero, aim) + biasEul;
+            if (blendT < 1f)
+            {
+                blendT = Mathf.Clamp01(blendT + Time.deltaTime / Blend);
+                np = Vector3.Lerp(fromPos, np, blendT);
+                ne = Vector3.Lerp(fromEul, ne, blendT);
+            }
+            poseNominal = np; poseNominalEul = ne; poseNominalValid = true;
+            return;
+        }
         var p = Poses[(int)want];
-        Vector3 target = (sightsBound && want == Grip.Rifle) ? p.pos : Vector3.Lerp(p.pos, p.aimPos, aim);
+        Vector3 target = Vector3.Lerp(p.pos, p.aimPos, aim);
         Vector3 eul = Vector3.Lerp(p.eul, Vector3.zero, aim);
         if (blendT < 1f)
         {
@@ -1069,6 +1094,10 @@ public class HandsRig : MonoBehaviour
     void Place()
     {
         if (rifleBody == null || camT == null) return;
+        // THE NOMINAL POSE, WHEN THERE IS NO CLIP TO PLACE THE RIFLE. SetAim used to write it here itself; now it
+        // hands it over as a value and this method is the only writer of this transform's position and rotation
+        // on the frames it runs. One owner, and the starting point is the same as it was.
+        if (poseNominalValid) { transform.localPosition = poseNominal; transform.localEulerAngles = poseNominalEul; poseNominalValid = false; }
         float pk = 1f - Mathf.Exp(-PlaceRate * Time.deltaTime);
         // 1. the bore on the camera axis: the clips turn the rifle every frame, so this is measured every frame
         Vector3 bore = rifleBody.TransformDirection(rifLocalFwd);
