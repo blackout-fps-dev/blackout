@@ -3073,6 +3073,9 @@ public partial class FpsGame : MonoBehaviour
             regroupT[v.team] = Time.time + UnityEngine.Random.Range(5f, 7f);
         if (v.h != null) { v.h.Die(); v.col.enabled = false; v.hcol.enabled = false; } else v.t.gameObject.SetActive(false);
         Say(v, voiceDeath, 1f, 0f);
+        // a man of the squad going down is a call the squad makes, not the sound the dying man makes:
+        // the death cry is his own voice, this is the man beside him telling the others
+        if (v.team == TeamPlayer) SoldierVoice.Say(SoldierVoice.Line.Down);
         if (by != null) Say(by, cCallKill, 1f, 3f);
         foreach (var ally in enemies)
         {
@@ -8052,6 +8055,8 @@ public partial class FpsGame : MonoBehaviour
     void ObjectiveDone()
     {
         if (state != St.Playing) return;
+        // the squad says it took the objective, on the event, before the screen moves on
+        SoldierVoice.Say(SoldierVoice.Line.Secured);
         // the stage that is running closes with the objective it was hung on
         StoryObjectiveDone();
         if (!Campaign.Running) { Win(); return; }
@@ -9429,7 +9434,7 @@ public partial class FpsGame : MonoBehaviour
                    + "  \"Bullet_Flyby_2.wav\" by kMoon, freesound.org/s/90782/, CC BY 3.0\n"
                    + "  \"Berretta 9mm Quick Reload & Single Cock.wav\" by Paul368, freesound.org/s/169194/, CC BY 4.0\n\n"
                    + "Textures: ambientCG (CC0): Tiles138, Tiles074, Concrete034, Concrete047A, Concrete031, PaintedPlaster017,\nPlaster003, Bricks105, Asphalt031, DiamondPlate009.  https://ambientcg.com\nNight sky: Poly Haven HDRI 'Moonless Golf' (CC0).  https://polyhaven.com\n\n" +
-                   "Models (CC0, by Quaternius): Universal Base Characters, Universal Animation Library, Ultimate Gun Pack, Realistic Car Pack, Downtown City MegaKit (buildings).  https://quaternius.com\n\nGun and reload sounds: OpenGameArt CC0 (Free Firearm Sound Library and reload packs).\nGrenade, ricochet, impact and movement sounds: Warfork free soundpacks, CC0, Team Forbidden LLC.\nMusic, scene beds: 'Brute Force' by vitalezzz (CC0), 'Hardwar' by cinameng (CC0), 'Bass 140' by Fupi (CC0), all OpenGameArt; 'Commando Team' by Gregoire Lourme, OpenGameArt, CC BY-SA 3.0, used under that licence.\nMenu music: 'War Theme' by Spring Spring, 'The Final Battle' by skrjablin, 'Epic March Loop' by Eldritch Grim, all CC0 from OpenGameArt.\nBackground music and sprint sound: the owner's own recordings.\n\nPlanned, not yet in this build: AK model by adeniky (CGTrader, free licence, credit required),\nPoly Haven CC0 props, CC0 audio.\n\n" +
+                   "Models (CC0, by Quaternius): Universal Base Characters, Universal Animation Library, Ultimate Gun Pack, Realistic Car Pack, Downtown City MegaKit (buildings).  https://quaternius.com\n\nGun and reload sounds: OpenGameArt CC0 (Free Firearm Sound Library and reload packs).\nGrenade, ricochet, impact and movement sounds: Warfork free soundpacks, CC0, Team Forbidden LLC.\nMusic, scene beds: 'Brute Force' by vitalezzz (CC0), 'Hardwar' by cinameng (CC0), 'Bass 140' by Fupi (CC0), all OpenGameArt; 'Commando Team' by Gregoire Lourme, OpenGameArt, CC BY-SA 3.0, used under that licence.\nMenu music: 'War Theme' by Spring Spring, 'The Final Battle' by skrjablin, 'Epic March Loop' by Eldritch Grim, all CC0 from OpenGameArt.\nBackground music and sprint sound: the owner's own recordings.\n\nPlanned, not yet in this build: AK model by adeniky (CGTrader, free licence, credit required),\nPoly Haven CC0 props, CC0 audio.\nSquad voice set 'RADIO SOLDIER' by VoiceBosch, CC BY-SA 4.0 (credit required when it lands); distant\nstreet voices from qubodup's field recordings, CC0.\n\n" +
                    "Sound effects from Freesound (full licence text ships as Resources/SFX_CREDITS.txt):\n"
                    + "  \"Bullet_Flyby_2.wav\" by kMoon, freesound.org/s/90782/, CC BY 3.0\n"
                    + "  \"Berretta 9mm Quick Reload & Single Cock.wav\" by Paul368, freesound.org/s/169194/, CC BY 4.0\n"

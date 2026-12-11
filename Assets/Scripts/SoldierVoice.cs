@@ -14,10 +14,30 @@ public static class SoldierVoice
     public enum Line
     {
         Spot = 0, Direction = 1, Cover = 2, Grenade = 3, Behind = 4,
-        Hurt = 5, Backup = 6, OpenFire = 7, Reloading = 8, Clear = 9
+        Hurt = 5, Backup = 6, OpenFire = 7, Reloading = 8, Clear = 9,
+        // the two the squad set carries beyond the original ten, wired to events rather than to states:
+        // a man of the squad went down, and the objective was taken
+        Down = 10, Secured = 11
     }
 
-    const int Lines = 10;
+    const int Lines = 12;
+
+    // The squad set is one folder of named lines, dropped in as a set. Its names are the slots, so a
+    // take lands in the right event without a code change:
+    //
+    //   spot  direction  cover  grenade  behind  hurt  backup  openfire  reload  clear  down  secured
+    //
+    // The two-voice boy/girl folders from before still load behind it: any slot the set does not fill
+    // falls back to them, and a tree with no set at all behaves exactly as it did.
+    const string SetFolder = "Audio/SoldierVoices/radiosoldier";
+    static readonly string[] Slot =
+    {
+        "spot", "direction", "cover", "grenade", "behind", "hurt",
+        "backup", "openfire", "reload", "clear", "down", "secured"
+    };
+    // the fallback clip for a slot the two-voice folders do not have, so a man-down call exists before
+    // the set lands
+    static readonly string[] SlotFallback = { null, null, null, null, null, null, null, null, null, null, "Audio/voice_call_down", null };
     const float MinGap = 3.5f;
 
     // The loudest line is +3.5 dB, so the master sits below 0.7 to keep every one of them under 1.0.
@@ -26,11 +46,16 @@ public static class SoldierVoice
 
     // How much each recording needs to sit at the same loudness as the others, in dB, measured from
     // the files as delivered. The files themselves are never touched.
-    static readonly float[] BoyDb = { -1.1f, -2.0f, -0.7f, -1.0f, -1.3f, 1.1f, -1.4f, -0.4f, -0.5f, 2.8f };
-    static readonly float[] GirlDb = { 2.2f, 0.5f, 1.7f, 1.1f, 1.7f, -1.0f, 1.4f, 0.0f, 3.5f, 2.3f };
+    static readonly float[] BoyDb = { -1.1f, -2.0f, -0.7f, -1.0f, -1.3f, 1.1f, -1.4f, -0.4f, -0.5f, 2.8f, 0f, 0f };
+    static readonly float[] GirlDb = { 2.2f, 0.5f, 1.7f, 1.1f, 1.7f, -1.0f, 1.4f, 0.0f, 3.5f, 2.3f, 0f, 0f };
 
     static readonly AudioClip[] clips = new AudioClip[Lines];
     static AudioSource src;
+    static AudioLowPassFilter lpF;
+    static AudioDistortionFilter distF;
+    // true when the squad set is the one loaded: it is already radio-forward, so the game's own radio
+    // filter goes lighter on it instead of stacking a second radio on top of the first
+    static bool setA;
     static float lastAt = -999f;
     static int gender;
     static int loadedGender = -1;
@@ -61,17 +86,34 @@ public static class SoldierVoice
             // A set, not a man standing beside him: everything above 3.2 kHz is gone, and a little
             // distortion and drive puts the line through a handheld radio. Both are built-in Unity
             // filters, so this costs one low-pass and one waveshaper per line, not a new asset.
-            var lp = go.AddComponent<AudioLowPassFilter>();
-            lp.cutoffFrequency = 3200f;
-            lp.lowpassResonanceQ = 0.7f;
-            var clip = go.AddComponent<AudioDistortionFilter>();
-            clip.distortionLevel = 0.12f;
+            lpF = go.AddComponent<AudioLowPassFilter>();
+            lpF.cutoffFrequency = 3200f;
+            lpF.lowpassResonanceQ = 0.7f;
+            distF = go.AddComponent<AudioDistortionFilter>();
+            distF.distortionLevel = 0.12f;
         }
         if (loadedGender == gender) return;
         loadedGender = gender;
+
+        // the set first: named slots, and whatever it does not fill comes from the two-voice folders
+        setA = false;
+        for (int i = 0; i < Lines; i++)
+        {
+            clips[i] = Resources.Load<AudioClip>(SetFolder + "/" + Slot[i]);
+            if (clips[i] != null) setA = true;
+        }
         string folder = gender == 1 ? "girl" : "boy";
         for (int i = 0; i < Lines; i++)
+        {
+            if (clips[i] != null) continue;
             clips[i] = Resources.Load<AudioClip>("Audio/SoldierVoices/" + folder + "/v" + (i + 1).ToString("00"));
+            if (clips[i] == null && SlotFallback[i] != null)
+                clips[i] = Resources.Load<AudioClip>(SlotFallback[i]);
+        }
+        if (lpF != null) lpF.cutoffFrequency = setA ? 5200f : 3200f;
+        if (distF != null) distF.distortionLevel = setA ? 0.05f : 0.12f;
+        Debug.Log("SOLDIERVOICE: " + (setA ? "squad set (radiosoldier) with a lighter radio filter" : "two-voice folders")
+                  + ", down line " + (clips[(int)Line.Down] != null ? "present" : "missing"));
     }
 
     public static void Say(Line line)

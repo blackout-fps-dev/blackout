@@ -15,6 +15,10 @@ The same list is drawn in game, on the credits screen.
 - **"Bullet_Flyby_2.wav" by kMoon** - freesound.org/s/90782/, **CC BY 3.0**.
 - **"Berretta 9mm Quick Reload & Single Cock.wav" by Paul368** - freesound.org/s/169194/, **CC BY 4.0**.
 
+- **"RADIO SOLDIER" squad voice set by VoiceBosch** - 27 lines, **CC BY-SA 4.0**. Credit required. Not
+  in this build yet: the slots are wired and this line is written ahead of the files, so the set cannot
+  ship uncredited. When it lands it belongs in the release page block above.
+
 ## CC0 (no attribution required, recorded anyway)
 
 - Textures: ambientCG - Tiles138, Tiles074, Concrete034, Concrete047A, Concrete031,
@@ -45,6 +49,12 @@ owner's own recordings. No third-party licence covers them.
 - `ASSETS_AUDIO.md` - the audio tree, file by file.
 - `Assets/Resources/Audio/CREDITS_AUDIO.txt` - the audio credits, in full.
 - `Assets/Resources/SFX_CREDITS.txt` - the Freesound licence text that ships in the build.
+
+## Planned, not yet in this build
+
+- Distant street voices from **qubodup's field recordings** (CC0): a man shouting two streets away,
+  air-strike chatter under a night scene. Background only, never the player's squad.
+- Squad voice set **"RADIO SOLDIER" by VoiceBosch** (CC BY-SA 4.0) - see the required attribution above.
 
 ## Not yet in this build
 

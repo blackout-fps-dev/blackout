@@ -189,3 +189,22 @@ Batch 3 ambience & foley: BMacZero; HaelDB; Iwan Gabovitch; JaggedStone; Kresiek
 
 Levels: each file measured with ffmpeg volumedetect and gained to a common mean before the master,
 so the bed sits under the gunfire. Numbers are in Assets/Scripts/SceneMusic.cs beside the table.
+
+3h. Squad voices, decided 2026-12-11. Two sets, different jobs.
+
+  Set A - the squad's own barks. 'RADIO SOLDIER' by VoiceBosch, 27 lines, CC BY-SA 4.0.
+          Credit required. It is loud and radio-forward, so the game's own radio filter runs lighter on
+          it (low pass 5200 Hz, distortion 0.05) instead of stacking a second radio on top of the first.
+          Slots are named, in Resources/Audio/SoldierVoices/radiosoldier:
+            spot direction cover grenade behind hurt backup openfire reload clear down secured
+          Anything the set does not fill falls back to the boy/girl folders, so a tree without the set
+          behaves exactly as it did before.
+
+  Set B - qubodup's field recordings, CC0. Distant street voices only: a man shouting two streets away,
+          air-strike chatter under a night scene. Never the player's squad - the coverage is too thin.
+
+  Both are clean to ship. Set A's credit stays on the credits screen and in CREDITS.md; it is not
+  something to trim later for tidiness.
+
+  Status: neither set is in the tree yet. The slots are wired and the credits are written ahead of the
+  files, so they cannot ship uncredited.
