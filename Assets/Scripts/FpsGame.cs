@@ -1579,6 +1579,10 @@ public partial class FpsGame : MonoBehaviour
         // the night stack: bloom, occlusion, tone map, grade, vignette, grain. It is attached here
         // because this game builds its camera in code, and it says in the log whether it came up.
         NightFX.Attach(camGo);
+        // and the measured BF3 Operation Metro grade over it: the ambient, the fog, the moon, the lamps and
+        // their emissive, and the post stack with the LUT. It owns the look, so the night volume is switched
+        // off inside it rather than stacked on top.
+        MetroGrade.Apply(camGo);
         Sfx.Ensure(gameObject);
         ApplyViewDist();
         ApplyPost();
