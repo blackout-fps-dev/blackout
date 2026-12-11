@@ -41,6 +41,7 @@ public partial class FpsGame
             case "salma": return "سلمى";
             case "adam": return "آدم";
             case "ghorab": return "الغراب";
+            case "abusaleem": return "أبو سليم";
             default: return "أنت";
         }
     }
