@@ -26,6 +26,12 @@ public static class BuildForCI
         // settings. It has to run before signing is set, because it rewrites PlayerSettings.
         BuildScript.Prepare();
 
+        // The per-map cost lines. Every map prints its own draw groups, verts, tris, colliders and
+        // lights when it is built, but that happens at runtime on the phone, so the build log never
+        // had them. This builds each map once here and throws it away again, so the numbers land in
+        // the log beside the apk they belong to. It never fails the build.
+        try { MapStats.Dump(); } catch (System.Exception e) { Debug.LogWarning("MAPSTAT aborted: " + e.Message); }
+
         string path = System.Environment.GetEnvironmentVariable("BLACKOUT_APK_PATH");
         if (string.IsNullOrEmpty(path)) path = "build/Blackout.apk";
         string dir = Path.GetDirectoryName(path);
