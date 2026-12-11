@@ -79,8 +79,21 @@ jobs:
           name: compile-log
           path: /tmp/cc/Builds/compile.log
 
+  # THE ASSET GATE, IN CODE RATHER THAN IN A PROMISE. Four builds in one night failed on asset
+  # assumptions nobody checked before pushing: a socket the code looks up by name, a texture that did not
+  # resolve, a clip that was not the one the build meant to copy. This job checks all of it in seconds on
+  # the runner, before the apk job is even allowed to start, and exits non-zero naming the file and the
+  # symbol. It needs no Unity, no docker and no cache: plain python3 on ubuntu-latest.
+  assets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: check every asset the build uses
+        run: python3 Tools/preflight_assets.py
+
   apk:
-    needs: compile
+    needs: [compile, assets]
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
@@ -105,6 +118,7 @@ jobs:
           key: vm-library-${{ hashFiles('Packages/manifest.json', 'ProjectSettings/ProjectVersion.txt') }}
           restore-keys: vm-library-
       - name: the viewmodel apk
+        timeout-minutes: 75
         env:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
