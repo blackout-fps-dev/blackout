@@ -16,7 +16,7 @@ public static class FeelConfig
     public const float Gravity = 18f;
     // a test build must never replace the copy on the phone: a variant suffix gives it its own package
     // id, so it installs next to BLACKOUT instead of over it
-    public const string Variant = "hands";
+    public const string Variant = "ours";
 
     // 0 = the feel the game shipped with, 1 = the new one
     static bool New { get { return FpsSettings.motionFeel == 1; } }
