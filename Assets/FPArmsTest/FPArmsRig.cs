@@ -324,7 +324,10 @@ public class FPArmsRig : MonoBehaviour
             // the character has an olive sleeve. A silent fallback put that picture in front of Mohammed once.
             else problems.Add("the cut arms mesh FPArms/GasMaskArms is missing, so the STOCK arms are in the frame - these are not the character's arms");
         }
-        bool civilian = prefab != null;
+        // THE CUT ARMS ARE ARMS. This flag means "a whole body, not an arms mesh", and it was true for the
+        // character's own cut arms too - so the rig demanded a Head bone from an arms-only mesh, returned early,
+        // and the weapon was never built: the frame had no FP_Weapon in it at all.
+        bool civilian = prefab != null && !characterArms;
         if (prefab == null) prefab = Resources.Load<GameObject>("Models/ArmsTpl/Arms");
         if (prefab == null) { prefab = Resources.Load<GameObject>("Models/Arms/arms_rig"); source = "Models/Arms/arms_rig"; }
         // A whole body is not an arms-only mesh. Arms-only skips the head-to-eye placement, the height
@@ -522,11 +525,56 @@ public class FPArmsRig : MonoBehaviour
                 string want = Norm(names[n]);
                 for (int i = 0; i < all.Length; i++) if (Norm(all[i].name) == want) return all[i];
             }
+            // last: the Mixamo spelling of the same bone
+            string mix = MixamoName(b);
+            if (!string.IsNullOrEmpty(mix))
+            {
+                string want = Norm(mix);
+                for (int i = 0; i < all.Length; i++) if (Norm(all[i].name) == want) return all[i];
+            }
         }
         return null;
     }
 
-    public static string Norm(string s) { return s == null ? "" : s.Replace(".", "").Replace("_", "").Replace(" ", "").Replace("|", "").ToLowerInvariant(); }
+    // "mixamorig:RightHand" and "RightHand" are the same bone. The namespace prefix is dropped here, because an
+    // exact name match against a caller's list can never find a prefixed bone - and the Mixamo rig prefixes
+    // every bone it has.
+    public static string Norm(string s)
+    {
+        if (s == null) return "";
+        int colon = s.LastIndexOf(':');
+        if (colon >= 0) s = s.Substring(colon + 1);
+        return s.Replace(".", "").Replace("_", "").Replace(" ", "").Replace("|", "").ToLowerInvariant();
+    }
+
+    // THE MIXAMO SPELLING OF EACH BONE THE RIG ASKS FOR. Mixamo calls the upper arm "RightArm" and the forearm
+    // "RightForeArm"; the callers here ask for "UpperArm.R" and "LowerArm.R" because the stock arms template is
+    // spelled that way. One table, tried last, so both rigs resolve without every call site listing both.
+    public static string MixamoName(HumanBodyBones b)
+    {
+        switch (b)
+        {
+            case HumanBodyBones.Hips: return "Hips";
+            case HumanBodyBones.Spine: return "Spine";
+            case HumanBodyBones.Spine1: return "Spine1";
+            case HumanBodyBones.Spine2: return "Spine2";
+            case HumanBodyBones.Neck: return "Neck";
+            case HumanBodyBones.Head: return "Head";
+            case HumanBodyBones.LeftShoulder: return "LeftShoulder";
+            case HumanBodyBones.RightShoulder: return "RightShoulder";
+            case HumanBodyBones.LeftUpperArm: return "LeftArm";
+            case HumanBodyBones.RightUpperArm: return "RightArm";
+            case HumanBodyBones.LeftLowerArm: return "LeftForeArm";
+            case HumanBodyBones.RightLowerArm: return "RightForeArm";
+            case HumanBodyBones.LeftHand: return "LeftHand";
+            case HumanBodyBones.RightHand: return "RightHand";
+            case HumanBodyBones.LeftMiddleProximal: return "LeftHandMiddle1";
+            case HumanBodyBones.RightMiddleProximal: return "RightHandMiddle1";
+            case HumanBodyBones.LeftUpperLeg: return "LeftUpLeg";
+            case HumanBodyBones.RightUpperLeg: return "RightUpLeg";
+            default: return null;
+        }
+    }
 
     // SOME RIGS HAVE NO HAND BONE AT ALL. The arms asset in this project goes UpperArm.R -> LowerArm.R ->
     // Middle1.R: the wrist is the end of the forearm and the first finger bone is the nearest thing to a hand.
