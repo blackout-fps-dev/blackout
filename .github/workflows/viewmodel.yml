@@ -225,7 +225,11 @@ jobs:
       # run this morning, and a picture is what the work needs. Turn it back on when there is something worth
       # installing.
       - name: the viewmodel apk
-        if: ${{ true }}   # on for the signing proof: the APK has to exist before a fingerprint can be read from it
+        # ALWAYS, NOT ONLY AFTER A PASSING GATE. The signing proof needs an APK, and the gate above measures
+        # the viewmodel, which is a different question: a failing gate means the frame is not worth showing, it
+        # does not mean the key is unproven. This step runs whatever the smoke step did, so the certificate can
+        # be read out of a real APK on every run that gets this far.
+        if: ${{ always() }}
         timeout-minutes: 75
         env:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
