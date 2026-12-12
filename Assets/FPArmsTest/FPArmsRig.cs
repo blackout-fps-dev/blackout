@@ -1011,7 +1011,20 @@ public class FPArmsRig : MonoBehaviour
     // not down the bore: dropping the bore below the crosshair moves the hand out of the way and the top of the
     // weapon comes up to the middle of the picture. The projectile still leaves along the view axis, so the drop
     // changes what the picture shows, not where the shot goes.
-    public float AdsSightY = -0.075f;   // metres below the view axis the bore midpoint is put
+    public float AdsSightY = -0.075f;   // metres below the view axis the sight point is put
+    // WHERE ALONG THE BARREL THE SIGHT POINT IS, 0 at the grip and 1 at the muzzle. This was the middle of the
+    // bore, and the middle of the bore is a point the player never aims with: the rear sight is the thing that
+    // sits on the crosshair. 0.25 puts it just forward of the receiver, where an AK's rear sight is.
+    public float AdsSightFrac = 0.25f;
+    // THE RIFLE IS ROLLED ABOUT ITS OWN BORE WHEN AIMING. Pointed straight down the view axis a rifle shows the
+    // camera nothing but its cross-section, and the hand sits inside that silhouette: measured on the aiming
+    // shot the weapon was 8.0% of the width and 0.3% of the pixels, a sliver behind a glove. Rolling it swings
+    // the magazine and the stock out from behind the hand so the weapon has a side to see, while the barrel
+    // stays parallel to the view and the bore stays inside the 12 degree window.
+    // NEGATIVE, because Unity is left handed about +z (forward): a positive angle carries the bottom of the
+    // weapon toward +x, which is where the palm already is. Negative carries the magazine to the left, into
+    // the open half of the frame.
+    public float AdsRoll = -15f;
 
     void AimSight(float aim)
     {
@@ -1020,9 +1033,12 @@ public class FPArmsRig : MonoBehaviour
         if (barrel.sqrMagnitude > 1e-6f)
         {
             Quaternion fix = Quaternion.FromToRotation(barrel.normalized, cam.transform.forward);
-            soldier.transform.rotation = Quaternion.Slerp(soldier.transform.rotation, fix * soldier.transform.rotation, aim);
+            // the roll goes on AFTER the barrel is on the view axis, so it turns the weapon about the line it
+            // is already pointing down instead of tipping the muzzle off the axis
+            Quaternion roll = Quaternion.AngleAxis(AdsRoll, cam.transform.forward);
+            soldier.transform.rotation = Quaternion.Slerp(soldier.transform.rotation, roll * fix * soldier.transform.rotation, aim);
         }
-        Vector3 sight = Vector3.Lerp(gunGrip.position, gunMuzzle.position, 0.5f);
+        Vector3 sight = Vector3.Lerp(gunGrip.position, gunMuzzle.position, Mathf.Clamp01(AdsSightFrac));
         Vector3 e = cam.transform.InverseTransformPoint(sight);
         Vector3 want = new Vector3(0f, AdsSightY, e.z);
         soldier.transform.position += cam.transform.TransformVector(want - e) * aim;
