@@ -1,0 +1,358 @@
+# THE STANDALONE VIEWMODEL BUILD. It exists so the viewmodel can be proven on his phone without the game in
+# the frame: one camera, one gun, two hands, a wall. It builds one scene with ViewmodelBuild.BuildAndroid and
+# uploads that apk. It never runs the game's BuildScript, so it cannot ship the game or touch its branch.
+name: viewmodel-standalone
+
+on:
+  push:
+    branches: [viewmodel-standalone]
+  workflow_dispatch:
+
+jobs:
+  # THE COMPILE CHECK, AND NOTHING ELSE. It imports the project and lets Unity compile every script, then quits
+  # without building an apk: a compiler error costs three or four minutes here instead of fifty in the apk job,
+  # and the apk job does not even start when this one fails.
+  compile:
+    # OFF WHILE THE BUDGET IS TIGHT: the smoke step opens the project and compiles it, so this job told us
+    # nothing the next job did not, and it was 12 minutes of the allowance on every run.
+    if: ${{ false }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      IMAGE: unityci/editor:ubuntu-6000.3.30f1-android-4
+    steps:
+      - uses: actions/checkout@v4
+      - name: free disk space for the unity image
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/local/.ghcup || true
+          sudo apt-get clean || true
+          df -h /
+      - name: pull the unity editor image
+        run: docker pull "$IMAGE"
+      # NO CACHE HERE AT ALL, IN EITHER DIRECTION. This job runs no build, so any Library it writes has assets
+      # imported with default settings: icon_master.png landed without Read/Write, the game's prepare read it
+      # with GetPixels32, and the apk job that restored that cache died with "texture data is either not
+      # readable" (run 48787370957). A check that is meant to be read-only must not leave a trace, so it also
+      # does not read a cache it could confuse itself with.
+      - name: compile every script, build nothing
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          # A THROWAWAY COPY, AND WITHOUT THE ART. The check needs the scripts and the project settings, not
+          # 700 MB of models and textures, and it must not import a single asset into anything the build reads.
+          # Assets/Branding is left out entirely: it is the icon the last failure came from.
+          rm -rf /tmp/cc && mkdir -p /tmp/cc
+          rsync -a --exclude Library --exclude Builds --exclude .git --exclude Temp ./ /tmp/cc/
+          rm -rf /tmp/cc/Assets/Branding
+          mkdir -p /tmp/cc/Builds
+          echo "compile copy: $(du -sh /tmp/cc | cut -f1), branding removed"
+          docker run --rm --user root \
+            -v /tmp/cc:/project -w /project \
+            -e UNITY_EMAIL -e UNITY_PASSWORD \
+            "$IMAGE" bash -lc '
+              set -o pipefail
+              git config --global --add safe.directory /project
+              LC=$(find /opt/unity -name Unity.Licensing.Client -type f | head -1)
+              echo "licensing client: $LC"
+              ok=0
+              for i in 1 2 3; do
+                out=$("$LC" --activate-all --include-personal --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD" 2>&1) || true
+                echo "$out" | tail -3
+                if echo "$out" | grep -qiE "success|activated|entitlement"; then ok=1; break; fi
+                sleep 10
+              done
+              if [ "$ok" != "1" ]; then echo "ACTIVATION FAILED - stopping"; exit 1; fi
+              mkdir -p Builds
+              # no -executeMethod and no build: Unity imports, compiles, and quits
+              /opt/unity/Editor/Unity -batchmode -nographics -projectPath /project \
+                -quit -logFile /project/Builds/compile.log || echo "UNITY EXIT $?"
+              echo "===== ERRORS ====="
+              grep -aE "error CS" /project/Builds/compile.log | sort -u || true
+              echo "===== WARNINGS (first 40) ====="
+              grep -aE "warning CS" /project/Builds/compile.log | sort -u | head -40 || true
+              if grep -qaE "error CS|Scripts have compiler errors" /project/Builds/compile.log; then echo "COMPILE FAILED"; exit 1; fi
+              echo "COMPILE OK"
+            '
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compile-log
+          path: /tmp/cc/Builds/compile.log
+
+  # THE ASSET GATE, IN CODE RATHER THAN IN A PROMISE. Four builds in one night failed on asset
+  # assumptions nobody checked before pushing: a socket the code looks up by name, a texture that did not
+  # resolve, a clip that was not the one the build meant to copy. This job checks all of it in seconds on
+  # the runner, before the apk job is even allowed to start, and exits non-zero naming the file and the
+  # symbol. It needs no Unity, no docker and no cache: plain python3 on ubuntu-latest.
+  assets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: check every asset the build uses
+        run: python3 Tools/preflight_assets.py
+
+  apk:
+    needs: [assets]
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      IMAGE: unityci/editor:ubuntu-6000.3.30f1-android-4
+    steps:
+      - uses: actions/checkout@v4
+      # THE SAME STEP android.yml RUNS, VERBATIM. A trimmed version of this left the Android SDK and the
+      # hosted tool cache on the runner, the unity image did not fit beside them, and the job died inside
+      # docker pull before Unity ever started - with no log written at all.
+      - name: free disk space for the unity image
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/local/.ghcup || true
+          sudo apt-get clean || true
+          df -h /
+      - name: pull the unity editor image
+        run: docker pull "$IMAGE"
+      - uses: actions/cache@v4
+        with:
+          path: Library
+          key: vm-library-${{ hashFiles('Packages/manifest.json', 'ProjectSettings/ProjectVersion.txt') }}
+          restore-keys: vm-library-
+      # THE AUTOMATED FIRST PASS, BEFORE THE BUILD. It builds the same scene the apk ships, runs it in play
+      # mode, drives the states the rig has, and measures the weapon's on-screen box. The apk that went to the
+      # phone had GUN 2400x0 px and an empty frame; that number now fails the run in about four minutes
+      # instead of after a fifty-minute build. FPArmsSmokeTest calls EditorApplication.Exit itself, so this
+      # step must not pass -quit.
+      # THE KEY IS CHECKED BEFORE THE TWENTY-MINUTE BUILD, NOT AFTER IT. A PKCS12 store keeps one password for
+      # the store and the key; two different ones fail at signing, which on 12 December killed a build at 748 MB
+      # and twenty-six minutes for a reason that was knowable in the first minute.
+      - name: the keystore opens with the secrets we have
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          ANDROID_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+        run: |
+          echo "$ANDROID_KEYSTORE_B64" | base64 -d > /tmp/release.jks
+          # NO GREP ON THE RESULT. The first version piped keytool into grep, and when keytool's wording did
+          # not match, grep exited 1 and the step failed with no message - a check that reported a bad key
+          # when the key was fine, and skipped the smoke run behind it.
+          docker run --rm -v /tmp/release.jks:/release.jks -e KP="$ANDROID_KEYSTORE_PASS" "$IMAGE" \
+            bash -lc 'keytool -list -v -keystore /release.jks -storepass "$KP" -alias blackout > /tmp/kt.txt 2>&1; rc=$?; grep -E "Alias name|Entry type|SHA256:" /tmp/kt.txt || true; echo "keytool exit $rc"; exit $rc'
+          echo "KEYSTORE OK"
+      - name: smoke test the viewmodel in play mode
+        timeout-minutes: 20
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          FPARMS_SKIP_PREP: "1"
+        run: |
+          docker run --rm --user root \
+            -v "$PWD:/project" -w /project \
+            -e UNITY_EMAIL -e UNITY_PASSWORD -e FPARMS_SKIP_PREP \
+            "$IMAGE" bash -lc '
+              set -o pipefail
+              git config --global --add safe.directory /project
+              LC=$(find /opt/unity -name Unity.Licensing.Client -type f | head -1)
+              echo "licensing client: $LC"
+              ok=0
+              for i in 1 2 3; do
+                out=$("$LC" --activate-all --include-personal --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD" 2>&1) || true
+                echo "$out" | tail -3
+                if echo "$out" | grep -qiE "success|activated|entitlement"; then ok=1; break; fi
+                sleep 10
+              done
+              if [ "$ok" != "1" ]; then echo "ACTIVATION FAILED - stopping"; exit 1; fi
+              mkdir -p Builds
+              /opt/unity/Editor/Unity -batchmode -nographics -projectPath /project \
+                -executeMethod FPArmsSmokeTest.Run -logFile /project/Builds/smoke.log || echo "SMOKE UNITY EXIT $?"
+              echo "===== SMOKE ====="
+              grep -aE "^SMOKE|^ARMS:|^TEXTURE:|^PROPORTIONS|^SWAY|^  ! " /project/Builds/smoke.log || true
+              echo "===== SMOKE LOG TAIL ====="
+              tail -60 /project/Builds/smoke.log || true
+              echo "===== COMPILE ERRORS ====="
+              grep -aE "error CS" /project/Builds/smoke.log | sort -u || true
+              if grep -qaE "error CS|Scripts have compiler errors" /project/Builds/smoke.log; then echo "COMPILE FAILED"; exit 1; fi
+              if grep -qa "SMOKE PASSED" /project/Builds/smoke.log; then echo "SMOKE OK"; else echo "SMOKE DID NOT PASS"; exit 1; fi
+            '
+      # REAL PIXELS OUT OF THE ENGINE CAMERA, which the numeric check cannot produce: that one runs with
+      # -nographics, so it proves the weapon is inside the frustum and nothing more. This step runs Unity
+      # without -nographics under Xvfb with Mesa's software GL, renders the rig's own camera into a 1080x2400
+      # portrait RenderTexture and writes PNGs to Builds/shots/, which ride along with the apk artifact. It
+      # fails the run on a blank frame (under 2% of pixels differing from the clear colour) or on any error.
+      # ALWAYS, EVEN WHEN THE NUMERIC CHECK FAILED. A failed gate with no picture is what cost this morning:
+      # the check said the frame was a wall and nobody could see the wall. The pictures are the evidence, so
+      # they are taken whether the gates pass or not.
+      - name: capture frames from the game camera
+        if: always()
+        # TWENTY FIVE MINUTES WAS TOO LONG TO LEARN NOTHING. The capture takes about two minutes when it works;
+        # on run 49001727915 it hung and burned the whole 25 before anyone could see where. Ten is generous for
+        # the work and cheap enough to be wrong about.
+        timeout-minutes: 10
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          FPARMS_SKIP_PREP: "1"
+        run: |
+          docker run --rm --user root \
+            -v "$PWD:/project" -w /project \
+            -e UNITY_EMAIL -e UNITY_PASSWORD -e FPARMS_SKIP_PREP \
+            -e LIBGL_ALWAYS_SOFTWARE=1 -e GALLIUM_DRIVER=llvmpipe \
+            "$IMAGE" bash -lc '
+              set -o pipefail
+              git config --global --add safe.directory /project
+              export DEBIAN_FRONTEND=noninteractive
+              echo "===== software GL ====="
+              apt-get update -qq || true
+              apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 libglu1-mesa mesa-utils \
+                libxi6 libxrender1 libxrandr2 libxcursor1 libxinerama1 > /dev/null 2>&1 || echo "APT INSTALL FAILED"
+              which xvfb-run || echo "NO XVFB"
+              LC=$(find /opt/unity -name Unity.Licensing.Client -type f | head -1)
+              echo "licensing client: $LC"
+              ok=0
+              for i in 1 2 3; do
+                out=$("$LC" --activate-all --include-personal --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD" 2>&1) || true
+                echo "$out" | tail -3
+                if echo "$out" | grep -qiE "success|activated|entitlement"; then ok=1; break; fi
+                sleep 10
+              done
+              if [ "$ok" != "1" ]; then echo "ACTIVATION FAILED - stopping"; exit 1; fi
+              mkdir -p Builds/shots
+              # THE LOG GOES TO THE JOB AS WELL AS THE FILE. A hung capture used to leave nothing behind but a
+              # shots.log whose last line was an asset refresh, so there was no way to tell what it was waiting
+              # on. tee means the step output carries the same lines live.
+              xvfb-run -a -s "-screen 0 1280x2600x24" /opt/unity/Editor/Unity -batchmode \
+                -projectPath /project -executeMethod FPArmsShots.Run -force-glcore \
+                -logFile /dev/stdout 2>&1 | tee /project/Builds/shots.log | tail -400 || echo "SHOTS UNITY EXIT $?"
+              echo "===== SHOTS ====="
+              grep -aE "^SHOTS|^  ! |^GfxDevice|Failed to initialize" /project/Builds/shots.log | head -40 || true
+              echo "===== SHOTS LOG TAIL ====="
+              tail -60 /project/Builds/shots.log || true
+              ls -la Builds/shots || true
+              if grep -qa "SHOTS PASSED" /project/Builds/shots.log; then echo "SHOTS OK"; else echo "SHOTS DID NOT PASS"; exit 1; fi
+            '
+      # THE FRAMES COME BACK AS SOON AS THEY EXIST, not after the apk job finishes. The apk step takes about
+      # an hour and the artifact step only runs at the end, so without this the pictures the gate is about
+      # would sit on the runner for an hour behind a build nobody is allowed to have yet.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: viewmodel-shots
+          path: |
+            Builds/shots/*.png
+            Builds/shots.log
+
+      # OFF UNTIL THE VIEWMODEL IS RIGHT. It is the most expensive step in the workflow, it failed on every
+      # run this morning, and a picture is what the work needs. Turn it back on when there is something worth
+      # installing.
+      # A TIMED OUT CAPTURE LEAVES A LOCK, AND THE APK DIES ON IT. On run 49001727915 the capture step was
+      # killed at its timeout while its Unity still held the project, and the apk step failed a second later
+      # with "another Unity instance is running with this project open" - a build that never started, reported
+      # as a build that broke. Clear the corpse before the next step opens the project.
+      - name: clear a unity that a timed out capture left behind
+        if: always()
+        run: |
+          docker ps -q --filter "ancestor=$IMAGE" | xargs -r docker kill 2>/dev/null || true
+          pkill -f "/opt/unity/Editor/Unity" 2>/dev/null || true
+          sleep 2
+          sudo rm -f Temp/UnityLockfile Temp/UnityLockfile.lock 2>/dev/null || true
+          ls -la Temp/UnityLockfile 2>/dev/null || echo "no unity lock file left"
+
+      - name: the viewmodel apk
+        # ALWAYS, NOT ONLY AFTER A PASSING GATE. The signing proof needs an APK, and the gate above measures
+        # the viewmodel, which is a different question: a failing gate means the frame is not worth showing, it
+        # does not mean the key is unproven. This step runs whatever the smoke step did, so the certificate can
+        # be read out of a real APK on every run that gets this far.
+        if: ${{ always() }}
+        timeout-minutes: 75
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          ANDROID_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          ANDROID_KEY_ALIAS_PASS: ${{ secrets.ANDROID_KEY_ALIAS_PASS }}
+        run: |
+          docker run --rm --user root \
+            -v "$PWD:/project" -w /project \
+            -e UNITY_EMAIL -e UNITY_PASSWORD \
+            -e ANDROID_KEYSTORE_B64 -e ANDROID_KEYSTORE_PASS -e ANDROID_KEY_ALIAS_PASS \
+            "$IMAGE" bash -lc '
+              set -o pipefail
+              git config --global --add safe.directory /project
+              LC=$(find /opt/unity -name Unity.Licensing.Client -type f | head -1)
+              echo "licensing client: $LC"
+              ok=0
+              for i in 1 2 3; do
+                out=$("$LC" --activate-all --include-personal --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD" 2>&1) || true
+                echo "$out" | tail -3
+                if echo "$out" | grep -qiE "success|activated|entitlement"; then ok=1; break; fi
+                sleep 10
+              done
+              if [ "$ok" != "1" ]; then echo "ACTIVATION FAILED - stopping"; exit 1; fi
+
+              mkdir -p Builds
+              /opt/unity/Editor/Unity -batchmode -nographics -projectPath /project \
+                -executeMethod FPArmsBuild.BuildAndroid -buildTarget Android \
+                -job-worker-count 1 -quit -logFile /project/Builds/unity.log || echo "UNITY EXIT $?"
+              echo "===== ERRORS ====="
+              grep -aE "error CS" /project/Builds/unity.log | sort -u || true
+              echo "===== FPARMS / RESULT ====="
+              grep -aE "FPARMS|BUILD RESULT:" /project/Builds/unity.log | sort -u | head -40 || true
+              if grep -qaE "error CS|Scripts have compiler errors" /project/Builds/unity.log; then echo "COMPILE FAILED"; exit 1; fi
+              ls -la Builds/ || true
+              # A GREEN JOB WITH NO APK IS WORSE THAN A RED ONE: it reads as a build that worked.
+              if [ ! -f Builds/ViewmodelTest.apk ]; then echo "NO APK WAS PRODUCED"; exit 1; fi
+              ls -la Builds/ViewmodelTest.apk
+            '
+      # REDACT BEFORE UPLOAD. On 12 December a build log was stored with ANDROID_KEYSTORE_B64 and
+      # ANDROID_KEYSTORE_PASS in it in plain text, because Gradle echoed the signing configuration when it
+      # failed. The key was rotated, and the logs are scrubbed so a stored artifact can never carry a secret.
+      # REDACTION THAT CANNOT FAIL OPEN. The first version used a sed expression that errored, the step failed,
+      # and the upload after it ran anyway - so a log could have been stored with the key in it while the run
+      # looked "handled". This one scrubs, then greps for the secret names and FAILS THE JOB if any survived.
+      - name: redact secrets from the logs before they are stored
+        if: always()
+        run: |
+          set -u
+          # THE LOGS ARE WRITTEN BY A ROOT CONTAINER, SO sed -i CANNOT REPLACE THEM.
+          # This step died with "sed: couldn't open temporary file Builds/sedXXXX: Permission denied" and exit 4,
+          # which marked the job failed even though the apk had built and been uploaded - and, worse, the check
+          # that refuses to store a secret never ran at all. Take ownership of the build output first.
+          sudo chown -R "$(id -u):$(id -g)" Builds 2>/dev/null || true
+          for f in Builds/unity.log Builds/smoke.log Builds/shots.log; do
+            [ -f "$f" ] || continue
+            sed -i -E 's/ANDROID_KEYSTORE_B64[^A-Za-z0-9]*[A-Za-z0-9+\/=]{16,}/ANDROID_KEYSTORE_B64=[redacted]/g' "$f"
+            sed -i -E 's/ANDROID_KEYSTORE_PASS[^A-Za-z0-9]*[^ ]+/ANDROID_KEYSTORE_PASS=[redacted]/g' "$f"
+            sed -i -E 's/ANDROID_KEY_ALIAS_PASS[^A-Za-z0-9]*[^ ]+/ANDROID_KEY_ALIAS_PASS=[redacted]/g' "$f"
+          done
+          echo "redaction pass done"
+          fail=0
+          for f in Builds/unity.log Builds/smoke.log Builds/shots.log; do
+            [ -f "$f" ] || continue
+            if grep -aqE 'ANDROID_KEYSTORE_(B64|PASS)[^A-Za-z0-9]*[^[]' "$f"; then
+              echo "SECRET SURVIVED REDACTION in $f"; fail=1
+            fi
+          done
+          if [ "$fail" != "0" ]; then echo "refusing to store a log that still carries a secret"; exit 1; fi
+          echo "logs clean"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: viewmodel-test-apk
+          path: |
+            Builds/*.apk
+            Builds/unity.log
+            Builds/smoke.log
+            Builds/shots.log
+            Builds/shots/*.png
+      # THE RUNNER HAS JUST ENOUGH DISK, AND THE CACHE SAVE IS THE LAST THING THAT RUNS. On run 48793798125 the
+      # apk was built and uploaded, and then the post-job cache save died with "zstd: Write error ... No space
+      # left on device" and marked the job failed - a good apk reported as a broken build. The apk is uploaded
+      # by now, so it and the log are removed here to give the cache its room back.
+      - name: free the apk before the cache is saved
+        if: always()
+        run: |
+          df -h / || true
+          rm -f Builds/*.apk Builds/unity.log || true
+          rm -rf /tmp/cc || true
+          df -h / || true

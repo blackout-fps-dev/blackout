@@ -1,0 +1,28 @@
+{
+  "clips": {
+    "Assets/Mixamo/Clips/firing_rifle.fbx": {
+      "seconds": 0.267,
+      "take": "mixamo.com"
+    },
+    "Assets/Mixamo/Clips/reload.fbx": {
+      "seconds": 3.3,
+      "take": "mixamo.com"
+    },
+    "Assets/Mixamo/Clips/rifle_idle.fbx": {
+      "seconds": 8.567,
+      "take": "mixamo.com"
+    },
+    "Assets/Resources/Models/Anim/AbuSelim/abu_aim_idle.fbx": {
+      "seconds": 3.1,
+      "take": "mixamo.com"
+    },
+    "Assets/Resources/Models/Anim/AbuSelim/abu_reload.fbx": {
+      "seconds": 3.3,
+      "take": "mixamo.com"
+    },
+    "Assets/Resources/Models/Anim/AbuSelim/abu_shoot_rifle.fbx": {
+      "seconds": 0.933,
+      "take": "mixamo.com"
+    }
+  }
+}

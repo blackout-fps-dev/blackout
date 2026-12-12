@@ -447,7 +447,10 @@ public partial class FpsGame : MonoBehaviour
         // and the city's own sources: the map registered them while it was built, this turns them on
         BootStage("SOUND SOURCES", 8); yield return null;
         Ambience.Build();
-        SceneMusic.Build(this);
+        // SceneMusic is parked, not deleted: BlackoutMusic owns the music now, one clip for the whole
+        // game. The per-place beds are still in Assets/Scripts/SceneMusic.cs if they are ever wanted
+        // back; nothing builds it or ticks it, so it cannot play beside the theme.
+        // SceneMusic.Build(this);
         // the police radio bed: silent until takes land, and silent whenever the street it is heard on
         // does not match what the takes say
         RadioChatter.Build();
@@ -5068,6 +5071,10 @@ public partial class FpsGame : MonoBehaviour
         // deleted, and it is listed in CREDITS_AUDIO.txt as his.
         music.Clear();
         musicI = 0;
+        // One theme for the whole game. BlackoutMusic owns the loop and outlives the scene, so the bed
+        // that started on the start screen is still the same one playing here: no restart, no gap.
+        if (sMusic != null) { sMusic.Stop(); sMusic.clip = null; }
+        BlackoutMusic.EnsurePlaying();
         Vfx.Init(cam, matTracer, matSmoke, matDark);
         runClip = Resources.Load<AudioClip>("Audio/run_loop");
         sRun = gameObject.AddComponent<AudioSource>(); sRun.playOnAwake = false; sRun.loop = true; sRun.clip = runClip; sRun.volume = 0f;
@@ -5129,7 +5136,8 @@ public partial class FpsGame : MonoBehaviour
     {
         AudioListener.volume = FpsSettings.master;
         if (sFx == null) return;
-        sFx.volume = FpsSettings.fx; sUi.volume = FpsSettings.fx; if (sGun != null) sGun.volume = FpsSettings.fx; sMusic.volume = FpsSettings.music * (sMusic.clip == cPad ? 0.5f : 0.45f); sVoice.volume = FpsSettings.voice;
+        sFx.volume = FpsSettings.fx; sUi.volume = FpsSettings.fx; if (sGun != null) sGun.volume = FpsSettings.fx; sVoice.volume = FpsSettings.voice;
+        BlackoutMusic.SetVolume(FpsSettings.music); BlackoutMusic.SetMuted(FpsSettings.musicMute);
     }
     void PlayFx(AudioClip c, float v = 1f) { if (sFx != null && c != null) sFx.PlayOneShot(c, v); }
     // one track after another, so the fight never runs out of music
@@ -5256,11 +5264,9 @@ public partial class FpsGame : MonoBehaviour
         // again here so a Play pressed late is still written down, and count the frames
         if (s == St.Playing) { BlackoutDiag.TraceOn(40f); playFrames = 0; playTraceLines = 0; }
         state = s;
-        // the menu is a place with its own music: every screen the player reads before the match, and
-        // the ones he reads from the pause card, all sit on the one menu track
-        SceneMusic.InMenu = s == St.Title || s == St.Menu || s == St.Settings || s == St.Credits
-                         || s == St.Map || s == St.MapPick || s == St.Loadout || s == St.Customize
-                         || s == St.IntroVideo;
+        // The theme is the same clip everywhere now, so the only thing left to tell it is when the game
+        // is actually frozen: the pause screen, and settings opened from the pause screen.
+        BlackoutMusic.SetGamePaused(s == St.Paused || (s == St.Settings && settingsFrom == St.Paused));
         if (s != St.Playing && sRun != null) sRun.volume = 0f;
         // IntroVideo is on the running side of this switch on purpose: a paused clock is the one thing
         // that can leave a VideoPlayer sitting on its first frame for the whole clip, and the intro is
@@ -5585,9 +5591,12 @@ public partial class FpsGame : MonoBehaviour
             case Btn.Fire: r = 0.0845f * H * s; c = new Vector2(W - 0.121f * H, H - 0.280f * H); break;
             case Btn.Aim: r = 0.050f * H * s; c = new Vector2(W - 0.121f * H, H - 0.460f * H); break;
             // the two lean buttons sit under the aim button, in the same thumb column, because leaning is
-            // most useful while aimed and the thumb is already there
-            case Btn.LeanL: r = 0.042f * H * s; c = new Vector2(W - 0.280f * H, H - 0.560f * H); break;
-            case Btn.LeanR: r = 0.042f * H * s; c = new Vector2(W - 0.390f * H, H - 0.560f * H); break;
+            // most useful while aimed and the thumb is already there.
+            // LEFT is the disc nearer the left edge of the screen and it leans left. The pair was the other
+            // way round, so the disc on the left leaned right and the input read as inverted on the phone;
+            // what was wrong was the layout, not the lean sign.
+            case Btn.LeanL: r = 0.042f * H * s; c = new Vector2(W - 0.390f * H, H - 0.560f * H); break;
+            case Btn.LeanR: r = 0.042f * H * s; c = new Vector2(W - 0.280f * H, H - 0.560f * H); break;
             case Btn.Crouch: r = 0.047f * H * s; c = new Vector2(W - 0.280f * H, H - 0.460f * H); break;
             case Btn.Gren: r = 0.045f * H * s; c = new Vector2(W - 0.390f * H, H - 0.460f * H); break;
             case Btn.Reload: r = 0.047f * H * s; c = new Vector2(W - 0.280f * H, H - 0.280f * H); break;
@@ -9842,7 +9851,7 @@ public partial class FpsGame : MonoBehaviour
             RBox(new Rect(k.x - kr, k.y - kr, kr * 2, kr * 2), new Color(1, 1, 1, 0.5f), kr);
             if (sprinting) Icon(new Rect(o.x - R * 0.3f, o.y - R * 1.45f, R * 0.6f, R * 0.6f), "sprint", Accent);
         }
-        string[] ic = { "fire", "aim", "jump", "crouch", "reload", "swap", "pause", "fire", "info", "grenade", "door" };
+        string[] ic = { "fire", "aim", "jump", "crouch", "reload", "swap", "pause", "fire", "info", "grenade", "door", "leanl", "leanr" };
         for (int b = 0; b < NBtn; b++)
         {
             if (!OnHud(b)) continue;   // the map opens from the pause menu; one fire disc is enough

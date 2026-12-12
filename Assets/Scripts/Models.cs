@@ -7,6 +7,14 @@ using UnityEngine.Playables;
 // Real 3D models (CC0, Quaternius): loaded from Resources, measured and oriented at runtime.
 public static class Models
 {
+    // the models name their own attachment points; this walks the instance to find one by name
+    static Transform FindDeep(Transform t, string n)
+    {
+        if (t.name == n) return t;
+        for (int i = 0; i < t.childCount; i++) { var r = FindDeep(t.GetChild(i), n); if (r != null) return r; }
+        return null;
+    }
+
     public static List<Vector3> Verts(Transform inst, Transform space)
     {
         var l = new List<Vector3>();
@@ -121,10 +129,23 @@ public static class Models
         if (sz.z > sz[ax]) ax = 2;
         int o1 = (ax + 1) % 3, o2 = (ax + 2) % 3;
         float lo = b.min[ax], hi = b.max[ax], len = Mathf.Max(hi - lo, 0.0001f), k = len * 0.18f;
-        // the muzzle is the thin end: barrels have a much smaller cross section than stocks and grips
-        float areaLo = EndArea(vs, ax, o1, o2, lo, lo + k);
-        float areaHi = EndArea(vs, ax, o1, o2, hi - k, hi);
-        float dir = areaLo <= areaHi ? -1f : 1f;
+        // The pack names its own muzzle, and when it does, that is the answer. The thin-end guess is
+        // only the fallback: it reads an MP5's retracted stock, an UZI's folded stock and the RPG's
+        // blast cone as the muzzle, and turns those three weapons round. Measured on the 14 models in
+        // StreamingAssets, those are the only three it gets wrong and all three carry a Socket_Muzzle.
+        float dir;
+        var muzSocket = FindDeep(inst.transform, "Socket_Muzzle");
+        if (muzSocket != null)
+        {
+            float mp = parent.InverseTransformPoint(muzSocket.position)[ax];
+            dir = mp < (b.min[ax] + b.max[ax]) * 0.5f ? -1f : 1f;
+        }
+        else
+        {
+            float areaLo = EndArea(vs, ax, o1, o2, lo, lo + k);
+            float areaHi = EndArea(vs, ax, o1, o2, hi - k, hi);
+            dir = areaLo <= areaHi ? -1f : 1f;
+        }
         Vector3 fwd = Vector3.zero; fwd[ax] = dir;
         // up axis = the taller of the other two; the barrel sits high, so the muzzle slice is above the middle
         int up = sz[o1] >= sz[o2] ? o1 : o2;
@@ -160,15 +181,29 @@ public static class Models
         // The pistol grip sits between the butt and the magazine, so the search runs over that band
         // only: the butt of a sniper stock hangs lower than its grip, and a rifle magazine hangs
         // lower than both, and neither of them is where the hand goes.
-        var rear = new List<Vector3>();
-        float rz0 = b2.min.z + L * 0.12f, rz1 = b2.min.z + L * 0.36f;
-        foreach (var p in v2) if (p.z >= rz0 && p.z <= rz1) rear.Add(p);
-        if (rear.Count < 3) foreach (var p in v2) if (p.z <= b2.min.z + L * 0.34f) rear.Add(p);
-        if (rear.Count == 0) rear = v2;
-        float rmin = 1e9f; foreach (var p in rear) if (p.y < rmin) rmin = p.y;
-        Vector3 grip = Vector3.zero; int gn = 0;
-        foreach (var p in rear) if (p.y <= rmin + b2.size.y * 0.12f) { grip += p; gn++; }
-        grip = gn > 0 ? grip / gn : b2.center;
+        // The pack names the grip too, and the socket is the answer when it exists. The band search
+        // below is the fallback: it looks in the rear 12-36 percent, which is where a rifle grip sits,
+        // but an UZI carries its magazine inside the grip at about the middle of the gun, so the band
+        // can land on the stock instead.
+        Vector3 grip;
+        var gripSocket = FindDeep(inst.transform, "Socket_Grip");
+        if (gripSocket == null) gripSocket = FindDeep(inst.transform, "Socket_Hand");
+        if (gripSocket != null)
+        {
+            grip = parent.InverseTransformPoint(gripSocket.position);
+        }
+        else
+        {
+            var rear = new List<Vector3>();
+            float rz0 = b2.min.z + L * 0.12f, rz1 = b2.min.z + L * 0.36f;
+            foreach (var p in v2) if (p.z >= rz0 && p.z <= rz1) rear.Add(p);
+            if (rear.Count < 3) foreach (var p in v2) if (p.z <= b2.min.z + L * 0.34f) rear.Add(p);
+            if (rear.Count == 0) rear = v2;
+            float rmin = 1e9f; foreach (var p in rear) if (p.y < rmin) rmin = p.y;
+            grip = Vector3.zero; int gn = 0;
+            foreach (var p in rear) if (p.y <= rmin + b2.size.y * 0.12f) { grip += p; gn++; }
+            grip = gn > 0 ? grip / gn : b2.center;
+        }
 
         // The support hand goes on the forend, a third of the gun ahead of the grip and halfway up
         // towards the bore, which keeps it off the magazine on every weapon.

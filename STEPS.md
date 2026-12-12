@@ -148,3 +148,9 @@ difference outside the float.
 
 The second variant only builds when the head commit message carries `[feel-pair]`, so an ordinary
 push still produces one APK in one run.
+
+## 2026-12-11 23:42 — first green build of the night
+- run 48867781791 attempt 2, head a55feec, compile success + apk success.
+- ViewmodelTest.apk 175,111,521 B, md5 716f3c55bafc1e5867c67251e5cc58b5, https://gofile.io/d/aPrlxpmQ
+- apk step took 59 min (normal spread on green runs: 34 / 52 / 13 / 50 min). No timeout-minutes on the job yet.
+- attempt 1 died on `docker pull` 500 from auth.docker.io, not code.
