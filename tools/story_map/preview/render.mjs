@@ -83,7 +83,7 @@ const browser = await puppeteer.launch({
 const page = await browser.newPage();
 page.on('pageerror', (e) => console.log('PAGE ERROR:', e.message));
 page.on('console', (m) => { if (m.type() === 'error') console.log('PAGE:', m.text()); });
-await page.setViewport({ width: 480, height: 270, deviceScaleFactor: 1 });
+await page.setViewport({ width: 640, height: 360, deviceScaleFactor: 1 });
 await page.goto(`http://127.0.0.1:${port}/index.html`, { waitUntil: 'networkidle0' });
 await page.waitForFunction('window.__ready === true', { timeout: 60000 });
 

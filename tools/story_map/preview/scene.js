@@ -22,13 +22,37 @@ const sun = new THREE.DirectionalLight(0xfff2dd, 0.85);
 sun.position.set(-40, 80, 60);
 scene.add(sun);
 
+// A pool of point lights that follows the camera: the map has a hundred lamps and a software renderer
+// cannot afford a hundred live lights, so the nearest twelve are kept lit. Geometry and layout are what
+// a preview has to be right about; the pool keeps the local pools of light real.
+const POOL = 12;
 const lampLights = [];
-for (const p of DATA.points || []) {
-  const c = p.c || [1, 0.9, 0.75];
-  const l = new THREE.PointLight(new THREE.Color(c[0], c[1], c[2]), p.i * 2.2, p.r * 1.5, 1.6);
-  l.position.set(p.p[0], p.p[1], p.p[2]);
+for (let i = 0; i < POOL; i++) {
+  const l = new THREE.PointLight(0xffe8be, 0, 12, 1.6);
+  l.visible = false;
   scene.add(l);
   lampLights.push(l);
+}
+const lampData = (DATA.points || []).map((p) => ({
+  pos: new THREE.Vector3(p.p[0], p.p[1], p.p[2]),
+  colour: new THREE.Color(p.c[0], p.c[1], p.c[2]),
+  intensity: p.i * 2.2,
+  range: p.r * 1.5,
+}));
+function poolLights(at) {
+  for (const l of lampLights) l.visible = false;
+  const near = lampData
+    .map((d) => ({ d, dist: d.pos.distanceToSquared(at) }))
+    .sort((a, b) => a.dist - b.dist)
+    .slice(0, POOL);
+  for (let i = 0; i < near.length; i++) {
+    const l = lampLights[i];
+    l.position.copy(near[i].d.pos);
+    l.color.copy(near[i].d.colour);
+    l.intensity = near[i].d.intensity;
+    l.distance = near[i].d.range;
+    l.visible = true;
+  }
 }
 
 // ---------------------------------------------------------------- geometry, one merged mesh per colour
@@ -120,11 +144,10 @@ window.__walk = (t) => {
   renderer.clippingPlanes = [];
   scene.background = new THREE.Color(0x05070a);
   renderer.setClearColor(0x05070a, 1);
-  hemi.intensity = 0.75;
-  amb.intensity = 1.25;
-  sun.intensity = 0.5;
+  hemi.intensity = 1.15;
+  amb.intensity = 2.1;
+  sun.intensity = 0.45;
   sun.position.set(-40, 80, 60);
-  for (const l of lampLights) l.visible = true;
   const secs = window.__secs || 80;
   const d = (t / secs) * total;
   const pos = at(d);
@@ -133,6 +156,7 @@ window.__walk = (t) => {
   ahead.y += EYE;
   lookAtSmooth(pos, ahead, 1 / 24);
   placeCamera(pos, 6);
+  poolLights(pos);
   // the lamp glow only matters where it can be seen: keep every light on, three culls by distance
   renderer.render(scene, camera);
 };
