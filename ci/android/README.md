@@ -33,3 +33,17 @@ base64 -w0 /tmp/blackout-release.keystore    # the value for the ANDROID_KEYSTOR
 
 This is a test signing key for sideloaded prototype builds, not a Play Store upload key. If the game
 ever ships on a store, generate a separate upload key and keep it out of the repo.
+
+## 12 December 2026 - the key was replaced
+
+The keystore that signed earlier builds was committed once (581ec22) and removed later (5b7eb1d). Removing a
+file does not remove it from history, so it is treated as compromised: no build signs with it again, and it is
+never used to sign anything that ships.
+
+A new release key was generated on 12 December 2026: 4096-bit RSA, alias `blackout`, valid until 4 December
+2056, SHA-256 fingerprint 85:93:C5:A2:F7:03:EC:AB:DD:49:A2:88:14:2D:FA:C3:59:D0:5D:D7:71:B2:2A:4C:A6:84:F8:57:3F:3D:A1:D2.
+It exists in three places and nowhere else: the GitHub Actions secrets below, the agent's credential vault,
+and the build that reads them. There is no keystore file in this repository, encrypted or not.
+
+The three secrets are unchanged in name: `ANDROID_KEYSTORE_B64` (the PKCS12 keystore, base64), 
+`ANDROID_KEYSTORE_PASS`, and `ANDROID_KEY_ALIAS_PASS`.
