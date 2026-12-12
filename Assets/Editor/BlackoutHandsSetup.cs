@@ -14,6 +14,18 @@ public static class BlackoutHandsSetup
     public static void Run()
     {
         if (!System.IO.File.Exists(Gltf)) { Debug.Log("HANDS: no " + Gltf); return; }
+        // A COLD LIBRARY HAS NOT IMPORTED ANYTHING YET. The frames workflow checks out fresh and starts a
+        // second editor with no Library; there every texture in this folder answered "no importer, file
+        // missing" and the model came back null on four attempts in a row, because the four attempts ran
+        // milliseconds apart inside the same un-imported moment. The folder is imported recursively first,
+        // so the model's own .bin and textures exist before anything asks for the model.
+        try
+        {
+            AssetDatabase.ImportAsset("Assets/Resources/Hands/AK74M",
+                ImportAssetOptions.ImportRecursive | ImportAssetOptions.ForceSynchronousImport);
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+        }
+        catch (System.Exception e) { Debug.LogWarning("HANDS: folder import " + e.Message); }
         // THE FIRST IMPORT OF A SCRIPTED ASSET CAN COME BACK EMPTY. In the log of one build the same
         // script ran twice and the first run reported "editor model NULL, 0 clips" while a later run in
         // the same build reported the model, its three renderers and all eight clips. A cloud build
