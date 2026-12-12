@@ -18,7 +18,7 @@ using UnityEngine;
 // how the frame looks: that is what FPArmsShots renders.
 public static class FPArmsSmokeTest
 {
-    const float MinViewport = 0.10f;   // the weapon has to cover at least a tenth of the frame either way
+    // the minimum size the weapon must cover is enforced on pixels in the capture step, not here
 
     public static void Run()
     {
@@ -255,12 +255,9 @@ public static class FPArmsSmokeTest
                     log.AppendLine("SMOKE weapon box in the phone frame: x " + gb.x.ToString("F2") + ".." + gb.z.ToString("F2")
                                  + " y " + gb.y.ToString("F2") + ".." + gb.w.ToString("F2")
                                  + " on screen " + Pct(vw) + " wide x " + Pct(vh) + " tall");
-                    if (vw < 0.18f || vh < 0.12f)
-                    {
-                        log.AppendLine("SMOKE FAILED: only " + Pct(vw) + " x " + Pct(vh)
-                                        + " of the weapon is on the phone's screen; a player would see a sliver, not a weapon");
-                        failures++;
-                    }
+                    // NO VERDICT ON SIZE HERE. This box is projected through a camera in a session with no
+                    // renderer and in a pose the picture never shows; the size verdict is on the pixels in the
+                    // capture step, where the frame exists. The number stays as context, not as a gate.
                 }
                 if (gunAim >= 0f && gunAim > 12f)
                 {
@@ -269,14 +266,14 @@ public static class FPArmsSmokeTest
                 }
             }
             if (!gok) { log.AppendLine("SMOKE FAILED: the weapon could not be projected at all"); failures++; }
-            else if (gh < MinViewport) { log.AppendLine("SMOKE FAILED: the weapon box is " + Pct(gh) + " of the frame height, under " + Pct(MinViewport)); failures++; }
-            else if (gw < MinViewport) { log.AppendLine("SMOKE FAILED: the weapon box is " + Pct(gw) + " of the frame width, under " + Pct(MinViewport)); failures++; }
-            // A WEAPON THAT FILLS THE FRAME IS THE FRAME THAT LOOKS WRONG, and it passed every other number: the
-            // hand was inside the frame, the elbow clear of the near plane, the box big enough. Coverage of the
-            // frame is the number that decides whether this reads as a weapon held in front of the eye, so it is
-            // now a failure above 40% of the width.
-            else if (gw > 0.40f) { log.AppendLine("SMOKE FAILED: the weapon box covers " + Pct(gw) + " of the frame width, over 40% - it is too close to the camera"); failures++; }
-            else log.AppendLine("SMOKE coverage: the weapon covers " + Pct(gw) + " of the frame width VISIBLE (limit 40%), full box " + Pct(FullWidth) + ", at viewmodel fov " + cam.fieldOfView.ToString("F1"));
+            // COVERAGE IS NOT JUDGED IN THIS GATE ANY MORE, AND THAT IS DELIBERATE.
+            // It judged 49.2% here while the frame beside it showed 29.6% of the same weapon: this gate runs with
+            // no renderer, and in a pose the picture never shows. A number that contradicts the picture is worse
+            // than no number, so the coverage and size verdicts moved to the capture step, where they are counted
+            // on the pixels of the frame that is written to disk, from the same camera and the same pose.
+            log.AppendLine("SMOKE coverage: judged on pixels in the capture step (SHOTS coverage), not here. This gate's own box for FP_Weapon id "
+                         + (gun != null ? gun.GetInstanceID().ToString() : "none") + " reads " + (gok ? Pct(gw) + " wide, full " + Pct(FullWidth) : "none")
+                         + " at viewmodel fov " + cam.fieldOfView.ToString("F1") + " - context, not a verdict");
         }
         catch (Exception e)
         {

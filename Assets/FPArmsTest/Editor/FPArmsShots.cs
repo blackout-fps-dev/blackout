@@ -127,6 +127,29 @@ public static class FPArmsShots
             tex.ReadPixels(new Rect(0, 0, W, H), 0, 0);
             tex.Apply();
 
+            // THE WEAPON'S OWN PIXELS, IN THE FRAME THAT IS WRITTEN TO DISK.
+            // The gate used to judge coverage from a box projected through a camera in a session with no
+            // renderer, and the picture beside it disagreed by half a frame (49.2% against 29.6%) for the same
+            // weapon. A number that contradicts the picture is worse than no number, so coverage is counted
+            // here instead: the same frame is rendered a second time with the weapon's renderers off, and the
+            // pixels that change are the ones the weapon owns.
+            var gun = GameObject.Find("FP_Weapon");
+            int wpCount = -1; Vector4 wpBox = Vector4.zero; float wpW = 0f, wpH = 0f;
+            if (gun != null)
+            {
+                var grs = gun.GetComponentsInChildren<Renderer>(true);
+                foreach (var r in grs) if (r != null) r.enabled = false;
+                cam.Render();
+                if (vmCam != null) vmCam.Render();
+                RenderTexture.active = rt;
+                var texB = new Texture2D(W, H, TextureFormat.RGB24, false, false);
+                texB.ReadPixels(new Rect(0, 0, W, H), 0, 0);
+                texB.Apply();
+                wpCount = WeaponPixels(tex, texB, out wpBox, out wpW, out wpH);
+                UnityEngine.Object.DestroyImmediate(texB);
+                foreach (var r in grs) if (r != null) r.enabled = true;
+            }
+
             byte[] png = tex.EncodeToPNG();
             string path = OutDir + "/" + label + ".png";
             File.WriteAllBytes(path, png);
@@ -140,20 +163,47 @@ public static class FPArmsShots
                 log.AppendLine("SHOTS FAILED: " + path + " is blank (" + (lit * 100f).ToString("F2") + "% of the frame is not the background)");
                 return false;
             }
-            // A FRAME WITH SKY IN IT IS NOT A FRAME WITH A WEAPON IN IT. The last two pictures passed the blank
-            // test on sky alone. This asks where the weapon actually lands in this shot's own frame.
-            var gun = GameObject.Find("FP_Weapon");
-            Vector4 gb;
-            if (gun != null && FPArmsSmokeTest.BoxPhone(cam, gun, (float)W / H, out gb))
+            // A FRAME WITH SKY IN IT IS NOT A FRAME WITH A WEAPON IN IT, AND A BOX IS NOT A PICTURE.
+            // One line, both numbers, the instance ID next to each, so the pixel count and the projected box can
+            // be compared instead of argued about. The verdict uses the pixels; the boxes are printed beside it.
             {
-                float vw = Mathf.Clamp01(gb.z) - Mathf.Clamp01(gb.x), vh = Mathf.Clamp01(gb.w) - Mathf.Clamp01(gb.y);
-                log.AppendLine("SHOTS weapon in " + label + ": x " + gb.x.ToString("F2") + ".." + gb.z.ToString("F2")
-                             + " y " + gb.y.ToString("F2") + ".." + gb.w.ToString("F2")
-                             + " on screen " + (vw * 100f).ToString("F1") + "% wide x " + (vh * 100f).ToString("F1") + "% tall");
-                if (vw < 0.12f || vh < 0.08f)
+                float boxWorld = -1f, boxVm = -1f;
+                Vector4 gb, gb2;
+                if (gun != null && FPArmsSmokeTest.BoxPhone(cam, gun, (float)W / H, out gb))
+                    boxWorld = Mathf.Clamp01(gb.z) - Mathf.Clamp01(gb.x);
+                if (gun != null && vmCam != null && FPArmsSmokeTest.BoxPhone(vmCam, gun, (float)W / H, out gb2))
+                    boxVm = Mathf.Clamp01(gb2.z) - Mathf.Clamp01(gb2.x);
+
+                log.AppendLine("SHOTS coverage " + label + ": FP_Weapon id " + (gun != null ? gun.GetInstanceID().ToString() : "none")
+                    + " | pixels " + (wpCount > 0
+                        ? (wpCount * 100f / (W * H)).ToString("F1") + "% of the frame, x " + wpBox.x.ToString("F2") + ".." + wpBox.z.ToString("F2")
+                          + " y " + wpBox.y.ToString("F2") + ".." + wpBox.w.ToString("F2")
+                          + ", " + (wpW * 100f).ToString("F1") + "% wide x " + (wpH * 100f).ToString("F1") + "% tall"
+                        : "NOT MEASURED")
+                    + " | box world cam id " + cam.GetInstanceID() + " " + (boxWorld < 0f ? "none" : (boxWorld * 100f).ToString("F1") + "% wide")
+                    + " | box viewmodel cam id " + (vmCam != null ? vmCam.GetInstanceID().ToString() : "none") + " " + (boxVm < 0f ? "none" : (boxVm * 100f).ToString("F1") + "% wide")
+                    + " | fov world " + cam.fieldOfView.ToString("F1") + " viewmodel " + (vmCam != null ? vmCam.fieldOfView.ToString("F1") : "-"));
+
+                if (gun == null)
                 {
-                    log.AppendLine("SHOTS FAILED: " + label + " shows " + (vw * 100f).ToString("F1") + "% x " + (vh * 100f).ToString("F1")
-                                    + " of the weapon; a player would not see a weapon in this frame");
+                    log.AppendLine("SHOTS FAILED: " + label + " has no FP_Weapon in the scene");
+                    return false;
+                }
+                if (wpCount < 0)
+                {
+                    log.AppendLine("SHOTS FAILED: " + label + " - the weapon changed no pixel in the frame, so it is not drawn at all");
+                    return false;
+                }
+                if (wpW < 0.12f || wpH < 0.08f)
+                {
+                    log.AppendLine("SHOTS FAILED: " + label + " shows the weapon over " + (wpW * 100f).ToString("F1") + "% x "
+                                    + (wpH * 100f).ToString("F1") + " of the frame; a player would not see a weapon in this frame");
+                    return false;
+                }
+                if (wpW > 0.40f)
+                {
+                    log.AppendLine("SHOTS FAILED: " + label + " - the weapon owns " + (wpW * 100f).ToString("F1")
+                                    + "% of the frame width, over the 40% limit; it is too close to the camera");
                     return false;
                 }
             }
@@ -232,4 +282,33 @@ public static class FPArmsShots
         }
     }
 
+    // THE PIXELS THAT CHANGED WHEN THE WEAPON WAS TAKEN OUT OF THE SCENE: its silhouette, counted in the frame
+    // that was written to disk. Returns -1 when it could not be counted at all, which is itself the answer to
+    // "is the weapon in this picture".
+    static int WeaponPixels(Texture2D with, Texture2D without, out Vector4 box, out float wFrac, out float hFrac)
+    {
+        box = Vector4.zero; wFrac = 0f; hFrac = 0f;
+        if (with == null || without == null || with.width != without.width || with.height != without.height) return -1;
+        var a = with.GetPixels32();
+        var b = without.GetPixels32();
+        int w = with.width, h = with.height;
+        int count = 0, minX = int.MaxValue, maxX = int.MinValue, minY = int.MaxValue, maxY = int.MinValue;
+        for (int i = 0; i < a.Length; i++)
+        {
+            int d = Mathf.Abs(a[i].r - b[i].r) + Mathf.Abs(a[i].g - b[i].g) + Mathf.Abs(a[i].b - b[i].b);
+            if (d <= 9) continue;
+            int x = i % w, y = i / w;
+            count++;
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+        }
+        if (count == 0) return -1;
+        // ReadPixels starts at the bottom left, so y runs up the frame exactly as Viewport() does.
+        box = new Vector4((float)minX / w, (float)minY / h, (float)(maxX + 1) / w, (float)(maxY + 1) / h);
+        wFrac = (maxX - minX + 1f) / w;
+        hFrac = (maxY - minY + 1f) / h;
+        return count;
+    }
 }

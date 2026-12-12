@@ -210,7 +210,7 @@ public static class ArmMeshSplit
                 extra = " mesh=\"" + mf.sharedMesh.name + "\" verts=" + mf.sharedMesh.vertexCount
                       + " boneWeights=" + mf.sharedMesh.boneWeights.Length
                       + " bindposes=" + mf.sharedMesh.bindposes.Length + (mr != null ? " renderer=MeshRenderer" : " renderer=none");
-            sb.AppendLine("ARMS:  node \"" + Path(t, root.transform) + "\" active=" + t.gameObject.activeSelf
+            sb.AppendLine("ARMS:  node \"" + NodePath(t) + "\" active=" + t.gameObject.activeSelf
                           + " components [" + names.ToString().Trim() + "]" + extra);
         }
         var msg = sb.ToString().TrimEnd();
@@ -225,7 +225,7 @@ public static class ArmMeshSplit
         return sb.ToString();
     }
 
-    static string Path(Transform t, Transform root)
+    static string NodePath(Transform t)
     {
         var parts = new System.Collections.Generic.List<string>();
         for (var c = t; c != null; c = c.parent) parts.Add(c.name);
