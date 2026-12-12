@@ -111,20 +111,39 @@ public class FPArmsRig : MonoBehaviour
         Report();
     }
 
-    // 1 and 2: the soldier, its animator, and the arms-only controller
+    // 1 and 2: the arms, their animator, and the arms-only controller
+    //
+    // AN ARMS MESH, NOT A SOLDIER. A whole skinned soldier cannot be a first-person view. Measured in the run
+    // that exposed it: 80.1% of the soldier's vertices were inside the near plane and the nearest was 0.000 m
+    // from the eye, because the camera sits inside its chest - and a near plane can only cut a hole in a body
+    // that surrounds the lens, it cannot remove the body. The game already ships an arms-only rig, so the
+    // check now runs on the same kind of asset the game uses. The soldier is kept as a last resort so a
+    // missing arms asset is a visible failure rather than a silent one.
+    public bool ArmsOnly;
     void BuildArms()
     {
-        var prefab = Resources.Load<GameObject>("Models/Soldier/swat_guy_clean");
-        if (prefab == null) { problems.Add("Models/Soldier/swat_guy_clean is not in Resources"); return; }
+        var prefab = Resources.Load<GameObject>("Models/ArmsTpl/Arms");
+        string source = "Models/ArmsTpl/Arms";
+        if (prefab == null) { prefab = Resources.Load<GameObject>("Models/Arms/arms_rig"); source = "Models/Arms/arms_rig"; }
+        ArmsOnly = prefab != null;
+        if (prefab == null)
+        {
+            prefab = Resources.Load<GameObject>("Models/Soldier/swat_guy_clean");
+            source = "Models/Soldier/swat_guy_clean";
+            problems.Add("no arms mesh in Resources: the whole soldier is being used as the viewmodel and the frame will be a wall of it");
+        }
+        if (prefab == null) { problems.Add("no viewmodel mesh in Resources at all"); return; }
         soldier = Instantiate(prefab);
         soldier.name = "FP_Soldier";
         soldier.transform.SetParent(cam.transform, false);
         soldier.transform.localPosition = Vector3.zero;
         soldier.transform.localRotation = Quaternion.identity;
+        Debug.Log("FPARMS: viewmodel mesh " + source + ", arms only " + ArmsOnly);
 
         anim = soldier.GetComponentInChildren<Animator>();
-        if (anim == null) { problems.Add("the soldier has no Animator"); return; }
-        if (anim.avatar == null || !anim.avatar.isValid || !anim.avatar.isHuman)
+        if (anim == null) { problems.Add("the viewmodel mesh has no Animator"); return; }
+        bool human = anim.avatar != null && anim.avatar.isValid && anim.avatar.isHuman;
+        if (!human && !ArmsOnly)
         {
             problems.Add("the soldier's avatar is not a valid human avatar, so no humanoid clip can drive it");
             return;
@@ -149,10 +168,14 @@ public class FPArmsRig : MonoBehaviour
         anim.applyRootMotion = false;
         anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
 
-        rightHand = anim.GetBoneTransform(HumanBodyBones.RightHand);
-        head = anim.GetBoneTransform(HumanBodyBones.Head);
-        if (rightHand == null) { problems.Add("the avatar resolved no RightHand bone"); return; }
-        if (head == null) { problems.Add("the avatar resolved no Head bone"); return; }
+        // THE BONES ARE FOUND BY NAME WHEN THE RIG IS NOT HUMANOID. The arms asset in this project is imported
+        // generic, so GetBoneTransform returns nothing and a name lookup is the only thing that works. The
+        // names are normalised (dots, underscores and case ignored) because UpperArm.R and UpArm_R are the
+        // same bone written by two different exporters.
+        rightHand = Bone(anim, HumanBodyBones.RightHand, "Hand.R", "RightHand", "Hand_R", "hand_r");
+        head = Bone(anim, HumanBodyBones.Head, "Head");
+        if (rightHand == null) { problems.Add("no right hand bone on the viewmodel mesh (looked for Hand.R, RightHand, Hand_R)"); return; }
+        if (head == null && !ArmsOnly) { problems.Add("the avatar resolved no Head bone"); return; }
 
         // the soldier is normalised to a human height, measured from its own renderers. Mixamo files arrive
         // at whatever unit their author used, and an arm that is 100x too big is the same picture as an arm
@@ -161,23 +184,33 @@ public class FPArmsRig : MonoBehaviour
         float tall = 0f;
         foreach (var r in soldierRenders) if (r != null) tall = Mathf.Max(tall, r.bounds.size.y);
         modelHeight = tall;
-        if (tall > 0.05f)
+        modelScale = soldier.transform.localScale.x;
+        if (!ArmsOnly)
         {
-            modelScale = BodyHeight / tall;
-            soldier.transform.localScale = Vector3.one * modelScale;
-        }
-        else problems.Add("the soldier measured " + tall.ToString("F2") + " m tall, too small to normalise");
+            if (tall > 0.05f)
+            {
+                modelScale = BodyHeight / tall;
+                soldier.transform.localScale = Vector3.one * modelScale;
+            }
+            else problems.Add("the soldier measured " + tall.ToString("F2") + " m tall, too small to normalise");
 
-        // the head goes to the eye first, the same way the old rig placed its Head_Cam: measured, not typed
-        Vector3 headLocal = soldier.transform.InverseTransformPoint(head.position);
-        soldier.transform.localPosition = -(Vector3.Scale(headLocal, soldier.transform.localScale));
+            // the head goes to the eye first, the same way the old rig placed its Head_Cam: measured, not typed
+            if (head != null)
+            {
+                Vector3 headLocal = soldier.transform.InverseTransformPoint(head.position);
+                soldier.transform.localPosition = -(Vector3.Scale(headLocal, soldier.transform.localScale));
+            }
+        }
 
         // the legs and the head are collapsed rather than hidden: one skinned mesh cannot be cut, and a
         // shin drawn at the bottom of the frame reads as a second person in the shot
-        foreach (var b in new[] { HumanBodyBones.LeftUpperLeg, HumanBodyBones.RightUpperLeg, HumanBodyBones.LeftFoot, HumanBodyBones.RightFoot, HumanBodyBones.Head })
+        if (!ArmsOnly)
         {
-            var t = anim.GetBoneTransform(b);
-            if (t != null) t.localScale = Vector3.one * 0.001f;
+            foreach (var b in new[] { HumanBodyBones.LeftUpperLeg, HumanBodyBones.RightUpperLeg, HumanBodyBones.LeftFoot, HumanBodyBones.RightFoot, HumanBodyBones.Head })
+            {
+                var t = Bone(anim, b, b.ToString());
+                if (t != null) t.localScale = Vector3.one * 0.001f;
+            }
         }
 
         // THE POSE HAS TO BE APPLIED BEFORE THE HAND CAN BE PLACED. anim.Play alone only queues the state;
@@ -191,6 +224,30 @@ public class FPArmsRig : MonoBehaviour
         Debug.Log("FPARMS: soldier up, scale " + modelScale.ToString("F3") + " (measured " + modelHeight.ToString("F2")
             + " m tall), right hand " + rightHand.name + ", head " + head.name + ", near " + NearClip.ToString("F2") + " m");
     }
+
+    // A BONE BY HUMAN NAME, OR BY ITS OWN NAME WHEN THE RIG IS GENERIC. Humanoid first because that is the
+    // precise mapping; the name list second because a generic arms rig has no human mapping at all.
+    public static Transform Bone(Animator a, HumanBodyBones b, params string[] names)
+    {
+        if (a == null) return null;
+        if (a.avatar != null && a.avatar.isValid && a.avatar.isHuman)
+        {
+            var t = a.GetBoneTransform(b);
+            if (t != null) return t;
+        }
+        if (names != null && names.Length > 0)
+        {
+            var all = a.GetComponentsInChildren<Transform>(true);
+            for (int n = 0; n < names.Length; n++)
+            {
+                string want = Norm(names[n]);
+                for (int i = 0; i < all.Length; i++) if (Norm(all[i].name) == want) return all[i];
+            }
+        }
+        return null;
+    }
+
+    public static string Norm(string s) { return s == null ? "" : s.Replace(".", "").Replace("_", "").Replace(" ", "").Replace("|", "").ToLowerInvariant(); }
 
     // the point in camera space that a picture fraction and a depth turn into. One place, so the rig, the
     // numeric check and the shots all agree about where the hand was asked to be.
@@ -211,12 +268,12 @@ public class FPArmsRig : MonoBehaviour
     void PoseArms()
     {
         Vector3 want = cam.transform.TransformPoint(HandPoint(HandForward));
-        if (!PoseArm(HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand, want, Vector3.down))
+        if (!PoseArm("R", want, Vector3.down))
             problems.Add("the right arm could not be posed, the shoulder or elbow bone is missing");
 
         // the palm faces the way the weapon points: the wrist-to-knuckles line is put on the view axis, so the
         // hand grips a weapon that runs forward instead of across the hand
-        var palm = anim.GetBoneTransform(HumanBodyBones.RightMiddleProximal);
+        var palm = Bone(anim, HumanBodyBones.RightMiddleProximal, "RightHandMiddle1", "Middle1.R", "HandMiddle.R");
         if (palm != null && rightHand != null)
         {
             Vector3 g = palm.position - rightHand.position;
@@ -231,14 +288,18 @@ public class FPArmsRig : MonoBehaviour
     {
         if (weapon == null || gunGrip == null || gunMuzzle == null) return;
         Vector3 l = Vector3.Lerp(gunGrip.position, gunMuzzle.position, 0.45f) + Vector3.down * 0.02f;
-        PoseArm(HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand, l, Vector3.down + Vector3.left);
+        PoseArm("L", l, Vector3.down + Vector3.left);
     }
 
-    bool PoseArm(HumanBodyBones upper, HumanBodyBones lower, HumanBodyBones handBone, Vector3 target, Vector3 poleHint)
+    bool PoseArm(string side, Vector3 target, Vector3 poleHint)
     {
-        var up = anim.GetBoneTransform(upper);
-        var lo = anim.GetBoneTransform(lower);
-        var hd = anim.GetBoneTransform(handBone);
+        HumanBodyBones bu = side == "L" ? HumanBodyBones.LeftUpperArm : HumanBodyBones.RightUpperArm;
+        HumanBodyBones bl = side == "L" ? HumanBodyBones.LeftLowerArm : HumanBodyBones.RightLowerArm;
+        HumanBodyBones bh = side == "L" ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand;
+        string s2 = side == "L" ? "L" : "R";
+        var up = Bone(anim, bu, "UpperArm." + s2, "UpArm_" + s2, side + "UpperArm", "Arm." + s2);
+        var lo = Bone(anim, bl, "LowerArm." + s2, "Forearm." + s2, "ForeArm_" + s2, side + "LowerArm");
+        var hd = Bone(anim, bh, "Hand." + s2, "Hand_" + s2, side + "Hand");
         if (up == null || lo == null || hd == null) return false;
 
         float l1 = Vector3.Distance(up.position, lo.position);
@@ -337,7 +398,7 @@ public class FPArmsRig : MonoBehaviour
         // so putting the grip socket there leaves the gun sitting on the forearm side of the hand. The palm
         // point is measured between the wrist and the knuckles of the middle finger, both of which the avatar
         // resolves by name, so nothing here is a typed offset in model space.
-        var palmBone = anim.GetBoneTransform(HumanBodyBones.RightMiddleProximal);
+        var palmBone = Bone(anim, HumanBodyBones.RightMiddleProximal, "RightHandMiddle1", "Middle1.R", "HandMiddle.R");
         Vector3 palmPoint = palmBone != null
             ? Vector3.Lerp(rightHand.position, palmBone.position, PalmBlend)
             : rightHand.position + rightHand.forward * 0.07f;

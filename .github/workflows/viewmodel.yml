@@ -162,7 +162,11 @@ jobs:
       # without -nographics under Xvfb with Mesa's software GL, renders the rig's own camera into a 1080x2400
       # portrait RenderTexture and writes PNGs to Builds/shots/, which ride along with the apk artifact. It
       # fails the run on a blank frame (under 2% of pixels differing from the clear colour) or on any error.
+      # ALWAYS, EVEN WHEN THE NUMERIC CHECK FAILED. A failed gate with no picture is what cost this morning:
+      # the check said the frame was a wall and nobody could see the wall. The pictures are the evidence, so
+      # they are taken whether the gates pass or not.
       - name: capture frames from the game camera
+        if: always()
         timeout-minutes: 25
         env:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}

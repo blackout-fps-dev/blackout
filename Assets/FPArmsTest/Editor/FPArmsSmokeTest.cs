@@ -106,7 +106,10 @@ public static class FPArmsSmokeTest
                              + " palm=" + M(palm));
                 log.AppendLine("SMOKE scale: shoulders " + M(shoulders) + " (upper arm joints; a human is 0.30-0.50 m), foreArm "
                              + M(foreArm) + " (a human is 0.20-0.34 m)");
-                if (shoulders > 0f && (shoulders < 0.28f || shoulders > 0.55f))
+                bool armsOnly = rig.ArmsOnly;
+                if (armsOnly && shoulders > 0f)
+                    log.AppendLine("SMOKE scale: arms-only mesh, the shoulder-to-shoulder distance is the gap between two separate arms and is not a body measurement");
+                if (!armsOnly && shoulders > 0f && (shoulders < 0.28f || shoulders > 0.55f))
                 {
                     log.AppendLine("SMOKE FAILED: the shoulders measure " + shoulders.ToString("F2") + " m, a human is 0.30-0.50 m");
                     failures++;
@@ -166,7 +169,11 @@ public static class FPArmsSmokeTest
                 }
             }
 
-            CheckBodyInFront(cam, soldierGo, ref failures, log);
+            // the gate is about a BODY around the lens. An arms mesh is supposed to be in the near field - that
+            // is what a viewmodel looks like - so for arms the picture is the check, and it fails a frame with
+            // no weapon in it.
+            if (rig.ArmsOnly) log.AppendLine("SMOKE body: arms-only mesh, the near-field gate is not applied");
+            else CheckBodyInFront(cam, soldierGo, ref failures, log);
 
             // THE WEAPON HAS TO BE IN THE PICTURE, IN THE PHONE'S SHAPE, AND LOW AND RIGHT WHERE A VIEWMODEL'S
             // WEAPON BELONGS. "The middle 40%" was the wrong rule: a first-person weapon is not centred, it sits
@@ -233,7 +240,30 @@ public static class FPArmsSmokeTest
     {
         if (soldier == null) return null;
         var anim = soldier.GetComponentInChildren<Animator>(true);
-        return anim != null ? anim.GetBoneTransform(b) : null;
+        // the arms asset in this project is imported generic, so the humanoid mapping does not exist and the
+        // bones have to be found by name
+        return FPArmsRig.Bone(anim, b, Name(b, "Right"), Name(b, "Left"));
+    }
+
+    static string Name(HumanBodyBones b, string side)
+    {
+        string s = side == "Left" ? "L" : "R";
+        switch (b)
+        {
+            case HumanBodyBones.LeftUpperArm:
+            case HumanBodyBones.RightUpperArm: return "UpperArm." + s;
+            case HumanBodyBones.LeftLowerArm:
+            case HumanBodyBones.RightLowerArm: return "LowerArm." + s;
+            case HumanBodyBones.LeftHand:
+            case HumanBodyBones.RightHand: return "Hand." + s;
+            case HumanBodyBones.RightMiddleProximal: return "RightHandMiddle1";
+            case HumanBodyBones.LeftUpperLeg: return "UpperLeg.L";
+            case HumanBodyBones.RightUpperLeg: return "UpperLeg.R";
+            case HumanBodyBones.LeftFoot: return "Foot.L";
+            case HumanBodyBones.RightFoot: return "Foot.R";
+            case HumanBodyBones.Head: return "Head";
+        }
+        return b.ToString();
     }
 
     static Transform HandBone(GameObject soldier) { return Bone(soldier, HumanBodyBones.RightHand); }
@@ -241,7 +271,8 @@ public static class FPArmsSmokeTest
     static float BoneDistance(Animator anim, HumanBodyBones a, HumanBodyBones b)
     {
         if (anim == null) return -1f;
-        var l = anim.GetBoneTransform(a); var r = anim.GetBoneTransform(b);
+        var l = FPArmsRig.Bone(anim, a, Name(a, "Left"));
+        var r = FPArmsRig.Bone(anim, b, Name(b, "Right"));
         if (l == null || r == null) return -1f;
         return Vector3.Distance(l.position, r.position);
     }
@@ -339,7 +370,7 @@ public static class FPArmsSmokeTest
         if (soldier == null || cam == null) return 0.5f;
         var anim = soldier.GetComponentInChildren<Animator>(true);
         if (anim == null) return 0.5f;
-        var bone = anim.GetBoneTransform(HumanBodyBones.RightHand);
+        var bone = FPArmsRig.Bone(anim, HumanBodyBones.RightHand, "Hand.R", "RightHand", "Hand_R");
         if (bone == null) return 0.5f;
         return cam.transform.InverseTransformPoint(bone.position).z;
     }
@@ -364,7 +395,7 @@ public static class FPArmsSmokeTest
         if (soldier == null || cam == null) return "none";
         var anim = soldier.GetComponentInChildren<Animator>(true);
         if (anim == null) return "no animator";
-        var bone = anim.GetBoneTransform(HumanBodyBones.RightHand);
+        var bone = FPArmsRig.Bone(anim, HumanBodyBones.RightHand, "Hand.R", "RightHand", "Hand_R");
         if (bone == null) return "no RightHand bone";
         return cam.transform.InverseTransformPoint(bone.position).ToString("F3");
     }
