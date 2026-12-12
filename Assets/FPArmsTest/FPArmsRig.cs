@@ -298,6 +298,27 @@ public class FPArmsRig : MonoBehaviour
         // the rest pose the model was imported in.
         // with no controller there is nothing to play, and Animator.Play on an empty animator only logs
         if (anim.runtimeAnimatorController != null) { anim.Play("idle", 0, 0f); anim.Update(0f); }
+        // THE "GLOVE" IS A TEXTURE, NOT A MESH. The arms asset is one skinned mesh imported with a material
+        // description, so it draws with whatever texture it is given, and the one it came with reads as an
+        // oversized white glove. There is no glove geometry to delete; the material's texture is the thing to
+        // change, and the bare-hand sheet ships beside the gloved one in Models/Arms.
+        if (ArmsOnly)
+        {
+            var tex = Resources.Load<Texture2D>("Models/Arms/arms_01");
+            if (tex != null)
+            {
+                int n = 0;
+                foreach (var r in soldier.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (r == null) continue;
+                    var m = r.material;                       // an instance, so the asset is not edited
+                    if (m != null && m.HasProperty("_MainTex")) { m.mainTexture = tex; n++; }
+                }
+                Debug.Log("FPARMS: arms textured with " + tex.name + " (bare hand) on " + n + " renderer(s)");
+            }
+            else problems.Add("Models/Arms/arms_01 is not in Resources, the arms keep the gloved sheet");
+        }
+
         // THE VIEWMODEL IS SIZED TO A HUMAN ARM. The arms asset reaches 0.444 m from shoulder to knuckle where a
         // person reaches about 0.55, so at the asset's own size the hand cannot get far enough from the eye and
         // the weapon ends up against the lens: measured, the receiver filled the whole frame height at 0.40 m.
@@ -613,9 +634,16 @@ public class FPArmsRig : MonoBehaviour
         // The scale is capped at 1: a gun that measures short is more likely a bounds artefact than a gun that
         // needs enlarging, and enlarging it produced a rifle that filled the whole frame. A gun that measures
         // long is real and gets cut down to 0.88 m.
+        // THE BARREL RUNS FROM THE GUN'S OWN CENTRE TO ITS MUZZLE. Neither the grip-to-muzzle socket line nor
+        // an axis-aligned box gave the barrel: the first is only a barrel if the grip socket sits on the axis
+        // (it sits in the magazine well on this model), and the second is a box around a rotated gun, whose
+        // longest side lies across the model. The muzzle socket is the one point that is certainly at the front,
+        // so the direction from the weapon's centre to it is the barrel.
         Vector3 axis = cam.transform.forward;
-        Vector3 gunAxis = gunMuzzle.position - gunGrip.position;
-        if (gunAxis.sqrMagnitude < 1e-6f) { problems.Add("the weapon's muzzle and grip are the same point"); return; }
+        Bounds wb0 = WeaponBounds();
+        Vector3 gunAxis = gunMuzzle.position - wb0.center;
+        if (gunAxis.sqrMagnitude < 1e-6f) gunAxis = gunMuzzle.position - gunGrip.position;
+        if (gunAxis.sqrMagnitude < 1e-6f) { problems.Add("the weapon's muzzle and centre are the same point"); return; }
 
         Bounds wb = WeaponBounds();
         float len = LongestExtent(wb, out int ax);
