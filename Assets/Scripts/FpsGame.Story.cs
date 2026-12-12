@@ -36,12 +36,20 @@ public partial class FpsGame : IStoryHost
         // without this file changing, and an empty set is said out loud by the loader
         story.LoadStagesFrom("Story/stages");
         story.autoStartFirstStage = false;
-        StoryRestore();
+        // a restored stage wins over the campaign position: the sync below starts a stage when the
+        // campaign MOVES, and at boot it has not moved yet
+        if (StoryRestore())
+        {
+            storySyncedCh = Campaign.Running ? Campaign.Index : -1;
+            storySyncedSt = Campaign.Running ? Campaign.StageIndex : -1;
+        }
     }
 
     void StoryTick()
     {
-        if (story == null || !story.IsRunning) return;
+        if (story == null) return;
+        StorySyncCampaign();
+        if (!story.IsRunning) return;
         // the pause menu stops the world with timeScale 0 and the director runs on unscaled time, so
         // without this it would keep talking through a pause
         if (state == St.Paused) story.Pause();
@@ -50,17 +58,50 @@ public partial class FpsGame : IStoryHost
         if (storySaveT <= 0f) { storySaveT = 5f; SaveStory(); }
     }
 
-    void StoryRestore()
+    bool StoryRestore()
     {
-        if (story == null || !PlayerPrefs.HasKey(PrefStoryStage)) return;
+        if (story == null || !PlayerPrefs.HasKey(PrefStoryStage)) return false;
         int st = PlayerPrefs.GetInt(PrefStoryStage, 0);
-        if (st <= 0) return;
+        if (st <= 0) return false;
         int beat = PlayerPrefs.GetInt(PrefStoryBeat, 0);
         float sec = PlayerPrefs.GetFloat(PrefStorySec, 0f);
         if (story.RestoreState(st, beat, sec))
+        {
             Debug.Log("STORY: restored stage " + st + ", beat " + beat + " at " + sec.ToString("0.0") + "s");
-        else
-            Debug.LogWarning("STORY: stage " + st + " was saved but no stage with that id is loaded");
+            return true;
+        }
+        Debug.LogWarning("STORY: stage " + st + " was saved but no stage with that id is loaded");
+        return false;
+    }
+
+    // ------------------------------------------------------------------ the campaign's story
+    // One place decides which story stage is playing: the campaign's own position. The director is
+    // told when that position changes and at no other time, so a reload cannot restart a stage that
+    // is already running, and a checkpoint restore is not overwritten by the boot that follows it.
+    int storySyncedCh = -1, storySyncedSt = -1;
+
+    // chapter c, sub-stage n is stage (c+1)*10 + n. One rule, and the data is keyed on it.
+    public static int StoryStageIdFor(int chapter, int stage) { return (chapter + 1) * 10 + (stage + 1); }
+
+    void StorySyncCampaign()
+    {
+        if (!Campaign.Running)
+        {
+            if (storySyncedCh >= 0)
+            {
+                storySyncedCh = storySyncedSt = -1;
+                if (story.IsRunning) story.Cancel();
+            }
+            return;
+        }
+        int ch = Campaign.Index, st = Campaign.StageIndex;
+        if (ch == storySyncedCh && st == storySyncedSt) return;
+        storySyncedCh = ch;
+        storySyncedSt = st;
+        int id = StoryStageIdFor(ch, st);
+        if (!story.StartStage(id))
+            Debug.LogWarning("STORY: chapter " + (ch + 1) + " sub-stage " + (st + 1)
+                             + " wants stage " + id + " and the stage data has no such id");
     }
 
     void SaveStory()
