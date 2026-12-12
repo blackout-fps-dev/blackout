@@ -566,54 +566,79 @@ public class FPArmsRig : MonoBehaviour
     // THE THICKNESS OF THE MESH AROUND A BONE, from the posed skin: bake the mesh, keep the vertices whose
     // projection falls in the band along the bone, and take twice the largest perpendicular distance. With a == b
     // it measures a blob around a single point instead, which is what the palm needs.
+    // THE LIMB'S OWN VERTICES, CHOSEN BY THE MESH'S OWN WEIGHTS.
+    //
+    // Two distance-based attempts failed the same way: with the arm beside the hip, the band along the forearm
+    // passes through the thigh and the pelvis, and a percentile cannot save a measurement that is half body. A
+    // body wearing a chest rig makes it worse. The mesh already knows which vertices belong to which bone -
+    // that is what skinning is - so the vertices whose dominant weight is this bone are the arm, whatever the
+    // pose, whatever the gear. The distance to the bone's own axis is then the arm's radius, and the diameter
+    // is twice it.
+    //
+    // band0/band1 still trim along the bone (a shoulder joint bulges at one end), and a vertex is only used
+    // when it is skinned mainly to this bone, so a sleeve edge that also pulls on the chest does not count.
     public float LimbDiameter(Transform a, Transform b, float band0, float band1)
     {
         var smr = soldier != null ? soldier.GetComponentInChildren<SkinnedMeshRenderer>(true) : null;
         if (smr == null || a == null || b == null) return -1f;
-        var mesh = new Mesh();
+        var mesh = smr.sharedMesh;
+        var weights = mesh.boneWeights;
+        var bones = smr.bones;
+        if (weights == null || weights.Length == 0 || bones == null) return -1f;
+
+        int boneIndex = System.Array.IndexOf(bones, a);
+        if (boneIndex < 0)
+        {
+            // the forearm may be reached through a name rather than the exact transform; fall back to the
+            // nearest bone whose name matches, so a renamed duplicate does not silently measure nothing
+            string want = a.name.ToLowerInvariant();
+            for (int i = 0; i < bones.Length; i++)
+                if (bones[i] != null && bones[i].name.ToLowerInvariant() == want) { boneIndex = i; break; }
+        }
+        if (boneIndex < 0) { problems.Add("no bone in the skinned mesh matches " + a.name + ", so its thickness cannot be measured"); return -1f; }
+
+        // BakeMesh gives the vertices in the renderer's local space at this pose, which is the space the bone
+        // positions are in once they are brought through the same transform.
+        var baked = new Mesh();
         try
         {
-            smr.BakeMesh(mesh, true);
-            var verts = mesh.vertices;
+            smr.BakeMesh(baked, true);
+            var verts = baked.vertices;
             Transform t = smr.transform;
-            Vector3 A = a.position, B = b.position;
+            Vector3 A = t.InverseTransformPoint(a.position);
+            Vector3 B = t.InverseTransformPoint(b.position);
             Vector3 axis = B - A;
             float L = axis.magnitude;
-            bool blob = L < 1e-3f;
+            bool blob = L < 1e-4f;
             if (!blob) axis /= L;
-            // THE 90TH PERCENTILE, NOT THE MAXIMUM. The maximum in the band was 0.872 m on this mesh: one stray
-            // vertex from the shoulder or the torso, projected onto the forearm's line, is far enough out to be
-            // read as the arm's thickness, and the whole mesh then scaled to a fifth of its size. The spread of
-            // the band is what matters, so the outliers are dropped by taking a percentile.
-            var perps = new System.Collections.Generic.List<float>();
-            for (int i = 0; i < verts.Length; i++)
+
+            var radii = new System.Collections.Generic.List<float>();
+            for (int i = 0; i < verts.Length && i < weights.Length; i++)
             {
-                Vector3 w = t.TransformPoint(verts[i]);
-                if (blob)
+                BoneWeight w = weights[i];
+                int dom = w.boneIndex0;
+                float best = w.weight0;
+                if (w.weight1 > best) { best = w.weight1; dom = w.boneIndex1; }
+                if (w.weight2 > best) { best = w.weight2; dom = w.boneIndex2; }
+                if (w.weight3 > best) { best = w.weight3; dom = w.boneIndex3; }
+                if (dom != boneIndex || best < 0.4f) continue;
+
+                Vector3 v = verts[i];
+                if (!blob)
                 {
-                    float d = Vector3.Distance(w, A);
-                    if (d > 0.12f) continue;
-                    perps.Add(d);
-                }
-                else
-                {
-                    float proj = Vector3.Dot(w - A, axis);
+                    float proj = Vector3.Dot(v - A, axis);
                     if (proj < band0 * L || proj > band1 * L) continue;
-                    perps.Add(Vector3.ProjectOnPlane(w - A, axis).magnitude);
                 }
+                radii.Add(Vector3.ProjectOnPlane(v - A, axis).magnitude);
             }
-            // A VERTEX THAT IS NOT ON THE LIMB IS NOT ITS THICKNESS. With the arm hanging beside the hip, the
-            // band along the forearm passes straight through the thigh and the pelvis, and the measurement
-            // read 0.607 m for a forearm: six times a human one. Nothing that belongs to an arm is 0.15 m from
-            // the bone's own line, so the band is cut to that radius before the percentile is taken - the
-            // percentile then does its real job, which is dropping the last few millimetres of sleeve.
-            for (int i = perps.Count - 1; i >= 0; i--) if (perps[i] > 0.15f) perps.RemoveAt(i);
-            if (perps.Count < 8) return -1f;
-            perps.Sort();
-            int idx = Mathf.Clamp(Mathf.RoundToInt(perps.Count * 0.90f) - 1, 0, perps.Count - 1);
-            return perps[idx] * 2f;
+            if (radii.Count < 8) return -1f;
+            radii.Sort();
+            float median = radii[radii.Count / 2];
+            Debug.Log("FPARMS: " + a.name + " has " + radii.Count + " vertices skinned to it, radius median "
+                      + median.ToString("F4") + " m, 90th " + radii[Mathf.Clamp(Mathf.RoundToInt(radii.Count * 0.9f) - 1, 0, radii.Count - 1)].ToString("F4") + " m");
+            return median * 2f;
         }
-        finally { UnityEngine.Object.DestroyImmediate(mesh); }
+        finally { UnityEngine.Object.DestroyImmediate(baked); }
     }
 
     // shoulder to knuckle, off the bones
