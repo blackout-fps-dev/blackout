@@ -63,6 +63,11 @@ namespace Blackout.Cinematics
         // a centred title card held over this shot, e.g. "MISSION 1  ·  THE NORTHERN FRONTIER"
         public string card;
 
+        // this shot holds the frame after its own time runs out, until the line that plays over it
+        // ends (CutscenePlayer.NotifyLineFinished) or the cutscene's tailMaxSeconds is used up.
+        // The scene ends on the audio, never on the clock.
+        public bool holdTail;
+
         // the line this shot says is NOT written here when these are set: they name a beat in
         // Resources/Story/stages.json, and the campaign script stays the only copy of it.
         public int stage;
@@ -102,6 +107,8 @@ namespace Blackout.Cinematics
         // director does not say the same lines again when gameplay starts.
         public int stageId;
         public int beatsThrough;
+        // how long the held last frame may wait for the voice to finish before it gives up. 0 = no hold.
+        public float tailMaxSeconds;
         public AnchorData[] anchors;
         public ShotData[] shots;
         public ShotData[] moments;

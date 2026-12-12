@@ -35,6 +35,15 @@ namespace Blackout.Cinematics
         /// the title card the current shot holds on screen, empty when there is none.
         public static string Card { get; private set; }
 
+        /// the game calls this when the line playing over the held last frame has finished, so the
+        /// cutscene can end on the audio instead of on the clock.
+        public static void NotifyLineFinished()
+        {
+            if (Instance != null) Instance.lineFinished = true;
+        }
+
+        bool lineFinished;
+
 
         Camera cam;
         Transform camT;
@@ -273,6 +282,7 @@ namespace Blackout.Cinematics
             skipRequested = false;
             lastTapAt = -1f;
             skippable = data.skippable;
+            lineFinished = false;
             Card = null;
             if (CinematicStateChanged != null) CinematicStateChanged(true);
             musicStarted = !isMoment;
@@ -290,6 +300,17 @@ namespace Blackout.Cinematics
                 if (SubtitleChanged != null) SubtitleChanged(shot.line, shot.lineEn);
                 if (LightChanged != null) LightChanged(shot.light == null ? string.Empty : shot.light);
                 yield return StartCoroutine(RunShot(shot, isMoment));
+
+                // the tail: the last frame stays up until the voice over it finishes, so a line is
+                // never cut to fit the cutscene. The cap is only there in case the voice never
+                // reports back.
+                if (shot.holdTail && !isMoment && data.tailMaxSeconds > 0f)
+                {
+                    float deadline = Time.unscaledTime + data.tailMaxSeconds;
+                    while (!skipRequested && !lineFinished && Time.unscaledTime < deadline)
+                        yield return null;
+                    Debug.Log("[CINEMA] tail " + (lineFinished ? "ended on the voice" : "hit its cap"));
+                }
             }
 
             CurrentShot = null;

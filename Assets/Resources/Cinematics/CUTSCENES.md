@@ -37,6 +37,15 @@ its `stage`/`beat` are still 0: fill them when the frame's dialogue lands, and n
 - **Cues** for the frame in `CinemaHooks`: `AMB_ROOM_TONE`, `SFX_RADIO_STATIC` (already there) and
   the ANCHOR voice key that the beat carries.
 
+## The tail: the scene ends on the audio
+
+A shot can carry `holdTail: true`, and the cutscene a `tailMaxSeconds`. When the last shot's own time
+runs out the camera holds that frame and the cutscene waits: the game calls
+`CutscenePlayer.NotifyLineFinished()` when the line playing over it ends, and only then does the
+cutscene close. The cap is a safety net for a voice that never reports back, not the length of the
+scene. That is how a 30 s camera plan sits under a 40 s stage without cutting a line:
+`frame_anchor.json` is 30 s of camera and up to 10 s of held frame, bound to stage 101.
+
 ## Capture
 
 Every shot in the frame is a fixed camera inside the cab (`handheld` 0.006, the engine idling), timing

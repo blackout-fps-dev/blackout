@@ -7,19 +7,19 @@
  "skipDelay": 2.0,
  "letterbox": true,
  "music": "",
- "stageId": 0,
- "beatsThrough": 0,
+ "stageId": 101,
+ "beatsThrough": 6,
  "anchors": [],
  "shots": [
   {
    "id": "FRA_01",
    "name": "THE CAB",
    "move": "hand",
-   "duration": 5.0,
+   "duration": 4.0,
    "anchor": null,
    "anchorTo": null,
-   "fovFrom": 52.0,
-   "fovTo": 52.0,
+   "fovFrom": 56.0,
+   "fovTo": 56.0,
    "height": 1.6,
    "firstPerson": false,
    "handheld": 0.006,
@@ -36,19 +36,19 @@
    "slowMoSeconds": 0.0,
    "offset": null,
    "posFrom": [
-    0.62,
-    1.28,
-    -0.35
+    0.7,
+    1.34,
+    0.3
    ],
    "posTo": null,
    "lookAt": [
-    -0.15,
-    1.06,
-    -1.1
+    -0.2,
+    1.02,
+    -1.15
    ],
    "card": "",
-   "stage": 0,
-   "beat": 0
+   "stage": 101,
+   "beat": 1
   },
   {
    "id": "FRA_02",
@@ -57,8 +57,8 @@
    "duration": 4.0,
    "anchor": null,
    "anchorTo": null,
-   "fovFrom": 44.0,
-   "fovTo": 44.0,
+   "fovFrom": 50.0,
+   "fovTo": 50.0,
    "height": 1.6,
    "firstPerson": false,
    "handheld": 0.006,
@@ -75,19 +75,19 @@
    "slowMoSeconds": 0.0,
    "offset": null,
    "posFrom": [
-    0.0,
-    1.34,
-    -0.2
+    0.1,
+    1.3,
+    0.1
    ],
    "posTo": null,
    "lookAt": [
     0.0,
     1.62,
-    -0.58
+    -0.5
    ],
    "card": "",
-   "stage": 0,
-   "beat": 0
+   "stage": 101,
+   "beat": 2
   },
   {
    "id": "FRA_03",
@@ -96,8 +96,8 @@
    "duration": 6.0,
    "anchor": null,
    "anchorTo": null,
-   "fovFrom": 38.0,
-   "fovTo": 38.0,
+   "fovFrom": 40.0,
+   "fovTo": 40.0,
    "height": 1.6,
    "firstPerson": false,
    "handheld": 0.006,
@@ -114,19 +114,19 @@
    "slowMoSeconds": 0.0,
    "offset": null,
    "posFrom": [
-    0.06,
-    1.12,
-    -0.56
+    0.05,
+    1.1,
+    -0.55
    ],
    "posTo": null,
    "lookAt": [
-    -0.26,
-    1.0,
-    -1.05
+    -0.24,
+    1.02,
+    -1.14
    ],
    "card": "",
-   "stage": 0,
-   "beat": 0
+   "stage": 101,
+   "beat": 3
   },
   {
    "id": "FRA_04",
@@ -135,8 +135,8 @@
    "duration": 5.0,
    "anchor": null,
    "anchorTo": null,
-   "fovFrom": 48.0,
-   "fovTo": 48.0,
+   "fovFrom": 50.0,
+   "fovTo": 50.0,
    "height": 1.6,
    "firstPerson": false,
    "handheld": 0.006,
@@ -155,27 +155,27 @@
    "posFrom": [
     0.0,
     1.3,
-    -0.1
+    -0.05
    ],
    "posTo": null,
    "lookAt": [
     0.0,
-    1.18,
+    1.15,
     -3.0
    ],
    "card": "",
-   "stage": 0,
-   "beat": 0
+   "stage": 101,
+   "beat": 4
   },
   {
    "id": "FRA_05",
    "name": "THE SEAT",
    "move": "hand",
-   "duration": 4.0,
+   "duration": 7.0,
    "anchor": null,
    "anchorTo": null,
-   "fovFrom": 46.0,
-   "fovTo": 46.0,
+   "fovFrom": 50.0,
+   "fovTo": 50.0,
    "height": 1.6,
    "firstPerson": false,
    "handheld": 0.006,
@@ -192,22 +192,63 @@
    "slowMoSeconds": 0.0,
    "offset": null,
    "posFrom": [
-    -0.56,
-    1.26,
-    -0.16
+    -0.6,
+    1.3,
+    0.2
    ],
    "posTo": null,
    "lookAt": [
-    -0.16,
-    1.06,
-    -0.76
+    -0.35,
+    1.05,
+    -0.55
    ],
    "card": "",
-   "stage": 0,
-   "beat": 0
+   "stage": 101,
+   "beat": 5
+  },
+  {
+   "id": "FRA_06",
+   "name": "THE LAST LINE",
+   "move": "hand",
+   "duration": 4.0,
+   "anchor": null,
+   "anchorTo": null,
+   "fovFrom": 44.0,
+   "fovTo": 44.0,
+   "height": 1.6,
+   "firstPerson": false,
+   "handheld": 0.006,
+   "shake": [],
+   "light": "",
+   "line": "",
+   "lineEn": "",
+   "speaker": "ANCHOR",
+   "audioCue": "SFX_RADIO_STATIC",
+   "audioDesc": "the set, and ANCHOR on it",
+   "voKey": "",
+   "note": "Held on the radio for ANCHOR's last line, and held after it for as long as the voice runs.",
+   "slowMoScale": 0.0,
+   "slowMoSeconds": 0.0,
+   "offset": null,
+   "posFrom": [
+    0.1,
+    1.16,
+    -0.62
+   ],
+   "posTo": null,
+   "lookAt": [
+    -0.24,
+    1.02,
+    -1.14
+   ],
+   "card": "",
+   "stage": 101,
+   "beat": 6,
+   "holdTail": true
   }
  ],
  "moments": [],
  "ending": null,
- "endings": null
+ "endings": null,
+ "tailMaxSeconds": 10.0
 }
