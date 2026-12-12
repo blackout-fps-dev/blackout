@@ -474,17 +474,41 @@ public class FPArmsRig : MonoBehaviour
             ? Vector3.Lerp(rightHand.position, palmBone.position, PalmBlend)
             : rightHand.position + rightHand.forward * 0.07f;
 
-        // the barrel points where the camera looks, and the grip socket sits on the palm. Both are measured
-        // against the camera and the bones at this moment; neither is a number copied out of the model file.
-        Vector3 axis = cam.transform.forward;
-        Vector3 gunAxis = gunMuzzle.position - gunGrip.position;
-        if (gunAxis.sqrMagnitude < 1e-6f) { problems.Add("the weapon's muzzle and grip are the same point"); return; }
-        weapon.rotation = Quaternion.FromToRotation(gunAxis.normalized, axis) * weapon.rotation;
-
-        Vector3 gunUp = Vector3.ProjectOnPlane(weapon.up, axis);
-        Vector3 wantUp = Vector3.ProjectOnPlane(cam.transform.up, axis);
-        if (gunUp.sqrMagnitude > 1e-6f && wantUp.sqrMagnitude > 1e-6f)
-            weapon.rotation = Quaternion.AngleAxis(Vector3.SignedAngle(gunUp, wantUp, axis), axis) * weapon.rotation;
+        // THE WEAPON'S LENGTH AND ITS AXIS COME FROM ITS OWN GEOMETRY, NOT FROM THE SOCKETS.
+        //
+        // Aligning Socket_Muzzle - Socket_Grip to the view reported 0.0 degrees while the picture showed the
+        // barrel pointing at the sky: the socket line is not the barrel on this model. The barrel is the
+        // weapon's longest extent, measured off its own renderers, and the end the muzzle socket is nearer to
+        // is the front. The gun's own mass sits below its barrel, so the perpendicular from the grip to the
+        // bounds centre, negated, is the gun's up - which is what puts the magazine under the receiver instead
+        // of over it.
+        //
+        // AND ITS LENGTH IS A REAL ONE. An AKM is 0.88 m overall. If the model arrives at another size the arms
+        // and the weapon end up on different scales, which is what made the glove read bigger than the receiver.
+        Bounds wb = WeaponBounds();
+        float len = LongestExtent(wb, out int ax);
+        if (len > 0.001f)
+        {
+            float k = 0.88f / len;
+            if (k > 0.2f && k < 5f && Mathf.Abs(k - 1f) > 0.02f)
+            {
+                weapon.localScale *= k;
+                Debug.Log("FPARMS: weapon measured " + len.ToString("F3") + " m long, scaled by " + k.ToString("F3") + " to a 0.88 m rifle");
+                wb = WeaponBounds();
+                len = LongestExtent(wb, out ax);
+            }
+            else Debug.Log("FPARMS: weapon measured " + len.ToString("F3") + " m long, already a rifle's size");
+        }
+        Vector3 axisW = ax == 0 ? Vector3.right : (ax == 1 ? Vector3.up : Vector3.forward);
+        Vector3 centre = wb.center;
+        if (Vector3.Dot(gunMuzzle.position - centre, axisW) < 0f) axisW = -axisW;
+        Vector3 mass = Vector3.ProjectOnPlane(centre - gunGrip.position, axisW);
+        Vector3 gunUpW = mass.sqrMagnitude > 1e-6f ? -mass.normalized : Vector3.up;
+        Quaternion want = Quaternion.LookRotation(cam.transform.forward, cam.transform.up);
+        Quaternion have = Quaternion.LookRotation(axisW, gunUpW);
+        weapon.rotation = want * Quaternion.Inverse(have) * weapon.rotation;
+        Debug.Log("FPARMS: weapon axis " + axisW.ToString("F2") + " up " + gunUpW.ToString("F2")
+                + ", barrel-vs-view " + Vector3.Angle(axisW, cam.transform.forward).ToString("F1") + " deg");
 
         weapon.position += palmPoint - gunGrip.position;
         handToGrip = Vector3.Distance(palmPoint, gunGrip.position);
@@ -600,6 +624,28 @@ public class FPArmsRig : MonoBehaviour
         w = Mathf.Max(0f, Mathf.Clamp(maxX, 0f, Screen.width) - Mathf.Clamp(minX, 0f, Screen.width));
         h = Mathf.Max(0f, Mathf.Clamp(maxY, 0f, Screen.height) - Mathf.Clamp(minY, 0f, Screen.height));
         return true;
+    }
+
+    Bounds WeaponBounds()
+    {
+        bool any = false; Bounds b = new Bounds();
+        if (gunRenders != null)
+            for (int i = 0; i < gunRenders.Length; i++)
+            {
+                var r = gunRenders[i];
+                if (r == null || !r.enabled) continue;
+                if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
+            }
+        if (!any) b = new Bounds(weapon != null ? weapon.position : Vector3.zero, Vector3.one * 0.01f);
+        return b;
+    }
+
+    static float LongestExtent(Bounds b, out int axis)
+    {
+        Vector3 s = b.size;
+        if (s.x >= s.y && s.x >= s.z) { axis = 0; return s.x; }
+        if (s.y >= s.z) { axis = 1; return s.y; }
+        axis = 2; return s.z;
     }
 
     static Transform Find(Transform root, string name)

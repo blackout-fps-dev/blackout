@@ -59,11 +59,23 @@ public static class FPArmsSmokeTest
             if (gun != null)
             {
                 gunEye = cam.transform.InverseTransformPoint(gun.transform.position);
-                Vector3 barrel = gun.transform.forward;
-                var muzzleT = FindDeep(gun.transform, "Socket_Muzzle");
-                var gripT = FindDeep(gun.transform, "Socket_Grip");
-                if (muzzleT != null && gripT != null) barrel = (muzzleT.position - gripT.position).normalized;
-                gunAim = Vector3.Angle(barrel, cam.transform.forward);
+                // THE SOCKET LINE IS NOT THE BARREL. The last run reported 0.0 degrees from the sockets while the
+                // picture showed the gun pointing at the sky, so the aim is now measured from the weapon's own
+                // longest extent - the same axis the rig aligns.
+                bool anyR = false; Bounds wb = new Bounds();
+                foreach (var r in gun.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (r == null || !r.enabled) continue;
+                    if (!anyR) { wb = r.bounds; anyR = true; } else wb.Encapsulate(r.bounds);
+                }
+                if (anyR)
+                {
+                    Vector3 sz = wb.size;
+                    Vector3 axisW = sz.x >= sz.y && sz.x >= sz.z ? Vector3.right : (sz.y >= sz.z ? Vector3.up : Vector3.forward);
+                    gunAim = Vector3.Angle(axisW, cam.transform.forward);
+                    log.AppendLine("SMOKE weapon measured: " + sz.x.ToString("F2") + " x " + sz.y.ToString("F2") + " x " + sz.z.ToString("F2")
+                                 + " m, longest axis vs view " + gunAim.ToString("F1") + " deg");
+                }
                 log.AppendLine("SMOKE weapon centre(eye)=" + gunEye.ToString("F3") + " barrel-vs-view=" + gunAim.ToString("F1") + " deg");
             }
 
