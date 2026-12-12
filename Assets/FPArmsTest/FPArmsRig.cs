@@ -762,9 +762,39 @@ public class FPArmsRig : MonoBehaviour
         if (soldier == null || !ready) return;
         Vector3 hip = HandPoint(HandForward, HandAtX, HandAtY);
         Vector3 ads = HandPoint(AdsForward, AdsAtX, AdsAtY);
-        Vector3 offset = ViewmodelOffset * ViewmodelScale * (1f - aim);   // the offset collapses when aiming
+        // THE DISTANCE DOES NOT COLLAPSE WHEN AIMING, ONLY THE SIDEWAYS PLACEMENT.
+        // The whole offset used to fade out with the aim, and 0.62 of it is forward: aiming pulled the rig 0.22 m
+        // closer to the lens, which is why the aiming frame was a wall of forearm. Aiming moves the weapon to the
+        // middle of the picture; it does not bring it to the eye.
+        Vector3 offset = new Vector3(ViewmodelOffset.x * (1f - aim), ViewmodelOffset.y * (1f - aim), ViewmodelOffset.z)
+                       * ViewmodelScale;
         soldier.transform.localPosition = basePos + (Vector3.Lerp(hip, ads, aim) - hip) + offset;
         soldier.transform.localRotation = Quaternion.Euler(0f, ViewmodelYaw * (1f - aim), ViewmodelRoll * (1f - aim));
+        if (aim > 0.001f) AimSight(aim);
+    }
+
+    // THE SIGHT GOES ON THE CROSSHAIR, NOT THE HAND.
+    // Placing the hand at the middle of the frame left the weapon hanging to its right, because the hand is at the
+    // back of the grip and the receiver is not centred on it - measured on the frame, the weapon box sat at
+    // x 0.52..1.00 while the hand was asked for 0.50. So aiming turns the rig until the bore is parallel to the
+    // view and then slides the whole rig - arm and weapon together, so the grip never leaves the palm - until the
+    // point between grip and muzzle is on the view axis. Both steps are in world space and read only the bones
+    // and sockets that already exist, so the check session and the phone run the same arithmetic.
+    public float AdsSightY = -0.02f;   // metres below the view axis the bore midpoint is put, so the irons sit on the crosshair
+
+    void AimSight(float aim)
+    {
+        if (soldier == null || weapon == null || gunGrip == null || gunMuzzle == null || cam == null) return;
+        Vector3 barrel = gunMuzzle.position - gunGrip.position;
+        if (barrel.sqrMagnitude > 1e-6f)
+        {
+            Quaternion fix = Quaternion.FromToRotation(barrel.normalized, cam.transform.forward);
+            soldier.transform.rotation = Quaternion.Slerp(soldier.transform.rotation, fix * soldier.transform.rotation, aim);
+        }
+        Vector3 sight = Vector3.Lerp(gunGrip.position, gunMuzzle.position, 0.5f);
+        Vector3 e = cam.transform.InverseTransformPoint(sight);
+        Vector3 want = new Vector3(0f, AdsSightY, e.z);
+        soldier.transform.position += cam.transform.TransformVector(want - e) * aim;
     }
 
     // the shots run without a frame loop, so the pose has to be settable in one call: set the aim, set the fov
@@ -773,7 +803,10 @@ public class FPArmsRig : MonoBehaviour
     {
         aim = ads ? 1f : 0f;
         if (cam != null) cam.fieldOfView = Mathf.Lerp(HipFov, AdsFov, aim);
-        if (vmCam != null) vmCam.fieldOfView = Mathf.Lerp(VmFov, VmFov * 0.75f, aim);
+        // THE VIEWMODEL DOES NOT ZOOM. Only the world narrows when aiming. Narrowing this camera magnified the
+        // weapon by 1.41x on top of moving it, and the two together put the aiming frame over the 40% limit with
+        // the street barely visible.
+        if (vmCam != null) vmCam.fieldOfView = VmFov;
         ApplyAimOffset();
     }
 
@@ -1160,9 +1193,24 @@ public class FPArmsRig : MonoBehaviour
         string wp = weapon != null ? weapon.localPosition.ToString("F3") : "none";
         string wr = weapon != null ? weapon.localEulerAngles.ToString("F1") : "none";
         string fov = vmCam != null ? vmCam.fieldOfView.ToString("F1") : "none";
+        string sight = "none";
+        if (gunGrip != null && gunMuzzle != null && cam != null)
+        {
+            Vector3 barrel = gunMuzzle.position - gunGrip.position;
+            float ang = barrel.sqrMagnitude > 1e-6f ? Vector3.Angle(barrel.normalized, cam.transform.forward) : -1f;
+            Vector3 mid = Vector3.Lerp(gunGrip.position, gunMuzzle.position, 0.5f);
+            // the frame position by the camera's own projection, done here so this file never references the
+            // editor-only check script (a runtime class cannot, and the player build would fail).
+            Vector3 me = cam.transform.InverseTransformPoint(mid);
+            float halfH = Mathf.Max(0.001f, me.z) * Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
+            float halfW = halfH * TargetAspect;
+            float vx = 0.5f + 0.5f * me.x / halfW, vy = 0.5f + 0.5f * me.y / halfH;
+            sight = "barrel-vs-view " + ang.ToString("F1") + " deg, bore midpoint at " + vx.ToString("F2") + "," + vy.ToString("F2")
+                  + " of the frame, depth " + me.z.ToString("F2") + " m";
+        }
         Debug.Log("STATE " + when + ": soldier scale " + scl + " pos " + pos + " | weapon localPos " + wp
                   + " localRot " + wr + " | vmCam fov " + fov + " | wanted scale " + ViewmodelScale.ToString("F2")
-                  + " offset " + ViewmodelOffset.ToString("F2"));
+                  + " offset " + ViewmodelOffset.ToString("F2") + " | " + sight);
     }
 
     // WHO IS ACTUALLY DRAWN. Three frames came back byte-identical across three commits and I read that as a

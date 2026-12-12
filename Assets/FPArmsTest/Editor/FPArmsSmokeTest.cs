@@ -113,7 +113,37 @@ public static class FPArmsSmokeTest
                 }
                 log.AppendLine("SMOKE kit mode: " + krs.Length + " renderers" + (kany ? ", bounds " + kb.size.ToString("F3") + " m" : ""));
                 if (!kany) { log.AppendLine("SMOKE FAILED: the kit has no renderers in the scene"); failures++; }
-                log.AppendLine(failures == 0 ? "SMOKE PASSED" : "SMOKE DID NOT PASS");
+                // LAST, SO NOTHING BELOW DEPENDS ON THE POSE: does a clip actually drive this character.
+        // "It imported humanoid" is not the same claim as "the clip moves the bones". The rig poses the arms in
+        // code, so the clips were never exercised on this model; this samples one and measures whether a bone
+        // moved, and prints the avatar's humanoid state beside it.
+        try
+        {
+            var animGo = GameObject.Find("FP_Soldier");
+            var an = animGo != null ? animGo.GetComponentInChildren<Animator>(true) : null;
+            var ctrl = Resources.Load<RuntimeAnimatorController>("FPArms/FPArms");
+            if (an != null && ctrl != null)
+            {
+                an.runtimeAnimatorController = ctrl;
+                an.Rebind();
+                var bone = Bone(animGo, HumanBodyBones.RightHand);
+                Vector3 before = bone != null ? bone.position : Vector3.zero;
+                foreach (var stateName in new[] { "idle", "shoot", "reload" })
+                {
+                    Vector3 b0 = bone != null ? bone.position : Vector3.zero;
+                    an.Play(stateName, 0, 0.5f);
+                    an.Update(0.1f);
+                    float moved = bone != null ? Vector3.Distance(b0, bone.position) : -1f;
+                    log.AppendLine("SMOKE clip \"" + stateName + "\": right hand moved " + (moved < 0f ? "no bone" : moved.ToString("F4") + " m")
+                                 + " (avatar human " + (an.avatar != null && an.avatar.isHuman) + ", valid " + (an.avatar != null && an.avatar.isValid) + ")");
+                }
+                log.AppendLine("SMOKE clip sample from " + before.ToString("F3"));
+            }
+            else log.AppendLine("SMOKE clip: no animator or no controller to sample (animator " + (an != null) + ", controller " + (ctrl != null) + ")");
+        }
+        catch (Exception e) { log.AppendLine("SMOKE clip: sample threw " + e.GetType().Name + " " + e.Message); }
+
+        log.AppendLine(failures == 0 ? "SMOKE PASSED" : "SMOKE DID NOT PASS");
                 Console.Out.Write(log.ToString());
                 Console.Out.Flush();
                 EditorApplication.Exit(failures == 0 ? 0 : 1);
