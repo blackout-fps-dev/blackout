@@ -12,7 +12,8 @@ SCENE=http://127.0.0.1:8765/previs/tape.html OUT=/tmp/frames node render.mjs
 ffmpeg -framerate 30 -i /tmp/frames/%05d.png -c:v libx264 -pix_fmt yuv420p out.mp4
 ```
 
-`scene.html` is the Ostervik elevated line (`nf_m1_open.json`), `tape.html` is the interrogation room
-(`nf_frame_tape_01.json`). Both fetch the cutscene JSON from the repo and the campaign script from
-`/previs/stages.json` (copy `Assets/Resources/Story/stages.json` next to them), so the lines you see
-are the lines the game will say.
+The scene pages for the two cutscenes of the previous premise were deleted with it; write one page per
+set the way they were written (a room, a line, a handful of meshes, and `window.NF.renderAt(t)` at the
+bottom). The page fetches the cutscene JSON from the repo and the campaign script from
+`/previs/stages.json` (copy `Assets/Resources/Story/stages.json` next to it), so the lines you see are
+the lines the game will say.
