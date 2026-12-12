@@ -153,20 +153,41 @@ public static class FPArmsBuild
         return null;
     }
 
-    static bool MakeHumanoid(string path, Avatar source)
+    // ITS OWN AVATAR, NOT THE SOLDIER'S. This was the reason there was no clip at all for the whole of the
+    // night. The import was set to CopyFromOther with the soldier's avatar, and the importer refused it in
+    // one line that was sitting in the log the whole time:
+    //
+    //   Rig Error: Copied Avatar Rig Configuration mis-match. Transform hierarchy does not match:
+    //   Transform 'mixamorig:LeftEye' for human bone 'LeftEye' not found
+    //
+    // A Mixamo animation download carries the skeleton but not the eyes, so the soldier's avatar cannot be
+    // copied onto it, the rig mapping fails, and the file imports with no AnimationClip in it. The import
+    // still reported "ok", because "ok" only ever asked whether animationType was Human. That is how a
+    // scene ends up with no controller, no clip and no pose, and an arm measured in the rest pose - which
+    // is what the giant sleeve in the picture was.
+    //
+    // A humanoid clip is retargeted by the Animator at runtime, so the clip does not need the soldier's
+    // avatar at import time: it needs a valid humanoid avatar of its own. CreateFromThisModel builds one
+    // from the file's own skeleton, the clip is produced, and the Animator on the soldier retargets it.
+    static bool MakeHumanoid(string path)
     {
         if (!File.Exists(path)) return false;
         var mi = AssetImporter.GetAtPath(path) as ModelImporter;
         if (mi == null) return false;
-        if (mi.animationType == ModelImporterAnimationType.Human && mi.sourceAvatar == source) return true;
-        mi.animationType = ModelImporterAnimationType.Human;
-        mi.importAnimation = true;
-        mi.avatarSetup = ModelImporterAvatarSetup.CopyFromOther;
-        mi.sourceAvatar = source;
-        mi.SaveAndReimport();
+        bool dirty = mi.animationType != ModelImporterAnimationType.Human || !mi.importAnimation
+                     || mi.avatarSetup != ModelImporterAvatarSetup.CreateFromThisModel || mi.sourceAvatar != null;
+        if (dirty)
+        {
+            mi.animationType = ModelImporterAnimationType.Human;
+            mi.importAnimation = true;
+            mi.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+            mi.sourceAvatar = null;
+            mi.SaveAndReimport();
+        }
         var back = AssetImporter.GetAtPath(path) as ModelImporter;
-        bool ok = back != null && back.animationType == ModelImporterAnimationType.Human;
-        Debug.Log("FPARMS: humanoid import " + path + " -> " + (ok ? "ok" : "FAILED"));
+        bool ok = back != null && back.animationType == ModelImporterAnimationType.Human && back.importAnimation;
+        Debug.Log("FPARMS: humanoid import " + path + " -> " + (ok ? "ok" : "FAILED")
+                + " (own avatar, animation " + (back != null && back.importAnimation) + ")");
         return ok;
     }
 
@@ -190,9 +211,7 @@ public static class FPArmsBuild
     {
         string path = LocalCopy(file);
         if (path == null) return null;
-        var av = SoldierAvatar();
-        if (av == null) Debug.LogWarning("FPARMS: the soldier has no human avatar, the Mixamo clips cannot retarget onto it");
-        else MakeHumanoid(path, av);
+        MakeHumanoid(path);
         // a forced synchronous import first: after SaveAndReimport in a batchmode session the asset database
         // is not obliged to have published the new import when the very next call reads it, and a clip that
         // exists but is not published reads as "no clips at all".
@@ -208,6 +227,8 @@ public static class FPArmsBuild
             if (best == null || c.length > best.length) best = c;
         }
         if (best == null) Debug.LogWarning("FPARMS: " + path + " holds " + string.Join(", ", names.ToArray()) + " and no AnimationClip");
+        else Debug.Log("FPARMS: clip " + file + " -> " + best.name + " " + best.length.ToString("F2") + "s humanoid " + best.isHumanMotion
+                     + ", curves " + best.GetCurveBindings().Length);
         return best;
     }
 
@@ -222,6 +243,7 @@ public static class FPArmsBuild
             "Assets/Resources/Models/Anim/AbuSelim/abu_reload.fbx"
         };
         if (slot < 0 || slot >= paths.Length || !File.Exists(paths[slot])) return null;
+        MakeHumanoid(paths[slot]);
         AssetDatabase.ImportAsset(paths[slot], ImportAssetOptions.ForceSynchronousImport);
         AnimationClip best = null;
         foreach (var o in AssetDatabase.LoadAllAssetsAtPath(paths[slot]))
