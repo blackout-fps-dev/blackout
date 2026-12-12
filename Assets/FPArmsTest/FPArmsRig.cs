@@ -113,21 +113,21 @@ public class FPArmsRig : MonoBehaviour
         var root = new GameObject("Map");
         root.transform.SetParent(transform, false);
 
-        Box(root, "Ground", new Vector3(0f, -1.60f, 8f), new Vector3(40f, 0.20f, 40f), new Color(0.24f, 0.23f, 0.22f));
-        Box(root, "Road", new Vector3(0f, -1.49f, 8f), new Vector3(7f, 0.02f, 40f), new Color(0.16f, 0.16f, 0.17f));
+        Box(root.transform, "Ground", new Vector3(0f, -1.60f, 8f), new Vector3(40f, 0.20f, 40f), new Color(0.24f, 0.23f, 0.22f));
+        Box(root.transform, "Road", new Vector3(0f, -1.49f, 8f), new Vector3(7f, 0.02f, 40f), new Color(0.16f, 0.16f, 0.17f));
         // two building faces 5 m apart, 6 m tall, and an end wall so the street closes
-        Box(root, "WallL", new Vector3(-5.0f, 1.40f, 8f), new Vector3(0.40f, 6f, 26f), new Color(0.55f, 0.50f, 0.44f));
-        Box(root, "WallR", new Vector3(5.0f, 1.40f, 8f), new Vector3(0.40f, 6f, 26f), new Color(0.50f, 0.47f, 0.42f));
-        Box(root, "WallEnd", new Vector3(0f, 1.40f, 20f), new Vector3(10.4f, 6f, 0.40f), new Color(0.48f, 0.45f, 0.40f));
+        Box(root.transform, "WallL", new Vector3(-5.0f, 1.40f, 8f), new Vector3(0.40f, 6f, 26f), new Color(0.55f, 0.50f, 0.44f));
+        Box(root.transform, "WallR", new Vector3(5.0f, 1.40f, 8f), new Vector3(0.40f, 6f, 26f), new Color(0.50f, 0.47f, 0.42f));
+        Box(root.transform, "WallEnd", new Vector3(0f, 1.40f, 20f), new Vector3(10.4f, 6f, 0.40f), new Color(0.48f, 0.45f, 0.40f));
         // a doorway in the left wall: 0.95 m wide, 2.05 m tall, its base on the ground
-        Box(root, "Doorway", new Vector3(-4.78f, -0.575f, 5f), new Vector3(0.06f, 2.05f, 0.95f), new Color(0.10f, 0.09f, 0.08f));
+        Box(root.transform, "Doorway", new Vector3(-4.78f, -0.575f, 5f), new Vector3(0.06f, 2.05f, 0.95f), new Color(0.10f, 0.09f, 0.08f));
         // a car: 4.4 m long, 1.8 m wide, 1.5 m tall
-        Box(root, "CarBody", new Vector3(2.0f, -0.85f, 8.5f), new Vector3(1.8f, 0.90f, 4.40f), new Color(0.30f, 0.33f, 0.40f));
-        Box(root, "CarCabin", new Vector3(2.0f, -0.10f, 8.9f), new Vector3(1.6f, 0.60f, 2.20f), new Color(0.20f, 0.22f, 0.27f));
+        Box(root.transform, "CarBody", new Vector3(2.0f, -0.85f, 8.5f), new Vector3(1.8f, 0.90f, 4.40f), new Color(0.30f, 0.33f, 0.40f));
+        Box(root.transform, "CarCabin", new Vector3(2.0f, -0.10f, 8.9f), new Vector3(1.6f, 0.60f, 2.20f), new Color(0.20f, 0.22f, 0.27f));
         // crates: 0.6 m cubes, one stacked
-        Box(root, "Crate1", new Vector3(-2.6f, -1.30f, 3.4f), Vector3.one * 0.60f, new Color(0.45f, 0.36f, 0.24f));
-        Box(root, "Crate2", new Vector3(-1.95f, -1.30f, 3.7f), Vector3.one * 0.60f, new Color(0.42f, 0.34f, 0.23f));
-        Box(root, "Crate3", new Vector3(-2.6f, -0.70f, 3.4f), Vector3.one * 0.60f, new Color(0.40f, 0.32f, 0.22f));
+        Box(root.transform, "Crate1", new Vector3(-2.6f, -1.30f, 3.4f), Vector3.one * 0.60f, new Color(0.45f, 0.36f, 0.24f));
+        Box(root.transform, "Crate2", new Vector3(-1.95f, -1.30f, 3.7f), Vector3.one * 0.60f, new Color(0.42f, 0.34f, 0.23f));
+        Box(root.transform, "Crate3", new Vector3(-2.6f, -0.70f, 3.4f), Vector3.one * 0.60f, new Color(0.40f, 0.32f, 0.22f));
         // MARKED DISTANCES. A stripe across the road at 10, 25 and 50 m from the eye, and a torso-sized plate
         // on a post at each: 0.50 m wide, 0.70 m tall, its centre 1.20 m above the ground. That is something to
         // judge both the distance and the size of what is in his hands against.
@@ -135,9 +135,9 @@ public class FPArmsRig : MonoBehaviour
         for (int i = 0; i < marks.Length; i++)
         {
             float z = marks[i];
-            Box(root, "Mark" + marks[i], new Vector3(0f, -1.485f, z), new Vector3(7f, 0.02f, 0.20f), new Color(0.85f, 0.80f, 0.35f));
-            Box(root, "Post" + marks[i], new Vector3(0f, -1.00f, z), new Vector3(0.08f, 1.20f, 0.08f), new Color(0.30f, 0.30f, 0.32f));
-            Box(root, "Target" + marks[i], new Vector3(0f, -0.40f, z), new Vector3(0.50f, 0.70f, 0.05f), new Color(0.75f, 0.25f, 0.22f));
+            Box(root.transform, "Mark" + marks[i], new Vector3(0f, -1.485f, z), new Vector3(7f, 0.02f, 0.20f), new Color(0.85f, 0.80f, 0.35f));
+            Box(root.transform, "Post" + marks[i], new Vector3(0f, -1.00f, z), new Vector3(0.08f, 1.20f, 0.08f), new Color(0.30f, 0.30f, 0.32f));
+            Box(root.transform, "Target" + marks[i], new Vector3(0f, -0.40f, z), new Vector3(0.50f, 0.70f, 0.05f), new Color(0.75f, 0.25f, 0.22f));
         }
         // THE MOVING TARGET: 1.80 m tall, 0.50 m wide, walking across the street at 12 m, with a barrier to duck
         // behind. Not the game's enemy - see FPArmsDummy - but something a distance and a weapon can be read
@@ -161,12 +161,12 @@ public class FPArmsRig : MonoBehaviour
 
         var dummy = dummyRoot.AddComponent<FPArmsDummy>();
         dummy.Build(cap.transform, flashGo.transform);
-        Box(root, "Barrier", new Vector3(0.95f, -1.10f, 12.45f), new Vector3(1.70f, 1.00f, 0.35f), new Color(0.55f, 0.52f, 0.45f));
+        Box(root.transform, "Barrier", new Vector3(0.95f, -1.10f, 12.45f), new Vector3(1.70f, 1.00f, 0.35f), new Color(0.55f, 0.52f, 0.45f));
         Debug.Log("FPARMS: dummy 1.80 m tall, 0.50 m wide at the 12 m line, barrier in front of it");
 
         // a kerb, 0.15 m high, to read the ground line against
-        Box(root, "KerbL", new Vector3(-3.6f, -1.45f, 8f), new Vector3(0.20f, 0.15f, 26f), new Color(0.60f, 0.60f, 0.58f));
-        Box(root, "KerbR", new Vector3(3.6f, -1.45f, 8f), new Vector3(0.20f, 0.15f, 26f), new Color(0.60f, 0.60f, 0.58f));
+        Box(root.transform, "KerbL", new Vector3(-3.6f, -1.45f, 8f), new Vector3(0.20f, 0.15f, 26f), new Color(0.60f, 0.60f, 0.58f));
+        Box(root.transform, "KerbR", new Vector3(3.6f, -1.45f, 8f), new Vector3(0.20f, 0.15f, 26f), new Color(0.60f, 0.60f, 0.58f));
         Debug.Log("FPARMS: map built, eye 1.60 m above the ground, car 4.40 m, doorway 2.05 m, crates 0.60 m");
     }
 
