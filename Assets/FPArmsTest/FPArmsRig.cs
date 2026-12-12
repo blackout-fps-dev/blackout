@@ -655,19 +655,134 @@ public class FPArmsRig : MonoBehaviour
             if (AdsForward > HandForward) AdsForward = HandForward;
         }
         Vector3 want = cam.transform.TransformPoint(HandPoint(HandForward));
-        if (!PoseArm("R", want, Vector3.down))
+        // Keep the elbow below and just outside the wrist, in the rig's camera space.
+        Vector3 rightElbow = cam.transform.TransformDirection(new Vector3(0.22f, -1f, 0f));
+        if (!PoseArm("R", want, rightElbow))
             problems.Add("the right arm could not be posed, the shoulder or elbow bone is missing");
 
-        // the palm faces the way the weapon points: the wrist-to-knuckles line is put on the view axis, so the
-        // hand grips a weapon that runs forward instead of across the hand
+        // Align the actual palm plane as well as the wrist-to-knuckle line. A single FromTo
+        // leaves arbitrary roll from the FBX bind pose and can present the edge of the hand.
         var palm = PalmBone(anim, "R");
         if (palm != null && rightHand != null)
         {
             Vector3 g = palm.position - rightHand.position;
-            if (g.sqrMagnitude > 1e-6f) rightHand.rotation = Quaternion.FromToRotation(g, cam.transform.forward) * rightHand.rotation;
+            if (g.sqrMagnitude > 1e-6f)
+            {
+                rightHand.rotation = Quaternion.FromToRotation(g, cam.transform.forward) * rightHand.rotation;
+                if (characterArms)
+                {
+                    var index = RightFingerBone("Index", 1);
+                    var pinky = RightFingerBone("Pinky", 1);
+                    if (index != null && pinky != null)
+                    {
+                        Vector3 across = Vector3.ProjectOnPlane(index.position - pinky.position, cam.transform.forward);
+                        if (across.sqrMagnitude > 1e-6f)
+                            rightHand.rotation = Quaternion.AngleAxis(Vector3.SignedAngle(across, cam.transform.up,
+                                cam.transform.forward), cam.transform.forward) * rightHand.rotation;
+                    }
+                }
+            }
         }
         Debug.Log("FPARMS: arms posed in code, no controller used; right hand "
                 + cam.transform.InverseTransformPoint(rightHand.position).ToString("F3"));
+    }
+
+    // Resolve the character's actual Mixamo phalanges under the wrist. Joint 4 is only the
+    // endpoint, so it is used as a direction marker and is never rotated.
+    Transform RightFingerBone(string digit, int segment)
+    {
+        if (rightHand == null) return null;
+        string name = Norm("RightHand" + digit + segment);
+        foreach (var joint in rightHand.GetComponentsInChildren<Transform>(true))
+            if (Norm(joint.name) == name) return joint;
+        return null;
+    }
+
+    bool CurlRightDigit(string digit, Vector3 curlHingeLocal, Vector3 inwardLocal, Vector3 angles)
+    {
+        Transform first = RightFingerBone(digit, 1);
+        Transform second = RightFingerBone(digit, 2);
+        Transform third = RightFingerBone(digit, 3);
+        if (first == null || second == null || third == null || second.parent != first || third.parent != second)
+            return false;
+
+        Vector3 start = rightHand.InverseTransformDirection(second.position - first.position).normalized;
+        Vector3 hinge = curlHingeLocal;
+        if (digit == "Thumb")
+        {
+            // The thumb starts diagonally across the palm, so it opposes the finger fan on its own hinge.
+            var end = RightFingerBone(digit, 4);
+            Vector3 thumbTip = rightHand.InverseTransformPoint(end != null ? end.position : third.position);
+            Vector3 contact = rightHand.InverseTransformPoint(gunGrip.position);
+            Vector3 toward = contact - thumbTip;
+            // Preserve an inward component even if the socket lines up with the thumb's tip.
+            if (Vector3.Dot(toward, inwardLocal) <= 0f) toward = inwardLocal;
+            hinge = Vector3.Cross(start, toward.normalized);
+        }
+        if (hinge.sqrMagnitude < 1e-6f) return false;
+        hinge.Normalize();
+        if (Vector3.Dot(Vector3.Cross(hinge, start), inwardLocal) < 0f) hinge = -hinge;
+
+        var chain = new[] { first, second, third };
+        for (int i = 0; i < chain.Length; i++)
+        {
+            var joint = chain[i];
+            Vector3 localHinge = joint.InverseTransformDirection(rightHand.TransformDirection(hinge));
+            joint.localRotation *= Quaternion.AngleAxis(angles[i], localHinge);
+        }
+        return true;
+    }
+
+    void PoseRightGrip()
+    {
+        if (!characterArms || rightHand == null || weapon == null || gunGrip == null) return;
+        var index = RightFingerBone("Index", 1);
+        var middle = RightFingerBone("Middle", 1);
+        var pinky = RightFingerBone("Pinky", 1);
+        if (index == null || middle == null || pinky == null)
+        {
+            problems.Add("the character's right-hand Mixamo finger chain is missing");
+            return;
+        }
+
+        Vector3 longAxis = rightHand.InverseTransformDirection(middle.position - rightHand.position).normalized;
+        Vector3 hinge = Vector3.ProjectOnPlane(rightHand.InverseTransformDirection(index.position - pinky.position), longAxis).normalized;
+        if (hinge.sqrMagnitude < 1e-6f || longAxis.sqrMagnitude < 1e-6f) return;
+        Vector3 outward = rightHand.InverseTransformDirection(cam.transform.right);
+        outward = Vector3.ProjectOnPlane(Vector3.ProjectOnPlane(outward, longAxis), hinge).normalized;
+        if (outward.sqrMagnitude < 1e-6f) return;
+
+        // Keep the existing height, depth and rifle rotation. Move only across the palm to
+        // keep the grip's centre on the inside instead of embedding it in the knuckle line.
+        Vector3 palm = Vector3.Lerp(rightHand.position, middle.position, PalmBlend);
+        Vector3 side = rightHand.TransformDirection(outward);
+        const float inset = 0.018f;
+        float currentSide = Vector3.Dot(gunGrip.position - palm, side);
+        weapon.position -= side * (currentSide + inset);
+        Vector3 offset = gunGrip.position - palm;
+
+        Vector3 inward = -outward;
+        int fingers = 0;
+        if (CurlRightDigit("Thumb", hinge, inward, new Vector3(22f, 28f, 18f))) fingers++;
+        if (CurlRightDigit("Index", hinge, inward, new Vector3(16f, 27f, 15f))) fingers++;
+        if (CurlRightDigit("Middle", hinge, inward, new Vector3(34f, 56f, 30f))) fingers++;
+        if (CurlRightDigit("Ring", hinge, inward, new Vector3(40f, 60f, 32f))) fingers++;
+        if (CurlRightDigit("Pinky", hinge, inward, new Vector3(45f, 62f, 34f))) fingers++;
+        if (fingers < 5) problems.Add("only " + fingers + " of 5 right fingers could be posed");
+        Debug.Log("FPARMS: character grip " + fingers + "/5 fingers, finger deltas in degrees "
+            + "T 22/28/18 I 16/27/15 M 34/56/30 R 40/60/32 P 45/62/34; grip from palm in wrist axes "
+            + rightHand.InverseTransformDirection(offset).ToString("F3") + " m, inset "
+            + (-Vector3.Dot(offset, side)).ToString("F3") + " m");
+        // Log actual fingertip contact geometry for the frame review, as well as pose inputs.
+        foreach (string digit in new[] { "Thumb", "Index", "Middle", "Ring", "Pinky" })
+        {
+            Transform tip = RightFingerBone(digit, 4);
+            if (tip == null) continue;
+            Debug.Log("FPARMS: right " + digit + " tip from grip in wrist axes "
+                + rightHand.InverseTransformDirection(tip.position - gunGrip.position).ToString("F3") + " m");
+        }
+        handToGrip = offset.magnitude;
+        wristToGrip = Vector3.Distance(rightHand.position, gunGrip.position);
     }
 
     // the support hand goes onto the weapon once the weapon exists, so this runs after BuildWeapon
@@ -793,7 +908,8 @@ public class FPArmsRig : MonoBehaviour
         Vector3 elbow = s + axis * a + pole.normalized * hgt;
 
         AimBone(up, lo, elbow);
-        AimBone(lo, hd, target);
+        // Use the same reachable endpoint that the elbow triangle used.
+        AimBone(lo, hd, s + axis * d);
         return true;
     }
 
@@ -1047,7 +1163,11 @@ public class FPArmsRig : MonoBehaviour
         handToGrip = Vector3.Distance(palmPoint, gunGrip.position);
         wristToGrip = Vector3.Distance(rightHand.position, gunGrip.position);
         gripSource = palmBone != null ? "palm " + palmBone.name + " blend " + PalmBlend.ToString("F2") : "wrist + forward 0.07 m";
-        if (PoseInCode) PoseSupportArm();
+        if (PoseInCode)
+        {
+            PoseRightGrip();
+            PoseSupportArm();
+        }
         Debug.Log("FPARMS: weapon is a child of " + rightHand.name + ", grip on " + gripSource
             + ", palm to grip " + handToGrip.ToString("F3") + " m, wrist to grip " + wristToGrip.ToString("F3") + " m");
     }
