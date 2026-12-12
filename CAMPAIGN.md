@@ -484,6 +484,24 @@ voice is ANCHOR's. `FRAME.md` has the scene description; this is the data it pla
 - **RAMI**: Write what happened.  ·  اكتب اللي حصل.
 - **ANCHOR**: I write what gets the box on the ship. Those were the same sentence until tonight.  ·  أنا بكتب اللي يوصّل الصندوق للسفينة. الجملتين كانوا نفس الجملة لحد الليلة.
 
+**Stage 111: The radio stays quiet** (20s)
+
+- **MUZN**: Rami. The radio.  ·  رامي. الراديو.
+- ****:   ·  
+
+**Stage 112: The terms** (40s)
+
+- **ANCHOR**: Rami. Do you read. Over.  ·  رامي. تسمعني؟ انتهى.
+- **RAMI**: I read you. Over.  ·  سامعك. انتهى.
+- **ANCHOR**: Say your terms. Once, on the record. Over.  ·  قول شروطك. مرة واحدة، على التسجيل. انتهى.
+- **RAMI**: My family stays on the ship. The two I'm bringing walk on with me. The woman lives. Then I find your cure. Over.  ·  عيلتي تفضل على السفينة. الاتنين اللي معايا يركبوا معايا. الست تعيش. وبعدها أدور على الدوا بتاعكم. انتهى.
+- **ANCHOR**: The woman is not mine to promise. The rest I can do. Over.  ·  الست مش في إيدي أوعد بيها. الباقي أقدر أعمله. انتهى.
+- **RAMI**: Then do the rest. I'll start walking. Over.  ·  يبقى اعمل الباقي. أنا هبدأ أمشي. انتهى.
+- **ANCHOR**: Done. Rami. Off the record.  ·  اتعمل. رامي. بره التسجيل.
+- **RAMI**: Go ahead.  ·  اتفضل.
+- **ANCHOR**: You should have taken the berth.  ·  كان المفروض تاخد المكان.
+- **RAMI**: No.  ·  لأ.
+
 **Stage 106: The box is in the cold room** (50s)
 
 - **ANCHOR**: The box is in the cold room. The captain signed for it himself.  ·  الصندوق في الأوضة الباردة. القبطان وقّع عليه بنفسه.
@@ -491,7 +509,9 @@ voice is ANCHOR's. `FRAME.md` has the scene description; this is the data it pla
 - **ANCHOR**: On the deck, waiting for you to come up.  ·  على السطح، مستنياك تطلع.
 - **RAMI**: Why?  ·  ليه؟
 - **ANCHOR**: Because you did the work. Because I signed a berth and I don't take signatures back. Pick whichever one lets you sleep.  ·  عشان إنت عملت الشغل. وعشان أنا وقّعت على مكان ومش برجع في توقيع. خد اللي يخليك تنام.
+  - path B: Because you wrote the terms and I signed them. I don't take signatures back. Pick whichever one lets you sleep.  ·  عشان إنت كتبت الشروط وأنا وقّعتها. أنا مش برجع في توقيع. خد اللي يخليك تنام.
 - **RAMI**: I'll take the first one.  ·  هاخد الأول.
+  - path B: I'll take the second one.  ·  هاخد التاني.
 - **ANCHOR**: Good. So would I.  ·  كويس. وأنا كمان.
 
 ## What is missing
@@ -503,4 +523,5 @@ voice is ANCHOR's. `FRAME.md` has the scene description; this is the data it pla
    lines are recorded. Four voices cover the whole campaign.
 4. The radio call. It is specified above and not built: it needs a call button, a delay, a
    noise cost and a per-chapter counter.
-5. The frame. `FRAME.md` has it: the cab, the radio, six scenes, one voice.
+5. The frame. `FRAME.md` has it: the cab, the radio, one voice, and eight stages: six on
+   path A, 111 and 112 on path B, and two beats of 106 that say different words on each.

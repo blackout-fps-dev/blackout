@@ -121,3 +121,32 @@ Three, and all three are one flag plus the text over the black:
 - One moving part: the cab light flickering in F4.
 - Deterministic: every scene is absolute seconds on one camera in one place, so the capture pass
   gets the same frames every run, and the only branch is the flag at the end.
+
+## The two path B scenes
+
+Path B does not get its own frame. It gets two stages of the same cab, and two beats of the last one
+that say different words.
+
+**111 - after chapter one, 20 s.** The cab, the radio on, nobody on it.
+- MUZN: "Rami. The radio."
+- No answer. The scene ends on the silence.
+
+**112 - after chapter eight, 40 s.** The call, and he is the one setting the terms.
+- ANCHOR: "Rami. Do you read. Over."
+- RAMI: "I read you. Over."
+- ANCHOR: "Say your terms. Once, on the record. Over."
+- RAMI: "My family stays on the ship. The two I'm bringing walk on with me. The woman lives. Then I
+  find your cure. Over."
+- ANCHOR: "The woman is not mine to promise. The rest I can do. Over."
+- RAMI: "Then do the rest. I'll start walking. Over."
+- ANCHOR: "Done. Rami. Off the record."
+- RAMI: "Go ahead."
+- ANCHOR: "You should have taken the berth."
+- RAMI: "No."
+
+**There is no cab scene after chapter seven.** He is moving, not sitting, and the absence is the point.
+
+**The shared frames fork on two beats, not on two stages.** 104, 105 and 106 are played on both paths
+with the same cameras and the same timing. Only 106 beats 5 and 6 carry a second line (`lineEnB`,
+`lineArB`), because on path B the berth is his own term and not a favour. Every other beat in those
+three scenes reads the same either way, so nothing else is duplicated.

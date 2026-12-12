@@ -30,6 +30,10 @@ namespace Blackout.Story
         public string speakerId = "";          // "KARIM", "ADAM", "POLICE", ...
         public string lineAr = "";
         public string lineEn = "";
+        // the second path's words for the same beat. Empty on a beat that reads the same either way,
+        // which is most of them: the stage, the camera and the timing do not fork, only the words do.
+        public string lineArB = "";
+        public string lineEnB = "";
         public string voiceKey = "";           // clip key, resolved by the host (no AudioClip here)
         public float holdSeconds;              // 0 = use a default derived from the line length
         public string actorId = "";            // who performs the animation
@@ -68,6 +72,9 @@ namespace Blackout.Story
         [Header("Stages")]
         public StoryStage[] stages = new StoryStage[0];
         public bool autoStartFirstStage = false;
+        // set by the host from the saved path: when true a beat that carries lineEnB/lineArB says those
+        // instead, so one frame stage can serve both paths without a second stage or a second camera
+        public bool alternateLines = false;
         [Header("Timing")]
         [Tooltip("Used when a beat leaves holdSeconds at 0. Scaled by words per second.")]
         public float wordsPerSecond = 2.6f;
@@ -217,7 +224,9 @@ namespace Blackout.Story
             if (!string.IsNullOrEmpty(b.voiceKey))
                 host.PlayVoice(b.voiceKey);
 
-            bool hasLine = !string.IsNullOrEmpty(b.lineAr) || !string.IsNullOrEmpty(b.lineEn);
+            string ar, en;
+            Lines(b, out ar, out en);
+            bool hasLine = !string.IsNullOrEmpty(ar) || !string.IsNullOrEmpty(en);
             if (!hasLine) return;
             lineQueue.Enqueue(b);          // queued, never overwritten: two beats close together both get read
             if (holdLeft <= 0f && lineQueue.Count == 1) ShowNext();
@@ -227,9 +236,22 @@ namespace Blackout.Story
         {
             if (lineQueue.Count == 0) return;
             StoryBeat b = lineQueue.Dequeue();
-            float hold = b.holdSeconds > 0f ? b.holdSeconds : EstimateHold(b.lineAr, b.lineEn);
-            host.ShowLine(b.speakerId, b.lineAr, b.lineEn, hold);
+            string ar, en;
+            Lines(b, out ar, out en);
+            float hold = b.holdSeconds > 0f ? b.holdSeconds : EstimateHold(ar, en);
+            host.ShowLine(b.speakerId, ar, en, hold);
             holdLeft = hold;
+        }
+
+        // The beat's line, in the words of the path being played. A beat with no second-path line is
+        // the same on both, and a beat with an empty speaker and no line is a silence either way.
+        void Lines(StoryBeat b, out string ar, out string en)
+        {
+            ar = b.lineAr;
+            en = b.lineEn;
+            if (!alternateLines) return;
+            if (!string.IsNullOrEmpty(b.lineArB)) ar = b.lineArB;
+            if (!string.IsNullOrEmpty(b.lineEnB)) en = b.lineEnB;
         }
 
         float EstimateHold(string ar, string en)

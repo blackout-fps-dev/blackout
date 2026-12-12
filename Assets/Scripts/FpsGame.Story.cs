@@ -104,6 +104,9 @@ public partial class FpsGame : IStoryHost
 
     void StorySyncCampaign()
     {
+        // the frame stages carry a second set of lines for path B, so the director has to know which
+        // path is being played before it reads a beat out loud
+        if (story != null) story.alternateLines = Campaign.PathB;
         if (!Campaign.Running)
         {
             if (storySyncedCh >= 0)
