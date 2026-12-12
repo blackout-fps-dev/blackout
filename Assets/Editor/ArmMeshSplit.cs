@@ -1,0 +1,166 @@
+// THE PLAYER'S OWN ARMS, CUT FROM HIS OWN MESH BY THE MESH'S OWN WEIGHTS.
+//
+// A first-person camera cannot draw a whole body: it is parented to a head inside a chest, and measured 56.3%
+// of the body sat inside the near plane. Moving the body back breaks the poses the clips were authored for.
+// What a first-person view needs is the arms - and the mesh already knows which vertices those are, because
+// that is what skinning records. So this cuts the vertices whose dominant weight is an arm bone into a new
+// skinned mesh with its own bone list, and leaves the body behind.
+//
+// It runs in the editor at asset-build time (MakeAssets) and writes a prefab under Resources, so the player
+// loads it like any other asset. Nothing here runs in the built game.
+using System.Collections.Generic;
+using System.IO;
+using UnityEditor;
+using UnityEngine;
+
+public static class ArmMeshSplit
+{
+    // Anything down an arm chain: shoulder, upper arm, forearm, hand and every finger segment.
+    static bool IsArmBone(string n)
+    {
+        n = n.ToLowerInvariant();
+        if (n.Contains("shoulder") || n.Contains("clavicle")) return true;
+        if (n.Contains("arm") && !n.Contains("forearmroll")) return true;
+        if (n.Contains("hand")) return true;
+        foreach (var f in new[] { "thumb", "index", "middle", "ring", "pinky", "little" })
+            if (n.Contains(f)) return true;
+        return false;
+    }
+
+    [MenuItem("BLACKOUT/Cut first-person arms")]
+    public static void Run()
+    {
+        const string src = "Assets/Mixamo/Characters/gas_mask_clean.fbx";
+        const string outPrefab = "Assets/Resources/FPArms/GasMaskArms.prefab";
+
+        var root = AssetDatabase.LoadAssetAtPath<GameObject>(src);
+        if (root == null) { Debug.LogError("ARMS: " + src + " not found"); return; }
+        var smr = root.GetComponentInChildren<SkinnedMeshRenderer>(true);
+        if (smr == null) { Debug.LogError("ARMS: no SkinnedMeshRenderer in " + src); return; }
+
+        Mesh srcMesh = smr.sharedMesh;
+        var weights = srcMesh.boneWeights;
+        var bones = smr.bones;
+        var bindposes = srcMesh.bindposes;
+
+        // Which bones count as arm bones, and which of them survive into the new mesh.
+        var keepBone = new bool[bones.Length];
+        int armBones = 0;
+        for (int i = 0; i < bones.Length; i++)
+        {
+            if (bones[i] != null && IsArmBone(bones[i].name)) { keepBone[i] = true; armBones++; }
+        }
+        if (armBones == 0) { Debug.LogError("ARMS: no bone in " + src + " looks like an arm bone"); return; }
+
+        // A vertex belongs to the arms when its dominant weight is an arm bone.
+        var keepVert = new bool[srcMesh.vertexCount];
+        int kept = 0;
+        for (int i = 0; i < weights.Length && i < keepVert.Length; i++)
+        {
+            BoneWeight w = weights[i];
+            int dom = w.boneIndex0; float best = w.weight0;
+            if (w.weight1 > best) { best = w.weight1; dom = w.boneIndex1; }
+            if (w.weight2 > best) { best = w.weight2; dom = w.boneIndex2; }
+            if (w.weight3 > best) { best = w.weight3; dom = w.boneIndex3; }
+            if (dom >= 0 && dom < keepBone.Length && keepBone[dom] && best >= 0.5f) { keepVert[i] = true; kept++; }
+        }
+        if (kept < 32) { Debug.LogError("ARMS: only " + kept + " vertices are skinned to arm bones; refusing to write an arms mesh"); return; }
+
+        // New bone list and index remap.
+        var newIndex = new int[bones.Length];
+        for (int i = 0; i < newIndex.Length; i++) newIndex[i] = -1;
+        var newBones = new List<Transform>();
+        var newBind = new List<Matrix4x4>();
+        for (int i = 0; i < bones.Length; i++)
+        {
+            if (!keepBone[i]) continue;
+            newIndex[i] = newBones.Count;
+            newBones.Add(bones[i]);
+            newBind.Add(bindposes[i]);
+        }
+
+        // Vertex remap.
+        var map = new int[srcMesh.vertexCount];
+        for (int i = 0; i < map.Length; i++) map[i] = -1;
+        var verts = new List<Vector3>();
+        var normals = new List<Vector3>();
+        var uvs = new List<Vector2>();
+        var newWeights = new List<BoneWeight>();
+        for (int i = 0; i < srcMesh.vertexCount; i++)
+        {
+            if (!keepVert[i]) continue;
+            map[i] = verts.Count;
+            verts.Add(srcMesh.vertices[i]);
+            normals.Add(srcMesh.normals.Length > i ? srcMesh.normals[i] : Vector3.up);
+            uvs.Add(srcMesh.uv.Length > i ? srcMesh.uv[i] : Vector2.zero);
+
+            BoneWeight w = weights[i];
+            BoneWeight nw = new BoneWeight();
+            AddWeight(ref nw, 0, w.boneIndex0, w.weight0, newIndex);
+            AddWeight(ref nw, 1, w.boneIndex1, w.weight1, newIndex);
+            AddWeight(ref nw, 2, w.boneIndex2, w.weight2, newIndex);
+            AddWeight(ref nw, 3, w.boneIndex3, w.weight3, newIndex);
+            nw.boneIndex0 = Mathf.Max(0, nw.boneIndex0); nw.boneIndex1 = Mathf.Max(0, nw.boneIndex1);
+            nw.boneIndex2 = Mathf.Max(0, nw.boneIndex2); nw.boneIndex3 = Mathf.Max(0, nw.boneIndex3);
+            newWeights.Add(nw);
+        }
+
+        // Triangles, submesh by submesh: a triangle is kept only when all three of its vertices are.
+        var newMesh = new Mesh();
+        newMesh.name = "GasMaskArms";
+        var subs = new List<int[]>();
+        for (int s = 0; s < srcMesh.subMeshCount; s++)
+        {
+            var tri = srcMesh.GetTriangles(s);
+            var keepTri = new List<int>();
+            for (int t = 0; t + 2 < tri.Length; t += 3)
+            {
+                int a = map[tri[t]], b = map[tri[t + 1]], c = map[tri[t + 2]];
+                if (a < 0 || b < 0 || c < 0) continue;
+                keepTri.Add(a); keepTri.Add(b); keepTri.Add(c);
+            }
+            subs.Add(keepTri.ToArray());
+        }
+        newMesh.SetVertices(verts);
+        newMesh.SetNormals(normals);
+        newMesh.SetUVs(0, uvs);
+        newMesh.boneWeights = newWeights.ToArray();
+        newMesh.bindposes = newBind.ToArray();
+        newMesh.subMeshCount = subs.Count;
+        for (int s = 0; s < subs.Count; s++) newMesh.SetTriangles(subs[s], s, true);
+        newMesh.RecalculateBounds();
+
+        Directory.CreateDirectory("Assets/Resources/FPArms");
+        string meshPath = "Assets/Resources/FPArms/GasMaskArms_mesh.asset";
+        AssetDatabase.DeleteAsset(meshPath);
+        AssetDatabase.CreateAsset(newMesh, meshPath);
+
+        // A prefab that carries the renderer, the bone list and the materials, so the player just loads it.
+        var go = new GameObject("GasMaskArms");
+        var ns = go.AddComponent<SkinnedMeshRenderer>();
+        ns.sharedMesh = newMesh;
+        ns.bones = newBones.ToArray();
+        ns.rootBone = newBones.Count > 0 ? newBones[0].root : null;
+        ns.sharedMaterials = smr.sharedMaterials;
+        ns.updateWhenOffscreen = true;
+        AssetDatabase.DeleteAsset(outPrefab);
+        var saved = PrefabUtility.SaveAsPrefabAsset(go, outPrefab);
+        Object.DestroyImmediate(go);
+
+        Debug.Log("ARMS: cut " + kept + " of " + srcMesh.vertexCount + " vertices onto " + newBones.Count
+                  + " arm bones (" + armBones + " found), " + (subs.Count) + " submeshes -> " + outPrefab
+                  + (saved != null ? " (saved)" : " (SAVE FAILED)"));
+    }
+
+    static void AddWeight(ref BoneWeight nw, int slot, int boneIndex, float weight, int[] remap)
+    {
+        if (boneIndex < 0 || boneIndex >= remap.Length || remap[boneIndex] < 0 || weight <= 0f) return;
+        switch (slot)
+        {
+            case 0: nw.boneIndex0 = remap[boneIndex]; nw.weight0 = weight; break;
+            case 1: nw.boneIndex1 = remap[boneIndex]; nw.weight1 = weight; break;
+            case 2: nw.boneIndex2 = remap[boneIndex]; nw.weight2 = weight; break;
+            default: nw.boneIndex3 = remap[boneIndex]; nw.weight3 = weight; break;
+        }
+    }
+}
