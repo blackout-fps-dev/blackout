@@ -141,10 +141,10 @@ public class FPArmsRig : MonoBehaviour
         BuildMap();
 
         if (UseKit) { BuildKit(); Report(); return; }
-        BuildSway();
 
         BuildArms();
         if (ready) BuildWeapon();
+        BuildSway();   // LAST: the sway moves the viewmodel root, and the root and the weapon exist only now
         Report();
     }
 
@@ -1047,7 +1047,13 @@ public class FPArmsRig : MonoBehaviour
     void BuildSway()
     {
         ReportProportions();
-        if (soldier == null) { problems.Add("no viewmodel root, so the sway has nothing to move"); return; }
+        if (soldier == null)
+        {
+            // This used to fire while the viewmodel itself had failed earlier, and read as a separate fault.
+            // Naming the earlier failure is what makes it actionable.
+            problems.Add("no viewmodel root to sway: the viewmodel did not build (" + (problems.Count > 0 ? problems[0] : "no earlier problem reported") + ")");
+            return;
+        }
         Sway = soldier.GetComponent<WeaponSway>();
         if (Sway == null) Sway = soldier.AddComponent<WeaponSway>();
         Sway.Eye = cam != null ? cam.transform : null;
