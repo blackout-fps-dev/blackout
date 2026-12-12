@@ -819,6 +819,9 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         PlayerSettings.productName = "Rig Test";
         AssetDatabase.SaveAssets();
         try { if (Directory.Exists("Temp/gradleOut")) Directory.Delete("Temp/gradleOut", true); } catch (System.Exception e) { Debug.LogWarning("RIGTEST: gradleOut " + e.Message); }
+        // the settings were right in memory and were not what the build wrote, so the project is saved to
+        // disk before anything reads it back
+        try { EditorApplication.ExecuteMenuItem("File/Save Project"); } catch (System.Exception e) { Debug.LogWarning("RIGTEST: save project " + e.Message); }
         Debug.Log("RIGTEST: package is " + PlayerSettings.GetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Android)
                   + ", product " + PlayerSettings.productName);
         Directory.CreateDirectory("Assets/Scenes");

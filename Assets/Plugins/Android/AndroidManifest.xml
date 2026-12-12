@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The rig test carries its own manifest for one reason: the package name. Set through
+     PlayerSettings it came out as com.sostawy.fps twice, which installs over BLACKOUT. Here the
+     package is written where the apk actually reads it. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.sostawy.rigtest"
+    android:versionCode="1"
+    android:versionName="1.0">
+    <application android:label="Rig Test">
+        <activity android:name="com.unity3d.player.UnityPlayerGameActivity"
+                  android:exported="true"
+                  android:launchMode="singleTask"
+                  android:screenOrientation="landscape"
+                  android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale|density|layoutDirection">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
