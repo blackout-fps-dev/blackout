@@ -952,8 +952,41 @@ public class FPArmsRig : MonoBehaviour
     // instead of waiting for a frame, because an edit-mode smoke run has no Update loop: it proves the model
     // moves the weapon by the amount the code claims, which a still frame cannot.
     public WeaponSway Sway;
+
+    // THE PROPORTIONS, PRINTED BEFORE ANY FRAME. The risk in taking the character from one source and the
+    // clips from another is that the pose is authored for different bones: a longer forearm, a narrower
+    // shoulder, a hand that sits elsewhere, and the hands land somewhere the clip never intended. Unity's
+    // humanoid retarget maps by proportion rather than by bone length, so the numbers below are what decides
+    // whether this character can wear a Mixamo clip - a human forearm is 0.22-0.28 m, an upper arm 0.28-0.34 m,
+    // a hand 0.17-0.20 m, shoulders 0.36-0.46 m across.
+    void ReportProportions()
+    {
+        if (anim == null) return;
+        var lua = anim.GetBoneTransform(HumanBodyBones.LeftUpperArm);
+        var lla = anim.GetBoneTransform(HumanBodyBones.LeftLowerArm);
+        var lh = anim.GetBoneTransform(HumanBodyBones.LeftHand);
+        var rua = anim.GetBoneTransform(HumanBodyBones.RightUpperArm);
+        var lul = anim.GetBoneTransform(HumanBodyBones.LeftUpperLeg);
+        var lll = anim.GetBoneTransform(HumanBodyBones.LeftLowerLeg);
+        float upper = (lua && lla) ? Vector3.Distance(lua.position, lla.position) : -1f;
+        float fore = (lla && lh) ? Vector3.Distance(lla.position, lh.position) : -1f;
+        float hand = (lh && anim.GetBoneTransform(HumanBodyBones.LeftMiddleProximal))
+            ? Vector3.Distance(lh.position, anim.GetBoneTransform(HumanBodyBones.LeftMiddleProximal).position) * 2f : -1f;
+        float shoulder = (lua && rua) ? Vector3.Distance(lua.position, rua.position) : -1f;
+        float thigh = (lul && lll) ? Vector3.Distance(lul.position, lll.position) : -1f;
+        float eyeY = cam != null ? cam.transform.position.y : 0f;
+        Debug.Log("PROPORTIONS: character height " + modelHeight.ToString("F2") + " m (scaled x" + modelScale.ToString("F3")
+                  + "), upper arm " + upper.ToString("F3") + " m, forearm " + fore.ToString("F3") + " m, hand "
+                  + hand.ToString("F3") + " m, shoulders " + shoulder.ToString("F3") + " m, thigh " + thigh.ToString("F3")
+                  + " m, eye " + eyeY.ToString("F2") + " m above the ground");
+        if (upper > 0f && (upper < 0.24f || upper > 0.38f)) problems.Add("the upper arm measures " + upper.ToString("F3") + " m, outside the human range 0.24-0.38 m");
+        if (fore > 0f && (fore < 0.18f || fore > 0.32f)) problems.Add("the forearm measures " + fore.ToString("F3") + " m, outside the human range 0.18-0.32 m");
+        if (shoulder > 0f && (shoulder < 0.30f || shoulder > 0.52f)) problems.Add("the shoulders measure " + shoulder.ToString("F3") + " m, outside the human range 0.30-0.52 m");
+    }
+
     void BuildSway()
     {
+        ReportProportions();
         if (soldier == null) { problems.Add("no viewmodel root, so the sway has nothing to move"); return; }
         Sway = soldier.GetComponent<WeaponSway>();
         if (Sway == null) Sway = soldier.AddComponent<WeaponSway>();
