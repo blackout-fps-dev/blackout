@@ -933,10 +933,17 @@ public class Human
                 var hangOn = sock != null ? sock : h.handBone;
                 holder.SetParent(hangOn, true);
                 holder.rotation = worldRot; holder.position = worldPos;
+                // AND IT IS RE-AIMED EVERY FRAME. The rotation above is taken once, from the bind pose;
+                // after that the walk and aim clips turn the hand bone underneath the rifle and the gun
+                // swings with it, which is what "they hold the rifle horizontally" is. The position still
+                // follows the hand, so the rifle stays in it, but the barrel keeps pointing where the
+                // soldier faces instead of wherever the wrist happened to end up.
+                var aim = holder.gameObject.AddComponent<AimAlong>();
+                aim.target = parent;
                 Debug.Log("HUMANGUN " + inst.name + " gun on bone " + hangOn.name + " local " + holder.localPosition.ToString("F3") + " euler " + holder.localEulerAngles.ToString("F0"));
             }
             // the PBR weapon packs ship without materials, so pull the one the editor built for it
-            var gm = Resources.Load<Material>("Models/Guns/" + gunPrefab.name + "_Mat");
+            var gm = GunMats.Get(gunPrefab.name);
             if (gm != null)
                 foreach (var gr in g.GetComponentsInChildren<Renderer>())
                 {
@@ -1748,5 +1755,54 @@ public static class Bld
     {
         if (Root == null) return;
         try { StaticBatchingUtility.Combine(Root.gameObject); } catch (System.Exception e) { Debug.LogWarning("Combine skipped: " + e.Message); }
+    }
+}
+
+// THE PACKS SHIP WITHOUT MATERIALS. The enemy rifle used to load only
+// Resources/Models/Guns/<name>_Mat, and no _Mat material exists anywhere in that folder - the packs are
+// fbx plus textures - so every enemy rifle drew with a null material. This builds one from the pack's own
+// base-colour map, the same way the player's viewmodel does, and caches it so a squad of twelve shares
+// one material instead of twelve.
+public static class GunMats
+{
+    static readonly Dictionary<string, Material> cache = new Dictionary<string, Material>();
+
+    public static Material Get(string name)
+    {
+        Material m;
+        if (cache.TryGetValue(name, out m)) return m;
+        m = Resources.Load<Material>("Models/Guns/" + name + "_Mat");
+        if (m == null)
+        {
+            var tex = Resources.Load<Texture2D>("Models/Guns/" + name + "_Base_Color");
+            var sh = Shader.Find("Standard");
+            if (sh == null) sh = Shader.Find("Legacy Shaders/Diffuse");
+            if (sh == null) sh = Shader.Find("Sprites/Default");
+            if (sh != null)
+            {
+                m = new Material(sh);
+                if (tex != null) { m.SetTexture("_MainTex", tex); m.color = Color.white; }
+                else m.color = new Color(0.16f, 0.17f, 0.19f);
+                if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0.35f);
+                if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.45f);
+            }
+            Debug.Log("ENEMYGUN mat " + name + " tex=" + (tex != null) + " shader=" + (sh != null ? sh.name : "none"));
+        }
+        cache[name] = m;
+        return m;
+    }
+}
+
+// A rifle in a soldier's hand has to point where the soldier faces. The gun hangs off the right-hand
+// bone, so its position follows the hand, but its rotation is sampled once when the body is built and
+// the hand then animates underneath it. This puts the barrel back on the body's forward axis after the
+// skeleton has been evaluated, which is the last thing that runs in the frame.
+public class AimAlong : MonoBehaviour
+{
+    public Transform target;
+    void LateUpdate()
+    {
+        if (target == null) return;
+        transform.rotation = Quaternion.LookRotation(target.forward, target.up);
     }
 }
