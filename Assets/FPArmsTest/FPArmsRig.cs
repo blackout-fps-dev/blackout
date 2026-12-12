@@ -751,8 +751,8 @@ public class FPArmsRig : MonoBehaviour
     // angular size is set by the distance and the distance is set by the arm. So the first-person copy is
     // scaled down and moved into the lower right, the way every first-person game does it, and the world
     // weapon stays at true size for pickups and for other people's hands.
-    public float ViewmodelScale = 0.50f;
-    public Vector3 ViewmodelOffset = new Vector3(0.22f, -0.20f, 0.55f);   // camera space, metres at scale 1
+    public float ViewmodelScale = 0.36f;   // measured: 0.5 still covered 49.2% of the frame width
+    public Vector3 ViewmodelOffset = new Vector3(0.28f, -0.26f, 0.62f);   // camera space, metres at scale 1
     public float ViewmodelYaw = -4f;    // degrees, muzzle toward the crosshair
     public float ViewmodelRoll = 2f;
 
