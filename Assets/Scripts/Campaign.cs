@@ -131,17 +131,19 @@ public static class Campaign
         // They sit after chapter six in the table because the table is not the play order any more: the
         // play order is the `next` on each chapter, and chapter one decides it from the saved path.
         //
-        // 7. The night after he refuses. A family behind a chained door, and the street takes one of them.
-        new Chapter { id = "chapter_07", title = "The Night After", map = 1, next = "chapter_08", stages = new[] {
-            S("1", "Get the stairwell open",                       Scenario.Extract, 0),
-            S("2", "Hold the lobby while they come down",     Scenario.Hold,    0, holdSeconds: 45f, radius: 8f),
-            S("3", "Get them across the street",                   Scenario.Extract, 0),
+        // 7. He refuses and fights his way out of the city. Moving, not sheltering: the cordon, the
+        // gap in it, and the two civilians behind a chained door on the other side.
+        new Chapter { id = "chapter_07", title = "The Way Out", map = 1, next = "chapter_08", stages = new[] {
+            S("1", "Get to the cordon",                            Scenario.Extract, 0),
+            S("2", "Break the cordon",                             Scenario.Assault, 0, kills: 12),
+            S("3", "Get through the gap",                          Scenario.Extract, 0),
         }},
-        // 8. The only locked house on a street of open ones, and the woman with the old bite.
+        // 8. The people he picks up on the way out, the only locked house on the street, and the call he
+        // makes with his own terms: her life for his family's and his people's.
         new Chapter { id = "chapter_08", title = "The Locked House", map = 13, next = "chapter_04", stages = new[] {
-            S("1", "Find the house that's still locked",           Scenario.Extract, 0),
-            S("2", "Hold the door while it opens",            Scenario.Hold,    0, holdSeconds: 45f, radius: 7f),
-            S("3", "Get her out",                                  Scenario.Extract, 1),
+            S("1", "Get them across the district",                 Scenario.Extract, 0),
+            S("2", "Hold the house while the door opens",     Scenario.Hold,    0, holdSeconds: 45f, radius: 7f),
+            S("3", "Get her out, then make the call",              Scenario.Extract, 1),
         }},
     };
 

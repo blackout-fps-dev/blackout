@@ -34,14 +34,15 @@ up to the cold room while he goes for his family.
 
 ## The second path
 
-He can refuse the deal at the end of chapter one and stay in the city. Path B owns two
-chapters of its own, then walks into the shared ones: 1, 7, 8, 4, 5, 6. Same six chapters as
-path A, and the same events from chapter four on.
+He can refuse the deal at the end of chapter one. Path B owns two chapters of its own, then
+walks into the shared ones: 1, 7, 8, 4, 5, 6. Same six chapters as path A, and the same events
+from chapter four on.
 
-The difference is what he is working for. Path A's player has a family on a ship and a berth
-riding on the work. Path B's player has already lost them, has nothing to win, and keeps going
-anyway, because the people around him have not lost everything yet. The last chapter has to
-land differently for a man with nothing left to lose, and it does it with the same stages.
+The difference between the paths is who sets the terms. In path A they set them: his family
+keeps a berth and he works for it. In path B he fights his way out of the city with two
+civilians and the woman from the locked house, and then he comes back with his own price: my
+family and my people live, and then I find your cure. He walks into chapter four holding the
+leash, not wearing it, and every word ANCHOR says from there lands differently because of it.
 
 The branch is wired: `Campaign.SetPath(true)` saves one flag (`bl_story_path`), every chapter
 carries the id of the chapter after it in `next`, and chapter one is the only one that decides
@@ -103,9 +104,9 @@ the mechanic are the same asset: one voice, one radio, one audio system.
 | 61 | 6 The Ship | the metro (4) | Extract | rifle |
 | 62 | 6 The Ship | the metro (4) | Defend | SMG |
 | 63 | 6 The Ship | the metro (4) | Extract | pistol |
-| 71 | 7 The Night After | the street (1) | Extract | rifle |
-| 72 | 7 The Night After | the street (1) | Hold | rifle |
-| 73 | 7 The Night After | the street (1) | Extract | rifle |
+| 71 | 7 The Way Out | the street (1) | Extract | rifle |
+| 72 | 7 The Way Out | the street (1) | Assault | rifle |
+| 73 | 7 The Way Out | the street (1) | Extract | rifle |
 | 81 | 8 The Locked House | the district (13) | Extract | rifle |
 | 82 | 8 The Locked House | the district (13) | Hold | rifle |
 | 83 | 8 The Locked House | the district (13) | Extract | pistol |
@@ -355,78 +356,78 @@ happening. The squad argues and gets things wrong. Rami answers less than he sho
 - **RAMI**: That's not what I asked for.  ·  ده مش اللي طلبته.
 - **ANCHOR**: No. It's what I've got.  ·  لأ. ده اللي عندي.
 
-### Path B, chapter 7: The Night After
+### Path B, chapter 7: The Way Out
 
-**Stage 71: Get the stairwell open** (extract; rifle)
+**Stage 71: Get to the cordon** (extract; rifle)
 
-- **MUZN**: There's a light. Third floor.  ·  في نور. الدور التالت.
-- **RAMI**: Yeah.  ·  أيوه.
-- **MUZN**: Somebody's up there.  ·  في حد فوق.
-- **RAMI**: Door's chained from the inside.  ·  الباب متسلسل من جوه.
-- **MUZN**: Rami. We've got an hour of dark. Maybe.  ·  رامي. معانا ساعة ضلمة. يمكن.
-- **RAMI**: Then knock.  ·  يبقى نخبط.
-- **MAN**: Go away.  ·  امشوا من هنا.
-- **RAMI**: Open the door.  ·  افتح الباب.
-
-**Stage 72: Hold the lobby while they come down** (hold, 45s, 8m; rifle)
-
-- **MUZN**: He's coming down. Slow.  ·  بينزل. على مهله.
-- **RAMI**: How many.  ·  كام واحد.
-- **MUZN**: I don't know. I hear more than one.  ·  مش عارفة. سامعة أكتر من واحد.
-- **MAN**: The stairs. The bottom flight is gone.  ·  السلم. أخر قلبة منه مكسورة.
-- **RAMI**: Gone how.  ·  مكسورة إزاي.
-- **MAN**: Gone.  ·  مكسورة.
-- **MUZN**: Rami. The street.  ·  رامي. الشارع.
-- **RAMI**: I hear it.  ·  سامع.
-
-**Stage 73: Get them across the street** (extract; rifle)
-
-- **MUZN**: Go. Go, go.  ·  روح. روح، روح.
-- **MAN**: My sister.  ·  أختي.
-- **RAMI**: Walk.  ·  امشي.
-- **MAN**: She's not behind me.  ·  هي مش ورايا.
+- **ANCHOR**: Rami. Answer the radio. Over.  ·  رامي. رد على اللاسلكي. انتهى.
+- **MUZN**: She's not going to stop.  ·  مش هتبطّل.
+- **RAMI**: Let her talk.  ·  سيبها تتكلم.
+- **ANCHOR**: The ship sails at dawn. If you're not on the quay, the berth goes to somebody else.  ·  السفينة بتمشي الفجر. لو مش على الرصيف، المكان بيروح لحد تاني.
+- **RAMI**: Anchor.  ·  أنكور.
+- **ANCHOR**: Go ahead. Over.  ·  اتفضل. انتهى.
+- **RAMI**: We're not coming.  ·  إحنا مش جايين.
 - **MUZN**: Rami.  ·  رامي.
-- **RAMI**: Walk.  ·  امشي.
-- **MAN**: I'm not leaving her.  ·  مش هسيبها.
-- **RAMI**: Walk or stay. I can't carry two.  ·  امشي ولا استنى. مش هشيل اتنين.
+
+**Stage 72: Break the cordon** (assault; rifle)
+
+- **MUZN**: Cordon's a wall of cars and a wire.  ·  الحاجز عربيات وسلك.
+- **RAMI**: And a gap.  ·  وفيه فتحة.
+- **MUZN**: Where.  ·  فين.
+- **RAMI**: There. The bus.  ·  هناك. الأتوبيس.
+- **MUZN**: That's not a gap, that's a wall.  ·  دي مش فتحة، دي حيطة.
+- **RAMI**: It's a gap. Move.  ·  دي فتحة. اتحركي.
+- **MUZN**: Rami. How many.  ·  رامي. كام واحد.
+- **RAMI**: Twelve. Maybe.  ·  اتناشر. يمكن.
+
+**Stage 73: Get through the gap** (extract; rifle)
+
+- **MUZN**: Through. Go, go.  ·  عدّينا. روح، روح.
+- **RAMI**: Up. On the bus.  ·  فوق. على الأتوبيس.
+- **MUZN**: Rami. The door.  ·  رامي. الباب.
+- **RAMI**: I see it.  ·  شايفه.
+- **MAN**: Who's out there.  ·  مين بره.
+- **RAMI**: Open it.  ·  افتح.
+- **MAN**: There's two of us. My sister can't run.  ·  إحنا اتنين. أختي مش بتجري.
+- **RAMI**: Then she walks. Open it.  ·  يبقى تمشي. افتح.
 - *(silence, no answer)*
 
 ### Path B, chapter 8: The Locked House
 
-**Stage 81: Find the house that's still locked** (extract; rifle)
+**Stage 81: Get them across the district** (extract; rifle)
 
-- **MUZN**: That one's locked.  ·  ده مقفول.
-- **RAMI**: Yeah.  ·  أيوه.
-- **MUZN**: Every other door on this street is open.  ·  كل باب في الشارع ده مفتوح.
-- **RAMI**: I know.  ·  عارف.
-- **MUZN**: So somebody's inside.  ·  يبقى في حد جوه.
-- **RAMI**: Or somebody locked it and left.  ·  أو حد قفله ومشي.
-- **MUZN**: There's a light.  ·  في نور.
-- **RAMI**: Then somebody's inside.  ·  يبقى في حد جوه.
-
-**Stage 82: Hold the door while it opens** (hold, 45s, 7m; rifle)
-
-- **MUZN**: Three bolts. Bolted from the inside.  ·  تلات حزقات. محزّق من جوه.
-- **RAMI**: Open it.  ·  افتحيه.
-- **MUZN**: It's not the bolts. Something's behind it.  ·  مش الحزقات. في حاجة ورا الباب.
-- **RAMI**: Move.  ·  ابعدي.
-- **MUZN**: Rami. There's a woman. She's not moving.  ·  رامي. في ست. مش بتتحرك.
-- **RAMI**: Is she breathing.  ·  بتتنفس؟
-- **MUZN**: I can't tell.  ·  مش عارفة.
+- **MUZN**: She's stopping again.  ·  بتقف تاني.
+- **RAMI**: Then we stop.  ·  يبقى نقف.
+- **MUZN**: Rami. We stop, we don't get out.  ·  رامي. نقف، مش هنطلع.
+- **MAN**: She needs a minute.  ·  محتاجة دقيقة.
+- **RAMI**: She gets a minute.  ·  تاخد دقيقة.
+- **MUZN**: They're on the road behind us.  ·  هما على الطريق ورانا.
+- **RAMI**: Then a minute is what we've got.  ·  يبقى الدقيقة دي كل اللي عندنا.
 - *(silence, no answer)*
 
-**Stage 83: Get her out** (extract; pistol)
+**Stage 82: Hold the house while the door opens** (hold, 45s, 7m; rifle)
+
+- **MUZN**: That one. Three bolts.  ·  ده. تلات حزقات.
+- **RAMI**: Open it.  ·  افتحيه.
+- **MUZN**: It's not the bolts. Something's pushed against it.  ·  مش الحزقات. في حاجة مزنوقة وراه.
+- **RAMI**: Move.  ·  ابعدي.
+- **MUZN**: Rami. There's a woman.  ·  رامي. في ست.
+- **RAMI**: Is she moving.  ·  بتتحرك؟
+- **MUZN**: No.  ·  لأ.
+- *(silence, no answer)*
+
+**Stage 83: Get her out, then make the call** (extract; pistol)
 
 - **MUZN**: Her arm.  ·  دراعها.
 - **RAMI**: I see it.  ·  شايف.
-- **MUZN**: That's old. That's weeks old.  ·  دي قديمة. دي من أسابيع.
-- **RAMI**: She's standing.  ·  وهي واقفة.
-- **MUZN**: People don't stand after that.  ·  الناس مبتقفش بعد كده.
+- **MUZN**: That's weeks old.  ·  دي من أسابيع.
 - **RAMI**: Help me get her up.  ·  ساعديني أشيلها.
 - **MUZN**: Where are we taking her.  ·  هنوديها فين.
-- **RAMI**: I don't know.  ·  مش عارف.
-- **RAMI**: Anchor. Anchor, this is Rami. Do you read. Over.  ·  أنكور. أنكور، أنا رامي. تسمعني؟ انتهى.
-- *(silence, no answer)*
+- **RAMI**: Nowhere yet.  ·  مش عارف.
+- **ANCHOR**: Rami. Do you read. Over.  ·  رامي. تسمعني؟ انتهى.
+- **RAMI**: Anchor. There's a woman here. Bitten. Weeks ago. She hasn't turned.  ·  أنكور. معايا ست. متعوّضة. من أسابيع. ومقلبتش.
+- **ANCHOR**: Say that again. Over.  ·  قول تاني. انتهى.
+- **RAMI**: She hasn't turned. You want her, you take my family and the people with me. All of them. Over.  ·  مقلبتش. عايزينها؟ تاخد عيلتي والناس اللي معايا. كلهم. انتهى.
 
 ## The frame: the cab
 
