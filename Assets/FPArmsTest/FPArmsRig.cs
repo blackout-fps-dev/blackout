@@ -87,6 +87,7 @@ public class FPArmsRig : MonoBehaviour
     // behind it - one line to swap, nothing deleted, because he may change his mind.
     public bool UseCivilian = false;
     public bool UseKarim = false;
+    public bool UseCharacterBody = false;   // the whole character as the viewmodel: not viable while the camera sits in his chest
     GameObject kit;
 
     Camera cam, vmCam;
@@ -284,11 +285,17 @@ public class FPArmsRig : MonoBehaviour
             prefab = Resources.Load<GameObject>("Models/Civilian/Civilian_LOD0");
             source = "Models/Civilian/Civilian_LOD0";
         }
-        else
+        else if (UseCharacterBody)
         {
             prefab = Resources.Load<GameObject>("Models/Tactical/Soldier_Tactical_LOD0");
             source = "Models/Tactical/Soldier_Tactical_LOD0";
         }
+        // A WHOLE CHARACTER CANNOT BE A FIRST-PERSON VIEW, SO THE ARMS ARE THE VIEWMODEL. A camera parented
+        // to a head inside a chest has the chest around it - measured, 56.3% of the body inside the near plane
+        // - and a near plane can only cut a hole in what surrounds the lens, it cannot remove it. Moving the
+        // body back to escape it would break every pose the clips were authored for. So the frame is built
+        // from the arms rig the game already ships, and the character body is the next job: the same importer
+        // that splits his mesh by dominant bone weight will give his own arms AND measure the forearm properly.
         bool civilian = prefab != null;
         if (prefab == null) prefab = Resources.Load<GameObject>("Models/ArmsTpl/Arms");
         if (prefab == null) { prefab = Resources.Load<GameObject>("Models/Arms/arms_rig"); source = "Models/Arms/arms_rig"; }
