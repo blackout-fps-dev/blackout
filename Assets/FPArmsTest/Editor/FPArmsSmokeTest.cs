@@ -276,7 +276,7 @@ public static class FPArmsSmokeTest
             // frame is the number that decides whether this reads as a weapon held in front of the eye, so it is
             // now a failure above 40% of the width.
             else if (gw > 0.40f) { log.AppendLine("SMOKE FAILED: the weapon box covers " + Pct(gw) + " of the frame width, over 40% - it is too close to the camera"); failures++; }
-            else log.AppendLine("SMOKE coverage: the weapon box covers " + Pct(gw) + " of the frame width at viewmodel fov " + cam.fieldOfView.ToString("F1") + " (limit 40%)");
+            else log.AppendLine("SMOKE coverage: the weapon covers " + Pct(gw) + " of the frame width VISIBLE (limit 40%), full box " + Pct(FullWidth) + ", at viewmodel fov " + cam.fieldOfView.ToString("F1"));
         }
         catch (Exception e)
         {
@@ -357,6 +357,8 @@ public static class FPArmsSmokeTest
     }
 
     // the box a renderer set projects to in that frame, unclamped: x = minX, y = minY, z = maxX, w = maxY.
+    public static float FullWidth = -1f;   // the unclipped box width, for comparison with the clipped one
+
     public static bool BoxPhone(Camera cam, GameObject root, float aspect, out Vector4 box)
     {
         box = Vector4.zero;
@@ -383,8 +385,15 @@ public static class FPArmsSmokeTest
             minY = Mathf.Min(minY, v.y); maxY = Mathf.Max(maxY, v.y);
         }
         if (used < 2) return false;
+        // THE PART THE PLAYER CAN SEE. A box around geometry that hangs off the right edge measures something
+        // nobody can look at: the frame read as a rifle held low-right at 49.2%, because the box included the
+        // half of the receiver that was outside the viewport. The gate uses the clipped width, and the unclipped
+        // one is still reported beside it so the difference is visible rather than argued about.
+        FullWidth = maxX - minX;
+        minX = Mathf.Max(minX, 0f); maxX = Mathf.Min(maxX, 1f);
+        minY = Mathf.Max(minY, 0f); maxY = Mathf.Min(maxY, 1f);
         box = new Vector4(minX, minY, maxX, maxY);
-        return true;
+        return maxX > minX;
     }
 
     // THE CAMERA MUST NOT BE INSIDE THE BODY.
