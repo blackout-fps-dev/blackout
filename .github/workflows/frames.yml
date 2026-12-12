@@ -24,6 +24,10 @@ on:
         description: BLACKOUT_CAPTURE_PASSES, map:route:secs, comma separated. Empty runs the mode alone.
         required: false
         default: ""
+      probe:
+        description: boot the real game and print its own hands diagnostics (FPS_PROBE=1)
+        required: false
+        default: "0"
       budget:
         description: hard minute cap on the capture step
         required: false
@@ -70,10 +74,11 @@ jobs:
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
           BLACKOUT_CAPTURE: ${{ inputs.pass }}
           BLACKOUT_CAPTURE_PASSES: ${{ inputs.passes }}
+          FPS_PROBE: ${{ inputs.probe }}
         run: |
           docker run --rm --user root \
             -v "$PWD:/project" -w /project \
-            -e UNITY_EMAIL -e UNITY_PASSWORD -e BLACKOUT_CAPTURE -e BLACKOUT_CAPTURE_PASSES \
+            -e UNITY_EMAIL -e UNITY_PASSWORD -e BLACKOUT_CAPTURE -e BLACKOUT_CAPTURE_PASSES -e FPS_PROBE \
             "$IMAGE" bash -lc '
               set -o pipefail
               git config --global --add safe.directory /project
@@ -99,6 +104,7 @@ jobs:
               mkdir -p Builds
               echo "capture mode: $BLACKOUT_CAPTURE"
               echo "capture passes: ${BLACKOUT_CAPTURE_PASSES:-none}"
+              echo "probe: ${FPS_PROBE:-0}"
               /opt/unity/Editor/Unity -batchmode -nographics -projectPath /project \
                 -executeMethod BuildScript.CaptureOnly -job-worker-count 1 -quit \
                 -logFile /project/Builds/capture.log || echo "CAPTURE UNITY EXIT $?"
