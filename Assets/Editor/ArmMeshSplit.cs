@@ -172,6 +172,12 @@ public static class ArmMeshSplit
         var mats = new Material[Mathf.Max(1, subs.Count)];
         for (int i = 0; i < mats.Length; i++) mats[i] = cloth;
 
+        // AN ANIMATOR HAS TO EXIST EVEN WHEN THE IMPORT DID NOT MAKE ONE. The rig resolves bones through an
+        // Animator; with none it logs "the viewmodel mesh has no Animator" and returns, and the frame has no
+        // weapon in it. The import settings now ask for humanoid, which brings its own, and this is the floor
+        // under that: an Animator with no avatar still gives the rig a hierarchy to find bones by name in.
+        if (inst.GetComponentInChildren<Animator>(true) == null) inst.AddComponent<Animator>();
+
         instSmr.sharedMesh = newMesh;
         instSmr.bones = keptBones.ToArray();
         instSmr.rootBone = keptBones.Count > 0 ? keptBones[0].root : null;

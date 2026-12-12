@@ -13,6 +13,11 @@ public class CivilianImport : AssetPostprocessor
         "Models/Civilian/Civilian_LOD1.fbx",
         "Models/Karim/josh_final.fbx",
         "Models/Tactical/Soldier_Tactical_LOD0.fbx",
+        // THE HERO'S OWN FILE. It arrived Generic, so it had no avatar and no Animator at all - the arms prefab
+        // built from it came out with 48 bone transforms and nothing to drive them, and the rig gave up on the
+        // line after "viewmodel mesh". Humanoid with CreateFromThisModel gives it the same import path the rifle
+        // clips use, so the clips retarget onto it instead of playing nothing.
+        "Mixamo/Characters/gas_mask_clean.fbx",
     };
 
     void OnPreprocessModel()
