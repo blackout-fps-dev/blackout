@@ -1,0 +1,117 @@
+# FRAMES ONLY, FROM ANY BRANCH, ON DEMAND. No apk, no keystore, no cache, and no push trigger.
+#
+# The viewmodel workflow is bound to the viewmodel-standalone branch and it ends in an apk. A branch that
+# only needs to be SEEN - the campaign skeleton on story/main - must not run that pipeline: it would build
+# an apk nobody asked for, restore a Library cache full of viewmodel assets, and save that Library back
+# over the cache the viewmodel build depends on. So this is a second, dispatch-only workflow: it checks out
+# whatever ref it is given, runs the game's own capture entry point, and uploads the PNGs.
+#
+# It is dispatched by hand, never by a push, so adding story/* here cannot start a release.
+name: frames
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: branch or sha to render
+        required: true
+        default: story/main
+      pass:
+        description: capture pass - city, trailer or all
+        required: true
+        default: trailer
+      budget:
+        description: hard minute cap on the capture step
+        required: false
+        default: "45"
+
+jobs:
+  frames:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      IMAGE: unityci/editor:ubuntu-6000.3.30f1-android-4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 1
+
+      - name: say what is being rendered
+        run: |
+          echo "ref    ${{ inputs.ref }}"
+          echo "commit $(git rev-parse HEAD)"
+          echo "pass   ${{ inputs.pass }}"
+          git log --oneline -3
+
+      - name: free disk space for the unity image
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/local/.ghcup || true
+          sudo apt-get clean || true
+          df -h /
+
+      - name: pull the unity editor image
+        run: docker pull "$IMAGE"
+
+      # THE GAME'S OWN CAPTURE ROUTE, NOT THE VIEWMODEL ONE. BuildScript.CaptureOnly copies the project to
+      # /tmp/fpscap and starts a second editor under xvfb with Mesa's software GL, because a headless editor
+      # cannot render: the frames only exist if there is a display and a GL driver. Both are installed here
+      # rather than assumed, and the step prints whether they were already there.
+      - name: render the frames
+        timeout-minutes: ${{ fromJSON(inputs.budget) }}
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          BLACKOUT_CAPTURE: ${{ inputs.pass }}
+        run: |
+          docker run --rm --user root \
+            -v "$PWD:/project" -w /project \
+            -e UNITY_EMAIL -e UNITY_PASSWORD -e BLACKOUT_CAPTURE \
+            "$IMAGE" bash -lc '
+              set -o pipefail
+              git config --global --add safe.directory /project
+              if ! command -v xvfb-run >/dev/null 2>&1; then
+                echo "xvfb-run missing, installing the display and the software GL driver"
+                apt-get update -qq && apt-get install -y -qq --no-install-recommends xvfb libgl1-mesa-dri libglu1-mesa >/dev/null 2>&1 || true
+              fi
+              echo "xvfb: $(command -v xvfb-run || echo missing)"
+              if [ -f ci/tools/fetch_assets.py ]; then
+                python3 ci/tools/fetch_assets.py Assets/BlackoutCity || echo "ASSET FETCH INCOMPLETE"
+                python3 ci/tools/prep_block_assets.py Assets/BlackoutCity || echo "BLOCK PREP INCOMPLETE"
+              fi
+              LC=$(find /opt/unity -name Unity.Licensing.Client -type f | head -1)
+              echo "licensing client: $LC"
+              ok=0
+              for i in 1 2 3; do
+                out=$("$LC" --activate-all --include-personal --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD" 2>&1) || true
+                echo "$out" | tail -3
+                if echo "$out" | grep -qiE "success|activated|entitlement"; then ok=1; break; fi
+                sleep 10
+              done
+              if [ "$ok" != "1" ]; then echo "ACTIVATION FAILED - stopping"; exit 1; fi
+              mkdir -p Builds
+              echo "capture pass: $BLACKOUT_CAPTURE"
+              /opt/unity/Editor/Unity -batchmode -nographics -projectPath /project \
+                -executeMethod BuildScript.CaptureOnly -job-worker-count 1 -quit \
+                -logFile /project/Builds/capture.log || echo "CAPTURE UNITY EXIT $?"
+              echo "===== CAPTURE ====="
+              grep -aE "SHOTS:|error CS|Exception|SHOTB64|SHOT " /project/Builds/capture.log | head -120 || true
+              echo "===== TAIL ====="
+              tail -40 /project/Builds/capture.log || true
+              echo "===== FRAMES ====="
+              find /project/Builds -name "*.png" -o -name "*.jpg" | head -40
+              ls -la /project/Builds || true
+            '
+
+      - name: upload the frames
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frames-${{ github.run_number }}
+          path: |
+            Builds/**/*.png
+            Builds/**/*.jpg
+            Builds/capture.log
+          if-no-files-found: warn
