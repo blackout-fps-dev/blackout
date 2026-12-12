@@ -82,6 +82,9 @@ jobs:
               if [ "$ok" != "1" ]; then echo "ACTIVATION FAILED - stopping"; exit 1; fi
 
               mkdir -p Builds
+              # a manifest or a staging copy left from an earlier build is how an apk comes out with
+              # the previous package name; both are cleared before this one starts
+              rm -rf Temp/StagingArea Temp/gradleOut Library/Android || true
               /opt/unity/Editor/Unity -batchmode -nographics -projectPath /project \
                 -executeMethod BuildScript.BuildRigTest -buildTarget Android \
                 -job-worker-count 1 -quit -logFile /project/Builds/unity.log || echo "UNITY EXIT $?"
@@ -108,5 +111,6 @@ jobs:
           name: blackout-apk-${{ github.run_number }}
           path: |
             Builds/FpsPrototype.apk
+            Builds/unity.log
             Builds/unity.log
           if-no-files-found: warn
