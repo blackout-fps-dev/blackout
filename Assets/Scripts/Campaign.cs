@@ -76,39 +76,39 @@ public static class Campaign
     {
         // 1. Ostervik, the metro. The night the operation failed. Played first, told last.
         new Chapter { id = "chapter_01", title = "Last Night, Ostervik", map = 4, stages = new[] {
-            S("1", "Board the last car",                     Scenario.Extract, 2),
-            S("2", "Clear the carriages",                    Scenario.Assault, 2, kills: 12),
-            S("3", "Stop the train",                         Scenario.Hold,    2, holdSeconds: 45f, radius: 8f),
+            S("1", "Reach the lower platform",                     Scenario.Extract, 2),
+            S("2", "Hold the shaft while the squad crosses", Scenario.Hold, 2, holdSeconds: 40f, radius: 8f),
+            S("3", "Take the tape and get to the last vent", Scenario.Extract, 2),
         }},
         // 2. Wadi al-Ramad, the desert road. Rami's first day with the squad.
         new Chapter { id = "chapter_02", title = "Wadi al-Ramad", map = 1, stages = new[] {
-            S("1", "Get to the barrier",                     Scenario.Extract, 0),
-            S("2", "Clear the eastern building",             Scenario.Assault, 0, kills: 12),
-            S("3", "Breach the wall and reach the helicopter", Scenario.Extract, 0),
+            S("1", "Get to the mortar position",                     Scenario.Extract, 0),
+            S("2", "Silence the gun on the ridge",             Scenario.Assault, 0, kills: 12),
+            S("3", "Get off the road before it is cut", Scenario.Extract, 0),
         }},
         // 3. Fajr Base. The armour, the charges, the gate, the container.
         new Chapter { id = "chapter_03", title = "Fajr Base", map = 10, stages = new[] {
-            S("1", "Break the defensive line",               Scenario.Assault, 0, kills: 14),
-            S("2", "Disarm the charges",                     Scenario.Hold,    0, holdSeconds: 40f, radius: 9f),
-            S("3", "Return to the tank and breach the gate", Scenario.Extract, 0),
+            S("1", "Get inside the wire", Scenario.Extract, 0),
+            S("2", "Open the container and take the manifest",                     Scenario.Hold,    0, holdSeconds: 40f, radius: 9f),
+            S("3", "Reach the gate before the charges go", Scenario.Extract, 0),
         }},
         // 4. Sarmad. The intelligence building, the server, the file dated before the plan.
         new Chapter { id = "chapter_04", title = "Sarmad", map = 11, stages = new[] {
-            S("1", "Reach the server floor",                 Scenario.Extract, 4),
-            S("2", "Download the file",                      Scenario.Defend,  0, waves: 2),
-            S("3", "Get off the roof before the floor blows", Scenario.Extract, 4),
+            S("1", "Climb to the server floor",                 Scenario.Extract, 4),
+            S("2", "Hold the stairwell while the file copies",                      Scenario.Defend,  0, waves: 2),
+            S("3", "Get down the facade before the floor goes", Scenario.Extract, 4),
         }},
         // 5. Marwan, the dam. The same war from the other side.
         new Chapter { id = "chapter_05", title = "Marwan, the Dam", map = 13, stages = new[] {
-            S("1", "Reach the water point",                  Scenario.Extract, 0),
-            S("2", "Hold the queue",                         Scenario.Hold,    0, holdSeconds: 50f, radius: 9f),
-            S("3", "Get back across the bridge",             Scenario.Extract, 0),
+            S("1", "Reach the pump room",                  Scenario.Extract, 0),
+            S("2", "Hold the pump room",                         Scenario.Hold,    0, holdSeconds: 50f, radius: 9f),
+            S("3", "Get the families across the bridge",             Scenario.Extract, 0),
         }},
         // 6. Marwan, the tunnel. The same night as chapter one, from below.
         new Chapter { id = "chapter_06", title = "Marwan, the Tunnel", map = 8, stages = new[] {
-            S("1", "Clear the convoy yard",                  Scenario.Assault, 0, kills: 12),
+            S("1", "Stop the convoy",                  Scenario.Assault, 0, kills: 12),
             S("2", "Hold the tunnel mouth",                  Scenario.Hold,    0, holdSeconds: 45f, radius: 8f),
-            S("3", "Withdraw with the convoy",               Scenario.Extract, 0),
+            S("3", "Take the driver out through the service duct",               Scenario.Extract, 0),
         }},
     };
 
