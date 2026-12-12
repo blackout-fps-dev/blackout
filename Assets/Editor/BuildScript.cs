@@ -794,6 +794,39 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         EditorApplication.Exit(report.summary.result == BuildResult.Succeeded ? 0 : 1);
     }
 
+    // THE RIG TEST BUILD. A separate apk, a separate package name, so it installs beside BLACKOUT and
+    // cannot overwrite the game: one flat floor with a few boxes, a first-person camera, and the
+    // ready-made model with its own weapon exactly as the pack shipped it. No HUD, no menu, no enemies,
+    // no sound, no map, and nothing of our own rigging in the frame. It exists to answer one question
+    // before any more of our code is blamed for it: does a ready-made rig work inside this engine.
+    //
+    // It writes Builds/FpsPrototype.apk because that is the file the android job uploads; the package
+    // inside is com.sostawy.rigtest, so the phone treats it as a different app.
+    public static void BuildRigTest()
+    {
+        Prepare();
+        PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "com.sostawy.rigtest");
+        PlayerSettings.productName = "Rig Test";
+        Directory.CreateDirectory("Assets/Scenes");
+        const string scenePath = "Assets/Scenes/RigTest.unity";
+        var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        var go = new GameObject("RigTest");
+        go.AddComponent<RigTest>();
+        EditorSceneManager.SaveScene(scene, scenePath);
+        EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(scenePath, true) };
+        Directory.CreateDirectory("Builds");
+        var options = new BuildPlayerOptions
+        {
+            scenes = new[] { scenePath },
+            locationPathName = "Builds/FpsPrototype.apk",
+            target = BuildTarget.Android,
+            options = BuildOptions.None
+        };
+        BuildReport report = BuildPipeline.BuildPlayer(options);
+        Debug.Log("RIGTEST BUILD RESULT: " + report.summary.result + " size=" + report.summary.totalSize);
+        EditorApplication.Exit(report.summary.result == BuildResult.Succeeded ? 0 : 1);
+    }
+
     // The build for trying a fix, not for measuring one. A second entry point beside BuildAndroid:
     // the release job keeps IL2CPP Release + High stripping and nothing here touches it.
     //
