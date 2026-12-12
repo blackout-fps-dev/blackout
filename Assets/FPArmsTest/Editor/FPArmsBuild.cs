@@ -185,9 +185,30 @@ public static class FPArmsBuild
             mi.SaveAndReimport();
         }
         var back = AssetImporter.GetAtPath(path) as ModelImporter;
-        bool ok = back != null && back.animationType == ModelImporterAnimationType.Human && back.importAnimation;
+        // AN IMPORT THAT PRODUCED NOTHING IS A FAILURE, NOT A WARNING. The whole night was lost to an import
+        // that reported "ok" while the file had no clip in it, because "ok" only ever asked whether the
+        // animation type was Human. So the verdict now needs all three: the settings, a valid humanoid avatar
+        // of the file's own, and a clip with a length and curve bindings in it.
+        bool settingsOk = back != null && back.animationType == ModelImporterAnimationType.Human
+                          && back.importAnimation && back.avatarSetup == ModelImporterAvatarSetup.CreateFromThisModel;
+        Avatar ownAvatar = null;
+        AnimationClip clip = null;
+        foreach (var asset in AssetDatabase.LoadAllAssetsAtPath(path))
+        {
+            var avatar = asset as Avatar;
+            if (avatar != null && avatar.isValid && avatar.isHuman) ownAvatar = avatar;
+            var candidate = asset as AnimationClip;
+            if (candidate != null && !candidate.name.StartsWith("__") && candidate.length > 0f
+                && AnimationUtility.GetCurveBindings(candidate).Length > 0)
+            {
+                if (clip == null || candidate.length > clip.length) clip = candidate;
+            }
+        }
+        bool ok = settingsOk && ownAvatar != null && clip != null;
         Debug.Log("FPARMS: humanoid import " + path + " -> " + (ok ? "ok" : "FAILED")
-                + " (own avatar, animation " + (back != null && back.importAnimation) + ")");
+                + " (own valid avatar " + (ownAvatar != null) + ", animation " + (back != null && back.importAnimation)
+                + ", usable clip " + (clip != null ? clip.name : "NONE") + ")");
+        if (!ok) Debug.LogError("FPARMS: rejecting animation import with no valid own humanoid avatar or no clip with curve bindings: " + path);
         return ok;
     }
 
@@ -222,11 +243,12 @@ public static class FPArmsBuild
         {
             names.Add(o == null ? "null" : o.GetType().Name + ":" + o.name);
             var c = o as AnimationClip;
-            if (c == null || c.name.StartsWith("__")) continue;
+            if (c == null || c.name.StartsWith("__") || c.length <= 0f) continue;
+            if (AnimationUtility.GetCurveBindings(c).Length == 0) continue;
             if (c.name.ToLowerInvariant().Contains(file.ToLowerInvariant())) return c;
             if (best == null || c.length > best.length) best = c;
         }
-        if (best == null) Debug.LogWarning("FPARMS: " + path + " holds " + string.Join(", ", names.ToArray()) + " and no AnimationClip");
+        if (best == null) Debug.LogError("FPARMS: " + path + " holds " + string.Join(", ", names.ToArray()) + " but no usable AnimationClip (requires length > 0 and curve bindings > 0)");
         else Debug.Log("FPARMS: clip " + file + " -> " + best.name + " " + best.length.ToString("F2") + "s humanoid " + best.isHumanMotion
                      + ", curves " + UnityEditor.AnimationUtility.GetCurveBindings(best).Length);
         return best;
@@ -249,10 +271,11 @@ public static class FPArmsBuild
         foreach (var o in AssetDatabase.LoadAllAssetsAtPath(paths[slot]))
         {
             var c = o as AnimationClip;
-            if (c == null || c.name.StartsWith("__")) continue;
+            if (c == null || c.name.StartsWith("__") || c.length <= 0f) continue;
+            if (AnimationUtility.GetCurveBindings(c).Length == 0) continue;
             if (best == null || c.length > best.length) best = c;
         }
-        if (best == null) Debug.LogWarning("FPARMS: fallback " + paths[slot] + " holds no AnimationClip");
+        if (best == null) Debug.LogWarning("FPARMS: fallback " + paths[slot] + " holds no usable AnimationClip (requires curve bindings)");
         return best;
     }
 
