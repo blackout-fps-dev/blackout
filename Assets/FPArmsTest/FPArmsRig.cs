@@ -995,8 +995,26 @@ public class FPArmsRig : MonoBehaviour
                        * ViewmodelScale;
         soldier.transform.localPosition = basePos + (Vector3.Lerp(hip, ads, aim) - hip) + offset;
         soldier.transform.localRotation = Quaternion.Euler(0f, ViewmodelYaw * (1f - aim), ViewmodelRoll * (1f - aim));
-        if (aim > 0.001f) AimSight(aim);
+        if (aim > 0.001f)
+        {
+            // RESERVED HOLE FOR THE AIMING ARM SOLVER. This call is here and its body is empty on purpose: the
+            // pose engineer's patch fills it in rather than cutting the hole itself, so the two changes cannot
+            // land on top of each other.
+            //
+            // The contract, in the order the frame is built:
+            //   - it runs after the aim's root rotation is set and BEFORE AimSight puts the sight on the axis,
+            //     so whatever it does to the hand and the elbow is constrained by the sight, not the other way;
+            //   - aim is 0 at the hip and 1 at full aim, and it is not called at all below 0.001;
+            //   - it may move the soldier and pose the arm bones. It must not slide the rig onto the view axis
+            //     or roll it about that axis: AimSight does both, immediately after this returns.
+            PoseAimingArm(aim);
+            AimSight(aim);
+        }
     }
+
+    // The body is empty until the pose engineer's patch arrives. It is not a stub that returns a value or a
+    // flag - the caller does not read anything back, so a patch that only moves bones needs no other change.
+    void PoseAimingArm(float aim) { }
 
     // THE SIGHT GOES ON THE CROSSHAIR, NOT THE HAND.
     // Placing the hand at the middle of the frame left the weapon hanging to its right, because the hand is at the
