@@ -22,7 +22,7 @@ using UnityEngine;
 public class FPArmsRig : MonoBehaviour
 {
     public float HipFov = 65f, AdsFov = 46f;
-    public float NearClip = 0.30f;
+    public float NearClip = 0.40f;
     public float BodyHeight = 1.80f;   // the soldier is normalised to this, measured from its own renderers
     // where in the hand the grip sits. 0 is the wrist bone, 1 is the knuckles of the middle finger: a rifle
     // grip is in the palm, nearer the knuckles than the wrist. The two points are both read off the rig, so
@@ -277,7 +277,18 @@ public class FPArmsRig : MonoBehaviour
         if (rightHand == null || cam == null) return;
         Vector3 want = HandPoint(HandForward);
         Vector3 have = cam.transform.InverseTransformPoint(rightHand.position);
-        soldier.transform.localPosition += want - have;
+        Vector3 delta = want - have;
+        // THE BODY IS NOT SLID TO HIDE A MISS. Sliding the whole soldier until the hand reaches the target is
+        // what put the camera inside the chest: with the arm raised by a clip, the wrist sits well short of half
+        // a metre, so the slide moved the body a long way forward and the torso closed over the lens. When the
+        // arm is posed in code the hand is already at the target and this delta is zero; when it is not, a
+        // centimetre of correction is allowed and the rest is reported, not hidden.
+        if (PoseInCode && delta.magnitude > 0.03f)
+        {
+            Debug.Log("FPARMS: the arm is " + delta.magnitude.ToString("F3") + " m short of the hand target; the body stays where it is");
+            delta = delta.normalized * 0.03f;
+        }
+        soldier.transform.localPosition += delta;
         basePos = soldier.transform.localPosition;
         handToEye = cam.transform.InverseTransformPoint(rightHand.position);
         Debug.Log("FPARMS: hand in camera space " + handToEye.ToString("F3") + " (wanted " + want.ToString("F3") + ")");

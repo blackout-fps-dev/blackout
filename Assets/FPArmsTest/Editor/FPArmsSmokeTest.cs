@@ -166,6 +166,8 @@ public static class FPArmsSmokeTest
                 }
             }
 
+            CheckBodyInFront(cam, soldierGo, ref failures, log);
+
             // THE WEAPON HAS TO BE IN THE PICTURE, IN THE PHONE'S SHAPE, AND LOW AND RIGHT WHERE A VIEWMODEL'S
             // WEAPON BELONGS. "The middle 40%" was the wrong rule: a first-person weapon is not centred, it sits
             // in the lower right. What is right is that its centre is inside the frame with room to read, and
@@ -285,6 +287,48 @@ public static class FPArmsSmokeTest
         if (used < 2) return false;
         box = new Vector4(minX, minY, maxX, maxY);
         return true;
+    }
+
+    // THE CAMERA MUST NOT BE INSIDE THE BODY.
+    //
+    // Every gate in this file passed on a frame that was a wall of torso: the hand was exactly where it was
+    // asked to be, the weapon box was in the right band, the elbow was outside the near plane - and the picture
+    // was the inside of the player's own chest, because the body had been slid forward to meet the hand and the
+    // camera ended up within it. A number about where a part IS says nothing about whether the camera is inside
+    // it. So the posed mesh is baked and its vertices are counted in front of the eye.
+    static void CheckBodyInFront(Camera cam, GameObject soldier, ref int failures, StringBuilder log)
+    {
+        var smr = soldier != null ? soldier.GetComponentInChildren<SkinnedMeshRenderer>(true) : null;
+        if (smr == null) { log.AppendLine("SMOKE body: no skinned mesh to measure"); return; }
+        var mesh = new Mesh();
+        try
+        {
+            smr.BakeMesh(mesh, true);
+            var verts = mesh.vertices;
+            Transform t = smr.transform;
+            int inFront = 0, tooClose = 0;
+            float nearest = float.MaxValue;
+            float cut = cam.nearClipPlane + 0.05f;
+            for (int i = 0; i < verts.Length; i++)
+            {
+                Vector3 e = cam.transform.InverseTransformPoint(t.TransformPoint(verts[i]));
+                if (e.z <= 0f) continue;
+                inFront++;
+                if (e.z < nearest) nearest = e.z;
+                if (e.z < cut) tooClose++;
+            }
+            float frac = inFront > 0 ? (float)tooClose / inFront : 0f;
+            log.AppendLine("SMOKE body: " + inFront + " vertices in front of the eye, " + tooClose + " of them closer than "
+                         + cut.ToString("F2") + " m (" + (frac * 100f).ToString("F1") + "%), nearest "
+                         + (nearest == float.MaxValue ? "?" : nearest.ToString("F3") + " m"));
+            if (frac > 0.02f)
+            {
+                log.AppendLine("SMOKE FAILED: " + (frac * 100f).ToString("F1") + "% of the body is inside the near plane, so the camera"
+                                + " is inside the body and the frame is a wall of it, not a weapon");
+                failures++;
+            }
+        }
+        finally { UnityEngine.Object.DestroyImmediate(mesh); }
     }
 
     static float handEyeDepth = 0.5f;
