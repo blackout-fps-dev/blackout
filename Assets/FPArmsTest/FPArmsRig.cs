@@ -51,7 +51,12 @@ public class FPArmsRig : MonoBehaviour
     // WHERE THE HAND GOES WHEN AIMING. The sights come to the middle of the picture, so the hand does too. This
     // was missing and it is why the aiming frame had no weapon in it: the fov narrowed, which magnifies the
     // picture around its centre, and a weapon sitting low and right simply left the frame.
-    public float AdsForward = 0.55f, AdsAtX = 0.50f, AdsAtY = 0.44f;
+    // THE AIMING HAND SITS LOW AND RIGHT, NOT IN THE MIDDLE. With the hand on the centre line the forearm points
+    // almost straight away from the lens, so the player sees it end-on: a fat tube down the middle of the frame
+    // with a small rifle at the end of it. Measured on the aiming frame, the weapon was 10.6% of the width and the
+    // sleeves filled half the picture. From lower right the forearm comes in diagonally and the weapon is what
+    // sits in the middle - the bore is put on the crosshair afterwards, by AimSight, wherever the hand is.
+    public float AdsForward = 0.55f, AdsAtX = 0.56f, AdsAtY = 0.30f;
     // THE ARM IS POSED IN CODE, NOT BY A CLIP.
     //
     // Everything tonight went through a Mixamo clip, an avatar and an AnimatorController, and every one of those
