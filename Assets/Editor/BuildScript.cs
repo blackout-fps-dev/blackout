@@ -810,8 +810,15 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         // straight over BLACKOUT and replaces the game on his phone with a test. The NamedBuildTarget call
         // is the one Unity 6 actually honours, and the identifier is read back and logged so the build log
         // says what the apk's package is before anybody ships it.
+        // BOTH overloads, because one of them is evidently not enough on its own: the first rig test apk
+        // came out as com.sostawy.fps even though the identifier was set after Prepare. The settings are
+        // saved before the build so nothing can read a stale value, and the old gradle output is dropped
+        // so a cached manifest cannot carry the game's package into this apk.
+        PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "com.sostawy.rigtest");
         PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Android, "com.sostawy.rigtest");
         PlayerSettings.productName = "Rig Test";
+        AssetDatabase.SaveAssets();
+        try { if (Directory.Exists("Temp/gradleOut")) Directory.Delete("Temp/gradleOut", true); } catch (System.Exception e) { Debug.LogWarning("RIGTEST: gradleOut " + e.Message); }
         Debug.Log("RIGTEST: package is " + PlayerSettings.GetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Android)
                   + ", product " + PlayerSettings.productName);
         Directory.CreateDirectory("Assets/Scenes");

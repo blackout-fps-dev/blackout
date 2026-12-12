@@ -85,7 +85,7 @@ jobs:
               /opt/unity/Editor/Unity -batchmode -nographics -projectPath /project \
                 -executeMethod BuildScript.BuildRigTest -buildTarget Android \
                 -job-worker-count 1 -quit -logFile /project/Builds/unity.log || echo "UNITY EXIT $?"
-              grep -aE "error CS|Scripts have compiler errors|SIGNING:|BUILD RESULT:|Target architecture" /project/Builds/unity.log | sort -u | head -40 || true
+              grep -aE "error CS|Scripts have compiler errors|SIGNING:|BUILD RESULT:|Target architecture|RIGTEST:|FEEL:" /project/Builds/unity.log | sort -u | head -40 || true
               if grep -qaE "error CS|Scripts have compiler errors" /project/Builds/unity.log; then echo "COMPILE FAILED"; exit 1; fi
 
               # unity resolves the relative locationPathName against its own working directory, so look
