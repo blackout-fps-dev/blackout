@@ -87,7 +87,10 @@ public class FPArmsRig : MonoBehaviour
     // behind it - one line to swap, nothing deleted, because he may change his mind.
     public bool UseCivilian = false;
     public bool UseKarim = false;
-    public bool UseCharacterBody = false;   // the whole character as the viewmodel: not viable while the camera sits in his chest
+    public bool UseCharacterBody = false;
+    // how far the palm sits behind and below the grip point, along the weapon's own axes (metres)
+    public float PalmBehindGrip = 0.045f;
+    public float PalmBelowGrip = 0.012f;   // the whole character as the viewmodel: not viable while the camera sits in his chest
     GameObject kit;
 
     Camera cam, vmCam;
@@ -826,7 +829,18 @@ public class FPArmsRig : MonoBehaviour
         if (gunUp.sqrMagnitude > 1e-6f && wantUp.sqrMagnitude > 1e-6f)
             weapon.rotation = Quaternion.AngleAxis(Vector3.SignedAngle(gunUp, wantUp, axis), axis) * weapon.rotation;
 
+        // THE PALM GOES BEHIND THE GRIP, NOT ON IT. Placing the grip socket exactly on the palm point put the
+        // fingers inside the receiver - Mohammed's note, and the numbers agreed: palm to grip 0.000 m. The hand
+        // now sits back along the weapon's own axes, so the fingers wrap the grip instead of passing through it.
+        // The offset is a property and it is printed next to the palm-to-grip distance, so the next frame can be
+        // judged on a number as well as on the picture.
         weapon.position += palmPoint - gunGrip.position;
+        Vector3 gripBack = weapon.forward * PalmBehindGrip + weapon.up * PalmBelowGrip;
+        weapon.position += gripBack;
+        float palmToGrip = Vector3.Distance(palmPoint, gunGrip.position);
+        Debug.Log("FPARMS: palm offset behind the grip " + PalmBehindGrip.ToString("F3") + " m along the weapon's forward, "
+                  + PalmBelowGrip.ToString("F3") + " m down; palm to grip after the offset " + palmToGrip.ToString("F3") + " m");
+        if (palmToGrip < 0.015f) problems.Add("the palm is " + palmToGrip.ToString("F3") + " m from the grip, which puts the fingers inside the weapon");
 
         // THE DISTANCE IS SOLVED FROM THE FRACTION, NOT PICKED. On-screen height = height / (2 d tan(fov/2)), so
         // with the viewmodel camera's fov fixed, the distance is whatever makes the weapon read at the fraction
