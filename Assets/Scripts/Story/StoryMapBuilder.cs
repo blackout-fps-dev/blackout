@@ -189,11 +189,11 @@ public static class OstervikMap
 {
     public const string Data = "Story/ostervik_underground";
 
-    public static Vector3 PlayerStart = new Vector3(0f, 0.1f, 56f);
+    public static Vector3 PlayerStart = new Vector3(0f, 0.1f, 88f);
     public static float PlayerYaw = 180f;
     // the box the fall net, the floor audit and the campaign's own point picking read: the whole
     // footprint, from under the service level to the top of the pavilion
-    public static Bounds Walkable = new Bounds(new Vector3(0f, -7.5f, 8f), new Vector3(92f, 26f, 110f));
+    public static Bounds Walkable = new Bounds(new Vector3(0f, -7.5f, 11f), new Vector3(220f, 26f, 162f));
     public static List<MapRect> Map { get { return MapKit.Map; } }
     public static List<Vector3> Spawns { get { return MapKit.Spawns; } }
     public static List<Vector3> Waypoints { get { return MapKit.Waypoints; } }
