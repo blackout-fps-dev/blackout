@@ -1,0 +1,179 @@
+// three.js side of the preview renderer: builds the map from DATA, exposes __plan and __walk.
+// DATA, COLOUR and EMISSIVE are injected by render.mjs.
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(window.innerWidth, window.innerHeight, false);
+renderer.setPixelRatio(1);
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x05070a);
+
+const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.06, 400);
+const planCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 400);
+
+// ---------------------------------------------------------------- lights
+const amb = new THREE.AmbientLight(0xb9c6d6, 0.9);
+scene.add(amb);
+const hemi = new THREE.HemisphereLight(0x9fb6cc, 0x241f1a, 0.5);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff2dd, 0.85);
+sun.position.set(-40, 80, 60);
+scene.add(sun);
+
+const lampLights = [];
+for (const p of DATA.points || []) {
+  const c = p.c || [1, 0.9, 0.75];
+  const l = new THREE.PointLight(new THREE.Color(c[0], c[1], c[2]), p.i * 2.2, p.r * 1.5, 1.6);
+  l.position.set(p.p[0], p.p[1], p.p[2]);
+  scene.add(l);
+  lampLights.push(l);
+}
+
+// ---------------------------------------------------------------- geometry, one merged mesh per colour
+const groups = new Map();          // key -> { geoms: [], level: Set }
+const levelOf = (yc) => {
+  let idx = 0;
+  for (let i = 0; i < DATA.floors.length; i++) if (yc >= DATA.floors[i].y - 1.2) idx = i;
+  return idx;
+};
+
+for (const box of DATA.boxes) {
+  if (!box.r) continue;
+  const [x0, x1, y0, y1, z0, z1] = box.b;
+  const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0);
+  g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+  const col = COLOUR(box.k);
+  const emissive = EMISSIVE(box.k);
+  const key = col + (emissive ? 'e' : '');
+  if (!groups.has(key)) groups.set(key, { geoms: [], emissive, level: new Set() });
+  const grp = groups.get(key);
+  grp.geoms.push(g);
+  grp.level.add(levelOf((y0 + y1) / 2));
+}
+
+const meshes = [];
+for (const [key, grp] of groups) {
+  const merged = mergeGeometries(grp.geoms, false);
+  const col = Number(key.replace('e', ''));
+  const mat = new THREE.MeshLambertMaterial({
+    color: col,
+    emissive: grp.emissive ? col : 0x000000,
+    emissiveIntensity: grp.emissive ? 1.6 : 0,
+  });
+  const mesh = new THREE.Mesh(merged, mat);
+  mesh.userData.levels = grp.level;
+  scene.add(mesh);
+  meshes.push(mesh);
+}
+
+// a car is one box in the data, drawn as the two-box shape MapKit.Car makes
+for (const c of DATA.cars || []) {
+  const body = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.8, 1.8), new THREE.MeshLambertMaterial({ color: COLOUR(c.k) }));
+  body.position.set(c.x, 0.62, c.z); body.rotation.y = (-c.yaw * Math.PI) / 180; scene.add(body);
+  const cab = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.62, 1.62), new THREE.MeshLambertMaterial({ color: COLOUR(c.k) }));
+  cab.position.set(c.x, 1.28, c.z); cab.rotation.y = (-c.yaw * Math.PI) / 180; scene.add(cab);
+}
+
+// ---------------------------------------------------------------- the route
+const route = (DATA.route || []).map((r) => new THREE.Vector3(r.p[0], r.p[1], r.p[2]));
+const cum = [0];
+for (let i = 1; i < route.length; i++) cum.push(cum[i - 1] + route[i].distanceTo(route[i - 1]));
+const total = cum[cum.length - 1] || 1;
+
+function at(d) {
+  d = Math.max(0, Math.min(total, d));
+  let i = 1;
+  while (i < cum.length - 1 && cum[i] < d) i++;
+  const t = (d - cum[i - 1]) / Math.max(1e-6, cum[i] - cum[i - 1]);
+  return route[i - 1].clone().lerp(route[i], t);
+}
+
+const EYE = 1.62;
+let yaw = 0, pitch = 0, first = true;
+
+function lookAtSmooth(pos, ahead, dt) {
+  const dir = ahead.clone().sub(pos);
+  const wantYaw = Math.atan2(dir.x, dir.z);
+  const wantPitch = Math.atan2(dir.y, Math.max(0.2, Math.hypot(dir.x, dir.z)));
+  if (first) { yaw = wantYaw; pitch = wantPitch; first = false; }
+  const k = 1 - Math.exp(-6 * dt);
+  let dy = wantYaw - yaw;
+  while (dy > Math.PI) dy -= Math.PI * 2;
+  while (dy < -Math.PI) dy += Math.PI * 2;
+  yaw += dy * k;
+  pitch += (wantPitch - pitch) * k;
+}
+
+function placeCamera(pos, look) {
+  camera.position.copy(pos);
+  const dir = new THREE.Vector3(
+    Math.sin(yaw) * Math.cos(pitch),
+    Math.sin(pitch),
+    Math.cos(yaw) * Math.cos(pitch),
+  );
+  camera.lookAt(pos.clone().add(dir.multiplyScalar(look)));
+}
+
+window.__walk = (t) => {
+  renderer.clippingPlanes = [];
+  scene.background = new THREE.Color(0x05070a);
+  renderer.setClearColor(0x05070a, 1);
+  hemi.intensity = 0.75;
+  amb.intensity = 1.25;
+  sun.intensity = 0.5;
+  sun.position.set(-40, 80, 60);
+  for (const l of lampLights) l.visible = true;
+  const secs = window.__secs || 80;
+  const d = (t / secs) * total;
+  const pos = at(d);
+  const ahead = at(d + 4.5);
+  pos.y += EYE;
+  ahead.y += EYE;
+  lookAtSmooth(pos, ahead, 1 / 24);
+  placeCamera(pos, 6);
+  // the lamp glow only matters where it can be seen: keep every light on, three culls by distance
+  renderer.render(scene, camera);
+};
+
+window.__levels = () => DATA.floors.map((f) => ({ i: f.i, y: f.y, name: f.name || '' }));
+
+window.__plan = (levelY) => {
+  // top-down slice of one level: two horizontal clipping planes cut the ceiling of that level away,
+  // so the plan reads as the floor the player walks on
+  const lo = levelY - 4.6, hi = levelY + 0.45;
+  renderer.clippingPlanes = [
+    new THREE.Plane(new THREE.Vector3(0, -1, 0), hi),
+    new THREE.Plane(new THREE.Vector3(0, 1, 0), -lo),
+  ];
+  for (const l of lampLights) l.visible = false;
+  scene.background = new THREE.Color(0xf2f0ea);
+  renderer.setClearColor(0xf2f0ea, 1);
+  hemi.intensity = 0.6;
+  amb.intensity = 2.0;
+  sun.intensity = 1.1;
+  sun.position.set(30, 200, 45);
+
+  let minX = 1e9, maxX = -1e9, minZ = 1e9, maxZ = -1e9;
+  for (const box of DATA.boxes) {
+    if (!box.r) continue;
+    const y0 = box.b[2], y1 = box.b[3];
+    if (y1 < lo || y0 > hi) continue;
+    minX = Math.min(minX, box.b[0]); maxX = Math.max(maxX, box.b[1]);
+    minZ = Math.min(minZ, box.b[4]); maxZ = Math.max(maxZ, box.b[5]);
+  }
+  if (minX > maxX) { minX = -10; maxX = 10; minZ = -10; maxZ = 10; }
+  const cx = (minX + maxX) / 2, cz = (minZ + maxZ) / 2;
+  const w = (maxX - minX) * 0.55, h = (maxZ - minZ) * 0.55;
+  const aspect = window.innerWidth / window.innerHeight;
+  const halfH = Math.max(h, w / aspect), halfW = halfH * aspect;
+  planCam.left = -halfW; planCam.right = halfW; planCam.top = halfH; planCam.bottom = -halfH;
+  planCam.position.set(cx, levelY + 120, cz);
+  planCam.up.set(0, 0, -1);
+  planCam.lookAt(cx, levelY, cz);
+  planCam.updateProjectionMatrix();
+  renderer.render(scene, planCam);
+};
+
+window.__secs = 80;
+window.__ready = true;

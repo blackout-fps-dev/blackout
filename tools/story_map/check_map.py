@@ -1,0 +1,125 @@
+"""Checks a story map before it is captured or built.
+
+    python3 tools/story_map/check_map.py ostervik_underground
+
+Three things it refuses to let through:
+  - a capture-route point that sits inside solid geometry, at eye height or at floor height;
+  - a route segment that walks through a wall (sampled every 20 cm with a body radius);
+  - a spawn or story anchor inside solid geometry.
+
+It reads the same data the Unity builder reads, so a clean run means the camera in the capture pass
+cannot be inside a wall at the sample it checked.
+"""
+
+import json
+import math
+import os
+import sys
+
+BODY = 0.32          # the radius the walk is checked with: a player is wider than this, the camera is not
+EYE = 1.62
+
+
+def load(mid):
+    here = os.path.dirname(os.path.abspath(__file__))
+    path = os.path.normpath(os.path.join(here, "..", "..", "Assets", "Resources", "Story", mid + ".json"))
+    with open(path) as f:
+        return json.load(f), path
+
+
+def solids(d):
+    out = []
+    for b in d["boxes"]:
+        if b["c"]:
+            out.append(b["b"])
+    return out
+
+
+def inside(box, p, radius=0.0):
+    x0, x1, y0, y1, z0, z1 = box
+    x, y, z = p
+    return (x0 - radius < x < x1 + radius and y0 - radius < y < y1 + radius and z0 - radius < z < z1 + radius)
+
+
+def hit(solids, p, radius):
+    for b in solids:
+        if inside(b, p, radius):
+            return b
+    return None
+
+
+def floor_under(sol, x, z, y_hint):
+    """The top of whatever the walk is standing on: a slab, a stair tread, a platform."""
+    best = y_hint
+    for b in sol:
+        x0, x1, y0, y1, z0, z1 = b
+        if x0 - 0.15 <= x <= x1 + 0.15 and z0 - 0.15 <= z <= z1 + 0.15:
+            if y1 <= y_hint + 0.45 and y1 > best - 2.2:
+                best = max(best, y1)
+    return best
+
+
+def blocked(sol, p, radius):
+    """Is there something in the body column at this spot: from knee height to the top of the head."""
+    x, y, z = p
+    fy = floor_under(sol, x, z, y)
+    lo, hi = fy + 0.35, fy + 1.72
+    for b in sol:
+        x0, x1, y0, y1, z0, z1 = b
+        if not (x0 - radius < x < x1 + radius and z0 - radius < z < z1 + radius):
+            continue
+        # a stair tread the walk is standing on, or the next one up, is not an obstruction
+        if y1 <= fy + 0.62 and y0 >= fy - 0.35:
+            continue
+        if y1 > lo and y0 < hi:
+            return b
+    return None
+
+
+def main():
+    mid = sys.argv[1] if len(sys.argv) > 1 else "ostervik_underground"
+    d, path = load(mid)
+    sol = solids(d)
+    bad = 0
+    print(f"{mid}: {len(d['boxes'])} boxes ({len(sol)} solid), {len(d['route'])} route points, "
+          f"{len(d['spawns'])} spawns, {len(d['anchors'])} anchors")
+
+    route = [tuple(p["p"]) for p in d["route"]]
+
+    for i, p in enumerate(route):
+        b = blocked(sol, p, 0.16)
+        if b:
+            bad += 1
+            print(f"  ROUTE point {i} {tuple(round(v, 2) for v in p)} blocked by {b}")
+
+    for i in range(len(route) - 1):
+        a, b = route[i], route[i + 1]
+        steps = max(1, int(math.dist(a, b) / 0.2))
+        for s in range(steps + 1):
+            t = s / steps
+            p = (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t)
+            box = blocked(sol, p, BODY)
+            if box:
+                bad += 1
+                print(f"  SEGMENT {i}->{i + 1} blocked at {tuple(round(v, 2) for v in p)} by {box}")
+                break
+
+    for i, p in enumerate(d["spawns"]):
+        q = (p["x"], p["y"], p["z"])
+        b = blocked(sol, q, BODY)
+        if b:
+            bad += 1
+            print(f"  SPAWN {i} {tuple(round(v, 2) for v in q)} blocked by {b}")
+    for a in d["anchors"]:
+        q = (a["p"][0], a["p"][1], a["p"][2])
+        b = blocked(sol, q, BODY)
+        if b:
+            bad += 1
+            print(f"  ANCHOR {a['id']} {tuple(round(v, 2) for v in q)} blocked by {b}")
+
+    print("OK" if bad == 0 else f"{bad} problems")
+    return 0 if bad == 0 else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

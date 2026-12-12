@@ -1015,6 +1015,10 @@ public static class ShotCapture
                 path.AddRange(wp);
                 height = 18f; pitch = -52f;
                 break;
+            // a story map's own hand-ordered walk, read from its data; nothing else uses this
+            case "walk":
+                try { path.AddRange(StoryMaps.CaptureRoute()); } catch { }
+                break;
             case "start":
                 try { path.Add(game.CapPlayerPos); } catch { }
                 for (int i = 0; i < wp.Count && path.Count < 8; i++) path.Add(wp[i]);

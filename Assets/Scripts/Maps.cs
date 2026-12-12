@@ -666,6 +666,10 @@ public static class Maps
         I("DISTRICT", "egyptian neighbourhood, shops you can walk into", DistrictMap.Build,
           () => DistrictMap.PlayerStart, () => DistrictMap.PlayerYaw, () => DistrictMap.Spawns, () => DistrictMap.Waypoints,
           () => DistrictMap.Map, () => DistrictMap.Flicker, () => DistrictMap.Walkable, -2f),
+        // chapter one of THE NORTHERN FRONTIER: three levels under a station, built from data
+        I("OSTERVIK", "three levels under the station: hall, flooded platform, signal room", OstervikMap.Build,
+          () => OstervikMap.PlayerStart, () => OstervikMap.PlayerYaw, () => OstervikMap.Spawns, () => OstervikMap.Waypoints,
+          () => OstervikMap.Map, () => OstervikMap.Flicker, () => OstervikMap.Walkable, -26f, true),
     };
 
     public static int Count { get { return All.Length; } }
@@ -691,6 +695,7 @@ public static class Maps
         true,   // BUILDING the apartment block from inside
         true,   // CORNICHE the sea wall, the walk, the road, the cafe
         true,   // DISTRICT the Egyptian block
+        false,  // OSTERVIK the story map, not in the demo picker
     };
 
     // The picker used to show only the four demo maps. Every map in All is playable, so it now shows
