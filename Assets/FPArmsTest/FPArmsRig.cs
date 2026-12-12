@@ -651,11 +651,16 @@ public class FPArmsRig : MonoBehaviour
         float reach = 0f;
         if (upR != null && loR != null) reach += Vector3.Distance(upR.position, loR.position);
         if (loR != null && hdR != null) reach += Vector3.Distance(loR.position, hdR.position);
-        if (reach > 0.05f && HandForward > reach * 0.9f)
+        // 0.75, NOT 0.9. The reach is measured shoulder to wrist, but the target is measured from the camera and
+        // the shoulder sits 0.06 m below and 0.10 m to the right of it, so a target at 0.9 of the reach is
+        // outside the sphere the arm can actually cover: measured, the hand stopped at (0.115, 0.251, 0.144)
+        // against a target of (0.025, -0.094, 0.359) - 25 cm too high, and the weapon went to the top right
+        // corner. The margin covers the shoulder offset.
+        if (reach > 0.05f && HandForward > reach * 0.75f)
         {
             Debug.Log("FPARMS: the arm reaches " + reach.ToString("F3") + " m, so the hand target moves from "
-                    + HandForward.ToString("F2") + " m to " + (reach * 0.9f).ToString("F3") + " m");
-            HandForward = reach * 0.9f;
+                    + HandForward.ToString("F2") + " m to " + (reach * 0.75f).ToString("F3") + " m");
+            HandForward = reach * 0.75f;
             if (AdsForward > HandForward) AdsForward = HandForward;
         }
         Vector3 want = cam.transform.TransformPoint(HandPoint(HandForward));
@@ -1023,6 +1028,26 @@ public class FPArmsRig : MonoBehaviour
                 : rightHand.position + rightHand.forward * 0.07f;
             weapon.position += palmPoint - gunGrip.position;
             weapon.position += weapon.forward * PalmBehindGrip + weapon.up * PalmBelowGrip;
+
+            // THE WEAPON'S SIZE IS A WORLD SIZE, NOT A LOCAL ONE. It was scaled to 0.88 m against whatever the
+            // parent chain happened to be at that moment, and the chain changed afterwards: measured, the muzzle
+            // sat 1.00 m in front of the eye and the weapon covered 53% of the aiming frame. The world length is
+            // what the player sees, so the world length is what is set, and the grip is re-seated after the
+            // scale because a local scale scales around the weapon's own pivot.
+            {
+                var wbox = WeaponBounds();
+                float longest = Mathf.Max(wbox.size.x, Mathf.Max(wbox.size.y, wbox.size.z));
+                float wantLong = 0.88f * ViewmodelScale;
+                if (longest > 0.01f && Mathf.Abs(longest - wantLong) > 0.004f)
+                {
+                    float k = wantLong / longest;
+                    weapon.localScale *= k;
+                    weapon.position += palmPoint - gunGrip.position;
+                    weapon.position += weapon.forward * PalmBehindGrip + weapon.up * PalmBelowGrip;
+                    Debug.Log("FPARMS: weapon world length " + longest.ToString("F3") + " m -> " + wantLong.ToString("F3")
+                            + " m (x" + k.ToString("F3") + "), grip re-seated on the palm");
+                }
+            }
             float frac = gunH / (2f * Mathf.Max(0.01f, HandForward) * Mathf.Tan(half));
             Debug.Log("FPARMS: weapon height " + gunH.ToString("F3") + " m, fov " + VmFov.ToString("F0")
                     + " -> hand at " + HandForward.ToString("F3") + " m for a " + (frac * 100f).ToString("F1")
