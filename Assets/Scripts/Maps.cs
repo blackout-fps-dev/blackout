@@ -670,6 +670,9 @@ public static class Maps
         I("OSTERVIK", "three levels under the station: hall, flooded platform, signal room", OstervikMap.Build,
           () => OstervikMap.PlayerStart, () => OstervikMap.PlayerYaw, () => OstervikMap.Spawns, () => OstervikMap.Waypoints,
           () => OstervikMap.Map, () => OstervikMap.Flicker, () => OstervikMap.Walkable, -26f, true),
+        I("WADI", "the desert road and the gun on the ridge", WadiMap.Build,
+          () => WadiMap.PlayerStart, () => WadiMap.PlayerYaw, () => WadiMap.Spawns, () => WadiMap.Waypoints,
+          () => WadiMap.Map, () => WadiMap.Flicker, () => WadiMap.Walkable, -2f),
     };
 
     public static int Count { get { return All.Length; } }
@@ -696,6 +699,7 @@ public static class Maps
         true,   // CORNICHE the sea wall, the walk, the road, the cafe
         true,   // DISTRICT the Egyptian block
         false,  // OSTERVIK the story map, not in the demo picker
+        false,  // WADI the story map, not in the demo picker
     };
 
     // The picker used to show only the four demo maps. Every map in All is playable, so it now shows
