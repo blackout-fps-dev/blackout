@@ -158,8 +158,9 @@ public class FPArmsRig : MonoBehaviour
         if (ready) BuildWeapon();
         if (soldier != null && ViewmodelScale > 0.01f)
         {
-            soldier.transform.localScale *= ViewmodelScale;
-            Debug.Log("FPARMS: viewmodel scaled to " + ViewmodelScale.ToString("F2") + " of true size, offset "
+            // already applied inside BuildArms, before the shoulder anchor and the arm pose; this only says so
+            Debug.Log("FPARMS: viewmodel scaled to " + ViewmodelScale.ToString("F2") + " of true size (applied before the pose), scale now "
+                      + soldier.transform.localScale.ToString("F3") + ", offset "
                       + ViewmodelOffset.ToString("F2") + " in camera space, yaw " + ViewmodelYaw.ToString("F0") + " deg");
         }
         BuildSway();   // LAST: the sway moves the viewmodel root, and the root and the weapon exist only now
@@ -409,6 +410,13 @@ public class FPArmsRig : MonoBehaviour
                 soldier.transform.localPosition = -(Vector3.Scale(headLocal, soldier.transform.localScale));
             }
         }
+
+        // THE VIEWMODEL SCALE IS APPLIED BEFORE THE ANCHOR AND BEFORE THE POSE, NOT AFTER THEM.
+        // It used to be multiplied in Start, after BuildArms: the arm was posed and the shoulder anchored at the
+        // full size, and then the whole hierarchy shrank around a root that did not move. The shoulder fell from
+        // 6 cm below the eye to 1.06 m below it, taking the hand and the weapon with it, and the frame came out
+        // empty - measured: bore midpoint at frame y -1.17, every viewmodel renderer outside the frustum.
+        if (ViewmodelScale > 0.01f) soldier.transform.localScale *= ViewmodelScale;
 
         // AN ARM CUT FROM A FULL BODY IS STILL ANCHORED WHERE THAT BODY WAS.
         // The cut mesh keeps the skeleton's positions, so its shoulder arrives 1.2 m above the origin while the
@@ -1300,6 +1308,19 @@ public class FPArmsRig : MonoBehaviour
             float vx = 0.5f + 0.5f * me.x / halfW, vy = 0.5f + 0.5f * me.y / halfH;
             sight = "barrel-vs-view " + ang.ToString("F1") + " deg, bore midpoint at " + vx.ToString("F2") + "," + vy.ToString("F2")
                   + " of the frame, depth " + me.z.ToString("F2") + " m";
+            // WHERE EVERY PIECE ACTUALLY IS, in camera space, in metres. "The bore is 1 m below the eye" is a
+            // symptom; these four points say which of them moved.
+            if (rightHand != null && gunGrip != null && gunMuzzle != null && weapon != null)
+            {
+                Vector3 h = cam.transform.InverseTransformPoint(rightHand.position);
+                Vector3 g = cam.transform.InverseTransformPoint(gunGrip.position);
+                Vector3 mz = cam.transform.InverseTransformPoint(gunMuzzle.position);
+                Vector3 w = cam.transform.InverseTransformPoint(weapon.position);
+                sight += " | hand " + h.ToString("F3") + " grip " + g.ToString("F3") + " muzzle " + mz.ToString("F3")
+                        + " weaponRoot " + w.ToString("F3") + " | handScale " + rightHand.lossyScale.ToString("F3")
+                        + " weaponLocalScale " + weapon.localScale.ToString("F3")
+                        + " weaponLocalPos " + weapon.localPosition.ToString("F3");
+            }
         }
         Debug.Log("STATE " + when + ": soldier scale " + scl + " pos " + pos + " | weapon localPos " + wp
                   + " localRot " + wr + " | vmCam fov " + fov + " | wanted scale " + ViewmodelScale.ToString("F2")
