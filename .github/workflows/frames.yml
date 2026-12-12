@@ -17,9 +17,13 @@ on:
         required: true
         default: story/main
       pass:
-        description: capture pass - city, trailer or all
+        description: capture mode - city, trailer or all
         required: true
         default: trailer
+      passes:
+        description: BLACKOUT_CAPTURE_PASSES, map:route:secs, comma separated. Empty runs the mode alone.
+        required: false
+        default: ""
       budget:
         description: hard minute cap on the capture step
         required: false
@@ -65,10 +69,11 @@ jobs:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
           BLACKOUT_CAPTURE: ${{ inputs.pass }}
+          BLACKOUT_CAPTURE_PASSES: ${{ inputs.passes }}
         run: |
           docker run --rm --user root \
             -v "$PWD:/project" -w /project \
-            -e UNITY_EMAIL -e UNITY_PASSWORD -e BLACKOUT_CAPTURE \
+            -e UNITY_EMAIL -e UNITY_PASSWORD -e BLACKOUT_CAPTURE -e BLACKOUT_CAPTURE_PASSES \
             "$IMAGE" bash -lc '
               set -o pipefail
               git config --global --add safe.directory /project
@@ -92,7 +97,8 @@ jobs:
               done
               if [ "$ok" != "1" ]; then echo "ACTIVATION FAILED - stopping"; exit 1; fi
               mkdir -p Builds
-              echo "capture pass: $BLACKOUT_CAPTURE"
+              echo "capture mode: $BLACKOUT_CAPTURE"
+              echo "capture passes: ${BLACKOUT_CAPTURE_PASSES:-none}"
               /opt/unity/Editor/Unity -batchmode -nographics -projectPath /project \
                 -executeMethod BuildScript.CaptureOnly -job-worker-count 1 -quit \
                 -logFile /project/Builds/capture.log || echo "CAPTURE UNITY EXIT $?"
@@ -105,13 +111,44 @@ jobs:
               ls -la /project/Builds || true
             '
 
+      # A NINETY SECOND WALK AT THIRTY FRAMES A SECOND IS 2700 PNGs. Uploading those is gigabytes of
+      # artifact for a picture nobody can watch frame by frame. The clip is encoded to mp4, a spread of
+      # stills is pulled out of it, and the raw sequence stays on the runner.
+      - name: encode the clip and pull stills out of it
+        if: always()
+        run: |
+          set -u
+          mkdir -p out
+          found=$(find Builds -name "f*.png" 2>/dev/null | head -1)
+          if [ -z "$found" ]; then echo "no frames were written"; ls -laR Builds 2>/dev/null | head -40; exit 0; fi
+          dir=$(dirname "$found")
+          echo "frames in $dir: $(ls "$dir"/f*.png | wc -l)"
+          if command -v ffmpeg >/dev/null 2>&1; then
+            ffmpeg -y -loglevel error -framerate 30 -pattern_type glob -i "$dir/f*.png" \
+              -c:v libx264 -pix_fmt yuv420p -crf 26 -vf scale=960:-2 "out/$(basename "$dir").mp4" || echo "mp4 encode failed"
+          else
+            echo "ffmpeg is not on this runner"
+          fi
+          n=$(ls "$dir"/f*.png | wc -l)
+          step=$(( n / 12 )); [ "$step" -lt 1 ] && step=1
+          i=0
+          for f in "$dir"/f*.png; do
+            if [ $(( i % step )) -eq 0 ]; then
+              ffmpeg -y -loglevel error -i "$f" -vf scale=540:-2 "out/still_$(printf '%03d' $((i / step))).png" 2>/dev/null || cp "$f" "out/still_$(printf '%03d' $((i / step))).png"
+              [ $((i / step)) -ge 11 ] && break
+            fi
+            i=$((i + 1))
+          done
+          ls -la out
+
       - name: upload the frames
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: frames-${{ github.run_number }}
           path: |
+            out/*.mp4
+            out/still_*.png
             Builds/**/*.png
-            Builds/**/*.jpg
             Builds/capture.log
           if-no-files-found: warn
