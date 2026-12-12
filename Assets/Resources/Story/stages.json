@@ -2,7 +2,7 @@
   "stages": [
     {
       "stageId": 11,
-      "titleAr": "الليلة الأخيرة",
+      "titleAr": "",
       "titleEn": "Last Night",
       "objectiveAr": "",
       "objectiveEn": "Board the last car",
@@ -72,7 +72,7 @@
     },
     {
       "stageId": 12,
-      "titleAr": "الليلة الأخيرة",
+      "titleAr": "",
       "titleEn": "Last Night",
       "objectiveAr": "",
       "objectiveEn": "Clear the carriages",
@@ -130,7 +130,7 @@
     },
     {
       "stageId": 13,
-      "titleAr": "الليلة الأخيرة",
+      "titleAr": "",
       "titleEn": "Last Night",
       "objectiveAr": "",
       "objectiveEn": "Stop the train",
@@ -212,11 +212,11 @@
     },
     {
       "stageId": 21,
-      "titleAr": "وادي الرماد",
+      "titleAr": "",
       "titleEn": "Wadi al-Ramad",
       "objectiveAr": "",
       "objectiveEn": "Get to the barrier",
-      "durationSeconds": 10.0,
+      "durationSeconds": 12.0,
       "beats": [
         {
           "beatNumber": 1,
@@ -277,16 +277,28 @@
           "actorId": "",
           "animTrigger": "",
           "activateId": ""
+        },
+        {
+          "beatNumber": 6,
+          "atSeconds": 9.5,
+          "speakerId": "FAHD",
+          "lineAr": "",
+          "lineEn": "We're out!",
+          "voiceKey": "",
+          "holdSeconds": 0.0,
+          "actorId": "",
+          "animTrigger": "",
+          "activateId": ""
         }
       ]
     },
     {
       "stageId": 22,
-      "titleAr": "وادي الرماد",
+      "titleAr": "",
       "titleEn": "Wadi al-Ramad",
       "objectiveAr": "",
       "objectiveEn": "Clear the eastern building",
-      "durationSeconds": 12.0,
+      "durationSeconds": 16.5,
       "beats": [
         {
           "beatNumber": 1,
@@ -383,16 +395,40 @@
           "actorId": "",
           "animTrigger": "",
           "activateId": ""
+        },
+        {
+          "beatNumber": 9,
+          "atSeconds": 12.5,
+          "speakerId": "MUZN",
+          "lineAr": "",
+          "lineEn": "Sniper. East roof.",
+          "voiceKey": "",
+          "holdSeconds": 0.0,
+          "actorId": "",
+          "animTrigger": "",
+          "activateId": ""
+        },
+        {
+          "beatNumber": 10,
+          "atSeconds": 14.0,
+          "speakerId": "FAHD",
+          "lineAr": "",
+          "lineEn": "Rami, the windows.",
+          "voiceKey": "",
+          "holdSeconds": 0.0,
+          "actorId": "",
+          "animTrigger": "",
+          "activateId": ""
         }
       ]
     },
     {
       "stageId": 23,
-      "titleAr": "وادي الرماد",
+      "titleAr": "",
       "titleEn": "Wadi al-Ramad",
       "objectiveAr": "",
       "objectiveEn": "Breach the wall and reach the helicopter",
-      "durationSeconds": 10.0,
+      "durationSeconds": 14.0,
       "beats": [
         {
           "beatNumber": 1,
@@ -453,16 +489,40 @@
           "actorId": "",
           "animTrigger": "",
           "activateId": ""
+        },
+        {
+          "beatNumber": 6,
+          "atSeconds": 10.0,
+          "speakerId": "HQ",
+          "lineAr": "",
+          "lineEn": "Helicopter's down. Move.",
+          "voiceKey": "",
+          "holdSeconds": 0.0,
+          "actorId": "",
+          "animTrigger": "",
+          "activateId": ""
+        },
+        {
+          "beatNumber": 7,
+          "atSeconds": 11.5,
+          "speakerId": "FAHD",
+          "lineAr": "",
+          "lineEn": "Nobody gets left.",
+          "voiceKey": "",
+          "holdSeconds": 0.0,
+          "actorId": "",
+          "animTrigger": "",
+          "activateId": ""
         }
       ]
     },
     {
       "stageId": 31,
-      "titleAr": "قاعدة الفجر",
+      "titleAr": "",
       "titleEn": "Fajr Base",
       "objectiveAr": "",
       "objectiveEn": "Break the defensive line",
-      "durationSeconds": 9.0,
+      "durationSeconds": 13.0,
       "beats": [
         {
           "beatNumber": 1,
@@ -487,16 +547,64 @@
           "actorId": "",
           "animTrigger": "",
           "activateId": ""
+        },
+        {
+          "beatNumber": 3,
+          "atSeconds": 5.0,
+          "speakerId": "GUNNER",
+          "lineAr": "",
+          "lineEn": "Guns on the ridge.",
+          "voiceKey": "",
+          "holdSeconds": 0.0,
+          "actorId": "",
+          "animTrigger": "",
+          "activateId": ""
+        },
+        {
+          "beatNumber": 4,
+          "atSeconds": 7.0,
+          "speakerId": "FAHD",
+          "lineAr": "",
+          "lineEn": "Mark them. I'll take them.",
+          "voiceKey": "",
+          "holdSeconds": 0.0,
+          "actorId": "",
+          "animTrigger": "",
+          "activateId": ""
+        },
+        {
+          "beatNumber": 5,
+          "atSeconds": 9.0,
+          "speakerId": "BASHIR",
+          "lineAr": "",
+          "lineEn": "How many?",
+          "voiceKey": "",
+          "holdSeconds": 0.0,
+          "actorId": "",
+          "animTrigger": "",
+          "activateId": ""
+        },
+        {
+          "beatNumber": 6,
+          "atSeconds": 10.5,
+          "speakerId": "FAHD",
+          "lineAr": "",
+          "lineEn": "Enough.",
+          "voiceKey": "",
+          "holdSeconds": 0.0,
+          "actorId": "",
+          "animTrigger": "",
+          "activateId": ""
         }
       ]
     },
     {
       "stageId": 32,
-      "titleAr": "قاعدة الفجر",
+      "titleAr": "",
       "titleEn": "Fajr Base",
       "objectiveAr": "",
       "objectiveEn": "Disarm the charges",
-      "durationSeconds": 9.0,
+      "durationSeconds": 11.5,
       "beats": [
         {
           "beatNumber": 1,
@@ -533,16 +641,40 @@
           "actorId": "",
           "animTrigger": "",
           "activateId": ""
+        },
+        {
+          "beatNumber": 4,
+          "atSeconds": 7.5,
+          "speakerId": "BASHIR",
+          "lineAr": "",
+          "lineEn": "That's the fourth one.",
+          "voiceKey": "",
+          "holdSeconds": 0.0,
+          "actorId": "",
+          "animTrigger": "",
+          "activateId": ""
+        },
+        {
+          "beatNumber": 5,
+          "atSeconds": 9.0,
+          "speakerId": "MUZN",
+          "lineAr": "",
+          "lineEn": "Rami. Slow.",
+          "voiceKey": "",
+          "holdSeconds": 0.0,
+          "actorId": "",
+          "animTrigger": "",
+          "activateId": ""
         }
       ]
     },
     {
       "stageId": 33,
-      "titleAr": "قاعدة الفجر",
+      "titleAr": "",
       "titleEn": "Fajr Base",
       "objectiveAr": "",
       "objectiveEn": "Return to the tank and breach the gate",
-      "durationSeconds": 12.0,
+      "durationSeconds": 13.5,
       "beats": [
         {
           "beatNumber": 1,
@@ -603,16 +735,28 @@
           "actorId": "",
           "animTrigger": "",
           "activateId": ""
+        },
+        {
+          "beatNumber": 6,
+          "atSeconds": 11.0,
+          "speakerId": "FAHD",
+          "lineAr": "",
+          "lineEn": "Nobody saw that.",
+          "voiceKey": "",
+          "holdSeconds": 0.0,
+          "actorId": "",
+          "animTrigger": "",
+          "activateId": ""
         }
       ]
     },
     {
       "stageId": 41,
-      "titleAr": "سرمد",
+      "titleAr": "",
       "titleEn": "Sarmad",
       "objectiveAr": "",
       "objectiveEn": "Reach the server floor",
-      "durationSeconds": 9.0,
+      "durationSeconds": 12.0,
       "beats": [
         {
           "beatNumber": 1,
@@ -649,16 +793,40 @@
           "actorId": "",
           "animTrigger": "",
           "activateId": ""
+        },
+        {
+          "beatNumber": 4,
+          "atSeconds": 8.0,
+          "speakerId": "FAHD",
+          "lineAr": "",
+          "lineEn": "Knife. Nothing loud.",
+          "voiceKey": "",
+          "holdSeconds": 0.0,
+          "actorId": "",
+          "animTrigger": "",
+          "activateId": ""
+        },
+        {
+          "beatNumber": 5,
+          "atSeconds": 9.5,
+          "speakerId": "BASHIR",
+          "lineAr": "",
+          "lineEn": "I hate this part.",
+          "voiceKey": "",
+          "holdSeconds": 0.0,
+          "actorId": "",
+          "animTrigger": "",
+          "activateId": ""
         }
       ]
     },
     {
       "stageId": 42,
-      "titleAr": "سرمد",
+      "titleAr": "",
       "titleEn": "Sarmad",
       "objectiveAr": "",
       "objectiveEn": "Download the file",
-      "durationSeconds": 9.0,
+      "durationSeconds": 11.0,
       "beats": [
         {
           "beatNumber": 1,
@@ -695,16 +863,40 @@
           "actorId": "",
           "animTrigger": "",
           "activateId": ""
+        },
+        {
+          "beatNumber": 4,
+          "atSeconds": 7.0,
+          "speakerId": "FAHD",
+          "lineAr": "",
+          "lineEn": "Rami. Cover the door.",
+          "voiceKey": "",
+          "holdSeconds": 0.0,
+          "actorId": "",
+          "animTrigger": "",
+          "activateId": ""
+        },
+        {
+          "beatNumber": 5,
+          "atSeconds": 8.5,
+          "speakerId": "MUZN",
+          "lineAr": "",
+          "lineEn": "Six seconds.",
+          "voiceKey": "",
+          "holdSeconds": 0.0,
+          "actorId": "",
+          "animTrigger": "",
+          "activateId": ""
         }
       ]
     },
     {
       "stageId": 43,
-      "titleAr": "سرمد",
+      "titleAr": "",
       "titleEn": "Sarmad",
       "objectiveAr": "",
       "objectiveEn": "Get off the roof before the floor blows",
-      "durationSeconds": 9.0,
+      "durationSeconds": 11.0,
       "beats": [
         {
           "beatNumber": 1,
@@ -741,16 +933,40 @@
           "actorId": "",
           "animTrigger": "",
           "activateId": ""
+        },
+        {
+          "beatNumber": 4,
+          "atSeconds": 7.0,
+          "speakerId": "MUZN",
+          "lineAr": "",
+          "lineEn": "It's dated before the plan.",
+          "voiceKey": "",
+          "holdSeconds": 0.0,
+          "actorId": "",
+          "animTrigger": "",
+          "activateId": ""
+        },
+        {
+          "beatNumber": 5,
+          "atSeconds": 8.5,
+          "speakerId": "FAHD",
+          "lineAr": "",
+          "lineEn": "I said later.",
+          "voiceKey": "",
+          "holdSeconds": 0.0,
+          "actorId": "",
+          "animTrigger": "",
+          "activateId": ""
         }
       ]
     },
     {
       "stageId": 51,
-      "titleAr": "مروان، السد",
+      "titleAr": "",
       "titleEn": "Marwan, the Dam",
       "objectiveAr": "",
       "objectiveEn": "Reach the water point",
-      "durationSeconds": 9.0,
+      "durationSeconds": 11.5,
       "beats": [
         {
           "beatNumber": 1,
@@ -787,16 +1003,40 @@
           "actorId": "",
           "animTrigger": "",
           "activateId": ""
+        },
+        {
+          "beatNumber": 4,
+          "atSeconds": 7.0,
+          "speakerId": "CIVILIAN",
+          "lineAr": "",
+          "lineEn": "Then what do we drink?",
+          "voiceKey": "",
+          "holdSeconds": 0.0,
+          "actorId": "",
+          "animTrigger": "",
+          "activateId": ""
+        },
+        {
+          "beatNumber": 5,
+          "atSeconds": 9.0,
+          "speakerId": "MARWAN",
+          "lineAr": "",
+          "lineEn": "Not this.",
+          "voiceKey": "",
+          "holdSeconds": 0.0,
+          "actorId": "",
+          "animTrigger": "",
+          "activateId": ""
         }
       ]
     },
     {
       "stageId": 52,
-      "titleAr": "مروان، السد",
+      "titleAr": "",
       "titleEn": "Marwan, the Dam",
       "objectiveAr": "",
       "objectiveEn": "Hold the queue",
-      "durationSeconds": 9.0,
+      "durationSeconds": 11.5,
       "beats": [
         {
           "beatNumber": 1,
@@ -833,16 +1073,40 @@
           "actorId": "",
           "animTrigger": "",
           "activateId": ""
+        },
+        {
+          "beatNumber": 4,
+          "atSeconds": 7.0,
+          "speakerId": "NAZIR",
+          "lineAr": "",
+          "lineEn": "Convoy's crossing the bridge.",
+          "voiceKey": "",
+          "holdSeconds": 0.0,
+          "actorId": "",
+          "animTrigger": "",
+          "activateId": ""
+        },
+        {
+          "beatNumber": 5,
+          "atSeconds": 9.0,
+          "speakerId": "MARWAN",
+          "lineAr": "",
+          "lineEn": "Let them cross.",
+          "voiceKey": "",
+          "holdSeconds": 0.0,
+          "actorId": "",
+          "animTrigger": "",
+          "activateId": ""
         }
       ]
     },
     {
       "stageId": 53,
-      "titleAr": "مروان، السد",
+      "titleAr": "",
       "titleEn": "Marwan, the Dam",
       "objectiveAr": "",
       "objectiveEn": "Get back across the bridge",
-      "durationSeconds": 9.0,
+      "durationSeconds": 11.5,
       "beats": [
         {
           "beatNumber": 1,
@@ -867,16 +1131,52 @@
           "actorId": "",
           "animTrigger": "",
           "activateId": ""
+        },
+        {
+          "beatNumber": 3,
+          "atSeconds": 5.5,
+          "speakerId": "MARWAN",
+          "lineAr": "",
+          "lineEn": "There are families on it.",
+          "voiceKey": "",
+          "holdSeconds": 0.0,
+          "actorId": "",
+          "animTrigger": "",
+          "activateId": ""
+        },
+        {
+          "beatNumber": 4,
+          "atSeconds": 7.5,
+          "speakerId": "NAZIR",
+          "lineAr": "",
+          "lineEn": "Nobody crosses.",
+          "voiceKey": "",
+          "holdSeconds": 0.0,
+          "actorId": "",
+          "animTrigger": "",
+          "activateId": ""
+        },
+        {
+          "beatNumber": 5,
+          "atSeconds": 9.0,
+          "speakerId": "MARWAN",
+          "lineAr": "",
+          "lineEn": "Yes, sir.",
+          "voiceKey": "",
+          "holdSeconds": 0.0,
+          "actorId": "",
+          "animTrigger": "",
+          "activateId": ""
         }
       ]
     },
     {
       "stageId": 61,
-      "titleAr": "مروان، النفق",
+      "titleAr": "",
       "titleEn": "Marwan, the Tunnel",
       "objectiveAr": "",
       "objectiveEn": "Clear the convoy yard",
-      "durationSeconds": 9.0,
+      "durationSeconds": 11.5,
       "beats": [
         {
           "beatNumber": 1,
@@ -913,16 +1213,40 @@
           "actorId": "",
           "animTrigger": "",
           "activateId": ""
+        },
+        {
+          "beatNumber": 4,
+          "atSeconds": 7.0,
+          "speakerId": "MARWAN",
+          "lineAr": "",
+          "lineEn": "Someone knew they were coming.",
+          "voiceKey": "",
+          "holdSeconds": 0.0,
+          "actorId": "",
+          "animTrigger": "",
+          "activateId": ""
+        },
+        {
+          "beatNumber": 5,
+          "atSeconds": 9.0,
+          "speakerId": "NAZIR",
+          "lineAr": "",
+          "lineEn": "Hold the mouth.",
+          "voiceKey": "",
+          "holdSeconds": 0.0,
+          "actorId": "",
+          "animTrigger": "",
+          "activateId": ""
         }
       ]
     },
     {
       "stageId": 62,
-      "titleAr": "مروان، النفق",
+      "titleAr": "",
       "titleEn": "Marwan, the Tunnel",
       "objectiveAr": "",
       "objectiveEn": "Hold the tunnel mouth",
-      "durationSeconds": 9.0,
+      "durationSeconds": 11.5,
       "beats": [
         {
           "beatNumber": 1,
@@ -959,16 +1283,40 @@
           "actorId": "",
           "animTrigger": "",
           "activateId": ""
+        },
+        {
+          "beatNumber": 4,
+          "atSeconds": 7.0,
+          "speakerId": "NAZIR",
+          "lineAr": "",
+          "lineEn": "Then shoot him.",
+          "voiceKey": "",
+          "holdSeconds": 0.0,
+          "actorId": "",
+          "animTrigger": "",
+          "activateId": ""
+        },
+        {
+          "beatNumber": 5,
+          "atSeconds": 9.0,
+          "speakerId": "MARWAN",
+          "lineAr": "",
+          "lineEn": "He's not shooting.",
+          "voiceKey": "",
+          "holdSeconds": 0.0,
+          "actorId": "",
+          "animTrigger": "",
+          "activateId": ""
         }
       ]
     },
     {
       "stageId": 63,
-      "titleAr": "مروان، النفق",
+      "titleAr": "",
       "titleEn": "Marwan, the Tunnel",
       "objectiveAr": "",
       "objectiveEn": "Withdraw with the convoy",
-      "durationSeconds": 9.0,
+      "durationSeconds": 11.5,
       "beats": [
         {
           "beatNumber": 1,
@@ -1000,6 +1348,30 @@
           "speakerId": "MARWAN",
           "lineAr": "",
           "lineEn": "No.",
+          "voiceKey": "",
+          "holdSeconds": 0.0,
+          "actorId": "",
+          "animTrigger": "",
+          "activateId": ""
+        },
+        {
+          "beatNumber": 4,
+          "atSeconds": 7.0,
+          "speakerId": "NAZIR",
+          "lineAr": "",
+          "lineEn": "That's an order.",
+          "voiceKey": "",
+          "holdSeconds": 0.0,
+          "actorId": "",
+          "animTrigger": "",
+          "activateId": ""
+        },
+        {
+          "beatNumber": 5,
+          "atSeconds": 9.0,
+          "speakerId": "MARWAN",
+          "lineAr": "",
+          "lineEn": "Then I'm not a soldier.",
           "voiceKey": "",
           "holdSeconds": 0.0,
           "actorId": "",
