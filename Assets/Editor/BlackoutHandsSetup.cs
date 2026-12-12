@@ -14,10 +14,23 @@ public static class BlackoutHandsSetup
     public static void Run()
     {
         if (!System.IO.File.Exists(Gltf)) { Debug.Log("HANDS: no " + Gltf); return; }
-        AssetDatabase.ImportAsset(Gltf, ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);
+        // THE FIRST IMPORT OF A SCRIPTED ASSET CAN COME BACK EMPTY. In the log of one build the same
+        // script ran twice and the first run reported "editor model NULL, 0 clips" while a later run in
+        // the same build reported the model, its three renderers and all eight clips. A cloud build
+        // starts from an empty Library, so the importer has not finished when the synchronous import
+        // returns. Importing once and trusting the answer is what makes the result depend on the order
+        // the build happens to call this in, so it is retried until the asset is really there.
+        var pf = AssetDatabase.LoadAssetAtPath<GameObject>(Gltf);
+        for (int attempt = 1; pf == null && attempt <= 4; attempt++)
+        {
+            Debug.Log("HANDS: import attempt " + attempt + " came back empty, importing again");
+            AssetDatabase.ImportAsset(Gltf, ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+            AssetDatabase.SaveAssets();
+            pf = AssetDatabase.LoadAssetAtPath<GameObject>(Gltf);
+        }
         // the player loads this by Resources path, so say here whether it is a GameObject at all: a null
         // here is why the rig would silently stay out of the game
-        var pf = AssetDatabase.LoadAssetAtPath<GameObject>(Gltf);
         Debug.Log("HANDS: editor model " + (pf != null
             ? "ok " + pf.name + " renderers " + pf.GetComponentsInChildren<Renderer>(true).Length
               + " animator " + (pf.GetComponentInChildren<Animator>() != null)
