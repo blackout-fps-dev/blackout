@@ -32,6 +32,21 @@ not a second gun the player can spend. She argues, she is usually right about th
 wrong about the people, and she is alive at the end: in chapter six she carries the sample
 up to the cold room while he goes for his family.
 
+## The second path
+
+He can refuse the deal at the end of chapter one and stay in the city. Path B owns two
+chapters of its own, then walks into the shared ones: 1, 7, 8, 4, 5, 6. Same six chapters as
+path A, and the same events from chapter four on.
+
+The difference is what he is working for. Path A's player has a family on a ship and a berth
+riding on the work. Path B's player has already lost them, has nothing to win, and keeps going
+anyway, because the people around him have not lost everything yet. The last chapter has to
+land differently for a man with nothing left to lose, and it does it with the same stages.
+
+Path B is data today and not yet wired into the campaign table: the stages are in
+`stages.json` as 71 to 83 and nothing starts them. Wiring it needs a `next` on the chapter and
+one saved flag.
+
 ## The radio call
 
 The relief team is four people and a drone, and they are never on screen. They are reached
@@ -87,19 +102,26 @@ the mechanic are the same asset: one voice, one radio, one audio system.
 | 61 | 6 The Ship | the metro (4) | Extract | rifle |
 | 62 | 6 The Ship | the metro (4) | Defend | SMG |
 | 63 | 6 The Ship | the metro (4) | Extract | pistol |
+| 71 | 7 The Night After | the street (1) | Extract | rifle |
+| 72 | 7 The Night After | the street (1) | Hold | rifle |
+| 73 | 7 The Night After | the street (1) | Extract | rifle |
+| 81 | 8 The Locked House | the district (13) | Extract | rifle |
+| 82 | 8 The Locked House | the district (13) | Hold | rifle |
+| 83 | 8 The Locked House | the district (13) | Extract | pistol |
 
 ## The story data
 
 `Assets/Resources/Story/stages.json` holds the beats, keyed on the stage id. Each beat is a
 second, a speaker, an English line, and optionally an actor, an animator trigger and an object
-to switch on. All six chapters are written to the same depth here: 18 stages and 138 beats, and
+to switch on. All six chapters are written to the same depth here: 24 stages and 189 beats, and
 the six frame stages are in the same file with ids 101 to 106, so the cutscene layer can start
 one by id without asking the campaign where it is.
 Voice, actors and objects are empty strings on purpose: a beat with no actor still says its
 line, which is what lets the missions be walked before the assets exist.
 
 Speakers: `RAMI` (the player), `MUZN` (the companion), `ANCHOR` (the relief team on the
-radio), `GARRISON` (the sergeant holding the dam, radio only). Nobody else speaks in the
+radio), `GARRISON` (the sergeant holding the dam, radio only), `MAN` (the man behind the door
+in path B). Nobody else speaks in the
 campaign. The woman from the wadi never says a word, the doctor in Sarmad is already dead
 when the player arrives, and the dead do not talk.
 
@@ -329,6 +351,79 @@ happening. The squad argues and gets things wrong. Rami answers less than he sho
 - **ANCHOR**: Rami. Whatever happens in the next minute, I want you to hear me say this. You did the work.  ·  رامي. مهما يحصل في الدقيقة الجاية، عايزك تسمعني بقول ده. إنت عملت الشغل.
 - **RAMI**: That's not what I asked for.  ·  ده مش اللي طلبته.
 - **ANCHOR**: No. It's what I've got.  ·  لأ. ده اللي عندي.
+
+### Path B, chapter 7: The Night After
+
+**Stage 71: Get the stairwell open** (extract; rifle)
+
+- **MUZN**: There's a light. Third floor.  ·  في نور. الدور التالت.
+- **RAMI**: Yeah.  ·  أيوه.
+- **MUZN**: Somebody's up there.  ·  في حد فوق.
+- **RAMI**: Door's chained from the inside.  ·  الباب متسلسل من جوه.
+- **MUZN**: Rami. We've got an hour of dark. Maybe.  ·  رامي. معانا ساعة ضلمة. يمكن.
+- **RAMI**: Then knock.  ·  يبقى نخبط.
+- **MAN**: Go away.  ·  امشوا من هنا.
+- **RAMI**: Open the door.  ·  افتح الباب.
+
+**Stage 72: Hold the lobby while they come down** (hold, 45s, 8m; rifle)
+
+- **MUZN**: He's coming down. Slow.  ·  بينزل. على مهله.
+- **RAMI**: How many.  ·  كام واحد.
+- **MUZN**: I don't know. I hear more than one.  ·  مش عارفة. سامعة أكتر من واحد.
+- **MAN**: The stairs. The bottom flight is gone.  ·  السلم. أخر قلبة منه مكسورة.
+- **RAMI**: Gone how.  ·  مكسورة إزاي.
+- **MAN**: Gone.  ·  مكسورة.
+- **MUZN**: Rami. The street.  ·  رامي. الشارع.
+- **RAMI**: I hear it.  ·  سامع.
+
+**Stage 73: Get them across the street** (extract; rifle)
+
+- **MUZN**: Go. Go, go.  ·  روح. روح، روح.
+- **MAN**: My sister.  ·  أختي.
+- **RAMI**: Walk.  ·  امشي.
+- **MAN**: She's not behind me.  ·  هي مش ورايا.
+- **MUZN**: Rami.  ·  رامي.
+- **RAMI**: Walk.  ·  امشي.
+- **MAN**: I'm not leaving her.  ·  مش هسيبها.
+- **RAMI**: Walk or stay. I can't carry two.  ·  امشي ولا استنى. مش هشيل اتنين.
+- *(silence, no answer)*
+
+### Path B, chapter 8: The Locked House
+
+**Stage 81: Find the house that's still locked** (extract; rifle)
+
+- **MUZN**: That one's locked.  ·  ده مقفول.
+- **RAMI**: Yeah.  ·  أيوه.
+- **MUZN**: Every other door on this street is open.  ·  كل باب في الشارع ده مفتوح.
+- **RAMI**: I know.  ·  عارف.
+- **MUZN**: So somebody's inside.  ·  يبقى في حد جوه.
+- **RAMI**: Or somebody locked it and left.  ·  أو حد قفله ومشي.
+- **MUZN**: There's a light.  ·  في نور.
+- **RAMI**: Then somebody's inside.  ·  يبقى في حد جوه.
+
+**Stage 82: Hold the door while it opens** (hold, 45s, 7m; rifle)
+
+- **MUZN**: Three bolts. Bolted from the inside.  ·  تلات حزقات. محزّق من جوه.
+- **RAMI**: Open it.  ·  افتحيه.
+- **MUZN**: It's not the bolts. Something's behind it.  ·  مش الحزقات. في حاجة ورا الباب.
+- **RAMI**: Move.  ·  ابعدي.
+- **MUZN**: Rami. There's a woman. She's not moving.  ·  رامي. في ست. مش بتتحرك.
+- **RAMI**: Is she breathing.  ·  بتتنفس؟
+- **MUZN**: I can't tell.  ·  مش عارفة.
+- *(silence, no answer)*
+
+**Stage 83: Get her out** (extract; pistol)
+
+- **MUZN**: Her arm.  ·  دراعها.
+- **RAMI**: I see it.  ·  شايف.
+- **MUZN**: That's old. That's weeks old.  ·  دي قديمة. دي من أسابيع.
+- **RAMI**: She's standing.  ·  وهي واقفة.
+- **MUZN**: People don't stand after that.  ·  الناس مبتقفش بعد كده.
+- **RAMI**: Help me get her up.  ·  ساعديني أشيلها.
+- **MUZN**: Where are we taking her.  ·  هنوديها فين.
+- **RAMI**: I don't know.  ·  مش عارف.
+- **RAMI**: Anchor. Anchor, this is Rami. Do you read. Over.  ·  أنكور. أنكور، أنا رامي. تسمعني؟ انتهى.
+- *(silence, no answer)*
 
 ## The frame: the cab
 
