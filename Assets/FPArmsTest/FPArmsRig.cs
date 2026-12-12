@@ -982,6 +982,58 @@ public class FPArmsRig : MonoBehaviour
     public float ViewmodelYaw = -4f;    // degrees, muzzle toward the crosshair
     public float ViewmodelRoll = 2f;
 
+    Transform[] aimPoseBones;
+    Quaternion[] idlePoseRotations;
+    bool aimPoseWasApplied;
+
+    void CacheAimPose()
+    {
+        if (!characterArms || !PoseInCode) return;
+        var bones = new[] {
+            Bone(anim, HumanBodyBones.RightUpperArm, "UpperArm.R"),
+            Bone(anim, HumanBodyBones.RightLowerArm, "LowerArm.R"), rightHand,
+            Bone(anim, HumanBodyBones.LeftUpperArm, "UpperArm.L"),
+            Bone(anim, HumanBodyBones.LeftLowerArm, "LowerArm.L"), HandBone(anim, "L")
+        };
+        foreach (var bone in bones) if (bone == null) return;
+        aimPoseBones = bones;
+        idlePoseRotations = new Quaternion[bones.Length];
+        for (int i = 0; i < bones.Length; i++) idlePoseRotations[i] = bones[i].localRotation;
+    }
+
+    // Run before the sight constraint. No sight, camera or grip changes: this only provides a
+    // bent pose to the existing constraint. Restore the exact hip rotations on release.
+    void ApplyAimArmPose(float blend)
+    {
+        if (aimPoseBones == null || (!aimPoseWasApplied && blend <= 0f)) return;
+        for (int i = 0; i < aimPoseBones.Length; i++) aimPoseBones[i].localRotation = idlePoseRotations[i];
+        aimPoseWasApplied = blend > 0f;
+        if (!aimPoseWasApplied) return;
+
+        Transform eye = cam.transform;
+        Transform rightWrist = aimPoseBones[2];
+        Transform leftWrist = aimPoseBones[5];
+        Vector3 hipWrist = eye.InverseTransformPoint(rightWrist.position);
+        Quaternion wristRotation = rightWrist.rotation;
+        Quaternion leftRotation = leftWrist.rotation;
+        Vector3 leftContact = weapon.InverseTransformPoint(leftWrist.position);
+        Vector3 shoulder = eye.InverseTransformPoint(aimPoseBones[0].position);
+        Vector3 retracted = shoulder + (hipWrist - shoulder) * 0.65f;
+        Vector3 wristTarget = Vector3.Lerp(hipWrist, retracted, blend);
+        Vector3 elbowPole = Vector3.Lerp(new Vector3(0.22f, -1f, 0f), new Vector3(0.65f, -1f, 0f), blend);
+        if (!PoseArm("R", eye.TransformPoint(wristTarget), eye.TransformDirection(elbowPole))) return;
+        rightWrist.rotation = wristRotation; // keep the mesh grip and device child rigid to the wrist
+        Vector3 leftPole = eye.TransformDirection(new Vector3(-0.65f, -1f, 0f));
+        PoseArm("L", weapon.TransformPoint(leftContact), leftPole);
+        leftWrist.rotation = leftRotation;
+
+        // Translate the bent rig as a unit so the wrist keeps the inherited lateral layout.
+        // The sight constraint then owns the final x/y alignment and roll.
+        const float aimedWristZ = 0.50f;
+        Vector3 composition = new Vector3(hipWrist.x, hipWrist.y, Mathf.Lerp(hipWrist.z, aimedWristZ, blend));
+        soldier.transform.position += eye.TransformPoint(composition) - rightWrist.position;
+    }
+
     void ApplyAimOffset()
     {
         if (soldier == null || !ready) return;
@@ -995,26 +1047,14 @@ public class FPArmsRig : MonoBehaviour
                        * ViewmodelScale;
         soldier.transform.localPosition = basePos + (Vector3.Lerp(hip, ads, aim) - hip) + offset;
         soldier.transform.localRotation = Quaternion.Euler(0f, ViewmodelYaw * (1f - aim), ViewmodelRoll * (1f - aim));
-        if (aim > 0.001f)
-        {
-            // RESERVED HOLE FOR THE AIMING ARM SOLVER. This call is here and its body is empty on purpose: the
-            // pose engineer's patch fills it in rather than cutting the hole itself, so the two changes cannot
-            // land on top of each other.
-            //
-            // The contract, in the order the frame is built:
-            //   - it runs after the aim's root rotation is set and BEFORE AimSight puts the sight on the axis,
-            //     so whatever it does to the hand and the elbow is constrained by the sight, not the other way;
-            //   - aim is 0 at the hip and 1 at full aim, and it is not called at all below 0.001;
-            //   - it may move the soldier and pose the arm bones. It must not slide the rig onto the view axis
-            //     or roll it about that axis: AimSight does both, immediately after this returns.
-            PoseAimingArm(aim);
-            AimSight(aim);
-        }
+        // THE AIMING ARM SOLVER, IN THE HOLE RESERVED FOR IT. It is called with aim 0 as well as 1, because
+        // that is how it puts the hip rotations back when the player releases the aim; it returns at once when
+        // there is nothing to restore. The sight constraint runs immediately after and owns the final x/y and
+        // the roll, so whatever this does to the hand and the elbow is constrained by the sight, not the other
+        // way round.
+        ApplyAimArmPose(aim);
+        if (aim > 0.001f) AimSight(aim);
     }
-
-    // The body is empty until the pose engineer's patch arrives. It is not a stub that returns a value or a
-    // flag - the caller does not read anything back, so a patch that only moves bones needs no other change.
-    void PoseAimingArm(float aim) { }
 
     // THE SIGHT GOES ON THE CROSSHAIR, NOT THE HAND.
     // Placing the hand at the middle of the frame left the weapon hanging to its right, because the hand is at the
@@ -1227,6 +1267,7 @@ public class FPArmsRig : MonoBehaviour
         {
             PoseRightGrip();
             PoseSupportArm();
+            CacheAimPose();
         }
         Debug.Log("FPARMS: weapon is a child of " + rightHand.name + ", grip on " + gripSource
             + ", palm to grip " + handToGrip.ToString("F3") + " m, wrist to grip " + wristToGrip.ToString("F3") + " m");
@@ -1516,6 +1557,14 @@ public class FPArmsRig : MonoBehaviour
                         + " weaponRoot " + w.ToString("F3") + " | handScale " + rightHand.lossyScale.ToString("F3")
                         + " weaponLocalScale " + weapon.localScale.ToString("F3")
                         + " weaponLocalPos " + weapon.localPosition.ToString("F3");
+                if (aimPoseBones != null)
+                {
+                    Vector3 shoulder = cam.transform.InverseTransformPoint(aimPoseBones[0].position);
+                    Vector3 elbow = cam.transform.InverseTransformPoint(aimPoseBones[1].position);
+                    sight += " | right shoulder " + shoulder.ToString("F3") + " elbow " + elbow.ToString("F3")
+                        + " | elbow angle " + Vector3.Angle(shoulder - elbow, h - elbow).ToString("F1") + " deg"
+                        + " | forearm vs sight " + Vector3.Angle(h - elbow, Vector3.forward).ToString("F1") + " deg";
+                }
                 var midKnuckle = characterArms ? PalmBone(anim, "R") : null;
                 if (midKnuckle != null)
                 {
