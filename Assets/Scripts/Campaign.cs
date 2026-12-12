@@ -38,9 +38,10 @@ public static class Campaign
     public struct Chapter
     {
         public string id;         // chapter_01: the cutscene in Resources/Cinematics
-        public string title;      // حارة العطارين
+        public string title;      // The Run
         public int map;           // index into Maps.All the chapter is played on
         public Stage[] stages;    // exactly three
+        public string next;       // the chapter that follows, by id; "" ends the story
     }
 
     // weapon indices are FpsGame's pack: 0 rifle, 1 pistol, 2 SMG, 3 shotgun, 4 knife, 5 sniper, 6 grease gun
@@ -115,10 +116,26 @@ public static class Campaign
             S("3", "Get to the bridge",                            Scenario.Extract, 0),
         }},
         // 6. The last ship. A box for everybody else, and a berth for his family.
-        new Chapter { id = "chapter_06", title = "The Ship", map = 4, stages = new[] {
+        new Chapter { id = "chapter_06", title = "The Ship", map = 4, next = "", stages = new[] {
             S("1", "Get below to the cold room",                   Scenario.Extract, 0),
             S("2", "Hold the corridor",                      Scenario.Defend,  2, waves: 2),
             S("3", "Get to the deck",                              Scenario.Extract, 1),
+        }},
+        // PATH B: he refuses the deal and stays. Two chapters of his own, then back in at chapter four.
+        // They sit after chapter six in the table because the table is not the play order any more: the
+        // play order is the `next` on each chapter, and chapter one decides it from the saved path.
+        //
+        // 7. The night after he refuses. A family behind a chained door, and the street takes one of them.
+        new Chapter { id = "chapter_07", title = "The Night After", map = 1, next = "chapter_08", stages = new[] {
+            S("1", "Get the stairwell open",                       Scenario.Extract, 0),
+            S("2", "Hold the lobby while they come down",     Scenario.Hold,    0, holdSeconds: 45f, radius: 8f),
+            S("3", "Get them across the street",                   Scenario.Extract, 0),
+        }},
+        // 8. The only locked house on a street of open ones, and the woman with the old bite.
+        new Chapter { id = "chapter_08", title = "The Locked House", map = 13, next = "chapter_04", stages = new[] {
+            S("1", "Find the house that's still locked",           Scenario.Extract, 0),
+            S("2", "Hold the door while it opens",            Scenario.Hold,    0, holdSeconds: 45f, radius: 7f),
+            S("3", "Get her out",                                  Scenario.Extract, 1),
         }},
     };
 
@@ -126,6 +143,22 @@ public static class Campaign
     // next chapter's map and the boot that follows has to know where the story was.
     public const string PrefChapter = "bl_campaign_ch";
     public static int Resume = -1;
+
+    // Which path he took at the end of chapter one. 0, the default, is the deal: his family keeps the
+    // berth and he works for it. 1 is the refusal: he stays, they sail, and the story is about the
+    // people around him instead. One number, saved, read once when chapter one ends.
+    public const string PrefPath = "bl_story_path";
+    public static bool PathB { get { return PlayerPrefs.GetInt(PrefPath, 0) == 1; } }
+
+    // The decision itself. Whatever asks the question calls this once, at the end of chapter one, and
+    // the next chapter is picked from it. Nothing in chapter one's own lines answers it: he reads the
+    // terms back on the radio and never says yes.
+    public static void SetPath(bool refuse)
+    {
+        PlayerPrefs.SetInt(PrefPath, refuse ? 1 : 0);
+        PlayerPrefs.Save();
+        Debug.Log("CAMPAIGN: the deal at the end of chapter one: " + (refuse ? "refused, path B" : "taken, path A"));
+    }
 
     public static bool Running { get; private set; }
     public static int Index { get; private set; }        // which chapter
@@ -188,8 +221,8 @@ public static class Campaign
     // stored and the caller reloads onto its map; the boot after that reload reads Resume.
     public static int Finish()
     {
-        int next = Index + 1;
-        if (next >= All.Length)
+        int next = NextIndex();
+        if (next < 0)
         {
             PlayerPrefs.SetInt(PrefChapter, 0); PlayerPrefs.Save(); Stop();
             Debug.Log("CAMPAIGN: the story is finished, progress back to chapter 1");
@@ -197,9 +230,21 @@ public static class Campaign
         }
         PlayerPrefs.SetInt(PrefChapter, next); PlayerPrefs.Save();
         Resume = next;
-        Debug.Log("CAMPAIGN: chapter " + (Index + 1) + " done, next is " + (next + 1) + " " + All[next].title
+        Debug.Log("CAMPAIGN: " + Active.id + " done, next is " + All[next].id + " " + All[next].title
                   + " on " + Maps.Name(All[next].map));
         return next;
+    }
+
+    // Which chapter follows the one that just ended. Chapter one is the branch: refusing the deal sends
+    // him into path B's own two chapters instead of the road, and path B comes back in at chapter four.
+    // Every other chapter says it outright in `next`, and an empty one ends the story.
+    static int NextIndex()
+    {
+        string id = Active.id == "chapter_01" ? (PathB ? "chapter_07" : "chapter_02") : Active.next;
+        if (string.IsNullOrEmpty(id)) return -1;
+        for (int i = 0; i < All.Length; i++) if (All[i].id == id) return i;
+        Debug.LogWarning("CAMPAIGN: " + Active.id + " points at " + id + ", which is not a chapter");
+        return -1;
     }
 
     // The active sub-stage as the flat shape the rest of the game already reads: Mission.Cur, the HUD

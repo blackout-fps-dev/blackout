@@ -16,6 +16,7 @@ public static class SaveVersion
 
     static readonly string[] StoryKeys = {
         Campaign.PrefChapter,                                 // "bl_campaign_ch": the open chapter
+        Campaign.PrefPath,                                    // "bl_story_path": which branch he took
         FpsGame.PrefStoryStage, FpsGame.PrefStoryBeat, FpsGame.PrefStorySec,   // the director's checkpoint
         "bl_intro_seen",                                      // the intro's content changes with the story
         "bl_weapon",                                          // the campaign's starting weapon

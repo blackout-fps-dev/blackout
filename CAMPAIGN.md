@@ -43,9 +43,10 @@ riding on the work. Path B's player has already lost them, has nothing to win, a
 anyway, because the people around him have not lost everything yet. The last chapter has to
 land differently for a man with nothing left to lose, and it does it with the same stages.
 
-Path B is data today and not yet wired into the campaign table: the stages are in
-`stages.json` as 71 to 83 and nothing starts them. Wiring it needs a `next` on the chapter and
-one saved flag.
+The branch is wired: `Campaign.SetPath(true)` saves one flag (`bl_story_path`), every chapter
+carries the id of the chapter after it in `next`, and chapter one is the only one that decides
+from the flag, which is why nothing in its dialogue has to say yes. Chapter eight's `next` is
+chapter four, so the two paths meet there without a scene.
 
 ## The radio call
 
