@@ -57,6 +57,24 @@ public static class FPArmsShots
             // weapon sitting low and right leaves the frame entirely.
             rig.PoseForShot(true);
             if (!Shoot(cam, rig.ViewCamera, "ads", cam.fieldOfView, log)) failures++; else shots++;
+
+            // A THREE-QUARTER VIEW OF THE HANDS. The first-person frame shows the weapon but not the grip: the
+            // hand is on the far side of the receiver from the eye. This camera stands behind the player's right
+            // shoulder and looks down at the hands, so the grip is the thing in the middle of the picture.
+            // The legs and head are collapsed in the first-person body on purpose, so this shows arms, torso and
+            // weapon - which is exactly the part the grip question is about.
+            {
+                var tpGo = new GameObject("FP_ThreeQuarterCam");
+                var tp = tpGo.AddComponent<Camera>();
+                tp.fieldOfView = 40f;
+                tp.cullingMask = ~0;
+                Vector3 eye = cam.transform.position;
+                Vector3 fwd = cam.transform.forward, right = cam.transform.right, up = cam.transform.up;
+                tp.transform.position = eye + right * 0.75f - fwd * 0.35f + up * 0.30f;
+                tp.transform.LookAt(eye + fwd * 0.45f + up * -0.12f);
+                if (ShootPlain(tp, "threequarter", log)) shots++; else failures++;
+                UnityEngine.Object.DestroyImmediate(tpGo);
+            }
         }
         catch (Exception e)
         {
@@ -165,4 +183,43 @@ public static class FPArmsShots
         }
         return px.Length > 0 ? (float)lit / px.Length : 0f;
     }
+
+    // A frame with no gate attached: this one exists so a person can look at the grip, not so a number can be
+    // measured on it. Same camera settings as the others so the two are comparable.
+    static bool ShootPlain(Camera cam, string label, StringBuilder log)
+    {
+        RenderTexture rt = null;
+        try
+        {
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.10f, 0.12f, 0.15f);
+            cam.aspect = (float)W / H;
+            rt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            rt.Create();
+            cam.targetTexture = rt;
+            cam.Render();
+            RenderTexture.active = rt;
+            var tex = new Texture2D(W, H, TextureFormat.RGB24, false, false);
+            tex.ReadPixels(new Rect(0, 0, W, H), 0, 0);
+            tex.Apply();
+            byte[] png = tex.EncodeToPNG();
+            string path = OutDir + "/" + label + ".png";
+            File.WriteAllBytes(path, png);
+            float lit = LitFraction(tex, cam.backgroundColor);
+            log.AppendLine("SHOTS " + path + " " + W + "x" + H + " fov=" + cam.fieldOfView.ToString("F0")
+                         + " bytes=" + png.Length + " non-background=" + (lit * 100f).ToString("F1") + "%");
+            UnityEngine.Object.DestroyImmediate(tex);
+            return lit >= BlankFraction;
+        }
+        catch (System.Exception e)
+        {
+            log.AppendLine("SHOTS FAILED: three-quarter frame: " + e.Message);
+            return false;
+        }
+        finally
+        {
+            if (rt != null) { cam.targetTexture = null; rt.Release(); UnityEngine.Object.DestroyImmediate(rt); }
+        }
+    }
+
 }
