@@ -410,6 +410,27 @@ public class FPArmsRig : MonoBehaviour
             }
         }
 
+        // AN ARM CUT FROM A FULL BODY IS STILL ANCHORED WHERE THAT BODY WAS.
+        // The cut mesh keeps the skeleton's positions, so its shoulder arrives 1.2 m above the origin while the
+        // camera is at the origin. An IK target in front of the eye was then 1.3 m away from a shoulder, and the
+        // arm reaches 0.40 m: the solve stopped short and the hand landed at y +0.807 in camera space instead of
+        // -0.094, which put the weapon off the right edge of the frame. The shoulder is what the arm hangs from,
+        // so the shoulder is what goes next to the lens.
+        if (ArmsOnly && characterArms)
+        {
+            var shoulder = Bone(anim, HumanBodyBones.RightUpperArm, "UpperArm.R");
+            if (shoulder != null)
+            {
+                Vector3 shLocal = soldier.transform.InverseTransformPoint(shoulder.position);
+                Vector3 scaled = Vector3.Scale(shLocal, soldier.transform.localScale);
+                soldier.transform.localPosition = -scaled + new Vector3(0.10f, -0.06f, -0.05f);
+                Debug.Log("FPARMS: arms anchored by the right shoulder, which was " + scaled.ToString("F3")
+                        + " m from the model origin; shoulder now at "
+                        + cam.transform.InverseTransformPoint(shoulder.position).ToString("F3") + " in camera space");
+            }
+            else problems.Add("the cut arms have no right upper arm bone, so the arm cannot be anchored at the shoulder");
+        }
+
         // the legs and the head are collapsed rather than hidden: one skinned mesh cannot be cut, and a
         // shin drawn at the bottom of the frame reads as a second person in the shot
         if (!ArmsOnly)
