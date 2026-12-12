@@ -22,7 +22,7 @@ public static class Campaign
     // for a map that was built in code.
     public struct Stage
     {
-        public string id;         // م١ / م٢ / م٣
+        public string id;         // "1".."3", the sub-stage within its chapter
         public string objective;  // the line the story document gives, Arabic, shown on the HUD
         public Scenario kind;
         public int kills;         // assault: men to put down in this sub-stage
@@ -53,18 +53,19 @@ public static class Campaign
 
     // The six chapters, in the order the story tells them.
     //
-    // map is which map the chapter is played on TODAY. Chapters two, five and six name places that have
-    // no map of their own yet (the old ice factory, the Wardian tunnels, Daheila port), so they play on
-    // the closest thing that exists: the port quay, the metro (the only map under the ground) and the
-    // depot (container rows and a gate). When the real maps are built, the number changes and nothing
-    // else in this file does.
-    // THE NORTHERN FRONTIER: six missions, in the order the player lives them.
+    // map is which map the chapter is played on TODAY. None of the six chapters has a map of its own
+    // yet, so each plays on the closest thing that exists: the street, the depot (container rows and a
+    // gate), the district, the building, the garage, and the metro - the only map under the ground,
+    // standing in for the ship's lower decks. When the real maps are built, the number changes and
+    // nothing else in this file does.
+    // BLACKOUT: six chapters, in the order the player lives them.
     //
-    // Rami's four and Marwan's two, interleaved the way the document tells them: the last night in
-    // Ostervik opens the game and the rest is what the interrogation pulls out of him. Two fictional
-    // countries over one dam, one squad, and a betrayal inside it.
+    // A former soldier, a family held aboard the last ship, exactly one companion, and a relief team
+    // on the radio he can call in at a price. Chapter one is a cold open: the game starts with him
+    // already running, and the deal is delivered by the radio mid-run rather than by a scene. He does
+    // not see his family until the story is over.
     //
-    // The stage id is derived, not stored: chapter c, sub-stage n is stageId (c+1)*10 + n, so chapter
+    // The stage id is derived, not stored: chapter_0c, sub-stage n is stageId c*10 + n, so chapter
     // one is 11/12/13 and chapter six is 61/62/63. That is the number the story data in
     // Resources/Story/stages.json is keyed on, and FpsGame.Story starts the matching stage when the
     // campaign moves into a sub-stage.
@@ -74,41 +75,42 @@ public static class Campaign
     // map branch changes this number and nothing else in this file.
     public static readonly Chapter[] All = new Chapter[]
     {
-        // 1. Ostervik, the metro. The night the operation failed. Played first, told last.
-        new Chapter { id = "chapter_01", title = "Last Night, Ostervik", map = 4, stages = new[] {
-            S("1", "Reach the lower platform",                     Scenario.Extract, 2),
-            S("2", "Hold the shaft while the squad crosses", Scenario.Hold, 2, holdSeconds: 40f, radius: 8f),
-            S("3", "Take the tape and get to the last vent", Scenario.Extract, 2),
+        // 1. The cold open. No prologue, no title card: he is already running, and the deal is said
+        // out loud on the radio while he runs. The city, the boulevard, the underpass, the truck.
+        new Chapter { id = "chapter_01", title = "The Run", map = 1, stages = new[] {
+            S("1", "Get off the boulevard",                        Scenario.Extract, 0),
+            S("2", "Hold the underpass",                    Scenario.Hold,    0, holdSeconds: 40f, radius: 8f),
+            S("3", "Reach the pick-up",                             Scenario.Extract, 0),
         }},
-        // 2. Wadi al-Ramad, the desert road. Rami's first day with the squad.
-        new Chapter { id = "chapter_02", title = "Wadi al-Ramad", map = 1, stages = new[] {
-            S("1", "Get to the mortar position",                     Scenario.Extract, 0),
-            S("2", "Silence the gun on the ridge",             Scenario.Assault, 0, kills: 12),
-            S("3", "Get off the road before it is cut", Scenario.Extract, 0),
+        // 2. The road out. The checkpoint nobody came back through, the gate, the relay.
+        new Chapter { id = "chapter_02", title = "The Road to Fajr Base", map = 10, stages = new[] {
+            S("1", "Open the checkpoint gate",                     Scenario.Extract, 0),
+            S("2", "Hold the gate",                         Scenario.Hold,    3, holdSeconds: 40f, radius: 9f),
+            S("3", "Get to the relay",                             Scenario.Extract, 0),
         }},
-        // 3. Fajr Base. The armour, the charges, the gate, the container.
-        new Chapter { id = "chapter_03", title = "Fajr Base", map = 10, stages = new[] {
-            S("1", "Get inside the wire", Scenario.Extract, 0),
-            S("2", "Open the container and take the manifest",                     Scenario.Hold,    0, holdSeconds: 40f, radius: 9f),
-            S("3", "Reach the gate before the charges go", Scenario.Extract, 0),
+        // 3. The valley the army wrote off. The woman who was bitten and did not turn.
+        new Chapter { id = "chapter_03", title = "Wadi al-Ramad", map = 13, stages = new[] {
+            S("1", "Find the locked house",                        Scenario.Extract, 0),
+            S("2", "Hold the stairwell",                     Scenario.Hold,    0, holdSeconds: 45f, radius: 8f),
+            S("3", "Carry her to the ridge",                       Scenario.Extract, 1),
         }},
-        // 4. Sarmad. The intelligence building, the server, the file dated before the plan.
+        // 4. The town that went quiet on purpose. Why she did not turn, in a dead doctor's writing.
         new Chapter { id = "chapter_04", title = "Sarmad", map = 11, stages = new[] {
-            S("1", "Climb to the server floor",                 Scenario.Extract, 4),
-            S("2", "Hold the stairwell while the file copies",                      Scenario.Defend,  0, waves: 2),
-            S("3", "Get down the facade before the floor goes", Scenario.Extract, 4),
+            S("1", "Get into the clinic",                          Scenario.Extract, 0),
+            S("2", "Hold the clinic",                        Scenario.Defend,  3, waves: 2),
+            S("3", "Get out before the town wakes",                Scenario.Extract, 0),
         }},
-        // 5. Marwan, the dam. The same war from the other side.
-        new Chapter { id = "chapter_05", title = "Marwan, the Dam", map = 13, stages = new[] {
-            S("1", "Reach the pump room",                  Scenario.Extract, 0),
-            S("2", "Hold the pump room",                         Scenario.Hold,    0, holdSeconds: 50f, radius: 9f),
-            S("3", "Get the families across the bridge",             Scenario.Extract, 0),
+        // 5. The pump station under the dam. The sample, and a garrison nobody relieved.
+        new Chapter { id = "chapter_05", title = "The Dam", map = 8, stages = new[] {
+            S("1", "Reach the pump room",                          Scenario.Extract, 0),
+            S("2", "Hold the pump room",                     Scenario.Hold,    0, holdSeconds: 50f, radius: 9f),
+            S("3", "Get to the bridge",                            Scenario.Extract, 0),
         }},
-        // 6. Marwan, the tunnel. The same night as chapter one, from below.
-        new Chapter { id = "chapter_06", title = "Marwan, the Tunnel", map = 8, stages = new[] {
-            S("1", "Stop the convoy",                  Scenario.Assault, 0, kills: 12),
-            S("2", "Hold the tunnel mouth",                  Scenario.Hold,    0, holdSeconds: 45f, radius: 8f),
-            S("3", "Take the driver out through the service duct",               Scenario.Extract, 0),
+        // 6. The last ship. A box for everybody else, and a berth for his family.
+        new Chapter { id = "chapter_06", title = "The Ship", map = 4, stages = new[] {
+            S("1", "Get below to the cold room",                   Scenario.Extract, 0),
+            S("2", "Hold the corridor",                      Scenario.Defend,  2, waves: 2),
+            S("3", "Get to the deck",                              Scenario.Extract, 1),
         }},
     };
 

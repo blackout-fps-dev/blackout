@@ -11,7 +11,8 @@ public static class SaveVersion
 {
     public const string Key = "bl_save_v";
     // 1 = the Alexandria story (six chapters, three stages each). 2 = the military campaign.
-    public const int Current = 2;
+    // 3 = the outbreak: a former soldier, his family, one companion, and the radio.
+    public const int Current = 3;
 
     static readonly string[] StoryKeys = {
         Campaign.PrefChapter,                                 // "bl_campaign_ch": the open chapter

@@ -1,78 +1,123 @@
-# THE FRAME - the tapes
+# THE FRAME - the cab
 
-A room, a machine, a voice, and a pair of hands. Nothing else is built: no other character is on
-screen, no interrogation, no cell. It is the cheapest frame the campaign can have and the one that
-carries the mystery.
+A truck cab, parked, at night. One cab light, one radio set, one pair of hands on the wheel, and a
+voice. Nothing else is on screen and the camera never leaves the cab. It is the cheapest frame the
+campaign can have, and it is the same asset as the mechanic: the voice in the frame is the voice
+that answers every call in the game.
 
-## Who is on the tape, and why
+## Who the voice is
 
-**Major Azmi**, and he is not a new character: he is already in the cast and already speaks in the
-mission data, on the radio, in chapter three, where he orders the squad to burn the container and
-then to walk away from it.
+**ANCHOR** - the relief team's controller. A woman's voice, a callsign and nothing else: no name,
+no face, no model, never on screen, never in the same room as the player.
 
-Why him and not an anonymous voice:
+Why it is a voice and not a character:
 
-1. It costs nothing. One voice, already cast, already written, already recorded for the missions.
-2. The mystery answers itself without a line of exposition. The player hears the tape voice in the
-   frame and the radio voice in chapter three and puts them together before the story says so.
-3. It makes the frame evidence rather than atmosphere. The tapes are his own recordings, both sides
-   of the war, and the last one is the reason the story exists.
+1. It costs nothing to build and one actor to record. Every line she says in the frame is a line
+   the radio system already has to play in the missions.
+2. The player has to trust her by chapter six, and trust built over a radio is the cheapest trust
+   in games: he hears her ask him to do things, he calls her and she comes, and the cost of her
+   coming is always on him.
+3. She is the institution, and the institution is what decides in chapter six. If she had a face
+   the ending would be about a person. With a voice it is about the deal he took in the first
+   minute.
 
-## Why Rami is in the room
+She is not new in the sense that matters: the player meets her before the first line of the
+campaign is over, on the same channel, in the middle of a firefight. The frame is where he gets to
+ask her the questions he cannot ask while running.
 
-He kept the tapes. Every tape in the game was meant to be played once and destroyed, and he kept
-six. The room is where he goes to decide what to do with the last one. That is his crime and it
-needs no court: he disobeyed the one order the army never forgives, which is to forget.
+## Why he is in the cab
 
-## The seven scenes
+He is the only one awake. Muzn sleeps in the passenger seat with the rifle across her knees, the
+woman from the wadi is in the back under a blanket, and the box is on the seat between them. The
+cab is the only place in the campaign where he is not being shot at and not being told what to do,
+and it is the only place he can ask about his family.
 
-Every one is a room, a lamp, a machine and a window. The camera never leaves the room. It is built
-from what the project already has: a table, a lamp, a window frame, and a texture for the tape.
+## The six scenes
 
-**F1 - cold open, 75 s**
-0-12 the window: a city with no lights, one street lamp flickering.
-12-30 the table: six tapes in a row, five snapped, one whole.
-30-45 a hand puts the whole tape into the machine.
-45-60 AZMI, on tape: "If you are hearing this, the operation failed and you are still alive.
-        That is not a compliment."
-60-75 the machine runs. Cut to the title.
+Every one is the same cab, the same blocking, the same light, the same audio. The camera does not
+move except to settle, and it does not leave the cab. There is no frame scene before chapter one:
+the game opens with him already running.
 
-**F2 - after chapter one, 25 s**
-The machine. AZMI: "Tape two. The convoy enters the open road at first light. You will not be
-told which road until you are on it." The hand takes the tape out and snaps it.
+**F1 - after chapter one, 40 s**
+The cab, engine off. Radio hiss, then ANCHOR.
+- ANCHOR: "They're aboard. Your wife asked me for your name twice. I gave it to her twice."
+- ANCHOR: "Nine days of water. After that the ship is a boat with too many people on it."
+- RAMI: "Then I'd better be quick."
+- ANCHOR: "That's the first thing you've said that I believe."
+Cut to black.
 
-**F3 - after chapter two, 25 s**
-AZMI: "Tape three. The base is being abandoned. The charges are already armed. Whatever you find
-in the container, you sign for it." A pause. The tape is snapped.
+**F2 - after chapter two, 30 s**
+- ANCHOR: "The team is four people and a drone. When you call, we come, and everything in that
+  valley hears us come."
+- RAMI: "Then I'll call once."
+- ANCHOR: "Call twice if you have to. I'd rather lose the valley than lose the man in it."
+- RAMI: "Don't say that to me."
+- ANCHOR: "I'm saying it so you'll call."
 
-**F4 - after chapter three, 30 s**
-AZMI: "Tape four. The file is on nine. The fire is on six." Then, quieter, the line that is not a
-brief: "Nobody is coming for you. That is the design." The hand stops before it snaps this one,
-and puts it down whole. The first crack in him.
+**F3 - after chapter three, 35 s**
+The box on the seat. The blanket in the back does not move.
+- ANCHOR: "Command asked me for her weight."
+- RAMI: "What did you tell them?"
+- ANCHOR: "I told them I didn't weigh her."
+- RAMI: "And what did they say?"
+- ANCHOR: "They said weigh her."
+- RAMI: "Then I'm not bringing her to you."
+- ANCHOR: "You're bringing her to the ship. That's not the same thing, and you know it, or you'd
+  have hung up."
 
-**F5 - after chapter four, 30 s**
-Not a brief. The Brigades' own radio, recorded off the air: NAZIR, "Nobody crosses tonight."
-MARWAN, "There are families on it." The player hears the other side for the first time, on the
-same machine, in the same room. The hand does not snap this one either.
+**F4 - after chapter four, 35 s**
+The cab light flickers once, on its own.
+- ANCHOR: "Nine is the pump station under the dam. It runs the cold line for half the province."
+- RAMI: "You told me the source was a rumour."
+- ANCHOR: "I was told it was a rumour. I've been telling you what I was told."
+- RAMI: "Say the next part."
+- ANCHOR: "The next part is that I've got a dead doctor's handwriting in front of me and a woman
+  in your back seat, and I have to send both to a captain who is going to ask me why."
+- RAMI: "Then lie to him."
+- ANCHOR: "I've been lying to him since the boulevard."
 
-**F6 - after chapter five, 25 s**
-The tunnel traffic: NAZIR, "Hold the mouth of the tunnel." MARWAN, "Who called us?"
-NAZIR, "Nobody called us." The hand stops the machine. No tape is destroyed.
+**F5 - after chapter five, 40 s**
+The dam, heard through the radio and the floor of the cab, whichever the mission ended with.
+- ANCHOR: "The garrison's off the air. The sergeant's last transmission was your name and a
+  number."
+- RAMI: "What number?"
+- ANCHOR: "The spillway. He wanted it on the record that somebody else opened it."
+- RAMI: "Somebody else did."
+- ANCHOR: "That's what I'll write."
+- RAMI: "Write what happened."
+- ANCHOR: "I write what gets the box on the ship. Those were the same sentence until tonight."
 
-**F7 - the last tape, 70 s**
-The machine. AZMI, not briefing anybody: "The convoy was never the target. It was the proof that
-the convoy could be stopped. Let them cross and the road stays open." A pause. "You were the
-proof, sergeant."
-The hand on the machine. The player chooses: keep the tape or run it through the magnet.
-- Keep: the tape goes into the pocket, the lamp goes off, the room goes dark, and the city outside
-  is silent. One line of text: "Nobody saw that."
-- Burn: the tape runs and the voice comes apart, and the last thing heard is his own name.
+**F6 - after chapter six, 50 s**
+The cab, empty of Muzn. The box is gone from the seat. The radio is on.
+- ANCHOR: "The box is in the cold room. The captain signed for it himself."
+- RAMI: "And my family?"
+- ANCHOR: "On the deck, waiting for you to come up."
+- RAMI: "Why?"
+- ANCHOR: "Because you did the work. Because I signed a berth and I don't take signatures back.
+  Pick whichever one lets you sleep."
+- RAMI: "I'll take the first one."
+- ANCHOR: "Good. So would I."
+Then the one shot that is not the cab, six seconds: two figures at a rail, backs to the camera, no
+faces, no animation, dawn on the water. Then black.
+
+## The end states
+
+Three, and all three are one flag plus the text over the black:
+
+1. **The box and the family.** He went to the deck and Muzn got the box below. Berth kept, sample
+   delivered. The best ending and the hardest to reach, because the player has to trust her with
+   the box and walk away from it.
+2. **The box only.** He stayed with the box. The sample is aboard and his family is not. The ship
+   sails. He is on it.
+3. **The family only.** He went up with the box still in his hands. His family is aboard and the
+   cold room is empty. Whatever the ship does next, it does without an answer.
 
 ## Why it is cheap
 
-- One set: a room. No crowd, no exterior, no weather.
-- One voice: Azmi, already in the cast.
-- One prop: the tapes and the machine.
-- Two states at the end: kept or erased. That is the only branch, and it is a flag.
-- Deterministic: every scene is absolute seconds on one machine, so the capture pass gets the same
-  frames every run.
+- One set: a truck cab. A seat, a wheel, a radio, a lamp, a windscreen.
+- One voice, already needed for the call-in mechanic. The frame adds no actor the missions do not
+  already have.
+- One prop: the radio. The box and the blanket are set dressing, not mechanics.
+- One moving part: the cab light flickering in F4.
+- Deterministic: every scene is absolute seconds on one camera in one place, so the capture pass
+  gets the same frames every run, and the only branch is the flag at the end.
