@@ -9,6 +9,14 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
 {
     // this branch exists to photograph the street block and nothing else
     public const bool BlackoutCityOnly = true;
+
+    // THE RIG TEST IS A DIFFERENT APP, AND THIS IS THE ONLY PLACE THAT DECIDES THE PACKAGE.
+    // BuildScript is an IPreprocessBuildWithReport, so OnPreprocessBuild runs inside every build and
+    // calls ApplySettings, which writes the package. Setting it in the build entry point was therefore
+    // always overwritten a moment later: the log printed "package is com.sostawy.rigtest" after the
+    // build, and the apk came out as com.sostawy.fps five times. The flag is read here, where the
+    // package is actually written.
+    static bool rigTest;
     public int callbackOrder { get { return 0; } }
     public void OnPreprocessBuild(BuildReport report)
     {
@@ -481,6 +489,8 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
             appId += "." + FeelConfig.Variant;
             product += " " + FeelConfig.Variant;
         }
+        // the rig test installs beside BLACKOUT and must never share its package
+        if (rigTest) { appId = "com.sostawy.rigtest"; product = "Rig Test"; }
         PlayerSettings.productName = product;
         PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, appId);
         Debug.Log("FEEL: variant " + FeelConfig.Variant + " gravity " + FeelConfig.Gravity + " package " + appId);
@@ -804,6 +814,8 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
     // inside is com.sostawy.rigtest, so the phone treats it as a different app.
     public static void BuildRigTest()
     {
+        // set before Prepare and before the build, because OnPreprocessBuild runs ApplySettings again
+        rigTest = true;
         Prepare();
         // THE PACKAGE NAME IS THE WHOLE POINT OF THIS BUILD. The obsolete BuildTargetGroup overload was
         // used first and it did nothing: the apk that came out was still com.sostawy.fps, which installs
