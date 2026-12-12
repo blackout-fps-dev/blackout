@@ -225,7 +225,7 @@ jobs:
       # run this morning, and a picture is what the work needs. Turn it back on when there is something worth
       # installing.
       - name: the viewmodel apk
-        if: ${{ false }}
+        if: ${{ true }}   # on for the signing proof: the APK has to exist before a fingerprint can be read from it
         timeout-minutes: 75
         env:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
