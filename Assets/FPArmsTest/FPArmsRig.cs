@@ -45,7 +45,17 @@ public class FPArmsRig : MonoBehaviour
     // WHERE THE HAND GOES WHEN AIMING. The sights come to the middle of the picture, so the hand does too. This
     // was missing and it is why the aiming frame had no weapon in it: the fov narrowed, which magnifies the
     // picture around its centre, and a weapon sitting low and right simply left the frame.
-    public float AdsForward = 0.55f, AdsAtX = 0.50f, AdsAtY = 0.44f;
+    // THE ARM IS POSED IN CODE, NOT BY A CLIP.
+    //
+    // Everything tonight went through a Mixamo clip, an avatar and an AnimatorController, and every one of those
+    // links failed in a different place - the clip would not import, the controller would not be written, the
+    // check session and the phone were not even running the same asset. A viewmodel does not need any of it for a
+    // still weapon hold: two bone lengths, a hand target and a pole direction solve the shoulder and the elbow
+    // exactly, and the same arithmetic runs in the check session and on the phone because it reads nothing but
+    // the bones. What is lost is animation - no breathing, no recoil, no reload - until a clip works.
+    //
+    // Set this false to go back to the clip path; the controller is still built either way.
+    public bool PoseInCode = true;
 
     Camera cam;
     GameObject soldier;
@@ -134,7 +144,7 @@ public class FPArmsRig : MonoBehaviour
         // frame is empty either way if the rig gives up here, and an empty frame tells nobody which part is
         // missing. So the rig carries on without a controller and says so.
         if (ctrl == null) problems.Add("Resources/FPArms/FPArms.controller is missing, the arms will not animate");
-        if (ctrl != null) anim.runtimeAnimatorController = ctrl;
+        if (ctrl != null && !PoseInCode) anim.runtimeAnimatorController = ctrl;
         anim.applyRootMotion = false;
         anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
 
@@ -174,6 +184,7 @@ public class FPArmsRig : MonoBehaviour
         // the rest pose the model was imported in.
         // with no controller there is nothing to play, and Animator.Play on an empty animator only logs
         if (anim.runtimeAnimatorController != null) { anim.Play("idle", 0, 0f); anim.Update(0f); }
+        if (PoseInCode) PoseArms();
         PlaceHand();
         ready = true;
         Debug.Log("FPARMS: soldier up, scale " + modelScale.ToString("F3") + " (measured " + modelHeight.ToString("F2")
@@ -191,6 +202,72 @@ public class FPArmsRig : MonoBehaviour
         float halfH = depth * Mathf.Tan(fov * 0.5f * Mathf.Deg2Rad);
         float halfW = halfH * TargetAspect;
         return new Vector3((atX - 0.5f) * 2f * halfW, (atY - 0.5f) * 2f * halfH, depth);
+    }
+
+    // TWO BONE IK, IN THE OPEN. Shoulder and hand are known, the two bone lengths are measured off the rig, and
+    // the elbow is the third point of the triangle. Nothing here reads the rest pose or a bind matrix, which is
+    // why it does not care what the model was imported as.
+    void PoseArms()
+    {
+        Vector3 want = cam.transform.TransformPoint(HandPoint(HandForward));
+        if (!PoseArm(HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand, want, Vector3.down))
+            problems.Add("the right arm could not be posed, the shoulder or elbow bone is missing");
+
+        // the palm faces the way the weapon points: the wrist-to-knuckles line is put on the view axis, so the
+        // hand grips a weapon that runs forward instead of across the hand
+        var palm = anim.GetBoneTransform(HumanBodyBones.RightMiddleProximal);
+        if (palm != null && rightHand != null)
+        {
+            Vector3 g = palm.position - rightHand.position;
+            if (g.sqrMagnitude > 1e-6f) rightHand.rotation = Quaternion.FromToRotation(g, cam.transform.forward) * rightHand.rotation;
+        }
+        Debug.Log("FPARMS: arms posed in code, no controller used; right hand "
+                + cam.transform.InverseTransformPoint(rightHand.position).ToString("F3"));
+    }
+
+    // the support hand goes onto the weapon once the weapon exists, so this runs after BuildWeapon
+    void PoseSupportArm()
+    {
+        if (weapon == null || gunGrip == null || gunMuzzle == null) return;
+        Vector3 l = Vector3.Lerp(gunGrip.position, gunMuzzle.position, 0.45f) + Vector3.down * 0.02f;
+        PoseArm(HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand, l, Vector3.down + Vector3.left);
+    }
+
+    bool PoseArm(HumanBodyBones upper, HumanBodyBones lower, HumanBodyBones handBone, Vector3 target, Vector3 poleHint)
+    {
+        var up = anim.GetBoneTransform(upper);
+        var lo = anim.GetBoneTransform(lower);
+        var hd = anim.GetBoneTransform(handBone);
+        if (up == null || lo == null || hd == null) return false;
+
+        float l1 = Vector3.Distance(up.position, lo.position);
+        float l2 = Vector3.Distance(lo.position, hd.position);
+        Vector3 s = up.position;
+        Vector3 dir = target - s;
+        if (dir.sqrMagnitude < 1e-6f || l1 < 1e-4f || l2 < 1e-4f) return false;
+
+        float d = Mathf.Clamp(dir.magnitude, Mathf.Abs(l1 - l2) + 0.001f, l1 + l2 - 0.001f);
+        Vector3 axis = dir.normalized;
+        float a = (l1 * l1 - l2 * l2 + d * d) / (2f * d);
+        float hgt = Mathf.Sqrt(Mathf.Max(0f, l1 * l1 - a * a));
+        Vector3 pole = Vector3.ProjectOnPlane(poleHint, axis);
+        if (pole.sqrMagnitude < 1e-4f) pole = Vector3.ProjectOnPlane(Vector3.forward, axis);
+        if (pole.sqrMagnitude < 1e-4f) return false;
+        Vector3 elbow = s + axis * a + pole.normalized * hgt;
+
+        AimBone(up, lo, elbow);
+        AimBone(lo, hd, target);
+        return true;
+    }
+
+    // turn a bone so the line to its child points at the target. World space, so the rest orientation of the
+    // bone is irrelevant - which is the whole reason this works on a rig nobody has checked.
+    static void AimBone(Transform bone, Transform child, Vector3 target)
+    {
+        Vector3 cur = child.position - bone.position;
+        Vector3 want = target - bone.position;
+        if (cur.sqrMagnitude < 1e-8f || want.sqrMagnitude < 1e-8f) return;
+        bone.rotation = Quaternion.FromToRotation(cur, want) * bone.rotation;
     }
 
     // the soldier slides until the right hand sits where a viewmodel's hand belongs: in front of the eye,
@@ -269,6 +346,7 @@ public class FPArmsRig : MonoBehaviour
         handToGrip = Vector3.Distance(palmPoint, gunGrip.position);
         wristToGrip = Vector3.Distance(rightHand.position, gunGrip.position);
         gripSource = palmBone != null ? "palm " + palmBone.name + " blend " + PalmBlend.ToString("F2") : "wrist + forward 0.07 m";
+        if (PoseInCode) PoseSupportArm();
         Debug.Log("FPARMS: weapon is a child of " + rightHand.name + ", grip on " + gripSource
             + ", palm to grip " + handToGrip.ToString("F3") + " m, wrist to grip " + wristToGrip.ToString("F3") + " m");
     }
