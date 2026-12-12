@@ -29,6 +29,7 @@ public static class Campaign
         public int waves;         // defend: waves to survive
         public float holdSeconds, radius;
         public Vector3 point;     // hold: where, zero = the middle of the map
+        public string anchor;     // a story map's own anchor by name; wins over point when set
         public float exitX;       // extract: the far line, zero = the far end of the map
         public int weapon;        // the gun the story puts in his hands for this sub-stage
         public string moment;     // the in-play cutscene moment this sub-stage opens with, "" for none
@@ -44,11 +45,12 @@ public static class Campaign
 
     // weapon indices are FpsGame's pack: 0 rifle, 1 pistol, 2 SMG, 3 shotgun, 4 knife, 5 sniper, 6 grease gun
     static Stage S(string id, string objective, Scenario kind, int weapon, int kills = 0, int waves = 0,
-                   float holdSeconds = 0f, float radius = 0f, float exitX = 0f, string moment = "")
+                   float holdSeconds = 0f, float radius = 0f, float exitX = 0f, string moment = "",
+                   string anchor = "")
     {
         return new Stage { id = id, objective = objective, kind = kind, kills = kills, waves = waves,
                            holdSeconds = holdSeconds, radius = radius, exitX = exitX,
-                           weapon = weapon, moment = moment };
+                           weapon = weapon, moment = moment, anchor = anchor };
     }
 
     // The six chapters, in the order the story tells them.
@@ -75,12 +77,18 @@ public static class Campaign
     // map branch changes this number and nothing else in this file.
     public static readonly Chapter[] All = new Chapter[]
     {
-        // 1. The cold open. No prologue, no title card: he is already running, and the deal is said
-        // out loud on the radio while he runs. The city, the boulevard, the underpass, the truck.
-        new Chapter { id = "chapter_01", title = "The Run", map = 1, stages = new[] {
-            S("1", "Get off the boulevard",                        Scenario.Extract, 0),
-            S("2", "Hold the underpass",                    Scenario.Hold,    0, holdSeconds: 40f, radius: 8f),
-            S("3", "Reach the pick-up",                             Scenario.Extract, 0),
+        // 1. The cold open, on the real Ostervik underground (map 14). The station entrance, the ticket
+        // hall, the platform, the signal room. No prologue and no title card: he is already running.
+        // The radio does not work underground, so the deal is only said out loud when he reaches the
+        // signal room at the end of the chapter, which is the one place ANCHOR gets through.
+        //
+        // These three sub-stages sit on the map's own anchors rather than on invented coordinates:
+        // A2_TICKET_HALL, A3_PLATFORM, A5_SIGNAL_ROOM. The map runs along Z and an extract stage tests
+        // the player's X against a line, so "reach" is a short hold on the anchor here.
+        new Chapter { id = "chapter_01", title = "The Run", map = 14, stages = new[] {
+            S("1", "Get down to the ticket hall",   Scenario.Hold,   0, holdSeconds: 6f, radius: 6f, anchor: "A2_TICKET_HALL"),
+            S("2", "Hold the platform",            Scenario.Defend, 0, waves: 2, anchor: "A3_PLATFORM"),
+            S("3", "Reach the signal room",         Scenario.Hold,   0, holdSeconds: 10f, radius: 6f, anchor: "A5_SIGNAL_ROOM"),
         }},
         // 2. The road out. The checkpoint nobody came back through, the gate, the relay.
         new Chapter { id = "chapter_02", title = "The Road to Fajr Base", map = 10, stages = new[] {
@@ -203,6 +211,14 @@ public static class Campaign
             if (!Running) return Mission.Cur;
             if (cachedCh == Index && cachedSt == StageIndex) return cached;
             var s = Current;
+            bool anchorMissing = false;
+            Vector3 pt = s.point != Vector3.zero ? s.point : MapCentre();
+            if (s.point == Vector3.zero && !string.IsNullOrEmpty(s.anchor))
+            {
+                Vector3 a;
+                if (TryAnchor(s.anchor, out a)) pt = a;
+                else anchorMissing = true;
+            }
             cached = new Mission.Def
             {
                 name = s.id + " " + s.objective,
@@ -212,13 +228,34 @@ public static class Campaign
                 waves = s.waves,
                 holdSeconds = s.holdSeconds,
                 radius = s.radius > 0f ? s.radius : 8f,
-                point = s.point == Vector3.zero ? MapCentre() : s.point,
+                point = pt,
                 exitX = s.exitX != 0f ? s.exitX : MapFarEnd(),
                 weapon = s.weapon,
             };
             cachedCh = Index; cachedSt = StageIndex;
+            // the map had not published its anchors yet, so this answer is the fallback: do not keep it
+            if (anchorMissing) cachedCh = -1;
             return cached;
         }
+    }
+
+    // A story map publishes its anchors by name, so a sub-stage can say where it happens instead of
+    // carrying a coordinate for a map that is built from data. A name that is not on the current map
+    // is a warning, not a crash: the sub-stage falls back to the middle of the map.
+    static bool TryAnchor(string name, out Vector3 p)
+    {
+        p = Vector3.zero;
+        var names = OstervikMap.AnchorNames();
+        var pts = OstervikMap.Anchors();
+        if (names == null || pts == null) return false;
+        for (int i = 0; i < names.Count && i < pts.Count; i++)
+        {
+            if (names[i] != name) continue;
+            p = new Vector3(pts[i].x, pts[i].y + 0.1f, pts[i].z);
+            return true;
+        }
+        Debug.LogWarning("CAMPAIGN: anchor " + name + " is not on " + Level.Name + ", using the map centre");
+        return false;
     }
 
     // The map's own numbers, so a sub-stage never carries a coordinate for a map built in code. Both

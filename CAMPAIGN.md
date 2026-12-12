@@ -69,9 +69,9 @@ the mechanic are the same asset: one voice, one radio, one audio system.
 
 | Stage | Chapter | Map today | Shape | Weapon |
 |---|---|---|---|---|
-| 11 | 1 The Run | the street (1) | Extract | rifle |
-| 12 | 1 The Run | the street (1) | Hold | rifle |
-| 13 | 1 The Run | the street (1) | Extract | rifle |
+| 11 | 1 The Run | the Ostervik underground (14) | Hold | rifle |
+| 12 | 1 The Run | the Ostervik underground (14) | Defend | rifle |
+| 13 | 1 The Run | the Ostervik underground (14) | Hold | rifle |
 | 21 | 2 The Road to Fajr Base | the depot (10) | Extract | rifle |
 | 22 | 2 The Road to Fajr Base | the depot (10) | Hold | shotgun |
 | 23 | 2 The Road to Fajr Base | the depot (10) | Extract | rifle |
@@ -92,7 +92,9 @@ the mechanic are the same asset: one voice, one radio, one audio system.
 
 `Assets/Resources/Story/stages.json` holds the beats, keyed on the stage id. Each beat is a
 second, a speaker, an English line, and optionally an actor, an animator trigger and an object
-to switch on. All six chapters are written to the same depth here: 18 stages, 136 beats.
+to switch on. All six chapters are written to the same depth here: 18 stages and 138 beats, and
+the six frame stages are in the same file with ids 101 to 106, so the cutscene layer can start
+one by id without asking the campaign where it is.
 Voice, actors and objects are empty strings on purpose: a beat with no actor still says its
 line, which is what lets the missions be walked before the assets exist.
 
@@ -126,205 +128,272 @@ happening. The squad argues and gets things wrong. Rami answers less than he sho
 
 ### Chapter 1: The Run
 
-**Stage 11: Get off the boulevard** (extract; rifle)
+**Stage 11: Get down to the ticket hall** (hold, 6s, 6m; rifle)
 
-- **MUZN**: Left. Left, Rami.
-- **RAMI**: I see it.
-- **MUZN**: You don't see it. You're looking at your feet.
-- **ANCHOR**: Rami. Answer the radio.
-- **RAMI**: Busy.
-- **ANCHOR**: Then run and listen.
-- **MUZN**: Who is that?
-- **RAMI**: Later.
+- **MUZN**: Stairs. Down. Go.  ·  السلم. انزل. يلا.
+- **RAMI**: How many behind us?  ·  كام واحد ورانا؟
+- **MUZN**: Enough that I'm not counting.  ·  أكتر من إني أعدّهم.
+- **RAMI**: Barrier line's shut.  ·  خط البوابات مقفول.
+- **MUZN**: Then open it.  ·  يبقى افتحه.
+- **RAMI**: Give me ten seconds.  ·  اديني عشر ثواني.
+- **MUZN**: You've got six.  ·  عندك ستة.
 
-**Stage 12: Hold the underpass** (hold, 40s, 8m; rifle)
+**Stage 12: Hold the platform** (defend, 2 waves; rifle)
 
-- **MUZN**: Underpass. Concrete both sides.
-- **RAMI**: It's a corridor. Corridors fill.
-- **MUZN**: So does the street.
-- **ANCHOR**: The street's gone. The underpass is what's left.
-- **MUZN**: Forty seconds in a box.
-- **RAMI**: Then make them count.
-- **MUZN**: I always do. You're the one who counts.
+- **MUZN**: Platform. Two ways in.  ·  الرصيف. مدخلين.
+- **RAMI**: Three. The tunnel's open.  ·  تلاتة. النفق مفتوح.
+- **MUZN**: Then the third one's mine.  ·  يبقى التالت بتاعي.
+- **RAMI**: Stay off the rails. The water's live.  ·  ابعد عن القضبان. الماية فيها كهربا.
+- **MUZN**: Radio's dead down here.  ·  اللاسلكي ميّت تحت.
+- **RAMI**: It's a station. It'll come back at the signal room.  ·  دي محطة. هيرجع في أوضة الإشارة.
+- **MUZN**: And if it doesn't?  ·  ولو مرجعش؟
+- **RAMI**: Then we're two people in a hole.  ·  يبقى إحنا اتنين في حفرة.
 
-**Stage 13: Reach the pick-up** (extract; rifle)
+**Stage 13: Reach the signal room** (hold, 10s, 6m; rifle)
 
-- **ANCHOR**: Straight on. Two hundred metres. The truck with no lights.
-- **MUZN**: And if it isn't there?
-- **ANCHOR**: Then you have a decision and no truck.
-- **RAMI**: Where's my family?
-- **ANCHOR**: Aboard. Nine days of water, and no berth for a man who asks questions.
-- **MUZN**: That's the deal?
-- **ANCHOR**: That's the deal. Find where it started and the berth is his.
-- **RAMI**: Then say the word and stop talking around it.
+- **MUZN**: Signal room. Door's jammed.  ·  أوضة الإشارة. الباب مضروب.
+- **RAMI**: Then unjam it.  ·  يبقى افتحه.
+- **MUZN**: Rami. Listen.  ·  رامي. اسمع.
+- **ANCHOR**: Any station on this net. Any station.  ·  أي محطة على الشبكة دي. أي محطة.
+- **RAMI**: Anchor. This is Rami.  ·  أنكور. أنا رامي.
+- **ANCHOR**: You're alive. Good. Your family is aboard and the ship leaves in nine days.  ·  إنت عايش. كويس. عيلتك على السفينة، والسفينة بتمشي بعد تسع أيام.
+- **RAMI**: Say the rest of it.  ·  قول باقي الكلام.
+- **ANCHOR**: Find where it started and the berth is theirs. That is the deal. Answer me.  ·  اعرف الحكاية بدأت منين، والمكان يبقى ليهم. ده الاتفاق. ردّ عليّا.
+- **RAMI**: I'm here.  ·  أنا هنا.
+- **ANCHOR**: Then get out of that station.  ·  يبقى اطلع من المحطة دي.
 
 ### Chapter 2: The Road to Fajr Base
 
 **Stage 21: Open the checkpoint gate** (extract; rifle)
 
-- **MUZN**: Checkpoint's empty. Barrier's down.
-- **RAMI**: Barrier down means somebody left in a hurry.
-- **MUZN**: Or somebody's still here.
-- **ANCHOR**: The gate opens from the booth. Nine men came through it two nights ago. None of them came back.
-- **MUZN**: Nine.
-- **RAMI**: Then nine is what's inside.
-- **MUZN**: You say that like it's good news.
+- **MUZN**: Checkpoint's empty. Barrier's down.  ·  
+- **RAMI**: Barrier down means somebody left in a hurry.  ·  
+- **MUZN**: Or somebody's still here.  ·  
+- **ANCHOR**: The gate opens from the booth. Nine men came through it two nights ago. None of them came back.  ·  
+- **MUZN**: Nine.  ·  
+- **RAMI**: Then nine is what's inside.  ·  
+- **MUZN**: You say that like it's good news.  ·  
 
 **Stage 22: Hold the gate** (hold, 40s, 9m; shotgun)
 
-- **ANCHOR**: Truck's turning. Hold the gate forty seconds.
-- **MUZN**: Forty seconds is a long time in a gate.
-- **ANCHOR**: It's the time the truck needs.
-- **MUZN**: Does she ever answer a question with a plan?
-- **RAMI**: I've got a rifle.
-- **MUZN**: You've got a shotgun and half a plan.
-- **RAMI**: Then stand behind the half.
+- **ANCHOR**: Truck's turning. Hold the gate forty seconds.  ·  
+- **MUZN**: Forty seconds is a long time in a gate.  ·  
+- **ANCHOR**: It's the time the truck needs.  ·  
+- **MUZN**: Does she ever answer a question with a plan?  ·  
+- **RAMI**: I've got a rifle.  ·  
+- **MUZN**: You've got a shotgun and half a plan.  ·  
+- **RAMI**: Then stand behind the half.  ·  
 
 **Stage 23: Get to the relay** (extract; rifle)
 
-- **ANCHOR**: Relay's on the roof. Twelve metres of aerial and a battery that's dying.
-- **RAMI**: How long have I got?
-- **ANCHOR**: Long enough to say one thing. Make it the right thing.
-- **MUZN**: And after the relay?
-- **ANCHOR**: Then you call me, and I bring noise.
-- **MUZN**: Noise brings them.
-- **ANCHOR**: Yes. That's the price of me. Nobody rides for free.
+- **ANCHOR**: Relay's on the roof. Twelve metres of aerial and a battery that's dying.  ·  
+- **RAMI**: How long have I got?  ·  
+- **ANCHOR**: Long enough to say one thing. Make it the right thing.  ·  
+- **MUZN**: And after the relay?  ·  
+- **ANCHOR**: Then you call me, and I bring noise.  ·  
+- **MUZN**: Noise brings them.  ·  
+- **ANCHOR**: Yes. That's the price of me. Nobody rides for free.  ·  
 
 ### Chapter 3: Wadi al-Ramad
 
 **Stage 31: Find the locked house** (extract; rifle)
 
-- **MUZN**: Every door on this street is open. Every one.
-- **RAMI**: Except that one.
-- **MUZN**: Which means somebody locked it from the inside and stayed.
-- **ANCHOR**: The report says this valley was cleared in April.
-- **MUZN**: The report's a liar, then.
-- **RAMI**: Reports are the last thing to die.
-- **MUZN**: You'd know.
+- **MUZN**: Every door on this street is open. Every one.  ·  
+- **RAMI**: Except that one.  ·  
+- **MUZN**: Which means somebody locked it from the inside and stayed.  ·  
+- **ANCHOR**: The report says this valley was cleared in April.  ·  
+- **MUZN**: The report's a liar, then.  ·  
+- **RAMI**: Reports are the last thing to die.  ·  
+- **MUZN**: You'd know.  ·  
 
 **Stage 32: Hold the stairwell** (hold, 45s, 8m; rifle)
 
-- **MUZN**: She's not coming out.
-- **RAMI**: She will.
-- **MUZN**: Rami. Her arm.
-- **RAMI**: I'm looking at it.
-- **MUZN**: That's a bite. That's a bite from weeks ago.
-- **RAMI**: And she's still standing.
-- **MUZN**: That's not possible.
-- **RAMI**: Then we're both looking at the same impossible thing. Ask her to walk.
+- **MUZN**: She's not coming out.  ·  
+- **RAMI**: She will.  ·  
+- **MUZN**: Rami. Her arm.  ·  
+- **RAMI**: I'm looking at it.  ·  
+- **MUZN**: That's a bite. That's a bite from weeks ago.  ·  
+- **RAMI**: And she's still standing.  ·  
+- **MUZN**: That's not possible.  ·  
+- **RAMI**: Then we're both looking at the same impossible thing. Ask her to walk.  ·  
 
 **Stage 33: Carry her to the ridge** (extract; pistol)
 
-- **ANCHOR**: Rami. The orders are the sample, not the woman.
-- **RAMI**: She is the sample.
-- **ANCHOR**: She's a person with a bite. What's in her arm travels in a cold box. She does not.
-- **MUZN**: He's not leaving her.
-- **ANCHOR**: I know. That's why I'm telling you now, so it's a choice and not an accident.
-- **RAMI**: Noted.
-- **ANCHOR**: Say it back to me.
-- **RAMI**: You said it. I heard it.
+- **ANCHOR**: Rami. The orders are the sample, not the woman.  ·  
+- **RAMI**: She is the sample.  ·  
+- **ANCHOR**: She's a person with a bite. What's in her arm travels in a cold box. She does not.  ·  
+- **MUZN**: He's not leaving her.  ·  
+- **ANCHOR**: I know. That's why I'm telling you now, so it's a choice and not an accident.  ·  
+- **RAMI**: Noted.  ·  
+- **ANCHOR**: Say it back to me.  ·  
+- **RAMI**: You said it. I heard it.  ·  
 
 ### Chapter 4: Sarmad
 
 **Stage 41: Get into the clinic** (extract; rifle)
 
-- **MUZN**: No lights. No generator. No glass broken.
-- **RAMI**: A town that went quiet on purpose.
-- **MUZN**: How does a whole town agree to that?
-- **RAMI**: They don't. One man decides, and the rest watch him do it.
-- **ANCHOR**: Clinic's on the second floor. Whatever they did, they did it there.
-- **MUZN**: And if they're still doing it?
-- **RAMI**: Then we knock.
+- **MUZN**: No lights. No generator. No glass broken.  ·  
+- **RAMI**: A town that went quiet on purpose.  ·  
+- **MUZN**: How does a whole town agree to that?  ·  
+- **RAMI**: They don't. One man decides, and the rest watch him do it.  ·  
+- **ANCHOR**: Clinic's on the second floor. Whatever they did, they did it there.  ·  
+- **MUZN**: And if they're still doing it?  ·  
+- **RAMI**: Then we knock.  ·  
 
 **Stage 42: Hold the clinic** (defend, 2 waves; shotgun)
 
-- **MUZN**: Doctor's dead. Two weeks, maybe three.
-- **RAMI**: Read what he wrote.
-- **MUZN**: 'Subject stopped breathing on the fourth day. Kept him cold. Eleven days and he has not turned.'
-- **RAMI**: Cold.
-- **MUZN**: There's a page after it. It's just a number. Nine. Over and over.
-- **ANCHOR**: Nine is the pump station at the dam. It runs the cold line for half the province.
-- **MUZN**: So the answer was in a freezer.
-- **RAMI**: The answer's always somewhere stupid.
+- **MUZN**: Doctor's dead. Two weeks, maybe three.  ·  
+- **RAMI**: Read what he wrote.  ·  
+- **MUZN**: 'Subject stopped breathing on the fourth day. Kept him cold. Eleven days and he has not turned.'  ·  
+- **RAMI**: Cold.  ·  
+- **MUZN**: There's a page after it. It's just a number. Nine. Over and over.  ·  
+- **ANCHOR**: Nine is the pump station at the dam. It runs the cold line for half the province.  ·  
+- **MUZN**: So the answer was in a freezer.  ·  
+- **RAMI**: The answer's always somewhere stupid.  ·  
 
 **Stage 43: Get out before the town wakes** (extract; rifle)
 
-- **MUZN**: They're in the street. Standing. Not moving.
-- **RAMI**: Don't shoot.
-- **MUZN**: They're not coming at us.
-- **RAMI**: Because we're quiet. Walk. Slow.
-- **MUZN**: And if one of them makes a sound?
-- **RAMI**: Then we run, and we don't stop to shoot.
-- **MUZN**: That's the first thing you've said today that I believe.
+- **MUZN**: They're in the street. Standing. Not moving.  ·  
+- **RAMI**: Don't shoot.  ·  
+- **MUZN**: They're not coming at us.  ·  
+- **RAMI**: Because we're quiet. Walk. Slow.  ·  
+- **MUZN**: And if one of them makes a sound?  ·  
+- **RAMI**: Then we run, and we don't stop to shoot.  ·  
+- **MUZN**: That's the first thing you've said today that I believe.  ·  
 
 ### Chapter 5: The Dam
 
 **Stage 51: Reach the pump room** (extract; rifle)
 
-- **GARRISON**: This is the dam. Whoever's on this frequency, the line is closed.
-- **ANCHOR**: Relief command. Open your gate.
-- **GARRISON**: Relief command is nine days late and forty men short. The gate stays shut.
-- **MUZN**: They think we're deserters.
-- **RAMI**: They're right.
-- **MUZN**: That's not funny.
-- **RAMI**: I wasn't being funny.
+- **GARRISON**: This is the dam. Whoever's on this frequency, the line is closed.  ·  
+- **ANCHOR**: Relief command. Open your gate.  ·  
+- **GARRISON**: Relief command is nine days late and forty men short. The gate stays shut.  ·  
+- **MUZN**: They think we're deserters.  ·  
+- **RAMI**: They're right.  ·  
+- **MUZN**: That's not funny.  ·  
+- **RAMI**: I wasn't being funny.  ·  
 
 **Stage 52: Hold the pump room** (hold, 50s, 9m; rifle)
 
-- **GARRISON**: You're in my pump room.
-- **RAMI**: Yes.
-- **GARRISON**: Do you know what happens if I open the spillway?
-- **RAMI**: The valley floods.
-- **GARRISON**: The valley is full of them. Flooding it buys your ship a week.
-- **MUZN**: And the cold line dies with it.
-- **GARRISON**: So choose, and choose out loud, because I'm old and I'm tired and I've been choosing alone for nine days.
-- **RAMI**: Then we choose together.
+- **GARRISON**: You're in my pump room.  ·  
+- **RAMI**: Yes.  ·  
+- **GARRISON**: Do you know what happens if I open the spillway?  ·  
+- **RAMI**: The valley floods.  ·  
+- **GARRISON**: The valley is full of them. Flooding it buys your ship a week.  ·  
+- **MUZN**: And the cold line dies with it.  ·  
+- **GARRISON**: So choose, and choose out loud, because I'm old and I'm tired and I've been choosing alone for nine days.  ·  
+- **RAMI**: Then we choose together.  ·  
 
 **Stage 53: Get to the bridge** (extract; rifle)
 
-- **MUZN**: Box is sealed. She's on her feet.
-- **ANCHOR**: Bridge in four minutes or the ship sails without the box.
-- **RAMI**: And my family?
-- **ANCHOR**: The family's berth is the box. I've said it once and I won't say it again.
-- **MUZN**: He knows.
-- **ANCHOR**: Good. Then run.
-- **MUZN**: She says it like it costs her nothing.
-- **RAMI**: Maybe it does.
+- **MUZN**: Box is sealed. She's on her feet.  ·  
+- **ANCHOR**: Bridge in four minutes or the ship sails without the box.  ·  
+- **RAMI**: And my family?  ·  
+- **ANCHOR**: The family's berth is the box. I've said it once and I won't say it again.  ·  
+- **MUZN**: He knows.  ·  
+- **ANCHOR**: Good. Then run.  ·  
+- **MUZN**: She says it like it costs her nothing.  ·  
+- **RAMI**: Maybe it does.  ·  
 
 ### Chapter 6: The Ship
 
 **Stage 61: Get below to the cold room** (extract; rifle)
 
-- **MUZN**: They're not letting us below.
-- **RAMI**: They will.
-- **MUZN**: Rami. Your side.
-- **RAMI**: I know what's on my side.
-- **MUZN**: Then give me the box.
-- **RAMI**: Not yet.
-- **MUZN**: Why not?
-- **RAMI**: Because if I hand it to you now, they'll let you through and they'll stop looking at me.
+- **MUZN**: They're not letting us below.  ·  
+- **RAMI**: They will.  ·  
+- **MUZN**: Rami. Your side.  ·  
+- **RAMI**: I know what's on my side.  ·  
+- **MUZN**: Then give me the box.  ·  
+- **RAMI**: Not yet.  ·  
+- **MUZN**: Why not?  ·  
+- **RAMI**: Because if I hand it to you now, they'll let you through and they'll stop looking at me.  ·  
 
 **Stage 62: Hold the corridor** (defend, 2 waves; SMG)
 
-- **ANCHOR**: The captain wants the box in the cold room and the decks sealed.
-- **RAMI**: The decks have my family on them.
-- **ANCHOR**: The decks have eleven hundred people on them, and one of them is bitten. You.
-- **MUZN**: Is that true?
-- **RAMI**: It's a bite. I'm still talking.
-- **ANCHOR**: You have four minutes before I have to tell the captain what I know.
-- **MUZN**: Then don't tell him.
-- **ANCHOR**: I'm not asking you. I'm telling you what I have to do.
+- **ANCHOR**: The captain wants the box in the cold room and the decks sealed.  ·  
+- **RAMI**: The decks have my family on them.  ·  
+- **ANCHOR**: The decks have eleven hundred people on them, and one of them is bitten. You.  ·  
+- **MUZN**: Is that true?  ·  
+- **RAMI**: It's a bite. I'm still talking.  ·  
+- **ANCHOR**: You have four minutes before I have to tell the captain what I know.  ·  
+- **MUZN**: Then don't tell him.  ·  
+- **ANCHOR**: I'm not asking you. I'm telling you what I have to do.  ·  
 
 **Stage 63: Get to the deck** (extract; pistol)
 
-- **MUZN**: Go. I'll carry the box.
-- **RAMI**: Muzn.
-- **MUZN**: You carried it five days. It's my turn, and you've got a family up on that deck.
-- **RAMI**: If the door's shut, then what?
-- **MUZN**: Then I'll be on the other side of it. Go.
-- **ANCHOR**: Rami. Whatever happens in the next minute, I want you to hear me say this. You did the work.
-- **RAMI**: That's not what I asked for.
-- **ANCHOR**: No. It's what I've got.
+- **MUZN**: Go. I'll carry the box.  ·  
+- **RAMI**: Muzn.  ·  
+- **MUZN**: You carried it five days. It's my turn, and you've got a family up on that deck.  ·  
+- **RAMI**: If the door's shut, then what?  ·  
+- **MUZN**: Then I'll be on the other side of it. Go.  ·  
+- **ANCHOR**: Rami. Whatever happens in the next minute, I want you to hear me say this. You did the work.  ·  
+- **RAMI**: That's not what I asked for.  ·  
+- **ANCHOR**: No. It's what I've got.  ·  
+
+## The frame: the cab
+
+Six stages, ids 101 to 106, one after each chapter. Same schema as the missions, so the cutscene
+layer starts one by id. The camera never leaves the cab, the light never changes, and the only
+voice is ANCHOR's. `FRAME.md` has the scene description; this is the data it plays.
+
+**Stage 101: They're aboard** (40s)
+
+- **ANCHOR**: They're aboard. Your wife asked me for your name twice.  ·  
+- **RAMI**: And?  ·  
+- **ANCHOR**: I gave it to her twice.  ·  
+- **ANCHOR**: Nine days of water. After that the ship is a boat with too many people on it.  ·  
+- **RAMI**: Then I'd better be quick.  ·  
+- **ANCHOR**: That's the first thing you've said that I believe.  ·  
+
+**Stage 102: Four people and a drone** (30s)
+
+- **ANCHOR**: The team is four people and a drone.  ·  
+- **ANCHOR**: When you call, we come, and everything in that valley hears us come.  ·  
+- **RAMI**: Then I'll call once.  ·  
+- **ANCHOR**: Call twice if you have to. I'd rather lose the valley than lose the man in it.  ·  
+- **RAMI**: Don't say that to me.  ·  
+- **ANCHOR**: I'm saying it so you'll call.  ·  
+
+**Stage 103: I didn't weigh her** (35s)
+
+- **ANCHOR**: Command asked me for her weight.  ·  
+- **RAMI**: What did you tell them?  ·  
+- **ANCHOR**: I told them I didn't weigh her.  ·  
+- **RAMI**: And what did they say?  ·  
+- **ANCHOR**: They said weigh her.  ·  
+- **RAMI**: Then I'm not bringing her to you.  ·  
+- **ANCHOR**: You're bringing her to the ship. That's not the same thing, and you know it, or you'd have hung up.  ·  
+
+**Stage 104: Since the stairs** (38s)
+
+- **ANCHOR**: Nine is the pump station under the dam. It runs the cold line for half the province.  ·  
+- **RAMI**: You told me the source was a rumour.  ·  
+- **ANCHOR**: I was told it was a rumour. I've been telling you what I was told.  ·  
+- **RAMI**: Say the next part.  ·  
+- **ANCHOR**: The next part is that I've got a dead doctor's handwriting in front of me and a woman in your back seat, and I have to send both to a captain who is going to ask me why.  ·  
+- **RAMI**: Then lie to him.  ·  
+- **ANCHOR**: I've been lying to him since the stairs.  ·  
+
+**Stage 105: Write what happened** (42s)
+
+- **ANCHOR**: The garrison's off the air.  ·  
+- **ANCHOR**: The sergeant's last transmission was your name and a number.  ·  
+- **RAMI**: What number?  ·  
+- **ANCHOR**: The spillway. He wanted it on the record that somebody else opened it.  ·  
+- **RAMI**: Somebody else did.  ·  
+- **ANCHOR**: That's what I'll write.  ·  
+- **RAMI**: Write what happened.  ·  
+- **ANCHOR**: I write what gets the box on the ship. Those were the same sentence until tonight.  ·  
+
+**Stage 106: The box is in the cold room** (50s)
+
+- **ANCHOR**: The box is in the cold room. The captain signed for it himself.  ·  
+- **RAMI**: And my family?  ·  
+- **ANCHOR**: On the deck, waiting for you to come up.  ·  
+- **RAMI**: Why?  ·  
+- **ANCHOR**: Because you did the work. Because I signed a berth and I don't take signatures back. Pick whichever one lets you sleep.  ·  
+- **RAMI**: I'll take the first one.  ·  
+- **ANCHOR**: Good. So would I.  ·  
 
 ## What is missing
 
