@@ -49,10 +49,14 @@ public static class FPArmsShots
             Directory.CreateDirectory(OutDir);
 
             // idle, at the hip field of view the rig starts with
+            rig.PoseForShot(false);
             if (!Shoot(cam, "idle", cam.fieldOfView, log)) failures++; else shots++;
 
-            // aiming down the sights: the rig lerps the fov towards AdsFov when aimed, so set it directly here
-            if (!Shoot(cam, "ads", rig.AdsFov, log)) failures++; else shots++;
+            // aiming down the sights: the fov narrows AND the arm comes to the middle. Setting only the fov is
+            // what left the aiming frame empty - a narrower fov magnifies the picture around its centre, so a
+            // weapon sitting low and right leaves the frame entirely.
+            rig.PoseForShot(true);
+            if (!Shoot(cam, "ads", cam.fieldOfView, log)) failures++; else shots++;
         }
         catch (Exception e)
         {
@@ -104,6 +108,23 @@ public static class FPArmsShots
             {
                 log.AppendLine("SHOTS FAILED: " + path + " is blank (" + (lit * 100f).ToString("F2") + "% of the frame is not the background)");
                 return false;
+            }
+            // A FRAME WITH SKY IN IT IS NOT A FRAME WITH A WEAPON IN IT. The last two pictures passed the blank
+            // test on sky alone. This asks where the weapon actually lands in this shot's own frame.
+            var gun = GameObject.Find("FP_Weapon");
+            Vector4 gb;
+            if (gun != null && FPArmsSmokeTest.BoxPhone(cam, gun, (float)W / H, out gb))
+            {
+                float vw = Mathf.Clamp01(gb.z) - Mathf.Clamp01(gb.x), vh = Mathf.Clamp01(gb.w) - Mathf.Clamp01(gb.y);
+                log.AppendLine("SHOTS weapon in " + label + ": x " + gb.x.ToString("F2") + ".." + gb.z.ToString("F2")
+                             + " y " + gb.y.ToString("F2") + ".." + gb.w.ToString("F2")
+                             + " on screen " + (vw * 100f).ToString("F1") + "% wide x " + (vh * 100f).ToString("F1") + "% tall");
+                if (vw < 0.12f || vh < 0.08f)
+                {
+                    log.AppendLine("SHOTS FAILED: " + label + " shows " + (vw * 100f).ToString("F1") + "% x " + (vh * 100f).ToString("F1")
+                                    + " of the weapon; a player would not see a weapon in this frame");
+                    return false;
+                }
             }
             return true;
         }
