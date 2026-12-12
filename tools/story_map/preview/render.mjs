@@ -83,11 +83,51 @@ const browser = await puppeteer.launch({
 const page = await browser.newPage();
 page.on('pageerror', (e) => console.log('PAGE ERROR:', e.message));
 page.on('console', (m) => { if (m.type() === 'error') console.log('PAGE:', m.text()); });
-await page.setViewport({ width: 1280, height: 720, deviceScaleFactor: 1 });
+await page.setViewport({ width: 480, height: 270, deviceScaleFactor: 1 });
 await page.goto(`http://127.0.0.1:${port}/index.html`, { waitUntil: 'networkidle0' });
 await page.waitForFunction('window.__ready === true', { timeout: 60000 });
 
-if (mode === 'plan') {
+if (mode === 'video') {
+  const fps = Number(process.argv[4] || 12);
+  const info = await page.evaluate((sec, f) => window.__encode(sec, f), secs, fps);
+  const err = await page.evaluate(() => window.__encError || null);
+  if (!info) { console.log('encode failed:', err); process.exit(1); }
+  const out = path.join(outDir, `${mapId}.ivf`);
+  const head = Buffer.alloc(32);
+  head.write('DKIF', 0, 'ascii');
+  head.writeUInt16LE(0, 4);
+  head.writeUInt16LE(32, 6);
+  head.write('VP90', 8, 'ascii');
+  head.writeUInt16LE(info.width, 12);
+  head.writeUInt16LE(info.height, 14);
+  head.writeUInt32LE(info.fps, 16);
+  head.writeUInt32LE(1, 20);
+  head.writeUInt32LE(info.chunks.length, 24);
+  const parts = [head];
+  for (const c of info.chunks) {
+    const data = Buffer.from(c.data, 'base64');
+    const fh = Buffer.alloc(12);
+    fh.writeUInt32LE(data.length, 0);
+    fh.writeBigUInt64LE(BigInt(c.ts), 4);
+    parts.push(fh, data);
+  }
+  fs.writeFileSync(out, Buffer.concat(parts));
+  console.log('wrote', out, info.chunks.length, 'frames', info.width + 'x' + info.height);
+} else if (mode === 'bench') {
+  await page.evaluate(() => { window.__secs = 90; });
+  let t = Date.now();
+  for (let i = 0; i < 6; i++) await page.evaluate((tt) => window.__walk(tt), i * 0.4);
+  console.log('evaluate only ms/frame', ((Date.now() - t) / 6).toFixed(0));
+  t = Date.now();
+  for (let i = 0; i < 6; i++) {
+    const d = await page.evaluate((tt) => { window.__walk(tt); return document.querySelector('canvas').toDataURL('image/jpeg', 0.9); }, i * 0.4);
+    fs.writeFileSync(path.join(outDir, 'b.jpg'), Buffer.from(d.split(',')[1], 'base64'));
+  }
+  console.log('toDataURL ms/frame', ((Date.now() - t) / 6).toFixed(0));
+  t = Date.now();
+  for (let i = 0; i < 6; i++) { await page.evaluate((tt) => window.__walk(tt), i * 0.4); await page.screenshot({ path: path.join(outDir, 'b2.jpg'), type: 'jpeg', quality: 92 }); }
+  console.log('screenshot ms/frame', ((Date.now() - t) / 6).toFixed(0));
+} else if (mode === 'plan') {
   const levels = await page.evaluate(() => window.__levels());
   for (const lv of levels) {
     await page.evaluate((y) => window.__plan(y), lv.y);
@@ -107,17 +147,19 @@ if (mode === 'plan') {
     console.log('wrote', file, 't=' + t.toFixed(1) + 's');
   }
 } else {
-  const fps = 24;
-  const frames = Math.round(secs * fps);
+  const fps = Number(process.argv[5] || 24);
+  const from = Number(process.argv[6] || 0);
+  const to = Number(process.argv[7] || Math.round(secs * fps));
+  const frames = to - from;
   const dir = path.join(outDir, 'frames');
-  fs.rmSync(dir, { recursive: true, force: true });
+  if (from === 0) fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
   const t0 = Date.now();
   await page.evaluate((sec) => { window.__secs = sec; }, secs);
-  for (let i = 0; i < frames; i++) {
+  for (let i = from; i < to; i++) {
     await page.evaluate((t) => window.__walk(t), i / fps);
     await page.screenshot({ path: path.join(dir, `f${String(i).padStart(5, '0')}.jpg`), type: 'jpeg', quality: 92 });
-    if (i % 120 === 0) console.log(`frame ${i}/${frames} ${((Date.now() - t0) / 1000).toFixed(0)}s`);
+    if ((i - from) % 60 === 0) console.log(`frame ${i}/${to} ${((Date.now() - t0) / 1000).toFixed(0)}s`);
   }
   console.log('frames', frames, 'in', ((Date.now() - t0) / 1000).toFixed(1), 's');
 }

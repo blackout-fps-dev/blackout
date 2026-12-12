@@ -1,8 +1,9 @@
 // three.js side of the preview renderer: builds the map from DATA, exposes __plan and __walk.
 // DATA, COLOUR and EMISSIVE are injected by render.mjs.
 
-const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
 renderer.setSize(window.innerWidth, window.innerHeight, false);
+window.__cap = { w: 720, h: 405 };
 renderer.setPixelRatio(1);
 document.body.appendChild(renderer.domElement);
 
@@ -173,6 +174,38 @@ window.__plan = (levelY) => {
   planCam.lookAt(cx, levelY, cz);
   planCam.updateProjectionMatrix();
   renderer.render(scene, planCam);
+};
+
+// Encode the walk inside the page with WebCodecs: a frame read back over the wire costs more than
+// rendering it, so the pixels never leave the browser; only the encoded VP9 chunks do. The chunks are
+// packed into a bare IVF file by the caller, which ffmpeg reads.
+window.__encode = async (secs, fps) => {
+  const W = window.__cap.w, H = window.__cap.h;
+  const chunks = [];
+  const enc = new VideoEncoder({
+    output: (chunk) => {
+      const buf = new Uint8Array(chunk.byteLength);
+      chunk.copyTo(buf);
+      let s = '';
+      for (let i = 0; i < buf.length; i++) s += String.fromCharCode(buf[i]);
+      chunks.push({ ts: chunk.timestamp, key: chunk.type === 'key', data: btoa(s) });
+    },
+    error: (e) => { window.__encError = String(e); },
+  });
+  const support = await VideoEncoder.isConfigSupported({ codec: 'vp09.00.10.08', width: W, height: H, bitrate: 9000000, framerate: fps });
+  if (!support.supported) { window.__encError = 'vp9 not supported'; return null; }
+  enc.configure({ codec: 'vp09.00.10.08', width: W, height: H, bitrate: 9000000, framerate: fps, latencyMode: 'quality' });
+  const n = Math.round(secs * fps);
+  for (let i = 0; i < n; i++) {
+    window.__walk(i / fps);
+    const frame = new VideoFrame(renderer.domElement, { timestamp: Math.round((i * 1e6) / fps), duration: Math.round(1e6 / fps) });
+    enc.encode(frame, { keyFrame: i % (fps * 2) === 0 });
+    frame.close();
+    if (i % 24 === 23) await enc.flush();
+  }
+  await enc.flush();
+  enc.close();
+  return { width: W, height: H, fps, chunks };
 };
 
 window.__secs = 80;
