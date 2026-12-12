@@ -148,12 +148,22 @@ public static class ArmMeshSplit
         AssetDatabase.DeleteAsset(meshPath);
         AssetDatabase.CreateAsset(newMesh, meshPath);
 
-        // A prefab that carries the renderer, the bone list and the materials, so the player just loads it.
-        var go = new GameObject("GasMaskArms");
-        var ns = go.AddComponent<SkinnedMeshRenderer>();
-        ns.sharedMesh = newMesh;
-        ns.bones = newBones.ToArray();
-        ns.rootBone = newBones.Count > 0 ? newBones[0].root : null;
+        // THE PREFAB HAS TO CARRY THE SKELETON, NOT JUST THE MESH.
+        // The first version built a bare GameObject with a SkinnedMeshRenderer whose bone list pointed at
+        // transforms in the SOURCE MODEL. Nothing instantiated those transforms, so the instantiated arms had no
+        // skeleton and no Animator at all - the rig logged "viewmodel mesh ... arms only True" and returned on
+        // the next line, and the frame had no weapon in it. So the instance of the model is what becomes the
+        // prefab: its own skeleton, its own Animator, and the cut mesh in place of the full body mesh.
+        var inst = PrefabUtility.InstantiatePrefab(root) as GameObject;
+        if (inst == null) inst = Object.Instantiate(root);
+        var instSmr = inst.GetComponentInChildren<SkinnedMeshRenderer>(true);
+        if (instSmr == null) { Debug.LogError("ARMS: the instance of " + src + " has no SkinnedMeshRenderer"); return; }
+
+        // the instance's bone list is the same order as the asset's, so the kept indices are the same indices
+        var instBones = instSmr.bones;
+        var keptBones = new List<Transform>();
+        for (int i = 0; i < newIndex.Length; i++) if (newIndex[i] >= 0 && i < instBones.Length) keptBones.Add(instBones[i]);
+
         // ONE PLAIN CLOTH MATERIAL. The character ships no textures at all - no image is embedded in the file and
         // none sits beside it - so its three material slots have nothing to draw and the arms came out white.
         // This is one matte colour for the sleeves and body, not a pattern: dark olive-grey, no gloss, so it reads
@@ -161,18 +171,30 @@ public static class ArmMeshSplit
         var cloth = ClothMaterial();
         var mats = new Material[Mathf.Max(1, subs.Count)];
         for (int i = 0; i < mats.Length; i++) mats[i] = cloth;
-        ns.sharedMaterials = mats;
-        ns.updateWhenOffscreen = true;
+
+        instSmr.sharedMesh = newMesh;
+        instSmr.bones = keptBones.ToArray();
+        instSmr.rootBone = keptBones.Count > 0 ? keptBones[0].root : null;
+        instSmr.sharedMaterials = mats;
+        instSmr.updateWhenOffscreen = true;
+
+        // everything that is not the arms is pointless in a first-person mesh: the body geometry is already gone
+        // from the cut mesh, so the other renderers on the instance would draw nothing or draw the whole body.
+        foreach (var r in inst.GetComponentsInChildren<Renderer>(true))
+            if (r != null && r != instSmr) r.enabled = false;
+
         AssetDatabase.DeleteAsset(outPrefab);
-        var saved = PrefabUtility.SaveAsPrefabAsset(go, outPrefab);
-        Object.DestroyImmediate(go);
+        var saved = PrefabUtility.SaveAsPrefabAsset(inst, outPrefab);
+        Object.DestroyImmediate(inst);
 
         // CONSOLE AS WELL AS Debug.Log. The workflow greps the step output for lines it recognises, and a
         // Debug.Log only lands in Unity's own log file - which is why the ARMS: line never appeared in a run
         // and the numbers it was meant to report could not be checked.
         System.Console.WriteLine("ARMS: cut " + kept + " of " + srcMesh.vertexCount + " vertices onto " + newBones.Count
                   + " arm bones (" + armBones + " found), " + (subs.Count) + " submeshes -> " + outPrefab
-                  + (saved != null ? " (saved)" : " (SAVE FAILED)"));
+                  + (saved != null ? " (saved)" : " (SAVE FAILED)")
+                  + ", prefab carries the skeleton (" + keptBones.Count + " bone transforms) and an Animator ("
+                  + (saved != null && saved.GetComponentInChildren<Animator>(true) != null) + ")");
     }
 
     static void AddWeight(ref BoneWeight nw, int slot, int boneIndex, float weight, int[] remap)
