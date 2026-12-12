@@ -91,9 +91,9 @@ the mechanic are the same asset: one voice, one radio, one audio system.
 | 21 | 2 The Road to Fajr Base | the depot (10) | Extract | rifle |
 | 22 | 2 The Road to Fajr Base | the depot (10) | Hold | shotgun |
 | 23 | 2 The Road to Fajr Base | the depot (10) | Extract | rifle |
-| 31 | 3 Wadi al-Ramad | the district (13) | Extract | rifle |
-| 32 | 3 Wadi al-Ramad | the district (13) | Hold | rifle |
-| 33 | 3 Wadi al-Ramad | the district (13) | Extract | pistol |
+| 31 | 3 Wadi al-Ramad | the desert road (15) | Hold | rifle |
+| 32 | 3 Wadi al-Ramad | the desert road (15) | Hold | rifle |
+| 33 | 3 Wadi al-Ramad | the desert road (15) | Extract | pistol |
 | 41 | 4 Sarmad | the building (11) | Extract | rifle |
 | 42 | 4 Sarmad | the building (11) | Defend | shotgun |
 | 43 | 4 Sarmad | the building (11) | Extract | rifle |
@@ -114,7 +114,7 @@ the mechanic are the same asset: one voice, one radio, one audio system.
 
 `Assets/Resources/Story/stages.json` holds the beats, keyed on the stage id. Each beat is a
 second, a speaker, an English line, and optionally an actor, an animator trigger and an object
-to switch on. All six chapters are written to the same depth here: 24 stages and 189 beats, and
+to switch on. All six chapters are written to the same depth here: 24 stages and 191 beats, and
 the six frame stages are in the same file with ids 101 to 106, so the cutscene layer can start
 one by id without asking the campaign where it is.
 Voice, actors and objects are empty strings on purpose: a beat with no actor still says its
@@ -219,37 +219,39 @@ happening. The squad argues and gets things wrong. Rami answers less than he sho
 
 ### Chapter 3: Wadi al-Ramad
 
-**Stage 31: Find the locked house** (extract; rifle)
+**Stage 31: Find the culvert** (hold, 8s, 6m; rifle)
 
-- **MUZN**: Every door on this street is open. Every one.  ·  كل باب في الشارع ده مفتوح. كل واحد.
-- **RAMI**: Except that one.  ·  إلا الباب ده.
-- **MUZN**: Which means somebody locked it from the inside and stayed.  ·  معناه حد قفله من جوه وقعد.
-- **ANCHOR**: The report says this valley was cleared in April.  ·  التقرير بيقول الوادي ده اتطهّر في إبريل.
-- **MUZN**: The report's a liar, then.  ·  يبقى التقرير كداب.
-- **RAMI**: Reports are the last thing to die.  ·  التقارير آخر حاجة بتموت.
-- **MUZN**: You'd know.  ·  إنت عارف.
+- **MUZN**: Road's empty.  ·  الطريق فاضي.
+- **RAMI**: Yeah.  ·  أيوه.
+- **MUZN**: Empty since when.  ·  فاضي من إمتى.
+- **RAMI**: The convoy came through here. Tracks are still wet.  ·  القافلة عدت من هنا. الكاوتش لسه مبلول.
+- **MUZN**: Rami. The culvert.  ·  رامي. البربخ.
+- **RAMI**: I see it.  ·  شايفه.
+- **MUZN**: Somebody's got it closed.  ·  في حد قافله.
+- **RAMI**: Then open it.  ·  يبقى نفتحه.
 
-**Stage 32: Hold the stairwell** (hold, 45s, 8m; rifle)
+**Stage 32: Hold the culvert mouth** (hold, 45s, 8m; rifle)
 
+- **MUZN**: It's wired shut. From the inside.  ·  متسلّك من جوه.
+- **RAMI**: Cut it.  ·  اقطعيه.
+- **MUZN**: Rami. There's a woman in there.  ·  رامي. في ست جوه.
+- **RAMI**: Is she moving.  ·  بتتحرك؟
+- **MUZN**: She's sitting. She's looking at me.  ·  قاعدة. بتبصلي.
+- **RAMI**: Tell her to come out.  ·  قوليلها تطلع.
 - **MUZN**: She's not coming out.  ·  مش طالعة.
-- **RAMI**: She will.  ·  هتطلع.
-- **MUZN**: Rami. Her arm.  ·  رامي. دراعها.
-- **RAMI**: I'm looking at it.  ·  أنا شايفه.
-- **MUZN**: That's a bite. That's a bite from weeks ago.  ·  دي عضة. دي عضة من أسابيع.
-- **RAMI**: And she's still standing.  ·  وهي لسه واقفة.
-- **MUZN**: That's not possible.  ·  ده مستحيل.
-- **RAMI**: Then we're both looking at the same impossible thing. Ask her to walk.  ·  يبقى إحنا الاتنين بنشوف نفس المستحيل. قولها تمشي.
+- **RAMI**: Then I'm going in.  ·  يبقى أنا داخل.
 
-**Stage 33: Carry her to the ridge** (extract; pistol)
+**Stage 33: Get her to the ridge** (extract; pistol)
 
-- **ANCHOR**: Rami. The orders are the sample, not the woman.  ·  رامي. الأوامر عيّنة، مش ست.
-- **RAMI**: She is the sample.  ·  هي العيّنة.
-- **ANCHOR**: She's a person with a bite. What's in her arm travels in a cold box. She does not.  ·  هي ست معاها عضة. اللي في دراعها بيسافر في صندوق بارد. هي لأ.
-- **MUZN**: He's not leaving her.  ·  مش هيسيبها.
-- **ANCHOR**: I know. That's why I'm telling you now, so it's a choice and not an accident.  ·  عارف. وعشان كده بقولك دلوقتي، عشان يبقى قرار مش حادثة.
-- **RAMI**: Noted.  ·  مفهوم.
-- **ANCHOR**: Say it back to me.  ·  قولها لي تاني.
-- **RAMI**: You said it. I heard it.  ·  إنت قلتها. وأنا سمعتها.
+- **MUZN**: Her arm.  ·  دراعها.
+- **RAMI**: I see it.  ·  شايف.
+- **MUZN**: That's old. Weeks.  ·  دي قديمة. أسابيع.
+- **RAMI**: Help me get her up.  ·  ساعديني أشيلها.
+- **MUZN**: The path. Up. That's the only way out of here.  ·  الممشى. فوق. ده الطريق الوحيد من هنا.
+- **RAMI**: Go. I've got her.  ·  امشي. أنا شايلها.
+- **MUZN**: Rami. The gun on the ridge.  ·  رامي. المدافع على الحرف.
+- **RAMI**: Then we go up quiet.  ·  يبقى نطلع ساكتين.
+- *(silence, no answer)*
 
 ### Chapter 4: Sarmad
 

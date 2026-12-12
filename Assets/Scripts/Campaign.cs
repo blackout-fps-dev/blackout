@@ -97,11 +97,17 @@ public static class Campaign
             S("2", "Hold the gate",                         Scenario.Hold,    3, holdSeconds: 40f, radius: 9f),
             S("3", "Get to the relay",                             Scenario.Extract, 0),
         }},
-        // 3. The valley the army wrote off. The woman who was bitten and did not turn.
-        new Chapter { id = "chapter_03", title = "Wadi al-Ramad", map = 13, stages = new[] {
-            S("1", "Find the locked house",                        Scenario.Extract, 0),
-            S("2", "Hold the stairwell",                     Scenario.Hold,    0, holdSeconds: 45f, radius: 8f),
-            S("3", "Carry her to the ridge",                       Scenario.Extract, 1),
+        // 3. The valley the army wrote off, on its own map (15): the road, the culvert under it, and the
+        // wadi cut up to the ridge. She is sealed in the culvert, which is the one closed space on the
+        // map, and the only way out with her is the path up to the ridge.
+        //
+        // The culvert is the map's own anchor, A2_CULVERT. The climb out is a plain extract: the map's
+        // far waypoint is the ridge lip (A5_OVERWATCH at x 180) and the player starts at x -150, so the
+        // far end of the walkable box is the ridge without a coordinate written here.
+        new Chapter { id = "chapter_03", title = "Wadi al-Ramad", map = 15, stages = new[] {
+            S("1", "Find the culvert",                        Scenario.Hold,    0, holdSeconds: 8f, radius: 6f, anchor: "A2_CULVERT"),
+            S("2", "Hold the culvert mouth",                  Scenario.Hold,    0, holdSeconds: 45f, radius: 8f, anchor: "A2_CULVERT"),
+            S("3", "Get her to the ridge",                    Scenario.Extract, 1),
         }},
         // 4. The town that went quiet on purpose. Why she did not turn, in a dead doctor's writing.
         new Chapter { id = "chapter_04", title = "Sarmad", map = 11, stages = new[] {
@@ -290,8 +296,9 @@ public static class Campaign
     static bool TryAnchor(string name, out Vector3 p)
     {
         p = Vector3.zero;
-        var names = OstervikMap.AnchorNames();
-        var pts = OstervikMap.Anchors();
+        // the anchors of whichever story map was built last: Ostervik, the wadi, and the next one
+        var names = StoryMapBuilder.AnchorNames;
+        var pts = StoryMapBuilder.Anchors;
         if (names == null || pts == null) return false;
         for (int i = 0; i < names.Count && i < pts.Count; i++)
         {
