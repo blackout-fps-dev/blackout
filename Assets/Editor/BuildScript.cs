@@ -68,6 +68,16 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         // So the scene, materials and player settings are prepared when the editor loads.
         // the car-prototype branch builds the feel test, not the FPS: its own scene, package and
         // settings, made by CarPrototypeBuild, and none of the FPS preparation below
+        // THE VIEWMODEL CHECKS SET THIS. They build one scene with a camera, a soldier and a gun, and they
+        // deliberately do not run the game's preparation - the same reason viewmodel-standalone never calls
+        // BuildScript. Prepare() rewrites import settings across 282 textures and reads some of them with
+        // GetPixels32, so in a session that only wants to render the viewmodel it is both irrelevant and
+        // fatal: one texture without Read/Write and the editor exits before the check runs.
+        if (System.Environment.GetEnvironmentVariable("FPARMS_SKIP_PREP") == "1")
+        {
+            Debug.Log("FPSPREP skipped: FPARMS_SKIP_PREP=1 (viewmodel check session)");
+            return;
+        }
         if (CarPrototypeBuild.Enabled)
         {
             try { CarPrototypeBuild.Prepare(); } catch (System.Exception e) { Debug.LogError("CARPREP failed: " + e); }

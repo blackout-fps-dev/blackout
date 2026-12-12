@@ -127,10 +127,11 @@ jobs:
         env:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          FPARMS_SKIP_PREP: "1"
         run: |
           docker run --rm --user root \
             -v "$PWD:/project" -w /project \
-            -e UNITY_EMAIL -e UNITY_PASSWORD \
+            -e UNITY_EMAIL -e UNITY_PASSWORD -e FPARMS_SKIP_PREP \
             "$IMAGE" bash -lc '
               set -o pipefail
               git config --global --add safe.directory /project
@@ -166,10 +167,11 @@ jobs:
         env:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          FPARMS_SKIP_PREP: "1"
         run: |
           docker run --rm --user root \
             -v "$PWD:/project" -w /project \
-            -e UNITY_EMAIL -e UNITY_PASSWORD \
+            -e UNITY_EMAIL -e UNITY_PASSWORD -e FPARMS_SKIP_PREP \
             -e LIBGL_ALWAYS_SOFTWARE=1 -e GALLIUM_DRIVER=llvmpipe \
             "$IMAGE" bash -lc '
               set -o pipefail
