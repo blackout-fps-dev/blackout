@@ -81,10 +81,12 @@ public class FPArmsRig : MonoBehaviour
     // Flip this to true to go back to it.
     public bool UseKit = false;
 
-    // THE CIVILIAN IS THE HERO. He is a young man in a t-shirt and jeans - CC0, a 24-bone rig with Mixamo bone
-    // names, imported humanoid - so the Mixamo clips drive him and the hero looks like a person on a Cairo
-    // street rather than a soldier. Karim (Mixamo's Josh) is the alternative and is one line away.
-    public bool UseCivilian = true;
+    // THE HERO IS A SOLDIER. Mohammed chose the tactical soldier for the hero of a Cairo-set action game, so
+    // that is what the branch builds: CC0, 1.80 m, 24 bones with Mixamo bone names, imported humanoid, wearing
+    // modern tactical gear. The civilian (a middle-aged man in a t-shirt) stays behind this flag with Karim
+    // behind it - one line to swap, nothing deleted, because he may change his mind.
+    public bool UseCivilian = false;
+    public bool UseKarim = false;
     GameObject kit;
 
     Camera cam, vmCam;
@@ -272,11 +274,20 @@ public class FPArmsRig : MonoBehaviour
     {
         GameObject prefab = null;
         string source = "Models/ArmsTpl/Arms";
-        if (UseCivilian)
+        if (UseKarim)
+        {
+            prefab = Resources.Load<GameObject>("Models/Karim/josh_final");
+            source = "Models/Karim/josh_final";
+        }
+        else if (UseCivilian)
         {
             prefab = Resources.Load<GameObject>("Models/Civilian/Civilian_LOD0");
             source = "Models/Civilian/Civilian_LOD0";
-            if (prefab == null) { prefab = Resources.Load<GameObject>("Models/Karim/josh_final"); source = "Models/Karim/josh_final"; }
+        }
+        else
+        {
+            prefab = Resources.Load<GameObject>("Models/Tactical/Soldier_Tactical_LOD0");
+            source = "Models/Tactical/Soldier_Tactical_LOD0";
         }
         bool civilian = prefab != null;
         if (prefab == null) prefab = Resources.Load<GameObject>("Models/ArmsTpl/Arms");

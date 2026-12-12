@@ -12,6 +12,7 @@ public class CivilianImport : AssetPostprocessor
         "Models/Civilian/Civilian_LOD0.fbx",
         "Models/Civilian/Civilian_LOD1.fbx",
         "Models/Karim/josh_final.fbx",
+        "Models/Tactical/Soldier_Tactical_LOD0.fbx",
     };
 
     void OnPreprocessModel()
