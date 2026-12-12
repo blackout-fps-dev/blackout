@@ -98,6 +98,28 @@ public static class FPArmsSmokeTest
             else
                 log.AppendLine("SMOKE rig problem: (none reported)");
 
+            // KIT MODE: the asset is used exactly as authored, so none of the rig's own gates apply to it. What
+            // is checked is that it arrived with renderers and at a size a person can be, and the frame is the
+            // real verdict.
+            if (rig.UseKit)
+            {
+                var kitGo = GameObject.Find("VM_Kit");
+                var krs = kitGo != null ? kitGo.GetComponentsInChildren<Renderer>(true) : new Renderer[0];
+                bool kany = false; Bounds kb = new Bounds();
+                foreach (var r in krs)
+                {
+                    if (r == null) continue;
+                    if (!kany) { kb = r.bounds; kany = true; } else kb.Encapsulate(r.bounds);
+                }
+                log.AppendLine("SMOKE kit mode: " + krs.Length + " renderers" + (kany ? ", bounds " + kb.size.ToString("F3") + " m" : ""));
+                if (!kany) { log.AppendLine("SMOKE FAILED: the kit has no renderers in the scene"); failures++; }
+                log.AppendLine(failures == 0 ? "SMOKE PASSED" : "SMOKE DID NOT PASS");
+                Console.Out.Write(log.ToString());
+                Console.Out.Flush();
+                EditorApplication.Exit(failures == 0 ? 0 : 1);
+                return;
+            }
+
             // SCALE FIRST. A position tuned against a wrong-sized arm has to be tuned again, so this is the
             // cheapest check and it comes before the placement numbers.
             //

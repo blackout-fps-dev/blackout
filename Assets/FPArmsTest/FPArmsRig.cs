@@ -72,6 +72,13 @@ public class FPArmsRig : MonoBehaviour
     public float WeaponFrameFraction = 0.35f;   // how much of the viewmodel frame's height the weapon should read as
     public const int VMLayer = 30;
 
+    // A READY-MADE VIEWMODEL, DROPPED IN AS AUTHORED. Arms and weapon in one asset, parented to the viewmodel
+    // camera with its own transform untouched: no re-posing, no re-scaling, no material work. Our own rig stays
+    // in the file behind this flag so nothing is lost. If the asset arrives at a sane real-world scale it will
+    // simply look right, and that is also what tells us what was wrong with ours.
+    public bool UseKit = true;
+    GameObject kit;
+
     Camera cam, vmCam;
     public Camera ViewCamera { get { return vmCam != null ? vmCam : cam; } }
     GameObject soldier;
@@ -122,9 +129,36 @@ public class FPArmsRig : MonoBehaviour
 
         BuildMap();
 
+        if (UseKit) { BuildKit(); Report(); return; }
+
         BuildArms();
         if (ready) BuildWeapon();
         Report();
+    }
+
+    void BuildKit()
+    {
+        var prefab = Resources.Load<GameObject>("VMKit/arms_rifle");
+        if (prefab == null) { problems.Add("VMKit/arms_rifle is not in Resources"); return; }
+        kit = Instantiate(prefab, vmCam != null ? vmCam.transform : cam.transform, false);
+        kit.name = "VM_Kit";
+        kit.transform.localPosition = Vector3.zero;
+        kit.transform.localRotation = Quaternion.identity;
+        kit.transform.localScale = Vector3.one;          // as authored, on purpose
+        SetLayer(kit, VMLayer);
+        ready = true;
+
+        var rs = kit.GetComponentsInChildren<Renderer>(true);
+        bool any = false; Bounds b = new Bounds();
+        foreach (var r in rs)
+        {
+            if (r == null) continue;
+            if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
+        }
+        float d = cam != null ? Vector3.Distance(cam.transform.position, b.center) : -1f;
+        Debug.Log("FPARMS: kit loaded as authored - " + rs.Length + " renderers" + (any
+                ? ", bounds " + b.size.ToString("F3") + " m, centre " + b.center.ToString("F2") + ", " + d.ToString("F2") + " m from the eye"
+                : ", no renderers"));
     }
 
     // A SMALL STREET, WITH SIZES A PERSON CAN CHECK.

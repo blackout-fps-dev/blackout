@@ -1,0 +1,8 @@
+Low Poly Weapons Pack with rigged arms
+OpenGameArt.org, author: see the asset page
+Licence: CC0 (public domain dedication) - commercial use allowed, attribution not required.
+Source: https://opengameart.org/content/low-poly-weapons-pack-with-rigged-arms
+Converted from the author's weapons.blend with Blender 4.2.1, no edits to the geometry,
+rig, materials or scale: bpy.ops.export_scene.fbx(add_leaf_bones=False, FBX_SCALE_ALL).
+Contains: Arms_Bones armature, Arms_render mesh, Body/Handler/Mag/Sight/Stick/Supressor,
+and Pistol/Rifle empties. The author's file ships no animation actions.
