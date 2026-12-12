@@ -271,6 +271,12 @@ public static class FPArmsSmokeTest
             if (!gok) { log.AppendLine("SMOKE FAILED: the weapon could not be projected at all"); failures++; }
             else if (gh < MinViewport) { log.AppendLine("SMOKE FAILED: the weapon box is " + Pct(gh) + " of the frame height, under " + Pct(MinViewport)); failures++; }
             else if (gw < MinViewport) { log.AppendLine("SMOKE FAILED: the weapon box is " + Pct(gw) + " of the frame width, under " + Pct(MinViewport)); failures++; }
+            // A WEAPON THAT FILLS THE FRAME IS THE FRAME THAT LOOKS WRONG, and it passed every other number: the
+            // hand was inside the frame, the elbow clear of the near plane, the box big enough. Coverage of the
+            // frame is the number that decides whether this reads as a weapon held in front of the eye, so it is
+            // now a failure above 40% of the width.
+            else if (gw > 0.40f) { log.AppendLine("SMOKE FAILED: the weapon box covers " + Pct(gw) + " of the frame width, over 40% - it is too close to the camera"); failures++; }
+            else log.AppendLine("SMOKE coverage: the weapon box covers " + Pct(gw) + " of the frame width (limit 40%)");
         }
         catch (Exception e)
         {

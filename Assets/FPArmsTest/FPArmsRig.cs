@@ -302,6 +302,9 @@ public class FPArmsRig : MonoBehaviour
         {
             prefab = Resources.Load<GameObject>("FPArms/GasMaskArms");
             if (prefab != null) source = "FPArms/GasMaskArms (cut from the gas-mask character)";
+            // SAY IT OUT LOUD WHEN THE FALLBACK HAPPENS. The stock arms are a different person: bare skin where
+            // the character has an olive sleeve. A silent fallback put that picture in front of Mohammed once.
+            else problems.Add("the cut arms mesh FPArms/GasMaskArms is missing, so the STOCK arms are in the frame - these are not the character's arms");
         }
         bool civilian = prefab != null;
         if (prefab == null) prefab = Resources.Load<GameObject>("Models/ArmsTpl/Arms");
