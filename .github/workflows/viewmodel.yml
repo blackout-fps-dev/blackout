@@ -134,8 +134,11 @@ jobs:
           ANDROID_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
         run: |
           echo "$ANDROID_KEYSTORE_B64" | base64 -d > /tmp/release.jks
+          # NO GREP ON THE RESULT. The first version piped keytool into grep, and when keytool's wording did
+          # not match, grep exited 1 and the step failed with no message - a check that reported a bad key
+          # when the key was fine, and skipped the smoke run behind it.
           docker run --rm -v /tmp/release.jks:/release.jks -e KP="$ANDROID_KEYSTORE_PASS" "$IMAGE" \
-            bash -lc 'keytool -list -keystore /release.jks -storepass "$KP" -alias blackout | grep -E "Alias name|Entry type|SHA256:"'
+            bash -lc 'keytool -list -v -keystore /release.jks -storepass "$KP" -alias blackout > /tmp/kt.txt 2>&1; rc=$?; grep -E "Alias name|Entry type|SHA256:" /tmp/kt.txt || true; echo "keytool exit $rc"; exit $rc'
           echo "KEYSTORE OK"
       - name: smoke test the viewmodel in play mode
         timeout-minutes: 20
