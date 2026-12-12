@@ -167,7 +167,7 @@ jobs:
               /opt/unity/Editor/Unity -batchmode -nographics -projectPath /project \
                 -executeMethod FPArmsSmokeTest.Run -logFile /project/Builds/smoke.log || echo "SMOKE UNITY EXIT $?"
               echo "===== SMOKE ====="
-              grep -aE "^SMOKE|^  ! " /project/Builds/smoke.log || true
+              grep -aE "^SMOKE|^ARMS:|^TEXTURE:|^PROPORTIONS|^SWAY|^  ! " /project/Builds/smoke.log || true
               echo "===== SMOKE LOG TAIL ====="
               tail -60 /project/Builds/smoke.log || true
               echo "===== COMPILE ERRORS ====="

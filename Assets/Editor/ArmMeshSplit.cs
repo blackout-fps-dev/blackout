@@ -33,10 +33,23 @@ public static class ArmMeshSplit
         const string src = "Assets/Mixamo/Characters/gas_mask_clean.fbx";
         const string outPrefab = "Assets/Resources/FPArms/GasMaskArms.prefab";
 
+        // IMPORT IT FIRST, THEN LOOK. In a batchmode run the model may not be in the asset database yet, and
+        // LoadAssetAtPath returns null for a file that exists on disk - which is exactly what happened: the
+        // split logged "not found" for a file that was there, and the workflow's log filter hid the line.
+        AssetDatabase.ImportAsset(src, ImportAssetOptions.ForceSynchronousImport);
         var root = AssetDatabase.LoadAssetAtPath<GameObject>(src);
-        if (root == null) { Debug.LogError("ARMS: " + src + " not found"); return; }
+        if (root == null)
+        {
+            var all = AssetDatabase.LoadAllAssetsAtPath(src);
+            foreach (var o in all) { if (o is GameObject g) { root = g; break; } }
+        }
+        if (root == null)
+        {
+            var msg = "ARMS: " + src + " not found (assets at that path: " + AssetDatabase.LoadAllAssetsAtPath(src).Length + ")";
+            Debug.LogError(msg); System.Console.WriteLine(msg); return;
+        }
         var smr = root.GetComponentInChildren<SkinnedMeshRenderer>(true);
-        if (smr == null) { Debug.LogError("ARMS: no SkinnedMeshRenderer in " + src); return; }
+        if (smr == null) { var m = "ARMS: no SkinnedMeshRenderer in " + src; Debug.LogError(m); System.Console.WriteLine(m); return; }
 
         Mesh srcMesh = smr.sharedMesh;
         var weights = srcMesh.boneWeights;
