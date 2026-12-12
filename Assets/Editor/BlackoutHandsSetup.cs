@@ -6,7 +6,9 @@ using UnityEngine;
 
 public static class BlackoutHandsSetup
 {
-    const string Gltf = "Assets/Resources/Hands/AK74M/scene.gltf";
+    // the self-contained .glb, not the .gltf: the .gltf's external .bin and textures are what the
+    // importer could not resolve in a clean checkout, which is why this log said NULL and 0 clips
+    const string Gltf = "Assets/Resources/Hands/AK74M/AK74M_mobile.glb";
     const string Path = "Assets/Resources/Hands/AK74M/AK.controller";
 
     public static void Run()

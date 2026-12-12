@@ -33,7 +33,14 @@ public class HandsRig : MonoBehaviour
     // is built without walking the hierarchy again.
     Material armMat;
 
-    const string ModelPath = "Hands/AK74M/scene";
+    // THE MODEL IS A .GLB NOW, NOT THE .GLTF. The .gltf next to it needs its .bin and its seven
+    // textures resolved by the importer, and in a clean checkout that import leaves nothing behind: the
+    // build log says the model is NULL and the model has 0 clips, so the rig never builds and the game
+    // draws the fallback white arms. A .glb carries the buffer and the textures inside itself, and the
+    // pistol package already proves that path works - it is a .glb in Resources loaded exactly like this.
+    const string ModelPath = "Hands/AK74M/AK74M_mobile";
+    // the old path is still tried, so a project where the .gltf does import is not made worse
+    const string ModelPathOld = "Hands/AK74M/scene";
     const string CtrlPath = "Hands/AK74M/AK";
     const float Blend = 0.25f;
 
@@ -558,6 +565,7 @@ public class HandsRig : MonoBehaviour
     {
         if (cam == null) return null;
         var pf = Resources.Load<GameObject>(ModelPath);
+        if (pf == null) pf = Resources.Load<GameObject>(ModelPathOld);
         if (pf == null) { Warn("HANDS: " + ModelPath + " not in Resources, keeping the old arms"); return null; }
         var go = new GameObject("HandsRig");
         go.transform.SetParent(cam, false);
