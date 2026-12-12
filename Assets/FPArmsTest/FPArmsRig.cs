@@ -35,9 +35,6 @@ public class FPArmsRig : MonoBehaviour
     // front of the eye is the hand, so the soldier is slid until the hand lands here.
     public float HandForward = 0.50f, HandBelow = 0.25f, HandRight = 0.16f;
 
-    // set by the build and the checks in the editor; null in a player, where Resources.Load is the way
-    public static RuntimeAnimatorController ControllerOverride;
-
     Camera cam;
     GameObject soldier;
     Animator anim;
@@ -109,11 +106,16 @@ public class FPArmsRig : MonoBehaviour
             return;
         }
 
-        // In a player this is Resources.Load. In the editor the build writes the controller and hands it
-        // over here, because Resources.Load does not reliably see an asset created in the same session:
-        // the smoke run reported "Resources/FPArms/FPArms.controller is missing, the build step did not
-        // write it" while the file was on disk and had just been written.
-        var ctrl = ControllerOverride != null ? ControllerOverride : Resources.Load<RuntimeAnimatorController>("FPArms/FPArms");
+        // In a player this is Resources.Load, which is the only way a player has. In the editor it is the
+        // asset database, because Resources.Load does not reliably see an asset created in the same
+        // session: the smoke run reported the controller missing while it was on disk and just written,
+        // and a static handover did not survive either. The asset database always sees the file.
+#if UNITY_EDITOR
+        var ctrl = UnityEditor.AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>("Assets/Resources/FPArms/FPArms.controller");
+        if (ctrl == null) ctrl = Resources.Load<RuntimeAnimatorController>("FPArms/FPArms");
+#else
+        var ctrl = Resources.Load<RuntimeAnimatorController>("FPArms/FPArms");
+#endif
         if (ctrl == null) { problems.Add("Resources/FPArms/FPArms.controller is missing, the build step did not write it"); return; }
         anim.runtimeAnimatorController = ctrl;
         anim.applyRootMotion = false;

@@ -89,10 +89,6 @@ public static class FPArmsBuild
 
         var mask = ArmsOnlyMask();
         var ctrl = Controller(mask, idle, shoot, reload);
-        // the rig's own lookup is Resources.Load, and in the editor that does not reliably see an asset
-        // created in the same session: the smoke run reported the controller missing while it was on disk.
-        // Handing it over explicitly keeps the player path untouched.
-        FPArmsRig.ControllerOverride = ctrl;
         // a refresh, because the rig loads these by path (Resources.Load) in the same session that just
         // wrote them, and the asset database is not required to publish a new asset without one.
         AssetDatabase.Refresh();
@@ -121,8 +117,7 @@ public static class FPArmsBuild
 
         var soldier = Resources.Load<GameObject>("Models/Soldier/swat_guy_clean");
         var gun = Resources.Load<GameObject>("ViewmodelTest/gun_rifle_ak47_akm");
-        var ctrl = FPArmsRig.ControllerOverride != null ? FPArmsRig.ControllerOverride
-                                                       : Resources.Load<RuntimeAnimatorController>("FPArms/FPArms");
+        var ctrl = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(CtrlPath);
         var mask = AssetDatabase.LoadAssetAtPath<AvatarMask>(MaskPath);
         Debug.Log("FPARMS: soldier prefab " + (soldier != null ? "ok" : "MISSING")
                 + ", gun prefab " + (gun != null ? "ok" : "MISSING")
