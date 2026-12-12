@@ -166,33 +166,33 @@ happening. The squad argues and gets things wrong. Rami answers less than he sho
 
 **Stage 21: Open the checkpoint gate** (extract; rifle)
 
-- **MUZN**: Checkpoint's empty. Barrier's down.  ·  
-- **RAMI**: Barrier down means somebody left in a hurry.  ·  
-- **MUZN**: Or somebody's still here.  ·  
-- **ANCHOR**: The gate opens from the booth. Nine men came through it two nights ago. None of them came back.  ·  
-- **MUZN**: Nine.  ·  
-- **RAMI**: Then nine is what's inside.  ·  
-- **MUZN**: You say that like it's good news.  ·  
+- **MUZN**: Checkpoint's empty. Barrier's down.  ·  نقطة التفتيش فاضية. الحاجز واقع.
+- **RAMI**: Barrier down means somebody left in a hurry.  ·  الحاجز واقع معناه حد مشي مستعجل.
+- **MUZN**: Or somebody's still here.  ·  أو معناه حد لسه هنا.
+- **ANCHOR**: The gate opens from the booth. Nine men came through it two nights ago. None of them came back.  ·  البوابة بتتفتح من الكشك. تسع رجالة عدوا منها قبل ليلتين. ولا واحد فيهم رجع.
+- **MUZN**: Nine.  ·  تسعة.
+- **RAMI**: Then nine is what's inside.  ·  يبقى جوه تسعة.
+- **MUZN**: You say that like it's good news.  ·  إنت بتقولها كأنها خبر حلو.
 
 **Stage 22: Hold the gate** (hold, 40s, 9m; shotgun)
 
-- **ANCHOR**: Truck's turning. Hold the gate forty seconds.  ·  
-- **MUZN**: Forty seconds is a long time in a gate.  ·  
-- **ANCHOR**: It's the time the truck needs.  ·  
-- **MUZN**: Does she ever answer a question with a plan?  ·  
-- **RAMI**: I've got a rifle.  ·  
-- **MUZN**: You've got a shotgun and half a plan.  ·  
-- **RAMI**: Then stand behind the half.  ·  
+- **ANCHOR**: Truck's turning. Hold the gate forty seconds.  ·  العربية بتلف. امسك البوابة أربعين ثانية.
+- **MUZN**: Forty seconds is a long time in a gate.  ·  أربعين ثانية في بوابة دي كتير.
+- **ANCHOR**: It's the time the truck needs.  ·  دي المدة اللي العربية محتاجاها.
+- **MUZN**: Does she ever answer a question with a plan?  ·  هي عمرها ردّت على سؤال بخطة؟
+- **RAMI**: I've got a rifle.  ·  أنا معايا بندقية.
+- **MUZN**: You've got a shotgun and half a plan.  ·  معاك شوزن ونص خطة.
+- **RAMI**: Then stand behind the half.  ·  يبقى قفي ورا النص.
 
 **Stage 23: Get to the relay** (extract; rifle)
 
-- **ANCHOR**: Relay's on the roof. Twelve metres of aerial and a battery that's dying.  ·  
-- **RAMI**: How long have I got?  ·  
-- **ANCHOR**: Long enough to say one thing. Make it the right thing.  ·  
-- **MUZN**: And after the relay?  ·  
-- **ANCHOR**: Then you call me, and I bring noise.  ·  
-- **MUZN**: Noise brings them.  ·  
-- **ANCHOR**: Yes. That's the price of me. Nobody rides for free.  ·  
+- **ANCHOR**: Relay's on the roof. Twelve metres of aerial and a battery that's dying.  ·  الريلاي على السطح. اتناشر متر سلك وبطارية بتموت.
+- **RAMI**: How long have I got?  ·  عندي وقت قد إيه؟
+- **ANCHOR**: Long enough to say one thing. Make it the right thing.  ·  قد ما تقول حاجة واحدة. خليها الحاجة الصح.
+- **MUZN**: And after the relay?  ·  وبعد الريلاي؟
+- **ANCHOR**: Then you call me, and I bring noise.  ·  بعدها تندهلي، وأنا أجيب دوشة.
+- **MUZN**: Noise brings them.  ·  الدوشة بتجيبهم.
+- **ANCHOR**: Yes. That's the price of me. Nobody rides for free.  ·  أيوه. ده تمني. محدش بيركب ببلاش.
 
 ### Chapter 3: Wadi al-Ramad
 
@@ -338,62 +338,62 @@ voice is ANCHOR's. `FRAME.md` has the scene description; this is the data it pla
 
 **Stage 101: They're aboard** (40s)
 
-- **ANCHOR**: They're aboard. Your wife asked me for your name twice.  ·  
-- **RAMI**: And?  ·  
-- **ANCHOR**: I gave it to her twice.  ·  
-- **ANCHOR**: Nine days of water. After that the ship is a boat with too many people on it.  ·  
-- **RAMI**: Then I'd better be quick.  ·  
-- **ANCHOR**: That's the first thing you've said that I believe.  ·  
+- **ANCHOR**: They're aboard. Your wife asked me for your name twice.  ·  إنتوا على السفينة. مراتك سألت عن اسمك مرتين.
+- **RAMI**: And?  ·  وبعدين؟
+- **ANCHOR**: I gave it to her twice.  ·  قلتهولها مرتين.
+- **ANCHOR**: Nine days of water. After that the ship is a boat with too many people on it.  ·  تسع أيام ماية. بعد كده السفينة تبقى مركب فيها ناس أكتر من طاقتها.
+- **RAMI**: Then I'd better be quick.  ·  يبقى الأحسن أستعجل.
+- **ANCHOR**: That's the first thing you've said that I believe.  ·  ده أول كلام منك أنا مصدقاه.
 
 **Stage 102: Four people and a drone** (30s)
 
-- **ANCHOR**: The team is four people and a drone.  ·  
-- **ANCHOR**: When you call, we come, and everything in that valley hears us come.  ·  
-- **RAMI**: Then I'll call once.  ·  
-- **ANCHOR**: Call twice if you have to. I'd rather lose the valley than lose the man in it.  ·  
-- **RAMI**: Don't say that to me.  ·  
-- **ANCHOR**: I'm saying it so you'll call.  ·  
+- **ANCHOR**: The team is four people and a drone.  ·  الفريق أربعة ودْرون.
+- **ANCHOR**: When you call, we come, and everything in that valley hears us come.  ·  لما تنده، إحنا بنيجي، وكل اللي في الوادي ده بيسمعنا بنيجي.
+- **RAMI**: Then I'll call once.  ·  يبقى هنده مرة واحدة.
+- **ANCHOR**: Call twice if you have to. I'd rather lose the valley than lose the man in it.  ·  نده مرتين لو لازم. أنا أفضل أخسر الوادي من أخسر الراجل اللي جواه.
+- **RAMI**: Don't say that to me.  ·  متقوليش الكلام ده ليّا.
+- **ANCHOR**: I'm saying it so you'll call.  ·  بقوله عشان تنده.
 
 **Stage 103: I didn't weigh her** (35s)
 
-- **ANCHOR**: Command asked me for her weight.  ·  
-- **RAMI**: What did you tell them?  ·  
-- **ANCHOR**: I told them I didn't weigh her.  ·  
-- **RAMI**: And what did they say?  ·  
-- **ANCHOR**: They said weigh her.  ·  
-- **RAMI**: Then I'm not bringing her to you.  ·  
-- **ANCHOR**: You're bringing her to the ship. That's not the same thing, and you know it, or you'd have hung up.  ·  
+- **ANCHOR**: Command asked me for her weight.  ·  القيادة سألتني عن وزنها.
+- **RAMI**: What did you tell them?  ·  قلتيلهم إيه؟
+- **ANCHOR**: I told them I didn't weigh her.  ·  قلت مش وزنتها.
+- **RAMI**: And what did they say?  ·  وهما قالوا إيه؟
+- **ANCHOR**: They said weigh her.  ·  قالوا وزّنها.
+- **RAMI**: Then I'm not bringing her to you.  ·  يبقى مش جايبها ليكم.
+- **ANCHOR**: You're bringing her to the ship. That's not the same thing, and you know it, or you'd have hung up.  ·  إنت جايبها للسفينة. ده مش نفس الحاجة، وإنت عارف، وإلا كنت قفلت.
 
 **Stage 104: Since the stairs** (38s)
 
-- **ANCHOR**: Nine is the pump station under the dam. It runs the cold line for half the province.  ·  
-- **RAMI**: You told me the source was a rumour.  ·  
-- **ANCHOR**: I was told it was a rumour. I've been telling you what I was told.  ·  
-- **RAMI**: Say the next part.  ·  
-- **ANCHOR**: The next part is that I've got a dead doctor's handwriting in front of me and a woman in your back seat, and I have to send both to a captain who is going to ask me why.  ·  
-- **RAMI**: Then lie to him.  ·  
-- **ANCHOR**: I've been lying to him since the stairs.  ·  
+- **ANCHOR**: Nine is the pump station under the dam. It runs the cold line for half the province.  ·  تسعة دي محطة الطلمبات تحت السد. بتشغّل خط التبريد لنص المحافظة.
+- **RAMI**: You told me the source was a rumour.  ·  إنت قلتلي المصدر كلام.
+- **ANCHOR**: I was told it was a rumour. I've been telling you what I was told.  ·  أنا اتقاللي كلام. وأنا بقولك اللي اتقاللي.
+- **RAMI**: Say the next part.  ·  قول الجزء اللي بعده.
+- **ANCHOR**: The next part is that I've got a dead doctor's handwriting in front of me and a woman in your back seat, and I have to send both to a captain who is going to ask me why.  ·  الجزء اللي بعده إن قدامي خط دكتور ميت وست في الكنبة الورا، ولازم أبعت الاتنين لقبطان هيسألني ليه.
+- **RAMI**: Then lie to him.  ·  يبقى اكدب عليه.
+- **ANCHOR**: I've been lying to him since the stairs.  ·  أنا بكدب عليه من السلم.
 
 **Stage 105: Write what happened** (42s)
 
-- **ANCHOR**: The garrison's off the air.  ·  
-- **ANCHOR**: The sergeant's last transmission was your name and a number.  ·  
-- **RAMI**: What number?  ·  
-- **ANCHOR**: The spillway. He wanted it on the record that somebody else opened it.  ·  
-- **RAMI**: Somebody else did.  ·  
-- **ANCHOR**: That's what I'll write.  ·  
-- **RAMI**: Write what happened.  ·  
-- **ANCHOR**: I write what gets the box on the ship. Those were the same sentence until tonight.  ·  
+- **ANCHOR**: The garrison's off the air.  ·  الحامية خرجت من الإرسال.
+- **ANCHOR**: The sergeant's last transmission was your name and a number.  ·  آخر إرسال من الرقيب كان اسمك ورقم.
+- **RAMI**: What number?  ·  رقم إيه؟
+- **ANCHOR**: The spillway. He wanted it on the record that somebody else opened it.  ·  السد الفرعي. كان عايز يفضل مكتوب إن حد تاني اللي فتحه.
+- **RAMI**: Somebody else did.  ·  حد تاني فعلاً فتحه.
+- **ANCHOR**: That's what I'll write.  ·  ده اللي هكتبه.
+- **RAMI**: Write what happened.  ·  اكتب اللي حصل.
+- **ANCHOR**: I write what gets the box on the ship. Those were the same sentence until tonight.  ·  أنا بكتب اللي يوصّل الصندوق للسفينة. الجملتين كانوا نفس الجملة لحد الليلة.
 
 **Stage 106: The box is in the cold room** (50s)
 
-- **ANCHOR**: The box is in the cold room. The captain signed for it himself.  ·  
-- **RAMI**: And my family?  ·  
-- **ANCHOR**: On the deck, waiting for you to come up.  ·  
-- **RAMI**: Why?  ·  
-- **ANCHOR**: Because you did the work. Because I signed a berth and I don't take signatures back. Pick whichever one lets you sleep.  ·  
-- **RAMI**: I'll take the first one.  ·  
-- **ANCHOR**: Good. So would I.  ·  
+- **ANCHOR**: The box is in the cold room. The captain signed for it himself.  ·  الصندوق في الأوضة الباردة. القبطان وقّع عليه بنفسه.
+- **RAMI**: And my family?  ·  وعيلتي؟
+- **ANCHOR**: On the deck, waiting for you to come up.  ·  على السطح، مستنياك تطلع.
+- **RAMI**: Why?  ·  ليه؟
+- **ANCHOR**: Because you did the work. Because I signed a berth and I don't take signatures back. Pick whichever one lets you sleep.  ·  عشان إنت عملت الشغل. وعشان أنا وقّعت على مكان ومش برجع في توقيع. خد اللي يخليك تنام.
+- **RAMI**: I'll take the first one.  ·  هاخد الأول.
+- **ANCHOR**: Good. So would I.  ·  كويس. وأنا كمان.
 
 ## What is missing
 
