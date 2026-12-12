@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
 using UnityEditor.Animations;
@@ -192,14 +193,21 @@ public static class FPArmsBuild
         var av = SoldierAvatar();
         if (av == null) Debug.LogWarning("FPARMS: the soldier has no human avatar, the Mixamo clips cannot retarget onto it");
         else MakeHumanoid(path, av);
+        // a forced synchronous import first: after SaveAndReimport in a batchmode session the asset database
+        // is not obliged to have published the new import when the very next call reads it, and a clip that
+        // exists but is not published reads as "no clips at all".
+        AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
         AnimationClip best = null;
+        var names = new List<string>();
         foreach (var o in AssetDatabase.LoadAllAssetsAtPath(path))
         {
+            names.Add(o == null ? "null" : o.GetType().Name + ":" + o.name);
             var c = o as AnimationClip;
             if (c == null || c.name.StartsWith("__")) continue;
             if (c.name.ToLowerInvariant().Contains(file.ToLowerInvariant())) return c;
             if (best == null || c.length > best.length) best = c;
         }
+        if (best == null) Debug.LogWarning("FPARMS: " + path + " holds " + string.Join(", ", names.ToArray()) + " and no AnimationClip");
         return best;
     }
 
@@ -214,6 +222,7 @@ public static class FPArmsBuild
             "Assets/Resources/Models/Anim/AbuSelim/abu_reload.fbx"
         };
         if (slot < 0 || slot >= paths.Length || !File.Exists(paths[slot])) return null;
+        AssetDatabase.ImportAsset(paths[slot], ImportAssetOptions.ForceSynchronousImport);
         AnimationClip best = null;
         foreach (var o in AssetDatabase.LoadAllAssetsAtPath(paths[slot]))
         {
@@ -221,6 +230,7 @@ public static class FPArmsBuild
             if (c == null || c.name.StartsWith("__")) continue;
             if (best == null || c.length > best.length) best = c;
         }
+        if (best == null) Debug.LogWarning("FPARMS: fallback " + paths[slot] + " holds no AnimationClip");
         return best;
     }
 

@@ -116,8 +116,12 @@ public class FPArmsRig : MonoBehaviour
 #else
         var ctrl = Resources.Load<RuntimeAnimatorController>("FPArms/FPArms");
 #endif
-        if (ctrl == null) { problems.Add("Resources/FPArms/FPArms.controller is missing, the build step did not write it"); return; }
-        anim.runtimeAnimatorController = ctrl;
+        // A MISSING CONTROLLER IS NOT A REASON TO SHOW NOTHING. It means the arms will not animate, which is a
+        // real defect and stays in the problem list, but the weapon still has to be placed and measured: the
+        // frame is empty either way if the rig gives up here, and an empty frame tells nobody which part is
+        // missing. So the rig carries on without a controller and says so.
+        if (ctrl == null) problems.Add("Resources/FPArms/FPArms.controller is missing, the arms will not animate");
+        if (ctrl != null) anim.runtimeAnimatorController = ctrl;
         anim.applyRootMotion = false;
         anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
 
@@ -155,8 +159,8 @@ public class FPArmsRig : MonoBehaviour
         // THE POSE HAS TO BE APPLIED BEFORE THE HAND CAN BE PLACED. anim.Play alone only queues the state;
         // anim.Update(0) applies the first frame of the clip so rightHand.position is the posed hand and not
         // the rest pose the model was imported in.
-        anim.Play("idle", 0, 0f);
-        anim.Update(0f);
+        // with no controller there is nothing to play, and Animator.Play on an empty animator only logs
+        if (anim.runtimeAnimatorController != null) { anim.Play("idle", 0, 0f); anim.Update(0f); }
         PlaceHand();
         ready = true;
         Debug.Log("FPARMS: soldier up, scale " + modelScale.ToString("F3") + " (measured " + modelHeight.ToString("F2")
