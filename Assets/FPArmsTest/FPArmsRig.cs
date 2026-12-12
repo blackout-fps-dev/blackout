@@ -76,7 +76,10 @@ public class FPArmsRig : MonoBehaviour
     // camera with its own transform untouched: no re-posing, no re-scaling, no material work. Our own rig stays
     // in the file behind this flag so nothing is lost. If the asset arrives at a sane real-world scale it will
     // simply look right, and that is also what tells us what was wrong with ours.
-    public bool UseKit = true;
+    // THE KIT IS OFF, NOT DELETED. It was the last experiment and it drew nothing in the frame (its FBX arrives
+    // 100x too big, 10.2 m across, and it ships no clips), so the branch now builds the civilian hero instead.
+    // Flip this to true to go back to it.
+    public bool UseKit = false;
 
     // THE CIVILIAN IS THE HERO. He is a young man in a t-shirt and jeans - CC0, a 24-bone rig with Mixamo bone
     // names, imported humanoid - so the Mixamo clips drive him and the hero looks like a person on a Cairo
