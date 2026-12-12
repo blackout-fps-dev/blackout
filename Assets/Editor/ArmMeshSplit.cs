@@ -49,7 +49,7 @@ public static class ArmMeshSplit
             Debug.LogError(msg); System.Console.WriteLine(msg); return;
         }
         var smr = root.GetComponentInChildren<SkinnedMeshRenderer>(true);
-        if (smr == null) { var m = "ARMS: no SkinnedMeshRenderer in " + src; Debug.LogError(m); System.Console.WriteLine(m); return; }
+        if (smr == null) { Describe(src, root); return; }
 
         Mesh srcMesh = smr.sharedMesh;
         var weights = srcMesh.boneWeights;
@@ -178,5 +178,59 @@ public static class ArmMeshSplit
             case 2: nw.boneIndex2 = remap[boneIndex]; nw.weight2 = weight; break;
             default: nw.boneIndex3 = remap[boneIndex]; nw.weight3 = weight; break;
         }
+    }
+
+    // WHY THERE IS NO SKINNED MESH RENDERER. The split has twice reported the model has none, and the only honest
+    // way to find out whether the renderer is a plain MeshRenderer, on an inactive branch, or absent altogether is
+    // to print the object it loaded: every node, every component type, and whether the mesh carries skin weights.
+    static void Describe(string src, GameObject root)
+    {
+        var sb = new System.Text.StringBuilder();
+        var imp = AssetImporter.GetAtPath(src) as ModelImporter;
+        sb.AppendLine("ARMS: no SkinnedMeshRenderer in " + src);
+        sb.AppendLine("ARMS: loaded \"" + root.name + "\" (id " + root.GetInstanceID() + ", active " + root.activeInHierarchy + ")");
+        sb.AppendLine("ARMS: importer " + (imp == null ? "none" : "animationType=" + imp.animationType + " importAnimation=" + imp.importAnimation
+                      + " importBlendShapes=" + imp.importBlendShapes
+                      + " meshCompression=" + imp.meshCompression + " optimizeMesh=" + imp.optimizeMeshPolygons));
+        var assets = AssetDatabase.LoadAllAssetsAtPath(src);
+        sb.AppendLine("ARMS: assets at that path " + assets.Length + ": " + Names(assets));
+        foreach (var t in root.GetComponentsInChildren<Transform>(true))
+        {
+            var comps = t.GetComponents<Component>();
+            var names = new System.Text.StringBuilder();
+            foreach (var c in comps) names.Append(c == null ? "<missing>" : c.GetType().Name).Append(' ');
+            string extra = "";
+            var mf = t.GetComponent<MeshFilter>();
+            var mr = t.GetComponent<MeshRenderer>();
+            var sk = t.GetComponent<SkinnedMeshRenderer>();
+            if (sk != null && sk.sharedMesh != null)
+                extra = " skinnedMesh=\"" + sk.sharedMesh.name + "\" verts=" + sk.sharedMesh.vertexCount
+                      + " bones=" + (sk.bones == null ? 0 : sk.bones.Length);
+            else if (mf != null && mf.sharedMesh != null)
+                extra = " mesh=\"" + mf.sharedMesh.name + "\" verts=" + mf.sharedMesh.vertexCount
+                      + " boneWeights=" + mf.sharedMesh.boneWeights.Length
+                      + " bindposes=" + mf.sharedMesh.bindposes.Length + (mr != null ? " renderer=MeshRenderer" : " renderer=none");
+            sb.AppendLine("ARMS:  node \"" + Path(t, root.transform) + "\" active=" + t.gameObject.activeSelf
+                          + " components [" + names.ToString().Trim() + "]" + extra);
+        }
+        var msg = sb.ToString().TrimEnd();
+        Debug.LogError(msg);
+        System.Console.WriteLine(msg);
+    }
+
+    static string Names(Object[] a)
+    {
+        var sb = new System.Text.StringBuilder();
+        foreach (var o in a) { if (o == null) continue; if (sb.Length > 0) sb.Append(", "); sb.Append(o.GetType().Name + ":" + o.name); }
+        return sb.ToString();
+    }
+
+    static string Path(Transform t, Transform root)
+    {
+        var parts = new System.Collections.Generic.List<string>();
+        for (var c = t; c != null; c = c.parent) parts.Add(c.name);
+        var sb = new System.Text.StringBuilder();
+        for (int i = parts.Count - 1; i >= 0; i--) { sb.Append(parts[i]); if (i > 0) sb.Append('/'); }
+        return sb.ToString();
     }
 }
