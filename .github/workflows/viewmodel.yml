@@ -185,7 +185,10 @@ jobs:
       # they are taken whether the gates pass or not.
       - name: capture frames from the game camera
         if: always()
-        timeout-minutes: 25
+        # TWENTY FIVE MINUTES WAS TOO LONG TO LEARN NOTHING. The capture takes about two minutes when it works;
+        # on run 49001727915 it hung and burned the whole 25 before anyone could see where. Ten is generous for
+        # the work and cheap enough to be wrong about.
+        timeout-minutes: 10
         env:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
@@ -215,9 +218,12 @@ jobs:
               done
               if [ "$ok" != "1" ]; then echo "ACTIVATION FAILED - stopping"; exit 1; fi
               mkdir -p Builds/shots
+              # THE LOG GOES TO THE JOB AS WELL AS THE FILE. A hung capture used to leave nothing behind but a
+              # shots.log whose last line was an asset refresh, so there was no way to tell what it was waiting
+              # on. tee means the step output carries the same lines live.
               xvfb-run -a -s "-screen 0 1280x2600x24" /opt/unity/Editor/Unity -batchmode \
                 -projectPath /project -executeMethod FPArmsShots.Run -force-glcore \
-                -logFile /project/Builds/shots.log || echo "SHOTS UNITY EXIT $?"
+                -logFile /dev/stdout 2>&1 | tee /project/Builds/shots.log | tail -400 || echo "SHOTS UNITY EXIT $?"
               echo "===== SHOTS ====="
               grep -aE "^SHOTS|^  ! |^GfxDevice|Failed to initialize" /project/Builds/shots.log | head -40 || true
               echo "===== SHOTS LOG TAIL ====="
@@ -239,6 +245,19 @@ jobs:
       # OFF UNTIL THE VIEWMODEL IS RIGHT. It is the most expensive step in the workflow, it failed on every
       # run this morning, and a picture is what the work needs. Turn it back on when there is something worth
       # installing.
+      # A TIMED OUT CAPTURE LEAVES A LOCK, AND THE APK DIES ON IT. On run 49001727915 the capture step was
+      # killed at its timeout while its Unity still held the project, and the apk step failed a second later
+      # with "another Unity instance is running with this project open" - a build that never started, reported
+      # as a build that broke. Clear the corpse before the next step opens the project.
+      - name: clear a unity that a timed out capture left behind
+        if: always()
+        run: |
+          docker ps -q --filter "ancestor=$IMAGE" | xargs -r docker kill 2>/dev/null || true
+          pkill -f "/opt/unity/Editor/Unity" 2>/dev/null || true
+          sleep 2
+          sudo rm -f Temp/UnityLockfile Temp/UnityLockfile.lock 2>/dev/null || true
+          ls -la Temp/UnityLockfile 2>/dev/null || echo "no unity lock file left"
+
       - name: the viewmodel apk
         # ALWAYS, NOT ONLY AFTER A PASSING GATE. The signing proof needs an APK, and the gate above measures
         # the viewmodel, which is a different question: a failing gate means the frame is not worth showing, it
