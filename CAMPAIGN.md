@@ -198,137 +198,137 @@ happening. The squad argues and gets things wrong. Rami answers less than he sho
 
 **Stage 31: Find the locked house** (extract; rifle)
 
-- **MUZN**: Every door on this street is open. Every one.  ·  
-- **RAMI**: Except that one.  ·  
-- **MUZN**: Which means somebody locked it from the inside and stayed.  ·  
-- **ANCHOR**: The report says this valley was cleared in April.  ·  
-- **MUZN**: The report's a liar, then.  ·  
-- **RAMI**: Reports are the last thing to die.  ·  
-- **MUZN**: You'd know.  ·  
+- **MUZN**: Every door on this street is open. Every one.  ·  كل باب في الشارع ده مفتوح. كل واحد.
+- **RAMI**: Except that one.  ·  إلا الباب ده.
+- **MUZN**: Which means somebody locked it from the inside and stayed.  ·  معناه حد قفله من جوه وقعد.
+- **ANCHOR**: The report says this valley was cleared in April.  ·  التقرير بيقول الوادي ده اتطهّر في إبريل.
+- **MUZN**: The report's a liar, then.  ·  يبقى التقرير كداب.
+- **RAMI**: Reports are the last thing to die.  ·  التقارير آخر حاجة بتموت.
+- **MUZN**: You'd know.  ·  إنت عارف.
 
 **Stage 32: Hold the stairwell** (hold, 45s, 8m; rifle)
 
-- **MUZN**: She's not coming out.  ·  
-- **RAMI**: She will.  ·  
-- **MUZN**: Rami. Her arm.  ·  
-- **RAMI**: I'm looking at it.  ·  
-- **MUZN**: That's a bite. That's a bite from weeks ago.  ·  
-- **RAMI**: And she's still standing.  ·  
-- **MUZN**: That's not possible.  ·  
-- **RAMI**: Then we're both looking at the same impossible thing. Ask her to walk.  ·  
+- **MUZN**: She's not coming out.  ·  مش طالعة.
+- **RAMI**: She will.  ·  هتطلع.
+- **MUZN**: Rami. Her arm.  ·  رامي. دراعها.
+- **RAMI**: I'm looking at it.  ·  أنا شايفه.
+- **MUZN**: That's a bite. That's a bite from weeks ago.  ·  دي عضة. دي عضة من أسابيع.
+- **RAMI**: And she's still standing.  ·  وهي لسه واقفة.
+- **MUZN**: That's not possible.  ·  ده مستحيل.
+- **RAMI**: Then we're both looking at the same impossible thing. Ask her to walk.  ·  يبقى إحنا الاتنين بنشوف نفس المستحيل. قولها تمشي.
 
 **Stage 33: Carry her to the ridge** (extract; pistol)
 
-- **ANCHOR**: Rami. The orders are the sample, not the woman.  ·  
-- **RAMI**: She is the sample.  ·  
-- **ANCHOR**: She's a person with a bite. What's in her arm travels in a cold box. She does not.  ·  
-- **MUZN**: He's not leaving her.  ·  
-- **ANCHOR**: I know. That's why I'm telling you now, so it's a choice and not an accident.  ·  
-- **RAMI**: Noted.  ·  
-- **ANCHOR**: Say it back to me.  ·  
-- **RAMI**: You said it. I heard it.  ·  
+- **ANCHOR**: Rami. The orders are the sample, not the woman.  ·  رامي. الأوامر عيّنة، مش ست.
+- **RAMI**: She is the sample.  ·  هي العيّنة.
+- **ANCHOR**: She's a person with a bite. What's in her arm travels in a cold box. She does not.  ·  هي ست معاها عضة. اللي في دراعها بيسافر في صندوق بارد. هي لأ.
+- **MUZN**: He's not leaving her.  ·  مش هيسيبها.
+- **ANCHOR**: I know. That's why I'm telling you now, so it's a choice and not an accident.  ·  عارف. وعشان كده بقولك دلوقتي، عشان يبقى قرار مش حادثة.
+- **RAMI**: Noted.  ·  مفهوم.
+- **ANCHOR**: Say it back to me.  ·  قولها لي تاني.
+- **RAMI**: You said it. I heard it.  ·  إنت قلتها. وأنا سمعتها.
 
 ### Chapter 4: Sarmad
 
 **Stage 41: Get into the clinic** (extract; rifle)
 
-- **MUZN**: No lights. No generator. No glass broken.  ·  
-- **RAMI**: A town that went quiet on purpose.  ·  
-- **MUZN**: How does a whole town agree to that?  ·  
-- **RAMI**: They don't. One man decides, and the rest watch him do it.  ·  
-- **ANCHOR**: Clinic's on the second floor. Whatever they did, they did it there.  ·  
-- **MUZN**: And if they're still doing it?  ·  
-- **RAMI**: Then we knock.  ·  
+- **MUZN**: No lights. No generator. No glass broken.  ·  مفيش نور. مفيش مولد. مفيش إزاز مكسور.
+- **RAMI**: A town that went quiet on purpose.  ·  بلد سكتت عن قصد.
+- **MUZN**: How does a whole town agree to that?  ·  إزاي بلد كلها تتفق على كده؟
+- **RAMI**: They don't. One man decides, and the rest watch him do it.  ·  مابيتفقوش. واحد بيقرر، والباقي بيتفرج عليه وهو بيعملها.
+- **ANCHOR**: Clinic's on the second floor. Whatever they did, they did it there.  ·  العيادة في الدور التاني. اللي عملوه، عملوه هناك.
+- **MUZN**: And if they're still doing it?  ·  ولو لسه بيعملوه؟
+- **RAMI**: Then we knock.  ·  يبقى نخبط.
 
 **Stage 42: Hold the clinic** (defend, 2 waves; shotgun)
 
-- **MUZN**: Doctor's dead. Two weeks, maybe three.  ·  
-- **RAMI**: Read what he wrote.  ·  
-- **MUZN**: 'Subject stopped breathing on the fourth day. Kept him cold. Eleven days and he has not turned.'  ·  
-- **RAMI**: Cold.  ·  
-- **MUZN**: There's a page after it. It's just a number. Nine. Over and over.  ·  
-- **ANCHOR**: Nine is the pump station at the dam. It runs the cold line for half the province.  ·  
-- **MUZN**: So the answer was in a freezer.  ·  
-- **RAMI**: The answer's always somewhere stupid.  ·  
+- **MUZN**: Doctor's dead. Two weeks, maybe three.  ·  الدكتور ميت. أسبوعين، تلاتة.
+- **RAMI**: Read what he wrote.  ·  اقري اللي كتبه.
+- **MUZN**: 'Subject stopped breathing on the fourth day. Kept him cold. Eleven days and he has not turned.'  ·  «الحالة بطّلت تتنفس في اليوم الرابع. سيبتها باردة. حداشر يوم ومقلبتش.»
+- **RAMI**: Cold.  ·  باردة.
+- **MUZN**: There's a page after it. It's just a number. Nine. Over and over.  ·  في صفحة بعدها. مفيش غير رقم. تسعة. مكرر.
+- **ANCHOR**: Nine is the pump station at the dam. It runs the cold line for half the province.  ·  تسعة دي محطة الطلمبات عند السد. بتشغّل خط التبريد لنص المحافظة.
+- **MUZN**: So the answer was in a freezer.  ·  يبقى الإجابة كانت في تلاجة.
+- **RAMI**: The answer's always somewhere stupid.  ·  الإجابة دايمًا في مكان غبي.
 
 **Stage 43: Get out before the town wakes** (extract; rifle)
 
-- **MUZN**: They're in the street. Standing. Not moving.  ·  
-- **RAMI**: Don't shoot.  ·  
-- **MUZN**: They're not coming at us.  ·  
-- **RAMI**: Because we're quiet. Walk. Slow.  ·  
-- **MUZN**: And if one of them makes a sound?  ·  
-- **RAMI**: Then we run, and we don't stop to shoot.  ·  
-- **MUZN**: That's the first thing you've said today that I believe.  ·  
+- **MUZN**: They're in the street. Standing. Not moving.  ·  هما في الشارع. واقفين. مش بيتحركوا.
+- **RAMI**: Don't shoot.  ·  ماتضربي.
+- **MUZN**: They're not coming at us.  ·  مش جايين علينا.
+- **RAMI**: Because we're quiet. Walk. Slow.  ·  عشان إحنا ساكتين. امشي. على مهلك.
+- **MUZN**: And if one of them makes a sound?  ·  ولو واحد فيهم طلع صوت؟
+- **RAMI**: Then we run, and we don't stop to shoot.  ·  يبقى نجري، ومش نقف نضرب.
+- **MUZN**: That's the first thing you've said today that I believe.  ·  ده أول حاجة قلتها النهاردة وأنا مصدقاها.
 
 ### Chapter 5: The Dam
 
 **Stage 51: Reach the pump room** (extract; rifle)
 
-- **GARRISON**: This is the dam. Whoever's on this frequency, the line is closed.  ·  
-- **ANCHOR**: Relief command. Open your gate.  ·  
-- **GARRISON**: Relief command is nine days late and forty men short. The gate stays shut.  ·  
-- **MUZN**: They think we're deserters.  ·  
-- **RAMI**: They're right.  ·  
-- **MUZN**: That's not funny.  ·  
-- **RAMI**: I wasn't being funny.  ·  
+- **GARRISON**: This is the dam. Whoever's on this frequency, the line is closed.  ·  ده السد. اللي على التردد ده، الخط مقفول.
+- **ANCHOR**: Relief command. Open your gate.  ·  قيادة الإغاثة. افتح البوابة.
+- **GARRISON**: Relief command is nine days late and forty men short. The gate stays shut.  ·  قيادة الإغاثة متأخرة تسع أيام وناقصة أربعين راجل. البوابة تفضل مقفولة.
+- **MUZN**: They think we're deserters.  ·  هما فاكرينا هربانين.
+- **RAMI**: They're right.  ·  هما صح.
+- **MUZN**: That's not funny.  ·  ده مش مضحك.
+- **RAMI**: I wasn't being funny.  ·  أنا مش بهزر.
 
 **Stage 52: Hold the pump room** (hold, 50s, 9m; rifle)
 
-- **GARRISON**: You're in my pump room.  ·  
-- **RAMI**: Yes.  ·  
-- **GARRISON**: Do you know what happens if I open the spillway?  ·  
-- **RAMI**: The valley floods.  ·  
-- **GARRISON**: The valley is full of them. Flooding it buys your ship a week.  ·  
-- **MUZN**: And the cold line dies with it.  ·  
-- **GARRISON**: So choose, and choose out loud, because I'm old and I'm tired and I've been choosing alone for nine days.  ·  
-- **RAMI**: Then we choose together.  ·  
+- **GARRISON**: You're in my pump room.  ·  إنت في أوضة الطلمبات بتاعتي.
+- **RAMI**: Yes.  ·  أيوه.
+- **GARRISON**: Do you know what happens if I open the spillway?  ·  عارف لو فتحت السد الفرعي بيحصل إيه؟
+- **RAMI**: The valley floods.  ·  الوادي بيغرق.
+- **GARRISON**: The valley is full of them. Flooding it buys your ship a week.  ·  الوادي مليان منهم. غرقه بيشتري لسفينتك أسبوع.
+- **MUZN**: And the cold line dies with it.  ·  وخط التبريد بيموت معاه.
+- **GARRISON**: So choose, and choose out loud, because I'm old and I'm tired and I've been choosing alone for nine days.  ·  يبقى اختار، واختار بصوت عالي، عشان أنا عجوز وتعبان وبختار لوحدي من تسع أيام.
+- **RAMI**: Then we choose together.  ·  يبقى نختار سوا.
 
 **Stage 53: Get to the bridge** (extract; rifle)
 
-- **MUZN**: Box is sealed. She's on her feet.  ·  
-- **ANCHOR**: Bridge in four minutes or the ship sails without the box.  ·  
-- **RAMI**: And my family?  ·  
-- **ANCHOR**: The family's berth is the box. I've said it once and I won't say it again.  ·  
-- **MUZN**: He knows.  ·  
-- **ANCHOR**: Good. Then run.  ·  
-- **MUZN**: She says it like it costs her nothing.  ·  
-- **RAMI**: Maybe it does.  ·  
+- **MUZN**: Box is sealed. She's on her feet.  ·  الصندوق مقفول. وهي واقفة على رجليها.
+- **ANCHOR**: Bridge in four minutes or the ship sails without the box.  ·  الكوبري في أربع دقايق وإلا السفينة تمشي من غير الصندوق.
+- **RAMI**: And my family?  ·  وعيلتي؟
+- **ANCHOR**: The family's berth is the box. I've said it once and I won't say it again.  ·  مكان عيلتك هو الصندوق. قلتاها مرة ومش هقولها تاني.
+- **MUZN**: He knows.  ·  هو عارف.
+- **ANCHOR**: Good. Then run.  ·  كويس. يبقى اجري.
+- **MUZN**: She says it like it costs her nothing.  ·  بتقولها كأنها مش مكلفاها حاجة.
+- **RAMI**: Maybe it does.  ·  يمكن مكلفاها.
 
 ### Chapter 6: The Ship
 
 **Stage 61: Get below to the cold room** (extract; rifle)
 
-- **MUZN**: They're not letting us below.  ·  
-- **RAMI**: They will.  ·  
-- **MUZN**: Rami. Your side.  ·  
-- **RAMI**: I know what's on my side.  ·  
-- **MUZN**: Then give me the box.  ·  
-- **RAMI**: Not yet.  ·  
-- **MUZN**: Why not?  ·  
-- **RAMI**: Because if I hand it to you now, they'll let you through and they'll stop looking at me.  ·  
+- **MUZN**: They're not letting us below.  ·  مش سايبينا ننزل تحت.
+- **RAMI**: They will.  ·  هيسيبوا.
+- **MUZN**: Rami. Your side.  ·  رامي. جنبك.
+- **RAMI**: I know what's on my side.  ·  أنا عارف اللي في جنبي.
+- **MUZN**: Then give me the box.  ·  يبقى اديني الصندوق.
+- **RAMI**: Not yet.  ·  مش دلوقتي.
+- **MUZN**: Why not?  ·  ليه لأ؟
+- **RAMI**: Because if I hand it to you now, they'll let you through and they'll stop looking at me.  ·  عشان لو دويتهولك دلوقتي، هيسيبوك تعدي وهيبطلوا يبصوا عليّا.
 
 **Stage 62: Hold the corridor** (defend, 2 waves; SMG)
 
-- **ANCHOR**: The captain wants the box in the cold room and the decks sealed.  ·  
-- **RAMI**: The decks have my family on them.  ·  
-- **ANCHOR**: The decks have eleven hundred people on them, and one of them is bitten. You.  ·  
-- **MUZN**: Is that true?  ·  
-- **RAMI**: It's a bite. I'm still talking.  ·  
-- **ANCHOR**: You have four minutes before I have to tell the captain what I know.  ·  
-- **MUZN**: Then don't tell him.  ·  
-- **ANCHOR**: I'm not asking you. I'm telling you what I have to do.  ·  
+- **ANCHOR**: The captain wants the box in the cold room and the decks sealed.  ·  القبطان عايز الصندوق في الأوضة الباردة والأدوار تتقفل.
+- **RAMI**: The decks have my family on them.  ·  الأدوار فيها عيلتي.
+- **ANCHOR**: The decks have eleven hundred people on them, and one of them is bitten. You.  ·  الأدوار فيها ألف ومية واحد، وواحد فيهم متعوّض. إنت.
+- **MUZN**: Is that true?  ·  ده صح؟
+- **RAMI**: It's a bite. I'm still talking.  ·  دي عضة. وأنا لسه بتكلم.
+- **ANCHOR**: You have four minutes before I have to tell the captain what I know.  ·  عندك أربع دقايق قبل ما أضطر أقول للقبطان اللي أنا عارفه.
+- **MUZN**: Then don't tell him.  ·  يبقى متقولوش.
+- **ANCHOR**: I'm not asking you. I'm telling you what I have to do.  ·  أنا مش بسألك. أنا بقولك اللي لازم أعمله.
 
 **Stage 63: Get to the deck** (extract; pistol)
 
-- **MUZN**: Go. I'll carry the box.  ·  
-- **RAMI**: Muzn.  ·  
-- **MUZN**: You carried it five days. It's my turn, and you've got a family up on that deck.  ·  
-- **RAMI**: If the door's shut, then what?  ·  
-- **MUZN**: Then I'll be on the other side of it. Go.  ·  
-- **ANCHOR**: Rami. Whatever happens in the next minute, I want you to hear me say this. You did the work.  ·  
-- **RAMI**: That's not what I asked for.  ·  
-- **ANCHOR**: No. It's what I've got.  ·  
+- **MUZN**: Go. I'll carry the box.  ·  روح. أنا هشيل الصندوق.
+- **RAMI**: Muzn.  ·  مزن.
+- **MUZN**: You carried it five days. It's my turn, and you've got a family up on that deck.  ·  إنت شلته خمس أيام. دوري، وإنت عندك عيلة على السطح ده.
+- **RAMI**: If the door's shut, then what?  ·  لو الباب مقفول،
+- **MUZN**: Then I'll be on the other side of it. Go.  ·  يبقى أكون في الناحية التانية منه. روح.
+- **ANCHOR**: Rami. Whatever happens in the next minute, I want you to hear me say this. You did the work.  ·  رامي. مهما يحصل في الدقيقة الجاية، عايزك تسمعني بقول ده. إنت عملت الشغل.
+- **RAMI**: That's not what I asked for.  ·  ده مش اللي طلبته.
+- **ANCHOR**: No. It's what I've got.  ·  لأ. ده اللي عندي.
 
 ## The frame: the cab
 
