@@ -77,6 +77,11 @@ public class FPArmsRig : MonoBehaviour
     // in the file behind this flag so nothing is lost. If the asset arrives at a sane real-world scale it will
     // simply look right, and that is also what tells us what was wrong with ours.
     public bool UseKit = true;
+
+    // THE CIVILIAN IS THE HERO. He is a young man in a t-shirt and jeans - CC0, a 24-bone rig with Mixamo bone
+    // names, imported humanoid - so the Mixamo clips drive him and the hero looks like a person on a Cairo
+    // street rather than a soldier. Karim (Mixamo's Josh) is the alternative and is one line away.
+    public bool UseCivilian = true;
     GameObject kit;
 
     Camera cam, vmCam;
@@ -130,6 +135,7 @@ public class FPArmsRig : MonoBehaviour
         BuildMap();
 
         if (UseKit) { BuildKit(); Report(); return; }
+        BuildSway();
 
         BuildArms();
         if (ready) BuildWeapon();
@@ -261,10 +267,20 @@ public class FPArmsRig : MonoBehaviour
     public bool ArmsOnly;
     void BuildArms()
     {
-        var prefab = Resources.Load<GameObject>("Models/ArmsTpl/Arms");
+        GameObject prefab = null;
         string source = "Models/ArmsTpl/Arms";
+        if (UseCivilian)
+        {
+            prefab = Resources.Load<GameObject>("Models/Civilian/Civilian_LOD0");
+            source = "Models/Civilian/Civilian_LOD0";
+            if (prefab == null) { prefab = Resources.Load<GameObject>("Models/Karim/josh_final"); source = "Models/Karim/josh_final"; }
+        }
+        bool civilian = prefab != null;
+        if (prefab == null) prefab = Resources.Load<GameObject>("Models/ArmsTpl/Arms");
         if (prefab == null) { prefab = Resources.Load<GameObject>("Models/Arms/arms_rig"); source = "Models/Arms/arms_rig"; }
-        ArmsOnly = prefab != null;
+        // A whole body is not an arms-only mesh. Arms-only skips the head-to-eye placement, the height
+        // normalisation and the near-field gate, which are exactly the checks a full character needs.
+        ArmsOnly = prefab != null && !civilian;
         if (prefab == null)
         {
             prefab = Resources.Load<GameObject>("Models/Soldier/swat_guy_clean");
@@ -926,4 +942,32 @@ public class FPArmsRig : MonoBehaviour
         st.normal.textColor = new Color(1f, 0.9f, 0.6f);
         GUI.Label(new Rect(10, Screen.height - h * 2f, Screen.width - 20, h), "left half: aim   right half: reload   drag: look", st);
     }
+
+    // THE WEAPON IS HELD, NOT GLUED. The clip carries the weapon's own motion; the lag behind a turn of the
+    // head, the bob of a step and the kick of a shot are driven from the player's look and movement and applied
+    // to the viewmodel root, so the arms and the weapon move together. The probe below drives it with numbers
+    // instead of waiting for a frame, because an edit-mode smoke run has no Update loop: it proves the model
+    // moves the weapon by the amount the code claims, which a still frame cannot.
+    public WeaponSway Sway;
+    void BuildSway()
+    {
+        if (soldier == null) { problems.Add("no viewmodel root, so the sway has nothing to move"); return; }
+        Sway = soldier.GetComponent<WeaponSway>();
+        if (Sway == null) Sway = soldier.AddComponent<WeaponSway>();
+        Sway.Eye = cam != null ? cam.transform : null;
+
+        Vector3 p0 = Sway.PositionOffset;
+        Sway.Simulate(0.25f, 0.35f, 0f, 0f, 0f);              // a quarter second of turning right at ~80 deg/s
+        Vector3 p1 = Sway.PositionOffset;
+        Sway.Simulate(0.5f, 0f, 0f, 1.6f, 0f);                // half a second of walking at 1.6 m/s
+        Vector3 p2 = Sway.PositionOffset;
+        float walked = Sway.DistanceWalked;
+        Sway.Simulate(1f / 60f, 0f, 0f, 0f, 1f);              // one shot
+        Vector3 p3 = Sway.PositionOffset;
+        Debug.Log("SWAY: look lag " + p1.ToString("F4") + " m, walking bob " + (p2 - p1).ToString("F4")
+                  + " m after " + walked.ToString("F2") + " m walked, recoil " + (p3 - p2).ToString("F4") + " m");
+        if ((p1 - p0).magnitude < 1e-4f) problems.Add("the sway did not move the weapon when the look turned");
+        if (Mathf.Abs(walked - 0.8f) > 0.05f) problems.Add("the bob walked " + walked.ToString("F2") + " m in half a second at 1.6 m/s");
+    }
+
 }
