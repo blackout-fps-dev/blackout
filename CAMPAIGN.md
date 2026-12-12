@@ -25,8 +25,10 @@ costs the sub-stage and not the mission.
 
 ## The numbers
 
-- Stage id is derived, never stored: chapter `c`, sub-stage `n` is `(c+1)*10 + n`. Chapter one is
-  11/12/13, chapter six is 61/62/63. `FpsGame.StoryStageIdFor` is the only place that rule lives.
+- Stage id is the chapter's OWN number times ten plus the sub-stage: `chapter_01` sub-stage 2 is 12,
+  `chapter_06` sub-stage 3 is 63. The number comes from the chapter's id, not its position in the
+  list, so reordering the campaign never re-keys the stage data. `FpsGame.StoryStageIdFor` is the
+  only place that rule lives.
 - The objective shapes are the four the game already has: `Assault` (clear a number), `Hold` (stand on
   a point for a time), `Defend` (survive waves), `Extract` (reach the far side). The document says what
   happens; the number of men it takes is one edit in `Campaign.All`.

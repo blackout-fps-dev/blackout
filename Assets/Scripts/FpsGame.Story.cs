@@ -80,8 +80,27 @@ public partial class FpsGame : IStoryHost
     // is already running, and a checkpoint restore is not overwritten by the boot that follows it.
     int storySyncedCh = -1, storySyncedSt = -1;
 
-    // chapter c, sub-stage n is stage (c+1)*10 + n. One rule, and the data is keyed on it.
-    public static int StoryStageIdFor(int chapter, int stage) { return (chapter + 1) * 10 + (stage + 1); }
+    // A stage id is the chapter's OWN number times ten, plus the sub-stage: chapter_01 sub-stage 2 is
+    // 12. The number is read from the chapter's id, not from its position in the list, so reordering
+    // the campaign (moving the train to mission four, opening on the desert road) never re-keys the
+    // stage data - the chapters move and their stages move with them.
+    public static int StoryStageIdFor(string chapterId, int stage)
+    {
+        int n = 1;
+        if (!string.IsNullOrEmpty(chapterId))
+        {
+            int val = 0, mul = 1;
+            bool any = false;
+            for (int i = chapterId.Length - 1; i >= 0 && chapterId[i] >= '0' && chapterId[i] <= '9'; i--)
+            {
+                val += (chapterId[i] - '0') * mul;
+                mul *= 10;
+                any = true;
+            }
+            if (any && val > 0) n = val;
+        }
+        return n * 10 + stage;
+    }
 
     void StorySyncCampaign()
     {
@@ -98,7 +117,7 @@ public partial class FpsGame : IStoryHost
         if (ch == storySyncedCh && st == storySyncedSt) return;
         storySyncedCh = ch;
         storySyncedSt = st;
-        int id = StoryStageIdFor(ch, st);
+        int id = StoryStageIdFor(Campaign.Active.id, st + 1);
         if (!story.StartStage(id))
             Debug.LogWarning("STORY: chapter " + (ch + 1) + " sub-stage " + (st + 1)
                              + " wants stage " + id + " and the stage data has no such id");
