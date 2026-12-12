@@ -45,6 +45,7 @@ public class FPArmsRig : MonoBehaviour
     // WHERE THE HAND GOES WHEN AIMING. The sights come to the middle of the picture, so the hand does too. This
     // was missing and it is why the aiming frame had no weapon in it: the fov narrowed, which magnifies the
     // picture around its centre, and a weapon sitting low and right simply left the frame.
+    public float AdsForward = 0.55f, AdsAtX = 0.50f, AdsAtY = 0.44f;
     // THE ARM IS POSED IN CODE, NOT BY A CLIP.
     //
     // Everything tonight went through a Mixamo clip, an avatar and an AnimatorController, and every one of those
