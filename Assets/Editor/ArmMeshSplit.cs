@@ -65,7 +65,9 @@ public static class ArmMeshSplit
         }
         if (armBones == 0) { Debug.LogError("ARMS: no bone in " + src + " looks like an arm bone"); return; }
 
-        // A vertex belongs to the arms when its dominant weight is an arm bone.
+        // Finger webs, palms and sleeve folds often split influence over several arm bones.
+        // Require the dominant bone to be an arm bone and the arm to own at least half the
+        // total weight, not half the weight on one bone. The latter punched holes in fingers.
         var keepVert = new bool[srcMesh.vertexCount];
         int kept = 0;
         for (int i = 0; i < weights.Length && i < keepVert.Length; i++)
@@ -75,7 +77,11 @@ public static class ArmMeshSplit
             if (w.weight1 > best) { best = w.weight1; dom = w.boneIndex1; }
             if (w.weight2 > best) { best = w.weight2; dom = w.boneIndex2; }
             if (w.weight3 > best) { best = w.weight3; dom = w.boneIndex3; }
-            if (dom >= 0 && dom < keepBone.Length && keepBone[dom] && best >= 0.5f) { keepVert[i] = true; kept++; }
+            float armWeight = ArmWeight(keepBone, w.boneIndex0, w.weight0) + ArmWeight(keepBone, w.boneIndex1, w.weight1)
+                + ArmWeight(keepBone, w.boneIndex2, w.weight2) + ArmWeight(keepBone, w.boneIndex3, w.weight3);
+            float totalWeight = w.weight0 + w.weight1 + w.weight2 + w.weight3;
+            if (dom >= 0 && dom < keepBone.Length && keepBone[dom] && totalWeight > 0f && armWeight >= 0.5f * totalWeight)
+            { keepVert[i] = true; kept++; }
         }
         if (kept < 32) { Debug.LogError("ARMS: only " + kept + " vertices are skinned to arm bones; refusing to write an arms mesh"); return; }
 
@@ -109,12 +115,15 @@ public static class ArmMeshSplit
 
             BoneWeight w = weights[i];
             BoneWeight nw = new BoneWeight();
-            AddWeight(ref nw, 0, w.boneIndex0, w.weight0, newIndex);
-            AddWeight(ref nw, 1, w.boneIndex1, w.weight1, newIndex);
-            AddWeight(ref nw, 2, w.boneIndex2, w.weight2, newIndex);
-            AddWeight(ref nw, 3, w.boneIndex3, w.weight3, newIndex);
-            nw.boneIndex0 = Mathf.Max(0, nw.boneIndex0); nw.boneIndex1 = Mathf.Max(0, nw.boneIndex1);
-            nw.boneIndex2 = Mathf.Max(0, nw.boneIndex2); nw.boneIndex3 = Mathf.Max(0, nw.boneIndex3);
+            // Compact the influences when shoulder/spine weights were discarded, then restore
+            // unit weight. An unnormalised boundary vertex can otherwise distort during pose.
+            int slot = 0;
+            AddWeight(ref nw, ref slot, w.boneIndex0, w.weight0, newIndex);
+            AddWeight(ref nw, ref slot, w.boneIndex1, w.weight1, newIndex);
+            AddWeight(ref nw, ref slot, w.boneIndex2, w.weight2, newIndex);
+            AddWeight(ref nw, ref slot, w.boneIndex3, w.weight3, newIndex);
+            float sum = nw.weight0 + nw.weight1 + nw.weight2 + nw.weight3;
+            nw.weight0 /= sum; nw.weight1 /= sum; nw.weight2 /= sum; nw.weight3 /= sum;
             newWeights.Add(nw);
         }
 
@@ -203,10 +212,15 @@ public static class ArmMeshSplit
                   + (saved != null && saved.GetComponentInChildren<Animator>(true) != null) + ")");
     }
 
-    static void AddWeight(ref BoneWeight nw, int slot, int boneIndex, float weight, int[] remap)
+    static float ArmWeight(bool[] arm, int boneIndex, float weight)
+    {
+        return boneIndex >= 0 && boneIndex < arm.Length && arm[boneIndex] ? weight : 0f;
+    }
+
+    static void AddWeight(ref BoneWeight nw, ref int slot, int boneIndex, float weight, int[] remap)
     {
         if (boneIndex < 0 || boneIndex >= remap.Length || remap[boneIndex] < 0 || weight <= 0f) return;
-        switch (slot)
+        switch (slot++)
         {
             case 0: nw.boneIndex0 = remap[boneIndex]; nw.weight0 = weight; break;
             case 1: nw.boneIndex1 = remap[boneIndex]; nw.weight1 = weight; break;
