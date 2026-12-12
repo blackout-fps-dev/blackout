@@ -805,8 +805,15 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
     public static void BuildRigTest()
     {
         Prepare();
-        PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "com.sostawy.rigtest");
+        // THE PACKAGE NAME IS THE WHOLE POINT OF THIS BUILD. The obsolete BuildTargetGroup overload was
+        // used first and it did nothing: the apk that came out was still com.sostawy.fps, which installs
+        // straight over BLACKOUT and replaces the game on his phone with a test. The NamedBuildTarget call
+        // is the one Unity 6 actually honours, and the identifier is read back and logged so the build log
+        // says what the apk's package is before anybody ships it.
+        PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Android, "com.sostawy.rigtest");
         PlayerSettings.productName = "Rig Test";
+        Debug.Log("RIGTEST: package is " + PlayerSettings.GetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Android)
+                  + ", product " + PlayerSettings.productName);
         Directory.CreateDirectory("Assets/Scenes");
         const string scenePath = "Assets/Scenes/RigTest.unity";
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
