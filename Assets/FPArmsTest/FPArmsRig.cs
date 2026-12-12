@@ -35,6 +35,9 @@ public class FPArmsRig : MonoBehaviour
     // front of the eye is the hand, so the soldier is slid until the hand lands here.
     public float HandForward = 0.50f, HandBelow = 0.25f, HandRight = 0.16f;
 
+    // set by the build and the checks in the editor; null in a player, where Resources.Load is the way
+    public static RuntimeAnimatorController ControllerOverride;
+
     Camera cam;
     GameObject soldier;
     Animator anim;
@@ -106,7 +109,11 @@ public class FPArmsRig : MonoBehaviour
             return;
         }
 
-        var ctrl = Resources.Load<RuntimeAnimatorController>("FPArms/FPArms");
+        // In a player this is Resources.Load. In the editor the build writes the controller and hands it
+        // over here, because Resources.Load does not reliably see an asset created in the same session:
+        // the smoke run reported "Resources/FPArms/FPArms.controller is missing, the build step did not
+        // write it" while the file was on disk and had just been written.
+        var ctrl = ControllerOverride != null ? ControllerOverride : Resources.Load<RuntimeAnimatorController>("FPArms/FPArms");
         if (ctrl == null) { problems.Add("Resources/FPArms/FPArms.controller is missing, the build step did not write it"); return; }
         anim.runtimeAnimatorController = ctrl;
         anim.applyRootMotion = false;
