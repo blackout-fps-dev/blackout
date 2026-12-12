@@ -22,10 +22,15 @@ not on a dock. He does not see his family until the story is over.
 |---|---|---|---|
 | 1 | The Run | a city street at night | a way out of the city, and the terms of the deal |
 | 2 | The Road to Fajr Base | a road checkpoint and a depot | the relay, and the first proof that the source is real |
-| 3 | Wadi al-Ramad | a district the army wrote off | a woman who was bitten weeks ago and did not turn |
-| 4 | Sarmad | a town that went silent on purpose | why she did not turn |
-| 5 | The Dam | the pump station under the dam | the working sample, out of a garrison nobody relieved |
-| 6 | The Ship | the lower decks of the last ship | a berth for his family, and a box for everybody else |
+| 3 | Wadi al-Ramad | the road and the culvert under it | the doctor, the only man who knows what happened |
+| 4 | Sarmad | a town that went silent on purpose | what he knows, and what the vaccine needs |
+| 5 | The Dam | the pump station under the dam | the cold line he needs to make it, out of a garrison nobody relieved |
+| 6 | The Ship | the lower decks of the last ship | a berth for his family, and the doctor aboard |
+
+The man they are chasing is **Dr. Sarraf**: the virologist who ran the province's serum
+programme out of the dam's cold line, and the only man alive who knows what happened and what a
+vaccine needs. He is the one new voice, and from chapter three every fact the player learns comes
+out of him or out of chasing him.
 
 The companion is **Muzn**, and there is exactly one of her. She is not a squad and she is
 not a second gun the player can spend. She argues, she is usually right about the danger and
@@ -40,7 +45,7 @@ from chapter four on.
 
 The difference between the paths is who sets the terms. In path A they set them: his family
 keeps a berth and he works for it. In path B he fights his way out of the city with two
-civilians and the woman from the locked house, and then he comes back with his own price: my
+civilians and the doctor out of the culvert, and then he comes back with his own price: my
 family and my people live, and then I find your cure. He walks into chapter four holding the
 leash, not wearing it, and every word ANCHOR says from there lands differently because of it.
 
@@ -48,17 +53,6 @@ The branch is wired: `Campaign.SetPath(true)` saves one flag (`bl_story_path`), 
 carries the id of the chapter after it in `next`, and chapter one is the only one that decides
 from the flag, which is why nothing in its dialogue has to say yes. Chapter eight's `next` is
 chapter four, so the two paths meet there without a scene.
-
-## The box
-
-From the culvert in chapter three he carries a cold box: a field medic's lockbox and notebook, and
-later the serum stock out of the dam's cold line. It is the plot object now, and it is a clock, not
-a person: the box holds a temperature and it runs out.
-
-It is never a babysitting mechanic. He carries it, it ticks, the HUD shows what is left of it, and
-that is all. It does not slow him down, it does not make him walk carefully, and it never takes a
-hand off the rifle. If the box needs pressure, the pressure goes on the objective's clock, not on
-the player's movement.
 
 ## The radio call
 
@@ -90,7 +84,7 @@ the mechanic are the same asset: one voice, one radio, one audio system.
 - The weapon per sub-stage is an index into FpsGame's pack (0 rifle, 1 pistol, 2 SMG,
   3 shotgun, 4 knife, 5 sniper, 6 grease gun). In the campaign the player carries what the
   story hands him. Two sub-stages hand him a pistol because his hands are full: carrying the
-  woman in 33, and the last walk on the ship in 63.
+  nothing else: from chapter three the doctor walks with him, so the pistol in 63 is the only change.
 - `map` is a placeholder until the story maps land: each chapter plays on the closest map
   that exists today so the structure can be walked end to end. The story map branch changes
   that number and nothing else in this file.
@@ -105,7 +99,7 @@ the mechanic are the same asset: one voice, one radio, one audio system.
 | 23 | 2 The Road to Fajr Base | the depot (10) | Extract | rifle |
 | 31 | 3 Wadi al-Ramad | the desert road (15) | Hold | rifle |
 | 32 | 3 Wadi al-Ramad | the desert road (15) | Hold | rifle |
-| 33 | 3 Wadi al-Ramad | the desert road (15) | Extract | pistol |
+| 33 | 3 Wadi al-Ramad | the desert road (15) | Extract | rifle |
 | 41 | 4 Sarmad | the building (11) | Extract | rifle |
 | 42 | 4 Sarmad | the building (11) | Defend | shotgun |
 | 43 | 4 Sarmad | the building (11) | Extract | rifle |
@@ -118,25 +112,25 @@ the mechanic are the same asset: one voice, one radio, one audio system.
 | 71 | 7 The Way Out | the street (1) | Extract | rifle |
 | 72 | 7 The Way Out | the street (1) | Assault | rifle |
 | 73 | 7 The Way Out | the street (1) | Extract | rifle |
-| 81 | 8 The Locked House | the district (13) | Extract | rifle |
-| 82 | 8 The Locked House | the district (13) | Hold | rifle |
-| 83 | 8 The Locked House | the district (13) | Extract | pistol |
+| 81 | 8 The Culvert | the desert road (15) | Extract | rifle |
+| 82 | 8 The Culvert | the desert road (15) | Hold | rifle |
+| 83 | 8 The Culvert | the desert road (15) | Extract | rifle |
 
 ## The story data
 
 `Assets/Resources/Story/stages.json` holds the beats, keyed on the stage id. Each beat is a
 second, a speaker, an English line, and optionally an actor, an animator trigger and an object
-to switch on. All six chapters are written to the same depth here: 24 stages and 191 beats, and
+to switch on. All six chapters are written to the same depth here: 24 stages and 192 beats, and
 the six frame stages are in the same file with ids 101 to 106, so the cutscene layer can start
 one by id without asking the campaign where it is.
 Voice, actors and objects are empty strings on purpose: a beat with no actor still says its
 line, which is what lets the missions be walked before the assets exist.
 
 Speakers: `RAMI` (the player), `MUZN` (the companion), `ANCHOR` (the relief team on the
-radio), `GARRISON` (the sergeant holding the dam, radio only), `MAN` (the man behind the door
-in path B). Nobody else speaks in the
-campaign. The woman from the wadi never says a word, the doctor in Sarmad is already dead
-when the player arrives, and the dead do not talk.
+radio), `SARRAF` (the doctor), `GARRISON` (the sergeant holding the dam, radio only), `MAN` (the
+man behind the door in path B). Nobody else speaks in the
+campaign. The doctor is the only new voice, and everything the player learns from chapter three
+comes out of him or out of chasing him.
 
 ## Who starts a stage
 
@@ -233,36 +227,36 @@ happening. The squad argues and gets things wrong. Rami answers less than he sho
 
 **Stage 31: Find the culvert** (hold, 8s, 6m; rifle)
 
-- **MUZN**: Road's empty.  ·  الطريق فاضي.
-- **RAMI**: Yeah.  ·  أيوه.
-- **MUZN**: Empty since when.  ·  فاضي من إمتى.
-- **RAMI**: The convoy came through here. Tracks are still wet.  ·  القافلة عدت من هنا. الكاوتش لسه مبلول.
-- **MUZN**: Rami. The culvert.  ·  رامي. البربخ.
-- **RAMI**: I see it.  ·  شايفه.
-- **MUZN**: Somebody's got it closed.  ·  في حد قافله.
-- **RAMI**: Then open it.  ·  يبقى نفتحه.
+- **MUZN**: There's a light down there. In the culvert, under the road.  ·  في نور تحت. في البربخ، تحت الطريق.
+- **RAMI**: A light or a fire.  ·  نور ولا نار.
+- **MUZN**: It's a light. It's moving. Somebody's holding it.  ·  نور. بيتحرك. في حد شايله.
+- **RAMI**: Then somebody's alive down there, which means they've been down there a while.  ·  يبقى في حد عايش تحت، يعني قاعد هناك من مدة.
+- **MUZN**: It's wired shut. From the inside, look at it. Who wires themselves in?  ·  متسلّك من جوه، بص عليه. مين يسلسل نفسه من جوه؟
+- **RAMI**: Somebody who doesn't want to be found. Hey. We're not going to hurt you.  ·  حد مش عايز حد يلاقيه. إنت. إحنا مش جايين نعملك حاجة.
+- **SARRAF**: Go away. Please. Just go away.  ·  امشوا. لو سمحت، امشوا.
+- **RAMI**: We're not the convoy. Open it.  ·  إحنا مش القافلة. افتح.
 
 **Stage 32: Hold the culvert mouth** (hold, 45s, 8m; rifle)
 
-- **MUZN**: It's wired shut. From the inside.  ·  متسلّك من جوه.
-- **RAMI**: Cut it.  ·  اقطعيه.
-- **MUZN**: Rami. There's a woman in there.  ·  رامي. في ست جوه.
-- **RAMI**: Is she moving.  ·  بتتحرك؟
-- **MUZN**: She's sitting. She's looking at me.  ·  قاعدة. بتبصلي.
-- **RAMI**: Tell her to come out.  ·  قوليلها تطلع.
-- **MUZN**: She's not coming out.  ·  مش طالعة.
-- **RAMI**: Then I'm going in.  ·  يبقى أنا داخل.
+- **MUZN**: He's not opening it. He's sat back down.  ·  مش بيفتح. قعد تاني.
+- **RAMI**: Doctor. Your name's on the door of the clinic in Sarmad, so either you're the doctor or you're a man who stole his door.  ·  دكتور. اسمك على باب العيادة في سرمد، يعني يا إنت الدكتور يا إنت واحد سرق بابه.
+- **SARRAF**: I'm the doctor. And the clinic is empty, and the town is quiet, and you should not have come here.  ·  أنا الدكتور. والعيادة فاضية، والبلد ساكتة، وكان المفروض ماتجوش هنا.
+- **MUZN**: He's shaking. Rami, he's shaking. I don't think he's eaten in days.  ·  بيرتجف. رامي، بيرتجف. أظن مكلش من أيام.
+- **RAMI**: How long have you been in there?  ·  قاعد جوه من إمتى؟
+- **SARRAF**: Four days. Five. The convoy came on the Tuesday, they took everything, and they left me the road.  ·  أربع أيام. خمسة. القافلة جت يوم التلات، خدوا كل حاجة، وسابولي الطريق.
+- **MUZN**: What did they take?  ·  خدوا إيه؟
+- **SARRAF**: Everything that was cold.  ·  كل حاجة كانت باردة.
 
-**Stage 33: Get her to the ridge** (extract; pistol)
+**Stage 33: Get him to the ridge** (extract; rifle)
 
-- **MUZN**: Her arm.  ·  دراعها.
-- **RAMI**: I see it.  ·  شايف.
-- **MUZN**: That's old. Weeks.  ·  دي قديمة. أسابيع.
-- **RAMI**: Help me get her up.  ·  ساعديني أشيلها.
-- **MUZN**: The path. Up. That's the only way out of here.  ·  الممشى. فوق. ده الطريق الوحيد من هنا.
-- **RAMI**: Go. I've got her.  ·  امشي. أنا شايلها.
-- **MUZN**: Rami. The gun on the ridge.  ·  رامي. المدافع على الحرف.
-- **RAMI**: Then we go up quiet.  ·  يبقى نطلع ساكتين.
+- **MUZN**: Can you walk?  ·  تقدر تمشي؟
+- **SARRAF**: I can walk. I can't walk far.  ·  أقدر أمشي. مش أقدر أمشي كتير.
+- **RAMI**: Then we walk slow. The path up, that's the only way off this road.  ·  يبقى نمشي على مهلك. الممشى فوق، ده الطريق الوحيد اللي يطلّع من الطريق ده.
+- **SARRAF**: You're going up to the ridge. There's a gun on the ridge.  ·  إنتوا طالعين الحرف. في مدفع على الحرف.
+- **MUZN**: We know about the gun.  ·  عارفين المدفع.
+- **SARRAF**: No, you don't understand. The gun isn't for us. It's for the road. They put it there to close the road behind them.  ·  لأ، إنت مش فاهم. المدفع مش علينا. المدفع على الطريق. حطوه هناك عشان يقفلوا الطريق وراهم.
+- **RAMI**: Then we go up quiet and we take it from them, or we go up quiet and we don't.  ·  يبقى نطلع ساكتين وناخده منهم، أو نطلع ساكتين ومش ناخده.
+- **SARRAF**: You're not listening to me. If the gun is still up there, the convoy is still here.  ·  إنت مش سامعني. لو المدفع لسه فوق، يبقى القافلة لسه هنا.
 - *(silence, no answer)*
 
 ### Chapter 4: Sarmad
@@ -279,9 +273,9 @@ happening. The squad argues and gets things wrong. Rami answers less than he sho
 
 **Stage 42: Hold the clinic** (defend, 2 waves; shotgun)
 
-- **MUZN**: Doctor's dead. Two weeks, maybe three.  ·  الدكتور ميت. أسبوعين، تلاتة.
-- **RAMI**: Read what he wrote.  ·  اقري اللي كتبه.
-- **MUZN**: 'Subject stopped breathing on the fourth day. Kept him cold. Eleven days and he has not turned.'  ·  «الحالة بطّلت تتنفس في اليوم الرابع. سيبتها باردة. حداشر يوم ومقلبتش.»
+- **SARRAF**: This is my clinic. I left it in a hurry and I'm not going to apologise for the state of it.  ·  دي عيادتي. سبتها على عجل، ومش هعتذر عن حالتها.
+- **RAMI**: Show me what you wrote.  ·  وريني إنت كتبت إيه.
+- **SARRAF**: Subject stopped breathing on the fourth day. Kept him cold. Eleven days, and he did not turn.  ·  الحالة بطّلت تتنفس في اليوم الرابع. سيبتها باردة. حداشر يوم، ومقلبتش.
 - **RAMI**: Cold.  ·  باردة.
 - **MUZN**: There's a page after it. It's just a number. Nine. Over and over.  ·  في صفحة بعدها. مفيش غير رقم. تسعة. مكرر.
 - **ANCHOR**: Nine is the pump station at the dam. It runs the cold line for half the province.  ·  تسعة دي محطة الطلمبات عند السد. بتشغّل خط التبريد لنص المحافظة.
@@ -323,10 +317,10 @@ happening. The squad argues and gets things wrong. Rami answers less than he sho
 
 **Stage 53: Get to the bridge** (extract; rifle)
 
-- **MUZN**: Box is sealed. She's on her feet.  ·  الصندوق مقفول. وهي واقفة على رجليها.
-- **ANCHOR**: Bridge in four minutes or the ship sails without the box.  ·  الكوبري في أربع دقايق وإلا السفينة تمشي من غير الصندوق.
+- **MUZN**: The doctor's on his feet. He says he can walk.  ·  الدكتور واقف على رجليه. بيقول يقدر يمشي.
+- **ANCHOR**: Bridge in four minutes or the ship sails without the doctor.  ·  الكوبري في أربع دقايق وإلا السفينة تمشي من غير الدكتور.
 - **RAMI**: And my family?  ·  وعيلتي؟
-- **ANCHOR**: The family's berth is the box. I've said it once and I won't say it again.  ·  مكان عيلتك هو الصندوق. قلتاها مرة ومش هقولها تاني.
+- **ANCHOR**: The family's berth is the doctor. I've said it once and I won't say it again.  ·  مكان عيلتك هو الدكتور. قلتاها مرة ومش هقولها تاني.
 - **MUZN**: He knows.  ·  هو عارف.
 - **ANCHOR**: Good. Then run.  ·  كويس. يبقى اجري.
 - **MUZN**: She says it like it costs her nothing.  ·  بتقولها كأنها مش مكلفاها حاجة.
@@ -340,14 +334,14 @@ happening. The squad argues and gets things wrong. Rami answers less than he sho
 - **RAMI**: They will.  ·  هيسيبوا.
 - **MUZN**: Rami. Your side.  ·  رامي. جنبك.
 - **RAMI**: I know what's on my side.  ·  أنا عارف اللي في جنبي.
-- **MUZN**: Then give me the box.  ·  يبقى اديني الصندوق.
+- **MUZN**: Then let me get him below.  ·  يبقى سيبيني أنزّله.
 - **RAMI**: Not yet.  ·  مش دلوقتي.
 - **MUZN**: Why not?  ·  ليه لأ؟
 - **RAMI**: Because if I hand it to you now, they'll let you through and they'll stop looking at me.  ·  عشان لو دويتهولك دلوقتي، هيسيبوك تعدي وهيبطلوا يبصوا عليّا.
 
 **Stage 62: Hold the corridor** (defend, 2 waves; SMG)
 
-- **ANCHOR**: The captain wants the box in the cold room and the decks sealed.  ·  القبطان عايز الصندوق في الأوضة الباردة والأدوار تتقفل.
+- **ANCHOR**: The captain wants the doctor in the cold room and the decks sealed.  ·  القبطان عايز الدكتور في الأوضة الباردة والأدوار تتقفل.
 - **RAMI**: The decks have my family on them.  ·  الأدوار فيها عيلتي.
 - **ANCHOR**: The decks have eleven hundred people on them, and one of them is bitten. You.  ·  الأدوار فيها ألف ومية واحد، وواحد فيهم متعوّض. إنت.
 - **MUZN**: Is that true?  ·  ده صح؟
@@ -358,9 +352,9 @@ happening. The squad argues and gets things wrong. Rami answers less than he sho
 
 **Stage 63: Get to the deck** (extract; pistol)
 
-- **MUZN**: Go. I'll carry the box.  ·  روح. أنا هشيل الصندوق.
+- **MUZN**: Go. I'll get him to the cold room.  ·  روح. أنا هوصّله الأوضة الباردة.
 - **RAMI**: Muzn.  ·  مزن.
-- **MUZN**: You carried it five days. It's my turn, and you've got a family up on that deck.  ·  إنت شلته خمس أيام. دوري، وإنت عندك عيلة على السطح ده.
+- **MUZN**: You got him out of that culvert. It's my turn, and you've got a family up on that deck.  ·  إنت طلّعته من البربخ ده. دوري، وإنت عندك عيلة على السطح ده.
 - **RAMI**: If the door's shut, then what?  ·  لو الباب مقفول،
 - **MUZN**: Then I'll be on the other side of it. Go.  ·  يبقى أكون في الناحية التانية منه. روح.
 - **ANCHOR**: Rami. Whatever happens in the next minute, I want you to hear me say this. You did the work.  ·  رامي. مهما يحصل في الدقيقة الجاية، عايزك تسمعني بقول ده. إنت عملت الشغل.
@@ -403,42 +397,43 @@ happening. The squad argues and gets things wrong. Rami answers less than he sho
 - **RAMI**: Then she walks. Open it.  ·  يبقى تمشي. افتح.
 - *(silence, no answer)*
 
-### Path B, chapter 8: The Locked House
+### Path B, chapter 8: The Culvert
 
-**Stage 81: Get them across the district** (extract; rifle)
+**Stage 81: Get them down the road** (extract; rifle)
 
-- **MUZN**: She's stopping again.  ·  بتقف تاني.
-- **RAMI**: Then we stop.  ·  يبقى نقف.
-- **MUZN**: Rami. We stop, we don't get out.  ·  رامي. نقف، مش هنطلع.
-- **MAN**: She needs a minute.  ·  محتاجة دقيقة.
-- **RAMI**: She gets a minute.  ·  تاخد دقيقة.
-- **MUZN**: They're on the road behind us.  ·  هما على الطريق ورانا.
-- **RAMI**: Then a minute is what we've got.  ·  يبقى الدقيقة دي كل اللي عندنا.
+- **MUZN**: The road's the only way out and the road's the wrong way.  ·  الطريق هو المخرج الوحيد والطريق هو الغلط.
+- **RAMI**: It's the way we came in.  ·  هو الطريق اللي دخلنا منه.
+- **MAN**: We can't go back. There's nothing back there.  ·  مش هنرجع. مفيش حاجة هناك.
+- **RAMI**: There's nothing forward either, but forward is closer to the water.  ·  ومفيش حاجة قدامنا كمان، بس قدامنا أقرب للماية.
+- **MAN**: My sister needs to sit down.  ·  أختي محتاجة تقعد.
+- **MUZN**: Rami. The culvert. There's a light in it.  ·  رامي. البربخ. في نور جواه.
+- **RAMI**: Then somebody's alive down there, and alive is what we need.  ·  يبقى في حد عايش هناك، وإحنا محتاجين عايش.
 - *(silence, no answer)*
 
-**Stage 82: Hold the house while the door opens** (hold, 45s, 7m; rifle)
+**Stage 82: Hold the culvert while it opens** (hold, 45s, 8m; rifle)
 
-- **MUZN**: That one. Three bolts.  ·  ده. تلات حزقات.
-- **RAMI**: Open it.  ·  افتحيه.
-- **MUZN**: It's not the bolts. Something's pushed against it.  ·  مش الحزقات. في حاجة مزنوقة وراه.
-- **RAMI**: Move.  ·  ابعدي.
-- **MUZN**: Rami. There's a woman.  ·  رامي. في ست.
-- **RAMI**: Is she moving.  ·  بتتحرك؟
-- **MUZN**: No.  ·  لأ.
-- *(silence, no answer)*
+- **MUZN**: It's wired shut. From the inside.  ·  متسلّك من جوه.
+- **RAMI**: Then there's a man in there who did it himself.  ·  يبقى في راجل جوه عملها بنفسه.
+- **MAN**: Doctor? It's me. From the market.  ·  دكتور؟ أنا. من السوق.
+- **SARRAF**: Go away. All of you, go away.  ·  امشوا. كلكم، امشوا.
+- **RAMI**: Doctor. We're not the convoy.  ·  دكتور. إحنا مش القافلة.
+- **SARRAF**: That's what the convoy said.  ·  ده نفس اللي القافلة قالته.
+- **MUZN**: Rami. The road behind us.  ·  رامي. الطريق ورانا.
+- **RAMI**: Open it, or they'll open it for you.  ·  افتح، وإلا هيفتحوه هما.
 
-**Stage 83: Get her out, then make the call** (extract; pistol)
+**Stage 83: Get him out, then make the call** (extract; rifle)
 
-- **MUZN**: Her arm.  ·  دراعها.
-- **RAMI**: I see it.  ·  شايف.
-- **MUZN**: That's weeks old.  ·  دي من أسابيع.
-- **RAMI**: Help me get her up.  ·  ساعديني أشيلها.
-- **MUZN**: Where are we taking her.  ·  هنوديها فين.
+- **SARRAF**: I can walk. I can't walk far.  ·  أقدر أمشي. مش أقدر أمشي كتير.
+- **RAMI**: Then you walk slow.  ·  يبقى تمشي على مهلك.
+- **MUZN**: Rami. He's got nothing. No water, no bag, nothing.  ·  رامي. معاه ولا حاجة. مفيش ماية، مفيش شنطة، ولا حاجة.
+- **SARRAF**: They took everything. That's why I'm alive.  ·  خدوا كل حاجة. عشان كده أنا عايش.
+- **RAMI**: Who took it?  ·  مين خدها؟
+- **SARRAF**: The convoy. And they'll come back for the rest when they work out what they left.  ·  القافلة. وهيرجعوا للباقي لما يعرفوا هما سابوا إيه.
+- **MUZN**: Where are we taking him.  ·  هنوديه فين.
 - **RAMI**: Nowhere yet.  ·  مش عارف.
-- **ANCHOR**: Rami. Do you read. Over.  ·  رامي. تسمعني؟ انتهى.
-- **RAMI**: Anchor. There's a woman here. Bitten. Weeks ago. She hasn't turned.  ·  أنكور. معايا ست. متعوّضة. من أسابيع. ومقلبتش.
-- **ANCHOR**: Say that again. Over.  ·  قول تاني. انتهى.
-- **RAMI**: She hasn't turned. You want her, you take my family and the people with me. All of them. Over.  ·  مقلبتش. عايزينها؟ تاخد عيلتي والناس اللي معايا. كلهم. انتهى.
+- **RAMI**: Anchor. Anchor, this is Rami. Do you read. Over.  ·  أنكور. أنكور، أنا رامي. تسمعيني؟ انتهى.
+- **ANCHOR**: Rami. I read you. Go ahead. Over.  ·  رامي. سامعك. اتفضل. انتهى.
+- **RAMI**: I've got the doctor out of the wadi. The one your people have been looking for. You want him, my family stays on the ship and the people with me walk on. All of them. Over.  ·  معايا الدكتور طالع من الوادي. اللي ناسكم بيدوروا عليه. عايزينه؟ عيلتي تفضل على السفينة والناس اللي معايا يركبوا معايا. كلهم. انتهى.
 
 ## The frame: the cab
 
@@ -464,15 +459,15 @@ voice is ANCHOR's. `FRAME.md` has the scene description; this is the data it pla
 - **RAMI**: Don't say that to me.  ·  متقوليش الكلام ده ليّا.
 - **ANCHOR**: I'm saying it so you'll call.  ·  بقوله عشان تنده.
 
-**Stage 103: I didn't weigh her** (35s)
+**Stage 103: Don't let him talk** (35s)
 
-- **ANCHOR**: Command asked me for her weight.  ·  القيادة سألتني عن وزنها.
+- **ANCHOR**: Command asked me for his name.  ·  القيادة سألتني عن اسمه.
 - **RAMI**: What did you tell them?  ·  قلتيلهم إيه؟
-- **ANCHOR**: I told them I didn't weigh her.  ·  قلت مش وزنتها.
+- **ANCHOR**: I told them he's a doctor, he's alive, and that's all I know.  ·  قلت إنه دكتور وإنه عايش، وده كل اللي أنا عارفه.
 - **RAMI**: And what did they say?  ·  وهما قالوا إيه؟
-- **ANCHOR**: They said weigh her.  ·  قالوا وزّنها.
-- **RAMI**: Then I'm not bringing her to you.  ·  يبقى مش جايبها ليكم.
-- **ANCHOR**: You're bringing her to the ship. That's not the same thing, and you know it, or you'd have hung up.  ·  إنت جايبها للسفينة. ده مش نفس الحاجة، وإنت عارف، وإلا كنت قفلت.
+- **ANCHOR**: They said bring him in, and don't let him talk to anybody on the way.  ·  قالوا هاته، وماتسيبيهوش يتكلم مع حد في الطريق.
+- **RAMI**: That's not the same as keeping him alive.  ·  ده مش نفس إنه يفضل عايش.
+- **ANCHOR**: No. It isn't.  ·  لأ. مش نفس الحاجة.
 
 **Stage 104: Since the stairs** (38s)
 
@@ -480,7 +475,7 @@ voice is ANCHOR's. `FRAME.md` has the scene description; this is the data it pla
 - **RAMI**: You told me the source was a rumour.  ·  إنت قلتلي المصدر كلام.
 - **ANCHOR**: I was told it was a rumour. I've been telling you what I was told.  ·  أنا اتقاللي كلام. وأنا بقولك اللي اتقاللي.
 - **RAMI**: Say the next part.  ·  قول الجزء اللي بعده.
-- **ANCHOR**: The next part is that I've got a dead doctor's handwriting in front of me and a woman in your back seat, and I have to send both to a captain who is going to ask me why.  ·  الجزء اللي بعده إن قدامي خط دكتور ميت وست في الكنبة الورا، ولازم أبعت الاتنين لقبطان هيسألني ليه.
+- **ANCHOR**: The next part is that I've got a dead doctor's handwriting in front of me and a living one in your back seat, and I have to send both to a captain who is going to ask me why.  ·  الجزء اللي بعده إن قدامي خط دكتور ميت وواحد حي في الكنبة الورا، ولازم أبعت الاتنين لقبطان هيسألني ليه.
 - **RAMI**: Then lie to him.  ·  يبقى اكدب عليه.
 - **ANCHOR**: I've been lying to him since the stairs.  ·  أنا بكدب عليه من السلم.
 
@@ -493,7 +488,7 @@ voice is ANCHOR's. `FRAME.md` has the scene description; this is the data it pla
 - **RAMI**: Somebody else did.  ·  حد تاني فعلاً فتحه.
 - **ANCHOR**: That's what I'll write.  ·  ده اللي هكتبه.
 - **RAMI**: Write what happened.  ·  اكتب اللي حصل.
-- **ANCHOR**: I write what gets the box on the ship. Those were the same sentence until tonight.  ·  أنا بكتب اللي يوصّل الصندوق للسفينة. الجملتين كانوا نفس الجملة لحد الليلة.
+- **ANCHOR**: I write what gets the doctor on the ship. Those were the same sentence until tonight.  ·  أنا بكتب اللي يوصّل الدكتور للسفينة. الجملتين كانوا نفس الجملة لحد الليلة.
 
 **Stage 111: The radio stays quiet** (20s)
 
@@ -505,17 +500,17 @@ voice is ANCHOR's. `FRAME.md` has the scene description; this is the data it pla
 - **ANCHOR**: Rami. Do you read. Over.  ·  رامي. تسمعني؟ انتهى.
 - **RAMI**: I read you. Over.  ·  سامعك. انتهى.
 - **ANCHOR**: Say your terms. Once, on the record. Over.  ·  قول شروطك. مرة واحدة، على التسجيل. انتهى.
-- **RAMI**: My family stays on the ship. The two I'm bringing walk on with me. The woman lives. Then I find your cure. Over.  ·  عيلتي تفضل على السفينة. الاتنين اللي معايا يركبوا معايا. الست تعيش. وبعدها أدور على الدوا بتاعكم. انتهى.
-- **ANCHOR**: The woman is not mine to promise. The rest I can do. Over.  ·  الست مش في إيدي أوعد بيها. الباقي أقدر أعمله. انتهى.
+- **RAMI**: My family stays on the ship. The two I'm bringing walk on with me. The doctor walks on with me. Then I find your cure. Over.  ·  عيلتي تفضل على السفينة. الاتنين اللي معايا يركبوا معايا. الست تعيش. وبعدها أدور على الدوا بتاعكم. انتهى.
+- **ANCHOR**: The doctor is not mine to promise. The rest I can do. Over.  ·  الست مش في إيدي أوعد بيها. الباقي أقدر أعمله. انتهى.
 - **RAMI**: Then do the rest. I'll start walking. Over.  ·  يبقى اعمل الباقي. أنا هبدأ أمشي. انتهى.
 - **ANCHOR**: Done. Rami. Off the record.  ·  اتعمل. رامي. بره التسجيل.
 - **RAMI**: Go ahead.  ·  اتفضل.
 - **ANCHOR**: You should have taken the berth.  ·  كان المفروض تاخد المكان.
 - **RAMI**: No.  ·  لأ.
 
-**Stage 106: The box is in the cold room** (50s)
+**Stage 106: The doctor in the cold room** (50s)
 
-- **ANCHOR**: The box is in the cold room. The captain signed for it himself.  ·  الصندوق في الأوضة الباردة. القبطان وقّع عليه بنفسه.
+- **ANCHOR**: The doctor's in the cold room. The captain signed for him himself.  ·  الدكتور في الأوضة الباردة. القبطان وقّع عليه بنفسه.
 - **RAMI**: And my family?  ·  وعيلتي؟
 - **ANCHOR**: On the deck, waiting for you to come up.  ·  على السطح، مستنياك تطلع.
 - **RAMI**: Why?  ·  ليه؟

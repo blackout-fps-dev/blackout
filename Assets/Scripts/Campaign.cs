@@ -107,7 +107,7 @@ public static class Campaign
         new Chapter { id = "chapter_03", title = "Wadi al-Ramad", map = 15, stages = new[] {
             S("1", "Find the culvert",                        Scenario.Hold,    0, holdSeconds: 8f, radius: 6f, anchor: "A2_CULVERT"),
             S("2", "Hold the culvert mouth",                  Scenario.Hold,    0, holdSeconds: 45f, radius: 8f, anchor: "A2_CULVERT"),
-            S("3", "Get her to the ridge",                    Scenario.Extract, 1),
+            S("3", "Get him to the ridge",                    Scenario.Extract, 0),
         }},
         // 4. The town that went quiet on purpose. Why she did not turn, in a dead doctor's writing.
         new Chapter { id = "chapter_04", title = "Sarmad", map = 11, stages = new[] {
@@ -140,10 +140,12 @@ public static class Campaign
         }},
         // 8. The people he picks up on the way out, the only locked house on the street, and the call he
         // makes with his own terms: her life for his family's and his people's.
-        new Chapter { id = "chapter_08", title = "The Locked House", map = 13, next = "chapter_04", stages = new[] {
-            S("1", "Get them across the district",                 Scenario.Extract, 0),
-            S("2", "Hold the house while the door opens",     Scenario.Hold,    0, holdSeconds: 45f, radius: 7f),
-            S("3", "Get her out, then make the call",              Scenario.Extract, 1),
+        // 8. Path B's version of reaching the doctor: the same wadi map and the same culvert, but he
+        // arrives with two civilians instead of alone, and the chapter ends on the call he makes.
+        new Chapter { id = "chapter_08", title = "The Culvert", map = 15, next = "chapter_04", stages = new[] {
+            S("1", "Get them down the road",                       Scenario.Extract, 0),
+            S("2", "Hold the culvert while it opens",         Scenario.Hold,    0, holdSeconds: 45f, radius: 8f, anchor: "A2_CULVERT"),
+            S("3", "Get him out, then make the call",              Scenario.Extract, 0),
         }},
     };
 
