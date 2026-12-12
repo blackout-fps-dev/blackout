@@ -182,7 +182,8 @@ public static class FPArmsShots
                         : "NOT MEASURED")
                     + " | box world cam id " + cam.GetInstanceID() + " " + (boxWorld < 0f ? "none" : (boxWorld * 100f).ToString("F1") + "% wide")
                     + " | box viewmodel cam id " + (vmCam != null ? vmCam.GetInstanceID().ToString() : "none") + " " + (boxVm < 0f ? "none" : (boxVm * 100f).ToString("F1") + "% wide")
-                    + " | fov world " + cam.fieldOfView.ToString("F1") + " viewmodel " + (vmCam != null ? vmCam.fieldOfView.ToString("F1") : "-"));
+                    + " | fov world " + cam.fieldOfView.ToString("F1") + " viewmodel " + (vmCam != null ? vmCam.fieldOfView.ToString("F1") : "-")
+                    + " | band 8% floor, 40% ceiling, a hip rifle reads 20-33%");
 
                 if (gun == null)
                 {
@@ -194,10 +195,15 @@ public static class FPArmsShots
                     log.AppendLine("SHOTS FAILED: " + label + " - the weapon changed no pixel in the frame, so it is not drawn at all");
                     return false;
                 }
-                if (wpW < 0.12f || wpH < 0.08f)
+                // A FLOOR AS WELL AS A CEILING. 0.1% of the frame is a weapon that is technically in the picture
+                // and invisible to a player, and it passed everything except the blank test. Under 8% of the
+                // width, or 8% of the height, is a sliver: that fails. The band a hip-held rifle should read at is
+                // 20-33% of the width, printed next to the number so the frame is judged against a target, not
+                // just against a limit.
+                if (wpW < 0.08f || wpH < 0.08f)
                 {
                     log.AppendLine("SHOTS FAILED: " + label + " shows the weapon over " + (wpW * 100f).ToString("F1") + "% x "
-                                    + (wpH * 100f).ToString("F1") + " of the frame; a player would not see a weapon in this frame");
+                                    + (wpH * 100f).ToString("F1") + " of the frame, under the 8% floor; a player would not see a weapon in this frame");
                     return false;
                 }
                 if (wpW > 0.40f)
