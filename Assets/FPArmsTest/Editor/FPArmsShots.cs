@@ -146,6 +146,12 @@ public static class FPArmsShots
                 texB.ReadPixels(new Rect(0, 0, W, H), 0, 0);
                 texB.Apply();
                 wpCount = WeaponPixels(tex, texB, out wpBox, out wpW, out wpH);
+                // THE SAME FRAME WITHOUT THE RIFLE, WRITTEN OUT. This is the picture that answers "is the hand
+                // buried in the weapon or missing from the mesh": with the rifle gone, whatever the arm is doing
+                // at the grip is visible on its own.
+                byte[] noGun = texB.EncodeToPNG();
+                File.WriteAllBytes(OutDir + "/" + label + "_norifle.png", noGun);
+                log.AppendLine("SHOTS wrote " + OutDir + "/" + label + "_norifle.png " + noGun.Length + " bytes (rifle hidden)");
                 UnityEngine.Object.DestroyImmediate(texB);
                 foreach (var r in grs) if (r != null) r.enabled = true;
             }

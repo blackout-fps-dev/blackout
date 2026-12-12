@@ -56,7 +56,13 @@ public class FPArmsRig : MonoBehaviour
     // with a small rifle at the end of it. Measured on the aiming frame, the weapon was 10.6% of the width and the
     // sleeves filled half the picture. From lower right the forearm comes in diagonally and the weapon is what
     // sits in the middle - the bore is put on the crosshair afterwards, by AimSight, wherever the hand is.
-    public float AdsForward = 0.55f, AdsAtX = 0.56f, AdsAtY = 0.30f;
+    public float AdsForward = 0.24f, AdsAtX = 0.56f, AdsAtY = 0.30f;
+    // THE VIEWMODEL CAMERA WIDENS WHEN AIMING, IT DOES NOT NARROW.
+    // Narrowing it magnified the arm by 1.41x on top of moving it, and the aiming frame was two sleeves with a
+    // small rifle between them. Widening shrinks everything in the frame by 1/tan(fov/2) without touching the
+    // arm or the weapon's proportions, and the hand target comes nearer to keep the rifle the same size in the
+    // picture. 66.5 -> 88 degrees is 0.655/0.966 = 0.68, so the arm reads a third smaller at the same distance.
+    public float VmFovAds = 88f;
     // THE ARM IS POSED IN CODE, NOT BY A CLIP.
     //
     // Everything tonight went through a Mixamo clip, an avatar and an AnimatorController, and every one of those
@@ -1007,10 +1013,9 @@ public class FPArmsRig : MonoBehaviour
     {
         aim = ads ? 1f : 0f;
         if (cam != null) cam.fieldOfView = Mathf.Lerp(HipFov, AdsFov, aim);
-        // THE VIEWMODEL DOES NOT ZOOM. Only the world narrows when aiming. Narrowing this camera magnified the
-        // weapon by 1.41x on top of moving it, and the two together put the aiming frame over the 40% limit with
-        // the street barely visible.
-        if (vmCam != null) vmCam.fieldOfView = VmFov;
+        // THE VIEWMODEL WIDENS WHEN AIMING, AND COMES BACK ON RELEASE. The world camera narrows; this one opens,
+        // so the arm and the weapon read smaller in the frame at the same distance instead of filling it.
+        if (vmCam != null) vmCam.fieldOfView = Mathf.Lerp(VmFov, VmFovAds, aim);
         ApplyAimOffset();
     }
 
