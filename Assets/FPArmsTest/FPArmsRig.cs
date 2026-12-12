@@ -758,14 +758,25 @@ public class FPArmsRig : MonoBehaviour
         outward = Vector3.ProjectOnPlane(Vector3.ProjectOnPlane(outward, longAxis), hinge).normalized;
         if (outward.sqrMagnitude < 1e-6f) return;
 
-        // Keep the existing height, depth and rifle rotation. Move only across the palm to
-        // keep the grip's centre on the inside instead of embedding it in the knuckle line.
+        // Seat off the measured palm frame, not weapon.forward: the imported root's forward
+        // points back toward the stock. The previous socket was 43 mm behind the palm and
+        // the stock/grip hid the hand. Keep rotation and arm placement, but put the socket
+        // slightly downrange of the palm, where the folded fingers can actually reach it.
         Vector3 palm = Vector3.Lerp(rightHand.position, middle.position, PalmBlend);
         Vector3 side = rightHand.TransformDirection(outward);
+        Vector3 along = rightHand.TransformDirection(longAxis);
+        Vector3 high = rightHand.TransformDirection(hinge);
         const float inset = 0.018f;
-        float currentSide = Vector3.Dot(gunGrip.position - palm, side);
-        weapon.position -= side * (currentSide + inset);
+        const float downrange = 0.012f;
+        const float lift = 0.008f;
+        Vector3 gripTarget = palm + along * downrange + high * lift - side * inset;
+        weapon.position += gripTarget - gunGrip.position;
         Vector3 offset = gunGrip.position - palm;
+        Debug.Log("FPARMS: right grip seat in camera metres before root offset | wrist "
+            + cam.transform.InverseTransformPoint(rightHand.position).ToString("F3") + " palm "
+            + cam.transform.InverseTransformPoint(palm).ToString("F3") + " socket "
+            + cam.transform.InverseTransformPoint(gunGrip.position).ToString("F3") + " | eye distance socket minus palm "
+            + (Vector3.Distance(cam.transform.position, gunGrip.position) - Vector3.Distance(cam.transform.position, palm)).ToString("F3") + " m");
 
         Vector3 inward = -outward;
         int fingers = 0;
@@ -1461,6 +1472,14 @@ public class FPArmsRig : MonoBehaviour
                         + " weaponRoot " + w.ToString("F3") + " | handScale " + rightHand.lossyScale.ToString("F3")
                         + " weaponLocalScale " + weapon.localScale.ToString("F3")
                         + " weaponLocalPos " + weapon.localPosition.ToString("F3");
+                var midKnuckle = characterArms ? PalmBone(anim, "R") : null;
+                if (midKnuckle != null)
+                {
+                    Vector3 palmWorld = Vector3.Lerp(rightHand.position, midKnuckle.position, PalmBlend);
+                    Vector3 palm = cam.transform.InverseTransformPoint(palmWorld);
+                    sight += " | palm " + palm.ToString("F3") + " socket minus palm " + (g - palm).ToString("F3")
+                        + " | eye distance socket minus palm " + (g.magnitude - palm.magnitude).ToString("F3") + " m";
+                }
             }
         }
         Debug.Log("STATE " + when + ": soldier scale " + scl + " pos " + pos + " | weapon localPos " + wp
