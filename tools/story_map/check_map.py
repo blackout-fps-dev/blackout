@@ -18,6 +18,9 @@ import sys
 
 BODY = 0.32          # the radius the walk is checked with: a player is wider than this, the camera is not
 EYE = 1.62
+WALK = 1.4           # metres a second: the pace the capture route is timed at
+MIN_WALK_SECONDS = 90.0   # a story map whose own route is shorter than this is a room, not a chapter
+MIN_FOOTPRINT = 20000.0   # square metres: a map needs room the route does not use, so a fight can move
 
 
 def load(mid):
@@ -116,6 +119,22 @@ def main():
         if b:
             bad += 1
             print(f"  ANCHOR {a['id']} {tuple(round(v, 2) for v in q)} blocked by {b}")
+
+    # 4. the size of the map itself: the rule that came out of Ostervik being too small to stage a scene
+    length = sum(math.dist(route[i], route[i + 1]) for i in range(len(route) - 1))
+    secs = length / WALK
+    xs = [b["b"][0] for b in d["boxes"]] + [b["b"][1] for b in d["boxes"]]
+    zs = [b["b"][4] for b in d["boxes"]] + [b["b"][5] for b in d["boxes"]]
+    span_x, span_z = max(xs) - min(xs), max(zs) - min(zs)
+    footprint = span_x * span_z
+    print(f"  size: route {length:.0f} m = {secs:.0f} s at {WALK} m/s; footprint {span_x:.0f} x {span_z:.0f} m "
+          f"= {footprint:.0f} m2")
+    if secs < MIN_WALK_SECONDS:
+        bad += 1
+        print(f"  TOO SMALL: the walk is {secs:.0f} s, under the {MIN_WALK_SECONDS:.0f} s minimum")
+    if footprint < MIN_FOOTPRINT:
+        bad += 1
+        print(f"  TOO SMALL: footprint {footprint:.0f} m2 is under the {MIN_FOOTPRINT:.0f} m2 minimum")
 
     print("OK" if bad == 0 else f"{bad} problems")
     return 0 if bad == 0 else 1

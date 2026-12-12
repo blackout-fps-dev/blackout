@@ -18,10 +18,14 @@ Map name `OSTERVIK`, index **14** in `Maps.All`, underground. Three levels under
 
 | level | y | what |
 |---|---|---|
-| street | 0 | the plaza, the entrance pavilion, the stairs down |
-| ticket hall | -6.5 | barriers, kiosk, ticket machines, the escalator |
-| platform hall | -13 | two platforms, two tracks, one flooded platform with a dry catwalk |
-| service level | -19.5 | the corridor, the transformer room, the signal room at the end |
+| street | 0 | the plaza, the entrance pavilion, a second head house, the stairs down |
+| ticket hall | -6.5 | 120 x 52 m, barriers with three ways through, kiosks, shops, the escalator |
+| platform hall | -13 | 160 m of platform each side, two tracks, the tunnels running on past both ends, one flooded platform |
+| service level | -19.5 | a 104 m corridor, transformer, pump and relay rooms, the signal room at the end |
+
+The map's box is 221 x 174 m (38,500 m2) and its own route is 430 m, 307 s at walking pace. That is
+the floor, not a target: `check_map.py` fails a story map whose route is under 90 s or whose footprint
+is under 20,000 m2.
 
 Story anchors the campaign can put an objective on, in build order:
 
