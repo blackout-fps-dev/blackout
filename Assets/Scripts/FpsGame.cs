@@ -270,6 +270,7 @@ public partial class FpsGame : MonoBehaviour
     // try/catch has to live out here: C# refuses yield inside a try that has a catch.
     IEnumerator Start()
     {
+        LockLandscape();
         ShowBootScreen();
         yield return null; yield return null;
         // the loading screen and the state now agree: the probe used to read Title while the loading
@@ -366,6 +367,26 @@ public partial class FpsGame : MonoBehaviour
     static string BootTip()
     {
         try { return MapInRange ? MapTagline(Level.Index) : ""; } catch (Exception) { return ""; }
+    }
+
+    // THE SCREEN HAS TO BE LANDSCAPE BEFORE ANYTHING IS DRAWN ON IT. The apk's manifest already asks
+    // for landscape and the phone still presented the game in portrait, so the request is repeated on
+    // the first frame and the auto-rotate flags are pinned with it. The old call sat three frames into
+    // the boot, after the loading screen had already been laid out at the wrong size, and it never
+    // touched the flags: a device that rotates on its own can put a landscape request back.
+    static void LockLandscape()
+    {
+        try
+        {
+            Screen.autorotateToPortrait = false;
+            Screen.autorotateToPortraitUpsideDown = false;
+            Screen.autorotateToLandscapeLeft = true;
+            Screen.autorotateToLandscapeRight = true;
+            Screen.orientation = ScreenOrientation.LandscapeLeft;
+            Debug.Log("SCREEN: " + Screen.width + "x" + Screen.height + " orientation " + Screen.orientation
+                      + " safe " + Screen.safeArea.width + "x" + Screen.safeArea.height);
+        }
+        catch (Exception e) { Debug.LogWarning("SCREEN: orientation lock failed: " + e.Message); }
     }
 
     IEnumerator BootSteps()
@@ -5579,6 +5600,10 @@ public partial class FpsGame : MonoBehaviour
     Vector2 BtnCenter(int b, out float r)
     {
         float W = Screen.width, H = Screen.height, s = FpsSettings.hud;
+        // the touch layout is measured from the SHORT side of the screen, not from the height.
+        // In landscape those are the same number, so nothing moves there; on a tall screen the old
+        // height-based maths drew 2.2x discs and pushed the whole cluster off the right edge.
+        float U = Mathf.Min(W, H);
         Vector2 c;
         switch ((Btn)b)
         {
@@ -5588,35 +5613,40 @@ public partial class FpsGame : MonoBehaviour
             // two rows of three in the bottom right corner, plus the two small ones on the top edge:
             // the whole action set now sits within 0.39 of the screen height from the right edge and
             // below 0.46 of the height, so nothing covers the weapon or the middle of the screen
-            case Btn.Fire: r = 0.0845f * H * s; c = new Vector2(W - 0.121f * H, H - 0.280f * H); break;
-            case Btn.Aim: r = 0.050f * H * s; c = new Vector2(W - 0.121f * H, H - 0.460f * H); break;
+            case Btn.Fire: r = 0.0845f * U * s; c = new Vector2(W - 0.121f * U, H - 0.280f * U); break;
+            case Btn.Aim: r = 0.050f * U * s; c = new Vector2(W - 0.121f * U, H - 0.460f * U); break;
             // the two lean buttons sit under the aim button, in the same thumb column, because leaning is
             // most useful while aimed and the thumb is already there.
             // LEFT is the disc nearer the left edge of the screen and it leans left. The pair was the other
             // way round, so the disc on the left leaned right and the input read as inverted on the phone;
             // what was wrong was the layout, not the lean sign.
-            case Btn.LeanL: r = 0.042f * H * s; c = new Vector2(W - 0.390f * H, H - 0.560f * H); break;
-            case Btn.LeanR: r = 0.042f * H * s; c = new Vector2(W - 0.280f * H, H - 0.560f * H); break;
-            case Btn.Crouch: r = 0.047f * H * s; c = new Vector2(W - 0.280f * H, H - 0.460f * H); break;
-            case Btn.Gren: r = 0.045f * H * s; c = new Vector2(W - 0.390f * H, H - 0.460f * H); break;
-            case Btn.Reload: r = 0.047f * H * s; c = new Vector2(W - 0.280f * H, H - 0.280f * H); break;
-            case Btn.Jump: r = 0.045f * H * s; c = new Vector2(W - 0.390f * H, H - 0.280f * H); break;
-            case Btn.Swap: r = 0.040f * H * s; c = new Vector2(W - 0.170f * H, 0.09f * H); break;
-            case Btn.Pause: r = 0.040f * H; c = new Vector2(W - 0.065f * H, 0.09f * H); break;
-            case Btn.Map: r = 0.040f * H; c = new Vector2(W - 0.265f * H, 0.09f * H); break;   // not drawn: the map opens from the pause menu
+            case Btn.LeanL: r = 0.042f * U * s; c = new Vector2(W - 0.390f * U, H - 0.560f * U); break;
+            case Btn.LeanR: r = 0.042f * U * s; c = new Vector2(W - 0.280f * U, H - 0.560f * U); break;
+            case Btn.Crouch: r = 0.047f * U * s; c = new Vector2(W - 0.280f * U, H - 0.460f * U); break;
+            case Btn.Gren: r = 0.045f * U * s; c = new Vector2(W - 0.390f * U, H - 0.460f * U); break;
+            case Btn.Reload: r = 0.047f * U * s; c = new Vector2(W - 0.280f * U, H - 0.280f * U); break;
+            case Btn.Jump: r = 0.045f * U * s; c = new Vector2(W - 0.390f * U, H - 0.280f * U); break;
+            case Btn.Swap: r = 0.040f * U * s; c = new Vector2(W - 0.170f * U, 0.09f * U); break;
+            case Btn.Pause: r = 0.040f * U; c = new Vector2(W - 0.065f * U, 0.09f * U); break;
+            case Btn.Map: r = 0.040f * U; c = new Vector2(W - 0.265f * U, 0.09f * U); break;   // not drawn: the map opens from the pause menu
             // the door button keeps its place above the action cluster, in the same thumb column as
             // fire and aim: the branch that added it is not in the layout patch, so its spot is set
             // relative to the new cluster rather than at the absolute 0.446 of the height it had
-            case Btn.Open: r = 0.050f * H * s; c = new Vector2(W - 0.121f * H, H - 0.640f * H); break;
-            default: r = 0.065f * H * s; c = new Vector2(0.37f * W, 0.52f * H); break;   // FireL
+            case Btn.Open: r = 0.050f * U * s; c = new Vector2(W - 0.121f * U, H - 0.640f * U); break;
+            default: r = 0.065f * U * s; c = new Vector2(0.37f * W, 0.52f * U); break;   // FireL
         }
         // left handed players get the whole action cluster mirrored, and everyone can nudge it
         if (b != (int)Btn.Pause && b != (int)Btn.Map)
         {
             if (FpsSettings.hudLayout == 1) c.x = W - c.x;
             c.x += FpsSettings.hudOffX * W;
-            c.y += FpsSettings.hudOffY * H;
+            c.y += FpsSettings.hudOffY * U;
         }
+        // nothing may leave the screen: a disc whose centre plus radius is outside the screen is a
+        // button he can see and cannot press
+        float pad = 0.006f * U;
+        c.x = Mathf.Clamp(c.x, r + pad, Mathf.Max(r + pad, W - r - pad));
+        c.y = Mathf.Clamp(c.y, r + pad, Mathf.Max(r + pad, H - r - pad));
         return c;
     }
 
@@ -5721,9 +5751,13 @@ public partial class FpsGame : MonoBehaviour
                 // two corner hotspots, above everything and away from the sticks: the top left turns the
                 // readout on and off, the top right walks the three load levels so he can stand still and
                 // read three numbers instead of waiting for a build
-                if (t.position.y > H * 0.86f && t.position.x < W * 0.18f) { PerfOverlay.On = !PerfOverlay.On; continue; }
-                if (t.position.y > H * 0.86f && t.position.x > W * 0.82f) { PerfOverlay.CycleLoad(); ApplyLoadMode(); continue; }
+                // A DRAWN BUTTON WINS OVER THE TWO CORNER HOTSPOTS. The pause disc sits inside the
+                // bottom right hotspot, so the hotspot swallowed every pause tap and cycled the load
+                // level instead of pausing - the button was drawn, receiving nothing, and the menu it
+                // should open never opened. HitBtn runs first and the hotspots only see what missed.
                 int b = HitBtn(p);
+                if (b < 0 && t.position.y > H * 0.86f && t.position.x < W * 0.18f) { PerfOverlay.On = !PerfOverlay.On; continue; }
+                if (b < 0 && t.position.y > H * 0.86f && t.position.x > W * 0.82f) { PerfOverlay.CycleLoad(); ApplyLoadMode(); continue; }
                 if (b >= 0 && btnFinger[b] == -1)
                 {
                     btnFinger[b] = t.fingerId; btnLast[b] = p;
@@ -5747,7 +5781,7 @@ public partial class FpsGame : MonoBehaviour
             {
                 if (t.fingerId == moveFinger)
                 {
-                    float R = H * 0.11f; var d = p - moveOrigin;
+                    float R = Mathf.Min(W, H) * 0.11f; var d = p - moveOrigin;
                     if (d.magnitude > R) { moveOrigin += d.normalized * (d.magnitude - R); d = p - moveOrigin; }
                     var n = d / R; float m = n.magnitude;
                     if (m < 0.05f) moveVec = Vector2.zero;

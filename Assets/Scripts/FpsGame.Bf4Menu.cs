@@ -121,6 +121,13 @@ public partial class FpsGame
 
     void Bf4Layout()
     {
+        // A PORTRAIT SCREEN MUST NOT SCALE THIS PLANE BY HEIGHT. 1600x900 matched to the height of a
+        // 1080x2400 screen is 2.67x, which makes the plane 4267 wide on a 1080 screen: the wordmark
+        // runs off the right edge ("BLACKOU"), the cards read as one horizontal row, and one card fills
+        // the whole visible area. Matching the height is right in landscape and wrong in portrait, so
+        // the axis is chosen from the screen every time the layout runs.
+        var scaler = bf4Canvas != null ? bf4Canvas.GetComponent<CanvasScaler>() : null;
+        if (scaler != null) scaler.matchWidthOrHeight = Screen.height > Screen.width ? 0f : 1f;
         var safe = Screen.safeArea;
         if (safe.width < 1f || safe.height < 1f) safe = new Rect(0f, 0f, Screen.width, Screen.height);
         bf4Area = safe;
