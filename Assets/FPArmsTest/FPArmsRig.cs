@@ -1029,7 +1029,12 @@ public class FPArmsRig : MonoBehaviour
 
         // Translate the bent rig as a unit so the wrist keeps the inherited lateral layout.
         // The sight constraint then owns the final x/y alignment and roll.
-        const float aimedWristZ = 0.50f;
+        // Use the measured palm-width upper bound from this viewmodel and the ADS camera
+        // projection. 0.149 m at 74 degrees and portrait aspect gives 0.935 m for 23.5%.
+        const float referencePalmWidth = 0.149f;
+        const float targetPalmFraction = 0.235f;
+        float frameWidthAtOneMetre = 2f * Mathf.Tan(VmFovAds * 0.5f * Mathf.Deg2Rad) * TargetAspect;
+        float aimedWristZ = referencePalmWidth / Mathf.Max(0.01f, frameWidthAtOneMetre * targetPalmFraction);
         Vector3 composition = new Vector3(hipWrist.x, hipWrist.y, Mathf.Lerp(hipWrist.z, aimedWristZ, blend));
         soldier.transform.position += eye.TransformPoint(composition) - rightWrist.position;
     }
@@ -1084,9 +1089,38 @@ public class FPArmsRig : MonoBehaviour
     // the open half of the frame.
     public float AdsRoll = -15f;
 
+    // Visual anchors read from this viewmodel's GLB, in its imported root space. The rear
+    // point is between the two notch ears; the front point is at the top of the centre post,
+    // not the ring above it or the muzzle socket. Both are on the mesh's symmetry plane.
+    static readonly Vector3 VmRearNotch = new Vector3(0f, 0.107f, -0.029f);
+    static readonly Vector3 VmFrontPost = new Vector3(0f, 0.117f, -0.372f);
+    const float VmSightTargetY = 0f;
+
     void AimSight(float aim)
     {
         if (soldier == null || weapon == null || gunGrip == null || gunMuzzle == null || cam == null) return;
+        if (aimPoseBones != null)
+        {
+            Transform eye = cam.transform;
+            Vector3 rear = weapon.TransformPoint(VmRearNotch);
+            Vector3 front = weapon.TransformPoint(VmFrontPost);
+            Vector3 line = front - rear;
+            if (line.sqrMagnitude > 1e-6f)
+            {
+                // Resolve pitch, yaw and up from the model, then keep the existing 15-degree
+                // presentation roll about the screen axis. The two points stay aligned.
+                Quaternion have = Quaternion.LookRotation(line, weapon.up);
+                Quaternion wantSight = Quaternion.LookRotation(eye.forward, eye.up);
+                Quaternion rollSight = Quaternion.AngleAxis(AdsRoll, eye.forward);
+                Quaternion rotation = rollSight * wantSight * Quaternion.Inverse(have);
+                soldier.transform.rotation = Quaternion.Slerp(soldier.transform.rotation,
+                    rotation * soldier.transform.rotation, aim);
+                Vector3 p = eye.InverseTransformPoint(weapon.TransformPoint(VmRearNotch));
+                soldier.transform.position += eye.TransformVector(new Vector3(-p.x, VmSightTargetY - p.y, 0f)) * aim;
+                return;
+            }
+        }
+        // Other rig variants retain their original socket-based behavior.
         Vector3 barrel = gunMuzzle.position - gunGrip.position;
         if (barrel.sqrMagnitude > 1e-6f)
         {
@@ -1295,6 +1329,7 @@ public class FPArmsRig : MonoBehaviour
         cam.transform.localRotation = Quaternion.Euler(look.x, look.y, 0f);
         aim = Mathf.MoveTowards(aim, aimed ? 1f : 0f, Time.deltaTime * 6f);
         cam.fieldOfView = Mathf.Lerp(HipFov, AdsFov, aim);
+        if (vmCam != null && aimPoseBones != null) vmCam.fieldOfView = Mathf.Lerp(VmFov, VmFovAds, aim);
         ApplyAimOffset();
 
         if (reloading)
@@ -1564,6 +1599,12 @@ public class FPArmsRig : MonoBehaviour
                     sight += " | right shoulder " + shoulder.ToString("F3") + " elbow " + elbow.ToString("F3")
                         + " | elbow angle " + Vector3.Angle(shoulder - elbow, h - elbow).ToString("F1") + " deg"
                         + " | forearm vs sight " + Vector3.Angle(h - elbow, Vector3.forward).ToString("F1") + " deg";
+                    Vector3 rear = cam.transform.InverseTransformPoint(weapon.TransformPoint(VmRearNotch));
+                    Vector3 front = cam.transform.InverseTransformPoint(weapon.TransformPoint(VmFrontPost));
+                    sight += " | modeled rear sight " + rear.ToString("F3")
+                        + " front sight " + front.ToString("F3") + " in camera metres"
+                        + " | sight target Y " + VmSightTargetY.ToString("F3") + " m, configured roll "
+                        + AdsRoll.ToString("F1") + " deg";
                 }
                 var midKnuckle = characterArms ? PalmBone(anim, "R") : null;
                 if (midKnuckle != null)
