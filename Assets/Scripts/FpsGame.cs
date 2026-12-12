@@ -10366,6 +10366,31 @@ public partial class FpsGame : MonoBehaviour
         SetState(settingsFrom == St.Paused ? St.Playing : settingsFrom);
     }
 
+    // The steps file the game writes lives in Android/data/<package>, which Android 11 and later hide from
+    // every other app: he cannot open it and he has no PC. The system share sheet can carry it, needs no
+    // permission, and puts it in a chat in two taps.
+    void ShareLog()
+    {
+        string body = BlackoutDiag.Tail(1200);
+        HLog("LOG: share " + body.Length + " chars");
+#if UNITY_ANDROID && !UNITY_EDITOR
+        try
+        {
+            using (var intent = new AndroidJavaObject("android.content.Intent"))
+            {
+                intent.Call<AndroidJavaObject>("setAction", "android.intent.action.SEND");
+                intent.Call<AndroidJavaObject>("setType", "text/plain");
+                intent.Call<AndroidJavaObject>("putExtra", "android.intent.extra.SUBJECT", "BLACKOUT log " + FrontVersion);
+                intent.Call<AndroidJavaObject>("putExtra", "android.intent.extra.TEXT", body);
+                using (var jp = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+                using (var act = jp.GetStatic<AndroidJavaObject>("currentActivity"))
+                    act.Call("startActivity", intent);
+            }
+        }
+        catch (Exception e) { HLog("LOG: share failed " + e.Message); }
+#endif
+    }
+
     void DrawSettings()
     {
         float W = Screen.width, H = Screen.height;
@@ -10398,7 +10423,7 @@ public partial class FpsGame : MonoBehaviour
 
         float lx = pr.x + W * 0.03f, cx = pr.x + W * 0.31f, cw = pr.width - W * 0.35f;
         float y0 = pr.y + H * 0.15f, yEnd = pr.yMax - H * 0.125f;
-        int need = tab == 0 ? 13 : tab == 1 ? (FpsSettings.WeaponAnimIdeal ? 17 : 16) : tab == 2 ? 6 : tab == 3 ? 9 : tab == 4 ? 5 : 3;
+        int need = tab == 0 ? 13 : tab == 1 ? (FpsSettings.WeaponAnimIdeal ? 17 : 16) : tab == 2 ? 6 : tab == 3 ? 9 : tab == 4 ? 6 : 3;
         float rh = Mathf.Min(H * 0.082f, (yEnd - y0) / (need * (Loc.Arabic ? 1.26f : 1.14f)));
         uiRowH = rh;
         float y = y0;
@@ -10601,6 +10626,13 @@ public partial class FpsGame : MonoBehaviour
             FpsSettings.contrast = ct2; y += rh * 1.14f;
             Row(lx, y, Loc.L("SUBTITLES")); int sb = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { Loc.L("OFF"), Loc.L("ON") }, FpsSettings.subtitles);
             if (sb != FpsSettings.subtitles) { FpsSettings.subtitles = sb; changed = true; } y += rh * 1.14f;
+            // SEND THE LOG. Android 11 hides Android/data/<package> from every other app, so the steps
+            // file the game writes cannot be reached with a file manager and the player has no PC. This
+            // hands the tail of it to the system share sheet: no permission, no path to find, and it
+            // lands in whatever chat he picks.
+            Row(lx, y, Loc.L("SHARE THE LOG"));
+            if (ParaBtn(new Rect(cx, y, cw, rh * 0.8f), Loc.L("SEND"), false, false)) ShareLog();
+            y += rh * 1.14f;
             Txt(new Rect(lx, y, pr.width - W * 0.06f, rh), Loc.T("settings.hint.access"), sSmall, FS(0.026f), new Color(1, 1, 1, 0.6f), TextAnchor.UpperLeft);
         }
         // ---------------------------------------------------------- language

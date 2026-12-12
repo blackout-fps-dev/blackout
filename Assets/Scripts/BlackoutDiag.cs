@@ -104,6 +104,33 @@ public static class BlackoutDiag
         Append(text);
     }
 
+    // THE LOG HAS TO BE SENDABLE FROM INSIDE THE GAME. On Android 11 and later Android/data/<package> is
+    // hidden from every other app, so the file this writes cannot be reached with a file manager: the
+    // player has no PC and no path. This returns the tail of both files as one string for the share sheet.
+    public static string Tail(int lines)
+    {
+        var sb = new System.Text.StringBuilder();
+        try
+        {
+            sb.Append("BLACKOUT ").Append(Application.version).Append(" steps, last ").Append(lines).Append(" lines\n");
+            if (File.Exists(StepsPath))
+            {
+                var l = File.ReadAllLines(StepsPath);
+                int from = Mathf.Max(0, l.Length - lines);
+                for (int i = from; i < l.Length; i++) sb.Append(l[i]).Append('\n');
+            }
+            else sb.Append("no steps file at ").Append(StepsPath).Append('\n');
+            if (File.Exists(DiagPath))
+            {
+                var d = File.ReadAllText(DiagPath);
+                if (d.Length > 6000) d = d.Substring(d.Length - 6000);
+                sb.Append("\n--- diag ---\n").Append(d);
+            }
+        }
+        catch (System.Exception e) { sb.Append("log read failed: ").Append(e.Message); }
+        return sb.ToString();
+    }
+
     // read before the file is truncated for this run
     public static void LoadPrevRun()
     {
