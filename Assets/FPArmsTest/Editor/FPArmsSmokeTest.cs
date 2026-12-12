@@ -79,30 +79,41 @@ public static class FPArmsSmokeTest
                 log.AppendLine("SMOKE rig problem: (none reported)");
 
             // SCALE FIRST. A position tuned against a wrong-sized arm has to be tuned again, so this is the
-            // cheapest check and it comes before the placement numbers. The soldier is normalised to a human
-            // height by the rig, so what has to be true is: the model measures about 1.8 m, the shoulders are
-            // about 0.4 m apart, and the frame at the hand's depth is wide enough to hold a forearm.
+            // cheapest check and it comes before the placement numbers.
+            //
+            // THE SHOULDER BONES ARE NOT THE SHOULDERS. The last version of this block measured LeftShoulder to
+            // RightShoulder, got 0.129 m, and failed the model on it. On a Mixamo rig those two are the
+            // clavicles, which sit either side of the spine: 0.13 m apart is right for a human. The joint that
+            // measures a shoulder is the upper arm. So this reads the upper arms, and it reads the forearm and
+            // the palm too, because a model can be the right height and still have the wrong limbs, and a
+            // forearm is the piece of a viewmodel the player actually sees.
             var soldierGo = GameObject.Find("FP_Soldier");
             if (soldierGo != null)
             {
                 var anim = soldierGo.GetComponentInChildren<Animator>(true);
-                float shoulder = -1f;
-                if (anim != null)
-                {
-                    var l = anim.GetBoneTransform(HumanBodyBones.LeftShoulder) ?? anim.GetBoneTransform(HumanBodyBones.LeftUpperArm);
-                    var r = anim.GetBoneTransform(HumanBodyBones.RightShoulder) ?? anim.GetBoneTransform(HumanBodyBones.RightUpperArm);
-                    if (l != null && r != null) shoulder = Vector3.Distance(l.position, r.position);
-                }
+                float shoulders = BoneDistance(anim, HumanBodyBones.LeftUpperArm, HumanBodyBones.RightUpperArm);
+                float clavicles = BoneDistance(anim, HumanBodyBones.LeftShoulder, HumanBodyBones.RightShoulder);
+                float upperArm = BoneDistance(anim, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm);
+                float foreArm = BoneDistance(anim, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand);
+                float palm = BoneDistance(anim, HumanBodyBones.RightHand, HumanBodyBones.RightMiddleProximal);
                 float modelScale = -1f, modelHeight = -1f;
                 var fScale = typeof(FPArmsRig).GetField("modelScale", BindingFlags.Instance | BindingFlags.NonPublic);
                 var fHeight = typeof(FPArmsRig).GetField("modelHeight", BindingFlags.Instance | BindingFlags.NonPublic);
                 if (fScale != null) modelScale = (float)fScale.GetValue(rig);
                 if (fHeight != null) modelHeight = (float)fHeight.GetValue(rig);
                 log.AppendLine("SMOKE scale: modelScale=" + modelScale.ToString("F3") + " modelHeight=" + modelHeight.ToString("F2")
-                             + "m shoulders=" + (shoulder < 0f ? "?" : shoulder.ToString("F3") + "m"));
-                if (shoulder > 0f && (shoulder < 0.25f || shoulder > 0.60f))
+                             + "m clavicles=" + M(clavicles) + " upperArm=" + M(upperArm) + " foreArm=" + M(foreArm)
+                             + " palm=" + M(palm));
+                log.AppendLine("SMOKE scale: shoulders " + M(shoulders) + " (upper arm joints; a human is 0.30-0.50 m), foreArm "
+                             + M(foreArm) + " (a human is 0.20-0.34 m)");
+                if (shoulders > 0f && (shoulders < 0.28f || shoulders > 0.55f))
                 {
-                    log.AppendLine("SMOKE FAILED: the shoulders measure " + shoulder.ToString("F2") + " m, a human is 0.30-0.50 m");
+                    log.AppendLine("SMOKE FAILED: the shoulders measure " + shoulders.ToString("F2") + " m, a human is 0.30-0.50 m");
+                    failures++;
+                }
+                if (foreArm > 0f && (foreArm < 0.18f || foreArm > 0.36f))
+                {
+                    log.AppendLine("SMOKE FAILED: the forearm measures " + foreArm.ToString("F2") + " m, a human is 0.20-0.34 m");
                     failures++;
                 }
             }
@@ -112,26 +123,79 @@ public static class FPArmsSmokeTest
             log.AppendLine("SMOKE gun=" + (gok ? Pct(gw) + "x" + Pct(gh) : "none")
                          + " body=" + (bok ? Pct(bw) + "x" + Pct(bh) : "none")
                          + " hand(eye)=" + hand);
-            // how wide the frame is where the hand sits: a forearm at 0.5 m in a 1080x2400 portrait frame is a
-            // much bigger share of the picture than the same forearm in a landscape one, and that is the
-            // difference between "the arm is a giant" and "the frame is narrow".
+            // HOW WIDE THE FRAME IS WHERE THE HAND SITS, IN THE PHONE'S SHAPE. A forearm at half a metre in a
+            // 1080x2400 frame is a much bigger share of the picture than the same forearm in a landscape one,
+            // and that is the difference between "the arm is a giant" and "the frame is narrow". The batchmode
+            // window is 4:3 and nobody plays in it, so this asks the camera for the phone's aspect instead.
             float fovv = cam.fieldOfView;
             float frameH = 2f * Mathf.Max(0.05f, Mathf.Abs(handEyeDepth)) * Mathf.Tan(fovv * 0.5f * Mathf.Deg2Rad);
-            float frameW = frameH * ((float)Screen.width / Mathf.Max(1, Screen.height));
+            float frameW = frameH * PhoneAspect;
             log.AppendLine("SMOKE frame at the hand: " + frameW.ToString("F2") + "m wide x " + frameH.ToString("F2") + "m tall (depth "
-                         + handEyeDepth.ToString("F2") + "m, fov " + fovv.ToString("F0") + ")");
+                         + handEyeDepth.ToString("F2") + "m, fov " + fovv.ToString("F0") + ", phone aspect " + PhoneAspect.ToString("F2") + ")");
             log.AppendLine("SMOKE screen=" + Screen.width + "x" + Screen.height + " graphics=" + SystemInfo.graphicsDeviceType);
 
-            // the weapon has to be IN the middle of the frame, not merely touching it
+            // THE HAND HAS TO BE IN THE PICTURE THE PLAYER GETS, and the last build put it at 1.11 across a
+            // 4:3 window's equivalent - off the right edge of the phone. This is the measurement that says so.
+            var handBone = HandBone(soldierGo);
+            if (handBone != null)
+            {
+                Vector2 hv = Viewport(cam, handBone.position, PhoneAspect);
+                log.AppendLine("SMOKE hand in the phone frame: " + hv.x.ToString("F2") + "," + hv.y.ToString("F2")
+                             + " (0..1 from the left and the bottom)");
+                if (hv.x < 0.02f || hv.x > 0.98f || hv.y < 0.02f || hv.y > 0.98f)
+                {
+                    log.AppendLine("SMOKE FAILED: the hand is outside the phone's frame at " + hv.x.ToString("F2") + "," + hv.y.ToString("F2"));
+                    failures++;
+                }
+            }
+
+            // THE ELBOW AGAINST THE NEAR PLANE. The sleeve that filled the frame was not a scale error: the arm
+            // ran from the hand back to an elbow behind the camera, the near plane cut it, and the player saw a
+            // cross-section of a sleeve. If the elbow is closer than the near plane the arm is cut, so this says
+            // so in metres before anyone argues about how big the arm looks.
+            var elbowBone = Bone(soldierGo, HumanBodyBones.RightLowerArm);
+            if (elbowBone != null)
+            {
+                Vector3 ee = cam.transform.InverseTransformPoint(elbowBone.position);
+                log.AppendLine("SMOKE elbow(eye)=" + ee.ToString("F3") + " near=" + cam.nearClipPlane.ToString("F2") + "m");
+                if (ee.z < cam.nearClipPlane)
+                {
+                    log.AppendLine("SMOKE FAILED: the elbow is " + ee.z.ToString("F2") + " m in front of the eye, inside the "
+                                    + cam.nearClipPlane.ToString("F2") + " m near plane, so the near plane cuts the arm and the cut fills the frame");
+                    failures++;
+                }
+            }
+
+            // THE WEAPON HAS TO BE IN THE PICTURE, IN THE PHONE'S SHAPE, AND LOW AND RIGHT WHERE A VIEWMODEL'S
+            // WEAPON BELONGS. "The middle 40%" was the wrong rule: a first-person weapon is not centred, it sits
+            // in the lower right. What is right is that its centre is inside the frame with room to read, and
+            // that enough of its box is on screen to see a weapon rather than a sliver.
             if (gun != null)
             {
-                Vector3 vp = cam.WorldToViewportPoint(gun.transform.position);
-                if (vp.z <= 0f) { log.AppendLine("SMOKE FAILED: the weapon is behind the camera"); failures++; }
-                else if (Mathf.Abs(vp.x - 0.5f) > 0.20f || Mathf.Abs(vp.y - 0.5f) > 0.20f)
+                Vector2 vp = Viewport(cam, gun.transform.position, PhoneAspect);
+                Vector3 gEye = cam.transform.InverseTransformPoint(gun.transform.position);
+                log.AppendLine("SMOKE weapon in the phone frame: " + vp.x.ToString("F2") + "," + vp.y.ToString("F2")
+                             + " (eye " + gEye.ToString("F3") + ")");
+                if (gEye.z <= 0f) { log.AppendLine("SMOKE FAILED: the weapon is behind the camera"); failures++; }
+                else if (vp.x < 0.30f || vp.x > 0.95f || vp.y < 0.08f || vp.y > 0.80f)
                 {
                     log.AppendLine("SMOKE FAILED: the weapon's centre is at " + vp.x.ToString("F2") + "," + vp.y.ToString("F2")
-                                    + " of the frame, outside the middle 40%");
+                                    + " of the phone's frame, outside the lower-right band 0.30-0.95 x 0.08-0.80");
                     failures++;
+                }
+                Vector4 gb;
+                if (BoxPhone(cam, gun, PhoneAspect, out gb))
+                {
+                    float vw = Mathf.Clamp01(gb.z) - Mathf.Clamp01(gb.x), vh = Mathf.Clamp01(gb.w) - Mathf.Clamp01(gb.y);
+                    log.AppendLine("SMOKE weapon box in the phone frame: x " + gb.x.ToString("F2") + ".." + gb.z.ToString("F2")
+                                 + " y " + gb.y.ToString("F2") + ".." + gb.w.ToString("F2")
+                                 + " on screen " + Pct(vw) + " wide x " + Pct(vh) + " tall");
+                    if (vw < 0.18f || vh < 0.12f)
+                    {
+                        log.AppendLine("SMOKE FAILED: only " + Pct(vw) + " x " + Pct(vh)
+                                        + " of the weapon is on the phone's screen; a player would see a sliver, not a weapon");
+                        failures++;
+                    }
                 }
                 if (gunAim >= 0f && gunAim > 12f)
                 {
@@ -154,6 +218,73 @@ public static class FPArmsSmokeTest
         Console.Out.Write(log.ToString());
         Console.Out.Flush();
         EditorApplication.Exit(failures == 0 ? 0 : 1);
+    }
+
+    // THE PHONE'S FRAME, NOT THE BATCHMODE WINDOW'S. The check runs at 640x480 because batchmode has no
+    // display, and every viewport number it reported was therefore about a frame nobody plays in. The phone
+    // is 1080x2400 and the composition is checked against that shape here, from the camera's own projection.
+    const float PhoneAspect = 1080f / 2400f;
+
+    static string M(float v) { return v < 0f ? "?" : v.ToString("F3") + "m"; }
+
+    static Transform Bone(GameObject soldier, HumanBodyBones b)
+    {
+        if (soldier == null) return null;
+        var anim = soldier.GetComponentInChildren<Animator>(true);
+        return anim != null ? anim.GetBoneTransform(b) : null;
+    }
+
+    static Transform HandBone(GameObject soldier) { return Bone(soldier, HumanBodyBones.RightHand); }
+
+    static float BoneDistance(Animator anim, HumanBodyBones a, HumanBodyBones b)
+    {
+        if (anim == null) return -1f;
+        var l = anim.GetBoneTransform(a); var r = anim.GetBoneTransform(b);
+        if (l == null || r == null) return -1f;
+        return Vector3.Distance(l.position, r.position);
+    }
+
+    // where a world point lands in a frame of the given aspect, as fractions of the frame: 0,0 is the bottom
+    // left and 1,1 the top right. Pure projection maths, so it is true with no renderer attached - which the
+    // batchmode session does not have.
+    public static Vector2 Viewport(Camera cam, Vector3 world, float aspect)
+    {
+        Vector3 e = cam.transform.InverseTransformPoint(world);
+        if (e.z <= 0.001f) return new Vector2(-9f, -9f);
+        float halfH = e.z * Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
+        float halfW = halfH * aspect;
+        return new Vector2(0.5f + 0.5f * e.x / halfW, 0.5f + 0.5f * e.y / halfH);
+    }
+
+    // the box a renderer set projects to in that frame, unclamped: x = minX, y = minY, z = maxX, w = maxY.
+    public static bool BoxPhone(Camera cam, GameObject root, float aspect, out Vector4 box)
+    {
+        box = Vector4.zero;
+        if (root == null || cam == null) return false;
+        var rs = root.GetComponentsInChildren<Renderer>(true);
+        bool any = false; Bounds b = new Bounds();
+        foreach (var r in rs)
+        {
+            if (r == null || !r.enabled || !r.gameObject.activeInHierarchy) continue;
+            if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
+        }
+        if (!any) return false;
+        float minX = float.MaxValue, maxX = float.MinValue, minY = float.MaxValue, maxY = float.MinValue;
+        int used = 0;
+        for (int i = 0; i < 8; i++)
+        {
+            Vector3 p = b.center + new Vector3((i & 1) == 0 ? -b.extents.x : b.extents.x,
+                                              (i & 2) == 0 ? -b.extents.y : b.extents.y,
+                                              (i & 4) == 0 ? -b.extents.z : b.extents.z);
+            Vector2 v = Viewport(cam, p, aspect);
+            if (v.x < -8f) continue;
+            used++;
+            minX = Mathf.Min(minX, v.x); maxX = Mathf.Max(maxX, v.x);
+            minY = Mathf.Min(minY, v.y); maxY = Mathf.Max(maxY, v.y);
+        }
+        if (used < 2) return false;
+        box = new Vector4(minX, minY, maxX, maxY);
+        return true;
     }
 
     static float handEyeDepth = 0.5f;
