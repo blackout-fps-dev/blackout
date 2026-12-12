@@ -139,6 +139,31 @@ public class FPArmsRig : MonoBehaviour
             Box(root, "Post" + marks[i], new Vector3(0f, -1.00f, z), new Vector3(0.08f, 1.20f, 0.08f), new Color(0.30f, 0.30f, 0.32f));
             Box(root, "Target" + marks[i], new Vector3(0f, -0.40f, z), new Vector3(0.50f, 0.70f, 0.05f), new Color(0.75f, 0.25f, 0.22f));
         }
+        // THE MOVING TARGET: 1.80 m tall, 0.50 m wide, walking across the street at 12 m, with a barrier to duck
+        // behind. Not the game's enemy - see FPArmsDummy - but something a distance and a weapon can be read
+        // against.
+        var dummyRoot = new GameObject("Dummy");
+        dummyRoot.transform.SetParent(root.transform, false);
+        dummyRoot.transform.localPosition = new Vector3(0f, -1.60f, 12f);
+
+        var cap = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+        cap.name = "DummyBody";
+        var capCol = cap.GetComponent<Collider>();
+        if (capCol != null) { if (Application.isPlaying) Destroy(capCol); else DestroyImmediate(capCol); }
+        cap.transform.SetParent(dummyRoot.transform, false);
+        cap.transform.localPosition = new Vector3(0f, 0.90f, 0f);
+        cap.transform.localScale = new Vector3(0.50f, 0.90f, 0.50f);   // the capsule is 2 m at scale 1: 1.80 m tall
+        var capR = cap.GetComponent<Renderer>();
+        if (capR != null) { var cm = new Material(Shader.Find("Standard")); if (cm != null && cm.shader != null) { cm.color = new Color(0.32f, 0.34f, 0.30f); capR.sharedMaterial = cm; } }
+
+        Box(dummyRoot.transform, "DummyRifle", new Vector3(0.22f, 1.28f, 0.22f), new Vector3(0.06f, 0.08f, 0.60f), new Color(0.10f, 0.10f, 0.10f));
+        var flashGo = Box(dummyRoot.transform, "DummyFlash", new Vector3(0.22f, 1.28f, 0.52f), Vector3.one * 0.14f, new Color(1f, 0.85f, 0.35f));
+
+        var dummy = dummyRoot.AddComponent<FPArmsDummy>();
+        dummy.Build(cap.transform, flashGo.transform);
+        Box(root, "Barrier", new Vector3(0.95f, -1.10f, 12.45f), new Vector3(1.70f, 1.00f, 0.35f), new Color(0.55f, 0.52f, 0.45f));
+        Debug.Log("FPARMS: dummy 1.80 m tall, 0.50 m wide at the 12 m line, barrier in front of it");
+
         // a kerb, 0.15 m high, to read the ground line against
         Box(root, "KerbL", new Vector3(-3.6f, -1.45f, 8f), new Vector3(0.20f, 0.15f, 26f), new Color(0.60f, 0.60f, 0.58f));
         Box(root, "KerbR", new Vector3(3.6f, -1.45f, 8f), new Vector3(0.20f, 0.15f, 26f), new Color(0.60f, 0.60f, 0.58f));
@@ -146,7 +171,7 @@ public class FPArmsRig : MonoBehaviour
     }
 
     // a box, not a quad: a quad whose normal faces away draws nothing, which is how the first wall went missing
-    void Box(Transform parent, string name, Vector3 pos, Vector3 size, Color colour)
+    GameObject Box(Transform parent, string name, Vector3 pos, Vector3 size, Color colour)
     {
         var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
         go.name = name;
@@ -163,6 +188,7 @@ public class FPArmsRig : MonoBehaviour
             var m = new Material(Shader.Find("Standard"));
             if (m != null && m.shader != null) { m.color = colour; r.sharedMaterial = m; }
         }
+        return go;
     }
 
     // 1 and 2: the arms, their animator, and the arms-only controller
