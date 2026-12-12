@@ -222,7 +222,8 @@ public class FPArmsRig : MonoBehaviour
         PlaceHand();
         ready = true;
         Debug.Log("FPARMS: soldier up, scale " + modelScale.ToString("F3") + " (measured " + modelHeight.ToString("F2")
-            + " m tall), right hand " + rightHand.name + ", head " + head.name + ", near " + NearClip.ToString("F2") + " m");
+            + " m tall), right hand " + rightHand.name + ", head " + (head != null ? head.name : "none")
+            + ", near " + NearClip.ToString("F2") + " m");
     }
 
     // A BONE BY HUMAN NAME, OR BY ITS OWN NAME WHEN THE RIG IS GENERIC. Humanoid first because that is the
@@ -286,6 +287,22 @@ public class FPArmsRig : MonoBehaviour
     // why it does not care what the model was imported as.
     void PoseArms()
     {
+        // THE HAND CANNOT BE FURTHER THAN THE ARM REACHES. The arms mesh is shorter than the soldier's was, and a
+        // target past the end of the arm is a pose that stops short and drags the weapon with it: measured, the
+        // hand landed 0.217 m behind a 0.60 m target. The depth is cut to the arm's own reach, from the bones.
+        var upR = Bone(anim, HumanBodyBones.RightUpperArm, "UpperArm.R");
+        var loR = Bone(anim, HumanBodyBones.RightLowerArm, "LowerArm.R");
+        var hdR = HandBone(anim, "R");
+        float reach = 0f;
+        if (upR != null && loR != null) reach += Vector3.Distance(upR.position, loR.position);
+        if (loR != null && hdR != null) reach += Vector3.Distance(loR.position, hdR.position);
+        if (reach > 0.05f && HandForward > reach * 0.9f)
+        {
+            Debug.Log("FPARMS: the arm reaches " + reach.ToString("F3") + " m, so the hand target moves from "
+                    + HandForward.ToString("F2") + " m to " + (reach * 0.9f).ToString("F3") + " m");
+            HandForward = reach * 0.9f;
+            if (AdsForward > HandForward) AdsForward = HandForward;
+        }
         Vector3 want = cam.transform.TransformPoint(HandPoint(HandForward));
         if (!PoseArm("R", want, Vector3.down))
             problems.Add("the right arm could not be posed, the shoulder or elbow bone is missing");
