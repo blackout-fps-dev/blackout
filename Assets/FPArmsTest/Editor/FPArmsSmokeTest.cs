@@ -78,10 +78,48 @@ public static class FPArmsSmokeTest
             else
                 log.AppendLine("SMOKE rig problem: (none reported)");
 
+            // SCALE FIRST. A position tuned against a wrong-sized arm has to be tuned again, so this is the
+            // cheapest check and it comes before the placement numbers. The soldier is normalised to a human
+            // height by the rig, so what has to be true is: the model measures about 1.8 m, the shoulders are
+            // about 0.4 m apart, and the frame at the hand's depth is wide enough to hold a forearm.
+            var soldierGo = GameObject.Find("FP_Soldier");
+            if (soldierGo != null)
+            {
+                var anim = soldierGo.GetComponentInChildren<Animator>(true);
+                float shoulder = -1f;
+                if (anim != null)
+                {
+                    var l = anim.GetBoneTransform(HumanBodyBones.LeftShoulder) ?? anim.GetBoneTransform(HumanBodyBones.LeftUpperArm);
+                    var r = anim.GetBoneTransform(HumanBodyBones.RightShoulder) ?? anim.GetBoneTransform(HumanBodyBones.RightUpperArm);
+                    if (l != null && r != null) shoulder = Vector3.Distance(l.position, r.position);
+                }
+                float modelScale = -1f, modelHeight = -1f;
+                var fScale = typeof(FPArmsRig).GetField("modelScale", BindingFlags.Instance | BindingFlags.NonPublic);
+                var fHeight = typeof(FPArmsRig).GetField("modelHeight", BindingFlags.Instance | BindingFlags.NonPublic);
+                if (fScale != null) modelScale = (float)fScale.GetValue(rig);
+                if (fHeight != null) modelHeight = (float)fHeight.GetValue(rig);
+                log.AppendLine("SMOKE scale: modelScale=" + modelScale.ToString("F3") + " modelHeight=" + modelHeight.ToString("F2")
+                             + "m shoulders=" + (shoulder < 0f ? "?" : shoulder.ToString("F3") + "m"));
+                if (shoulder > 0f && (shoulder < 0.25f || shoulder > 0.60f))
+                {
+                    log.AppendLine("SMOKE FAILED: the shoulders measure " + shoulder.ToString("F2") + " m, a human is 0.30-0.50 m");
+                    failures++;
+                }
+            }
+
             string hand = HandInEyeSpace(cam);
+            handEyeDepth = HandDepth(cam);
             log.AppendLine("SMOKE gun=" + (gok ? Pct(gw) + "x" + Pct(gh) : "none")
                          + " body=" + (bok ? Pct(bw) + "x" + Pct(bh) : "none")
                          + " hand(eye)=" + hand);
+            // how wide the frame is where the hand sits: a forearm at 0.5 m in a 1080x2400 portrait frame is a
+            // much bigger share of the picture than the same forearm in a landscape one, and that is the
+            // difference between "the arm is a giant" and "the frame is narrow".
+            float fovv = cam.fieldOfView;
+            float frameH = 2f * Mathf.Max(0.05f, Mathf.Abs(handEyeDepth)) * Mathf.Tan(fovv * 0.5f * Mathf.Deg2Rad);
+            float frameW = frameH * ((float)Screen.width / Mathf.Max(1, Screen.height));
+            log.AppendLine("SMOKE frame at the hand: " + frameW.ToString("F2") + "m wide x " + frameH.ToString("F2") + "m tall (depth "
+                         + handEyeDepth.ToString("F2") + "m, fov " + fovv.ToString("F0") + ")");
             log.AppendLine("SMOKE screen=" + Screen.width + "x" + Screen.height + " graphics=" + SystemInfo.graphicsDeviceType);
 
             // the weapon has to be IN the middle of the frame, not merely touching it
@@ -116,6 +154,19 @@ public static class FPArmsSmokeTest
         Console.Out.Write(log.ToString());
         Console.Out.Flush();
         EditorApplication.Exit(failures == 0 ? 0 : 1);
+    }
+
+    static float handEyeDepth = 0.5f;
+
+    static float HandDepth(Camera cam)
+    {
+        var soldier = GameObject.Find("FP_Soldier");
+        if (soldier == null || cam == null) return 0.5f;
+        var anim = soldier.GetComponentInChildren<Animator>(true);
+        if (anim == null) return 0.5f;
+        var bone = anim.GetBoneTransform(HumanBodyBones.RightHand);
+        if (bone == null) return 0.5f;
+        return cam.transform.InverseTransformPoint(bone.position).z;
     }
 
     static string Pct(float v) { return (v * 100f).ToString("F1") + "%"; }
