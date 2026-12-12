@@ -203,6 +203,17 @@ jobs:
               ls -la Builds/shots || true
               if grep -qa "SHOTS PASSED" /project/Builds/shots.log; then echo "SHOTS OK"; else echo "SHOTS DID NOT PASS"; exit 1; fi
             '
+      # THE FRAMES COME BACK AS SOON AS THEY EXIST, not after the apk job finishes. The apk step takes about
+      # an hour and the artifact step only runs at the end, so without this the pictures the gate is about
+      # would sit on the runner for an hour behind a build nobody is allowed to have yet.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: viewmodel-shots
+          path: |
+            Builds/shots/*.png
+            Builds/shots.log
+
       - name: the viewmodel apk
         timeout-minutes: 75
         env:
