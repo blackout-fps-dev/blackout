@@ -1029,6 +1029,25 @@ public class FPArmsRig : MonoBehaviour
     void ReportProportions()
     {
         if (anim == null) return;
+        // A CUT MESH HAS NO AVATAR. The arms mesh is built from the character's own vertices, so it has bones
+        // and weights but no humanoid avatar - and asking it for one throws InvalidOperationException, which is
+        // what took down the smoke, the capture and the build in one go. A name lookup is the only interface an
+        // arms mesh has, and it is the same one the rig already uses to find the hand.
+        bool human = anim.avatar != null && anim.avatar.isValid && anim.avatar.isHuman;
+        if (!human)
+        {
+            Debug.Log("PROPORTIONS: the viewmodel has no humanoid avatar (it is a cut arms mesh), so the human bone lengths are measured by name");
+            var ua = Bone(anim, HumanBodyBones.LeftUpperArm, "LeftArm");
+            var fa = Bone(anim, HumanBodyBones.LeftLowerArm, "LeftForeArm");
+            var hn = Bone(anim, HumanBodyBones.LeftHand, "LeftHand");
+            float up2 = (ua && fa) ? Vector3.Distance(ua.position, fa.position) : -1f;
+            float fo2 = (fa && hn) ? Vector3.Distance(fa.position, hn.position) : -1f;
+            Debug.Log("PROPORTIONS: by name - upper arm " + up2.ToString("F3") + " m, forearm " + fo2.ToString("F3")
+                      + " m, height " + modelHeight.ToString("F2") + " m");
+            if (up2 > 0f && (up2 < 0.24f || up2 > 0.38f)) problems.Add("the upper arm measures " + up2.ToString("F3") + " m, outside the human range 0.24-0.38 m");
+            if (fo2 > 0f && (fo2 < 0.18f || fo2 > 0.32f)) problems.Add("the forearm measures " + fo2.ToString("F3") + " m, outside the human range 0.18-0.32 m");
+            return;
+        }
         var lua = anim.GetBoneTransform(HumanBodyBones.LeftUpperArm);
         var lla = anim.GetBoneTransform(HumanBodyBones.LeftLowerArm);
         var lh = anim.GetBoneTransform(HumanBodyBones.LeftHand);

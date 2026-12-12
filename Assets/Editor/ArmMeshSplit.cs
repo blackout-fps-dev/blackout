@@ -147,7 +147,10 @@ public static class ArmMeshSplit
         var saved = PrefabUtility.SaveAsPrefabAsset(go, outPrefab);
         Object.DestroyImmediate(go);
 
-        Debug.Log("ARMS: cut " + kept + " of " + srcMesh.vertexCount + " vertices onto " + newBones.Count
+        // CONSOLE AS WELL AS Debug.Log. The workflow greps the step output for lines it recognises, and a
+        // Debug.Log only lands in Unity's own log file - which is why the ARMS: line never appeared in a run
+        // and the numbers it was meant to report could not be checked.
+        System.Console.WriteLine("ARMS: cut " + kept + " of " + srcMesh.vertexCount + " vertices onto " + newBones.Count
                   + " arm bones (" + armBones + " found), " + (subs.Count) + " submeshes -> " + outPrefab
                   + (saved != null ? " (saved)" : " (SAVE FAILED)"));
     }
