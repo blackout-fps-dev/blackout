@@ -74,6 +74,11 @@ public static class FPArmsShots
         float prevAspect = cam.aspect, prevFov = cam.fieldOfView;
         try
         {
+            // THE CAMERA'S OWN CLEAR COLOUR, SET HERE. In edit mode the render came out on the scene's default
+            // skybox, so the "is this frame blank" test compared against a colour that was never on screen and
+            // reported 100% content for a frame that was mostly sky.
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.10f, 0.12f, 0.15f);
             cam.fieldOfView = fov;
             cam.aspect = (float)W / H;
             rt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);

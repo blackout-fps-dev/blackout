@@ -47,8 +47,25 @@ public static class FPArmsSmokeTest
             if (cam == null) { Console.Out.WriteLine("SMOKE FAILED: no camera in the scene"); EditorApplication.Exit(1); return; }
 
             float gw, gh, bw, bh;
-            bool gok = Box(GameObject.Find("FP_Weapon"), cam, out gw, out gh);
+            var gun = GameObject.Find("FP_Weapon");
+            bool gok = Box(gun, cam, out gw, out gh);
             bool bok = Box(GameObject.Find("FP_Soldier"), cam, out bw, out bh);
+
+            // WHERE THE WEAPON IS, NOT JUST HOW BIG ITS BOX IS. The box is clamped to the frame, so a weapon
+            // hanging off the edge reads as a large box: the first passing run reported 39.3%x49.1% while the
+            // picture showed the gun outside the frame. The centre and the aim are the honest measures.
+            Vector3 gunEye = new Vector3(0f, 0f, -1f);
+            float gunAim = -1f;
+            if (gun != null)
+            {
+                gunEye = cam.transform.InverseTransformPoint(gun.transform.position);
+                Vector3 barrel = gun.transform.forward;
+                var muzzleT = FindDeep(gun.transform, "Socket_Muzzle");
+                var gripT = FindDeep(gun.transform, "Socket_Grip");
+                if (muzzleT != null && gripT != null) barrel = (muzzleT.position - gripT.position).normalized;
+                gunAim = Vector3.Angle(barrel, cam.transform.forward);
+                log.AppendLine("SMOKE weapon centre(eye)=" + gunEye.ToString("F3") + " barrel-vs-view=" + gunAim.ToString("F1") + " deg");
+            }
 
             // the rig's own problem list, which is what says WHY a part is missing. Without it the verdict
             // is "the weapon could not be projected" and the reason stays inside the rig.
@@ -67,6 +84,23 @@ public static class FPArmsSmokeTest
                          + " hand(eye)=" + hand);
             log.AppendLine("SMOKE screen=" + Screen.width + "x" + Screen.height + " graphics=" + SystemInfo.graphicsDeviceType);
 
+            // the weapon has to be IN the middle of the frame, not merely touching it
+            if (gun != null)
+            {
+                Vector3 vp = cam.WorldToViewportPoint(gun.transform.position);
+                if (vp.z <= 0f) { log.AppendLine("SMOKE FAILED: the weapon is behind the camera"); failures++; }
+                else if (Mathf.Abs(vp.x - 0.5f) > 0.20f || Mathf.Abs(vp.y - 0.5f) > 0.20f)
+                {
+                    log.AppendLine("SMOKE FAILED: the weapon's centre is at " + vp.x.ToString("F2") + "," + vp.y.ToString("F2")
+                                    + " of the frame, outside the middle 40%");
+                    failures++;
+                }
+                if (gunAim >= 0f && gunAim > 12f)
+                {
+                    log.AppendLine("SMOKE FAILED: the barrel is " + gunAim.ToString("F1") + " degrees off the view axis");
+                    failures++;
+                }
+            }
             if (!gok) { log.AppendLine("SMOKE FAILED: the weapon could not be projected at all"); failures++; }
             else if (gh < MinViewport) { log.AppendLine("SMOKE FAILED: the weapon box is " + Pct(gh) + " of the frame height, under " + Pct(MinViewport)); failures++; }
             else if (gw < MinViewport) { log.AppendLine("SMOKE FAILED: the weapon box is " + Pct(gw) + " of the frame width, under " + Pct(MinViewport)); failures++; }
@@ -85,6 +119,18 @@ public static class FPArmsSmokeTest
     }
 
     static string Pct(float v) { return (v * 100f).ToString("F1") + "%"; }
+
+    static Transform FindDeep(Transform root, string name)
+    {
+        if (root == null) return null;
+        if (root.name == name) return root;
+        for (int i = 0; i < root.childCount; i++)
+        {
+            var r = FindDeep(root.GetChild(i), name);
+            if (r != null) return r;
+        }
+        return null;
+    }
 
     public static string HandInEyeSpace(Camera cam)
     {
