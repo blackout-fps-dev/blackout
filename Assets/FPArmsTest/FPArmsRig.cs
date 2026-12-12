@@ -556,8 +556,8 @@ public class FPArmsRig : MonoBehaviour
         {
             case HumanBodyBones.Hips: return "Hips";
             case HumanBodyBones.Spine: return "Spine";
-            case HumanBodyBones.Spine1: return "Spine1";
-            case HumanBodyBones.Spine2: return "Spine2";
+            case HumanBodyBones.Chest: return "Spine1";
+            case HumanBodyBones.UpperChest: return "Spine2";
             case HumanBodyBones.Neck: return "Neck";
             case HumanBodyBones.Head: return "Head";
             case HumanBodyBones.LeftShoulder: return "LeftShoulder";
