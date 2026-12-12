@@ -33,6 +33,7 @@ public class RigTest : MonoBehaviour
 
         BuildWorld();
         LoadModel();
+        LoadAudio();
         Debug.Log("RIGTEST: screen " + Screen.width + "x" + Screen.height + " orientation " + Screen.orientation);
     }
 
@@ -179,6 +180,24 @@ public class RigTest : MonoBehaviour
         Debug.LogWarning("RIGTEST: no animation at all in the model");
     }
 
+    // TWO SOUNDS AND NOTHING ELSE: a rifle shot and a footstep. Both are the project's own files, played
+    // through plain 2D AudioSources so nothing about the game's mixer or its sound manager is involved.
+    AudioSource shotSrc, stepSrc;
+    AudioClip shotClip, stepClip;
+    float stepT;
+
+    void LoadAudio()
+    {
+        shotClip = Resources.Load<AudioClip>("Audio/Sfx/fs_gun_rifle");
+        stepClip = Resources.Load<AudioClip>("Audio/Sfx/fs_step_asphalt");
+        shotSrc = gameObject.AddComponent<AudioSource>(); shotSrc.playOnAwake = false; shotSrc.spatialBlend = 0f;
+        stepSrc = gameObject.AddComponent<AudioSource>(); stepSrc.playOnAwake = false; stepSrc.spatialBlend = 0f;
+        Debug.Log("RIGTEST: audio shot " + (shotClip != null ? shotClip.name : "MISSING")
+                  + " step " + (stepClip != null ? stepClip.name : "MISSING"));
+    }
+
+    void PlayShot() { if (shotClip != null && shotSrc != null) { shotSrc.PlayOneShot(shotClip); Debug.Log("RIGTEST: shot"); } }
+
     static Transform FindDeep(Transform t, string name)
     {
         if (t == null) return null;
@@ -201,7 +220,7 @@ public class RigTest : MonoBehaviour
             bool right = t.position.x > Screen.width * 0.5f;
             if (t.phase == TouchPhase.Began)
             {
-                if (right && lookFinger == -1) { lookFinger = t.fingerId; lookLast = t.position; }
+                if (right && lookFinger == -1) { lookFinger = t.fingerId; lookLast = t.position; PlayShot(); }
                 else if (!right && moveFinger == -1) { moveFinger = t.fingerId; moveOrigin = t.position; move = Vector3.zero; }
             }
             else if (t.phase == TouchPhase.Moved || t.phase == TouchPhase.Stationary)
@@ -238,5 +257,13 @@ public class RigTest : MonoBehaviour
         if (step.sqrMagnitude > 1f) step.Normalize();
         player.position += step * (3.2f * Time.deltaTime);
         player.rotation = Quaternion.Euler(0f, yaw, 0f);
+
+        // a step every 0.55 s while he is walking, the same cadence as a walking pace
+        if (step.sqrMagnitude > 0.02f)
+        {
+            stepT -= Time.deltaTime;
+            if (stepT <= 0f) { stepT = 0.55f; if (stepClip != null && stepSrc != null) stepSrc.PlayOneShot(stepClip); }
+        }
+        else stepT = 0f;
     }
 }
