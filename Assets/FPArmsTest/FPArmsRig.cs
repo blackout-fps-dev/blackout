@@ -154,6 +154,12 @@ public class FPArmsRig : MonoBehaviour
 
         BuildArms();
         if (ready) BuildWeapon();
+        if (soldier != null && ViewmodelScale > 0.01f)
+        {
+            soldier.transform.localScale *= ViewmodelScale;
+            Debug.Log("FPARMS: viewmodel scaled to " + ViewmodelScale.ToString("F2") + " of true size, offset "
+                      + ViewmodelOffset.ToString("F2") + " in camera space, yaw " + ViewmodelYaw.ToString("F0") + " deg");
+        }
         BuildSway();   // LAST: the sway moves the viewmodel root, and the root and the weapon exist only now
         Report();
     }
@@ -740,12 +746,24 @@ public class FPArmsRig : MonoBehaviour
     // arm would stay still in the picture while the body slid under it. So the soldier's start position is kept
     // and aiming moves it by the difference between the two hand targets. The animation keeps the hand it was
     // given, and the whole arm travels with it.
+    // A VIEWMODEL IS ITS OWN OBJECT, SMALLER AND OFF TO ONE SIDE. A 0.99 m rifle held 0.45 m from the eye -
+    // which is as far as the arm reaches - covers half the frame at any sane field of view, because the
+    // angular size is set by the distance and the distance is set by the arm. So the first-person copy is
+    // scaled down and moved into the lower right, the way every first-person game does it, and the world
+    // weapon stays at true size for pickups and for other people's hands.
+    public float ViewmodelScale = 0.50f;
+    public Vector3 ViewmodelOffset = new Vector3(0.22f, -0.20f, 0.55f);   // camera space, metres at scale 1
+    public float ViewmodelYaw = -4f;    // degrees, muzzle toward the crosshair
+    public float ViewmodelRoll = 2f;
+
     void ApplyAimOffset()
     {
         if (soldier == null || !ready) return;
         Vector3 hip = HandPoint(HandForward, HandAtX, HandAtY);
         Vector3 ads = HandPoint(AdsForward, AdsAtX, AdsAtY);
-        soldier.transform.localPosition = basePos + (Vector3.Lerp(hip, ads, aim) - hip);
+        Vector3 offset = ViewmodelOffset * ViewmodelScale * (1f - aim);   // the offset collapses when aiming
+        soldier.transform.localPosition = basePos + (Vector3.Lerp(hip, ads, aim) - hip) + offset;
+        soldier.transform.localRotation = Quaternion.Euler(0f, ViewmodelYaw * (1f - aim), ViewmodelRoll * (1f - aim));
     }
 
     // the shots run without a frame loop, so the pose has to be settable in one call: set the aim, set the fov
