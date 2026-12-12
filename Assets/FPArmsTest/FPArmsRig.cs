@@ -22,7 +22,12 @@ using UnityEngine;
 public class FPArmsRig : MonoBehaviour
 {
     public float HipFov = 65f, AdsFov = 46f;
-    public float NearClip = 0.40f;
+    // A VIEWMODEL'S NEAR PLANE IS SMALL. 0.40 m was set when the frame was a full body that had to be cut away;
+    // with arms only there is nothing to cut, and a near plane that close just deletes the forearm and leaves a
+    // hand floating with no arm behind it. 0.12 m keeps the forearm in the picture and still drops anything the
+    // arm mesh does not contain.
+    public float NearClip = 0.12f;
+    public float HumanReach = 0.55f;   // shoulder to knuckle on an adult arm
     public float BodyHeight = 1.80f;   // the soldier is normalised to this, measured from its own renderers
     // where in the hand the grip sits. 0 is the wrist bone, 1 is the knuckles of the middle finger: a rifle
     // grip is in the palm, nearer the knuckles than the wrist. The two points are both read off the rig, so
@@ -218,6 +223,26 @@ public class FPArmsRig : MonoBehaviour
         // the rest pose the model was imported in.
         // with no controller there is nothing to play, and Animator.Play on an empty animator only logs
         if (anim.runtimeAnimatorController != null) { anim.Play("idle", 0, 0f); anim.Update(0f); }
+        // THE VIEWMODEL IS SIZED TO A HUMAN ARM. The arms asset reaches 0.444 m from shoulder to knuckle where a
+        // person reaches about 0.55, so at the asset's own size the hand cannot get far enough from the eye and
+        // the weapon ends up against the lens: measured, the receiver filled the whole frame height at 0.40 m.
+        // Scaling the arms to a human reach pushes the hand out and takes the weapon with it.
+        if (ArmsOnly)
+        {
+            float r = ArmReach();
+            if (r > 0.05f && r < 0.90f)
+            {
+                float k = HumanReach / r;
+                if (k > 0.5f && k < 2.5f)
+                {
+                    soldier.transform.localScale = Vector3.one * k;
+                    modelScale = k;
+                    Debug.Log("FPARMS: arms reach " + r.ToString("F3") + " m, scaled by " + k.ToString("F3")
+                            + " to a " + HumanReach.ToString("F2") + " m arm");
+                }
+            }
+        }
+
         if (PoseInCode) PoseArms();
         PlaceHand();
         ready = true;
@@ -325,6 +350,16 @@ public class FPArmsRig : MonoBehaviour
         if (weapon == null || gunGrip == null || gunMuzzle == null) return;
         Vector3 l = Vector3.Lerp(gunGrip.position, gunMuzzle.position, 0.45f) + Vector3.down * 0.02f;
         PoseArm("L", l, Vector3.down + Vector3.left);
+    }
+
+    // shoulder to knuckle, off the bones
+    float ArmReach()
+    {
+        var up = Bone(anim, HumanBodyBones.RightUpperArm, "UpperArm.R");
+        var lo = Bone(anim, HumanBodyBones.RightLowerArm, "LowerArm.R");
+        var hd = HandBone(anim, "R");
+        if (up == null || lo == null || hd == null) return 0f;
+        return Vector3.Distance(up.position, lo.position) + Vector3.Distance(lo.position, hd.position);
     }
 
     bool PoseArm(string side, Vector3 target, Vector3 poleHint)

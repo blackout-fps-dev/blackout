@@ -120,7 +120,7 @@ public static class FPArmsBuild
         cam.clearFlags = CameraClearFlags.SolidColor;
         cam.backgroundColor = new Color(0.10f, 0.12f, 0.15f);
         cam.fieldOfView = 65f;
-        cam.nearClipPlane = 0.40f;
+        cam.nearClipPlane = 0.12f;
         cam.farClipPlane = 60f;
         camGo.AddComponent<AudioListener>();
 
