@@ -28,12 +28,24 @@ public class FPArmsRig : MonoBehaviour
     // grip is in the palm, nearer the knuckles than the wrist. The two points are both read off the rig, so
     // this is the one number in the file and it says what it means.
     public float PalmBlend = 0.65f;
-    // WHERE THE HAND HAS TO BE, IN CAMERA SPACE. The first build of this scene put the head on the camera
-    // and stopped there; a Mixamo pose hangs the arms about 1.4 m below the head, so the hand, and the
-    // weapon in it, sat under the bottom edge of the screen and the phone showed an empty frame with the
-    // report drawn on top of it (measured in that apk: GUN 2400x0 px, HAND y -1.41). What has to be in
-    // front of the eye is the hand, so the soldier is slid until the hand lands here.
-    public float HandForward = 0.50f, HandBelow = 0.25f, HandRight = 0.16f;
+    // WHERE THE HAND HAS TO BE, IN THE PHONE'S FRAME. Two earlier versions of this line were wrong in the
+    // same way: they named a distance in metres of camera space, so the hand sat at a fixed offset from the
+    // eye and the shape of the frame was ignored. In the 4:3 window the check runs in, 0.16 m to the right
+    // is comfortably inside the picture; on the 1080x2400 phone that ships, the frame is 0.29 m wide half a
+    // metre out, and the same 0.16 m puts the hand, and the weapon in it, past the right edge. The player saw
+    // a sliver of front sight at the edge and called the sleeve enormous, and those are the same fact: the
+    // pose was tuned against a frame nobody plays in.
+    //
+    // So the hand is placed by where it sits in the picture - 0.62 across, 0.30 up - at a depth in metres,
+    // and the metres come from the camera's own projection and the phone's aspect. Same composition in any
+    // window, and the number that gets checked is the one the player's frame is made of.
+    public float HandForward = 0.60f;
+    public float HandAtX = 0.62f, HandAtY = 0.30f;   // 0..1, y measured up from the bottom
+    public float TargetAspect = 1080f / 2400f;       // the frame the player actually gets
+    // WHERE THE HAND GOES WHEN AIMING. The sights come to the middle of the picture, so the hand does too. This
+    // was missing and it is why the aiming frame had no weapon in it: the fov narrowed, which magnifies the
+    // picture around its centre, and a weapon sitting low and right simply left the frame.
+    public float AdsForward = 0.55f, AdsAtX = 0.50f, AdsAtY = 0.44f;
 
     Camera cam;
     GameObject soldier;
@@ -43,6 +55,7 @@ public class FPArmsRig : MonoBehaviour
     Renderer[] gunRenders;
 
     float aim, handToGrip = -1f, wristToGrip = -1f, modelHeight = -1f, modelScale = 1f;
+    Vector3 basePos;
     Vector3 handToEye = new Vector3(0f, 0f, -1f);
     string gripSource = "-";
     bool aimed, reloading, ready;
@@ -167,16 +180,51 @@ public class FPArmsRig : MonoBehaviour
             + " m tall), right hand " + rightHand.name + ", head " + head.name + ", near " + NearClip.ToString("F2") + " m");
     }
 
+    // the point in camera space that a picture fraction and a depth turn into. One place, so the rig, the
+    // numeric check and the shots all agree about where the hand was asked to be.
+    public Vector3 HandPoint(float depth) { return HandPoint(depth, HandAtX, HandAtY); }
+
+    public Vector3 HandPoint(float depth, float atX, float atY)
+    {
+        if (cam == null) cam = GetComponentInChildren<Camera>(true);
+        float fov = cam != null ? cam.fieldOfView : HipFov;
+        float halfH = depth * Mathf.Tan(fov * 0.5f * Mathf.Deg2Rad);
+        float halfW = halfH * TargetAspect;
+        return new Vector3((atX - 0.5f) * 2f * halfW, (atY - 0.5f) * 2f * halfH, depth);
+    }
+
     // the soldier slides until the right hand sits where a viewmodel's hand belongs: in front of the eye,
     // a little below it, a little to the right. Camera space, so +z is forward and -y is down.
     void PlaceHand()
     {
         if (rightHand == null || cam == null) return;
-        Vector3 want = new Vector3(HandRight, -HandBelow, HandForward);
+        Vector3 want = HandPoint(HandForward);
         Vector3 have = cam.transform.InverseTransformPoint(rightHand.position);
         soldier.transform.localPosition += want - have;
+        basePos = soldier.transform.localPosition;
         handToEye = cam.transform.InverseTransformPoint(rightHand.position);
         Debug.Log("FPARMS: hand in camera space " + handToEye.ToString("F3") + " (wanted " + want.ToString("F3") + ")");
+    }
+
+    // THE AIM OFFSET IS A SLIDE, NOT A RE-PLACE. Re-measuring the hand every frame would cancel the clip: the
+    // arm would stay still in the picture while the body slid under it. So the soldier's start position is kept
+    // and aiming moves it by the difference between the two hand targets. The animation keeps the hand it was
+    // given, and the whole arm travels with it.
+    void ApplyAimOffset()
+    {
+        if (soldier == null || !ready) return;
+        Vector3 hip = HandPoint(HandForward, HandAtX, HandAtY);
+        Vector3 ads = HandPoint(AdsForward, AdsAtX, AdsAtY);
+        soldier.transform.localPosition = basePos + (Vector3.Lerp(hip, ads, aim) - hip);
+    }
+
+    // the shots run without a frame loop, so the pose has to be settable in one call: set the aim, set the fov
+    // that aim gives, and move the arm where that aim puts it.
+    public void PoseForShot(bool ads)
+    {
+        aim = ads ? 1f : 0f;
+        if (cam != null) cam.fieldOfView = Mathf.Lerp(HipFov, AdsFov, aim);
+        ApplyAimOffset();
     }
 
     // 3: the weapon is a child of the right hand bone, and its grip socket is put on that bone
@@ -247,6 +295,7 @@ public class FPArmsRig : MonoBehaviour
         cam.transform.localRotation = Quaternion.Euler(look.x, look.y, 0f);
         aim = Mathf.MoveTowards(aim, aimed ? 1f : 0f, Time.deltaTime * 6f);
         cam.fieldOfView = Mathf.Lerp(HipFov, AdsFov, aim);
+        ApplyAimOffset();
 
         if (reloading)
         {
