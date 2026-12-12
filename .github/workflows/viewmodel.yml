@@ -288,14 +288,29 @@ jobs:
       # REDACT BEFORE UPLOAD. On 12 December a build log was stored with ANDROID_KEYSTORE_B64 and
       # ANDROID_KEYSTORE_PASS in it in plain text, because Gradle echoed the signing configuration when it
       # failed. The key was rotated, and the logs are scrubbed so a stored artifact can never carry a secret.
+      # REDACTION THAT CANNOT FAIL OPEN. The first version used a sed expression that errored, the step failed,
+      # and the upload after it ran anyway - so a log could have been stored with the key in it while the run
+      # looked "handled". This one scrubs, then greps for the secret names and FAILS THE JOB if any survived.
       - name: redact secrets from the logs before they are stored
         if: always()
         run: |
+          set -u
           for f in Builds/unity.log Builds/smoke.log Builds/shots.log; do
             [ -f "$f" ] || continue
-            sed -i -E 's/(ANDROID_KEYSTORE_B64[ =:]+)[A-Za-z0-9+\/=]{20,}/\1[redacted]/g; s/(ANDROID_KEYSTORE_PASS[ =:]+)[^ ]+/\1[redacted]/g; s/(ANDROID_KEY_ALIAS_PASS[ =:]+)[^ ]+/\1[redacted]/g' "$f"
+            sed -i -E 's/ANDROID_KEYSTORE_B64[^A-Za-z0-9]*[A-Za-z0-9+\/=]{16,}/ANDROID_KEYSTORE_B64=[redacted]/g' "$f"
+            sed -i -E 's/ANDROID_KEYSTORE_PASS[^A-Za-z0-9]*[^ ]+/ANDROID_KEYSTORE_PASS=[redacted]/g' "$f"
+            sed -i -E 's/ANDROID_KEY_ALIAS_PASS[^A-Za-z0-9]*[^ ]+/ANDROID_KEY_ALIAS_PASS=[redacted]/g' "$f"
           done
-          echo "logs redacted"
+          echo "redaction pass done"
+          fail=0
+          for f in Builds/unity.log Builds/smoke.log Builds/shots.log; do
+            [ -f "$f" ] || continue
+            if grep -aqE 'ANDROID_KEYSTORE_(B64|PASS)[^A-Za-z0-9]*[^[]' "$f"; then
+              echo "SECRET SURVIVED REDACTION in $f"; fail=1
+            fi
+          done
+          if [ "$fail" != "0" ]; then echo "refusing to store a log that still carries a secret"; exit 1; fi
+          echo "logs clean"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
