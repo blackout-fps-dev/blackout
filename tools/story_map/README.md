@@ -32,6 +32,16 @@ Story anchors the campaign can put an objective on, in build order:
     A5_SIGNAL_ROOM     inside the signal room
     A6_SERVICE_TUNNEL  the service corridor
 
+## Wadi al-Ramad (chapter two)
+
+Map name `WADI`, index **15**. The ambush site: 1 km of road, the ridge standing over it, a wadi cut
+through the rock as the way up, the gun pit and its shelter on top, a culvert under the road, a burned
+truck, poles every 300 m. Anchors: A1_ROAD_WEST (the convoy comes from here), A2_CULVERT,
+A3_RIDGE_GUN, A4_WADI_PATH, A5_OVERWATCH (the ridge lip over the road).
+
+    python3 tools/story_map/build_wadi.py
+    python3 tools/story_map/check_map.py wadi_al_ramad
+
 ## Rebuild and check
 
     python3 tools/story_map/build_ostervik.py           # writes Assets/Resources/Story/ostervik_underground.json

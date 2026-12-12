@@ -202,19 +202,40 @@ public static class OstervikMap
     public static GameObject Build() { return StoryMapBuilder.Build(Data); }
 }
 
+// WADI AL-RAMAD - chapter two: the desert road and the gun on the ridge.
+//
+// The map is the ambush site: the road runs the length of it, the ridge stands over the whole road,
+// and the way up is a wadi cut through the rock. The convoy comes in from the west end.
+public static class WadiMap
+{
+    public const string Data = "Story/wadi_al_ramad";
+
+    public static Vector3 PlayerStart = new Vector3(-150f, 0.1f, -1f);
+    public static float PlayerYaw = 90f;
+    public static Bounds Walkable = new Bounds(new Vector3(0f, 12f, 20f), new Vector3(1100f, 70f, 260f));
+    public static List<MapRect> Map { get { return MapKit.Map; } }
+    public static List<Vector3> Spawns { get { return MapKit.Spawns; } }
+    public static List<Vector3> Waypoints { get { return MapKit.Waypoints; } }
+    public static List<Light> Flicker { get { return MapKit.Flicker; } }
+
+    public static GameObject Build() { return StoryMapBuilder.Build(Data); }
+}
+
 // The registry the campaign and the capture pass read.
 public static class StoryMaps
 {
     // index into Maps.All
     public const int Ostervik = 14;
+    public const int WadiAlRamad = 15;
 
-    public static readonly string[] Ids = { "ostervik_underground" };
+    public static readonly string[] Ids = { "ostervik_underground", "wadi_al_ramad" };
 
     public static GameObject Build(string id)
     {
         switch (id)
         {
             case "ostervik_underground": return OstervikMap.Build();
+            case "wadi_al_ramad": return WadiMap.Build();
             default: Debug.LogWarning("STORYMAPS: unknown id '" + id + "'"); return null;
         }
     }
