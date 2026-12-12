@@ -154,7 +154,14 @@ public static class ArmMeshSplit
         ns.sharedMesh = newMesh;
         ns.bones = newBones.ToArray();
         ns.rootBone = newBones.Count > 0 ? newBones[0].root : null;
-        ns.sharedMaterials = smr.sharedMaterials;
+        // ONE PLAIN CLOTH MATERIAL. The character ships no textures at all - no image is embedded in the file and
+        // none sits beside it - so its three material slots have nothing to draw and the arms came out white.
+        // This is one matte colour for the sleeves and body, not a pattern: dark olive-grey, no gloss, so it reads
+        // as fabric rather than as skin. If the colour is wrong it is one value in one place.
+        var cloth = ClothMaterial();
+        var mats = new Material[Mathf.Max(1, subs.Count)];
+        for (int i = 0; i < mats.Length; i++) mats[i] = cloth;
+        ns.sharedMaterials = mats;
         ns.updateWhenOffscreen = true;
         AssetDatabase.DeleteAsset(outPrefab);
         var saved = PrefabUtility.SaveAsPrefabAsset(go, outPrefab);
@@ -232,5 +239,29 @@ public static class ArmMeshSplit
         var sb = new System.Text.StringBuilder();
         for (int i = parts.Count - 1; i >= 0; i--) { sb.Append(parts[i]); if (i > 0) sb.Append('/'); }
         return sb.ToString();
+    }
+
+    // THE COLOUR HE PICKED THE CHARACTER FOR. One flat matte value, no texture, no camo: the file has no image to
+    // show, and inventing a pattern would be a look nobody asked for. Dark olive-grey, glossiness near zero.
+    static readonly Color ClothColor = new Color(0.23f, 0.24f, 0.19f);
+    const string ClothPath = "Assets/Resources/FPArms/Cloth.mat";
+
+    static Material ClothMaterial()
+    {
+        var sh = Shader.Find("Standard");
+        var m = AssetDatabase.LoadAssetAtPath<Material>(ClothPath);
+        if (m == null) { m = new Material(sh); AssetDatabase.CreateAsset(m, ClothPath); }
+        m.shader = sh;
+        m.color = ClothColor;
+        m.SetFloat("_Glossiness", 0.06f);
+        m.SetFloat("_Metallic", 0f);
+        m.SetColor("_EmissionColor", Color.black);
+        EditorUtility.SetDirty(m);
+        AssetDatabase.SaveAssets();
+        var msg = "ARMS: cloth material " + ClothPath + " colour " + ClothColor.ToString("F2")
+                + " glossiness 0.06 metallic 0 (one colour, matte, no texture)";
+        Debug.Log(msg);
+        System.Console.WriteLine(msg);
+        return m;
     }
 }

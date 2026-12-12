@@ -114,6 +114,7 @@ public class FPArmsRig : MonoBehaviour
     Vector3 handToEye = new Vector3(0f, 0f, -1f);
     string gripSource = "-";
     bool aimed, reloading, ready;
+    bool characterArms;   // the mesh is the player character's own arms, not the stock template
     float reloadT;
     Vector2 look, lastPos;
     string stateReport = "-", sizeReport = "-", rigReport = "-", animReport = "-", handReport = "-";
@@ -318,7 +319,7 @@ public class FPArmsRig : MonoBehaviour
         if (prefab == null)
         {
             prefab = Resources.Load<GameObject>("FPArms/GasMaskArms");
-            if (prefab != null) source = "FPArms/GasMaskArms (cut from the gas-mask character)";
+            if (prefab != null) { source = "FPArms/GasMaskArms (cut from the gas-mask character)"; characterArms = true; }
             // SAY IT OUT LOUD WHEN THE FALLBACK HAPPENS. The stock arms are a different person: bare skin where
             // the character has an olive sleeve. A silent fallback put that picture in front of Mohammed once.
             else problems.Add("the cut arms mesh FPArms/GasMaskArms is missing, so the STOCK arms are in the frame - these are not the character's arms");
@@ -426,7 +427,21 @@ public class FPArmsRig : MonoBehaviour
         // description, so it draws with whatever texture it is given, and the one it came with reads as an
         // oversized white glove. There is no glove geometry to delete; the material's texture is the thing to
         // change, and the bare-hand sheet ships beside the gloved one in Models/Arms.
-        if (ArmsOnly)
+        // THE CHARACTER'S OWN ARMS KEEP THE CLOTH MATERIAL THE SPLIT GAVE THEM. This block used to run for every
+        // arms mesh, so the bare-hand skin sheet was stamped onto the character's sleeves as well - which is why
+        // the frame showed skin no matter which character was loaded.
+        if (ArmsOnly && characterArms)
+        {
+            int n = 0; string col = "?";
+            foreach (var r in soldier.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r == null) continue;
+                var m = r.sharedMaterial;
+                if (m != null && m.HasProperty("_Color")) { col = m.color.ToString("F2"); n++; }
+            }
+            Debug.Log("FPARMS: character arms keep the cloth material on " + n + " renderer(s), colour " + col + " (no skin sheet)");
+        }
+        else if (ArmsOnly)
         {
             var tex = Resources.Load<Texture2D>("Models/Arms/arms_01");
             if (tex != null)
