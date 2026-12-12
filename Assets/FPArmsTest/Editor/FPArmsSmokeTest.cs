@@ -266,7 +266,12 @@ public static class FPArmsSmokeTest
         return b.ToString();
     }
 
-    static Transform HandBone(GameObject soldier) { return Bone(soldier, HumanBodyBones.RightHand); }
+    static Transform HandBone(GameObject soldier)
+    {
+        if (soldier == null) return null;
+        var anim = soldier.GetComponentInChildren<Animator>(true);
+        return FPArmsRig.HandBone(anim, "R");
+    }
 
     static float BoneDistance(Animator anim, HumanBodyBones a, HumanBodyBones b)
     {
@@ -370,7 +375,7 @@ public static class FPArmsSmokeTest
         if (soldier == null || cam == null) return 0.5f;
         var anim = soldier.GetComponentInChildren<Animator>(true);
         if (anim == null) return 0.5f;
-        var bone = FPArmsRig.Bone(anim, HumanBodyBones.RightHand, "Hand.R", "RightHand", "Hand_R");
+        var bone = FPArmsRig.HandBone(anim, "R");
         if (bone == null) return 0.5f;
         return cam.transform.InverseTransformPoint(bone.position).z;
     }
@@ -395,7 +400,7 @@ public static class FPArmsSmokeTest
         if (soldier == null || cam == null) return "none";
         var anim = soldier.GetComponentInChildren<Animator>(true);
         if (anim == null) return "no animator";
-        var bone = FPArmsRig.Bone(anim, HumanBodyBones.RightHand, "Hand.R", "RightHand", "Hand_R");
+        var bone = FPArmsRig.HandBone(anim, "R");
         if (bone == null) return "no RightHand bone";
         return cam.transform.InverseTransformPoint(bone.position).ToString("F3");
     }

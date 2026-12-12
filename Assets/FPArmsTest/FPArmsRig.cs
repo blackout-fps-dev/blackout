@@ -172,7 +172,7 @@ public class FPArmsRig : MonoBehaviour
         // generic, so GetBoneTransform returns nothing and a name lookup is the only thing that works. The
         // names are normalised (dots, underscores and case ignored) because UpperArm.R and UpArm_R are the
         // same bone written by two different exporters.
-        rightHand = Bone(anim, HumanBodyBones.RightHand, "Hand.R", "RightHand", "Hand_R", "hand_r");
+        rightHand = HandBone(anim, "R");
         head = Bone(anim, HumanBodyBones.Head, "Head");
         if (rightHand == null) { problems.Add("no right hand bone on the viewmodel mesh (looked for Hand.R, RightHand, Hand_R)"); return; }
         if (head == null && !ArmsOnly) { problems.Add("the avatar resolved no Head bone"); return; }
@@ -249,6 +249,25 @@ public class FPArmsRig : MonoBehaviour
 
     public static string Norm(string s) { return s == null ? "" : s.Replace(".", "").Replace("_", "").Replace(" ", "").Replace("|", "").ToLowerInvariant(); }
 
+    // SOME RIGS HAVE NO HAND BONE AT ALL. The arms asset in this project goes UpperArm.R -> LowerArm.R ->
+    // Middle1.R: the wrist is the end of the forearm and the first finger bone is the nearest thing to a hand.
+    // This is what the weapon hangs from and what the arm is aimed by, so it has to resolve on both shapes.
+    public static Transform HandBone(Animator a, string side)
+    {
+        string s = side == "L" ? "L" : "R";
+        var h = Bone(a, side == "L" ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand, "Hand." + s, "Hand_" + s, side + "Hand");
+        if (h != null) return h;
+        return Bone(a, side == "L" ? HumanBodyBones.LeftMiddleProximal : HumanBodyBones.RightMiddleProximal,
+                    "Middle1." + s, "Index1." + s, "Middle1_" + s, "HandMiddle." + s);
+    }
+
+    public static Transform PalmBone(Animator a, string side)
+    {
+        string s = side == "L" ? "L" : "R";
+        return Bone(a, side == "L" ? HumanBodyBones.LeftMiddleProximal : HumanBodyBones.RightMiddleProximal,
+                    "Middle1." + s, "Index1." + s, "Middle1_" + s);
+    }
+
     // the point in camera space that a picture fraction and a depth turn into. One place, so the rig, the
     // numeric check and the shots all agree about where the hand was asked to be.
     public Vector3 HandPoint(float depth) { return HandPoint(depth, HandAtX, HandAtY); }
@@ -273,7 +292,7 @@ public class FPArmsRig : MonoBehaviour
 
         // the palm faces the way the weapon points: the wrist-to-knuckles line is put on the view axis, so the
         // hand grips a weapon that runs forward instead of across the hand
-        var palm = Bone(anim, HumanBodyBones.RightMiddleProximal, "RightHandMiddle1", "Middle1.R", "HandMiddle.R");
+        var palm = PalmBone(anim, "R");
         if (palm != null && rightHand != null)
         {
             Vector3 g = palm.position - rightHand.position;
@@ -299,7 +318,7 @@ public class FPArmsRig : MonoBehaviour
         string s2 = side == "L" ? "L" : "R";
         var up = Bone(anim, bu, "UpperArm." + s2, "UpArm_" + s2, side + "UpperArm", "Arm." + s2);
         var lo = Bone(anim, bl, "LowerArm." + s2, "Forearm." + s2, "ForeArm_" + s2, side + "LowerArm");
-        var hd = Bone(anim, bh, "Hand." + s2, "Hand_" + s2, side + "Hand");
+        var hd = HandBone(anim, s2);
         if (up == null || lo == null || hd == null) return false;
 
         float l1 = Vector3.Distance(up.position, lo.position);
@@ -398,7 +417,7 @@ public class FPArmsRig : MonoBehaviour
         // so putting the grip socket there leaves the gun sitting on the forearm side of the hand. The palm
         // point is measured between the wrist and the knuckles of the middle finger, both of which the avatar
         // resolves by name, so nothing here is a typed offset in model space.
-        var palmBone = Bone(anim, HumanBodyBones.RightMiddleProximal, "RightHandMiddle1", "Middle1.R", "HandMiddle.R");
+        var palmBone = PalmBone(anim, "R");
         Vector3 palmPoint = palmBone != null
             ? Vector3.Lerp(rightHand.position, palmBone.position, PalmBlend)
             : rightHand.position + rightHand.forward * 0.07f;
