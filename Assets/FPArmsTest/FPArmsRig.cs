@@ -68,7 +68,12 @@ public class FPArmsRig : MonoBehaviour
     // narrow one with its near plane almost at the lens. Rendering the arms through the world camera is what made
     // a 0.88 m rifle at 0.40 m read as a slab across the screen. So a second camera hangs off the first: its own
     // fov, its own near plane, depth-only clear, and a culling mask of the viewmodel layer and nothing else.
-    public float VmFov = 50f, VmNear = 0.01f, VmFar = 10f;
+    // THE FOV IS THE LEVER ON COVERAGE, NOT THE DISTANCE. Coverage goes as 1/(tan(fov/2) * distance), and the
+    // distance is clamped to the arm's reach (about 0.6 m) - the weapon cannot be pushed further from the eye
+    // than the hand can hold it. At fov 50 the rifle covered 49.6% of the frame width; the same weapon at 66.5
+    // degrees covers about 35%, with the arm where the clip puts it. If 66.5 warps the rifle at the edges the
+    // answer is to narrow this and accept a little more coverage, not to go back to 50.
+    public float VmFov = 66.5f, VmNear = 0.01f, VmFar = 10f;
     public float WeaponFrameFraction = 0.35f;
     public float LastCoverage = -1f;   // the frame-width share the gate measured on the last run, if it was known
     public float CoverageDistanceScale = 1.42f;   // measured: 49.6% of the frame width at the old distance, wanted 35%

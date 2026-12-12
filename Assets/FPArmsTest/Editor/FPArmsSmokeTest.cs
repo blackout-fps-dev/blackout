@@ -276,7 +276,7 @@ public static class FPArmsSmokeTest
             // frame is the number that decides whether this reads as a weapon held in front of the eye, so it is
             // now a failure above 40% of the width.
             else if (gw > 0.40f) { log.AppendLine("SMOKE FAILED: the weapon box covers " + Pct(gw) + " of the frame width, over 40% - it is too close to the camera"); failures++; }
-            else log.AppendLine("SMOKE coverage: the weapon box covers " + Pct(gw) + " of the frame width (limit 40%)");
+            else log.AppendLine("SMOKE coverage: the weapon box covers " + Pct(gw) + " of the frame width at viewmodel fov " + cam.fieldOfView.ToString("F1") + " (limit 40%)");
         }
         catch (Exception e)
         {
