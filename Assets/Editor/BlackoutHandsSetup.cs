@@ -34,7 +34,11 @@ public static class BlackoutHandsSetup
             Debug.Log("HANDS: clip " + c.name + " " + c.length.ToString("F2") + "s");
             if (idle == null && n.Contains("idle")) idle = c;
             else if (shoot == null && (n.Contains("shot") || n.Contains("fire"))) shoot = c;
-            else if (reload == null && n.Contains("reload")) reload = c;
+            // THREE RELOAD CLIPS IN THIS MODEL: AK_Reload, AK_Reload_var2 and AK_Reload_full. Taking the
+            // first name that contains "reload" makes which one plays depend on the order the importer
+            // lists them in, which is not a decision anybody made. The plain one is the reload; the
+            // other two are alternates and are named as such.
+            else if (n.Contains("reload") && !n.Contains("_var") && !n.Contains("full")) reload = c;
         }
         Debug.Log("HANDS: " + seen + " clips in the model");
         if (idle == null) { Debug.LogWarning("HANDS: no idle clip in the model"); return; }
