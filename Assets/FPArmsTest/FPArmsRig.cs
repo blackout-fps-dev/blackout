@@ -302,20 +302,31 @@ public class FPArmsRig : MonoBehaviour
         // person reaches about 0.55, so at the asset's own size the hand cannot get far enough from the eye and
         // the weapon ends up against the lens: measured, the receiver filled the whole frame height at 0.40 m.
         // Scaling the arms to a human reach pushes the hand out and takes the weapon with it.
+        // THE ARMS ARE SIZED BY THE THICKNESS OF THE FOREARM, NOT BY THEIR REACH.
+        //
+        // A reach can be short or long without the mesh looking wrong, but a forearm has a thickness a person can
+        // see: 0.08 to 0.10 m across. The frame that showed a forearm covering half the screen is what says the
+        // asset is oversized, and the glove being bigger than the receiver is the same fact seen from the other
+        // side - one error, not two. So the mesh is measured around the forearm's midpoint and scaled once,
+        // uniformly, until that thickness is 0.09 m; the palm is measured the same way and printed beside it.
         if (ArmsOnly)
         {
-            float r = ArmReach();
-            if (r > 0.05f && r < 0.90f)
+            var lo = Bone(anim, HumanBodyBones.RightLowerArm, "LowerArm.R");
+            var hd = HandBone(anim, "R");
+            float fore = LimbDiameter(lo, hd, 0.35f, 0.65f);
+            float palm = LimbDiameter(hd, hd, 0f, 0f);
+            float reach0 = ArmReach();
+            float k = 1f;
+            if (fore > 0.005f)
             {
-                float k = HumanReach / r;
-                if (k > 0.5f && k < 2.5f)
-                {
-                    soldier.transform.localScale = Vector3.one * k;
-                    modelScale = k;
-                    Debug.Log("FPARMS: arms reach " + r.ToString("F3") + " m, scaled by " + k.ToString("F3")
-                            + " to a " + HumanReach.ToString("F2") + " m arm");
-                }
+                k = Mathf.Clamp(0.09f / fore, 0.2f, 5f);
+                soldier.transform.localScale = Vector3.one * k;
+                modelScale = k;
             }
+            Debug.Log("FPARMS: arms measured forearm " + (fore < 0f ? "?" : fore.ToString("F3") + " m") + ", palm "
+                    + (palm < 0f ? "?" : palm.ToString("F3") + " m") + ", scaled by " + k.ToString("F3")
+                    + " -> forearm " + (fore < 0f ? "?" : (fore * k).ToString("F3") + " m") + ", palm "
+                    + (palm < 0f ? "?" : (palm * k).ToString("F3") + " m") + ", reach " + (reach0 * k).ToString("F3") + " m (palm is an upper bound: measured in a 0.12 m blob around the hand bone)");
         }
 
         if (PoseInCode) PoseArms();
@@ -425,6 +436,49 @@ public class FPArmsRig : MonoBehaviour
         if (weapon == null || gunGrip == null || gunMuzzle == null) return;
         Vector3 l = Vector3.Lerp(gunGrip.position, gunMuzzle.position, 0.45f) + Vector3.down * 0.02f;
         PoseArm("L", l, Vector3.down + Vector3.left);
+    }
+
+    // THE THICKNESS OF THE MESH AROUND A BONE, from the posed skin: bake the mesh, keep the vertices whose
+    // projection falls in the band along the bone, and take twice the largest perpendicular distance. With a == b
+    // it measures a blob around a single point instead, which is what the palm needs.
+    public float LimbDiameter(Transform a, Transform b, float band0, float band1)
+    {
+        var smr = soldier != null ? soldier.GetComponentInChildren<SkinnedMeshRenderer>(true) : null;
+        if (smr == null || a == null || b == null) return -1f;
+        var mesh = new Mesh();
+        try
+        {
+            smr.BakeMesh(mesh, true);
+            var verts = mesh.vertices;
+            Transform t = smr.transform;
+            Vector3 A = a.position, B = b.position;
+            Vector3 axis = B - A;
+            float L = axis.magnitude;
+            bool blob = L < 1e-3f;
+            if (!blob) axis /= L;
+            float maxPerp = 0f; int used = 0;
+            for (int i = 0; i < verts.Length; i++)
+            {
+                Vector3 w = t.TransformPoint(verts[i]);
+                if (blob)
+                {
+                    float d = Vector3.Distance(w, A);
+                    if (d > 0.12f) continue;
+                    if (d > maxPerp) maxPerp = d;
+                    used++;
+                }
+                else
+                {
+                    float proj = Vector3.Dot(w - A, axis);
+                    if (proj < band0 * L || proj > band1 * L) continue;
+                    float perp = Vector3.ProjectOnPlane(w - A, axis).magnitude;
+                    if (perp > maxPerp) maxPerp = perp;
+                    used++;
+                }
+            }
+            return used > 4 ? maxPerp * 2f : -1f;
+        }
+        finally { UnityEngine.Object.DestroyImmediate(mesh); }
     }
 
     // shoulder to knuckle, off the bones

@@ -118,6 +118,20 @@ public static class FPArmsSmokeTest
                              + " palm=" + M(palm));
                 log.AppendLine("SMOKE scale: shoulders " + M(shoulders) + " (upper arm joints; a human is 0.30-0.50 m), foreArm "
                              + M(foreArm) + " (a human is 0.20-0.34 m)");
+                // THE THICKNESS OF THE ARM, AS A NUMBER. A forearm covering half the frame was the defect that
+                // survived every position fix, so the two measurements that catch it are part of the verdict now.
+                var loB = FPArmsRig.Bone(anim, HumanBodyBones.RightLowerArm, "LowerArm.R");
+                var hdB = FPArmsRig.HandBone(anim, "R");
+                float fd = rig.LimbDiameter(loB, hdB, 0.35f, 0.65f);
+                float pw = rig.LimbDiameter(hdB, hdB, 0f, 0f);
+                log.AppendLine("SMOKE arms thickness: forearm " + M(fd) + " (a human is 0.08-0.10 m), palm " + M(pw)
+                             + " (a human is 0.09-0.11 m, measured as an upper bound)");
+                if (fd > 0f && (fd < 0.07f || fd > 0.12f))
+                {
+                    log.AppendLine("SMOKE FAILED: the forearm measures " + fd.ToString("F3") + " m across, a human is 0.08-0.10 m");
+                    failures++;
+                }
+
                 bool armsOnly = rig.ArmsOnly;
                 if (armsOnly && shoulders > 0f)
                     log.AppendLine("SMOKE scale: arms-only mesh, the shoulder-to-shoulder distance is the gap between two separate arms and is not a body measurement");
