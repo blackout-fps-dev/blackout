@@ -411,33 +411,6 @@ public class FPArmsRig : MonoBehaviour
             }
         }
 
-        // THE VIEWMODEL SCALE IS APPLIED BEFORE THE ANCHOR AND BEFORE THE POSE, NOT AFTER THEM.
-        // It used to be multiplied in Start, after BuildArms: the arm was posed and the shoulder anchored at the
-        // full size, and then the whole hierarchy shrank around a root that did not move. The shoulder fell from
-        // 6 cm below the eye to 1.06 m below it, taking the hand and the weapon with it, and the frame came out
-        // empty - measured: bore midpoint at frame y -1.17, every viewmodel renderer outside the frustum.
-        if (ViewmodelScale > 0.01f) soldier.transform.localScale *= ViewmodelScale;
-
-        // AN ARM CUT FROM A FULL BODY IS STILL ANCHORED WHERE THAT BODY WAS.
-        // The cut mesh keeps the skeleton's positions, so its shoulder arrives 1.2 m above the origin while the
-        // camera is at the origin. An IK target in front of the eye was then 1.3 m away from a shoulder, and the
-        // arm reaches 0.40 m: the solve stopped short and the hand landed at y +0.807 in camera space instead of
-        // -0.094, which put the weapon off the right edge of the frame. The shoulder is what the arm hangs from,
-        // so the shoulder is what goes next to the lens.
-        if (ArmsOnly && characterArms)
-        {
-            var shoulder = Bone(anim, HumanBodyBones.RightUpperArm, "UpperArm.R");
-            if (shoulder != null)
-            {
-                Vector3 shLocal = soldier.transform.InverseTransformPoint(shoulder.position);
-                Vector3 scaled = Vector3.Scale(shLocal, soldier.transform.localScale);
-                soldier.transform.localPosition = -scaled + new Vector3(0.10f, -0.06f, -0.05f);
-                Debug.Log("FPARMS: arms anchored by the right shoulder, which was " + scaled.ToString("F3")
-                        + " m from the model origin; shoulder now at "
-                        + cam.transform.InverseTransformPoint(shoulder.position).ToString("F3") + " in camera space");
-            }
-            else problems.Add("the cut arms have no right upper arm bone, so the arm cannot be anchored at the shoulder");
-        }
 
         // the legs and the head are collapsed rather than hidden: one skinned mesh cannot be cut, and a
         // shin drawn at the bottom of the frame reads as a second person in the shot
@@ -520,6 +493,19 @@ public class FPArmsRig : MonoBehaviour
                     + " -> forearm " + (fore < 0f ? "?" : (fore * k).ToString("F3") + " m") + ", palm "
                     + (palm < 0f ? "?" : (palm * k).ToString("F3") + " m") + ", reach " + (reach0 * k).ToString("F3") + " m (palm is an upper bound: measured in a 0.12 m blob around the hand bone)");
         }
+
+        // SCALE, THEN ANCHOR, THEN POSE - IN THAT ORDER, AND IN ONE PLACE.
+        // Every scale has been decided by now (the height normalisation, the forearm normalisation). Applying
+        // ViewmodelScale in Start, after all of this, shrank the hierarchy around a root that did not move and
+        // dropped the shoulder 1 m below the eye with the frame empty; applying it before the forearm
+        // normalisation was overwritten by it. So it is applied here, once, and the shoulder is anchored after it.
+        // THE CHARACTER'S OWN ARM IS ALREADY THE RIGHT SIZE. 0.36 was tuned for the stock arms template, which is
+        // authored around the origin and has to be shrunk to read as a viewmodel. This arm is a human arm: shrunk
+        // to 0.36 its reach is 0.14 m, so the hand could not get further than 14 cm from the eye and a 0.32 m
+        // rifle at that distance is a wall. At 1.0 the hand sits 0.36 m out and the rifle reads 28% of the frame.
+        if (characterArms) ViewmodelScale = 1f;
+        if (ViewmodelScale > 0.01f) soldier.transform.localScale *= ViewmodelScale;
+        AnchorShoulder();
 
         if (PoseInCode) PoseArms();
         PlaceHand();
@@ -656,11 +642,11 @@ public class FPArmsRig : MonoBehaviour
         // outside the sphere the arm can actually cover: measured, the hand stopped at (0.115, 0.251, 0.144)
         // against a target of (0.025, -0.094, 0.359) - 25 cm too high, and the weapon went to the top right
         // corner. The margin covers the shoulder offset.
-        if (reach > 0.05f && HandForward > reach * 0.75f)
+        if (reach > 0.05f && HandForward > reach * 0.9f)
         {
             Debug.Log("FPARMS: the arm reaches " + reach.ToString("F3") + " m, so the hand target moves from "
-                    + HandForward.ToString("F2") + " m to " + (reach * 0.75f).ToString("F3") + " m");
-            HandForward = reach * 0.75f;
+                    + HandForward.ToString("F2") + " m to " + (reach * 0.9f).ToString("F3") + " m");
+            HandForward = reach * 0.9f;
             if (AdsForward > HandForward) AdsForward = HandForward;
         }
         Vector3 want = cam.transform.TransformPoint(HandPoint(HandForward));
@@ -1458,5 +1444,23 @@ public class FPArmsRig : MonoBehaviour
             sb.Append(r.GetInstanceID());
         }
         return sb.Length == 0 ? "none" : sb.ToString();
+    }
+
+    // THE SHOULDER GOES NEXT TO THE LENS. A cut arm keeps the skeleton's positions, so it arrives with its
+    // shoulder 1.2 m above the origin while the camera is at the origin: an IK target in front of the eye was
+    // then further away than the arm can reach, the solve stopped short, and the weapon left the frame. Called
+    // after every scale has been applied, because the shoulder's offset from the root is measured in the
+    // hierarchy's own units and shrinks with it.
+    void AnchorShoulder()
+    {
+        if (!ArmsOnly || !characterArms || soldier == null || anim == null) return;
+        var shoulder = Bone(anim, HumanBodyBones.RightUpperArm, "UpperArm.R");
+        if (shoulder == null) { problems.Add("the cut arms have no right upper arm bone, so the arm cannot be anchored at the shoulder"); return; }
+        Vector3 shLocal = soldier.transform.InverseTransformPoint(shoulder.position);
+        Vector3 scaled = Vector3.Scale(shLocal, soldier.transform.localScale);
+        soldier.transform.localPosition = -scaled + new Vector3(0.10f, -0.06f, -0.05f);
+        Debug.Log("FPARMS: arms anchored by the right shoulder, which was " + scaled.ToString("F3")
+                + " m from the model origin at scale " + soldier.transform.localScale.x.ToString("F3")
+                + "; shoulder now at " + cam.transform.InverseTransformPoint(shoulder.position).ToString("F3") + " in camera space");
     }
 }
