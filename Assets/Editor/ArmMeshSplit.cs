@@ -123,7 +123,12 @@ public static class ArmMeshSplit
             AddWeight(ref nw, ref slot, w.boneIndex2, w.weight2, newIndex);
             AddWeight(ref nw, ref slot, w.boneIndex3, w.weight3, newIndex);
             float sum = nw.weight0 + nw.weight1 + nw.weight2 + nw.weight3;
-            nw.weight0 /= sum; nw.weight1 /= sum; nw.weight2 /= sum; nw.weight3 /= sum;
+            // A SILENT NaN IN A MESH COSTS A DAY LATER. A kept vertex always carries some arm weight, so sum is
+            // above zero today - but if the keep condition is ever loosened, an unguarded divide turns the vertex
+            // into NaN and the skin is corrupted with nothing in the log. Zero-sum vertices fall back to the first
+            // surviving bone at full weight, which is a visible pose, not a silent hole.
+            if (sum > 1e-6f) { nw.weight0 /= sum; nw.weight1 /= sum; nw.weight2 /= sum; nw.weight3 /= sum; }
+            else { nw.weight0 = 1f; }
             newWeights.Add(nw);
         }
 
