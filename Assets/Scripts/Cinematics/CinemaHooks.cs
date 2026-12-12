@@ -39,6 +39,18 @@ namespace Blackout.Cinematics
             // recordings the library already had, which the manifest counted as missing
             { "SFX_GLASS_BREAK",    new[] { "glass_break1" } },
             { "SFX_GUNFIRE_FAR",    new[] { "gun_rifle_far" } },
+            // the Northern Frontier opening: the strait at night. No diesel recording exists yet, so
+            // the boat's engine cue plays the sea bed and is logged as standing in until one arrives.
+            { "AMB_SEA",            new[] { "amb_sea" } },
+            { "SFX_BOLT_PULL",      new[] { "bolt_pull1", "bolt_pull2" } },
+            { "SFX_BOAT_ENGINE",    new[] { "amb_sea" } },
+            { "SFX_GUNSHOT_CRACK",  new[] { "gun_rifle_far" } },
+            { "MUS_NF_OPEN",        new[] { "Music/music_night" } },
+            { "MUS_NF_TENSE",       new[] { "Music/music_combat" } },
+            // the briefing tape: the room tone and the machine, no music under it
+            { "AMB_ROOM_TONE",      new[] { "amb_room" } },
+            { "SFX_TAPE_HISS",      new[] { "amb_room" } },
+            { "SFX_TAPE_CLICK",     new[] { "casing_metal1" } },
             // the intro track: what the player hears first, so the cutscene opens on the same music.
             // MUS_TENSION is cut from it and is not processed yet, so it points at the same file.
             { "MUS_INTRO",          new[] { "music_war" } },

@@ -51,6 +51,22 @@ namespace Blackout.Cinematics
         public float slowMoScale;
         public float slowMoSeconds;
         public float[] offset;
+
+        // Anchor free framing, in metres, in the cutscene's own local frame: the position of
+        // ~CinemaOrigin in the map, or the world origin when the map has none. A shot with an
+        // anchor uses the anchor; these are the fallback that lets a cutscene play on a map whose
+        // anchors are not placed yet, and they are how the cutscene is blocked out before a map exists.
+        public float[] posFrom;
+        public float[] posTo;
+        public float[] lookAt;
+
+        // a centred title card held over this shot, e.g. "MISSION 1  ·  THE NORTHERN FRONTIER"
+        public string card;
+
+        // the line this shot says is NOT written here when these are set: they name a beat in
+        // Resources/Story/stages.json, and the campaign script stays the only copy of it.
+        public int stage;
+        public int beat;
     }
 
     /// the chapter ending cinematic: closes on the bigger question
@@ -82,6 +98,10 @@ namespace Blackout.Cinematics
         public float skipDelay = 1.5f;
         public bool letterbox = true;
         public string music;
+        // the sub-stage this cutscene opens, and the last of its beats it says itself, so the story
+        // director does not say the same lines again when gameplay starts.
+        public int stageId;
+        public int beatsThrough;
         public AnchorData[] anchors;
         public ShotData[] shots;
         public ShotData[] moments;

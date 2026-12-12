@@ -1,0 +1,379 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>NF tape previs</title>
+<style>
+  html,body{margin:0;padding:0;background:#000;overflow:hidden;font-family:"DejaVu Sans","Liberation Sans",Arial,sans-serif}
+  #wrap{position:relative;width:1280px;height:720px;background:#000}
+  canvas{display:block;position:absolute;left:0;top:0}
+  #ui{position:absolute;left:0;top:0;width:1280px;height:720px;pointer-events:none}
+  .bar{position:absolute;left:0;width:1280px;height:79px;background:#000}
+  #barTop{top:0} #barBot{bottom:0}
+  #sub{position:absolute;left:76px;width:1128px;top:556px;height:104px;
+       background:rgba(0,0,0,0.46);box-sizing:border-box;padding:10px 26px;
+       color:#f2f2f2;direction:rtl;text-align:right}
+  #sub .ar{font-family:"Noto Sans Arabic","DejaVu Sans",sans-serif;font-size:31px;line-height:1.5;
+           text-shadow:0 1px 2px rgba(0,0,0,0.95)}
+  #sub .en{font-size:15px;line-height:1.2;color:#93a7bb;direction:ltr;text-align:left;margin-top:4px}
+  #skip{position:absolute;right:60px;top:648px;color:#cfd8e3;font-size:17px;letter-spacing:3px;
+        border:1px solid rgba(207,216,227,0.45);padding:6px 14px;background:rgba(0,0,0,0.35)}
+  #card{position:absolute;left:0;top:317px;width:1280px;text-align:center;color:#fff;
+        font-size:32px;letter-spacing:5px;text-shadow:0 2px 10px rgba(0,0,0,0.9)}
+  #stamp{position:absolute;left:76px;top:96px;color:#8ea3b8;font-size:14px;letter-spacing:4px}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="gl" width="1280" height="720"></canvas>
+  <div id="ui">
+    <div class="bar" id="barTop"></div>
+    <div class="bar" id="barBot"></div>
+    <div id="stamp">TAPE 01 &nbsp;·&nbsp; 02:40 &nbsp;·&nbsp; OSTERVIK</div>
+    <div id="sub" style="display:none"></div>
+    <div id="skip" style="display:none">SKIP</div>
+    <div id="card" style="display:none"></div>
+  </div>
+</div>
+<script type="module">
+import * as THREE from './node_modules/three/build/three.module.js';
+
+const W = 1280, H = 720;
+const canvas = document.getElementById('gl');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1);
+renderer.setSize(W, H, false);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = false;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x05070a);
+const camera = new THREE.PerspectiveCamera(45, W / H, 0.05, 200);
+
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+const smoothstep = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+const v3 = a => new THREE.Vector3(a[0], a[1], a[2]);
+function hash2(x, y) { const h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123; return h - Math.floor(h); }
+function noise2(x, y) {
+  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  return lerp(lerp(hash2(xi, yi), hash2(xi + 1, yi), u), lerp(hash2(xi, yi + 1), hash2(xi + 1, yi + 1), u), v);
+}
+function plasterTexture(base = 96) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = `rgb(${base},${base - 3},${base - 8})`; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 3200; i++) {
+    const x = Math.random() * 256, y = Math.random() * 256, r = Math.random() * 3 + 0.4, d = (Math.random() - 0.5) * 30;
+    g.fillStyle = `rgba(${base + d},${base + d - 3},${base + d - 8},${0.18 + Math.random() * 0.4})`;
+    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+  }
+  for (let i = 0; i < 26; i++) {          // water stains
+    const x = Math.random() * 256, y = Math.random() * 256, r = 8 + Math.random() * 40;
+    const grd = g.createRadialGradient(x, y, 0, x, y, r);
+    grd.addColorStop(0, 'rgba(60,54,44,0.20)'); grd.addColorStop(1, 'rgba(60,54,44,0)');
+    g.fillStyle = grd; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+function box(w, h, d, mat, x, y, z, parent) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z);
+  m.castShadow = true; m.receiveShadow = true;
+  (parent || scene).add(m);
+  return m;
+}
+
+// ------------------------------------------------------------------ the room
+const wallTex = plasterTexture(104);
+wallTex.repeat.set(2, 1.4);
+const wallMat = new THREE.MeshStandardMaterial({ color: 0x8a8f92, map: wallTex, roughness: 0.97 });
+const floorTex = plasterTexture(64);
+floorTex.repeat.set(4, 4);
+const floorMat = new THREE.MeshStandardMaterial({ color: 0x4a4740, map: floorTex, roughness: 0.95 });
+
+const RW = 5.4, RD = 5.0, RH = 3.0;
+box(RW, 0.1, RD, floorMat, 0, -0.05, 0);                    // floor
+box(RW, 0.1, RD, wallMat, 0, RH + 0.05, 0);                 // ceiling
+box(RW, RH, 0.12, wallMat, 0, RH / 2, -RD / 2);             // far wall (window)
+box(0.12, RH, RD, wallMat, -RW / 2, RH / 2, 0);             // left wall (door)
+box(0.12, RH, RD, wallMat, RW / 2, RH / 2, 0);              // right wall
+box(RW, RH, 0.12, wallMat, 0, RH / 2, RD / 2);              // behind camera
+
+// the window, and the city outside it
+const winW = 1.9, winH = 1.35, winY = 1.85;
+const winGlow = new THREE.Mesh(new THREE.PlaneGeometry(winW, winH),
+  new THREE.MeshBasicMaterial({ color: 0x2c3f52 }));
+winGlow.position.set(0, winY, -RD / 2 + 0.07);
+scene.add(winGlow);
+const frameMat = new THREE.MeshStandardMaterial({ color: 0x3b3a34, roughness: 0.8 });
+box(winW + 0.16, 0.08, 0.1, frameMat, 0, winY + winH / 2, -RD / 2 + 0.06);
+box(winW + 0.16, 0.08, 0.1, frameMat, 0, winY - winH / 2, -RD / 2 + 0.06);
+box(0.08, winH, 0.1, frameMat, -winW / 2, winY, -RD / 2 + 0.06);
+box(0.08, winH, 0.1, frameMat, winW / 2, winY, -RD / 2 + 0.06);
+// blinds: slats, half open
+const slatMat = new THREE.MeshStandardMaterial({ color: 0x6f6a5e, roughness: 0.9 });
+for (let i = 0; i < 13; i++) {
+  const s = box(winW, 0.055, 0.03, slatMat, 0, winY + winH / 2 - 0.06 - i * 0.1, -RD / 2 + 0.13);
+  s.rotation.x = 0.42;
+}
+const cityLight = new THREE.DirectionalLight(0x86b0dc, 2.2);
+cityLight.position.set(-1.4, 3.4, -6.5);
+cityLight.target.position.set(0, 0.8, 1.2);
+cityLight.castShadow = false;
+cityLight.shadow.mapSize.set(1024, 1024);
+cityLight.shadow.camera.left = -4; cityLight.shadow.camera.right = 4;
+cityLight.shadow.camera.top = 4; cityLight.shadow.camera.bottom = -4;
+cityLight.shadow.camera.far = 20;
+cityLight.shadow.bias = -0.0008;
+scene.add(cityLight); scene.add(cityLight.target);
+
+// the bulb over the table: the key light, and the reason the room has one hot spot
+const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffd9a0 });
+const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 10), bulbMat);
+bulb.position.set(0, 2.28, 0.1);
+scene.add(bulb);
+const cord = box(0.012, 0.62, 0.012, new THREE.MeshStandardMaterial({ color: 0x1a1a18 }), 0, 2.62, 0.1);
+const shade = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.18, 16, 1, true),
+  new THREE.MeshStandardMaterial({ color: 0x6d6a60, roughness: 0.8, side: THREE.DoubleSide }));
+shade.position.set(0, 2.36, 0.1);
+scene.add(shade);
+const keyLight = new THREE.PointLight(0xffd2a4, 20, 9, 2.0);
+keyLight.position.set(0, 2.22, 0.1);
+keyLight.castShadow = false;
+keyLight.shadow.mapSize.set(1024, 1024);
+keyLight.shadow.bias = -0.002;
+scene.add(keyLight);
+scene.add(new THREE.HemisphereLight(0x1a2430, 0x0a0906, 0.35));
+
+// ------------------------------------------------------------------ the table
+const tableMat = new THREE.MeshStandardMaterial({ color: 0x5b4a38, roughness: 0.72, metalness: 0.05 });
+const tableTop = box(1.7, 0.06, 0.95, tableMat, 0, 0.90, 0.12);
+for (const dx of [-0.75, 0.75]) for (const dz of [-0.32, 0.56]) {
+  box(0.06, 0.88, 0.06, tableMat, dx, 0.44, dz);
+}
+// a folder and a glass of water: the props of an interview
+const folderMat = new THREE.MeshStandardMaterial({ color: 0x8a7b5f, roughness: 0.95 });
+box(0.34, 0.012, 0.26, folderMat, -0.55, 0.94, 0.2).rotation.y = 0.18;
+const glassMat = new THREE.MeshStandardMaterial({ color: 0xa8bcc4, roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.45 });
+const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.03, 0.1, 14), glassMat);
+glass.position.set(0.52, 0.98, 0.42);
+scene.add(glass);
+
+// ------------------------------------------------------------------ the tape machine
+const machine = new THREE.Group();
+scene.add(machine);
+const caseMat = new THREE.MeshStandardMaterial({ color: 0x2e3033, roughness: 0.55, metalness: 0.35 });
+const deckMat = new THREE.MeshStandardMaterial({ color: 0x53565a, roughness: 0.45, metalness: 0.55 });
+box(0.46, 0.10, 0.34, caseMat, 0, 0.985, 0.12, machine);              // body
+box(0.42, 0.012, 0.30, deckMat, 0, 1.042, 0.12, machine);             // deck plate
+const reelMat = new THREE.MeshStandardMaterial({ color: 0xdad6cc, roughness: 0.5 });
+const reelHubMat = new THREE.MeshStandardMaterial({ color: 0x1d1f22, roughness: 0.7 });
+const reels = [];
+for (const dx of [-0.11, 0.11]) {
+  const g = new THREE.Group();
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.072, 0.012, 24), reelMat);
+  disc.position.y = 0.006; g.add(disc);
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.016, 16), reelHubMat);
+  hub.position.y = 0.012; g.add(hub);
+  for (let k = 0; k < 3; k++) {                 // spokes, so the turning reads
+    const sp = new THREE.Mesh(new THREE.BoxGeometry(0.062, 0.008, 0.014), reelHubMat);
+    sp.position.set(Math.cos(k * 2.09) * 0.03, 0.014, Math.sin(k * 2.09) * 0.03);
+    sp.rotation.y = k * 2.09;
+    g.add(sp);
+  }
+  g.position.set(dx, 1.05, 0.12);
+  g.rotation.y = dx < 0 ? 0.2 : -0.2;
+  machine.add(g);
+  reels.push(g);
+}
+const recLed = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff2a14 }));
+recLed.position.set(0.17, 1.055, 0.26);
+machine.add(recLed);
+const recLedLight = new THREE.PointLight(0xff3a1a, 1.6, 1.2, 2.0);
+recLedLight.position.copy(recLed.position);
+machine.add(recLedLight);
+// the head cover and the counter window
+box(0.09, 0.02, 0.07, new THREE.MeshStandardMaterial({ color: 0x1d1f22, roughness: 0.6 }), 0, 1.06, 0.235, machine);
+const counter = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 0.018), new THREE.MeshBasicMaterial({ color: 0x9fd8c0 }));
+counter.rotation.x = -Math.PI / 2;
+counter.position.set(-0.14, 1.052, 0.245);
+machine.add(counter);
+
+// ------------------------------------------------------------------ the man across the table
+const skinMat = new THREE.MeshStandardMaterial({ color: 0x9c7a62, roughness: 0.85 });
+const shirtMat = new THREE.MeshStandardMaterial({ color: 0x4a4f4a, roughness: 0.95 });
+const hairMat = new THREE.MeshStandardMaterial({ color: 0x16130f, roughness: 0.95 });
+
+const man = new THREE.Group();
+scene.add(man);
+{
+  const torso = box(0.44, 0.56, 0.26, shirtMat, 0, 1.18, -0.86, man);
+  torso.rotation.x = 0.06;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.115, 18, 14), skinMat);
+  head.position.set(0, 1.55, -0.88); man.add(head);
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.12, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.55), hairMat);
+  hair.position.set(0, 1.565, -0.885); man.add(hair);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.1, 10), skinMat);
+  neck.position.set(0, 1.44, -0.87); man.add(neck);
+  // arms resting on the table
+  for (const sx of [-1, 1]) {
+    const upper = box(0.1, 0.1, 0.34, shirtMat, sx * 0.2, 1.12, -0.66, man);
+    upper.rotation.x = -0.35;
+    const fore = box(0.085, 0.075, 0.3, shirtMat, sx * 0.17, 1.0, -0.44, man);
+    fore.rotation.x = 0.12;
+    const hand = box(0.075, 0.045, 0.15, skinMat, sx * 0.16, 0.965, -0.26, man);
+    hand.rotation.x = 0.1;
+  }
+  // thighs and knees under the table
+  box(0.34, 0.14, 0.42, new THREE.MeshStandardMaterial({ color: 0x33383a, roughness: 0.95 }), 0, 0.62, -0.72, man);
+}
+// the chair he sits on
+const chairMat = new THREE.MeshStandardMaterial({ color: 0x3a3d40, roughness: 0.7, metalness: 0.4 });
+box(0.44, 0.05, 0.44, chairMat, 0, 0.46, -0.86);
+box(0.44, 0.5, 0.05, chairMat, 0, 0.72, -1.06);
+for (const dx of [-0.19, 0.19]) for (const dz of [-0.66, -1.06]) box(0.035, 0.46, 0.035, chairMat, dx, 0.23, dz);
+
+// dust in the light: a few hundred points that drift, keyed to the frame time
+const dustGeo = new THREE.BufferGeometry();
+const dustCount = 160;
+const dustPos = new Float32Array(dustCount * 3);
+const dustSeed = [];
+for (let i = 0; i < dustCount; i++) {
+  dustSeed.push([Math.random() * 2 - 1, Math.random(), Math.random() * 2 - 1, Math.random() * 6.28]);
+  dustPos[i * 3] = dustSeed[i][0] * 1.2;
+  dustPos[i * 3 + 1] = 1.0 + dustSeed[i][1] * 1.2;
+  dustPos[i * 3 + 2] = dustSeed[i][2] * 1.2;
+}
+dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({
+  color: 0xffe2b8, size: 0.007, transparent: true, opacity: 0.5, depthWrite: false }));
+scene.add(dust);
+
+// ------------------------------------------------------------------ data + camera math
+let DATA = null, SCRIPT = null, timeline = [];
+const SHOT_LINES = {};
+
+function resolveLines() {
+  if (!SCRIPT) return;
+  for (const shot of DATA.shots) {
+    if (!shot.stage || !shot.beat) continue;
+    const st = (SCRIPT.stages || []).find(s => s.stageId === shot.stage);
+    if (!st) continue;
+    const b = (st.beats || []).find(x => x.beatNumber === shot.beat);
+    if (!b) continue;
+    SHOT_LINES[shot.id] = {
+      speaker: shot.speaker || b.speakerId,
+      ar: shot.line || b.lineAr || '',
+      en: shot.lineEn || b.lineEn || '',
+    };
+  }
+}
+function buildTimeline() {
+  timeline = [];
+  let t = 0;
+  for (const s of DATA.shots) { timeline.push({ shot: s, start: t, end: t + s.duration }); t += s.duration; }
+  return t;
+}
+function handheldOffset(amount, time) {
+  const a = clamp(amount, 0, 1);
+  if (a <= 0.0001) return new THREE.Vector3();
+  const k = 0.015 + a * 2.4, breath = Math.sin(time * 2.1) * 0.3;
+  return new THREE.Vector3((noise2(time * 1.7, 0.3) - 0.5) * k,
+    ((noise2(0.7, time * 1.9) - 0.5) + breath) * k, (noise2(time * 1.3, 0.9) - 0.5) * k * 0.4);
+}
+function frameAt(tAbs) {
+  let entry = timeline[timeline.length - 1];
+  for (const e of timeline) { if (tAbs < e.end) { entry = e; break; } }
+  const shot = entry.shot;
+  const u = clamp((tAbs - entry.start) / shot.duration, 0, 1);
+  const elapsed = tAbs - entry.start;
+  const e = smoothstep(u);
+  const from = shot.posFrom ? v3(shot.posFrom) : new THREE.Vector3(0, 1.6, 2);
+  const to = shot.posTo ? v3(shot.posTo) : from.clone();
+  const look = shot.lookAt ? v3(shot.lookAt) : from.clone().add(new THREE.Vector3(0, 0, -3));
+  const pos = from.clone().lerp(to, e);
+  const fov = lerp(shot.fovFrom || 45, shot.fovTo || shot.fovFrom || 45, e);
+  pos.add(handheldOffset(shot.handheld, elapsed));
+  camera.position.copy(pos);
+  camera.lookAt(look);
+  camera.fov = fov;
+  camera.updateProjectionMatrix();
+  return { shot, u, elapsed, tAbs };
+}
+function animateWorld(tAbs) {
+  const playing = tAbs > 1.2 && tAbs < 22.4;
+  const speed = playing ? 1.0 : 0.0;
+  reels[0].rotation.y += 0; // rotation is set absolutely below so the frame is reproducible
+  const angle = tAbs * 3.1 * speed;
+  reels[0].rotation.y = angle;
+  reels[1].rotation.y = angle * 1.06;
+  const blink = playing ? (Math.sin(tAbs * 4.0) > -0.2 ? 1 : 0.15) : 0.08;
+  recLed.material.color.setRGB(1 * blink, 0.16 * blink, 0.08 * blink);
+  recLedLight.intensity = 1.6 * blink;
+
+  const pos = dustGeo.attributes.position;
+  for (let i = 0; i < dustCount; i++) {
+    const s = dustSeed[i];
+    pos.array[i * 3] = s[0] * 1.2 + Math.sin(tAbs * 0.25 + s[3]) * 0.08;
+    pos.array[i * 3 + 1] = 1.0 + ((s[1] + tAbs * 0.012) % 1) * 1.2;
+    pos.array[i * 3 + 2] = s[2] * 1.2 + Math.cos(tAbs * 0.21 + s[3]) * 0.08;
+  }
+  pos.needsUpdate = true;
+}
+
+const ui = {
+  barTop: document.getElementById('barTop'), barBot: document.getElementById('barBot'),
+  sub: document.getElementById('sub'), skip: document.getElementById('skip'),
+  card: document.getElementById('card'), stamp: document.getElementById('stamp'),
+};
+function drawUI(info, tAbs) {
+  const shot = info.shot;
+  const bar = DATA.letterbox ? 79 : 0;
+  ui.barTop.style.height = bar + 'px'; ui.barBot.style.height = bar + 'px';
+  ui.barTop.style.display = bar ? 'block' : 'none';
+  ui.barBot.style.display = bar ? 'block' : 'none';
+  ui.stamp.style.display = bar ? 'block' : 'none';
+
+  const ln = SHOT_LINES[shot.id];
+  if (ln && (ln.ar || ln.en)) {
+    const arabic = !!ln.ar; ui.sub.style.direction = arabic ? "rtl" : "ltr"; ui.sub.style.textAlign = arabic ? "right" : "left";
+    ui.sub.innerHTML = `<div class="ar" style="direction:${arabic?"rtl":"ltr"};text-align:${arabic?"right":"left"};font-family:${arabic?"'Noto Sans Arabic',sans-serif":"'DejaVu Sans',sans-serif"}">${ln.ar || ln.en}</div>` + (arabic && ln.en ? `<div class="en">${ln.en}</div>` : "");
+    ui.sub.style.display = 'block';
+  } else {
+    ui.sub.style.display = 'none';
+  }
+  ui.skip.style.display = (DATA.skippable && tAbs >= (DATA.skipDelay || 0)) ? 'block' : 'none';
+  ui.card.textContent = shot.card || '';
+  ui.card.style.display = shot.card ? 'block' : 'none';
+}
+
+const res = await fetch('/repo/Assets/Resources/Cinematics/nf_frame_tape_01.json');
+DATA = await res.json();
+try { SCRIPT = await (await fetch('/previs/stages.json')).json(); } catch (e) { SCRIPT = null; }
+resolveLines();
+const total = buildTimeline();
+
+window.NF = {
+  total,
+  shots: DATA.shots.map(s => ({ id: s.id, name: s.name, duration: s.duration, line: (SHOT_LINES[s.id] || {}).ar || '' })),
+  renderAt(tAbs) {
+    const info = frameAt(tAbs);
+    animateWorld(tAbs);
+    drawUI(info, tAbs);
+    renderer.render(scene, camera);
+    return { shot: info.shot.id, t: tAbs };
+  },
+  ready: true,
+};
+</script>
+</body>
+</html>

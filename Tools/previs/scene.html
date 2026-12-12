@@ -1,0 +1,502 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>NF previs</title>
+<style>
+  html,body{margin:0;padding:0;background:#000;overflow:hidden;font-family:"DejaVu Sans","Liberation Sans",Arial,sans-serif}
+  #wrap{position:relative;width:1280px;height:720px;background:#000}
+  canvas{display:block;position:absolute;left:0;top:0}
+  #ui{position:absolute;left:0;top:0;width:1280px;height:720px;pointer-events:none}
+  .bar{position:absolute;left:0;width:1280px;height:79px;background:#000}
+  #barTop{top:0} #barBot{bottom:0}
+  #sub{position:absolute;left:76px;width:1128px;top:561px;height:100px;
+       background:rgba(0,0,0,0.42);box-sizing:border-box;padding:8px 24px;
+       color:#f2f2f2;font-size:26px;line-height:1.25;letter-spacing:0.2px;
+       text-shadow:0 1px 2px rgba(0,0,0,0.9)}
+  #sub .sp{display:block;font-size:15px;letter-spacing:2.4px;color:#9fb4c8;margin-bottom:4px}
+  #skip{position:absolute;right:60px;top:648px;color:#cfd8e3;font-size:17px;letter-spacing:3px;
+        border:1px solid rgba(207,216,227,0.45);padding:6px 14px;background:rgba(0,0,0,0.35)}
+  #card{position:absolute;left:0;top:317px;width:1280px;text-align:center;color:#fff;
+        font-size:34px;letter-spacing:6px;text-shadow:0 2px 10px rgba(0,0,0,0.9)}
+  #debug{position:absolute;left:14px;top:8px;color:#5b7a95;font-size:12px;letter-spacing:1px}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="gl" width="1280" height="720"></canvas>
+  <div id="ui">
+    <div class="bar" id="barTop"></div>
+    <div class="bar" id="barBot"></div>
+    <div id="sub" style="display:none"></div>
+    <div id="skip" style="display:none">SKIP</div>
+    <div id="card" style="display:none"></div>
+    <div id="debug"></div>
+  </div>
+</div>
+<script type="module">
+import * as THREE from './node_modules/three/build/three.module.js';
+
+const W = 1280, H = 720;
+const canvas = document.getElementById('gl');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1);
+renderer.setSize(W, H, false);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.55;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x141b26, 0.0030);
+{
+  const c = document.createElement('canvas');
+  c.width = 8; c.height = 256;
+  const g = c.getContext('2d');
+  const grd = g.createLinearGradient(0, 0, 0, 256);
+  grd.addColorStop(0.00, '#070a10');
+  grd.addColorStop(0.55, '#131a25');
+  grd.addColorStop(0.80, '#2b2a30');
+  grd.addColorStop(1.00, '#3a3230');
+  g.fillStyle = grd; g.fillRect(0, 0, 8, 256);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  scene.background = t;
+}
+const camera = new THREE.PerspectiveCamera(50, W / H, 0.1, 4000);
+
+// ------------------------------------------------------------------ helpers
+const v3 = a => new THREE.Vector3(a[0], a[1], a[2]);
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+const smoothstep = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+function hash2(x, y) { const h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123; return h - Math.floor(h); }
+function noise2(x, y) {
+  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  return lerp(lerp(hash2(xi, yi), hash2(xi + 1, yi), u), lerp(hash2(xi, yi + 1), hash2(xi + 1, yi + 1), u), v);
+}
+let seed = 12345;
+const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+
+function concreteTexture(base = 52) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = `rgb(${base},${base},${base + 3})`; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 2400; i++) {
+    const x = Math.random() * 256, y = Math.random() * 256, r = Math.random() * 2.2 + 0.3, d = (Math.random() - 0.5) * 26;
+    g.fillStyle = `rgba(${base + d},${base + d},${base + d + 2},${0.25 + Math.random() * 0.5})`;
+    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+function box(w, h, d, mat, x, y, z, parent) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z);
+  m.castShadow = true; m.receiveShadow = true;
+  (parent || scene).add(m);
+  return m;
+}
+
+// ------------------------------------------------------------------ lights
+const moon = new THREE.DirectionalLight(0x9dbcdd, 1.05);
+moon.position.set(-200, 240, 140);
+moon.castShadow = true;
+moon.shadow.mapSize.set(1024, 1024);
+moon.shadow.camera.left = -140; moon.shadow.camera.right = 140;
+moon.shadow.camera.top = 140; moon.shadow.camera.bottom = -140;
+moon.shadow.camera.far = 800; moon.shadow.bias = -0.0009;
+scene.add(moon);
+scene.add(new THREE.HemisphereLight(0x2b3d52, 0x0a0d12, 1.15));
+const skyGlow = new THREE.PointLight(0xffb070, 260, 1600, 2.0);
+skyGlow.position.set(-80, 40, 160);
+scene.add(skyGlow);
+
+// ------------------------------------------------------------------ the city
+const cityMat = new THREE.MeshStandardMaterial({ color: 0x272d36, roughness: 0.95 });
+const cityMat2 = new THREE.MeshStandardMaterial({ color: 0x30363f, roughness: 0.95 });
+const winCool = new THREE.MeshBasicMaterial({ color: 0x8fa8c4 });
+const winWarm = new THREE.MeshBasicMaterial({ color: 0xffc07a });
+const winDim = new THREE.MeshBasicMaterial({ color: 0x35414f });
+
+for (let i = 0; i < 120; i++) {
+  const side = rnd() > 0.5 ? 1 : -1;
+  const x = side * (26 + rnd() * 260);
+  const z = -420 + rnd() * 840;
+  const w = 14 + rnd() * 30, d = 14 + rnd() * 30, h = 10 + rnd() * 46;
+  const b = box(w, h, d, rnd() > 0.5 ? cityMat : cityMat2, x, h / 2, z);
+  const rows = Math.floor(h / 4.2), cols = Math.max(1, Math.floor(w / 4.4));
+  for (let r = 1; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const q = rnd();
+      if (q > 0.30) continue;
+      const mat = q < 0.10 ? winWarm : (q < 0.20 ? winCool : winDim);
+      const win = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.7), mat);
+      const px = x - w / 2 + 2.2 + c * 4.4;
+      const py = r * 4.2;
+      const pz = z + (side > 0 ? -d / 2 - 0.06 : d / 2 + 0.06);
+      win.position.set(px, py, pz);
+      if (side > 0) win.rotation.y = Math.PI;
+      scene.add(win);
+    }
+  }
+}
+
+// street level: a wet road under the viaduct, and traffic that is only ever lights
+const road = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600),
+  new THREE.MeshStandardMaterial({ color: 0x0b0d11, roughness: 0.55, metalness: 0.25 }));
+road.rotation.x = -Math.PI / 2;
+road.position.set(0, -0.02, 0);
+scene.add(road);
+const headMat = new THREE.MeshBasicMaterial({ color: 0xfff2d0 });
+const tailMat = new THREE.MeshBasicMaterial({ color: 0xff3a20 });
+for (let i = 0; i < 34; i++) {
+  const x = (rnd() > 0.5 ? 1 : -1) * (8 + rnd() * 90);
+  const z = -300 + rnd() * 600;
+  const h = new THREE.Mesh(new THREE.SphereGeometry(0.22, 6, 5), rnd() > 0.45 ? headMat : tailMat);
+  h.position.set(x, 0.7, z);
+  scene.add(h);
+}
+
+// ------------------------------------------------------------------ the viaduct
+const deckMat = new THREE.MeshStandardMaterial({ color: 0x767c85, roughness: 0.93, map: concreteTexture(54) });
+deckMat.map.repeat.set(2, 60);
+box(14, 1.2, 900, deckMat, 0, 11.4, 0);          // deck, top at y = 12.0
+for (let z = -420; z <= 420; z += 40) {
+  box(3.2, 11.2, 3.2, deckMat, -4.6, 5.6, z);
+  box(3.2, 11.2, 3.2, deckMat, 4.6, 5.6, z);
+}
+const railMat = new THREE.MeshStandardMaterial({ color: 0x9aa4ae, roughness: 0.35, metalness: 0.85 });
+box(0.12, 0.14, 900, railMat, -0.72, 12.07, 0);
+box(0.12, 0.14, 900, railMat, 0.72, 12.07, 0);
+// side walls of the deck, so the line reads as a viaduct and not a floating slab
+box(0.4, 1.0, 900, deckMat, -6.9, 12.4, 0);
+box(0.4, 1.0, 900, deckMat, 6.9, 12.4, 0);
+
+// lamps along the viaduct: a metro line is lit, and without them the deck is a black band
+const lampPostMat = new THREE.MeshStandardMaterial({ color: 0x5a606a, roughness: 0.8, metalness: 0.3 });
+const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffe3b4 });
+for (let z = -420; z <= 420; z += 45) {
+  box(0.22, 5.4, 0.22, lampPostMat, 6.4, 14.9, z);
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), bulbMat);
+  bulb.position.set(6.4, 17.7, z);
+  scene.add(bulb);
+  if (Math.abs(z + 40) < 160) {
+    const l = new THREE.PointLight(0xffdca8, 60, 55, 2.0);
+    l.position.set(6.0, 17.4, z);
+    scene.add(l);
+  }
+}
+
+// the tunnel mouth, 250 m north, black
+const portalMat = new THREE.MeshStandardMaterial({ color: 0x2c3037, roughness: 0.95, map: concreteTexture(44) });
+box(30, 24, 8, portalMat, 0, 10, -256);
+const hole = new THREE.Mesh(new THREE.PlaneGeometry(13.4, 8.6), new THREE.MeshBasicMaterial({ color: 0x000000 }));
+hole.position.set(0, 12.2, -251.9);
+scene.add(hole);
+box(30, 2.4, 2.2, portalMat, 0, 21.2, -252.4);   // the lintel above the mouth
+const tunnelLamp = new THREE.PointLight(0xffd9a0, 26, 40, 2);
+tunnelLamp.position.set(0, 17.5, -246);
+scene.add(tunnelLamp);
+
+// ------------------------------------------------------------------ the rooftop the squad starts on
+const roofMat = new THREE.MeshStandardMaterial({ color: 0x4a4f57, roughness: 0.96, map: concreteTexture(48) });
+roofMat.map.repeat.set(14, 14);
+box(56, 17.6, 60, roofMat, 42, 8.8, -10);         // building, roof top at y = 17.6
+box(0.7, 1.15, 60, roofMat, 14.05, 18.18, -10);   // parapet
+// a stair hut and a water tank, so the roof is not an empty plane
+box(6, 3.2, 6, roofMat, 34, 19.2, -26);
+box(3.2, 3.0, 3.2, new THREE.MeshStandardMaterial({ color: 0x3a3f46, roughness: 0.9 }), 24, 19.1, 2);
+// street light below the roof edge, the only warm light on the parapet
+const streetLamp = new THREE.PointLight(0xffb070, 70, 60, 2.0);
+streetLamp.position.set(9.5, 13.4, 6);
+scene.add(streetLamp);
+const lampHead = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffd9a8 }));
+lampHead.position.copy(streetLamp.position);
+scene.add(lampHead);
+const roofLamp = new THREE.PointLight(0xdfe9f5, 40, 30, 2.0);
+roofLamp.position.set(30, 21.4, -24);
+scene.add(roofLamp);
+const hutGlow = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.0), new THREE.MeshBasicMaterial({ color: 0x9fc0d8 }));
+hutGlow.position.set(31.05, 19.6, -23);
+hutGlow.rotation.y = -Math.PI / 2;
+scene.add(hutGlow);
+
+// ------------------------------------------------------------------ the train
+const carBodyMat = new THREE.MeshStandardMaterial({ color: 0xb9c2cb, roughness: 0.45, metalness: 0.6 });
+const carRoofMat = new THREE.MeshStandardMaterial({ color: 0x9aa3ac, roughness: 0.7, metalness: 0.4 });
+const carGlassMat = new THREE.MeshBasicMaterial({ color: 0xdfe8f2 });
+const carGlassDim = new THREE.MeshBasicMaterial({ color: 0x2b3947 });
+const TRAIN = { front0: 200, speed: 12, carLen: 18, gap: 0.6, width: 3.0, bodyH: 3.1, deckY: 12.35 };
+
+const train = new THREE.Group();
+scene.add(train);
+const carGroup = [];
+for (let i = 0; i < 4; i++) {
+  const g = new THREE.Group();
+  box(TRAIN.width, TRAIN.bodyH, TRAIN.carLen, carBodyMat, 0, TRAIN.deckY + TRAIN.bodyH / 2, -TRAIN.carLen / 2, g);
+  box(TRAIN.width + 0.16, 0.18, TRAIN.carLen, carRoofMat, 0, TRAIN.deckY + TRAIN.bodyH + 0.09, -TRAIN.carLen / 2, g);
+  // ribs on the roof: something for hands and boots to hold
+  for (let k = 0; k < 7; k++) {
+    box(TRAIN.width + 0.24, 0.1, 0.16, carRoofMat, 0, TRAIN.deckY + TRAIN.bodyH + 0.2, -2 - k * 2.5, g);
+  }
+  // windows down both sides, most of them lit
+  for (let k = 0; k < 9; k++) {
+    for (const sx of [-1, 1]) {
+      const lit = rnd() > 0.25;
+      const w = new THREE.Mesh(new THREE.PlaneGeometry(1.35, 0.95), lit ? carGlassMat : carGlassDim);
+      w.position.set(sx * (TRAIN.width / 2 + 0.02), TRAIN.deckY + 2.05, -2.2 - k * 1.8);
+      w.rotation.y = sx > 0 ? Math.PI / 2 : -Math.PI / 2;
+      g.add(w);
+    }
+  }
+  // bogies
+  box(2.6, 0.7, 2.2, new THREE.MeshStandardMaterial({ color: 0x15181c, roughness: 0.9 }), 0, 12.05, -3.2, g);
+  box(2.6, 0.7, 2.2, new THREE.MeshStandardMaterial({ color: 0x15181c, roughness: 0.9 }), 0, 12.05, -TRAIN.carLen + 3.2, g);
+  train.add(g);
+  carGroup.push(g);
+}
+
+// headlight on the leading car, tail lights on the last
+const headlight = new THREE.Mesh(new THREE.SphereGeometry(0.26, 8, 6), new THREE.MeshBasicMaterial({ color: 0xfff6e0 }));
+carGroup[0].add(headlight);
+headlight.position.set(0, TRAIN.deckY + 1.0, 0.06);
+const headSpot = new THREE.SpotLight(0xfff0d0, 400, 220, 0.30, 0.5, 1.2);
+headSpot.position.set(0, TRAIN.deckY + 1.0, 0.1);
+const headTarget = new THREE.Object3D();
+headTarget.position.set(0, TRAIN.deckY - 0.4, 60);
+carGroup[0].add(headTarget);
+headSpot.target = headTarget;
+carGroup[0].add(headSpot);
+for (const sx of [-0.9, 0.9]) {
+  const t = new THREE.Mesh(new THREE.SphereGeometry(0.16, 6, 5), new THREE.MeshBasicMaterial({ color: 0xff2a12 }));
+  t.position.set(sx, TRAIN.deckY + 1.0, -TRAIN.carLen - 0.05);
+  carGroup[3].add(t);
+}
+// interior glow so the cars read as occupied
+const cabinLight = new THREE.PointLight(0xbcd6ea, 26, 26, 2.0);
+cabinLight.position.set(0, TRAIN.deckY + 1.6, -9);
+carGroup[2].add(cabinLight);
+
+// sparks off the pantograph: three little emissive chips that flicker with time
+const sparkMat = new THREE.MeshBasicMaterial({ color: 0xffe0a0 });
+const sparks = [];
+for (let i = 0; i < 3; i++) {
+  const s = new THREE.Mesh(new THREE.SphereGeometry(0.09, 5, 4), sparkMat);
+  s.visible = false;
+  scene.add(s);
+  sparks.push(s);
+}
+const sparkLight = new THREE.PointLight(0xffdca0, 0, 40, 2);
+scene.add(sparkLight);
+
+// ------------------------------------------------------------------ the squad
+const skinMat = new THREE.MeshStandardMaterial({ color: 0x7a6353, roughness: 0.9 });
+const clothMat = new THREE.MeshStandardMaterial({ color: 0x3a4044, roughness: 0.95 });
+const gearMat = new THREE.MeshStandardMaterial({ color: 0x24282b, roughness: 0.85, metalness: 0.15 });
+const rifleMat = new THREE.MeshStandardMaterial({ color: 0x0d0f12, roughness: 0.55, metalness: 0.5 });
+
+function soldier() {
+  const g = new THREE.Group();
+  box(0.44, 0.86, 0.32, clothMat, 0, 0.43, 0, g);
+  box(0.54, 0.62, 0.34, clothMat, 0, 1.17, 0, g);
+  box(0.60, 0.44, 0.42, gearMat, 0, 1.2, 0, g);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.115, 12, 10), skinMat);
+  head.position.y = 1.58; g.add(head);
+  const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.15, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.62), gearMat);
+  helmet.position.y = 1.6; g.add(helmet);
+  const armL = box(0.13, 0.5, 0.16, clothMat, -0.3, 1.14, 0.1, g); armL.rotation.x = -0.7;
+  const armR = box(0.13, 0.5, 0.16, clothMat, 0.3, 1.14, 0.1, g); armR.rotation.x = -0.8;
+  const rifle = box(0.09, 0.12, 0.95, rifleMat, 0.24, 1.02, 0.36, g); rifle.rotation.x = 0.25;
+  return g;
+}
+
+const squad = [];
+const spots = [[14.9, -6.2], [15.0, -2.4], [14.8, 1.2], [15.1, 4.6]];
+for (let i = 0; i < 4; i++) {
+  const s = soldier();
+  s.position.set(spots[i][0], 17.6, spots[i][1]);
+  s.rotation.y = -Math.PI / 2 + (i - 1.5) * 0.05;
+  s.scale.set(1, 0.82, 1);              // crouched behind the parapet
+  scene.add(s);
+  squad.push({ obj: s, phase: i * 1.9 });
+}
+
+// ------------------------------------------------------------------ cutscene data + camera math
+let DATA = null, SCRIPT = null;
+let timeline = [];
+const SHOT_LINES = {};
+
+function resolveLines() {
+  // the same rule as the runtime: a shot that names a stage and a beat says the line from the
+  // campaign script, never a copy of it inside the cutscene
+  if (!SCRIPT) return;
+  for (const shot of DATA.shots) {
+    if (!shot.stage || !shot.beat) continue;
+    const st = (SCRIPT.stages || []).find(s => s.stageId === shot.stage);
+    if (!st) { console.warn('no stage', shot.stage); continue; }
+    const b = (st.beats || []).find(x => x.beatNumber === shot.beat);
+    if (!b) { console.warn('no beat', shot.stage, shot.beat); continue; }
+    SHOT_LINES[shot.id] = { speaker: shot.speaker || b.speakerId, line: shot.lineEn || b.lineEn };
+  }
+}
+
+function buildTimeline() {
+  timeline = [];
+  let t = 0;
+  for (const s of DATA.shots) { timeline.push({ shot: s, start: t, end: t + s.duration }); t += s.duration; }
+  return t;
+}
+
+function handheldOffset(amount, time) {
+  const a = clamp(amount, 0, 1);
+  if (a <= 0.0001) return new THREE.Vector3();
+  const k = 0.015 + a * 2.4;
+  const breath = Math.sin(time * 2.1) * 0.3;
+  return new THREE.Vector3(
+    (noise2(time * 1.7, 0.3) - 0.5) * k,
+    ((noise2(0.7, time * 1.9) - 0.5) + breath) * k,
+    (noise2(time * 1.3, 0.9) - 0.5) * k * 0.4);
+}
+
+function shakeOffset(shake, time) {
+  const acc = new THREE.Vector3();
+  if (!shake) return acc;
+  for (let i = 0; i < shake.length; i++) {
+    const s = shake[i];
+    if (time < s.at || s.amp <= 0) continue;
+    const decay = Math.exp(-(time - s.at) * 7), amp = s.amp * decay;
+    acc.x += (noise2(time * 42, i * 3.1) - 0.5) * 2 * amp;
+    acc.y += (noise2(i * 5.7, time * 47) - 0.5) * 2 * amp;
+    acc.z += (noise2(time * 31, i * 7.3) - 0.5) * amp;
+  }
+  return acc;
+}
+
+function frameAt(tAbs) {
+  let entry = timeline[timeline.length - 1];
+  for (const e of timeline) { if (tAbs < e.end) { entry = e; break; } }
+  const shot = entry.shot;
+  const u = clamp((tAbs - entry.start) / shot.duration, 0, 1);
+  const elapsed = tAbs - entry.start;
+  const e = smoothstep(u);
+
+  const from = shot.posFrom ? v3(shot.posFrom) : new THREE.Vector3(0, 2, 0);
+  const to = shot.posTo ? v3(shot.posTo) : from.clone().add(new THREE.Vector3(0, 0, 3));
+  const look = shot.lookAt ? v3(shot.lookAt) : null;
+  let pos = from.clone();
+  const fov = lerp(shot.fovFrom || 50, shot.fovTo || shot.fovFrom || 50, e);
+
+  if (shot.move === 'crane' || shot.move === 'dolly' || shot.move === 'track') pos = from.clone().lerp(to, e);
+  else if (shot.move === 'orbit') {
+    const pivot = look ? look.clone() : from.clone().add(new THREE.Vector3(0, 1.2, 0));
+    const arm = from.clone().sub(pivot), ang = (45 * Math.PI / 180) * e;
+    pos = pivot.clone().add(new THREE.Vector3(
+      arm.x * Math.cos(ang) + arm.z * Math.sin(ang), arm.y, -arm.x * Math.sin(ang) + arm.z * Math.cos(ang)));
+  }
+
+  let dir;
+  if (shot.move === 'whip') {
+    const base = look ? look.clone().sub(pos).normalize() : new THREE.Vector3(0, 0, 1);
+    const k = smoothstep(clamp(u / 0.4, 0, 1)), yaw = (60 * Math.PI / 180) * k;
+    dir = new THREE.Vector3(base.x * Math.cos(yaw) + base.z * Math.sin(yaw), base.y,
+      -base.x * Math.sin(yaw) + base.z * Math.cos(yaw)).normalize();
+  } else {
+    dir = look ? look.clone().sub(pos).normalize() : new THREE.Vector3(0, 0, 1);
+  }
+
+  pos.add(handheldOffset(shot.handheld, elapsed));
+  const kick = shakeOffset(shot.shake, elapsed);
+  pos.add(kick);
+
+  camera.position.copy(pos);
+  camera.lookAt(pos.clone().add(dir.multiplyScalar(50)));
+  if (kick.lengthSq() > 0) {
+    camera.rotateX(-kick.y * 40 * Math.PI / 180);
+    camera.rotateY(kick.x * 40 * Math.PI / 180);
+    camera.rotateZ(kick.z * 90 * Math.PI / 180);
+  }
+  camera.fov = fov;
+  camera.updateProjectionMatrix();
+  return { shot, u, elapsed, tAbs };
+}
+
+function animateWorld(tAbs) {
+  // the train runs north at a fixed speed: the shots are timed to it
+  const front = TRAIN.front0 - TRAIN.speed * tAbs;
+  for (let i = 0; i < carGroup.length; i++) {
+    carGroup[i].position.z = front - i * (TRAIN.carLen + TRAIN.gap);
+  }
+
+  // pantograph sparks on the second car, a hard flicker
+  const on = Math.sin(tAbs * 11.3) > 0.72 || Math.sin(tAbs * 3.1 + 1.2) > 0.95;
+  for (let i = 0; i < sparks.length; i++) {
+    const s = sparks[i];
+    s.visible = on && i === 0 || (on && Math.sin(tAbs * 23 + i) > 0.6);
+    if (s.visible) {
+      s.position.set((Math.random() - 0.5) * 0.9, TRAIN.deckY + TRAIN.bodyH + 0.55 + Math.random() * 0.3,
+        carGroup[1].position.z - 6 - Math.random() * 2);
+    }
+  }
+  sparkLight.position.set(0, TRAIN.deckY + TRAIN.bodyH + 0.7, carGroup[1].position.z - 7);
+  sparkLight.intensity = on ? 55 : 0;
+
+  // the squad breathes
+  for (const s of squad) {
+    s.obj.position.y = 17.6 + Math.sin(tAbs * 1.2 + s.phase) * 0.012;
+  }
+}
+
+const ui = {
+  barTop: document.getElementById('barTop'), barBot: document.getElementById('barBot'),
+  sub: document.getElementById('sub'), skip: document.getElementById('skip'),
+  card: document.getElementById('card'), debug: document.getElementById('debug'),
+};
+
+function drawUI(info, tAbs) {
+  const shot = info.shot;
+  const bar = DATA.letterbox ? 79 : 0;
+  ui.barTop.style.height = bar + 'px'; ui.barBot.style.height = bar + 'px';
+  ui.barTop.style.display = bar ? 'block' : 'none';
+  ui.barBot.style.display = bar ? 'block' : 'none';
+
+  const ln = SHOT_LINES[shot.id];
+  if (ln && ln.line) {
+    ui.sub.innerHTML = (ln.speaker ? `<span class="sp">${ln.speaker}</span>` : '') + ln.line;
+    ui.sub.style.display = 'block';
+  } else {
+    ui.sub.style.display = 'none';
+  }
+
+  ui.skip.style.display = (DATA.skippable && tAbs >= (DATA.skipDelay || 0)) ? 'block' : 'none';
+  ui.card.textContent = shot.card || '';
+  ui.card.style.display = shot.card ? 'block' : 'none';
+}
+
+const res = await fetch('/repo/Assets/Resources/Cinematics/nf_m1_open.json');
+DATA = await res.json();
+try { SCRIPT = await (await fetch('/previs/stages.json')).json(); } catch (e) { SCRIPT = null; }
+resolveLines();
+const total = buildTimeline();
+
+window.NF = {
+  total,
+  shots: DATA.shots.map(s => ({ id: s.id, name: s.name, duration: s.duration, line: (SHOT_LINES[s.id] || {}).line || '' })),
+  renderAt(tAbs) {
+    const info = frameAt(tAbs);
+    animateWorld(tAbs);
+    drawUI(info, tAbs);
+    renderer.render(scene, camera);
+    return { shot: info.shot.id, t: tAbs };
+  },
+  ready: true,
+};
+</script>
+</body>
+</html>
