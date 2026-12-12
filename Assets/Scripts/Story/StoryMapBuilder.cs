@@ -1,0 +1,227 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+// STORY MAPS - the data-driven maps of THE NORTHERN FRONTIER.
+//
+// A story map is authored as geometry data (Assets/Resources/Story/<id>.json, written by
+// tools/story_map/build_*.py) and this file is the only thing that turns that data into a level:
+// every box goes to MapKit.B, so a story map costs the same draw calls and the same colliders as any
+// of the hand-written maps and the AI, the minimap and the cover read it exactly as they read those.
+//
+// One source of geometry is the point. The same file feeds the preview renderer and the capture pass,
+// so a walkthrough cannot show a map that the game does not build.
+//
+// What the data carries: boxes with a MapKit material key, cars, lamp posts, point lights, spawn
+// points, interior anchors, hinged doors, minimap rectangles with their floor, the navigation grids
+// per level, the story anchors (one per mission beat) and the capture route.
+
+[System.Serializable]
+public class StoryBox { public float[] b; public string k; public int c; public int r; }
+[System.Serializable]
+public class StoryRect { public float[] r; public int kind; public string label; public int floor; }
+[System.Serializable]
+public class StoryFloor { public int i; public float y; public string name; }
+[System.Serializable]
+public class StoryAnchor { public string id; public string name; public float[] p; }
+[System.Serializable]
+public class StoryPoint { public float[] p; public float r; public float i; public float[] c; }
+[System.Serializable]
+public class StoryDoor { public float x, z, yaw, w, h, open, y; }
+[System.Serializable]
+public class StoryCar { public float x, z, yaw; public string k; }
+[System.Serializable]
+public class StoryGrid { public float x0, x1, z0, z1, step, y; }
+[System.Serializable]
+public class StoryVec { public float[] p; }
+[System.Serializable]
+public class StoryLamp { public float x, z, h; }
+[System.Serializable]
+public class StoryPos { public float x, y, z; }
+
+[System.Serializable]
+public class StoryMapFile
+{
+    public string id, name;
+    public float[] playerStart;
+    public float playerYaw;
+    public float[] walkable;                 // centre xyz, size xyz
+    public StoryFloor[] floors;
+    public StoryBox[] boxes;
+    public StoryCar[] cars;
+    public StoryLamp[] lamps;
+    public StoryPoint[] points;
+    public StoryPos[] spawns;
+    public StoryPos[] interiors;
+    public StoryDoor[] doors;
+    public StoryAnchor[] anchors;
+    public StoryRect[] rects;
+    public StoryGrid[] grids;
+    public StoryPos[] covers;
+    public StoryVec[] route;
+}
+
+public static class StoryMapBuilder
+{
+    // filled by the last Build: the walk the capture pass films, and the story anchors by name
+    public static readonly List<Vector3> Route = new List<Vector3>();
+    public static readonly List<Vector3> Anchors = new List<Vector3>();
+    public static readonly List<string> AnchorNames = new List<string>();
+
+    public static StoryMapFile Read(string resPath)
+    {
+        var ta = Resources.Load<TextAsset>(resPath);
+        if (ta == null)
+        {
+            Debug.LogError("STORYMAP: no data at Resources/" + resPath);
+            return null;
+        }
+        var d = JsonUtility.FromJson<StoryMapFile>(ta.text);
+        if (d == null) Debug.LogError("STORYMAP: could not parse Resources/" + resPath);
+        return d;
+    }
+
+    public static GameObject Build(string resPath)
+    {
+        Route.Clear(); Anchors.Clear(); AnchorNames.Clear();
+        var d = Read(resPath);
+        if (d == null) return new GameObject("StoryMapMissing");
+
+        MapKit.Begin(string.IsNullOrEmpty(d.name) ? d.id.ToUpperInvariant() : d.name);
+        DistrictDoor.Clear();               // the registry is static; the last map is gone with its root
+
+        for (int i = 0; i < d.floors.Length; i++) MapKit.OnFloor(d.floors[i].i, d.floors[i].y, d.floors[i].name);
+
+        for (int i = 0; i < d.boxes.Length; i++)
+        {
+            var b = d.boxes[i].b;
+            MapKit.B(b[0], b[1], b[2], b[3], b[4], b[5], d.boxes[i].k, d.boxes[i].c != 0, d.boxes[i].r != 0);
+        }
+
+        if (d.cars != null)
+            for (int i = 0; i < d.cars.Length; i++) MapKit.Car(d.cars[i].x, d.cars[i].z, d.cars[i].yaw, d.cars[i].k);
+        if (d.lamps != null)
+            for (int i = 0; i < d.lamps.Length; i++) MapKit.Lamp(d.lamps[i].x, d.lamps[i].z, d.lamps[i].h);
+
+        if (d.points != null)
+            for (int i = 0; i < d.points.Length; i++)
+            {
+                var p = d.points[i];
+                var l = MapKit.Point(new Vector3(p.p[0], p.p[1], p.p[2]), p.r, p.i, new Color(p.c[0], p.c[1], p.c[2]));
+                // one light in seven is on the flicker list, so a long dead level still moves
+                if (l != null && (i % 7) == 3) MapKit.Flicker.Add(l);
+            }
+
+        if (d.spawns != null)
+            for (int i = 0; i < d.spawns.Length; i++) MapKit.Spawn(d.spawns[i].x, d.spawns[i].z, d.spawns[i].y);
+        if (d.interiors != null)
+            for (int i = 0; i < d.interiors.Length; i++) MapKit.SpawnIn(d.interiors[i].x, d.interiors[i].z, d.interiors[i].y);
+
+        if (d.doors != null)
+            for (int i = 0; i < d.doors.Length; i++) Door(d.doors[i]);
+
+        if (d.rects != null)
+            for (int i = 0; i < d.rects.Length; i++)
+            {
+                var r = d.rects[i];
+                MapKit.Map.Add(new MapRect
+                {
+                    x0 = r.r[0], x1 = r.r[1], z0 = r.r[2], z1 = r.r[3],
+                    kind = r.kind, label = r.label, floor = r.floor
+                });
+            }
+
+        if (d.grids != null)
+            for (int i = 0; i < d.grids.Length; i++)
+            {
+                var g = d.grids[i];
+                if (i == 0) MapKit.Grid(g.x0, g.x1, g.z0, g.z1, g.step, g.y);
+                else MapKit.GridAdd(g.x0, g.x1, g.z0, g.z1, g.step, g.y);
+            }
+        if (d.covers != null)
+            for (int i = 0; i < d.covers.Length; i++) MapKit.Cover(d.covers[i].x, d.covers[i].z, d.covers[i].y);
+        MapKit.FlushCovers();
+
+        if (d.anchors != null)
+            for (int i = 0; i < d.anchors.Length; i++)
+            {
+                Anchors.Add(new Vector3(d.anchors[i].p[0], d.anchors[i].p[1], d.anchors[i].p[2]));
+                AnchorNames.Add(d.anchors[i].id);
+            }
+        if (d.route != null)
+            for (int i = 0; i < d.route.Length; i++)
+                Route.Add(new Vector3(d.route[i].p[0], d.route[i].p[1], d.route[i].p[2]));
+
+        Debug.Log("STORYMAP " + d.id + ": boxes=" + d.boxes.Length + " doors=" + DistrictDoor.Count
+                  + " anchors=" + Anchors.Count + " route=" + Route.Count + " lights=" + (d.points == null ? 0 : d.points.Length));
+        return MapKit.End();
+    }
+
+    // A hinged door, the same leaf DistrictDoor hangs: the player opens it, the squad walks through it.
+    static void Door(StoryDoor d)
+    {
+        var pivot = new GameObject("DoorPivot");
+        pivot.transform.SetParent(MapKit.Root, false);
+        pivot.transform.position = new Vector3(d.x, d.y, d.z);
+        pivot.transform.rotation = Quaternion.Euler(0f, d.yaw, 0f);
+
+        var leaf = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        leaf.name = "DoorLeaf";
+        leaf.transform.SetParent(pivot.transform, false);
+        leaf.transform.localPosition = new Vector3(d.w * 0.5f, d.h * 0.5f, 0f);
+        leaf.transform.localScale = new Vector3(d.w, d.h, 0.09f);
+        var r = leaf.GetComponent<Renderer>();
+        var m = Resources.Load<Material>("FpsMats/Metal");
+        if (m == null) m = Resources.Load<Material>("FpsMats/Wood");
+        if (m != null && r != null) r.sharedMaterial = m;
+
+        var dd = pivot.AddComponent<DistrictDoor>();
+        dd.openAngle = d.open;
+        MapKit.DoorMark(d.x, d.z);
+    }
+}
+
+// OSTERVIK UNDERGROUND - chapter one.
+//
+// Three levels under the station: the entrance pavilion and its stairs, the ticket hall with the
+// escalator, the platform hall with one flooded platform, and the service level where the signal
+// room is. The data is the map; this class is the small amount of Unity-side identity a level needs.
+public static class OstervikMap
+{
+    public const string Data = "Story/ostervik_underground";
+
+    public static Vector3 PlayerStart = new Vector3(0f, 0.1f, 56f);
+    public static float PlayerYaw = 180f;
+    public static Bounds Walkable = new Bounds(new Vector3(0f, -13f, 20f), new Vector3(60f, 40f, 92f));
+    public static List<MapRect> Map { get { return MapKit.Map; } }
+    public static List<Vector3> Spawns { get { return MapKit.Spawns; } }
+    public static List<Vector3> Waypoints { get { return MapKit.Waypoints; } }
+    public static List<Light> Flicker { get { return MapKit.Flicker; } }
+
+    public static GameObject Build() { return StoryMapBuilder.Build(Data); }
+}
+
+// The registry the campaign and the capture pass read.
+public static class StoryMaps
+{
+    // index into Maps.All
+    public const int Ostervik = 14;
+
+    public static readonly string[] Ids = { "ostervik_underground" };
+
+    public static GameObject Build(string id)
+    {
+        switch (id)
+        {
+            case "ostervik_underground": return OstervikMap.Build();
+            default: Debug.LogWarning("STORYMAPS: unknown id '" + id + "'"); return null;
+        }
+    }
+
+    // The walk the capture pass films, floor level. Empty until a story map has been built.
+    public static List<Vector3> CaptureRoute() { return StoryMapBuilder.Route; }
+
+    // Story anchors, by id: A1_ENTRANCE, A2_TICKET_HALL, A3_PLATFORM, A4_FLOOD, A5_SIGNAL_ROOM,
+    // A6_SERVICE_TUNNEL for Ostervik. The campaign can place an objective on one instead of guessing.
+    public static List<Vector3> Anchors() { return StoryMapBuilder.Anchors; }
+    public static List<string> AnchorNames() { return StoryMapBuilder.AnchorNames; }
+}
