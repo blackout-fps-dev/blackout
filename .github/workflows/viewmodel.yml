@@ -295,6 +295,11 @@ jobs:
         if: always()
         run: |
           set -u
+          # THE LOGS ARE WRITTEN BY A ROOT CONTAINER, SO sed -i CANNOT REPLACE THEM.
+          # This step died with "sed: couldn't open temporary file Builds/sedXXXX: Permission denied" and exit 4,
+          # which marked the job failed even though the apk had built and been uploaded - and, worse, the check
+          # that refuses to store a secret never ran at all. Take ownership of the build output first.
+          sudo chown -R "$(id -u):$(id -g)" Builds 2>/dev/null || true
           for f in Builds/unity.log Builds/smoke.log Builds/shots.log; do
             [ -f "$f" ] || continue
             sed -i -E 's/ANDROID_KEYSTORE_B64[^A-Za-z0-9]*[A-Za-z0-9+\/=]{16,}/ANDROID_KEYSTORE_B64=[redacted]/g' "$f"
