@@ -50,12 +50,14 @@ public static class FPArmsShots
 
             // idle, at the hip field of view the rig starts with
             rig.PoseForShot(false);
+            rig.DumpState("before idle");
             if (!Shoot(cam, rig.ViewCamera, "idle", cam.fieldOfView, log)) failures++; else shots++;
 
             // aiming down the sights: the fov narrows AND the arm comes to the middle. Setting only the fov is
             // what left the aiming frame empty - a narrower fov magnifies the picture around its centre, so a
             // weapon sitting low and right leaves the frame entirely.
             rig.PoseForShot(true);
+            rig.DumpState("before ads");
             if (!Shoot(cam, rig.ViewCamera, "ads", cam.fieldOfView, log)) failures++; else shots++;
 
             // A THREE-QUARTER VIEW OF THE HANDS. The first-person frame shows the weapon but not the grip: the

@@ -1148,4 +1148,20 @@ public class FPArmsRig : MonoBehaviour
         if (Mathf.Abs(walked - 0.8f) > 0.05f) problems.Add("the bob walked " + walked.ToString("F2") + " m in half a second at 1.6 m/s");
     }
 
+
+    // WHAT IS ACTUALLY IN THE SCENE, AT THE MOMENT OF THE SHOT. Three runs reported the same 49.2% and the
+    // frames looked the same, so a number I set is being overwritten by something else and guessing which is
+    // wasteful. This prints the values that decide the picture, and who could have written them last.
+    public void DumpState(string when)
+    {
+        string pos = soldier != null ? soldier.transform.localPosition.ToString("F3") : "none";
+        string scl = soldier != null ? soldier.transform.localScale.ToString("F3") : "none";
+        string wp = weapon != null ? weapon.localPosition.ToString("F3") : "none";
+        string wr = weapon != null ? weapon.localEulerAngles.ToString("F1") : "none";
+        string fov = vmCam != null ? vmCam.fieldOfView.ToString("F1") : "none";
+        Debug.Log("STATE " + when + ": soldier scale " + scl + " pos " + pos + " | weapon localPos " + wp
+                  + " localRot " + wr + " | vmCam fov " + fov + " | wanted scale " + ViewmodelScale.ToString("F2")
+                  + " offset " + ViewmodelOffset.ToString("F2"));
+    }
+
 }
