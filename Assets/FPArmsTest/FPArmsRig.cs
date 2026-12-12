@@ -1006,6 +1006,15 @@ public class FPArmsRig : MonoBehaviour
             if (AdsForward > HandForward) AdsForward = HandForward;
             PoseArms();
             PlaceHand();
+            // THE WEAPON IS SEATED AFTER THE ARM IS FINAL. Everything above put the grip on the palm of the arm as
+            // it was BEFORE this re-pose; the hand then rotated and carried the weapon with it, and the bore
+            // midpoint ended 1.07 m below the eye with the whole viewmodel outside the camera's frustum - the
+            // frame was empty. World space, so the accumulated bone scale cannot stretch the offset either.
+            palmPoint = palmBone != null
+                ? Vector3.Lerp(rightHand.position, palmBone.position, PalmBlend)
+                : rightHand.position + rightHand.forward * 0.07f;
+            weapon.position += palmPoint - gunGrip.position;
+            weapon.position += weapon.forward * PalmBehindGrip + weapon.up * PalmBelowGrip;
             float frac = gunH / (2f * Mathf.Max(0.01f, HandForward) * Mathf.Tan(half));
             Debug.Log("FPARMS: weapon height " + gunH.ToString("F3") + " m, fov " + VmFov.ToString("F0")
                     + " -> hand at " + HandForward.ToString("F3") + " m for a " + (frac * 100f).ToString("F1")
