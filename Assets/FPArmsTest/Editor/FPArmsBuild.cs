@@ -89,9 +89,17 @@ public static class FPArmsBuild
 
         var mask = ArmsOnlyMask();
         var ctrl = Controller(mask, idle, shoot, reload);
-        // a refresh, because the rig loads these by path (Resources.Load) in the same session that just
-        // wrote them, and the asset database is not required to publish a new asset without one.
+        // a refresh AND a forced synchronous import of the controller, because the rig loads it by path in
+        // the same session that just wrote it: a plain Refresh is not required to publish a new asset before
+        // the next call, and in a batchmode run nothing else comes along to do it.
         AssetDatabase.Refresh();
+        if (ctrl != null) AssetDatabase.ImportAsset(CtrlPath, ImportAssetOptions.ForceSynchronousImport);
+        if (mask != null) AssetDatabase.ImportAsset(MaskPath, ImportAssetOptions.ForceSynchronousImport);
+        // and say what is actually on disk, so a missing asset is a fact in the log rather than a guess
+        var dir = Path.GetDirectoryName(CtrlPath);
+        Debug.Log("FPARMS: " + (Directory.Exists(dir) ? string.Join(", ", Directory.GetFiles(dir)) : dir + " does not exist")
+                + " | controller in the asset database: "
+                + (AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(CtrlPath) != null ? "yes" : "NO"));
         Debug.Log("FPARMS: wrote " + MaskPath + " " + (mask != null ? "ok" : "MISSING")
                 + ", " + CtrlPath + " " + (ctrl != null ? "ok" : "MISSING"));
     }
