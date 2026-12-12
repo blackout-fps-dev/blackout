@@ -130,37 +130,37 @@ happening. The squad argues and gets things wrong. Rami answers less than he sho
 
 **Stage 11: Get down to the ticket hall** (hold, 6s, 6m; rifle)
 
-- **MUZN**: Stairs. Down. Go.  ·  السلم. انزل. يلا.
-- **RAMI**: How many behind us?  ·  كام واحد ورانا؟
-- **MUZN**: Enough that I'm not counting.  ·  أكتر من إني أعدّهم.
-- **RAMI**: Barrier line's shut.  ·  خط البوابات مقفول.
-- **MUZN**: Then open it.  ·  يبقى افتحه.
-- **RAMI**: Give me ten seconds.  ·  اديني عشر ثواني.
-- **MUZN**: You've got six.  ·  عندك ستة.
+- **MUZN**: Stairs.  ·  السلم.
+- **RAMI**: Yeah.  ·  أيوه.
+- **MUZN**: Go down. Go down.  ·  انزل. انزل.
+- **RAMI**: I'm going.  ·  نازل.
+- **MUZN**: Barrier. Barrier's down.  ·  البوابات. البوابات مقفولة.
+- **RAMI**: I see it. Give me a second.  ·  شايفها. استنى ثانية.
+- **MUZN**: Rami. Rami, they're on the stairs.  ·  رامي. رامي، هما على السلم.
 
 **Stage 12: Hold the platform** (defend, 2 waves; rifle)
 
-- **MUZN**: Platform. Two ways in.  ·  الرصيف. مدخلين.
-- **RAMI**: Three. The tunnel's open.  ·  تلاتة. النفق مفتوح.
-- **MUZN**: Then the third one's mine.  ·  يبقى التالت بتاعي.
-- **RAMI**: Stay off the rails. The water's live.  ·  ابعد عن القضبان. الماية فيها كهربا.
-- **MUZN**: Radio's dead down here.  ·  اللاسلكي ميّت تحت.
-- **RAMI**: It's a station. It'll come back at the signal room.  ·  دي محطة. هيرجع في أوضة الإشارة.
-- **MUZN**: And if it doesn't?  ·  ولو مرجعش؟
-- **RAMI**: Then we're two people in a hole.  ·  يبقى إحنا اتنين في حفرة.
+- **MUZN**: Platform.  ·  الرصيف.
+- **MUZN**: Clear. I think it's clear.  ·  فاضي. أظن فاضي.
+- **RAMI**: Three ways in.  ·  تلات مداخل.
+- **MUZN**: Four if the tunnel's open.  ·  أربعة لو النفق مفتوح.
+- **RAMI**: It's open.  ·  مفتوح.
+- **MUZN**: Water's on the rails.  ·  الماية على القضبان.
+- **RAMI**: Don't touch the rails.  ·  ماتلمسيش القضبان.
+- *(silence, no answer)*
 
 **Stage 13: Reach the signal room** (hold, 10s, 6m; rifle)
 
-- **MUZN**: Signal room. Door's jammed.  ·  أوضة الإشارة. الباب مضروب.
-- **RAMI**: Then unjam it.  ·  يبقى افتحه.
-- **MUZN**: Rami. Listen.  ·  رامي. اسمع.
-- **ANCHOR**: Any station on this net. Any station.  ·  أي محطة على الشبكة دي. أي محطة.
-- **RAMI**: Anchor. This is Rami.  ·  أنكور. أنا رامي.
-- **ANCHOR**: You're alive. Good. Your family is aboard and the ship leaves in nine days.  ·  إنت عايش. كويس. عيلتك على السفينة، والسفينة بتمشي بعد تسع أيام.
-- **RAMI**: Say the rest of it.  ·  قول باقي الكلام.
-- **ANCHOR**: Find where it started and the berth is theirs. That is the deal. Answer me.  ·  اعرف الحكاية بدأت منين، والمكان يبقى ليهم. ده الاتفاق. ردّ عليّا.
-- **RAMI**: I'm here.  ·  أنا هنا.
-- **ANCHOR**: Then get out of that station.  ·  يبقى اطلع من المحطة دي.
+- **MUZN**: Door's jammed.  ·  الباب مضروب.
+- **RAMI**: Move.  ·  ابعدي.
+- **MUZN**: It's not moving.  ·  مش بيتحرك.
+- **ANCHOR**: Any station. Any station on this net.  ·  أي محطة. أي محطة على الشبكة دي.
+- **MUZN**: Rami.  ·  رامي.
+- **RAMI**: Anchor. Anchor, this is Rami. Do you read. Over.  ·  أنكور. أنكور، أنا رامي. تسمعني؟ انتهى.
+- **ANCHOR**: Rami. Go ahead. Over.  ·  رامي. اتفضل. انتهى.
+- **RAMI**: We're in the signal room. Underground. The radio's been dead down here. Over.  ·  إحنا في أوضة الإشارة. تحت الأرض. اللاسلكي كان ميت هنا. انتهى.
+- **ANCHOR**: Your family's aboard. The ship sails in nine days. You find where this started, they keep the berth. Do you read. Over.  ·  عيلتك على السفينة. السفينة بتمشي بعد تسع أيام. تلاقي الحكاية بدأت منين، وياخدوا مكانهم. تسمعني؟ انتهى.
+- **RAMI**: Copy.  ·  وصل.
 
 ### Chapter 2: The Road to Fajr Base
 
