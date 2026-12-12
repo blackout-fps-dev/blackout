@@ -33,6 +33,7 @@ public class RigTest : MonoBehaviour
 
         BuildWorld();
         LoadModel();
+        SpawnEnemies();
         Debug.Log("RIGTEST: screen " + Screen.width + "x" + Screen.height + " orientation " + Screen.orientation);
     }
 
@@ -177,6 +178,42 @@ public class RigTest : MonoBehaviour
             return;
         }
         Debug.LogWarning("RIGTEST: no animation at all in the model");
+    }
+
+    // READY-MADE ENEMY MODELS, STANDING STILL. No AI, no movement, no weapon logic, no spawner: three
+    // of the pack's own soldiers placed on the floor facing the camera, so the only question they can
+    // answer is whether a ready-made character model renders correctly in this engine. If one of them is
+    // white, untextured or inside-out, the log names its shader and its texture.
+    static readonly string[] EnemyPaths =
+    {
+        "Models/Quantum/SoldierB_Enemy",
+        "Models/Tactical/Soldier_Tactical_LOD0",
+        "Models/Soldier/soldier"
+    };
+
+    void SpawnEnemies()
+    {
+        var spots = new[] { new Vector3(-1.6f, 0f, 4.5f), new Vector3(0.4f, 0f, 5.4f), new Vector3(2.2f, 0f, 6.2f) };
+        int made = 0;
+        for (int i = 0; i < EnemyPaths.Length; i++)
+        {
+            var pf = Resources.Load<GameObject>(EnemyPaths[i]);
+            if (pf == null) { Debug.LogWarning("RIGTEST: enemy model missing at " + EnemyPaths[i]); continue; }
+            var go = Instantiate(pf);
+            go.name = "Enemy_" + pf.name;
+            go.transform.position = spots[i];
+            // face the camera, so the front of the model is what he sees first
+            go.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+            var rs = go.GetComponentsInChildren<Renderer>(true);
+            var mat = rs.Length > 0 ? rs[0].sharedMaterial : null;
+            Debug.Log("RIGTEST: enemy " + EnemyPaths[i] + " renderers " + rs.Length
+                      + " shader " + (mat != null && mat.shader != null ? mat.shader.name : "NO MATERIAL")
+                      + " tex " + (mat != null && mat.HasProperty("_MainTex") && mat.GetTexture("_MainTex") != null
+                          ? mat.GetTexture("_MainTex").name : "none")
+                      + " bounds " + (rs.Length > 0 ? rs[0].bounds.size.ToString("F2") : "-"));
+            made++;
+        }
+        Debug.Log("RIGTEST: " + made + " enemy models standing");
     }
 
     static Transform FindDeep(Transform t, string name)
