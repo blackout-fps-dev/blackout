@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Text;
 using UnityEngine;
 
 // THE MIXAMO VIEWMODEL, ALONE.
@@ -1164,4 +1165,111 @@ public class FPArmsRig : MonoBehaviour
                   + " offset " + ViewmodelOffset.ToString("F2"));
     }
 
+    // WHO IS ACTUALLY DRAWN. Three frames came back byte-identical across three commits and I read that as a
+    // stale file. It was not stale - none of those three commits changed a single geometry value - but the doubt
+    // cost a run and an argument, so the shot now prints the object graph the renderer sees, by instance ID, at
+    // the moment of the shot: which camera draws the viewmodel, whether each renderer is on a layer that camera
+    // admits and inside its frustum, how far in front of it the renderer starts, and after the render whether it
+    // was actually drawn.
+    public void DumpScene(string when)
+    {
+        var log = new StringBuilder();
+        var vc = ViewCamera;
+        log.AppendLine("SCENE " + when + " ----");
+
+        foreach (var c in SceneObjects<Camera>())
+        {
+            log.AppendLine("SCENE cam \"" + ObjPath(c.transform) + "\" id " + c.GetInstanceID()
+                + (c == cam ? " WORLD" : "") + (c == vmCam ? " VIEWMODEL" : "")
+                + " enabled=" + c.enabled + " active=" + c.gameObject.activeInHierarchy
+                + " fov=" + c.fieldOfView.ToString("F1") + " near=" + c.nearClipPlane.ToString("F3")
+                + " depth=" + c.depth + " mask=0x" + c.cullingMask.ToString("X8")
+                + " rt=" + (c.targetTexture != null ? c.targetTexture.width + "x" + c.targetTexture.height : "SCREEN")
+                + " pos=" + c.transform.position.ToString("F3"));
+        }
+
+        log.AppendLine("SCENE configured: soldier id " + (soldier != null ? soldier.GetInstanceID().ToString() : "none")
+            + " | weapon id " + (weapon != null ? weapon.gameObject.GetInstanceID().ToString() : "none")
+            + " | rightHand id " + (rightHand != null ? rightHand.gameObject.GetInstanceID().ToString() : "none"));
+        log.AppendLine("SCENE configured renderers: soldier [" + Ids(soldierRenders) + "] weapon [" + Ids(gunRenders) + "]");
+
+        if (vc == null) { Debug.Log(log.ToString()); return; }
+
+        var planes = GeometryUtility.CalculateFrustumPlanes(vc);
+        int total = 0, inMask = 0, drawn = 0;
+        foreach (var r in SceneObjects<Renderer>())
+        {
+            total++;
+            bool mask = (vc.cullingMask & (1 << r.gameObject.layer)) != 0;
+            bool frustum = GeometryUtility.TestPlanesAABB(planes, r.bounds);
+            bool vis = r.enabled && r.gameObject.activeInHierarchy && mask && frustum;
+            if (mask) inMask++;
+            if (vis) drawn++;
+            // the street is on the world camera's layer and the viewmodel camera cannot see it: one line for the
+            // lot, so the viewmodel lines are the ones a person reads.
+            if (!mask) continue;
+            Vector3 rel = r.bounds.center - vc.transform.position;
+            float fwd = Vector3.Dot(rel, vc.transform.forward);
+            log.AppendLine("SCENE  r \"" + ObjPath(r.transform) + "\" id " + r.GetInstanceID() + " " + r.GetType().Name
+                + " layer=" + r.gameObject.layer + " inFrustum=" + frustum + " enabled=" + r.enabled
+                + " active=" + r.gameObject.activeInHierarchy + " drawn=" + vis
+                + " worldScale=" + r.transform.lossyScale.ToString("F3")
+                + " centreFwd=" + fwd.ToString("F3") + " nearestEdge=" + (fwd - r.bounds.extents.magnitude).ToString("F3")
+                + " size=" + r.bounds.size.ToString("F3"));
+        }
+        log.AppendLine("SCENE renderers in scene " + total + ", on the viewmodel layer " + inMask
+            + ", drawn by the viewmodel camera " + drawn);
+        Debug.Log(log.ToString());
+    }
+
+    // AFTER the render, the only question that matters: did the renderer draw anything. isVisible is set by the
+    // renderer pass, so it is meaningless before one has run.
+    public static void DumpVisible(string label)
+    {
+        foreach (var nm in new[] { "FP_Soldier", "FP_Weapon" })
+        {
+            var g = GameObject.Find(nm);
+            if (g == null) { Debug.Log("SCENE after " + label + ": no object named " + nm); continue; }
+            var rs = g.GetComponentsInChildren<Renderer>(true);
+            int vis = 0;
+            foreach (var r in rs) if (r != null && r.isVisible) vis++;
+            Debug.Log("SCENE after " + label + ": " + nm + " id " + g.GetInstanceID() + " " + vis + "/" + rs.Length
+                      + " renderers isVisible after the render");
+        }
+    }
+
+    // Scene objects only: Resources.FindObjectsOfTypeAll also returns assets and prefabs, whose scene is invalid.
+    static List<T> SceneObjects<T>() where T : Component
+    {
+        var list = new List<T>();
+        foreach (var o in Resources.FindObjectsOfTypeAll<T>())
+        {
+            if (o == null || o.gameObject == null) continue;
+            if (!o.gameObject.scene.IsValid()) continue;
+            list.Add(o);
+        }
+        return list;
+    }
+
+    static string ObjPath(Transform t)
+    {
+        var names = new List<string>();
+        for (var c = t; c != null; c = c.parent) names.Add(c.name);
+        var sb = new StringBuilder();
+        for (int i = names.Count - 1; i >= 0; i--) { sb.Append(names[i]); if (i > 0) sb.Append('/'); }
+        return sb.ToString();
+    }
+
+    static string Ids(Renderer[] rs)
+    {
+        if (rs == null) return "none";
+        var sb = new StringBuilder();
+        foreach (var r in rs)
+        {
+            if (r == null) continue;
+            if (sb.Length > 0) sb.Append(',');
+            sb.Append(r.GetInstanceID());
+        }
+        return sb.Length == 0 ? "none" : sb.ToString();
+    }
 }

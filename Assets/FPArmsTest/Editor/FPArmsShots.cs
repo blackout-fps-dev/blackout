@@ -51,6 +51,7 @@ public static class FPArmsShots
             // idle, at the hip field of view the rig starts with
             rig.PoseForShot(false);
             rig.DumpState("before idle");
+            rig.DumpScene("before idle");
             if (!Shoot(cam, rig.ViewCamera, "idle", cam.fieldOfView, log)) failures++; else shots++;
 
             // aiming down the sights: the fov narrows AND the arm comes to the middle. Setting only the fov is
@@ -58,6 +59,7 @@ public static class FPArmsShots
             // weapon sitting low and right leaves the frame entirely.
             rig.PoseForShot(true);
             rig.DumpState("before ads");
+            rig.DumpScene("before ads");
             if (!Shoot(cam, rig.ViewCamera, "ads", cam.fieldOfView, log)) failures++; else shots++;
 
             // A THREE-QUARTER VIEW OF THE HANDS. The first-person frame shows the weapon but not the grip: the
@@ -96,6 +98,7 @@ public static class FPArmsShots
         RenderTexture rt = null;
         RenderTexture prev = cam.targetTexture;
         float prevAspect = cam.aspect, prevFov = cam.fieldOfView;
+        float prevVmFov = -1f;   // declared out here: a variable inside try is not in scope in finally
         try
         {
             // THE CAMERA'S OWN CLEAR COLOUR, SET HERE. In edit mode the render came out on the scene's default
@@ -105,6 +108,9 @@ public static class FPArmsShots
             cam.backgroundColor = new Color(0.10f, 0.12f, 0.15f);
             cam.fieldOfView = fov;
             cam.aspect = (float)W / H;
+            // BOTH CAMERAS AT THE PHONE'S ASPECT. The viewmodel camera inherits the Xvfb screen's aspect
+            // unless it is told otherwise, and a frustum read at the wrong aspect puts a visible weapon outside it.
+            if (vmCam != null) { vmCam.aspect = (float)W / H; prevVmFov = vmCam.fieldOfView; }
             rt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
             rt.antiAliasing = 1;
             rt.Create();
@@ -114,6 +120,7 @@ public static class FPArmsShots
             if (vmCam != null) vmCam.targetTexture = rt;
             cam.Render();
             if (vmCam != null) vmCam.Render();
+            FPArmsRig.DumpVisible(label);
 
             RenderTexture.active = rt;
             var tex = new Texture2D(W, H, TextureFormat.RGB24, false, false);
@@ -163,6 +170,7 @@ public static class FPArmsShots
             if (vmCam != null) vmCam.targetTexture = null;
             cam.aspect = prevAspect;
             cam.fieldOfView = prevFov;
+            if (vmCam != null && prevVmFov >= 0f) vmCam.fieldOfView = prevVmFov;
             RenderTexture.active = null;
             if (rt != null) { rt.Release(); UnityEngine.Object.DestroyImmediate(rt); }
         }
