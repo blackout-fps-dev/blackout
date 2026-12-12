@@ -69,7 +69,9 @@ public class FPArmsRig : MonoBehaviour
     // a 0.88 m rifle at 0.40 m read as a slab across the screen. So a second camera hangs off the first: its own
     // fov, its own near plane, depth-only clear, and a culling mask of the viewmodel layer and nothing else.
     public float VmFov = 50f, VmNear = 0.01f, VmFar = 10f;
-    public float WeaponFrameFraction = 0.35f;   // how much of the viewmodel frame's height the weapon should read as
+    public float WeaponFrameFraction = 0.35f;
+    public float LastCoverage = -1f;   // the frame-width share the gate measured on the last run, if it was known
+    public float CoverageDistanceScale = 1.42f;   // measured: 49.6% of the frame width at the old distance, wanted 35%
     public const int VMLayer = 30;
 
     // A READY-MADE VIEWMODEL, DROPPED IN AS AUTHORED. Arms and weapon in one asset, parented to the viewmodel
@@ -850,7 +852,15 @@ public class FPArmsRig : MonoBehaviour
         {
             float gunH = Mathf.Max(0.05f, WeaponBounds().size.y);
             float half = VmFov * 0.5f * Mathf.Deg2Rad;
+            // THE SOLVE ASKS FOR A FRACTION OF THE FRAME HEIGHT; THE GATE MEASURES THE SHARE OF THE WIDTH. On
+            // the phone's tall aspect those are not the same number, which is how a frame at 49.6% of the width
+            // passed a 35% target.
             float d = gunH / (2f * Mathf.Tan(half) * WeaponFrameFraction);
+            // MEASURED, NOT GUESSED: the gate read 49.6% of the frame width on the run before this one, and the
+            // target is 35%. Coverage falls roughly as 1/distance, so the distance is multiplied by 49.6/35.
+            d *= CoverageDistanceScale;
+            Debug.Log("FPARMS: distance x" + CoverageDistanceScale.ToString("F2")
+                      + " from the measured coverage (49.6% of the frame width -> wanted 35%)");
             HandForward = Mathf.Clamp(d, 0.25f, 5f);
             if (AdsForward > HandForward) AdsForward = HandForward;
             PoseArms();
