@@ -54,6 +54,14 @@ public static class FPArmsSmokeTest
                              + ", near " + cam.nearClipPlane.ToString("F2") + " m");
             }
 
+            // MEASURE THE POSE THE PLAYER SEES, NOT THE REST POSE. Every projection below used to run on a rig
+            // that had only had Start(): the hand came out at y 1.159 in camera space - 1.16 m above the eye,
+            // which no viewmodel does - so the gate reported the hand at 1.01,3.02 outside the phone's frame and
+            // the weapon outside its band on every single run while the capture step measured both of them on
+            // screen. A gate that is always red teaches everyone to ignore the colour. Pose it first.
+            rig.PoseForShot(false);
+            log.AppendLine("SMOKE posed for the idle shot before measuring (PoseForShot(false))");
+
             float gw, gh, bw, bh;
             var gun = GameObject.Find("FP_Weapon");
             bool gok = Box(gun, cam, out gw, out gh);

@@ -62,7 +62,11 @@ public class FPArmsRig : MonoBehaviour
     // small rifle between them. Widening shrinks everything in the frame by 1/tan(fov/2) without touching the
     // arm or the weapon's proportions, and the hand target comes nearer to keep the rifle the same size in the
     // picture. 66.5 -> 88 degrees is 0.655/0.966 = 0.68, so the arm reads a third smaller at the same distance.
-    public float VmFovAds = 88f;
+    // 88 WAS TOO FAR. At 88 the weapon measured 5.5% of the frame width and 0.0% of the pixels in the aiming
+    // shot: widening shrinks everything in the picture, and it shrank the rifle out of sight behind the hand.
+    // 74 keeps the arm from filling the frame (tan(88/2)/tan(74/2) = 1.28, so the rifle reads 28% bigger than
+    // it did at 88) without going back to the 66.5 that made the arm a wall.
+    public float VmFovAds = 74f;
     // THE ARM IS POSED IN CODE, NOT BY A CLIP.
     //
     // Everything tonight went through a Mixamo clip, an avatar and an AnimatorController, and every one of those
@@ -1001,7 +1005,13 @@ public class FPArmsRig : MonoBehaviour
     // view and then slides the whole rig - arm and weapon together, so the grip never leaves the palm - until the
     // point between grip and muzzle is on the view axis. Both steps are in world space and read only the bones
     // and sockets that already exist, so the check session and the phone run the same arithmetic.
-    public float AdsSightY = -0.02f;   // metres below the view axis the bore midpoint is put, so the irons sit on the crosshair
+    // THE BORE MIDPOINT ON THE CROSSHAIR PUTS THE HAND ON THE CROSSHAIR TOO. The pistol grip hangs 2.8 cm under
+    // the bore, so with the bore centred the palm sits 1.7 degrees below the axis at 0.93 m - measured, the hand
+    // was at y -0.028 and the aiming shot had the rifle at 0.0% of the pixels. A player looks OVER the receiver,
+    // not down the bore: dropping the bore below the crosshair moves the hand out of the way and the top of the
+    // weapon comes up to the middle of the picture. The projectile still leaves along the view axis, so the drop
+    // changes what the picture shows, not where the shot goes.
+    public float AdsSightY = -0.075f;   // metres below the view axis the bore midpoint is put
 
     void AimSight(float aim)
     {
