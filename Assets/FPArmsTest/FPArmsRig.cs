@@ -296,6 +296,13 @@ public class FPArmsRig : MonoBehaviour
         // body back to escape it would break every pose the clips were authored for. So the frame is built
         // from the arms rig the game already ships, and the character body is the next job: the same importer
         // that splits his mesh by dominant bone weight will give his own arms AND measure the forearm properly.
+        // HIS OWN ARMS FIRST. The split mesh is the character's own forearms and hands, cut by bone weight;
+        // the stock arms rig is the fallback if the split produced nothing.
+        if (prefab == null)
+        {
+            prefab = Resources.Load<GameObject>("FPArms/GasMaskArms");
+            if (prefab != null) source = "FPArms/GasMaskArms (cut from the gas-mask character)";
+        }
         bool civilian = prefab != null;
         if (prefab == null) prefab = Resources.Load<GameObject>("Models/ArmsTpl/Arms");
         if (prefab == null) { prefab = Resources.Load<GameObject>("Models/Arms/arms_rig"); source = "Models/Arms/arms_rig"; }

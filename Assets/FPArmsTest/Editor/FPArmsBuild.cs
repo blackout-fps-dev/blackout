@@ -77,6 +77,7 @@ public static class FPArmsBuild
 
     public static void MakeAssets()
     {
+        ArmMeshSplit.Run();   // his own arms, cut from his own mesh before anything reads them
         Directory.CreateDirectory(ResDir);
         EnsureHumanoidSoldier();
 
