@@ -125,6 +125,18 @@ jobs:
       # phone had GUN 2400x0 px and an empty frame; that number now fails the run in about four minutes
       # instead of after a fifty-minute build. FPArmsSmokeTest calls EditorApplication.Exit itself, so this
       # step must not pass -quit.
+      # THE KEY IS CHECKED BEFORE THE TWENTY-MINUTE BUILD, NOT AFTER IT. A PKCS12 store keeps one password for
+      # the store and the key; two different ones fail at signing, which on 12 December killed a build at 748 MB
+      # and twenty-six minutes for a reason that was knowable in the first minute.
+      - name: the keystore opens with the secrets we have
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          ANDROID_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+        run: |
+          echo "$ANDROID_KEYSTORE_B64" | base64 -d > /tmp/release.jks
+          docker run --rm -v /tmp/release.jks:/release.jks -e KP="$ANDROID_KEYSTORE_PASS" "$IMAGE" \
+            bash -lc 'keytool -list -keystore /release.jks -storepass "$KP" -alias blackout | grep -E "Alias name|Entry type|SHA256:"'
+          echo "KEYSTORE OK"
       - name: smoke test the viewmodel in play mode
         timeout-minutes: 20
         env:
