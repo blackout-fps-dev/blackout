@@ -69,6 +69,7 @@ public class FPArmsRig : MonoBehaviour
     // a 0.88 m rifle at 0.40 m read as a slab across the screen. So a second camera hangs off the first: its own
     // fov, its own near plane, depth-only clear, and a culling mask of the viewmodel layer and nothing else.
     public float VmFov = 50f, VmNear = 0.01f, VmFar = 10f;
+    public float WeaponFrameFraction = 0.35f;   // how much of the viewmodel frame's height the weapon should read as
     public const int VMLayer = 30;
 
     Camera cam, vmCam;
@@ -700,6 +701,25 @@ public class FPArmsRig : MonoBehaviour
             weapon.rotation = Quaternion.AngleAxis(Vector3.SignedAngle(gunUp, wantUp, axis), axis) * weapon.rotation;
 
         weapon.position += palmPoint - gunGrip.position;
+
+        // THE DISTANCE IS SOLVED FROM THE FRACTION, NOT PICKED. On-screen height = height / (2 d tan(fov/2)), so
+        // with the viewmodel camera's fov fixed, the distance is whatever makes the weapon read at the fraction
+        // we want. 0.35 of the frame height is a weapon that is unmistakably in the hands without covering the
+        // street behind it. Both numbers are printed, so the arithmetic is visible rather than assumed.
+        if (PoseInCode && vmCam != null)
+        {
+            float gunH = Mathf.Max(0.05f, WeaponBounds().size.y);
+            float half = VmFov * 0.5f * Mathf.Deg2Rad;
+            float d = gunH / (2f * Mathf.Tan(half) * WeaponFrameFraction);
+            HandForward = Mathf.Clamp(d, 0.25f, 5f);
+            if (AdsForward > HandForward) AdsForward = HandForward;
+            PoseArms();
+            PlaceHand();
+            float frac = gunH / (2f * Mathf.Max(0.01f, HandForward) * Mathf.Tan(half));
+            Debug.Log("FPARMS: weapon height " + gunH.ToString("F3") + " m, fov " + VmFov.ToString("F0")
+                    + " -> hand at " + HandForward.ToString("F3") + " m for a " + (frac * 100f).ToString("F1")
+                    + "% frame height (wanted " + (WeaponFrameFraction * 100f).ToString("F0") + "%)");
+        }
         handToGrip = Vector3.Distance(palmPoint, gunGrip.position);
         wristToGrip = Vector3.Distance(rightHand.position, gunGrip.position);
         gripSource = palmBone != null ? "palm " + palmBone.name + " blend " + PalmBlend.ToString("F2") : "wrist + forward 0.07 m";
