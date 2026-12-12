@@ -595,6 +595,12 @@ public class FPArmsRig : MonoBehaviour
                     perps.Add(Vector3.ProjectOnPlane(w - A, axis).magnitude);
                 }
             }
+            // A VERTEX THAT IS NOT ON THE LIMB IS NOT ITS THICKNESS. With the arm hanging beside the hip, the
+            // band along the forearm passes straight through the thigh and the pelvis, and the measurement
+            // read 0.607 m for a forearm: six times a human one. Nothing that belongs to an arm is 0.15 m from
+            // the bone's own line, so the band is cut to that radius before the percentile is taken - the
+            // percentile then does its real job, which is dropping the last few millimetres of sleeve.
+            for (int i = perps.Count - 1; i >= 0; i--) if (perps[i] > 0.15f) perps.RemoveAt(i);
             if (perps.Count < 8) return -1f;
             perps.Sort();
             int idx = Mathf.Clamp(Mathf.RoundToInt(perps.Count * 0.90f) - 1, 0, perps.Count - 1);
@@ -748,19 +754,29 @@ public class FPArmsRig : MonoBehaviour
         if (gunAxis.sqrMagnitude < 1e-6f) gunAxis = gunMuzzle.position - gunGrip.position;
         if (gunAxis.sqrMagnitude < 1e-6f) { problems.Add("the weapon's muzzle and centre are the same point"); return; }
 
+        // THE MODEL'S OWN SCALE IS APPLIED HERE, NOT ON A PARENT. The rifle measured 79.56 m in the smoke run
+        // because this code refused to shrink anything below a fifth of its size - the guard was there to stop
+        // an enlarging bug, and it turned a 100x-too-big model into a weapon that stayed 100x too big. A rifle
+        // is 0.6-1.0 m whatever the file says, so the scale is whatever makes this one 0.88 m and the result is
+        // asserted rather than assumed.
         Bounds wb = WeaponBounds();
         float len = LongestExtent(wb, out int ax);
         if (len > 0.001f)
         {
-            float k = Mathf.Min(1f, 0.88f / len);
-            if (k < 0.99f && k > 0.2f)
+            float k = 0.88f / len;
+            if (Mathf.Abs(k - 1f) > 0.01f)
             {
                 weapon.localScale *= k;
-                Debug.Log("FPARMS: weapon measured " + len.ToString("F3") + " m long, scaled down by " + k.ToString("F3") + " to a 0.88 m rifle");
+                Debug.Log("FPARMS: weapon measured " + len.ToString("F3") + " m long, scaled by " + k.ToString("F4") + " to a 0.88 m rifle");
                 gunAxis = gunMuzzle.position - gunGrip.position;
             }
-            else Debug.Log("FPARMS: weapon measured " + len.ToString("F3") + " m long, left as it is");
         }
+        Bounds wbAfter = WeaponBounds();
+        float lenAfter = LongestExtent(wbAfter, out int axAfter);
+        Debug.Log("FPARMS: weapon longest axis after scaling " + lenAfter.ToString("F3") + " m on " + ((char)('X' + axAfter)) + ", world bounds " + wbAfter.size.ToString("F3") + " m");
+        WeaponLength = lenAfter;
+        if (lenAfter < 0.60f || lenAfter > 1.00f)
+            problems.Add("the weapon's longest axis is " + lenAfter.ToString("F3") + " m after scaling, a rifle is 0.6-1.0 m");
 
         weapon.rotation = Quaternion.FromToRotation(gunAxis.normalized, axis) * weapon.rotation;
         Vector3 gunUp = Vector3.ProjectOnPlane(weapon.up, axis);
@@ -963,6 +979,7 @@ public class FPArmsRig : MonoBehaviour
     // instead of waiting for a frame, because an edit-mode smoke run has no Update loop: it proves the model
     // moves the weapon by the amount the code claims, which a still frame cannot.
     public WeaponSway Sway;
+    public float WeaponLength = -1f;   // metres, longest axis of the weapon after its own scale is applied
 
     // THE PROPORTIONS, PRINTED BEFORE ANY FRAME. The risk in taking the character from one source and the
     // clips from another is that the pose is authored for different bones: a longer forearm, a narrower

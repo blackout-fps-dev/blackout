@@ -72,7 +72,13 @@ public sealed class BlackoutTitleScreen : MonoBehaviour
         int index = SceneUtility.GetBuildIndexByScenePath(GameScene);
         if (index < 0)
         {
-            Debug.LogError("BLACKOUT: Fps.unity missing from the build scenes.");
+            // NO SCENE TO LOAD, SO DO NOT DEAD-END. Neither Fps.unity nor BlackoutTitle.unity exists in this
+            // branch, so this method could never get past its own guard: the title showed and Start did
+            // nothing. The game boots inside one scene and draws its menu from the St.Menu state, so the
+            // title's job is to hand over to that state, not to load a file that is not there.
+            Debug.Log("BLACKOUT: no game scene in the build settings; the title hands over to the menu state in place");
+            startedFromTitle = true;
+            gameObject.SetActive(false);
             return;
         }
         loading = true;
