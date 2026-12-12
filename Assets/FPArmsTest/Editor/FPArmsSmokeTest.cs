@@ -45,6 +45,14 @@ public static class FPArmsSmokeTest
 
             var cam = go.GetComponentInChildren<Camera>(true);
             if (cam == null) { Console.Out.WriteLine("SMOKE FAILED: no camera in the scene"); EditorApplication.Exit(1); return; }
+            // THE GATE MEASURES WHAT THE VIEWMODEL CAMERA SEES, because that is what the player sees of the weapon.
+            var vmCam = rig.ViewCamera;
+            if (vmCam != null && vmCam != cam)
+            {
+                cam = vmCam;
+                log.AppendLine("SMOKE measuring against the viewmodel camera: fov " + cam.fieldOfView.ToString("F0")
+                             + ", near " + cam.nearClipPlane.ToString("F2") + " m");
+            }
 
             float gw, gh, bw, bh;
             var gun = GameObject.Find("FP_Weapon");

@@ -50,13 +50,13 @@ public static class FPArmsShots
 
             // idle, at the hip field of view the rig starts with
             rig.PoseForShot(false);
-            if (!Shoot(cam, "idle", cam.fieldOfView, log)) failures++; else shots++;
+            if (!Shoot(cam, rig.ViewCamera, "idle", cam.fieldOfView, log)) failures++; else shots++;
 
             // aiming down the sights: the fov narrows AND the arm comes to the middle. Setting only the fov is
             // what left the aiming frame empty - a narrower fov magnifies the picture around its centre, so a
             // weapon sitting low and right leaves the frame entirely.
             rig.PoseForShot(true);
-            if (!Shoot(cam, "ads", cam.fieldOfView, log)) failures++; else shots++;
+            if (!Shoot(cam, rig.ViewCamera, "ads", cam.fieldOfView, log)) failures++; else shots++;
         }
         catch (Exception e)
         {
@@ -71,7 +71,7 @@ public static class FPArmsShots
         EditorApplication.Exit(failures == 0 ? 0 : 1);
     }
 
-    static bool Shoot(Camera cam, string label, float fov, StringBuilder log)
+    static bool Shoot(Camera cam, Camera vmCam, string label, float fov, StringBuilder log)
     {
         RenderTexture rt = null;
         RenderTexture prev = cam.targetTexture;
@@ -88,8 +88,12 @@ public static class FPArmsShots
             rt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
             rt.antiAliasing = 1;
             rt.Create();
+            // TWO CAMERAS, ONE PICTURE. The world camera draws the street and the target; the viewmodel camera
+            // draws the arms and the weapon over it with a depth clear, exactly as it does in the player.
             cam.targetTexture = rt;
+            if (vmCam != null) vmCam.targetTexture = rt;
             cam.Render();
+            if (vmCam != null) vmCam.Render();
 
             RenderTexture.active = rt;
             var tex = new Texture2D(W, H, TextureFormat.RGB24, false, false);
@@ -136,6 +140,7 @@ public static class FPArmsShots
         finally
         {
             cam.targetTexture = prev;
+            if (vmCam != null) vmCam.targetTexture = null;
             cam.aspect = prevAspect;
             cam.fieldOfView = prevFov;
             RenderTexture.active = null;

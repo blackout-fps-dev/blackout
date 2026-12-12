@@ -63,7 +63,16 @@ public class FPArmsRig : MonoBehaviour
     // Set this false to go back to the clip path; the controller is still built either way.
     public bool PoseInCode = true;
 
-    Camera cam;
+    // THE VIEWMODEL HAS ITS OWN CAMERA. A world camera and a weapon cannot share one projection: the world needs
+    // a wide field of view and a near plane far enough out to keep walls from clipping, and the weapon needs a
+    // narrow one with its near plane almost at the lens. Rendering the arms through the world camera is what made
+    // a 0.88 m rifle at 0.40 m read as a slab across the screen. So a second camera hangs off the first: its own
+    // fov, its own near plane, depth-only clear, and a culling mask of the viewmodel layer and nothing else.
+    public float VmFov = 50f, VmNear = 0.01f, VmFar = 10f;
+    public const int VMLayer = 30;
+
+    Camera cam, vmCam;
+    public Camera ViewCamera { get { return vmCam != null ? vmCam : cam; } }
     GameObject soldier;
     Animator anim;
     Transform weapon, gunGrip, gunMuzzle, rightHand, head;
@@ -87,6 +96,21 @@ public class FPArmsRig : MonoBehaviour
         if (cam == null) { problems.Add("no camera in the scene"); return; }
         cam.nearClipPlane = NearClip;
         cam.fieldOfView = HipFov;
+
+        var vmGo = new GameObject("VM Cam");
+        vmGo.transform.SetParent(cam.transform, false);
+        vmCam = vmGo.AddComponent<Camera>();
+        vmCam.clearFlags = CameraClearFlags.Depth;
+        vmCam.cullingMask = 1 << VMLayer;
+        vmCam.fieldOfView = VmFov;
+        vmCam.nearClipPlane = VmNear;
+        vmCam.farClipPlane = VmFar;
+        vmCam.depth = cam.depth + 1;
+        vmCam.allowHDR = false;
+        vmCam.allowMSAA = false;
+        cam.cullingMask &= ~(1 << VMLayer);
+        Debug.Log("FPARMS: viewmodel camera fov " + VmFov.ToString("F0") + ", near " + VmNear.ToString("F2")
+                + " m, layer " + VMLayer + "; the world camera no longer draws that layer");
 
         var key = new GameObject("Key").AddComponent<Light>();
         key.type = LightType.Directional; key.intensity = 1.1f; key.color = new Color(1f, 0.96f, 0.90f);
@@ -215,6 +239,7 @@ public class FPArmsRig : MonoBehaviour
         if (prefab == null) { problems.Add("no viewmodel mesh in Resources at all"); return; }
         soldier = Instantiate(prefab);
         soldier.name = "FP_Soldier";
+        SetLayer(soldier, VMLayer);
         soldier.transform.SetParent(cam.transform, false);
         soldier.transform.localPosition = Vector3.zero;
         soldier.transform.localRotation = Quaternion.identity;
@@ -358,6 +383,13 @@ public class FPArmsRig : MonoBehaviour
             + ", near " + NearClip.ToString("F2") + " m");
     }
 
+    static void SetLayer(GameObject go, int layer)
+    {
+        if (go == null) return;
+        go.layer = layer;
+        foreach (Transform t in go.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = layer;
+    }
+
     // A BONE BY HUMAN NAME, OR BY ITS OWN NAME WHEN THE RIG IS GENERIC. Humanoid first because that is the
     // precise mapping; the name list second because a generic arms rig has no human mapping at all.
     public static Transform Bone(Animator a, HumanBodyBones b, params string[] names)
@@ -408,7 +440,7 @@ public class FPArmsRig : MonoBehaviour
     public Vector3 HandPoint(float depth, float atX, float atY)
     {
         if (cam == null) cam = GetComponentInChildren<Camera>(true);
-        float fov = cam != null ? cam.fieldOfView : HipFov;
+        float fov = vmCam != null ? vmCam.fieldOfView : (cam != null ? cam.fieldOfView : HipFov);
         float halfH = depth * Mathf.Tan(fov * 0.5f * Mathf.Deg2Rad);
         float halfW = halfH * TargetAspect;
         return new Vector3((atX - 0.5f) * 2f * halfW, (atY - 0.5f) * 2f * halfH, depth);
@@ -595,6 +627,7 @@ public class FPArmsRig : MonoBehaviour
     {
         aim = ads ? 1f : 0f;
         if (cam != null) cam.fieldOfView = Mathf.Lerp(HipFov, AdsFov, aim);
+        if (vmCam != null) vmCam.fieldOfView = Mathf.Lerp(VmFov, VmFov * 0.75f, aim);
         ApplyAimOffset();
     }
 
@@ -605,6 +638,7 @@ public class FPArmsRig : MonoBehaviour
         if (prefab == null) { problems.Add("ViewmodelTest/gun_rifle_ak47_akm is not in Resources"); return; }
         var go = Instantiate(prefab, rightHand, false);
         go.name = "FP_Weapon";
+        SetLayer(go, VMLayer);
         weapon = go.transform;
         gunRenders = weapon.GetComponentsInChildren<Renderer>(true);
         foreach (var c in weapon.GetComponentsInChildren<Collider>(true)) c.enabled = false;
