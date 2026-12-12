@@ -228,7 +228,7 @@ public static class FPArmsBuild
         }
         if (best == null) Debug.LogWarning("FPARMS: " + path + " holds " + string.Join(", ", names.ToArray()) + " and no AnimationClip");
         else Debug.Log("FPARMS: clip " + file + " -> " + best.name + " " + best.length.ToString("F2") + "s humanoid " + best.isHumanMotion
-                     + ", curves " + best.GetCurveBindings().Length);
+                     + ", curves " + UnityEditor.AnimationUtility.GetCurveBindings(best).Length);
         return best;
     }
 
