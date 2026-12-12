@@ -544,7 +544,11 @@ public class FPArmsRig : MonoBehaviour
             float L = axis.magnitude;
             bool blob = L < 1e-3f;
             if (!blob) axis /= L;
-            float maxPerp = 0f; int used = 0;
+            // THE 90TH PERCENTILE, NOT THE MAXIMUM. The maximum in the band was 0.872 m on this mesh: one stray
+            // vertex from the shoulder or the torso, projected onto the forearm's line, is far enough out to be
+            // read as the arm's thickness, and the whole mesh then scaled to a fifth of its size. The spread of
+            // the band is what matters, so the outliers are dropped by taking a percentile.
+            var perps = new System.Collections.Generic.List<float>();
             for (int i = 0; i < verts.Length; i++)
             {
                 Vector3 w = t.TransformPoint(verts[i]);
@@ -552,19 +556,19 @@ public class FPArmsRig : MonoBehaviour
                 {
                     float d = Vector3.Distance(w, A);
                     if (d > 0.12f) continue;
-                    if (d > maxPerp) maxPerp = d;
-                    used++;
+                    perps.Add(d);
                 }
                 else
                 {
                     float proj = Vector3.Dot(w - A, axis);
                     if (proj < band0 * L || proj > band1 * L) continue;
-                    float perp = Vector3.ProjectOnPlane(w - A, axis).magnitude;
-                    if (perp > maxPerp) maxPerp = perp;
-                    used++;
+                    perps.Add(Vector3.ProjectOnPlane(w - A, axis).magnitude);
                 }
             }
-            return used > 4 ? maxPerp * 2f : -1f;
+            if (perps.Count < 8) return -1f;
+            perps.Sort();
+            int idx = Mathf.Clamp(Mathf.RoundToInt(perps.Count * 0.90f) - 1, 0, perps.Count - 1);
+            return perps[idx] * 2f;
         }
         finally { UnityEngine.Object.DestroyImmediate(mesh); }
     }
