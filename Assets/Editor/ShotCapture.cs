@@ -50,7 +50,8 @@ public static class ShotCapture
             SessionState.SetBool(ACTIVE, true);
             bool probe = System.Environment.GetEnvironmentVariable("FPS_PROBE") == "1";
             bool trailer = System.Environment.GetEnvironmentVariable("BLACKOUT_TRAILER") == "1";
-            seq = trailer ? ShotsThenTrailer() : (probe ? ProbePass() : Sequence());
+            bool walk = System.Environment.GetEnvironmentVariable("BLACKOUT_WALK") == "1";
+            seq = walk ? WalkPass() : (trailer ? ShotsThenTrailer() : (probe ? ProbePass() : Sequence()));
             t0 = EditorApplication.timeSinceStartup;
             EditorApplication.update += Tick;
             Debug.Log("SHOTS: entering play mode");
@@ -851,6 +852,95 @@ public static class ShotCapture
         dst.SetPixels(src.GetPixels(ax, ay, w, h));
         dst.Apply();
         return dst;
+    }
+
+    // THE WALKTHROUGH: a few seconds of the built scene from the player's own camera, walking, then one
+    // still with that same camera pointed down at the hands. The still is not chosen for how it looks: it
+    // is the view a player has when he looks at his own arms, which is the view he has been reporting.
+    static IEnumerator WalkPass()
+    {
+        int n = 0;
+        while (!Application.isPlaying)
+        {
+            n++;
+            if (n > 1200) { Debug.LogWarning("SHOTS: play mode never started"); yield break; }
+            yield return null;
+        }
+        n = 0;
+        while (!FpsGame.Ready)
+        {
+            n++;
+            if (n > 6000) { Debug.LogWarning("SHOTS: the game never finished booting"); yield break; }
+            yield return null;
+        }
+        if (game == null) game = Object.FindFirstObjectByType<FpsGame>();
+        if (game == null) { Debug.LogWarning("SHOTS: no game"); yield break; }
+
+        // night, as the story has it: the map's own lights, the night pass on
+        try { if (!FpsGame.NightFxOn) FpsGame.ToggleNightFx(); } catch (System.Exception e) { Debug.LogWarning("SHOTS: night " + One(e)); }
+        try { game.CapPlay(); } catch (System.Exception e) { Debug.LogWarning("SHOTS: play " + One(e)); }
+        foreach (var f in Frames(75)) yield return null;
+
+        var cam = game.CapCam != null ? game.CapCam.GetComponent<Camera>() : null;
+        if (cam == null) { Debug.LogWarning("SHOTS: no capture camera"); yield break; }
+
+        const int FPS = 30, SECONDS = 6, CW = 1280, CH = 720;
+        Directory.CreateDirectory("Shots/walk");
+        int saved = Time.captureFramerate;
+        Time.captureFramerate = FPS;
+        var rt = new RenderTexture(CW, CH, 24, RenderTextureFormat.ARGB32);
+        var tex = new Texture2D(CW, CH, TextureFormat.RGB24, false);
+        float yaw0 = game.CapYaw;
+        int written = 0;
+
+        for (int i = 0; i < FPS * SECONDS; i++)
+        {
+            float t = i / (float)FPS;
+            // walking forward with a slow look across the room, which is what a player does in a station
+            game.CapInput(true, true, 0f, false);
+            game.CapLook(yaw0 + Mathf.Sin(t * 0.55f) * 14f, 2f - t * 1.2f);
+            yield return null;
+            try
+            {
+                cam.targetTexture = rt;
+                cam.Render();
+                RenderTexture.active = rt;
+                tex.ReadPixels(new Rect(0, 0, CW, CH), 0, 0);
+                tex.Apply();
+                cam.targetTexture = null;
+                RenderTexture.active = null;
+                File.WriteAllBytes("Shots/walk/f" + written.ToString("D4") + ".png", tex.EncodeToPNG());
+                written++;
+            }
+            catch (System.Exception e) { Debug.LogWarning("SHOTS: walk frame failed " + e.Message); }
+        }
+        game.CapInput(false, false, 0f, false);
+        Debug.Log("SHOTS: walk wrote " + written + " frames at " + FPS + " fps on " + Level.Name);
+
+        // THE HAND STILL. Same build, same map, same night, the camera turned down at the arms and the
+        // weapon. If the extra hand is still there it is in this picture, because this is where it lives.
+        game.CapInput(true, false, 0f, false);
+        foreach (var f in Frames(6)) yield return null;
+        game.CapLook(yaw0, -58f);
+        foreach (var f in Frames(10)) yield return null;
+        try
+        {
+            cam.targetTexture = rt;
+            cam.Render();
+            RenderTexture.active = rt;
+            tex.ReadPixels(new Rect(0, 0, CW, CH), 0, 0);
+            tex.Apply();
+            cam.targetTexture = null;
+            RenderTexture.active = null;
+            File.WriteAllBytes("Shots/walk/hand.png", tex.EncodeToPNG());
+            Debug.Log("SHOTS: hand still written on " + Level.Name);
+        }
+        catch (System.Exception e) { Debug.LogWarning("SHOTS: hand still failed " + e.Message); }
+
+        Time.captureFramerate = saved;
+        Object.DestroyImmediate(tex);
+        rt.Release();
+        Debug.Log("SHOTS: walkthrough done");
     }
 
     static IEnumerator VideoPass(Vector3 st, float yaw0)
