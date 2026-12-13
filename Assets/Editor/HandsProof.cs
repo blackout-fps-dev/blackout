@@ -138,6 +138,11 @@ public static class HandsProof
                 // first frame of a correction
                 Pump(rig, 3);
                 if (Shoot(cam, label, log)) shots++; else fails++;
+                // AND A THREE-QUARTER VIEW, BECAUSE THE FIRST-PERSON FRAME HIDES THE ANSWER. From the eye
+                // the receiver is between the camera and the right hand, so a picture that looks right can
+                // still be a hand floating a hand's width off the grip. This camera stands behind the right
+                // shoulder and looks down at the hands, where the grip is the middle of the picture.
+                if (ShootThreeQuarter(cam, label + "_grip", log)) shots++; else fails++;
                 if (w != null)
                 {
                     rig.ReleaseWeapon();
@@ -194,6 +199,26 @@ public static class HandsProof
             if (anim != null) anim.Update(0.033f);
             if (lu != null) { try { lu.Invoke(rig, null); } catch (TargetInvocationException e) { Debug.LogWarning("HANDS PROOF: LateUpdate threw " + e.InnerException); } }
         }
+    }
+
+    static bool ShootThreeQuarter(Camera cam, string label, StringBuilder log)
+    {
+        var go = new GameObject("ProofThreeQuarter");
+        var tp = go.AddComponent<Camera>();
+        tp.fieldOfView = 40f;
+        tp.nearClipPlane = 0.01f;
+        tp.farClipPlane = 60f;
+        tp.clearFlags = CameraClearFlags.SolidColor;
+        tp.backgroundColor = cam.backgroundColor;
+        Vector3 eye = cam.transform.position;
+        Vector3 fwd = cam.transform.forward, right = cam.transform.right, up = cam.transform.up;
+        // the viewmodel is a third of life size and a third of a metre out, so this camera is at arm's
+        // length from the hands, not a metre
+        tp.transform.position = eye + right * 0.30f - fwd * 0.16f + up * 0.10f;
+        tp.transform.LookAt(eye + fwd * 0.26f - up * 0.10f);
+        bool ok = Shoot(tp, label, log);
+        UnityEngine.Object.DestroyImmediate(go);
+        return ok;
     }
 
     static bool Shoot(Camera cam, string label, StringBuilder log)
