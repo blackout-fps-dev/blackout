@@ -58,6 +58,9 @@ public class CarGame : MonoBehaviour
     Vector3 camPos, camVel;
 
     Texture2D white;
+    // what the screen says when the car is not there: the boot error, or where the car and the
+    // camera actually are. A phone with no log cable is the only place this can be read.
+    string bootErr = "";
 
     // ================================================================ start-up
     void Awake()
@@ -70,13 +73,33 @@ public class CarGame : MonoBehaviour
         white.SetPixel(0, 0, Color.white);
         white.Apply();
 
-        BuildWorld();
-        BuildCar();
-        BuildCamera();
-        BuildAudio();
-        ResetCar();
+        // NOTHING HERE MAY FAIL SILENTLY. A missing material or a missing sky used to throw out of Awake,
+        // and the app then opened to an empty frame with no car and no way to tell why. The message is
+        // kept and drawn on the screen, so the phone itself says what went wrong.
+        try
+        {
+            BuildWorld();
+            BuildCar();
+            BuildCamera();
+            BuildAudio();
+            ResetCar();
+            // AND IF THE CAMERA IS NOT LOOKING AT THE CAR, IT IS PUT THERE. A camera that starts away
+            // from the car is indistinguishable from a car that was never built.
+            if (cam != null && rb != null && Vector3.Distance(cam.transform.position, rb.position) > 20f)
+            {
+                cam.transform.position = rb.position - rb.transform.forward * 6.5f + Vector3.up * 2.4f;
+                cam.transform.rotation = Quaternion.LookRotation((rb.position + Vector3.up * 1.1f) - cam.transform.position, Vector3.up);
+                camPos = cam.transform.position;
+                Debug.Log("CARTEST: camera was away from the car and was snapped to it");
+            }
+            Debug.Log("CARTEST: ready, scene built, " + gameObject.scene.name);
+        }
+        catch (System.Exception e)
+        {
+            bootErr = e.GetType().Name + ": " + e.Message;
+            Debug.LogError("CARTEST: boot failed " + bootErr + "\n" + e.StackTrace);
+        }
         hintTime = 9f;
-        Debug.Log("CARTEST: ready, scene built, " + gameObject.scene.name);
     }
 
     // ================================================================ the street
@@ -677,6 +700,19 @@ public class CarGame : MonoBehaviour
         Rect autoRect = new Rect(W - R * 2.95f, H - R * 1.0f, R * 1.25f, R * 0.72f);
 
         var accent = new Color(0.85f, 0.12f, 0.14f, 0.95f);
+
+        // THE ONE LINE THAT SAYS WHAT HE IS LOOKING AT. If the car is missing this names the reason
+        // instead of leaving it to a screenshot and a guess: a boot error, no car object, or the car's
+        // position against the camera's.
+        string diag = bootErr.Length > 0 ? "BOOT FAILED - " + bootErr
+            : rb == null ? "NO CAR BUILT"
+            : "car " + rb.position.x.ToString("0.0") + "," + rb.position.y.ToString("0.0") + "," + rb.position.z.ToString("0.0")
+              + "   cam " + (cam != null ? cam.transform.position.x.ToString("0.0") + "," + cam.transform.position.y.ToString("0.0") + "," + cam.transform.position.z.ToString("0.0") : "none")
+              + "   apart " + (cam != null ? Vector3.Distance(cam.transform.position, rb.position).ToString("0.0") + " m" : "-")
+              + "   " + Mathf.RoundToInt(Mathf.Abs(fwdSpeed) * 3.6f) + " km/h";
+        Fill(new Rect(0f, 0f, W, R * 0.62f), new Color(0f, 0f, 0f, 0.45f));
+        Label(diag, new Rect(R * 0.25f, R * 0.08f, W - R * 0.5f, R * 0.46f), Mathf.RoundToInt(H * 0.024f),
+              bootErr.Length > 0 ? new Color(1f, 0.35f, 0.3f) : new Color(0.8f, 0.85f, 0.9f), TextAnchor.MiddleLeft, false);
 
         // speed, big, bottom left
         float kmh = Mathf.Abs(fwdSpeed) * 3.6f;

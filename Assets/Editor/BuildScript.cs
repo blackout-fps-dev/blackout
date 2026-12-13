@@ -830,6 +830,32 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
 
     public static void BuildAndroid()
     {
+        // THE CAR BRANCH BUILDS THE CAR SCENE. This entry point built the title and game scenes no matter
+        // what CarPrototypeBuild said, so car-test-v1 produced an apk with the right package id and the
+        // wrong app inside it: BLACKOUT opened, there was nothing to drive, and nothing in the build log
+        // said so. The scenes come from what CarPrototypeBuild.Prepare just wrote into the build settings,
+        // so the two can never disagree about which scene is in the apk.
+        if (CarPrototypeBuild.Enabled)
+        {
+            CarPrototypeBuild.Prepare();
+            var carScenes = new System.Collections.Generic.List<string>();
+            foreach (var sc in EditorBuildSettings.scenes) if (sc.enabled) carScenes.Add(sc.path);
+            if (carScenes.Count == 0) carScenes.Add("Assets/Scenes/CarTest.unity");
+            Directory.CreateDirectory("Builds");
+            var carOptions = new BuildPlayerOptions
+            {
+                scenes = carScenes.ToArray(),
+                locationPathName = "Builds/FpsPrototype.apk",
+                target = BuildTarget.Android,
+                options = BuildOptions.None
+            };
+            Debug.Log("CARTEST: building " + string.Join(", ", carScenes.ToArray()) + " as "
+                      + PlayerSettings.GetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Android));
+            BuildReport carReport = BuildPipeline.BuildPlayer(carOptions);
+            Debug.Log("BUILD RESULT: " + carReport.summary.result + " size=" + carReport.summary.totalSize);
+            EditorApplication.Exit(carReport.summary.result == BuildResult.Succeeded ? 0 : 1);
+            return;
+        }
         Prepare();
         BuildStreetBlock();
         Directory.CreateDirectory("Builds");
