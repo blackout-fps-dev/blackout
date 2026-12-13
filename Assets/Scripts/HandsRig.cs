@@ -1001,7 +1001,8 @@ public class HandsRig : MonoBehaviour
                     // from below, so the fallback point is dropped by the handguard's radius along the
                     // rifle's own down axis. On the axis itself the solve pulled the arm into the barrel
                     // and the hand read as open air beside the gun.
-                    Vector3 upLocalNow = rifleBody.InverseTransformDirection(up0).normalized;
+                    // rifLocalUp is the same axis in the rifle bone's own frame, set by BindSights just above
+                    Vector3 upLocalNow = rifLocalUp.sqrMagnitude > 1e-8f ? rifLocalUp.normalized : Vector3.up;
                     supportLocal = onAxis - upLocalNow * 0.045f;
                     Log("HANDS: authored left grip off the barrel by " + offAxis.ToString("F2")
                         + " m, using the handguard point instead, 0.045 m under the bore");
