@@ -25,7 +25,7 @@ public static class PerfLog
     // the newest finished line, so a menu can show what was last measured
     public static string Last { get; private set; }
 
-    public static void Frame(float frameMs, string map, string where, int men)
+    public static void Frame(float frameMs, string map, string where, int men, int gui, int draws)
     {
         if (frameMs <= 0f) return;
         ms[at] = frameMs;
@@ -51,6 +51,7 @@ public static class PerfLog
                     + " low1=" + (lowMs > 0f ? (1000f / lowMs).ToString("F1") : "-")
                     + " worst=" + Mathf.RoundToInt(worstMs) + "ms"
                     + " gc0=" + gcPerSec + "/s"
+                    + " gui=" + gui + " dc=" + draws
                     + " frames=" + frames;
         Last = line;
         Debug.Log(line);

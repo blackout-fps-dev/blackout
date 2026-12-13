@@ -741,7 +741,11 @@ public class Human
                 : useAbu ? protoAbu : useJosh ? protoJosh : (useSoldier ? protoSoldier : proto);
         if (src == null) return null;
         if (!rigged) for (int i = 0; i < clips.Length; i++) if (clips[i] == null) return null;
-        int variant = rigged ? soldierSeq++ % 3 : 0;
+        // THE ENEMY BODY IS ONE LOOK, SO IT IS ONE SET OF MATERIALS. The three colour variants cycle so a
+        // squad is not eight identical clones, but they also triple the material count and stop a group
+        // batching: his decision is the same militia man for every one of them, so the enemy body always
+        // takes variant 0 and a squad of six shares the same materials.
+        int variant = (rigged && model != 6) ? soldierSeq++ % 3 : 0;
         var h = new Human(); h.root = parent; h.soldierMode = rigged; if (useAbu) h.ownClips = abuClips;
         var inst = UnityEngine.Object.Instantiate(src, parent, false); inst.name = "Visual";
         h.visual = inst.transform; h.visual.localPosition = Vector3.zero; h.visual.localRotation = Quaternion.identity; h.visual.localScale = Vector3.one;

@@ -202,14 +202,12 @@ public partial class FpsGame : MonoBehaviour
     readonly Vector3[] lastDeployPos = new Vector3[2];
     static int SquadFor(int preset)
     {
-        // he asked for more enemies and more teams, so the default is twelve soldiers on the field:
-        // six a side. The setting still moves it, down to eight total for a slow phone and up to
-        // fourteen for a fast one.
-        if (preset <= 0) return 4;
-        if (preset == 1) return 5;
-        if (preset == 2) return 6;
-        if (preset == 3) return 7;
-        return 6;
+        // HIS DECISION, Dec 13: a stable thirty with six men who think beats twenty that do not and a
+        // game that stutters. The field is two teams of this plus the police, so three a side is eight
+        // men and two a side is six. It goes up only when the frame rate holds, which is a measurement,
+        // not a hope: the PERF lines carry the men count next to the frame rate.
+        if (preset <= 1) return 2;   // six on the field
+        return 3;                    // eight on the field
     }
     readonly int[] teamKills = new int[2];
     readonly int[] teamDown = new int[2];      // men lost since the squad last reformed
@@ -515,6 +513,7 @@ public partial class FpsGame : MonoBehaviour
         Debug.Log("SQUAD: preset=" + FpsSettings.preset + " perTeam=" + PerTeam + " police=" + PoliceCount + " on the field=" + (AllyCount + PerTeam));
         for (int i = 0; i < AllyCount + PerTeam; i++) SpawnEnemy(i);
         Debug.Log("SQUAD: squad=" + PerTeam + " police=" + PoliceCount + " allies=" + AllyCount + " rivals=" + PerTeam);
+        DrawCensus();
         // two of the player's side are the street police. They are not a new body: they are allies
         // whose post is fixed, so the squad, the spawn and the fight are all untouched.
         for (int i = 0, marked = 0; i < enemies.Count && marked < PoliceCount; i++)
@@ -919,6 +918,41 @@ public partial class FpsGame : MonoBehaviour
             + " sky=" + (RenderSettings.skybox != null) + " grade=" + (post != null && post.grade)
             + " bloom=" + (post != null ? post.bloom : -1));
     }
+    // WHERE THE FRAME'S DRAW CALLS COME FROM, counted instead of guessed. He saw 320 in an empty test
+    // room with boxes in it, which means the map is not the cost: this counts every enabled renderer,
+    // how many of those cast a shadow (each one is drawn twice), how many belong to the soldiers, and
+    // what the interface drew on the same frame.
+    void DrawCensus()
+    {
+        try
+        {
+            int men = 0, menR = 0;
+            for (int i = 0; i < enemies.Count; i++)
+            {
+                var e = enemies[i];
+                if (e == null || e.t == null) continue;
+                men++;
+                menR += e.t.GetComponentsInChildren<Renderer>(true).Length;
+            }
+            var all = UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None);
+            int on = 0, shadow = 0;
+            for (int i = 0; i < all.Length; i++)
+            {
+                var r = all[i];
+                if (r == null || !r.enabled) continue;
+                on++;
+                if (r.shadowCastingMode != UnityEngine.Rendering.ShadowCastingMode.Off) shadow++;
+            }
+            string line = "DRAWS: renderers enabled=" + on + " shadowCasters=" + shadow
+                        + " (each caster is drawn twice: once for the eye, once for the light)"
+                        + " soldiers=" + men + " men/" + menR + " renderers"
+                        + " gui=" + GuiDrawsLast + " drawcalls=" + DrawCalls;
+            Debug.Log(line);
+            try { BlackoutDiag.FileNote(line); } catch (Exception) { }
+        }
+        catch (Exception ex) { Debug.LogWarning("DRAWS: census failed " + ex.Message); }
+    }
+
     public Vector3 CapEnemy(int i) { return (i >= 0 && i < enemies.Count) ? enemies[i].t.position : Vector3.zero; }
 
     // how many men are still on their feet, which is the number the frame rate is measured against:
@@ -1960,9 +1994,10 @@ public partial class FpsGame : MonoBehaviour
         charRoots.Add(root);
         e.home = SpawnPoint(e.team, i);
         root.position = e.home;
-        // one man in four is a scout, one in four is armoured, the rest are ordinary riflemen, so
-        // every squad has all three on the field at once instead of twelve copies of one soldier
-        int kind = (i % 4) == 3 ? 2 : (i % 4) == 1 ? 1 : 0;
+        // ONE ENEMY, THE LIGHT ONE. His decision, Dec 13: the same militia man for all of them, no
+        // scout and no armoured variant, because every variant was another body, another set of
+        // materials and another draw. kind 0 is the plain rifleman, and the tint below is one colour.
+        int kind = 0;
         e.kind = kind;
         // the split is made per squad, not across the field, so each side has both characters in it
         int teamIdx = e.team == TeamPlayer ? i : i - AllyCount;
@@ -1977,8 +2012,12 @@ public partial class FpsGame : MonoBehaviour
             // the two sides are told apart at a glance. A body that is asked for and is not in the build
             // falls back to the SWAT soldier by itself.
             hm = Human.Create(root, Resources.Load<Material>("FpsMats/CharBody"), Resources.Load<Material>("FpsMats/CharEyes"), Resources.Load<Material>("FpsMats/CharBrow"),
-                TeamTint(e.team, i, kind),
-                Resources.Load<GameObject>((i % 4) == 2 ? "Models/Guns/Suomi_KP" : (i % 4) == 1 ? "Models/Guns/Shotgun" : "Models/Guns/M4A1"),
+                // one colour for every man on a side: four tints across a squad is four material sets
+                // and four times the state changes, for a difference nobody reads at range
+                TeamTint(e.team, 0, kind),
+                // one gun for the same reason: three weapon meshes across a squad is three sets of
+                // materials and three more draws for no gameplay difference
+                Resources.Load<GameObject>("Models/Guns/M4A1"),
                 EnemyBody);
         }
         catch (System.Exception ex) { Debug.LogWarning("Human fallback: " + ex.Message); hm = null; }
@@ -5958,7 +5997,10 @@ public partial class FpsGame : MonoBehaviour
         // PLAYTEST: the view used to move at the same speed whether a man was under the crosshair
         // or empty sky was. Old: yaw += d.x * k; pitch += d.y * k;
         float slow = AimSlow();
-        yaw += d.x * k * slow; pitch += d.y * k * slow;
+        // INVERT VERTICAL LOOK. The switch existed in the settings and nothing read it, so it moved the
+        // view the same way in both positions. One factor here, and the row is live.
+        float flip = FpsSettings.invertY ? -1f : 1f;
+        yaw += d.x * k * slow; pitch += d.y * k * slow * flip;
         lookDelta += d;
     }
 
@@ -7440,7 +7482,7 @@ public partial class FpsGame : MonoBehaviour
         BlackoutDiag.Frame(Time.unscaledDeltaTime * 1000f);
         // the frame rate, written down with the map and the men in it: every ten seconds one line, in
         // the steps file he can send from inside the game and in logcat
-        try { PerfLog.Frame(Time.unscaledDeltaTime * 1000f, Level.Name, state.ToString(), MenAlive); }
+        try { PerfLog.Frame(Time.unscaledDeltaTime * 1000f, Level.Name, state.ToString(), MenAlive, GuiDrawsLast, DrawCalls); }
         catch (Exception) { }
         // a frame that took a quarter of a second is a stall he will see as a freeze: name it, with the
         // state it happened in, in the log and in the file the diag writes
@@ -9300,14 +9342,25 @@ public partial class FpsGame : MonoBehaviour
     static readonly Color Accent = new Color(0.84f, 0.12f, 0.16f);
     static readonly Color Accent2 = new Color(1f, 0.30f, 0.22f);
     static readonly Color Panel = new Color(0.045f, 0.045f, 0.05f, 0.95f);
-    static readonly Color Ink = new Color(0.92f, 0.95f, 1f, 1f);
+    // INTERFACE CONTRAST was a slider nothing read. The interface draws its text in four inks, so the
+    // setting is applied at those four and nowhere else: above 1 they are pushed away from the
+    // background, below 1 they are pulled toward it.
+    static Color Contrasted(Color c)
+    {
+        float k = FpsSettings.contrast;
+        if (Mathf.Approximately(k, 1f)) return c;
+        return new Color(Mathf.Clamp01(0.5f + (c.r - 0.5f) * k), Mathf.Clamp01(0.5f + (c.g - 0.5f) * k),
+                         Mathf.Clamp01(0.5f + (c.b - 0.5f) * k), c.a);
+    }
+
+    static Color Ink { get { return Contrasted(new Color(0.92f, 0.95f, 1f, 1f)); } }
     // ---------------------------------------------------------------- crimson look
     // The approved menu art: near-black glass, one red accent, slanted buttons, small centred type.
     // Everything below is drawn from primitives so it scales to any phone instead of stretching a picture.
     static readonly Color CRed = new Color(0.78f, 0.09f, 0.12f);
-    static readonly Color CRedHot = new Color(0.96f, 0.18f, 0.16f);
-    static readonly Color CInk = new Color(0.94f, 0.95f, 0.97f);
-    static readonly Color CDim = new Color(1f, 1f, 1f, 0.52f);
+    static Color CRedHot { get { return Contrasted(new Color(0.96f, 0.18f, 0.16f)); } }
+    static Color CInk { get { return Contrasted(new Color(0.94f, 0.95f, 0.97f)); } }
+    static Color CDim { get { return Contrasted(new Color(1f, 1f, 1f, 0.52f)); } }
     static readonly Color CSlab = new Color(0.035f, 0.035f, 0.042f, 0.88f);
 
     static Matrix4x4 ShearAround(float k, Vector2 c)
@@ -9596,7 +9649,21 @@ public partial class FpsGame : MonoBehaviour
         StartCoroutine(WarmShaders());
     }
 
-    void Fill(Rect r, Color c) { var o = GUI.color; GUI.color = c; GUI.DrawTexture(r, white); GUI.color = o; }
+    // how many things the interface drew this frame: the HUD is IMGUI, and every label and every icon is
+    // its own draw. It is counted here because it is half of the draw-call question and nobody could
+    // answer it from the code before.
+    public static int GuiDraws { get; private set; }        // what this frame has drawn so far
+    public static int GuiDrawsLast { get; private set; }    // what the last finished frame drew
+    static int guiDrawsFrame = -1;
+    void CountGui()
+    {
+        if (guiDrawsFrame == Time.frameCount) return;
+        GuiDrawsLast = GuiDraws;
+        GuiDraws = 0;
+        guiDrawsFrame = Time.frameCount;
+    }
+
+    void Fill(Rect r, Color c) { CountGui(); GuiDraws++; var o = GUI.color; GUI.color = c; GUI.DrawTexture(r, white); GUI.color = o; }
     void RBox(Rect r, Color c, float rad) { GUI.DrawTexture(r, white, ScaleMode.StretchToFill, true, 0, c, Vector4.zero, new Vector4(rad, rad, rad, rad)); }
     void Icon(Rect r, string n, Color c) { var o = GUI.color; GUI.color = c; GUI.DrawTexture(r, FpsIcons.Get(n), ScaleMode.ScaleToFit, true); GUI.color = o; }
     // A GUIStyle carries its font size, and assigning fontSize marks that style dirty and asks the
@@ -9624,6 +9691,7 @@ public partial class FpsGame : MonoBehaviour
     }
     void Txt(Rect r, string s, GUIStyle st, int size, Color c, TextAnchor a)
     {
+        CountGui(); GuiDraws++;
         var u = AtSize(st, size);
         u.alignment = a; var o = u.normal.textColor; u.normal.textColor = c; GUI.Label(r, s, u); u.normal.textColor = o;
     }
@@ -9775,7 +9843,9 @@ public partial class FpsGame : MonoBehaviour
     }
     // arabic reads larger than latin at the same pixel size, so it gets a slightly smaller cut of the
     // same row instead of crowding the control beside it
-    int FS(float f) { return Mathf.Max(10, Mathf.RoundToInt(Screen.height * f * (Loc.Arabic ? 0.90f : 1f))); }
+    // FONT SIZE was a slider nothing read. It is applied here, which is the one place every screen in
+    // the game asks for a text size, so the row moves all of them and not a single label.
+    int FS(float f) { return Mathf.Max(10, Mathf.RoundToInt(Screen.height * f * (Loc.Arabic ? 0.90f : 1f) * FpsSettings.fontScale)); }
 
     bool UiBtn(Rect r, string label, string icon, bool accent)
     {
@@ -11089,8 +11159,9 @@ public partial class FpsGame : MonoBehaviour
         // ---------------------------------------------------------- access
         else if (tab == 4)
         {
-            Row(lx, y, Loc.L("COLOUR BLIND MODE")); int cb = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { Loc.L("OFF"), Loc.L("PROTAN"), Loc.L("DEUTAN"), Loc.L("TRITAN") }, FpsSettings.colorblind);
-            if (cb != FpsSettings.colorblind) { FpsSettings.colorblind = cb; changed = true; } y += rh * 1.14f;
+            // COLOUR BLIND MODE is not drawn: the switch was there and nothing in the game read it, so it
+            // changed a number and no pixel. A real one is a filter over the whole frame, which is a job
+            // of its own; until then the row is gone rather than looking live.
             Row(lx, y, Loc.L("FONT SIZE")); float fs2 = FpsSettings.fontScale;
             if (Slider(new Rect(cx, y, cw, rh * 0.8f), ref fs2, 0.8f, 1.5f, 41, Mathf.RoundToInt(fs2 * 100) + "%")) changed = true;
             FpsSettings.fontScale = fs2; y += rh * 1.14f;
