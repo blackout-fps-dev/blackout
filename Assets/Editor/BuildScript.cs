@@ -94,6 +94,36 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         EditorApplication.Exit(report.summary.result == BuildResult.Succeeded ? 0 : 1);
     }
 
+    // THE PERF LAB: its own package, its own scene, and never merged into the game. He asked for the four
+    // effects we called impossible to be tried and measured, not argued about: this apk carries them as
+    // switches with a counter, so each one is a pair of numbers on his own phone. Nothing here is in the
+    // game's build, and the game's build does not call this.
+    public static void BuildPerfLab()
+    {
+        AppId = "com.sostawy.perflab";
+        Prepare();
+        Directory.CreateDirectory("Assets/Scenes");
+        const string scenePath = "Assets/Scenes/PerfLab.unity";
+        var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        var go = new GameObject("PerfLab");
+        go.AddComponent<PerfLab>();
+        EditorSceneManager.SaveScene(scene, scenePath);
+        EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(scenePath, true) };
+        Debug.Log("PERFLAB: package " + PlayerSettings.GetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Android)
+                  + ", product " + PlayerSettings.productName + ", scene " + scenePath);
+        Directory.CreateDirectory("Builds");
+        var options = new BuildPlayerOptions
+        {
+            scenes = new[] { scenePath },
+            locationPathName = "Builds/PerfLab.apk",
+            target = BuildTarget.Android,
+            options = BuildOptions.None
+        };
+        BuildReport report = BuildPipeline.BuildPlayer(options);
+        Debug.Log("PERFLAB BUILD RESULT: " + report.summary.result + " size=" + report.summary.totalSize);
+        EditorApplication.Exit(report.summary.result == BuildResult.Succeeded ? 0 : 1);
+    }
+
     [InitializeOnLoadMethod]
     static void OnLoad()
     {
