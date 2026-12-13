@@ -752,6 +752,36 @@ public class HandsRig : MonoBehaviour
             }
             texInfo = "TEX arms " + MapName(skinTex) + " gun " + MapName(gunTex) + " SHADER NONE, opaque forced on " + fixedM;
         }
+        else if (vmShader != null)
+        {
+            // THE MODEL KEEPS THE MATERIALS IT SHIPPED WITH. The rig test loads this same .glb and draws it
+            // correctly on his phone with the materials that come inside the file, and the only difference
+            // between that build and this one was that the rig replaced them with a material it built from
+            // loose textures in Resources. The replacement is what drew white. So when the imported material
+            // has a working shader - which is the case in the player, because the glTF shaders are pinned -
+            // it is kept, and the rebuild below only runs for a slot that has no shader at all.
+            int kept = 0, forced = 0;
+            foreach (var r0 in inst.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r0 == null) continue;
+                bool isGun = IsRifleRenderer(r0);
+                var mats = r0.sharedMaterials;
+                if (mats == null || mats.Length == 0) mats = new Material[1];
+                for (int k = 0; k < mats.Length; k++)
+                {
+                    if (mats[k] != null && mats[k].shader != null) { kept++; continue; }
+                    var sub = new Material(vmShader);
+                    sub.name = isGun ? "GunFallback" : "SkinFallback";
+                    SetMap(sub, isGun ? gunMap : skinMap);
+                    Opaque(sub);
+                    mats[k] = sub; forced++;
+                }
+                r0.sharedMaterials = mats;
+                if (isGun) { if (gunShown == null) gunShown = r0; }
+                else if (armShown == null) armShown = r0;
+            }
+            texInfo = "TEX kept imported " + kept + ", built for empty slots " + forced + " shader " + vmShader.name;
+        }
         else
         {
             if (vmShader == null) vmShader = matAsset.shader;   // rescued by the asset
