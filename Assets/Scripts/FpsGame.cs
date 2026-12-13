@@ -1765,7 +1765,8 @@ public partial class FpsGame : MonoBehaviour
             // its arms whenever the arm solver binds - so the body drew a pair of arms while the rig drew a
             // pair of its own in front of the same camera. The body's arm bones are collapsed into the
             // shoulder, the same way the head is already cut.
-            if (HandsRig.RigTestMode && cc != null) PlayerBody.CollapseArmsNow(cc.transform);
+            if (HandsRig.RigTestMode && cc != null)
+                PlayerBody.CollapseArmsNow(cc.transform, handsRig != null ? handsRig.transform : null);
             // THE HAND CENSUS. That pass found 0 on his build, so the second hand is not on the player body
             // and this filter is looking in the wrong place. This lists every renderer in the scene whose
             // name or mesh says arm, hand, sleeve or glove, with its full path, whether it is enabled, and

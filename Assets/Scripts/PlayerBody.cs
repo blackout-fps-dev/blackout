@@ -305,31 +305,52 @@ public class PlayerBody : MonoBehaviour
     // same camera: two pairs of arms in one frame is the extra hand he keeps reporting, and the renderer
     // filter in FpsGame found none of it because the body is one skinned mesh with no "arm" in its name.
     // The bones are collapsed into the shoulder, the same way the head is cut, so the arms cannot draw.
-    public static int CollapseArmsNow(Transform playerRoot)
+    public static int CollapseArmsNow(Transform playerRoot, Transform keep)
     {
-        var visual = playerRoot;
+        // ONLY THE BODY VISUAL, AND NEVER FROM THE PLAYER ROOT. The first version fell back to the player
+        // root when the body visual was not found, and the hands rig hangs under that same root through the
+        // camera: so the rig's arms - the ones holding the weapon - were collapsed and the body's empty arms
+        // stayed on screen. That is the inversion he reported. If the body visual cannot be found, nothing is
+        // touched at all and the log says so.
+        PlayerBody pb = null;
         if (playerRoot != null)
         {
-            var pb = playerRoot.GetComponent<PlayerBody>();
-            if (pb != null && pb.h != null && pb.h.visual != null) visual = pb.h.visual;
+            pb = playerRoot.GetComponent<PlayerBody>();
+            if (pb == null) pb = playerRoot.GetComponentInParent<PlayerBody>();
+            if (pb == null) pb = playerRoot.GetComponentInChildren<PlayerBody>();
         }
-        if (visual == null) return 0;
+        var visual = (pb != null && pb.h != null) ? pb.h.visual : null;
+        if (visual == null)
+        {
+            Debug.Log("PLAYERBODY: no body visual found, so no arm was collapsed (the rig's arms are untouched)");
+            return 0;
+        }
+        if (keep != null && (visual == keep || visual.IsChildOf(keep)))
+        {
+            Debug.Log("PLAYERBODY: the body visual is under the hands rig, refusing to collapse it");
+            return 0;
+        }
         int before = 0;
         foreach (var b in visual.GetComponentsInChildren<Transform>(true))
         {
+            if (keep != null && (b == keep || b.IsChildOf(keep))) continue;      // the rig's own arms stay
             string n = b.name.ToLowerInvariant();
             if (n.Contains("arm") || n.Contains("hand") || n.Contains("thumb") || n.Contains("finger")) before++;
         }
-        CollapseArms(visual);
-        Debug.Log("PLAYERBODY: the body's arms are collapsed because the hands rig holds the weapon (" + before + " arm bones)");
+        CollapseArms(visual, keep);
+        Debug.Log("PLAYERBODY: the body's arms are collapsed because the hands rig holds the weapon (" + before
+                  + " arm bones in " + visual.name + ", the rig at " + (keep != null ? keep.name : "none") + " is untouched)");
         return before;
     }
 
-    static void CollapseArms(Transform visual)
+    static void CollapseArms(Transform visual) { CollapseArms(visual, null); }
+
+    static void CollapseArms(Transform visual, Transform keep)
     {
         int n = 0, heads = 0;
         foreach (var bone in visual.GetComponentsInChildren<Transform>(true))
         {
+            if (keep != null && (bone == keep || bone.IsChildOf(keep))) continue;
             string s = bone.name.ToLowerInvariant();
             if (s.Contains("shoulder")) continue;
             if (s.Contains("arm") || s.Contains("hand") || s.Contains("thumb") || s.Contains("finger")) { bone.localScale = Vector3.one * 0.001f; n++; }
