@@ -6,6 +6,7 @@ capture pass and the map the player walks are the same map.
     tools/story_map/kit.py            the geometry kit: boxes, rooms, stairs, doors, kit pieces
     tools/story_map/build_ostervik.py the map itself: OSTERVIK UNDERGROUND, chapter one
     tools/story_map/check_map.py      refuses a map whose walk goes through a wall
+    tools/story_map/plan_png.py      2D plan sheets straight from the JSON, for showing a level on paper
     tools/story_map/preview/          three.js preview renderer, for looking before a build
 
     Assets/Resources/Story/<id>.json  the built data (generated, committed)
@@ -65,6 +66,28 @@ frames come back.
 
 It draws the same JSON with three.js in headless Chrome. It is a look, not a capture: the video the
 user sees comes from the CI capture pass, which renders the real engine.
+
+## Light budget
+
+A story map authors its lights as data (the `points` array) and the game builds only a small pool of
+them, walked onto the nearest authored lights around the camera. Ostervik authors 76 and builds 12.
+The count is `StoryMapLights.Budget` in `Assets/Scripts/Story/StoryMapLights.cs`; set
+`StoryMapLights.Pooled = false` to build every authored light the old way.
+
+## Chunk seed (nothing reads it yet)
+
+Every box carries `cx`/`cz`, the 16 m cell it sits in, and the file carries `cells`, an index of
+`"cx,cz"` to box indices, plus `chunk: 16.0`. A 16 m cell is the unit MapKit already batches draw
+calls by, so it is the natural unit for loading a map in pieces later. The builder ignores these
+fields today, so the map is unchanged.
+
+## Plan sheets
+
+    python3 tools/story_map/plan_png.py ostervik_underground     # one PNG per level -> tools/story_map/plans
+    python3 tools/story_map/plan_png.py wadi_al_ramad tools/story_map/plans 26.4   # plus a section at y=26.4
+
+Top-down drawings read from the same JSON: floors filled, walls drawn, anchors called out, the capture
+route dashed, a scale bar and a title block with the real numbers.
 
 ## Capture pass
 

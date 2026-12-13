@@ -75,3 +75,6 @@ Assets/Resources/Models/Soldier/UAL1_Standard.fbx.meta
 
 # written at build time from the fbx by BuildScript.ExtractMixamoClips
 Assets/Resources/Mixamo/anim/
+
+# python bytecode from the story map tools
+__pycache__/

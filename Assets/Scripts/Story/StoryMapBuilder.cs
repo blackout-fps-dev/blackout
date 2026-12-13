@@ -103,13 +103,24 @@ public static class StoryMapBuilder
             for (int i = 0; i < d.lamps.Length; i++) MapKit.Lamp(d.lamps[i].x, d.lamps[i].z, d.lamps[i].h);
 
         if (d.points != null)
-            for (int i = 0; i < d.points.Length; i++)
+        {
+            if (StoryMapLights.Pooled)
             {
-                var p = d.points[i];
-                var l = MapKit.Point(new Vector3(p.p[0], p.p[1], p.p[2]), p.r, p.i, new Color(p.c[0], p.c[1], p.c[2]));
-                // one light in seven is on the flicker list, so a long dead level still moves
-                if (l != null && (i % 7) == 3) MapKit.Flicker.Add(l);
+                // a fixed pool that walks onto the nearest authored lights: 76 points, 12 lights
+                StoryMapLights.Attach(d.points);
             }
+            else
+            {
+                // fallback: every authored light built and left on, the way it was before the budget
+                for (int i = 0; i < d.points.Length; i++)
+                {
+                    var p = d.points[i];
+                    var l = MapKit.Point(new Vector3(p.p[0], p.p[1], p.p[2]), p.r, p.i, new Color(p.c[0], p.c[1], p.c[2]));
+                    // one light in seven is on the flicker list, so a long dead level still moves
+                    if (l != null && (i % 7) == 3) MapKit.Flicker.Add(l);
+                }
+            }
+        }
 
         if (d.spawns != null)
             for (int i = 0; i < d.spawns.Length; i++) MapKit.Spawn(d.spawns[i].x, d.spawns[i].z, d.spawns[i].y);
@@ -152,7 +163,9 @@ public static class StoryMapBuilder
                 Route.Add(new Vector3(d.route[i].p[0], d.route[i].p[1], d.route[i].p[2]));
 
         Debug.Log("STORYMAP " + d.id + ": boxes=" + d.boxes.Length + " doors=" + DistrictDoor.Count
-                  + " anchors=" + Anchors.Count + " route=" + Route.Count + " lights=" + (d.points == null ? 0 : d.points.Length));
+                  + " anchors=" + Anchors.Count + " route=" + Route.Count
+                  + " lightsAuthored=" + (d.points == null ? 0 : d.points.Length)
+                  + " lightsActive=" + StoryMapLights.LastActive);
         return MapKit.End();
     }
 

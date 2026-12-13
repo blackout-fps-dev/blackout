@@ -223,7 +223,19 @@ class Map:
         self.cars.append({"x": x, "z": z, "yaw": yaw, "k": key})
 
     def to_json(self):
+        # every box carries the 16 m cell it sits in, and the file carries the index of those
+        # cells: the seed for chunked loading (a cell is the unit MapKit already batches draw
+        # calls by), and nothing reads it yet, so the game is unchanged.
+        cells = {}
+        for i, b in enumerate(self.boxes):
+            x0, x1, _, _, z0, z1 = b["b"]
+            cx = int(math.floor(((x0 + x1) * 0.5) / 16.0))
+            cz = int(math.floor(((z0 + z1) * 0.5) / 16.0))
+            b["cx"] = cx
+            b["cz"] = cz
+            cells.setdefault("%d,%d" % (cx, cz), []).append(i)
         return {
+            "chunk": 16.0, "cells": cells,
             "id": self.id, "name": self.name,
             "playerStart": self.player_start, "playerYaw": self.player_yaw,
             "walkable": self.walkable, "floors": self.floors,
