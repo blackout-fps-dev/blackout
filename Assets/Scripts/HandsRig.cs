@@ -181,7 +181,12 @@ public class HandsRig : MonoBehaviour
     // is instantiated, its own camera node is put on the camera, its own animator plays its own clips, and
     // nothing else is built: no torso chain, no retarget, no procedural pose, no sight solve, no socket hold.
     // Set it to false to get the rebuilt rig back; nothing else reads it.
-    public const bool RigTestMode = true;
+    // OFF, to answer one question with a picture: was the viewmodel ever assembled for the game at all?
+    // On, this mode returns before scale normalization, grip, sight solve and retarget, so the model
+    // stands at the author's own scale with its own camera bone on our camera and nothing else. The
+    // walk capture now keeps a still at the walking pitch in both modes, so the answer is a frame and
+    // not an argument.
+    public const bool RigTestMode = false;
     float baseFov = 65f;
     // THE MOTION LAYER. It is applied to the rig's own root, never inside the model, so the rig test's
     // shape, weapon and scale are untouched: sway and bob with the feet, a damped recoil on every shot,
