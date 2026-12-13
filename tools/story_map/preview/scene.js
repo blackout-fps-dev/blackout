@@ -142,8 +142,8 @@ function placeCamera(pos, look) {
 
 window.__walk = (t) => {
   renderer.clippingPlanes = [];
-  scene.background = new THREE.Color(0x05070a);
-  renderer.setClearColor(0x05070a, 1);
+  scene.background = new THREE.Color(0x2c3a4d);
+  renderer.setClearColor(0x2c3a4d, 1);
   hemi.intensity = 1.15;
   amb.intensity = 2.1;
   sun.intensity = 0.45;

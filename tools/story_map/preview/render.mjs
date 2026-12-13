@@ -83,7 +83,7 @@ const browser = await puppeteer.launch({
 const page = await browser.newPage();
 page.on('pageerror', (e) => console.log('PAGE ERROR:', e.message));
 page.on('console', (m) => { if (m.type() === 'error') console.log('PAGE:', m.text()); });
-await page.setViewport({ width: 640, height: 360, deviceScaleFactor: 1 });
+await page.setViewport(mode === 'plan' ? { width: 1280, height: 720, deviceScaleFactor: 1 } : { width: 640, height: 360, deviceScaleFactor: 1 });
 await page.goto(`http://127.0.0.1:${port}/index.html`, { waitUntil: 'networkidle0' });
 await page.waitForFunction('window.__ready === true', { timeout: 60000 });
 
@@ -128,10 +128,14 @@ if (mode === 'video') {
   for (let i = 0; i < 6; i++) { await page.evaluate((tt) => window.__walk(tt), i * 0.4); await page.screenshot({ path: path.join(outDir, 'b2.jpg'), type: 'jpeg', quality: 92 }); }
   console.log('screenshot ms/frame', ((Date.now() - t) / 6).toFixed(0));
 } else if (mode === 'plan') {
-  const levels = await page.evaluate(() => window.__levels());
+  // plan <id> <levelY[,levelY...]>: the data's own levels by default, or the heights given
+  const given = (process.argv[4] || '').split(',').filter((v) => v.length > 0).map(Number);
+  const levels = given.length > 0
+    ? given.map((y, i) => ({ i, y, name: String(y) }))
+    : await page.evaluate(() => window.__levels());
   for (const lv of levels) {
     await page.evaluate((y) => window.__plan(y), lv.y);
-    const file = path.join(outDir, `plan_${lv.i}.png`);
+    const file = path.join(outDir, `plan_${mapId}_${lv.i}.png`);
     await page.screenshot({ path: file });
     console.log('wrote', file, lv.name);
   }
