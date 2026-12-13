@@ -756,25 +756,29 @@ public static class Maps
     {
         public string city;    // the heading this map sits under, a strings key
         public string title;   // the name the menu shows, a strings key
-        public int map;        // index into All
+        public int map;        // index into All, or NoMap when the map is not built yet
         public bool ready;     // built to the standard of Raml Station: a map marked false shows, and does not open
     }
+
+    // a chapter whose map is being built by the graphics team and is not in this build
+    public const int NoMap = -1;
 
     static CampaignMap C(string city, string title, int map, bool ready = true)
     {
         return new CampaignMap { city = city, title = title, map = map, ready = ready };
     }
 
-    // story order, chapter one first. Raml Station is the station map (METRO in All): two levels, the
-    // concourse and the platform, which is the station-and-corridors fight chapter five is written
-    // around. Its heading in the menu is the place name the story gives it.
+    // story order, chapter one first, and the same order as Campaign.All.
     public static readonly CampaignMap[] Campaign =
     {
         C("city.cairo", "map.street",    1),   // 1  Cairo, the street
         C("city.cairo", "map.market",    7),   // 2  Cairo, the souq
         C("city.alex",  "map.corniche", 12),   // 3  Alexandria, the corniche
         C("city.alex",  "map.district", 13),   // 4  Alexandria, the neighbourhood
-        C("city.alex",  "map.raml",      4),   // 5  Alexandria, Raml Station
+        // Raml Station is a real map being built by the graphics team - the station with the tram, the
+        // painted sign and the stone plinth - and it is not in the code yet. It shows, marked not ready,
+        // and it does not open; when the map lands this is one number.
+        C("city.alex",  "map.raml", NoMap, false),   // 5  Alexandria, Raml Station
         C("city.port",  "map.port",      0),   // 6  the port, the evacuation
     };
 
@@ -786,6 +790,7 @@ public static class Maps
     // the campaign position of a map, or -1 when the map is not one of the six
     public static int CampaignIndexOf(int map)
     {
+        if (map < 0) return -1;
         for (int k = 0; k < Campaign.Length; k++) if (Campaign[k].map == map) return k;
         return -1;
     }

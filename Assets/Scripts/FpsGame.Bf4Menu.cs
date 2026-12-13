@@ -332,7 +332,8 @@ public partial class FpsGame
                     var e = Maps.Campaign[c];
                     string sub = CampaignTagline(c);
                     if (!e.ready) sub = Loc.T("map.notready") + "  ·  " + sub;
-                    if (e.ready) Bf4Add(CampaignName(c), sub, false, () => PickMap(Maps.CampaignAt(c)));
+                    int map = Maps.CampaignAt(c);
+                    if (e.ready && map >= 0) Bf4Add(CampaignName(c), sub, false, () => PickMap(map));
                     else Bf4Add(CampaignName(c), sub, false, null);
                 }
                 break;

@@ -920,6 +920,22 @@ public partial class FpsGame : MonoBehaviour
             + " bloom=" + (post != null ? post.bloom : -1));
     }
     public Vector3 CapEnemy(int i) { return (i >= 0 && i < enemies.Count) ? enemies[i].t.position : Vector3.zero; }
+
+    // how many men are still on their feet, which is the number the frame rate is measured against:
+    // a crowd is the most expensive thing on a phone and "with a crowd" has to mean a count
+    public int MenAlive
+    {
+        get
+        {
+            int n = 0;
+            for (int i = 0; i < enemies.Count; i++)
+            {
+                var e = enemies[i];
+                if (e != null && e.hp > 0f) n++;
+            }
+            return n;
+        }
+    }
     // Capture only: is the soldier's playable graph actually moving the skeleton? The pose number is
     // a sum of every bone's local euler, so two samples a few frames apart either differ or they do
     // not, and the clip mask says which of the seven clips the build actually found.
@@ -5555,8 +5571,12 @@ public partial class FpsGame : MonoBehaviour
     {
         matchMode = Mode.Campaign;
         int ch = Campaign.StoredChapter();
-        if (ch < 0 || Campaign.MapOf(ch) == Level.Index) { StartGame(); return; }
-        Level.Index = Campaign.MapOf(ch);
+        // a chapter whose map is not in this build cannot open: the story starts at the first chapter
+        // that has one rather than loading an index that does not exist
+        if (ch < 0 || Campaign.MapOf(ch) < 0) ch = Campaign.FirstPlayable;
+        int map = Campaign.MapOf(ch);
+        if (map < 0 || map == Level.Index) { StartGame(); return; }
+        Level.Index = map;
         Campaign.Resume = ch;
         metroSpawns.Clear(); streetSpawns.Clear();
         UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);
@@ -7418,6 +7438,10 @@ public partial class FpsGame : MonoBehaviour
         // screenshotted, and the file is the only thing that comes back from that run
         BlackoutDiag.Heartbeat(state.ToString());
         BlackoutDiag.Frame(Time.unscaledDeltaTime * 1000f);
+        // the frame rate, written down with the map and the men in it: every ten seconds one line, in
+        // the steps file he can send from inside the game and in logcat
+        try { PerfLog.Frame(Time.unscaledDeltaTime * 1000f, Level.Name, state.ToString(), MenAlive); }
+        catch (Exception) { }
         // a frame that took a quarter of a second is a stall he will see as a freeze: name it, with the
         // state it happened in, in the log and in the file the diag writes
         float hitchMs = Time.unscaledDeltaTime * 1000f;
@@ -9194,7 +9218,9 @@ public partial class FpsGame : MonoBehaviour
     {
         int next = Campaign.Finish();
         if (next < 0) { Win(); return; }
-        Level.Index = Campaign.MapOf(next);
+        int nextMap = Campaign.MapOf(next);
+        if (nextMap < 0) { Win(); return; }
+        Level.Index = nextMap;
         // the spawn split is cached in statics and the map is built at boot, so a chapter transition
         // reloads the scene the same way the map picker does
         metroSpawns.Clear(); streetSpawns.Clear();
@@ -10602,10 +10628,11 @@ public partial class FpsGame : MonoBehaviour
                 y += headH;
             }
             int i = e.map;
+            bool opens = e.ready && i >= 0;
             string label = CampaignName(k);
-            if (!e.ready) label = label + "   ·   " + Loc.T("map.notready");
+            if (!opens) label = label + "   ·   " + Loc.T("map.notready");
             var rect = new Rect(x, y, w, rowH);
-            if (e.ready)
+            if (opens)
             {
                 if (ParaBtn(rect, label, i == Level.Index, false)) PickMap(i);
             }
