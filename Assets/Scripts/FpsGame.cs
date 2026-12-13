@@ -4844,6 +4844,7 @@ public partial class FpsGame : MonoBehaviour
     public const bool QuickBoot = true;
 
     St state = St.Title, settingsFrom = St.Title;
+    bool pausedByUser;
     int tab = 0, loadoutTab;
     // a match has a beginning and an end now: clear the station and it is won, lose every life and
     // it is lost. Both numbers are here so they are one edit to change.
@@ -5405,6 +5406,11 @@ public partial class FpsGame : MonoBehaviour
         // that could not put it back.
         hitStopT = 0f;
         Time.timeScale = (s == St.Paused || s == St.Over) ? 0f : 1f;
+        // ONE LINE PER STATE CHANGE, WITH THE THREE THINGS THAT DECIDE WHETHER HE CAN PLAY AGAIN: the state
+        // itself, the clock, and how many fingers the input layer still thinks are down. He gets stuck in
+        // the pause screen, and this is the line that says which of the three was wrong when it happened.
+        HLog("STATE " + s + " timeScale " + Time.timeScale.ToString("F2") + " touches " + Input.touchCount
+             + " from " + settingsFrom + " paused=" + pausedByUser);
         // ids are built from rect coordinates and two screens can produce the same number: a press
         // that was held across a state change must not belong to a row on the screen it lands on
         pressId = 0; activeSlider = 0;
@@ -7491,7 +7497,13 @@ public partial class FpsGame : MonoBehaviour
 
         if (Sfx.I != null) { Sfx.I.Vitals(health / 100f, true); Sfx.I.Ambience(); }
         ReadInput();
-        if (pausePressed) { focusDoor = null; SetState(St.Paused); return; }
+        if (pausePressed)
+        {
+            focusDoor = null; pausedByUser = true;
+            HLog("PAUSE pressed at frame " + Time.frameCount + ", state " + state + ", touches " + Input.touchCount);
+            SetState(St.Paused);
+            return;
+        }
         if (mapPressed) { SetState(St.Map); return; }
         if (swapPressed) SwapWeapon();
 
@@ -10385,7 +10397,12 @@ public partial class FpsGame : MonoBehaviour
         float colW = W * 0.52f, rowH = H * 0.060f;
         float x = rtl ? W - W * 0.075f - colW : W * 0.075f;
         float y = H * 0.300f;
-        if (B3Row(new Rect(x, y, colW, rowH * 1.25f), Loc.T("pause.resume"), true, true)) SetState(St.Playing);
+        if (B3Row(new Rect(x, y, colW, rowH * 1.25f), Loc.T("pause.resume"), true, true))
+        {
+            pausedByUser = false;
+            HLog("RESUME pressed, state was " + state + ", timeScale " + Time.timeScale.ToString("F2"));
+            SetState(St.Playing);
+        }
         y += rowH * 1.25f + rowH * 0.55f;
         if (B3Row(new Rect(x, y, colW, rowH), Loc.T("pause.restart"), false, false)) StartGame();
         y += rowH * 1.18f;
@@ -10607,6 +10624,8 @@ public partial class FpsGame : MonoBehaviour
     void LeaveSettings()
     {
         FpsSettings.Save();
+        if (settingsFrom == St.Paused) pausedByUser = false;
+        HLog("SETTINGS close, from " + settingsFrom + ", going to " + (settingsFrom == St.Paused ? St.Playing : settingsFrom));
         SetState(settingsFrom == St.Paused ? St.Playing : settingsFrom);
     }
 
