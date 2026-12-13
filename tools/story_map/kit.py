@@ -35,8 +35,19 @@ class Map:
         self.floors = [{"i": 0, "y": 0.0, "name": "Ground"}]
         self.route = []
         self.floor = 0
+        self.sky = None
 
     # ---------------------------------------------------------------- primitives
+    def Rb(self, cx, cz, sx, sz, y0, y1, yaw, key, collide=True, render=True):
+        """A box rotated about its own centre, yaw in degrees (Unity: +yaw turns x toward -z).
+        The stored b is the box in its own frame; yaw is the only extra field."""
+        hx, hz = sx * 0.5, sz * 0.5
+        self.boxes.append({"b": [round(cx - hx, 3), round(cx + hx, 3), round(y0, 3), round(y1, 3),
+                                 round(cz - hz, 3), round(cz + hz, 3)],
+                           "k": key, "c": 1 if collide else 0, "r": 1 if render else 0,
+                           "yaw": round(yaw, 2)})
+        return self.boxes[-1]
+
     def B(self, x0, x1, y0, y1, z0, z1, key, collide=True, render=True):
         if x1 < x0:
             x0, x1 = x1, x0
@@ -235,7 +246,7 @@ class Map:
             b["cz"] = cz
             cells.setdefault("%d,%d" % (cx, cz), []).append(i)
         return {
-            "chunk": 16.0, "cells": cells,
+            "chunk": 16.0, "cells": cells, "sky": self.sky,
             "id": self.id, "name": self.name,
             "playerStart": self.player_start, "playerYaw": self.player_yaw,
             "walkable": self.walkable, "floors": self.floors,

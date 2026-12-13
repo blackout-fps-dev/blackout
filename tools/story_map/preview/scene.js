@@ -67,6 +67,7 @@ for (const box of DATA.boxes) {
   if (!box.r) continue;
   const [x0, x1, y0, y1, z0, z1] = box.b;
   const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0);
+  if (box.yaw) g.rotateY(box.yaw * Math.PI / 180);
   g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
   const col = COLOUR(box.k);
   const emissive = EMISSIVE(box.k);
@@ -142,8 +143,11 @@ function placeCamera(pos, look) {
 
 window.__walk = (t) => {
   renderer.clippingPlanes = [];
-  scene.background = new THREE.Color(0x2c3a4d);
-  renderer.setClearColor(0x2c3a4d, 1);
+  const SKY = (DATA.sky && DATA.sky.length === 3)
+    ? new THREE.Color(DATA.sky[0] / 255, DATA.sky[1] / 255, DATA.sky[2] / 255)
+    : new THREE.Color(0x2c3a4d);
+  scene.background = SKY;
+  renderer.setClearColor(SKY, 1);
   hemi.intensity = 1.15;
   amb.intensity = 2.1;
   sun.intensity = 0.45;

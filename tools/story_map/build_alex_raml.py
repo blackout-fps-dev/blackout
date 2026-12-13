@@ -1,0 +1,534 @@
+"""Builds chapter one: RAML STATION, Alexandria.
+
+    python3 tools/story_map/build_alex_raml.py
+
+The street layout is not invented. tools/story_map/data/raml_osm.json is a real OpenStreetMap
+extract around محطة الرمل: every building footprint, every named street, the two tram tracks and the
+tram stops. This file projects it to metres, turns it so the tram runs along +x, and rebuilds it in
+the kit's box language: blocks, balconies, shopfronts, rails, the island platform, the sea at the edge.
+
+What it does not carry: no Google mesh, no OSM geometry copied verbatim. The footprints are reduced to
+their best-fit rectangle (a building is a box in this engine), heights come from the OSM level tag where
+it exists and from the street's own look where it does not. The square is cleared and rebuilt by hand.
+"""
+
+import json
+import math
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from kit import Map, write  # noqa: E402
+
+REPO = os.path.dirname(os.path.dirname(HERE))
+OSM = os.path.join(HERE, "data", "raml_osm.json")
+OUT = os.path.join(REPO, "Assets", "Resources", "Story", "alex_raml.json")
+
+LAT0, LON0 = 31.201459, 29.901005          # the Raml Station tram stop
+M_LAT = 110574.0
+M_LON = 111320.0 * math.cos(math.radians(LAT0))
+ROT = math.radians(-24.0)                   # the tram line runs at 24 degrees: turn it onto +x
+COS_R, SIN_R = math.cos(ROT), math.sin(ROT)
+
+X0, X1 = -240.0, 250.0                      # the map, metres, in the turned frame
+Z0, Z1 = -210.0, 250.0
+SEA_Z = 232.0                               # the sea starts here, at the north edge
+
+PLAZA_R = 66.0                              # the square: no OSM block survives inside this radius
+FLOOR_H = 3.4
+
+WALLS = ["Plaster#D9C9A8", "Plaster#C9A87C", "Plaster#C7B79B", "Brick#9A6B52",
+         "Plaster#D6C3A0", "Plaster#BFA07E", "Plaster#CDB69A", "Concrete2#C4BBA8"]
+SHOPS = ["Dark#3A3330", "Glass#5E7A80", "Wood#6B4A2E", "Metal#4A5054"]
+RAIL = "Metal#6E7378"
+ROAD = "Asphalt#3E3C3A"
+WALK = "Concrete#BDB6A6"
+
+
+def W(lat, lon):
+    """Lat/lon to map metres: origin at the station, +x along the tram, +z across it."""
+    x = (lon - LON0) * M_LON
+    z = (lat - LAT0) * M_LAT
+    return (x * COS_R - z * SIN_R, x * SIN_R + z * COS_R)
+
+
+def hull(pts):
+    pts = sorted(set((round(p[0], 2), round(p[1], 2)) for p in pts))
+    if len(pts) < 3:
+        return pts
+
+    def cross(o, a, b):
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
+    lower, upper = [], []
+    for p in pts:
+        while len(lower) >= 2 and cross(lower[-2], lower[-1], p) <= 0:
+            lower.pop()
+        lower.append(p)
+    for p in reversed(pts):
+        while len(upper) >= 2 and cross(upper[-2], upper[-1], p) <= 0:
+            upper.pop()
+        upper.append(p)
+    return lower[:-1] + upper[:-1]
+
+
+def min_rect(pts):
+    """Best-fit rectangle: centre, two side lengths, angle in radians. A building becomes one box."""
+    h = hull(pts)
+    if len(h) < 3:
+        xs = [p[0] for p in pts]
+        zs = [p[1] for p in pts]
+        return ((min(xs) + max(xs)) * 0.5, (min(zs) + max(zs)) * 0.5,
+                max(1.0, max(xs) - min(xs)), max(1.0, max(zs) - min(zs)), 0.0)
+    best = None
+    for i in range(len(h)):
+        ax, az = h[i]
+        bx, bz = h[(i + 1) % len(h)]
+        ang = math.atan2(bz - az, bx - ax)
+        ca, sa = math.cos(-ang), math.sin(-ang)
+        us = [p[0] * ca - p[1] * sa for p in h]
+        vs = [p[0] * sa + p[1] * ca for p in h]
+        du, dv = max(us) - min(us), max(vs) - min(vs)
+        if best is None or du * dv < best[0]:
+            best = (du * dv, ang, (max(us) + min(us)) * 0.5, (max(vs) + min(vs)) * 0.5, du, dv)
+    _, ang, cu, cv, du, dv = best
+    ca, sa = math.cos(ang), math.sin(ang)
+    cx = cu * ca - cv * sa
+    cz = cu * sa + cv * ca
+    if dv > du:
+        du, dv = dv, du
+        ang += math.pi * 0.5
+    return (cx, cz, du, dv, ang)
+
+
+def place(m, cx, cz, a, u, v, su, sv, y0, y1, key, collide=True, render=True):
+    """A box in a building's own frame: u along its long side, v across, a in radians."""
+    wx = cx + u * math.cos(a) - v * math.sin(a)
+    wz = cz + u * math.sin(a) + v * math.cos(a)
+    m.Rb(wx, wz, su, sv, y0, y1, -math.degrees(a), key, collide, render)
+
+
+def strip(m, p0, p1, width, y0, y1, key, collide=False, step=18.0):
+    """A long thin thing between two points: a road, a rail, a kerb."""
+    dx, dz = p1[0] - p0[0], p1[1] - p0[1]
+    L = math.hypot(dx, dz)
+    if L < 0.3:
+        return
+    a = math.atan2(dz, dx)
+    n = max(1, int(L / step))
+    for i in range(n):
+        t0, t1 = i / n, (i + 1) / n
+        mx, mz = p0[0] + dx * (t0 + t1) * 0.5, p0[1] + dz * (t0 + t1) * 0.5
+        m.Rb(mx, mz, L / n + 0.4, width, y0, y1, -math.degrees(a), key, collide, True)
+
+
+ROAD_W = {"primary": 15.0, "secondary": 12.0, "tertiary": 10.0, "residential": 8.5,
+          "living_street": 7.5, "service": 5.5, "pedestrian": 9.0, "footway": 2.6, "steps": 3.0}
+
+
+def clip(p0, p1, x0, x1, z0, z1):
+    """Liang-Barsky: the part of a segment that is inside the map. OSM ways run far past it."""
+    dx, dz = p1[0] - p0[0], p1[1] - p0[1]
+    t0, t1 = 0.0, 1.0
+    for pp, qq in ((-dx, p0[0] - x0), (dx, x1 - p0[0]), (-dz, p0[1] - z0), (dz, z1 - p0[1])):
+        if abs(pp) < 1e-9:
+            if qq < 0:
+                return None
+            continue
+        r = qq / pp
+        if pp < 0:
+            if r > t1:
+                return None
+            t0 = max(t0, r)
+        else:
+            if r < t0:
+                return None
+            t1 = min(t1, r)
+    if t0 >= t1:
+        return None
+    return ((p0[0] + dx * t0, p0[1] + dz * t0), (p0[0] + dx * t1, p0[1] + dz * t1))
+
+
+def build_ground(m, streets, tram):
+    m.slab(X0, X1, Z0, Z1, "Concrete2#8E8B84", top=-0.05, thick=1.0)      # the base under everything
+    for s in streets:
+        pts = [W(*q) for q in s["p"]]
+        w = ROAD_W.get(s["k"], 7.0)
+        keep = []
+        for i in range(len(pts) - 1):
+            c = clip(pts[i], pts[i + 1], X0, X1, Z0, Z1)
+            if c:
+                keep.append(c)
+        pts = [p for seg in keep for p in seg]
+        if len(pts) < 2:
+            continue
+        for i in range(len(pts) - 1):
+            strip(m, pts[i], pts[i + 1], w, 0.0, 0.02, ROAD)
+            # kerbs either side, so a street reads as a street from eye height
+            for side in (-1, 1):
+                a = math.atan2(pts[i + 1][1] - pts[i][1], pts[i + 1][0] - pts[i][0])
+                ox, oz = -math.sin(a) * side * (w * 0.5 + 1.4), math.cos(a) * side * (w * 0.5 + 1.4)
+                strip(m, (pts[i][0] + ox, pts[i][1] + oz), (pts[i + 1][0] + ox, pts[i + 1][1] + oz),
+                      3.0, 0.0, 0.14, WALK)
+    # the tram bed and its four rails
+    for t in tram:
+        pts = [W(*q) for q in t["p"]]
+        segs = [c for c in (clip(pts[i], pts[i + 1], X0, X1, Z0, Z1) for i in range(len(pts) - 1)) if c]
+        pts = [p for seg in segs for p in seg]
+        for i in range(len(pts) - 1):
+            strip(m, pts[i], pts[i + 1], 7.4, 0.0, 0.03, "Concrete2#7A7772")
+            a = math.atan2(pts[i + 1][1] - pts[i][1], pts[i + 1][0] - pts[i][0])
+            for off in (-2.55, -1.12, 1.12, 2.55):
+                ox, oz = -math.sin(a) * off, math.cos(a) * off
+                strip(m, (pts[i][0] + ox, pts[i][1] + oz), (pts[i + 1][0] + ox, pts[i + 1][1] + oz),
+                      0.14, 0.03, 0.10, RAIL, step=10.0)
+
+
+def build_block(m, cx, cz, du, dv, ang, levels, key, detail):
+    """One street block. detail 0: the mass only. 1: plus parapet, shopfront and window bands.
+    2: plus balconies, which is what a Raml Station facade is, so they are spent where they show."""
+    h = max(10.2, min(27.2, levels * FLOOR_H))
+    m.Rb(cx, cz, du, dv, 0.0, h, -math.degrees(ang), key)
+    if detail <= 0:
+        return
+    for u in (-du * 0.5 + 0.25, du * 0.5 - 0.25):
+        place(m, cx, cz, ang, u, 0.0, 0.5, dv, h, h + 0.9, "Concrete#9C968A", False)
+    for v in (-dv * 0.5 + 0.25, dv * 0.5 - 0.25):
+        place(m, cx, cz, ang, 0.0, v, du, 0.5, h, h + 0.9, "Concrete#9C968A", False)
+    for v in (-dv * 0.5 - 0.12, dv * 0.5 + 0.12):
+        place(m, cx, cz, ang, 0.0, v, du - 0.6, 0.24, 0.0, 4.0, SHOPS[int(abs(cx + cz)) % len(SHOPS)], False)
+    for f in range(1, min(levels, 6)):
+        y = f * FLOOR_H + 0.9
+        for v in (-dv * 0.5 - 0.06, dv * 0.5 + 0.06):
+            place(m, cx, cz, ang, 0.0, v, du - 2.0, 0.12, y, y + 1.45, "Glass#3E4E52", False)
+    if detail <= 1:
+        return
+    floors = max(1, min(3, levels - 1))
+    n = max(2, int(du / 4.6))
+    for v in (-dv * 0.5, dv * 0.5):
+        sd = -1 if v < 0 else 1
+        for f in range(1, floors + 1):
+            y = f * FLOOR_H
+            for i in range(n):
+                u = -du * 0.5 + (i + 0.5) * (du / n)
+                place(m, cx, cz, ang, u, v + sd * 0.75, 2.9, 1.5, y, y + 0.22, "Concrete#B5AE9E", False)
+                place(m, cx, cz, ang, u, v + sd * 1.45, 2.9, 0.10, y + 0.22, y + 1.05, "Metal#4C4A46", False)
+
+
+def enterable(m, cx, cz, sx, sz, floors, key, door, label, anchor_id, anchor_name, furniture):
+    """A building the player can walk into: four walls with one door, a floor, a ceiling, stairs."""
+    h = FLOOR_H * floors
+    t = 0.34
+    dw, dh = 2.6, 2.9
+    m.slab(cx - sx * 0.5, cx + sx * 0.5, cz - sz * 0.5, cz + sz * 0.5, "Concrete#B0A99A", top=0.10, thick=0.5)
+    x0, x1 = cx - sx * 0.5, cx + sx * 0.5
+    z0, z1 = cz - sz * 0.5, cz + sz * 0.5
+    if door == "west":
+        m.B(x0, x0 + t, 0.10, h, z0, cz - dw * 0.5, key)
+        m.B(x0, x0 + t, 0.10, h, cz + dw * 0.5, z1, key)
+        m.B(x0, x0 + t, dh, h, cz - dw * 0.5, cz + dw * 0.5, key)
+        m.door(x0 + t * 0.5, cz, 90.0, dw, dh, -96.0, 0.10)
+        m.B(x1 - t, x1, 0.10, h, z0, z1, key)
+    elif door == "east":
+        m.B(x1 - t, x1, 0.10, h, z0, cz - dw * 0.5, key)
+        m.B(x1 - t, x1, 0.10, h, cz + dw * 0.5, z1, key)
+        m.B(x1 - t, x1, dh, h, cz - dw * 0.5, cz + dw * 0.5, key)
+        m.door(x1 - t * 0.5, cz, 90.0, dw, dh, -96.0, 0.10)
+        m.B(x0, x0 + t, 0.10, h, z0, z1, key)
+    else:                                   # south face
+        m.B(x0, cx - dw * 0.5, 0.10, h, z0, z0 + t, key)
+        m.B(cx + dw * 0.5, x1, 0.10, h, z0, z0 + t, key)
+        m.B(cx - dw * 0.5, cx + dw * 0.5, dh, h, z0, z0 + t, key)
+        m.door(cx, z0 + t * 0.5, 0.0, dw, dh, -96.0, 0.10)
+        m.B(x0, x1, 0.10, h, z1 - t, z1, key)
+    m.B(x0, x1, 0.10, h, z0 if door != "south" else z1, z0 + t if door != "south" else z1, key) if False else None
+    if door != "south":
+        m.B(x0, x1, 0.10, h, z0, z0 + t, key)
+    m.B(cx - sx * 0.5, cx + sx * 0.5, FLOOR_H, FLOOR_H + 0.3, cz - sz * 0.5, cz + sz * 0.5,
+        "Concrete#9E978A")                  # the ceiling of the ground floor
+    # the upper floors are mass with a window band, not rooms
+    if floors > 1:
+        m.B(cx - sx * 0.5 + 0.4, cx + sx * 0.5 - 0.4, FLOOR_H + 0.3, h, cz - sz * 0.5 + 0.4, cz + sz * 0.5 - 0.4, key)
+        for f in range(2, floors + 1):
+            y = f * FLOOR_H + 0.9
+            for v in (cz - sz * 0.5 - 0.05, cz + sz * 0.5 + 0.05):
+                m.B(cx - sx * 0.5 + 1.5, cx + sx * 0.5 - 1.5, y, y + 1.5, v - 0.06, v + 0.06, "Glass#3E4E52", False)
+    # stairs to the first floor, against the east wall
+    m.stairs(cx + sx * 0.5 - 3.4, cx + sx * 0.5 - 2.0, cz - sz * 0.5 + 1.2, cz + sz * 0.5 - 1.2,
+             0.10, FLOOR_H, n=12)
+    for f in furniture:
+        m.B(cx + f[0] - f[2] * 0.5, cx + f[0] + f[2] * 0.5, 0.10, f[4], cz + f[1] - f[3] * 0.5,
+            cz + f[1] + f[3] * 0.5, f[5])
+    m.point(cx, FLOOR_H - 0.4, cz, 9.0, 0.9, (1.0, 0.86, 0.62))
+    m.anchor(anchor_id, anchor_name, cx, 0.10, cz)
+    m.spawn_in(cx, 0.10, cz)
+    m.rect(cx - sx * 0.5, cx + sx * 0.5, cz - sz * 0.5, cz + sz * 0.5, 2, label)
+
+
+def build_station(m):
+    """The island platform and its canopy: the thing the chapter is named after."""
+    m.B(-36, 36, 0.0, 0.35, -2.0, 2.0, "Concrete#B8B2A4")               # the island
+    m.B(-36, 36, 0.33, 0.35, -2.0, 2.0, "Concrete2#C6C0B2", False)
+    for x in range(-32, 33, 8):
+        m.B(x - 0.16, x + 0.16, 0.35, 4.1, -1.9, -1.58, RAIL)           # canopy columns, off the walk line
+        m.B(x - 0.16, x + 0.16, 0.35, 4.1, 1.58, 1.9, RAIL)
+    m.B(-34, 34, 4.1, 4.32, -2.6, 2.6, "Metal#7C7A72", False)           # the canopy
+    m.B(-34, 34, 4.32, 4.42, -2.6, -2.3, "Metal#5E5C56", False)
+    m.B(-34, 34, 4.32, 4.42, 2.3, 2.6, "Metal#5E5C56", False)
+    for x in range(-28, 29, 6):                                          # benches along the island
+        m.B(x, x + 2.2, 0.35, 0.80, -1.55, -1.05, "Wood#6B4A2E")
+        m.B(x, x + 2.2, 0.35, 0.80, 1.05, 1.55, "Wood#6B4A2E")
+    for x in (-30, -10, 10, 30):
+        m.point(x, 3.7, 0.0, 11.0, 0.85, (1.0, 0.9, 0.72))
+    m.rect(-36, 36, -2.0, 2.0, 2, "island platform")
+    tram_car(m, -18.0, -1.85)
+    tram_car(m, 9.0, 1.85)
+    m.anchor("A3_TRAM", "The island platform, Raml Station", 0.0, 0.35, 0.0)
+    m.spawn(0.0, 0.35, 0.0)
+
+
+def tram_car(m, x, z, flip=1):
+    """One blue and cream Alexandria tram, standing at the island."""
+    L, Wd, H = 13.6, 2.5, 3.15
+    m.B(x - L * 0.5, x + L * 0.5, 0.35, H, z - Wd * 0.5, z + Wd * 0.5, "Plaster#22409A")
+    m.B(x - L * 0.5, x + L * 0.5, 0.35, 1.05, z - Wd * 0.5 - 0.04, z + Wd * 0.5 + 0.04, "Plaster#1B3478")
+    m.B(x - L * 0.5, x + L * 0.5, 1.05, 1.35, z - Wd * 0.5 - 0.05, z + Wd * 0.5 + 0.05, "Plaster#E6D9B4", False)
+    m.B(x - L * 0.5, x + L * 0.5, 1.35, 2.55, z - Wd * 0.5 - 0.05, z + Wd * 0.5 + 0.05, "Glass#274A5E", False)
+    m.B(x - L * 0.5, x + L * 0.5, 2.55, 2.75, z - Wd * 0.5 - 0.05, z + Wd * 0.5 + 0.05, "Plaster#E6D9B4", False)
+    m.B(x - L * 0.5 + 0.3, x + L * 0.5 - 0.3, H, H + 0.22, z - Wd * 0.5 + 0.2, z + Wd * 0.5 - 0.2, "Metal#4C4A46", False)
+    for ex in (x - L * 0.5 + 0.6, x + L * 0.5 - 0.6):
+        m.B(ex - 0.9, ex + 0.9, 0.05, 0.42, z - 0.95, z + 0.95, "Metal#2E2C2A")
+    m.point(x, 2.4, z, 6.0, 0.7, (1.0, 0.9, 0.72))
+
+
+def build_square(m, lamp_xz):
+    """The square itself: paving, planters, benches, kiosks. Nothing invented that the eye can check."""
+    m.B(-72, 96, 0.02, 0.10, -56, 62, "Concrete#B6B0A2", False)          # the paving
+    for i in range(-6, 9):                                               # paving joints, so it reads as slabs
+        m.B(i * 12.0, i * 12.0 + 0.12, 0.10, 0.12, -56, 62, "Concrete2#A29C8E", False)
+    for (px, pz, pw, pd) in ((-58, 34, 10, 7), (-58, -30, 9, 8), (74, 52, 11, 6), (40, -44, 9, 7)):
+        m.B(px - pw * 0.5, px + pw * 0.5, 0.10, 0.55, pz - pd * 0.5, pz + pd * 0.5, "Concrete#9C968A")
+        m.B(px - pw * 0.5 + 0.3, px + pw * 0.5 - 0.3, 0.55, 0.62, pz - pd * 0.5 + 0.3,
+            pz + pd * 0.5 - 0.3, "Plaster#6E7A4E", False)                # a planter with soil
+        for k in range(3):
+            m.shrub(px - pw * 0.3 + k * pw * 0.3, pz, 1.3)
+    for bx in (-30, 20, 62):
+        for bz in (-20, 26):
+            m.B(bx - 1.1, bx + 1.1, 0.10, 0.55, bz - 0.3, bz + 0.3, "Wood#6B4A2E")
+            m.B(bx - 1.1, bx + 1.1, 0.55, 0.95, bz - 0.34, bz - 0.24, "Wood#5A3E26", False)
+    for (lx, lz) in lamp_xz:
+        m.lamp(lx, lz, 7.0)
+        m.point(lx, 6.4, lz, 13.0, 0.8, (1.0, 0.86, 0.6))
+    m.rect(-72, 96, -56, 62, 5, "the square")
+    m.anchor("A2_SQUARE", "Raml Station square, by the kiosks", -40.0, 0.10, 20.0)
+
+
+def build_sea(m):
+    """The sea, visual only, past the corniche at the north edge. No swimming, no water movement."""
+    m.B(X0, X1, -1.4, 0.06, SEA_Z, Z1 + 60, "Glass#3B7385")              # the water
+    m.B(X0, X1, -1.4, 0.04, SEA_Z - 1.0, SEA_Z, "Concrete2#8C877C")      # the sea wall
+    m.B(X0, X1, 0.0, 0.03, SEA_Z - 24, SEA_Z - 9, ROAD)                  # the corniche
+    for x in range(int(X0), int(X1), 4):                                  # the railing along the water
+        m.B(x, x + 0.13, 0.04, 1.15, SEA_Z - 1.5, SEA_Z - 1.37, "Metal#55534E", False)
+    m.B(X0, X1, 1.10, 1.18, SEA_Z - 1.55, SEA_Z - 1.3, "Metal#55534E", False)
+    for x in range(int(X0) + 8, int(X1), 26):
+        m.lamp(x, SEA_Z - 6.0, 8.0)
+        m.point(x, 7.3, SEA_Z - 6.0, 16.0, 0.8, (1.0, 0.85, 0.6))
+    m.rect(X0, X1, SEA_Z, Z1, 4, "the sea")
+    m.rect(X0, X1, SEA_Z - 24, SEA_Z - 9, 1, "the corniche")
+
+
+ROUTE_PTS = [(-206, -6), (-170, -5), (-120, -4), (-70, -2), (-42, 0), (-20, 0), (0, 0), (24, 0),
+             (40, 0), (44, 10), (46, 26), (45, 40), (50, 40), (44, 40), (44, 52), (36, 66),
+             (26, 74), (26, 80), (26, 74), (18, 70), (8, 80), (2, 96), (2, 120), (2, 150),
+             (2, 178), (2, 196), (12, 202), (40, 204), (90, 204), (140, 204), (180, 204)]
+
+
+def near_route(x, z, r):
+    """Nothing may be built on the walk the capture films."""
+    for i in range(len(ROUTE_PTS) - 1):
+        ax, az = ROUTE_PTS[i]
+        bx, bz = ROUTE_PTS[i + 1]
+        dx, dz = bx - ax, bz - az
+        L2 = dx * dx + dz * dz
+        t = 0.0 if L2 < 1e-6 else max(0.0, min(1.0, ((x - ax) * dx + (z - az) * dz) / L2))
+        px, pz = ax + dx * t, az + dz * t
+        if (x - px) ** 2 + (z - pz) ** 2 < r * r:
+            return True
+    return False
+
+
+def fill_street_walls(m, streets, occupied):
+    """OSM maps only a fraction of the blocks around Raml Station, so the street walls are completed
+    from the street lines themselves: rows of five and six storey buildings set back from the kerb.
+    That continuous frontage, not the individual footprint, is what the place looks like."""
+    made = 0
+    for st in streets:
+        w = ROAD_W.get(st["k"], 7.0)
+        if w < 6.0:
+            continue
+        pts = [W(*q) for q in st["p"]]
+        for i in range(len(pts) - 1):
+            c = clip(pts[i], pts[i + 1], X0, X1, Z0, Z1)
+            if not c:
+                continue
+            a, b = c
+            dx, dz = b[0] - a[0], b[1] - a[1]
+            L = math.hypot(dx, dz)
+            if L < 12:
+                continue
+            ang = math.atan2(dz, dx)
+            nx, nz = -math.sin(ang), math.cos(ang)
+            n = max(1, int(L / 19.0))
+            for k in range(n):
+                t = (k + 0.5) / n
+                mx, mz = a[0] + dx * t, a[1] + dz * t
+                for side in (-1, 1):
+                    off = w * 0.5 + 2.2 + 7.0
+                    cx, cz = mx + nx * side * off, mz + nz * side * off
+                    if not (X0 + 6 < cx < X1 - 6 and Z0 + 6 < cz < Z1 - 6):
+                        continue
+                    if cz > SEA_Z - 30:
+                        continue
+                    if math.hypot(cx, cz) < PLAZA_R + 8:
+                        continue
+                    if CORRIDOR[0] - 11 < cx < CORRIDOR[1] + 11 and cz > CORRIDOR[2] - 6:
+                        continue
+                    if any((cx - ox) ** 2 + (cz - oz) ** 2 < 225.0 for ox, oz in occupied):
+                        continue
+                    if near_route(cx, cz, 15.0):
+                        continue
+                    lv = 4 + ((k + int(abs(mx + cz))) % 3)
+                    detail = 2 if math.hypot(cx, cz) < 165 else 1
+                    build_block(m, cx, cz, 19.8, 14.0, ang, lv, WALLS[(k + side) % len(WALLS)], detail)
+                    occupied.append((cx, cz))
+                    made += 1
+    return made
+
+
+CORRIDOR = (-14.0, 18.0, 30.0)          # Saad Zaghloul: the street from the square up to the corniche
+
+
+def in_corridor(cx, cz, du, dv):
+    return (cx + du * 0.5 > CORRIDOR[0] - 4 and cx - du * 0.5 < CORRIDOR[1] + 4
+            and cz + dv * 0.5 > CORRIDOR[2])
+
+
+def main():
+    osm = json.load(open(OSM))
+    m = Map("alex_raml", "RAML STATION")
+    m.player_start = [-206.0, 0.12, -6.0]
+    m.player_yaw = 90.0
+    m.walkable = [(X0 + X1) * 0.5, 0.0, (Z0 + Z1) * 0.5, X1 - X0, 34.0, Z1 - Z0]
+    m.floor_at(0, 0.0, "Street")
+    m.sky = [176, 198, 214]                  # a bright hazy Alexandria afternoon
+
+    build_ground(m, osm["streets"], osm["tram"])
+    build_station(m)
+    build_square(m, [(-46, -40), (-22, 44), (34, 48), (62, -44), (-4, 96), (60, 96)])
+    build_sea(m)
+
+    # the street up to the corniche, carved through whatever OSM block stood there
+    m.B(CORRIDOR[0], CORRIDOR[1], 0.0, 0.03, CORRIDOR[2], SEA_Z - 24, ROAD)
+    for x in (CORRIDOR[0] - 1.5, CORRIDOR[1] + 1.5):
+        m.B(x - 1.5, x + 1.5, 0.0, 0.14, CORRIDOR[2], SEA_Z - 24, WALK, False)
+
+    n_blocks = 0
+    skipped = 0
+    occupied = [(56, 40), (26, 84), (-34, 88), (98, -34)]   # the four enterable sites stay clear
+    for b in osm["buildings"]:
+        pts = [W(*q) for q in b["p"]]
+        if len(pts) < 3:
+            continue
+        cx, cz, du, dv, ang = min_rect(pts)
+        if du < 6.0 or dv < 6.0:
+            continue
+        if not (X0 + 3 < cx < X1 - 3 and Z0 + 3 < cz < Z1 - 3):
+            continue
+        if cz + dv * 0.5 > SEA_Z - 26:
+            continue
+        plaza = math.hypot(cx, cz)
+        if near_route(cx, cz, 13.0):
+            skipped += 1
+            continue
+        if plaza < PLAZA_R or in_corridor(cx, cz, du, dv):
+            skipped += 1
+            continue
+        lv = b.get("lv") or ""
+        try:
+            levels = int(float(lv))
+        except ValueError:
+            levels = 5
+        levels = max(3, min(8, levels))
+        detail = 2 if plaza < 120 else 1
+        build_block(m, cx, cz, du, dv, ang, levels, WALLS[n_blocks % len(WALLS)], detail)
+        occupied.append((cx, cz))
+        n_blocks += 1
+
+    filled = fill_street_walls(m, osm["streets"], occupied)
+    for side in (-1, 1):                     # the frontage of Saad Zaghloul, up to the corniche
+        x = CORRIDOR[0] - 8.0 if side < 0 else CORRIDOR[1] + 8.0
+        for k in range(int((SEA_Z - 34 - CORRIDOR[2]) / 19.0)):
+            cz = CORRIDOR[2] + 10 + k * 19.0
+            if cz > SEA_Z - 30:
+                break
+            if near_route(x, cz, 15.0):
+                continue
+            build_block(m, x, cz, 19.8, 14.0, 0.0, 4 + (k % 3), WALLS[(k + side) % len(WALLS)], 2)
+            filled += 1
+
+    # the four places the player can walk into
+    enterable(m, 56, 40, 20, 14, 5, "Plaster#CBB894", "west", "the cafe on the square",
+              "A4_CAFE", "The cafe on the square, Raml Station",
+              [(-6, -4, 1.2, 1.2, 0.95, "Wood#6B4A2E"), (-3, 3, 1.2, 1.2, 0.95, "Wood#6B4A2E"),
+               (5, 4, 1.2, 1.2, 0.95, "Wood#6B4A2E"), (7, -2, 6.0, 0.8, 1.05, "Wood#5A3E26")])
+    enterable(m, 26, 84, 20, 14, 4, "Plaster#D8CDB4", "south", "the arcade",
+              "A5_ARCADE", "The arcade, north side of the square",
+              [(-6, 0, 0.8, 6.0, 1.0, "Wood#6B4A2E"), (6, 0, 0.8, 6.0, 1.0, "Wood#6B4A2E")])
+    enterable(m, -34, 88, 24, 16, 6, "Plaster#C2B49B", "south", "the hotel",
+              "A6_HOTEL", "The hotel lobby, Raml Station",
+              [(-8, -3, 5.0, 1.2, 1.05, "Wood#5A3E26"), (6, -3, 4.0, 1.2, 1.05, "Wood#5A3E26"),
+               (0, 4, 1.4, 1.4, 0.6, "Concrete#9C968A")])
+    enterable(m, 98, -34, 22, 16, 4, "Plaster#B9A98C", "west", "the tram company office",
+              "A7_OFFICE", "The tram company office",
+              [(-6, 0, 6.0, 1.0, 1.05, "Wood#5A3E26"), (6, 0, 6.0, 1.0, 1.05, "Wood#5A3E26")])
+
+    # lamps: the tram street, the corridor, the square edges
+    for x in range(int(X0) + 12, int(X1), 30):
+        m.lamp(x, -9.0, 7.0)
+        m.point(x, 6.4, -9.0, 13.0, 0.75, (1.0, 0.86, 0.62))
+    for z in range(40, int(SEA_Z) - 30, 28):
+        m.lamp(-12.0, z, 7.0)
+        m.lamp(16.0, z + 14, 7.0)
+
+    for (kx, kz, kyaw) in ((-150, -13, 90), (-96, 12, 88), (-30, 13, 92), (60, -13, 90),
+                           (110, 12, 88), (-170, 11, 92), (150, -12, 90)):
+        m.car(kx, kz, kyaw, "Plaster#8E9AA2")
+        m.car(kx + 7, kz, kyaw, "Plaster#7A5B4A")
+
+    for (sx, sz, syaw) in ((-206, -6, 90), (-60, 0, 90), (20, 30, 0), (0, 150, 0), (60, 200, 0)):
+        m.spawn(sx, 0.12, sz)
+
+    m.anchor("A1_STREET_WEST", "The tram street, west end, where the chapter opens", -206.0, 0.10, -6.0)
+    m.anchor("A5_SAAD_ZAGHLOUL", "Saad Zaghloul, halfway up to the corniche", 2.0, 0.10, 130.0)
+    m.anchor("A8_CORNICHE", "The corniche, the sea on the left", 0.0, 0.10, 198.0)
+
+    for (cx, cz) in ((-30, -18), (40, 18), (-6, 70), (12, 120)):
+        m.cover(cx, cz)
+
+    m.grid(X0 + 6, X1 - 6, Z0 + 6, SEA_Z - 20, 10.0, 0.1)
+
+    route = ROUTE_PTS
+    m.route = [(float(x), 0.12, float(z)) for (x, z) in route]
+    m.player_start = [route[0][0], 0.12, route[0][1]]
+    m.player_yaw = 90.0
+
+    write(m, OUT)
+    print("alex_raml: osm blocks=%d, street-wall blocks=%d (skipped %d), boxes=%d, route=%.0f m"
+          % (n_blocks, filled, skipped, len(m.boxes),
+             sum(math.dist(m.route[i], m.route[i + 1]) for i in range(len(m.route) - 1))))
+
+
+if __name__ == "__main__":
+    main()

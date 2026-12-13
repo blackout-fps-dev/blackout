@@ -31,32 +31,46 @@ def load(mid):
 
 
 def solids(d):
+    """Every solid box as (box, cos, sin, cx, cz): a turned box is tested in its own frame."""
     out = []
     for b in d["boxes"]:
-        if b["c"]:
-            out.append(b["b"])
+        if not b["c"]:
+            continue
+        yaw = math.radians(b.get("yaw", 0.0) or 0.0)
+        bb = b["b"]
+        out.append((bb, math.cos(yaw), math.sin(yaw), (bb[0] + bb[1]) * 0.5, (bb[4] + bb[5]) * 0.5))
     return out
 
 
-def inside(box, p, radius=0.0):
+def to_local(sol, p):
+    """World point into the box's own frame (Unity yaw turns local +x toward -z)."""
+    bb, co, si, cx, cz = sol
+    dx, dz = p[0] - cx, p[2] - cz
+    return (cx + dx * co - dz * si, p[1], cz + dx * si + dz * co)
+
+
+def inside(sol, p, radius=0.0):
+    box = sol[0] if len(sol) == 5 else sol
     x0, x1, y0, y1, z0, z1 = box
     x, y, z = p
     return (x0 - radius < x < x1 + radius and y0 - radius < y < y1 + radius and z0 - radius < z < z1 + radius)
 
 
 def hit(solids, p, radius):
-    for b in solids:
-        if inside(b, p, radius):
-            return b
+    for sol in solids:
+        if inside(sol, to_local(sol, p), radius):
+            return sol[0]
     return None
 
 
 def floor_under(sol, x, z, y_hint):
     """The top of whatever the walk is standing on: a slab, a stair tread, a platform."""
     best = y_hint
-    for b in sol:
+    for s in sol:
+        b = s[0]
+        lp = to_local(s, (x, y_hint, z))
         x0, x1, y0, y1, z0, z1 = b
-        if x0 - 0.15 <= x <= x1 + 0.15 and z0 - 0.15 <= z <= z1 + 0.15:
+        if x0 - 0.15 <= lp[0] <= x1 + 0.15 and z0 - 0.15 <= lp[2] <= z1 + 0.15:
             if y1 <= y_hint + 0.45 and y1 > best - 2.2:
                 best = max(best, y1)
     return best
@@ -67,9 +81,11 @@ def blocked(sol, p, radius):
     x, y, z = p
     fy = floor_under(sol, x, z, y)
     lo, hi = fy + 0.35, fy + 1.72
-    for b in sol:
+    for s in sol:
+        b = s[0]
+        lp = to_local(s, p)
         x0, x1, y0, y1, z0, z1 = b
-        if not (x0 - radius < x < x1 + radius and z0 - radius < z < z1 + radius):
+        if not (x0 - radius < lp[0] < x1 + radius and z0 - radius < lp[2] < z1 + radius):
             continue
         # a stair tread the walk is standing on, or the next one up, is not an obstruction
         if y1 <= fy + 0.62 and y0 >= fy - 0.35:
