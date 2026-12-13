@@ -958,6 +958,34 @@ public static class ShotCapture
         foreach (var f in Frames(6)) yield return null;
         game.CapPose(game.CapPlayerPos, yaw0, -55f, 0f);
         foreach (var f in Frames(12)) yield return null;
+        // MEASURE THE VIEWMODEL, do not guess at it. Every renderer under the rig, at the exact pose of
+        // the still below: whether it is on, how big it is in metres, how far it is from the camera and
+        // whether the camera can see it at all. The still on its own showed a brown mass and no hand, so
+        // the next run has to say what that mass is instead of leaving it to the eye.
+        try
+        {
+            var hands = cam.transform.Find("HandsRig");
+            if (hands == null) Debug.LogWarning("SHOTS: no HandsRig under " + cam.transform.name);
+            else
+            {
+                var planes = GeometryUtility.CalculateFrustumPlanes(cam);
+                int seen = 0;
+                foreach (var r in hands.GetComponentsInChildren<Renderer>(true))
+                {
+                    seen++;
+                    var b = r.bounds;
+                    Debug.Log("VMBOX " + r.name + " on=" + r.enabled + " live=" + r.gameObject.activeInHierarchy
+                        + " size=" + b.size.ToString("F3") + " centre=" + b.center.ToString("F2")
+                        + " dist=" + Vector3.Distance(cam.transform.position, b.center).ToString("F2")
+                        + " inView=" + GeometryUtility.TestPlanesAABB(planes, b)
+                        + " scale=" + r.transform.lossyScale.ToString("F3"));
+                }
+                Debug.Log("VMBOX " + seen + " renderer(s) under the rig, rig scale "
+                    + hands.lossyScale.ToString("F3") + ", cam fov " + cam.fieldOfView.ToString("F1")
+                    + ", near " + cam.nearClipPlane.ToString("F2"));
+            }
+        }
+        catch (System.Exception e) { Debug.LogWarning("SHOTS: viewmodel measure failed " + e.Message); }
         try
         {
             cam.targetTexture = rt;
@@ -971,6 +999,24 @@ public static class ShotCapture
             Debug.Log("SHOTS: hand still written on " + Level.Name);
         }
         catch (System.Exception e) { Debug.LogWarning("SHOTS: hand still failed " + e.Message); }
+
+        // AND THE SAME FRAME AT A NORMAL LOOK. A viewmodel you can only see by staring at your own feet
+        // is not a viewmodel in the game, so the capture keeps one still at the pitch a player walks with.
+        game.CapPose(game.CapPlayerPos, yaw0, -6f, 0f);
+        foreach (var f in Frames(8)) yield return null;
+        try
+        {
+            cam.targetTexture = rt;
+            cam.Render();
+            RenderTexture.active = rt;
+            tex.ReadPixels(new Rect(0, 0, CW, CH), 0, 0);
+            tex.Apply();
+            cam.targetTexture = null;
+            RenderTexture.active = null;
+            File.WriteAllBytes("Shots/walk/eye.png", tex.EncodeToPNG());
+            Debug.Log("SHOTS: eye still written on " + Level.Name);
+        }
+        catch (System.Exception e) { Debug.LogWarning("SHOTS: eye still failed " + e.Message); }
 
         Time.captureFramerate = saved;
         try
