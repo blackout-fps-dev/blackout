@@ -30,6 +30,15 @@ public partial class FpsGame : MonoBehaviour
     // pass drives it one grip and one size at a time so a single build answers those questions
     // the same reason the rig has its own: a HANDS line that only reaches Debug.Log never reaches us
     static void HLog(string s) { Debug.Log(s); BlackoutDiag.FileNote(s); }
+
+    // a full path down from the scene root, so a renderer left on is named rather than guessed at
+    static string TPath(Transform t)
+    {
+        if (t == null) return "-";
+        var s2 = t.name;
+        while (t.parent != null) { t = t.parent; s2 = t.name + "/" + s2; }
+        return s2;
+    }
     HandsRig handsRig; int handsGripOverride = -1; bool rigInUse, handsStateLogged; int rigLogSig = -1;
     Renderer[] wpnRend; bool modelRifleOn;
     float yaw, pitch, velY, recoil, recoilVis, flashT, fireCd, reloadT;
@@ -1693,7 +1702,29 @@ public partial class FpsGame : MonoBehaviour
         if (handsRig != null)
         {
             if (armRoot != null) armRoot.gameObject.SetActive(false);
-            HLog("HANDS: rig is the viewmodel, old arms hidden");
+            // THE SECOND RIFLE. The old viewmodel's arms were hidden and its weapon was not, and the ready-made
+            // model carries its own rifle: both were drawn, and he saw two guns in one frame - "وفي سلاحين مش
+            // سلاح". Every renderer under the old weapon is switched off, and the paths are logged so the next
+            // log names what was left on if anything still is. The object itself stays, because the muzzle, the
+            // attachments and the ammo path read its transform.
+            int offArms = 0, offGun = 0;
+            var paths = new System.Text.StringBuilder();
+            if (armRoot != null)
+                foreach (var r in armRoot.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (r == null || !r.enabled) continue;
+                    r.enabled = false; offArms++;
+                    if (paths.Length < 600) paths.Append(TPath(r.transform)).Append(' ');
+                }
+            if (weapon != null)
+                foreach (var r in weapon.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (r == null || !r.enabled) continue;
+                    r.enabled = false; offGun++;
+                    if (paths.Length < 600) paths.Append(TPath(r.transform)).Append(' ');
+                }
+            HLog("HANDS: rig is the viewmodel, old arms hidden, old weapon renderers off " + offGun
+                 + " (arms " + offArms + ") [" + paths + "]");
         }
         // THE BLOCKY WHITE GLOVES ARE GONE TOO. They were the fallback that drew a white hand when the
         // model did not load, and on his phone they were what he saw. A missing model now means no hands,
