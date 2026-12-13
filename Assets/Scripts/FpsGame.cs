@@ -546,7 +546,7 @@ public partial class FpsGame : MonoBehaviour
             {
                 Debug.Log("QUICKBOOT: no menu, straight into the match on " + Level.Name);
                 FrontPlay();
-                return;
+                yield break;   // an iterator ends with yield break, not return
             }
             // one entrance from the title scene: the clip and the splash are the title's job now, so
             // this boot goes straight to the menu instead of playing a second start screen
@@ -1484,7 +1484,7 @@ public partial class FpsGame : MonoBehaviour
         sun.color = new Color(1f, 0.96f, 0.9f);
         sun.shadowStrength = 0.72f;
         sunGo.transform.rotation = Quaternion.Euler(48f, -35f, 0f);
-        var c = cam != null ? cam : Camera.main;
+        var c = camComp != null ? camComp : (cam != null ? camComp = cam.GetComponent<Camera>() : Camera.main);
         if (c != null) { c.clearFlags = CameraClearFlags.SolidColor; c.backgroundColor = new Color(0.16f, 0.18f, 0.21f); }
         Debug.Log("RIGENV: rig test environment applied, skybox off, flat ambient 0.42/0.44/0.50, sun 1.15 at 48/-35, fog off, clear solid");
     }
