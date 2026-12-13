@@ -189,6 +189,7 @@ public class HandsRig : MonoBehaviour
     Vector3 rigBasePos; Quaternion rigBaseRot; bool rigBaseReady;
     float mtWalk, mtRun, mtPhase, mtReload, mtAim, mtT, lastSwayAim;
     float recoil, recoilV;
+    string idleState;
     Vector3 sway;
     int clipMissLogged;
     // THE FEEL TEST'S TWO KNOBS. MotionScale multiplies the whole layer (light / medium / heavy), and the
@@ -871,6 +872,12 @@ public class HandsRig : MonoBehaviour
                 Log("HANDS: RIGTEST controller " + ctrl.name + " clips [" + string.Join(", ", names.ToArray()) + "]"
                     + " shoot state " + (anim.HasState(0, Animator.StringToHash("Shoot")) ? "yes" : "NO")
                     + " reload state " + (anim.HasState(0, Animator.StringToHash("Reload")) ? "yes" : "NO"));
+                // THE STATE TO COME BACK TO. A one-shot that is played and never left keeps playing: the
+                // reload state loops, so his reload happened again and again. The way back is a name that
+                // exists in this controller, not a guessed "Idle".
+                if (anim.HasState(0, Animator.StringToHash("Idle"))) idleState = "Idle";
+                else if (names.Count > 0) idleState = names[0];
+                Log("HANDS: RIGTEST returns to state " + (idleState ?? "NONE"));
             }
             ready = true;
             Log("HANDS: RIGTEST rig ready, the model and its own weapon as in the rig test build, clips "
@@ -1549,7 +1556,7 @@ public class HandsRig : MonoBehaviour
     void LateUpdate()
     {
         if (!ready) return;
-        if (RigTestMode) { FovCompensate(); MotionLayer(Time.deltaTime); return; }
+        if (RigTestMode) { FovCompensate(); MotionLayer(Time.deltaTime); TickOneShots(Time.deltaTime); return; }
         // the drawn size can only be measured after the mesh has been skinned once, so it is measured a
         // frame in and then three more times in case the first measurement landed before the pose settled.
         // Each pass divides out every scale above the model, so a pass that finds the size already right
@@ -1656,6 +1663,16 @@ public class HandsRig : MonoBehaviour
     // THE MOTION LAYER, ON THE ROOT AND NOWHERE ELSE. The rig test's model, weapon and scale are exactly as
     // they are; this moves and turns the rig's own root around the pose it was aligned to, so nothing inside
     // the model is rebuilt, re-posed or re-scaled by it.
+    // A one-shot is played and then left. Without this the reload state keeps looping, which is the reload
+    // that happened again and again in his hand.
+    void TickOneShots(float dt)
+    {
+        if (backT <= 0f) return;
+        backT -= dt;
+        if (backT > 0f || anim == null || string.IsNullOrEmpty(idleState)) return;
+        anim.Play(idleState, 0, 0f);
+    }
+
     void MotionLayer(float dt)
     {
         if (!rigBaseReady) return;

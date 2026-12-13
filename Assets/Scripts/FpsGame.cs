@@ -1709,6 +1709,8 @@ public partial class FpsGame : MonoBehaviour
             // attachments and the ammo path read its transform.
             int offArms = 0, offGun = 0;
             var paths = new System.Text.StringBuilder();
+            // the model carries its own rifle, so the game's weapon stays hidden from here on, rebuilds included
+            gameWeaponHidden = !rigHoldsTheWeapon;
             if (armRoot != null)
                 foreach (var r in armRoot.GetComponentsInChildren<Renderer>(true))
                 {
@@ -6198,6 +6200,27 @@ public partial class FpsGame : MonoBehaviour
         muzzleLight.color = new Color(1f, 0.78f, 0.45f); muzzleLight.shadows = LightShadows.None;
         BuildGunExtras(real);
         BuildFlash();
+        // THE SECOND RIFLE CAME BACK BECAUSE THIS METHOD REBUILDS IT. The hide ran once, at attach; every
+        // rebuild after that - a weapon switch, and the WeaponModels.Loaded callback that fires when a pack
+        // model finishes loading - created fresh enabled renderers, and his frame held the model's rifle and
+        // the game's at once. The flag is what the hide sets, so the rebuild respects it.
+        if (gameWeaponHidden) HideGameWeapon();
+    }
+
+    // true while the viewmodel is the ready-made model with its own rifle: the game's weapon keeps its
+    // transforms (the muzzle, the attachments, the ammo path read them) and draws nothing
+    bool gameWeaponHidden;
+
+    void HideGameWeapon()
+    {
+        if (weapon == null) return;
+        int n = 0;
+        foreach (var r in weapon.GetComponentsInChildren<Renderer>(true))
+        {
+            if (r == null || !r.enabled) continue;
+            r.enabled = false; n++;
+        }
+        if (n > 0) HLog("HANDS: game weapon renderers off again after a rebuild " + n);
     }
 
     Transform magObj, chargeObj;
