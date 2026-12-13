@@ -191,6 +191,12 @@ public class HandsRig : MonoBehaviour
     float recoil, recoilV;
     Vector3 sway;
     int clipMissLogged;
+    // THE FEEL TEST'S TWO KNOBS. MotionScale multiplies the whole layer (light / medium / heavy), and the
+    // two readouts are what the test screen prints so he can say a number instead of "heavy".
+    public static float MotionScale = 1f;
+    public float BobNow { get { return bobNow; } }
+    public float RecoilNow { get { return recoil; } }
+    float bobNow;
     int rollLogged;
     int sizeChecks;
     float recZ = -1f;
@@ -1660,7 +1666,10 @@ public class HandsRig : MonoBehaviour
         // bob: two steps per stride, up and down plus a little side to side
         float amp = Mathf.Lerp(0.006f, 0.016f, run) * walk;
         float ph = mtPhase * Mathf.PI * 2f;
+        float k0 = MotionScale;
+        amp *= k0;
         Vector3 bob = new Vector3(Mathf.Sin(ph) * amp * 0.55f, -Mathf.Abs(Mathf.Sin(ph)) * amp, 0f);
+        bobNow = bob.y;
         // breathing at rest, small enough to read as life rather than as drift
         float breath = Mathf.Sin(mtT * 1.55f) * 0.0022f * idle;
         // recoil: a spring, so the kick comes back to rest instead of sticking
@@ -1673,8 +1682,8 @@ public class HandsRig : MonoBehaviour
         sway = Vector3.Lerp(sway, new Vector3(-dAim * 0.02f, -Mathf.Abs(dAim) * 0.008f, 0f), 1f - Mathf.Exp(-9f * dt));
         // the reload dips the weapon out of the sight line and back
         float dip = mtReload > 0f ? Mathf.Sin(Mathf.Clamp01(mtReload) * Mathf.PI) * 0.03f : 0f;
-        transform.localPosition = rigBasePos + bob + sway + new Vector3(0f, breath - dip, -recoil * 0.013f);
-        transform.localRotation = rigBaseRot * Quaternion.Euler(-recoil * 6.5f, sway.x * 180f, sway.x * 260f + bob.x * 120f);
+        transform.localPosition = rigBasePos + bob + sway * k0 + new Vector3(0f, (breath - dip) * k0, -recoil * 0.013f * k0);
+        transform.localRotation = rigBaseRot * Quaternion.Euler(-recoil * 6.5f * k0, sway.x * 180f * k0, (sway.x * 260f + bob.x * 120f) * k0);
     }
 
     void CheckDrawnSize()

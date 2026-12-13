@@ -59,7 +59,40 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
     }
 
     // The Cloud Build target may still call the diagnostic entry point name.
+    // THE ONE PLACE THE PACKAGE IS DECIDED. Every build method that needs a separate app on the phone sets
+    // this before Prepare, and ApplySettings and the manifest template both read it, so the two can never
+    // disagree - the five wrong rig-test packages came from exactly that disagreement.
+    public static string AppId = "com.sostawy.fps";
+
     public static void BuildDiagnosticAndroid() { BuildAndroid(); }
+
+    // THE FEEL TEST: the rig test's room, the model and its weapon, and the new motion layer, with nothing
+    // else in the frame. A separate package, so it installs beside the game and he can flip between them.
+    public static void BuildFeelTest()
+    {
+        AppId = "com.sostawy.feeltest";
+        Prepare();
+        Directory.CreateDirectory("Assets/Scenes");
+        const string scenePath = "Assets/Scenes/FeelTest.unity";
+        var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        var go = new GameObject("FeelTest");
+        go.AddComponent<FeelTest>();
+        EditorSceneManager.SaveScene(scene, scenePath);
+        EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(scenePath, true) };
+        Debug.Log("FEELTEST: package " + PlayerSettings.GetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Android)
+                  + ", product " + PlayerSettings.productName);
+        Directory.CreateDirectory("Builds");
+        var options = new BuildPlayerOptions
+        {
+            scenes = new[] { scenePath },
+            locationPathName = "Builds/FeelTest.apk",
+            target = BuildTarget.Android,
+            options = BuildOptions.None
+        };
+        BuildReport report = BuildPipeline.BuildPlayer(options);
+        Debug.Log("FEELTEST BUILD RESULT: " + report.summary.result + " size=" + report.summary.totalSize);
+        EditorApplication.Exit(report.summary.result == BuildResult.Succeeded ? 0 : 1);
+    }
 
     [InitializeOnLoadMethod]
     static void OnLoad()
@@ -492,7 +525,7 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         // One commit can build two feel variants. They get separate package ids so both can sit on
         // the phone at once and he can flip between them instead of reinstalling to compare; the
         // game inside is the same code, only FeelConfig's gravity differs.
-        string appId = "com.sostawy.fps", product = "BLACKOUT";
+        string appId = AppId, product = "BLACKOUT";
         if (FeelConfig.Variant != null && FeelConfig.Variant != "ours")
         {
             appId += "." + FeelConfig.Variant;
@@ -764,7 +797,9 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
                 if (close < 0) { Debug.LogWarning("VIBRATE: template has no closing manifest tag"); return; }
                 xml = xml.Insert(close, "  <uses-permission android:name=\"android.permission.VIBRATE\" />\n");
             }
-            xml = xml.Replace("package=\"com.unity3d.player\"", "package=\"com.sostawy.fps\"");
+            // the package comes from the same one place the player settings do, so a test build cannot end up
+            // with the game's package and overwrite BLACKOUT on his phone
+            xml = xml.Replace("package=\"com.unity3d.player\"", "package=\"" + AppId + "\"");
             Directory.CreateDirectory("Assets/Plugins/Android");
             System.IO.File.WriteAllText("Assets/Plugins/Android/AndroidManifest.xml", xml);
             AssetDatabase.Refresh();
