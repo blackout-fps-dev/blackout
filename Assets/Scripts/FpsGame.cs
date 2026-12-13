@@ -7161,9 +7161,37 @@ public partial class FpsGame : MonoBehaviour
         if (sound) { if (Sfx.I != null) Sfx.I.WeaponSwitch(); else PlayFx(cCharge, 0.6f); }
         // the hands draw the new weapon instead of it appearing in them
         if (handsRig != null) handsRig.Draw();
+        MountGameWeapon();
     }
 
     // the slots he asked for: what is in his hands, his pistol, his knife, and back round
+    // THE LONG GUNS CARRY THE MODEL'S ANIMATION. Every weapon .glb here is authored in metres with the bore on
+    // Z, the same convention as the rifle inside the hands model, so the mesh hangs off the model's rifle bone
+    // and takes its Idle/Walk/Run/Shot/Reload. Pistols, the knife and the RPG are left alone on purpose: a
+    // rifle grip on a pistol puts the support hand in empty air, and that is a job for their own clips.
+    static readonly string[] RigMountable = { "ak47", "mp5a3", "m870", "svd", "pkm", "m4a1", "ak74m", "hk416d", "uzi", "saiga12k", "m24" };
+
+    bool gameWeaponMounted;
+
+    void MountGameWeapon()
+    {
+        if (handsRig == null || weapon == null) return;
+        bool longGun = curW >= 0 && curW < wpns.Length && System.Array.IndexOf(RigMountable, wpns[curW].id) >= 0;
+        if (longGun && HandsRig.RigTestMode)
+        {
+            gameWeaponMounted = handsRig.MountWeapon(weapon);
+            HLog("HANDS: weapon mount " + (gameWeaponMounted ? "ok " + handsRig.MountInfo : "FAILED, the model's own rifle stays"));
+        }
+        else if (gameWeaponMounted)
+        {
+            handsRig.UnmountWeapon();
+            gameWeaponMounted = false;
+            weapon.SetParent(cam, false);
+            weapon.localPosition = new Vector3(0.22f, -0.22f, 0.45f);
+            HLog("HANDS: weapon unmounted, " + wpns[curW].id + " is not on the mounted list");
+        }
+    }
+
     void EquipSlot(int s, bool sound)
     {
         wslot = Mathf.Clamp(s, 0, 2);
@@ -7684,10 +7712,15 @@ public partial class FpsGame : MonoBehaviour
         // scale, so a weapon at life size in those hands is a toy pistol in giant fingers; the factor is the
         // rig's own, read from the rig, so there is still one number and one writer.
         float vmBase = (handsRig != null && handsRig.HoldsWeapon) ? handsRig.ViewmodelScale : 1f;
-        if (weapon != null) weapon.localScale = Vector3.one * (ViewmodelK() * vmBase);
-        Vector3 sightFix = ae > 0.02f ? CenterSightFix(ae) : Vector3.zero;
-        weapon.localPosition = Vector3.Lerp(weapon.localPosition, pos + sightFix, 1f - Mathf.Exp(-WeaponFollow * dt));
-        weapon.localRotation = Quaternion.Euler(rx + swayY * (1f - 0.85f * ae), ry + swayX * (1f - 0.85f * ae), rz);
+        // A MOUNTED WEAPON IS NOT PLACED BY THIS CODE. It hangs off the model's rifle bone, so its transform
+        // belongs to the hands' animation; writing it here every frame would drag it back out of the grip.
+        if (!gameWeaponMounted)
+        {
+            if (weapon != null) weapon.localScale = Vector3.one * (ViewmodelK() * vmBase);
+            Vector3 sightFix = ae > 0.02f ? CenterSightFix(ae) : Vector3.zero;
+            weapon.localPosition = Vector3.Lerp(weapon.localPosition, pos + sightFix, 1f - Mathf.Exp(-WeaponFollow * dt));
+            weapon.localRotation = Quaternion.Euler(rx + swayY * (1f - 0.85f * ae), ry + swayX * (1f - 0.85f * ae), rz);
+        }
         HandHold(dt, ae);
         UpdateShells(dt);
         recoilVis = Mathf.Lerp(recoilVis, 0f, dt * 9f);
@@ -10024,7 +10057,15 @@ public partial class FpsGame : MonoBehaviour
         if (FpsSettings.showFps)
         {
             int cap = FpsSettings.fpsCap; bool ok = avgFps >= cap * 0.92f;
-            if (DevHud) Txt(new Rect(W * 0.35f, H * 0.950f, W * 0.30f, H * 0.035f), Mathf.RoundToInt(avgFps) + " FPS  |  cap " + cap + "  |  low " + Mathf.RoundToInt(lowFps), sSmall, FS(0.022f), ok ? new Color(0.5f, 1f, 0.55f) : new Color(1f, 0.75f, 0.3f), TextAnchor.MiddleCenter);
+            if (DevHud)
+            {
+                Txt(new Rect(W * 0.35f, H * 0.950f, W * 0.30f, H * 0.035f), Mathf.RoundToInt(avgFps) + " FPS  |  cap " + cap + "  |  low " + Mathf.RoundToInt(lowFps), sSmall, FS(0.022f), ok ? new Color(0.5f, 1f, 0.55f) : new Color(1f, 0.75f, 0.3f), TextAnchor.MiddleCenter);
+                // WHICH WEAPON AND WHERE IT SITS. If he says "the MP5 is too far forward" this line has the
+                // numbers to move it in one line instead of a whole tuning build.
+                if (handsRig != null)
+                    Txt(new Rect(W * 0.30f, H * 0.918f, W * 0.40f, H * 0.030f), HudWeaponName() + "  " + handsRig.MountInfo,
+                        sSmall, FS(0.018f), new Color(0.75f, 0.9f, 1f, 0.9f), TextAnchor.MiddleCenter);
+            }
             if (DevHud && holdWarn.Length > 0) Txt(new Rect(W * 0.2f, H * 0.115f, W * 0.6f, H * 0.04f), holdWarn, sSmall, FS(0.024f), new Color(1f, 0.75f, 0.3f), TextAnchor.MiddleCenter);
         }
         if (DevHud) Txt(new Rect(W * 0.012f, H * 0.008f, W * 0.6f, H * 0.03f), Version, sSmall, FS(0.02f), new Color(1, 1, 1, 0.35f), TextAnchor.MiddleLeft);

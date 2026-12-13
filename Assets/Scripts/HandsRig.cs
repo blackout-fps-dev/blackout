@@ -1825,6 +1825,59 @@ public class HandsRig : MonoBehaviour
     // TRUE WHEN THE RIG IS HOLDING THE GAME'S OWN WEAPON. The game has to know: the weapon it hid last
     // build is the one this rig is holding, and hiding it is what made the rifle disappear from the frame.
     public bool HoldingWeapon { get { return heldRoot != null; } }
+    // THE GAME'S OWN WEAPON, MOUNTED IN THE MODEL'S HANDS. The arms are one rig and the animation is the
+    // arms', so any weapon can hang off the rifle bone and take the same Idle/Walk/Run/Shot/Reload. The mount
+    // is computed, not guessed: every weapon .glb in this project is authored in metres with the bore on Z,
+    // the same convention as the rifle inside this model, so the centre of its bounds goes on the centre of
+    // the model rifle's bounds and the scale is the ratio between the two spaces.
+    public Transform RifleBone { get { return rifleBody; } }
+    public bool WeaponMounted { get { return mountedWeapon != null; } }
+    public string MountInfo { get { return mountInfo; } }
+    Transform mountedWeapon;
+    string mountInfo = "-";
+
+    public bool MountWeapon(Transform w)
+    {
+        if (rifleBody == null || w == null) return false;
+        // the model rifle's own bounds in the bone's space, measured once
+        if (!rifleBoxDone)
+        {
+            var gun = LongestGun();
+            if (gun != null)
+            {
+                Bounds b = gun.bounds;
+                rifleCentre = rifleBody.InverseTransformPoint(b.center);
+                rifleBoxDone = true;
+            }
+        }
+        // the weapon's own bounds in its own space
+        var rs = w.GetComponentsInChildren<Renderer>(true);
+        if (rs.Length == 0) return false;
+        Bounds wb = rs[0].bounds;
+        for (int i = 1; i < rs.Length; i++) if (rs[i] != null) wb.Encapsulate(rs[i].bounds);
+        Vector3 wcLocal = w.InverseTransformPoint(wb.center);
+        float s = rifleBody.lossyScale.x > 1e-4f ? 1f / rifleBody.lossyScale.x : 1f;
+        w.SetParent(rifleBody, false);
+        w.localRotation = Quaternion.identity;
+        w.localScale = Vector3.one * s;
+        w.localPosition = rifleCentre - wcLocal * s;
+        mountedWeapon = w;
+        SetModelRifle(false);
+        mountInfo = "MOUNT " + w.name + " scale " + s.ToString("F3") + " off " + w.localPosition.ToString("F3");
+        Log("HANDS: " + mountInfo + " (the weapon hangs off " + rifleBody.name + ", the model's own rifle is off)");
+        return true;
+    }
+
+    public void UnmountWeapon()
+    {
+        if (mountedWeapon == null) return;
+        mountedWeapon.SetParent(null, true);
+        mountedWeapon = null;
+        mountInfo = "-";
+        SetModelRifle(true);
+    }
+
+    Vector3 rifleCentre; bool rifleBoxDone;
 
     void SetRifleVis()
     {
