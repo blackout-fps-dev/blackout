@@ -1,0 +1,166 @@
+{
+  "stages": [
+    {
+      "stageId": 101,
+      "titleAr": "حارة العطارين",
+      "titleEn": "",
+      "objectiveAr": "توصل لبيت شوقي من غير ما الحراس يشوفوك",
+      "objectiveEn": "",
+      "durationSeconds": 300.0,
+      "beats": []
+    },
+    {
+      "stageId": 102,
+      "titleAr": "حارة العطارين",
+      "titleEn": "",
+      "objectiveAr": "تحمي شوقي وهو بيدوّر في الكراسة",
+      "objectiveEn": "",
+      "durationSeconds": 300.0,
+      "beats": []
+    },
+    {
+      "stageId": 103,
+      "titleAr": "حارة العطارين",
+      "titleEn": "",
+      "objectiveAr": "تخرج من الحارة والغراب قافلها",
+      "objectiveEn": "",
+      "durationSeconds": 300.0,
+      "beats": []
+    },
+    {
+      "stageId": 201,
+      "titleAr": "مرسى الأنفوشي",
+      "titleEn": "",
+      "objectiveAr": "توصل لعم صلاح على المرسى",
+      "objectiveEn": "",
+      "durationSeconds": 300.0,
+      "beats": []
+    },
+    {
+      "stageId": 202,
+      "titleAr": "مرسى الأنفوشي",
+      "titleEn": "",
+      "objectiveAr": "تفتح مصنع التلج القديم",
+      "objectiveEn": "",
+      "durationSeconds": 300.0,
+      "beats": []
+    },
+    {
+      "stageId": 203,
+      "titleAr": "مرسى الأنفوشي",
+      "titleEn": "",
+      "objectiveAr": "تعرف إن الشحنة رايحة لفرج أبو سليم",
+      "objectiveEn": "",
+      "durationSeconds": 300.0,
+      "beats": []
+    },
+    {
+      "stageId": 301,
+      "titleAr": "عمارة محرم بك",
+      "titleEn": "",
+      "objectiveAr": "تطلع العمارة وتلاقي غادة",
+      "objectiveEn": "",
+      "durationSeconds": 300.0,
+      "beats": []
+    },
+    {
+      "stageId": 302,
+      "titleAr": "عمارة محرم بك",
+      "titleEn": "",
+      "objectiveAr": "تاخد الدفاتر وتحميها من بدر",
+      "objectiveEn": "",
+      "durationSeconds": 300.0,
+      "beats": []
+    },
+    {
+      "stageId": 303,
+      "titleAr": "عمارة محرم بك",
+      "titleEn": "",
+      "objectiveAr": "تهرب من العمارة مع سلمى",
+      "objectiveEn": "",
+      "durationSeconds": 300.0,
+      "beats": []
+    },
+    {
+      "stageId": 401,
+      "titleAr": "كورنيش النوّة",
+      "titleEn": "",
+      "objectiveAr": "تشق طريقك والغراب قافل الشارع من الناحيتين",
+      "objectiveEn": "",
+      "durationSeconds": 300.0,
+      "beats": []
+    },
+    {
+      "stageId": 402,
+      "titleAr": "كورنيش النوّة",
+      "titleEn": "",
+      "objectiveAr": "تفضل ورا يوسف لحد السراديب",
+      "objectiveEn": "",
+      "durationSeconds": 300.0,
+      "beats": []
+    },
+    {
+      "stageId": 403,
+      "titleAr": "كورنيش النوّة",
+      "titleEn": "",
+      "objectiveAr": "تحمي لابتوب الأرشيف",
+      "objectiveEn": "",
+      "durationSeconds": 300.0,
+      "beats": []
+    },
+    {
+      "stageId": 501,
+      "titleAr": "سراديب الورديان",
+      "titleEn": "",
+      "objectiveAr": "تنزل السراديب من غير نور",
+      "objectiveEn": "",
+      "durationSeconds": 300.0,
+      "beats": []
+    },
+    {
+      "stageId": 502,
+      "titleAr": "سراديب الورديان",
+      "titleEn": "",
+      "objectiveAr": "تسمع راديو آدم وتلاقي الحاوية",
+      "objectiveEn": "",
+      "durationSeconds": 300.0,
+      "beats": []
+    },
+    {
+      "stageId": 503,
+      "titleAr": "سراديب الورديان",
+      "titleEn": "",
+      "objectiveAr": "تواجه الغراب على المفتاح",
+      "objectiveEn": "",
+      "durationSeconds": 135.0,
+      "beats": []
+    },
+    {
+      "stageId": 601,
+      "titleAr": "شحنة الفجر",
+      "titleEn": "",
+      "objectiveAr": "تدخل الميناء",
+      "objectiveEn": "",
+      "durationSeconds": 300.0,
+      "beats": []
+    },
+    {
+      "stageId": 602,
+      "titleAr": "شحنة الفجر",
+      "titleEn": "",
+      "objectiveAr": "توصل للحاوية ١٤",
+      "objectiveEn": "",
+      "durationSeconds": 300.0,
+      "beats": []
+    },
+    {
+      "stageId": 603,
+      "titleAr": "شحنة الفجر",
+      "titleEn": "",
+      "objectiveAr": "القرار الأخير",
+      "objectiveEn": "",
+      "durationSeconds": 150.0,
+      "beats": []
+    }
+  ]
+}
