@@ -1061,6 +1061,35 @@ public class HandsRig : MonoBehaviour
         }
         if (fwd0.sqrMagnitude < 1e-8f) { Log("HANDS: sights NOT bound, no barrel line"); return; }
         fwd0.Normalize();
+        // WHICH WAY IS UP ON THE RIFLE, ASKED OF THE RIFLE. root.up is the model's up, and the model is
+        // standing in the artist's bind pose with the weapon at whatever angle he held it, so the sights
+        // were being built in a frame that was rotated against the gun: the rear sight came out 0.36 m
+        // above the front one, the roll correction then measured about 180 degrees and span the rig round
+        // every frame (the log read -159.9, 35.0, -79.4, 151.8 on consecutive frames). The magazine is the
+        // one part of an AK that is unambiguously below the bore, so the down axis is measured from the
+        // magazine bone to the receiver and the up axis is its opposite, squared to the bore.
+        {
+            Transform magT = null;
+            foreach (var t0 in root.GetComponentsInChildren<Transform>())
+            {
+                if (t0 == null) continue;
+                if (t0.name.StartsWith("Pmag")) { magT = t0; break; }
+                if (magT == null && t0.name.StartsWith("Mag_2")) magT = t0;
+            }
+            if (magT != null)
+            {
+                Vector3 upM = -(magT.position - rifleBody.position);
+                upM -= Vector3.Dot(upM, fwd0) * fwd0;
+                if (upM.sqrMagnitude > 1e-6f)
+                {
+                    Vector3 was = up0;
+                    up0 = upM.normalized;
+                    Log("HANDS: up measured from the magazine " + magT.name + ", " + Vector3.Angle(was, up0).ToString("F1")
+                        + " deg off the model root's up");
+                }
+            }
+            else Log("HANDS: no magazine bone, up stays the model root's up");
+        }
         Vector3 barBone = muzzleT != null ? muzzleT.position - rifleBody.position : Vector3.zero;
         Log("HANDS: bore measured from the rifle mesh, the muzzle bone is "
             + (barBone.sqrMagnitude > 1e-6f ? Vector3.Angle(barBone, fwd0).ToString("F1") + " deg off it" : "missing")
