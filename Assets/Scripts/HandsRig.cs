@@ -1123,7 +1123,10 @@ public class HandsRig : MonoBehaviour
         // for the rest of the run, so a capture answers "is the hand on the grip" with a distance in
         // centimetres and an angle in degrees instead of an opinion about a picture.
         float cm = Vector3.Distance(handBoneR.position, heldRoot.TransformPoint(heldGrip)) * 100f;
-        float deg = Quaternion.Angle(rifleBody.rotation, heldRoot.rotation);
+        // the two BORES, not the two bones: a bone's own axes are whatever the artist's exporter left, so
+        // the angle between the bones says nothing. The angle between the barrel directions is the number
+        // that decides whether the weapon points where the arms point.
+        float deg = Vector3.Angle(rifleBody.TransformDirection(rifLocalFwd), heldRoot.forward);
         if (cm > alignWorstCm) alignWorstCm = cm;
         if (deg > alignWorstDeg) alignWorstDeg = deg;
         alignLogT -= Time.deltaTime;

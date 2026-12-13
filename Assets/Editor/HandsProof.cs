@@ -93,6 +93,11 @@ public static class HandsProof
             else Debug.Log("HANDS PROOF: no animator on the rig, the arms are in the bind pose");
             Pump(rig, 4);
 
+            // THE GAME'S OWN AIM CALL. Without it the rig keeps the scale it was built with (1, life size)
+            // and the proof would photograph a viewmodel three times the size of the one on the phone.
+            rig.SetAim(0f, 1f);
+            Pump(rig, 2);
+
             Directory.CreateDirectory(OutDir);
 
             for (int i = 0; i < Cases.Length; i++)
@@ -102,7 +107,7 @@ public static class HandsProof
                 Transform w = null;
                 if (id.Length > 0)
                 {
-                    var pf = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/StreamingAssets/Weapons/" + id + ".glb");
+                    var pf = ImportWeapon(id);
                     if (pf == null) { log.AppendLine("HANDS PROOF: " + id + " is not importable as an asset"); fails++; continue; }
                     // THE SAME FRAME THE GAME BUILDS. The weapon is a child of the camera at the pose the
                     // game holds it at, its model is fitted by the game's own FitGun, and the whole thing is
@@ -144,10 +149,36 @@ public static class HandsProof
             log.AppendLine(e.StackTrace);
             fails++;
         }
+        try { AssetDatabase.DeleteAsset("Assets/ProofWeapons"); } catch (Exception) { }
         log.AppendLine(fails == 0 ? "HANDS PROOF PASSED: " + shots + " frames in " + OutDir : "HANDS PROOF DID NOT PASS");
         Console.Out.Write(log.ToString());
         Console.Out.Flush();
         EditorApplication.Exit(fails == 0 ? 0 : 1);
+    }
+
+    // STREAMINGASSETS IS NOT IMPORTED AS AN ASSET. The game reads those .glb files as raw bytes at run
+    // time, so nothing in the editor ever asks for them as assets and the asset database has no entry for
+    // them - LoadAssetAtPath returned null for all four weapons in the first run of this proof. The model is
+    // copied into Assets/ for the run and imported synchronously, which is the only way to instantiate it
+    // from the editor. The file is not modified and the folder is removed at the end.
+    static GameObject ImportWeapon(string id)
+    {
+        string proj = Path.GetDirectoryName(Application.dataPath);
+        string src = proj + "/Assets/StreamingAssets/Weapons/" + id + ".glb";
+        if (!File.Exists(src)) { Debug.LogWarning("HANDS PROOF: no model at " + src); return null; }
+        const string dir = "Assets/ProofWeapons";
+        Directory.CreateDirectory(proj + "/" + dir);
+        string rel = dir + "/" + id + ".glb";
+        File.Copy(src, proj + "/" + rel, true);
+        var pf = AssetDatabase.LoadAssetAtPath<GameObject>(rel);
+        for (int attempt = 1; pf == null && attempt <= 3; attempt++)
+        {
+            AssetDatabase.ImportAsset(rel, ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+            pf = AssetDatabase.LoadAssetAtPath<GameObject>(rel);
+            Debug.Log("HANDS PROOF: import attempt " + attempt + " for " + id + " -> " + (pf != null ? "ok" : "null"));
+        }
+        return pf;
     }
 
     // LateUpdate is the rig's own per-frame path - the retarget, the hold solve and the support IK all run
