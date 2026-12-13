@@ -2024,7 +2024,8 @@ public class HandsRig : MonoBehaviour
     {
         if (scopeHidden == on) return;
         scopeHidden = on;
-        if (modelRenderers == null && inst != null) modelRenderers = inst.GetComponentsInChildren<Renderer>(true);
+        // the model instance is a local in Setup; its root is the field this class keeps
+        if (modelRenderers == null && root != null) modelRenderers = root.GetComponentsInChildren<Renderer>(true);
         if (modelRenderers == null) return;
         for (int i = 0; i < modelRenderers.Length; i++)
             if (modelRenderers[i] != null) modelRenderers[i].enabled = !on;
