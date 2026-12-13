@@ -57,6 +57,12 @@ namespace Blackout.Cinematics
 
         public static bool Play(string id, Action onDone = null)
         {
+            if (CutscenePlayer.IsPlaying)
+            {
+                // the two directors write the same subtitle bar, so only one of them may run
+                Debug.LogWarning("[WALK] refused " + id + ": a cutscene is playing");
+                return false;
+            }
             CutsceneData data = CutscenePlayer.Load(id);
             if (data == null || data.shots == null || data.shots.Length == 0)
             {

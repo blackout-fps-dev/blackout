@@ -28,6 +28,12 @@ public partial class FpsGame
             var btn = new Rect(W - W * 0.24f, H * 0.90f, W * 0.20f, H * 0.06f);
             if (ParaBtn(btn, Loc.T("intro.skip"), false, false)) CutscenePlayer.Skip();
         }
+        else if (WalkDirector.CanSkip)
+        {
+            // a walk sequence has no letterbox and no camera, but it can still be skipped
+            var btn = new Rect(W - W * 0.24f, H * 0.90f, W * 0.20f, H * 0.06f);
+            if (ParaBtn(btn, Loc.T("intro.skip"), false, false)) WalkDirector.Skip();
+        }
 
         // the mission card a shot holds: one line, centred, no band behind it
         string card = CutscenePlayer.Card;

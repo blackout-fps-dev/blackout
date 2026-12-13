@@ -73,7 +73,33 @@ namespace Blackout.Cinematics
             CutscenePlayer.MusicChanged += OnMusic;
             CutscenePlayer.Finished -= OnFinished;
             CutscenePlayer.Finished += OnFinished;
+
+            // a walk sequence has no camera, but it says lines and fires cues the same way, so they
+            // come through the same two tables without the game wiring anything extra
+            WalkDirector.LineChanged -= OnSub;
+            WalkDirector.LineChanged += OnSub;
+            WalkDirector.CueFired -= OnCue;
+            WalkDirector.CueFired += OnCue;
+            WalkDirector.Finished -= OnWalkFinished;
+            WalkDirector.Finished += OnWalkFinished;
+
             Debug.Log("[CINEMA] hooks installed");
+        }
+
+        /// plays one cue id from the same table the cutscenes use, for anything that wants a cue
+        public static void PlayCue(string cueId)
+        {
+            if (string.IsNullOrEmpty(cueId)) return;
+            AudioClip clip = ClipFor(cueId.Trim());
+            if (clip != null) Play(clip);
+        }
+
+        static void OnCue(string cueId) { PlayCue(cueId); }
+
+        static void OnWalkFinished(string id)
+        {
+            Ar = null; En = null;
+            Debug.Log("[CINEMA] walk sequence finished " + id);
         }
 
         /// <summary>
