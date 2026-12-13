@@ -1758,6 +1758,12 @@ public partial class FpsGame : MonoBehaviour
                     if (bodyPaths.Length < 400) bodyPaths.Append(TPath(r.transform)).Append(' ');
                 }
             HLog("HANDS: player body arm/hand renderers off " + offBodyArms + " [" + bodyPaths + "]");
+            // AND THE BODY'S OWN ARMS GO, WHICH IS THE ACTUAL FIX. The renderer filter above found none of
+            // them because the player's body is one skinned mesh with no "arm" in its name, and it keeps
+            // its arms whenever the arm solver binds - so the body drew a pair of arms while the rig drew a
+            // pair of its own in front of the same camera. The body's arm bones are collapsed into the
+            // shoulder, the same way the head is already cut.
+            if (HandsRig.RigTestMode && cc != null) PlayerBody.CollapseArmsNow(cc.transform);
             // THE HAND CENSUS. That pass found 0 on his build, so the second hand is not on the player body
             // and this filter is looking in the wrong place. This lists every renderer in the scene whose
             // name or mesh says arm, hand, sleeve or glove, with its full path, whether it is enabled, and
