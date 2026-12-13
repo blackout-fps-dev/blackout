@@ -945,13 +945,17 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
                 string tag = job[4];
                 double spent = (System.DateTime.Now - System.Diagnostics.Process.GetCurrentProcess().StartTime).TotalMinutes;
                 if (spent > 300) { Debug.Log("SHOTS: " + pass + " skipped, " + spent.ToString("F0") + " min into the job"); continue; }
-                string env = pass == "city" ? "BLACKOUT_CITY=1 " : "BLACKOUT_TRAILER=1 ";
+                // "hands" is the viewmodel proof: it renders the arms holding the game's own weapon
+                // models and needs no apk, no map and no game. It is the same second-editor route.
+                bool hands = pass == "hands";
+                string env = hands ? "BLACKOUT_HANDS=1 " : (pass == "city" ? "BLACKOUT_CITY=1 " : "BLACKOUT_TRAILER=1 ");
                 if (tag.Length > 0)
                     env += "BLACKOUT_CAPTURE_MAP=" + job[1] + " BLACKOUT_CAPTURE_ROUTE=" + job[2]
                         + " BLACKOUT_CAPTURE_SECS=" + job[3] + " BLACKOUT_CAPTURE_PASS=" + tag + " ";
                 Debug.Log("SHOTS: capture pass " + pass);
+                string method = hands ? "HandsProof.Run" : "ShotCapture.Run";
                 string cmd = env + "timeout 2400 xvfb-run -a " + unity + " -batchmode -force-glcore -projectPath " + dst
-                    + " -executeMethod ShotCapture.Run -logFile " + capLog;
+                    + " -executeMethod " + method + " -logFile " + capLog;
                 Debug.Log("SHOTS: starting " + cmd);
                 Debug.Log(Sh(cmd));
                 // the capture process writes its frames inside the project copy, so the clip frames have

@@ -60,6 +60,32 @@ public class HandsRig : MonoBehaviour
         new Pose { pos = new Vector3(0.15f, -0.21f, 0.42f), eul = Vector3.zero, aimPos = new Vector3(0.00f, -0.10f, 0.34f), scale = 1f, rifle = false },
     };
 
+    // ---- HOLDING A WEAPON THAT IS NOT THIS MODEL'S OWN ----
+    //
+    // The arms are welded to an AK-74M in this model: the rifle and its magazine are two skinned meshes on
+    // the same skeleton as the hands, so the only way the rig could hold anything else was to hide them and
+    // let the game's own mesh sit in the frame, held by nothing. That is the weld this removes.
+    //
+    // Holding is the whole mechanism: the rig is placed every frame so the right palm is on the weapon's
+    // grip and the model's own barrel lies along the weapon's bore. Nothing is baked per weapon, because
+    // nothing here knows which weapon it is - it measures the one in front of it. A new weapon model needs
+    // no entry, no offset and no scale in this file.
+    //
+    // The rig is NOT parented to the weapon. The game rebuilds the weapon on every swap by destroying its
+    // children, so a rig parented under it would be destroyed with them; it stays on the camera and follows.
+    Transform heldRoot;
+    Vector3 heldGrip, heldFore;
+    // 1/s: the align solve is a correction of the clip's own motion, not a snap, so it is smoothed. The
+    // floor keeps it moving when a frame reports zero delta (the edit-mode proof pumps frames by hand).
+    const float AlignRate = 22f;
+    float alignLogT, alignWorstDeg, alignWorstCm;
+
+    public bool HoldsWeapon { get { return heldRoot != null; } }
+
+    // the scale the whole viewmodel is drawn at: the arms and the weapon in them have to be the same size,
+    // and this is the one number that says what size that is
+    public float ViewmodelScale { get { return biasScale; } }
+
     Transform root, scaleRoot, camT, headCam, muzzleT, rifleBody;
     Animator anim;
     HandsAnim poseAnim;
@@ -1031,6 +1057,85 @@ public class HandsRig : MonoBehaviour
         Apply(g, false);
     }
 
+    // HAND THE RIG A WEAPON TO HOLD. gripLocal and foreLocal are the weapon's own grip and fore-end points,
+    // in the weapon's space - the same numbers the game already uses to place the hands on it. The weapon's
+    // +Z is its bore (Models.FitGun puts the model's barrel there), so the aim of the weapon is the aim of
+    // the arms and nothing has to be told which way the gun points.
+    public bool HoldWeapon(Transform weaponRoot, Vector3 gripLocal, Vector3 foreLocal)
+    {
+        if (!ready || weaponRoot == null || rifleBody == null || handBoneR == null)
+        {
+            Warn("HANDS: cannot hold " + (weaponRoot != null ? weaponRoot.name : "null") + " - rig " + ready
+                + ", rifle bone " + (rifleBody != null) + ", right hand " + (handBoneR != null));
+            return false;
+        }
+        // called every frame by the game, so the steady state is a no-op: only the grip point can move
+        // under it, and that is the one thing worth refreshing
+        if (heldRoot == weaponRoot) { heldGrip = gripLocal; heldFore = foreLocal; return true; }
+        heldRoot = weaponRoot;
+        heldGrip = gripLocal;
+        heldFore = foreLocal;
+        // the AK this model carries is not the weapon in hand, and two weapons in one frame is the defect
+        // this whole change exists to end
+        SetModelRifle(false);
+        // the arms keep the viewmodel's scale; the weapon carries the same one (FpsGame sets it), so the
+        // hand and the grip are drawn at one size
+        transform.localScale = Vector3.one * biasScale;
+        if (upArmL != null && foreArmL != null && handBoneL != null) support = true;
+        AlignToWeapon(true);
+        Log("HANDS: holding " + weaponRoot.name + " at grip " + gripLocal.ToString("F3") + ", palm on the grip "
+            + (Vector3.Distance(handBoneR.position, weaponRoot.TransformPoint(gripLocal)) * 100f).ToString("F1") + " cm");
+        return true;
+    }
+
+    // back to the model's own rifle, for a weapon that has no model of its own (the code-built fallbacks)
+    public void ReleaseWeapon()
+    {
+        if (heldRoot == null) return;
+        heldRoot = null;
+        SetModelRifle(true);
+        transform.localScale = Vector3.one * biasScale;
+        Log("HANDS: weapon released, the model's own rifle is drawn again");
+    }
+
+    // ONE SOLVE, EVERY FRAME. The rotation happens about the palm and only then is the palm slid onto the
+    // grip socket: the other order drags the hand off the grip by the whole rotation error, which on a
+    // reload clip is several centimetres, and that reads as the hand letting go of the gun.
+    void AlignToWeapon(bool instant)
+    {
+        if (heldRoot == null || rifleBody == null || handBoneR == null) return;
+        // the model's own barrel, measured from its mesh when the sights were bound; the bone pair is the
+        // fallback, and it is a shorter baseline so it is only used when the mesh measure is not there
+        Vector3 modelFwd = sightsBound ? rifleBody.TransformDirection(rifLocalFwd)
+                                       : (muzzleT != null ? muzzleT.position - rifleBody.position : rifleBody.forward);
+        Vector3 modelUp = sightsBound ? rifleBody.TransformDirection(rifLocalUp) : rifleBody.up;
+        if (modelFwd.sqrMagnitude < 1e-8f || modelUp.sqrMagnitude < 1e-8f) return;
+        Quaternion want = Quaternion.LookRotation(heldRoot.forward, heldRoot.up)
+                        * Quaternion.Inverse(Quaternion.LookRotation(modelFwd.normalized, modelUp.normalized));
+        float k = instant ? 1f : Mathf.Clamp01(1f - Mathf.Exp(-AlignRate * Mathf.Max(Time.deltaTime, 0.016f)));
+        Quaternion r = Quaternion.Slerp(Quaternion.identity, want, k);
+        Vector3 pivot = handBoneR.position;
+        transform.rotation = r * transform.rotation;
+        transform.position = pivot + r * (transform.position - pivot);
+        // then the palm goes onto the grip, measured again after the rotation
+        transform.position += heldRoot.TransformPoint(heldGrip) - handBoneR.position;
+        // THE NUMBERS, IN THE LOG. Two lines a second for the first eight seconds and then the worst case
+        // for the rest of the run, so a capture answers "is the hand on the grip" with a distance in
+        // centimetres and an angle in degrees instead of an opinion about a picture.
+        float cm = Vector3.Distance(handBoneR.position, heldRoot.TransformPoint(heldGrip)) * 100f;
+        float deg = Quaternion.Angle(rifleBody.rotation, heldRoot.rotation);
+        if (cm > alignWorstCm) alignWorstCm = cm;
+        if (deg > alignWorstDeg) alignWorstDeg = deg;
+        alignLogT -= Time.deltaTime;
+        if (instant || alignLogT <= 0f)
+        {
+            alignLogT = 0.5f;
+            Log("HANDS: hold " + heldRoot.name + " palm-to-grip " + cm.ToString("F2") + " cm, bore off "
+                + deg.ToString("F1") + " deg (worst " + alignWorstCm.ToString("F1") + " cm / "
+                + alignWorstDeg.ToString("F1") + " deg)");
+        }
+    }
+
     // the nominal pose SetAim hands to Place on the frames Place owns the transform, and the depth probe's
     // own state: three lines, once each, so the next build answers the depth question with a number
     Vector3 poseNominal, poseNominalEul;
@@ -1127,6 +1232,11 @@ public class HandsRig : MonoBehaviour
     {
         if (!ready) return;
         aim = Mathf.Clamp01(a);
+        // WHILE HOLDING A WEAPON THIS METHOD WRITES NOTHING ELSE. The weapon is what moves the viewmodel
+        // now - its sway, its kick and its aim are the game's, already tuned - so the rig's own pose table
+        // and view scale would be a second writer on the same transform, and its scale would size the arms
+        // against the weapon instead of with it.
+        if (heldRoot != null) return;
         poseNominalValid = false;      // only the rifle branch below may hand Place a nominal pose this frame
         vmScale = Mathf.Clamp(viewK, 0.2f, 1.3f);
         // THE DISTANCE COUNTS TOO. The view factor keeps the size right only while the rifle stays the same
@@ -1303,7 +1413,8 @@ public class HandsRig : MonoBehaviour
         if (sizeChecks < 4 && ++framesSeen > 1) { framesSeen = 0; sizeChecks++; sizeChecked = sizeChecks >= 4; CheckDrawnSize(); }
         // the arms first, so the rifle they hold is where it really is before the sights are lined up
         if (retarget != null && retarget.ok) retarget.Tick(Time.deltaTime, rIdle, rWalk, rRun, rReload);
-        if (want == Grip.Rifle && sightsBound) Place();
+        if (heldRoot != null) AlignToWeapon(false);
+        else if (want == Grip.Rifle && sightsBound) Place();
         // (the placement is Place(), called above, so nothing here has to move the rig)
         if (support && upArmL != null && foreArmL != null && handBoneL != null)
         {
@@ -1311,12 +1422,13 @@ public class HandsRig : MonoBehaviour
                                     : handBoneL.position + Vector3.down * 0.5f;
             Vector3 at = supportAt;
             // the rifle's own grip point, carried with the rifle, when this rig is holding it
-            if (supportAuthored && supportLocalOk && rifleBody != null) at = rifleBody.TransformPoint(supportLocal);
+            if (heldRoot != null) at = heldRoot.TransformPoint(heldFore);
+            else if (supportAuthored && supportLocalOk && rifleBody != null) at = rifleBody.TransformPoint(supportLocal);
             TwoBone(upArmL, foreArmL, handBoneL, at, pole);
             // and the wrist is turned the way the artist had it in the bind pose, in the rifle's own frame.
             // TwoBone only moves the hand to the grip point; without this the hand can arrive at the right
             // place facing the wrong way, which is a hand lying against the foregrip instead of holding it.
-            if (supportAuthored && handInRifleOk && rifleBody != null)
+            if ((supportAuthored || heldRoot != null) && handInRifleOk && rifleBody != null)
                 handBoneL.rotation = rifleBody.rotation * handInRifle;
         }
         if (backT > 0f)

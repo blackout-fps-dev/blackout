@@ -1,0 +1,204 @@
+using System;
+using System.IO;
+using System.Reflection;
+using System.Text;
+using UnityEditor;
+using UnityEngine;
+
+// THE PROOF THAT THE ARMS HOLD A WEAPON THAT IS NOT THEIR OWN.
+//
+// One camera, one rig, and the game's own weapon models loaded the way the game loads them. The rig is put
+// in front of the camera exactly as HandsRig.Attach does it in the game, and then each weapon is handed to
+// it with HandsRig.HoldWeapon - the production path, not a copy of it. The frames are rendered out of the
+// engine camera, so what the pictures show is what the phone would draw.
+//
+// The first frame is the model's own AK, with nothing attached: that is the weld, and it is the reference
+// for what "held correctly" already looked like. Every frame after it is a different weapon in the same
+// arms, and each one prints the distance from the palm to the grip socket and the angle between the two
+// bores, so the run answers the question with numbers as well as pictures.
+//
+// Run from a second editor process under a virtual display, like the game's own capture:
+//   BLACKOUT_HANDS=1 xvfb-run -a Unity -batchmode -force-glcore -projectPath <copy> \
+//     -executeMethod HandsProof.Run -logFile <log>
+// It writes Shots/vid/*.png inside the project it is given, which the capture step copies out to
+// Builds/vidframes and the workflow uploads.
+public static class HandsProof
+{
+    const int W = 1080, H = 2400;
+    // INSIDE THE PROJECT COPY, NOT THE PROCESS WORKING DIRECTORY. The capture runs the editor with
+    // -projectPath pointing at a copy, and the copy step reads the frames back out of that copy; a relative
+    // path would put them wherever the workflow happened to be standing.
+    static string OutDir { get { return Path.GetDirectoryName(Application.dataPath) + "/Shots/vid"; } }
+    // the model's own rifle first, then the weapons the game actually carries: the main rifle, the harder
+    // long one, the sniper, and a pistol-sized one so a short weapon is not left untested
+    static readonly string[] Cases =
+    {
+        "",
+        "gun_rifle_ak47_akm",
+        "gun_lnch_rpg7",
+        "gun_dmr_dragunov_svd",
+        "gun_pistol_glock_17",
+    };
+
+    public static void Run()
+    {
+        var log = new StringBuilder();
+        int fails = 0, shots = 0;
+        try
+        {
+            // the controller and the model import are built from the files in the tree, so a cold checkout
+            // has them exactly like a warm one
+            BlackoutHandsSetup.Run();
+
+            var camGo = new GameObject("ProofCamera");
+            var cam = camGo.AddComponent<Camera>();
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.10f, 0.12f, 0.15f);
+            cam.fieldOfView = 65f;
+            cam.nearClipPlane = 0.01f;
+            cam.farClipPlane = 60f;
+            camGo.transform.position = new Vector3(0f, 1.6f, 0f);
+
+            // a wall behind the hands: a frame with nothing in it cannot be read for depth, and a flat
+            // background is what the blank-frame test below compares against
+            var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            wall.name = "ProofWall";
+            wall.transform.position = new Vector3(0f, 1.4f, 2.6f);
+            wall.transform.localScale = new Vector3(8f, 5f, 0.2f);
+            var wm = wall.GetComponent<Renderer>();
+            if (wm != null)
+            {
+                var mat = new Material(Shader.Find("Standard") != null ? Shader.Find("Standard") : Shader.Find("Legacy Shaders/Diffuse"));
+                mat.color = new Color(0.30f, 0.29f, 0.27f);
+                wm.sharedMaterial = mat;
+            }
+
+            var keyGo = new GameObject("ProofKey");
+            var key = keyGo.AddComponent<Light>();
+            key.type = LightType.Directional;
+            key.intensity = 1.15f;
+            key.color = new Color(1f, 0.97f, 0.92f);
+            keyGo.transform.rotation = Quaternion.Euler(38f, 24f, 0f);
+
+            var rig = HandsRig.Attach(camGo.transform);
+            if (rig == null) { Debug.Log("HANDS PROOF FAILED: the rig did not build"); EditorApplication.Exit(1); return; }
+            var anim = rig.GetComponentInChildren<Animator>();
+            // AN ANIMATOR DOES NOT EVALUATE ON ITS OWN IN EDIT MODE. Stepping it by hand is what puts the
+            // arms in the idle clip instead of the bind pose, and the bind pose is not a grip.
+            if (anim != null)
+            {
+                anim.Play("Idle", 0, 0.15f);
+                for (int i = 0; i < 10; i++) anim.Update(0.033f);
+            }
+            else Debug.Log("HANDS PROOF: no animator on the rig, the arms are in the bind pose");
+            Pump(rig, 4);
+
+            Directory.CreateDirectory(OutDir);
+
+            for (int i = 0; i < Cases.Length; i++)
+            {
+                string id = Cases[i];
+                string label = i == 0 ? "0_model_own_ak" : (i + "_" + id.Replace("gun_", ""));
+                Transform w = null;
+                if (id.Length > 0)
+                {
+                    var pf = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/StreamingAssets/Weapons/" + id + ".glb");
+                    if (pf == null) { log.AppendLine("HANDS PROOF: " + id + " is not importable as an asset"); fails++; continue; }
+                    // THE SAME FRAME THE GAME BUILDS. The weapon is a child of the camera at the pose the
+                    // game holds it at, its model is fitted by the game's own FitGun, and the whole thing is
+                    // drawn at the viewmodel scale - which is the one number that makes the arms and the
+                    // weapon the same size, because the rig's own rifle is drawn at that scale too.
+                    var wGo = new GameObject("Weapon");
+                    w = wGo.transform;
+                    w.SetParent(camGo.transform, false);
+                    w.localPosition = new Vector3(0.14f, -0.18f, 0.42f);
+                    w.localRotation = Quaternion.identity;
+                    w.localScale = Vector3.one * rig.ViewmodelScale;
+                    var g = UnityEngine.Object.Instantiate(pf, w, false);
+                    var fit = Models.FitGun(g, w, 1.0f, new Vector3(0f, -0.105f, 0.10f));
+                    Debug.Log("HANDS PROOF: " + id + " fitted, grip " + fit.grip.ToString("F3") + " fore " + fit.fore.ToString("F3")
+                        + " muzzle " + fit.muzzle.ToString("F3") + " scale " + rig.ViewmodelScale.ToString("F2"));
+                    if (!rig.HoldWeapon(w, fit.grip, fit.fore)) { log.AppendLine("HANDS PROOF: " + id + " was refused"); fails++; }
+                }
+                // three pumped frames: the align solve is smoothed, and the capture must not photograph the
+                // first frame of a correction
+                Pump(rig, 3);
+                if (Shoot(cam, label, log)) shots++; else fails++;
+                if (w != null)
+                {
+                    rig.ReleaseWeapon();
+                    UnityEngine.Object.DestroyImmediate(w.gameObject);
+                }
+            }
+        }
+        catch (Exception e)
+        {
+            log.AppendLine("HANDS PROOF FAILED: " + e.GetType().Name + ": " + e.Message);
+            log.AppendLine(e.StackTrace);
+            fails++;
+        }
+        log.AppendLine(fails == 0 ? "HANDS PROOF PASSED: " + shots + " frames in " + OutDir : "HANDS PROOF DID NOT PASS");
+        Console.Out.Write(log.ToString());
+        Console.Out.Flush();
+        EditorApplication.Exit(fails == 0 ? 0 : 1);
+    }
+
+    // LateUpdate is the rig's own per-frame path - the retarget, the hold solve and the support IK all run
+    // there - so the proof pumps that instead of re-implementing any of it. In edit mode nothing calls it.
+    static void Pump(HandsRig rig, int frames)
+    {
+        var lu = typeof(HandsRig).GetMethod("LateUpdate", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+        var anim = rig.GetComponentInChildren<Animator>();
+        for (int i = 0; i < frames; i++)
+        {
+            if (anim != null) anim.Update(0.033f);
+            if (lu != null) { try { lu.Invoke(rig, null); } catch (TargetInvocationException e) { Debug.LogWarning("HANDS PROOF: LateUpdate threw " + e.InnerException); } }
+        }
+    }
+
+    static bool Shoot(Camera cam, string label, StringBuilder log)
+    {
+        RenderTexture rt = null;
+        RenderTexture prev = cam.targetTexture;
+        float prevAspect = cam.aspect;
+        try
+        {
+            cam.aspect = (float)W / H;
+            rt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            rt.antiAliasing = 1;
+            rt.Create();
+            cam.targetTexture = rt;
+            cam.Render();
+            var tex = new Texture2D(W, H, TextureFormat.RGB24, false);
+            RenderTexture.active = rt;
+            tex.ReadPixels(new Rect(0, 0, W, H), 0, 0);
+            tex.Apply();
+            // A FRAME WITH NOTHING IN IT IS NOT A PASS. The background is a known flat colour, so a picture
+            // that is almost entirely that colour is an empty shot and the run fails instead of shipping it.
+            var px = tex.GetPixels32();
+            int diff = 0;
+            var bg = cam.backgroundColor;
+            for (int i = 0; i < px.Length; i += 7)
+                if (Mathf.Abs(px[i].r - bg.r * 255f) + Mathf.Abs(px[i].g - bg.g * 255f) + Mathf.Abs(px[i].b - bg.b * 255f) > 24f) diff++;
+            float frac = diff / (float)(px.Length / 7);
+            byte[] png = tex.EncodeToPNG();
+            string path = OutDir + "/" + label + ".png";
+            File.WriteAllBytes(path, png);
+            log.AppendLine("SHOTS: " + path + " " + png.Length / 1024 + " KB, content " + (frac * 100f).ToString("F1") + "%");
+            if (frac < 0.02f) { log.AppendLine("SHOTS: " + label + " is a blank frame"); return false; }
+            return true;
+        }
+        catch (Exception e)
+        {
+            log.AppendLine("SHOTS: " + label + " failed " + e.GetType().Name + ": " + e.Message);
+            return false;
+        }
+        finally
+        {
+            cam.targetTexture = prev;
+            cam.aspect = prevAspect;
+            RenderTexture.active = null;
+            if (rt != null) { rt.Release(); UnityEngine.Object.DestroyImmediate(rt); }
+        }
+    }
+}

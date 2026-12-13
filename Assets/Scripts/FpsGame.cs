@@ -5961,7 +5961,12 @@ public partial class FpsGame : MonoBehaviour
         }
         // returned, not applied: the weapon is written once a frame, below, from a target that already
         // includes this. Adding it after the write made the second writer read the first one's result.
-        return fix;
+        // AND IN THE WEAPON'S OWN UNITS: the error above is in metres on the sight's plane, and this number
+        // is added to a local position, which the viewmodel scale divides. Without this the sight would be
+        // corrected by a third of the error it was measured to have.
+        float ws = weapon.lossyScale.x;
+        if (ws < 0.0001f) ws = 1f;
+        return fix / ws;
     }
 
     void BuildWeaponModel(int w)
@@ -6765,10 +6770,8 @@ public partial class FpsGame : MonoBehaviour
         // and the hands that hold it have to move with it, so they are the old arms that follow the weapon
         // object; the rig is switched off for them instead of holding an AK that is not there.
         bool rigOk = handsRig != null && handsRig.Ready;
-        // A weapon other than the AK is held by the old arms, and the rig steps aside for them. But if
-        // those arms are not in this build there is nothing to step aside FOR, and the player spends the
-        // match with no hands and no weapon in frame: the rig stays, holding the AK, rather than nothing.
-        bool armsMissing = !armsReady;
+        // (the old arms no longer decide anything here: the rig holds every weapon, and it is only the
+        // pistol package - when the build carries it - that takes the frame away from it)
         // the reload progress, needed by both rigs, so it is computed once before either of them runs
         float rp01 = (reloadT > 0f && reloadTotal > 0.01f) ? 1f - reloadT / reloadTotal : -1f;
         // The pistol owns the frame whenever it is in hand, and its rig is attached BEFORE the decision
@@ -6783,7 +6786,10 @@ public partial class FpsGame : MonoBehaviour
         // hands and nothing in them: the TT-33 is the only thing that can draw the pistol once the
         // fallback is off, so it is the TT-33's readiness that decides, not the weapon index.
         bool ttReady = tt && tt33 != null && tt33.Ready;
-        bool useRig = rigOk && (curW == 0 || (armsMissing && (curW != 1 || tt33 == null)));
+        // THE RIG CARRIES EVERY WEAPON NOW. It used to own the frame only for the AK, because the arms and
+        // the AK were one model and there was nothing else the hands could close on; the pistol package is
+        // the only slot that still has its own arms of its own, so it keeps them when it is in the build.
+        bool useRig = rigOk && (curW != 1 || tt33 == null);
         rigInUse = useRig;
         // One line, once per change, saying which rig owns the frame and whether either of them has
         // anything switched on. The hands and the gun have now gone missing twice with nothing in
@@ -6889,16 +6895,25 @@ public partial class FpsGame : MonoBehaviour
             // the step phase as 0..1 through one stride, so the walk clip is on his feet. The reload goes in
             // as how far through it we are (-1 when not reloading) so the reload clip runs with the real timer.
             handsRig.DrivePose(dt, bobBlend, stridePhase / (Mathf.PI * 2f), rp01, sprintT);
-            // The AK that lives inside the rig is drawn only while the AK is the weapon in hand. With
-            // any other weapon it was a second rifle in the frame and the hands were holding that one
-            // while the game's own mesh floated beside it.
-            handsRig.SetModelRifle(curW == 0 || armsMissing);
+            // THE ARMS HOLD THE GAME'S OWN WEAPON. The AK inside the model is not drawn while the rig is
+            // in the frame: the weapon in the hands is the one the game built, put on the grip its own
+            // model measured, and the rig is placed onto it every frame. That is what makes a weapon the
+            // arms have never seen behave exactly like the one they were authored around.
+            bool canHold = handsRig.HoldWeapon(weapon, gripNow, foreNow);
+            if (!canHold) handsRig.ReleaseWeapon();
+            // the whole viewmodel is drawn at one scale, and the weapon carries it so the arms and the
+            // weapon are the same size; the rig's own rifle is drawn at this scale already
+            weapon.localScale = Vector3.one * (canHold ? handsRig.ViewmodelScale : 1f);
             // and the support hand is solved onto the foregrip of the weapon that is actually held.
             // The AK used to keep its clip's own grip, and that clip was authored on a different rifle: once
             // the arm retarget started running, the left hand left the AK's foregrip and floated beside the
             // barrel. It is solved now onto the point the artist put it on, carried by this rifle. Off during
             // the reload, where the clip takes that hand to the magazine, and during the sprint pose.
-            if (curW == 0) handsRig.SetSupportAuthored(rp01 < 0f && sprintT < 0.5f);
+            if (canHold)
+            {
+                // the rig solves the support hand onto the held weapon's own fore-end by itself
+            }
+            else if (curW == 0) handsRig.SetSupportAuthored(rp01 < 0f && sprintT < 0.5f);
             else if (curW == 4) handsRig.SetSupport(false, Vector3.zero);
             else
             {
@@ -6911,7 +6926,7 @@ public partial class FpsGame : MonoBehaviour
             // own muzzle bone instead of a point guessed from the old rifle.
             // and only while the rig is verifiably in front of the camera: hiding the game's own rifle for a
             // viewmodel that is somewhere else is exactly how the player ended up holding nothing at all
-            bool useModelRifle = curW == 0 && handsRig.RifleShown && handsRig.InView;
+            bool useModelRifle = !canHold && curW == 0 && handsRig.RifleShown && handsRig.InView;
             if (wpnRend == null || wpnRend.Length == 0 || wpnRend[0] == null)
             {
                 wpnRend = weapon != null ? weapon.GetComponentsInChildren<Renderer>(true) : null;
