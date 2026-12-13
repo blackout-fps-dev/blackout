@@ -237,14 +237,31 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         {
             string fbx = "Assets/Resources/Mixamo/" + want0 + ".fbx";
             if (!File.Exists(fbx)) { Debug.Log("MIXCLIPS: no " + fbx); continue; }
+            // THE CLIP IS ONLY THERE IF THE FBX WAS IMPORTED WITH ITS ANIMATION. Every one of the five read
+            // "no clip inside" in the 0.1042 build log, so the retarget loaded 0/5 and the arms stood still.
+            // The importer is asked for the animation before the assets are read, and only when it is off, so
+            // a project that already has it right is not reimported on every build.
+            var mi = AssetImporter.GetAtPath(fbx) as ModelImporter;
+            if (mi != null && (!mi.importAnimation || mi.animationType == ModelImporterAnimationType.None))
+            {
+                mi.importAnimation = true;
+                if (mi.animationType == ModelImporterAnimationType.None) mi.animationType = ModelImporterAnimationType.Generic;
+                mi.SaveAndReimport();
+                Debug.Log("MIXCLIPS: " + fbx + " reimported with animation (was off)");
+            }
             AnimationClip src = null;
+            AnimationClip preview = null;
             foreach (var o in AssetDatabase.LoadAllAssetsAtPath(fbx))
             {
                 var c = o as AnimationClip;
-                if (c == null || c.name.StartsWith("__preview__")) continue;
+                if (c == null) continue;
+                // a take may be the only clip, or the file may carry just the preview take: the preview is
+                // still the animation, so it is the fallback rather than something to throw away
+                if (c.name.StartsWith("__preview__")) { if (preview == null) preview = c; continue; }
                 // a take may be named after the file (fp_rifle_idle) or prefixed with it (fp_rifle_idle|...)
                 if (src == null || c.name == want0 || c.name.EndsWith("|" + want0)) src = c;
             }
+            if (src == null) src = preview;
             if (src == null) { Debug.Log("MIXCLIPS: no clip inside " + fbx); continue; }
             string path = dir + "/" + want0 + ".anim";
             // rewritten every build, not kept if it exists: the fbx is the source, and a clip left over

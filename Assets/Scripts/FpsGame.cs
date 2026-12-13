@@ -1716,15 +1716,22 @@ public partial class FpsGame : MonoBehaviour
                     r.enabled = false; offArms++;
                     if (paths.Length < 600) paths.Append(TPath(r.transform)).Append(' ');
                 }
-            if (weapon != null)
+            // UNLESS THE RIG IS HOLDING IT. The socket rig takes the game's own weapon as the viewmodel and
+            // aligns the hands to its grip and bore; hiding that weapon is what made his rifle disappear
+            // entirely ("مبقاش في سلاح"). In that case the weapon stays on and the model's own rifle is the
+            // one that goes, so exactly one rifle is drawn - the one in the hands.
+            bool rigHoldsTheWeapon = handsRig.HoldingWeapon;
+            if (rigHoldsTheWeapon) handsRig.SetModelRifle(false);
+            else if (weapon != null)
                 foreach (var r in weapon.GetComponentsInChildren<Renderer>(true))
                 {
                     if (r == null || !r.enabled) continue;
                     r.enabled = false; offGun++;
                     if (paths.Length < 600) paths.Append(TPath(r.transform)).Append(' ');
                 }
-            HLog("HANDS: rig is the viewmodel, old arms hidden, old weapon renderers off " + offGun
-                 + " (arms " + offArms + ") [" + paths + "]");
+            HLog("HANDS: rig is the viewmodel, old arms hidden, " + (rigHoldsTheWeapon
+                 ? "the game's weapon stays on and the model's own rifle is off (the rig is holding it)"
+                 : "old weapon renderers off " + offGun) + " (arms " + offArms + ") [" + paths + "]");
         }
         // THE BLOCKY WHITE GLOVES ARE GONE TOO. They were the fallback that drew a white hand when the
         // model did not load, and on his phone they were what he saw. A missing model now means no hands,

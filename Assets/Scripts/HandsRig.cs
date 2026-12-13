@@ -1390,11 +1390,11 @@ public class HandsRig : MonoBehaviour
         if (Mathf.Abs(roll) > PlaceDeadDeg)
         {
             Vector3 pivot = rifleBody.position;
-            // FULL, NOT DAMPED. The clip re-poses the arm bones every frame and the rifle hangs off that hand,
-            // so a damped correction was re-fought from scratch each frame and never won: the log measured
-            // -79.9 degrees on the frame it was already correcting. The pose is applied before this runs, so
-            // the correction is the last word on this transform.
-            transform.rotation = Quaternion.AngleAxis(-roll, camT.forward) * transform.rotation;
+            // DAMPED, AND THAT IS THE MEASURED ANSWER. Applying it in full was tried: the log then read
+            // -159.9, 35.0, -79.4 and 151.8 degrees on consecutive frames, because the correction turns the
+            // rig by the angle measured in the frame before and the rifle follows the hand it hangs from, so
+            // a full correction overshoots past the target and back. A slerp walks toward the target instead.
+            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.AngleAxis(-roll, camT.forward) * transform.rotation, pk);
             transform.position += pivot - rifleBody.position;
             // AND THE RESIDUAL IS MEASURED. A correction that cannot hold means the up axis is wrong, which is
             // a different fix from a correction that is merely slow; this line tells them apart.
@@ -1675,6 +1675,9 @@ public class HandsRig : MonoBehaviour
 
     // the AK mesh inside the rig is drawn only for the AK; every other weapon is the game's own
     public void SetModelRifle(bool on) { if (modelRifle == on) return; modelRifle = on; SetRifleVis(); }
+    // TRUE WHEN THE RIG IS HOLDING THE GAME'S OWN WEAPON. The game has to know: the weapon it hid last
+    // build is the one this rig is holding, and hiding it is what made the rifle disappear from the frame.
+    public bool HoldingWeapon { get { return heldRoot != null; } }
 
     void SetRifleVis()
     {
