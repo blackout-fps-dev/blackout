@@ -1709,8 +1709,6 @@ public partial class FpsGame : MonoBehaviour
             // attachments and the ammo path read its transform.
             int offArms = 0, offGun = 0;
             var paths = new System.Text.StringBuilder();
-            // the model carries its own rifle, so the game's weapon stays hidden from here on, rebuilds included
-            gameWeaponHidden = !rigHoldsTheWeapon;
             if (armRoot != null)
                 foreach (var r in armRoot.GetComponentsInChildren<Renderer>(true))
                 {
@@ -1723,6 +1721,8 @@ public partial class FpsGame : MonoBehaviour
             // entirely ("مبقاش في سلاح"). In that case the weapon stays on and the model's own rifle is the
             // one that goes, so exactly one rifle is drawn - the one in the hands.
             bool rigHoldsTheWeapon = handsRig.HoldingWeapon;
+            // the model carries its own rifle, so the game's weapon stays hidden from here on, rebuilds included
+            gameWeaponHidden = !rigHoldsTheWeapon;
             if (rigHoldsTheWeapon) handsRig.SetModelRifle(false);
             else if (weapon != null)
                 foreach (var r in weapon.GetComponentsInChildren<Renderer>(true))
