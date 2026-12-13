@@ -39,6 +39,8 @@ public class HandsRig : MonoBehaviour
     // draws the fallback white arms. A .glb carries the buffer and the textures inside itself, and the
     // pistol package already proves that path works - it is a .glb in Resources loaded exactly like this.
     const string ModelPath = "Hands/AK74M/AK74M_mobile";
+    // the rig test's list, in the rig test's order
+    static readonly string[] ModelPaths = { "Hands/AK74M/scene", "Hands/AK74M/AK74M_mobile" };
     // the old path is still tried, so a project where the .gltf does import is not made worse
     const string ModelPathOld = "Hands/AK74M/scene";
     const string CtrlPath = "Hands/AK74M/AK";
@@ -567,12 +569,19 @@ public class HandsRig : MonoBehaviour
     public static HandsRig Attach(Transform cam)
     {
         if (cam == null) return null;
-        // THE SELF-CONTAINED .GLB ONLY. The .gltf next to it needs its .bin and seven textures resolved by
-        // the importer, and on a machine without a warm Library it came back null on four retries while the
-        // .glb loaded cleanly with three renderers and an animator. Two sources means a build can quietly
-        // get the broken one; there is one source now.
-        var pf = Resources.Load<GameObject>(ModelPath);
-        if (pf == null) { Warn("HANDS: " + ModelPath + " not in Resources, keeping the old arms"); return null; }
+        // THE RIG TEST'S ORDER, COPIED. The rig test asks for the .gltf scene first and falls back to the
+        // self-contained .glb, and it is the build that draws this model correctly on his phone. The game
+        // asked for the .glb alone, so the two builds were not loading the same thing. Both are tried in
+        // the same order here and the log names the one that answered.
+        GameObject pf = null;
+        string usedPath = null;
+        for (int i = 0; i < ModelPaths.Length && pf == null; i++)
+        {
+            pf = Resources.Load<GameObject>(ModelPaths[i]);
+            if (pf != null) usedPath = ModelPaths[i];
+        }
+        if (pf == null) { Warn("HANDS: no model in Resources at " + string.Join(", ", ModelPaths) + ", keeping the old arms"); return null; }
+        Log("HANDS: model " + usedPath + " renderers " + pf.GetComponentsInChildren<Renderer>(true).Length);
         var go = new GameObject("HandsRig");
         go.transform.SetParent(cam, false);
         var r = go.AddComponent<HandsRig>();
@@ -696,152 +705,32 @@ public class HandsRig : MonoBehaviour
             }
         }
 
-        // The model's own texture files, loaded here. A null here is a material with no colour map, which
-        // draws white on the phone, so the result of every load is logged and every material built below
-        // carries a solid colour when its file did not arrive.
-        var skinTex = ViewTexture("Hands/AK74M/textures/arms_baseColor");
-        var skinNor = ViewTexture("Hands/AK74M/textures/arms_normal");
-        var gunTex = ViewTexture("Hands/AK74M/textures/ak74m_baseColor");
-        var gunNor = ViewTexture("Hands/AK74M/textures/ak74m_normal");
-        Log("HANDS: textures arms base " + (skinTex != null ? skinTex.name : "MISSING")
-            + ", arms normal " + (skinNor != null ? skinNor.name : "MISSING")
-            + ", gun base " + (gunTex != null ? gunTex.name : "MISSING")
-            + ", gun normal " + (gunNor != null ? gunNor.name : "MISSING"));
-
-        // THE MATERIAL IS SET HERE IN CODE, NOT LEFT TO THE IMPORT. The imported materials are logged
-        // above as evidence and then every renderer on the rig is given a material built here, because the
-        // one thing the phone screenshots kept showing was a bright untextured surface: either the imported
-        // material arrived with no colour map, or it arrived with a metallic value that draws white metal
-        // under the viewmodel light. Keeping the artist's material when it looked complete on the desktop
-        // is what let that survive a build, so it is no longer kept. Every step is written to the steps
-        // file and repeated on the on-screen overlay, which is read off a screenshot instead of a log.
-        var skinMap = skinTex != null ? (Texture)skinTex : Solid(new Color(0.55f, 0.40f, 0.30f, 1f), "SkinSolid");
-        var gunMap = gunTex != null ? (Texture)gunTex : Solid(new Color(0.22f, 0.22f, 0.23f, 1f), "GunSolid");
-        // THE SHADER THE RENDERERS ALREADY DRAW WITH COMES FIRST. Shader.Find only answers for a shader the
-        // build kept, and the imported gltf material arrives on the phone with no colour map bound - the
-        // two together are a white viewmodel, whether the list missed and the imported material stayed or
-        // the material was rebuilt on a shader that never reads the map. The renderer's own shader is in the
-        // build by definition, so it is tried first and the list is only the fallback.
-        var vmShader = ViewShaderOf(inst);
-        // the material asset is looked for before the decision below, because it can rescue the case that branch
-        // exists for: an asset that carries a working shader is a shader the build has.
-        var matAsset = ViewMaterialAsset();
-        if (vmShader == null && matAsset == null)
+        // THE RIG TEST'S PATH, COPIED: NOTHING IS REBUILT. The rig test loads this model, keeps the
+        // materials it shipped with, and draws it correctly on his phone with the same file. The game
+        // replaced them with materials built from loose textures in Resources, and the replacement is what
+        // drew white. So the imported materials are left exactly as they arrived, and the only things
+        // written are the two renderer settings the rig test gets for free from a scene that has no
+        // reflection probes and no skybox, and that this map does not: probe reflection and light probe
+        // sampling are off, so the surface is lit by the viewmodel light and the ambient colour alone,
+        // which is the rig test's lighting. The state of every renderer is logged after that, so the boot
+        // section names the surface that is still wrong instead of leaving it to a screenshot.
+        int keptSlots = 0;
+        foreach (var r0 in inst.GetComponentsInChildren<Renderer>(true))
         {
-            // NO SHADER AT ALL. The imported materials used to be kept as they came, and that is the pair
-            // that draws a white arm and no rifle at all: a gltf material arrives with no colour map bound
-            // (white) and the rifle's arrives transparent (nothing drawn). They are given the map and forced
-            // opaque here instead, so the worst case is a flat-coloured rifle rather than no rifle.
-            Warn("HANDS: no usable shader on this device, the imported materials are forced opaque");
-            int fixedM = 0;
-            foreach (var r0 in inst.GetComponentsInChildren<Renderer>(true))
-            {
-                if (r0 == null) continue;
-                bool isGun = IsRifleRenderer(r0);
-                var mats0 = r0.sharedMaterials;
-                if (mats0 == null || mats0.Length == 0) mats0 = new Material[1];
-                for (int k = 0; k < mats0.Length; k++)
-                {
-                    var m0 = mats0[k];
-                    if (m0 == null) continue;
-                    SetMap(m0, isGun ? gunMap : skinMap);
-                    Opaque(m0);
-                    fixedM++;
-                }
-                r0.sharedMaterials = mats0;
-            }
-            texInfo = "TEX arms " + MapName(skinTex) + " gun " + MapName(gunTex) + " SHADER NONE, opaque forced on " + fixedM;
+            if (r0 == null) continue;
+            r0.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
+            r0.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
+            var fin = r0.sharedMaterial;
+            keptSlots += r0.sharedMaterials != null ? r0.sharedMaterials.Length : 0;
+            Log("HANDS: final " + r0.name + " shader " + (fin == null || fin.shader == null ? "NULL" : fin.shader.name)
+                + " map " + (fin == null || fin.mainTexture == null ? "NONE" : fin.mainTexture.name)
+                + " metal " + (fin == null || !fin.HasProperty("_Metallic") ? "-" : fin.GetFloat("_Metallic").ToString("F2"))
+                + " probes off");
+            if (IsRifleRenderer(r0)) { if (gunShown == null) gunShown = r0; }
+            else if (armShown == null) { armShown = r0; armMat = fin; }
         }
-        else if (vmShader != null)
-        {
-            // THE MODEL KEEPS THE MATERIALS IT SHIPPED WITH. The rig test loads this same .glb and draws it
-            // correctly on his phone with the materials that come inside the file, and the only difference
-            // between that build and this one was that the rig replaced them with a material it built from
-            // loose textures in Resources. The replacement is what drew white. So when the imported material
-            // has a working shader - which is the case in the player, because the glTF shaders are pinned -
-            // it is kept, and the rebuild below only runs for a slot that has no shader at all.
-            // A KEPT MATERIAL IS STILL CHECKED, BECAUSE A KEPT MATERIAL IS WHAT DREW WHITE. The artist's
-            // shader and the artist's colour map are both kept; a slot whose shader was stripped by the build
-            // (Hidden/InternalErrorShader is not null, so "has a shader" was never the test that mattered) or
-            // whose map did not arrive is fixed in place and counted. The state of every renderer is written
-            // after the fix, so the boot section of the log names the one that is still wrong instead of
-            // leaving it to a screenshot.
-            int kept = 0, bound = 0, forced = 0;
-            foreach (var r0 in inst.GetComponentsInChildren<Renderer>(true))
-            {
-                if (r0 == null) continue;
-                bool isGun = IsRifleRenderer(r0);
-                var mats = r0.sharedMaterials;
-                if (mats == null || mats.Length == 0) mats = new Material[1];
-                for (int k = 0; k < mats.Length; k++)
-                {
-                    var m0 = mats[k];
-                    bool live = m0 != null && m0.shader != null && m0.shader.name != "Hidden/InternalErrorShader";
-                    if (live)
-                    {
-                        if (m0.mainTexture == null) { SetMap(m0, isGun ? gunMap : skinMap); bound++; }
-                        Opaque(m0);
-                        kept++;
-                        continue;
-                    }
-                    var sub = new Material(vmShader);
-                    sub.name = isGun ? "GunFallback" : "SkinFallback";
-                    SetMap(sub, isGun ? gunMap : skinMap);
-                    Opaque(sub);
-                    mats[k] = sub; forced++;
-                }
-                r0.sharedMaterials = mats;
-                var fin = r0.sharedMaterial;
-                Log("HANDS: final " + r0.name + " shader " + (fin == null || fin.shader == null ? "NULL" : fin.shader.name)
-                    + " map " + (fin == null || fin.mainTexture == null ? "NONE" : fin.mainTexture.name)
-                    + " metal " + (fin == null || !fin.HasProperty("_Metallic") ? "-" : fin.GetFloat("_Metallic").ToString("F2")));
-                if (isGun) { if (gunShown == null) gunShown = r0; }
-                else if (armShown == null) armShown = r0;
-            }
-            texInfo = "TEX kept imported " + kept + ", map bound on " + bound + ", rebuilt slots " + forced + " shader " + vmShader.name;
-        }
-        else
-        {
-            if (vmShader == null) vmShader = matAsset.shader;   // rescued by the asset
-            var skinMat = matAsset != null ? new Material(matAsset) : new Material(vmShader);
-            skinMat.name = "Skin";
-            string skinBound = SetMap(skinMat, skinMap);
-            Opaque(skinMat);
-            if (skinNor != null && skinMat.HasProperty("_BumpMap")) { skinMat.SetTexture("_BumpMap", skinNor); skinMat.EnableKeyword("_NORMALMAP"); }
-            if (skinMat.HasProperty("_Metallic")) skinMat.SetFloat("_Metallic", 0f);
-            if (skinMat.HasProperty("_Glossiness")) skinMat.SetFloat("_Glossiness", 0.18f);
-            if (skinMat.HasProperty("_Color")) skinMat.SetColor("_Color", Color.white);
-
-            var gunMat = matAsset != null ? new Material(matAsset) : new Material(vmShader);
-            gunMat.name = "Gun";
-            string gunBound = SetMap(gunMat, gunMap);
-            Opaque(gunMat);
-            if (gunNor != null && gunMat.HasProperty("_BumpMap")) { gunMat.SetTexture("_BumpMap", gunNor); gunMat.EnableKeyword("_NORMALMAP"); }
-            if (gunMat.HasProperty("_Metallic")) gunMat.SetFloat("_Metallic", 0.2f);
-            if (gunMat.HasProperty("_Glossiness")) gunMat.SetFloat("_Glossiness", 0.45f);
-            if (gunMat.HasProperty("_Color")) gunMat.SetColor("_Color", Color.white);
-
-            int built = 0;
-            foreach (var r0 in inst.GetComponentsInChildren<Renderer>(true))
-            {
-                if (r0 == null) continue;
-                bool isGun = IsRifleRenderer(r0);
-                var mats = r0.sharedMaterials;
-                // an empty array is given a slot: with no slot there is nothing for a material to sit in,
-                // and the renderer draws with the default white material
-                if (mats == null || mats.Length == 0) mats = new Material[1];
-                for (int k = 0; k < mats.Length; k++) mats[k] = isGun ? gunMat : skinMat;
-                r0.sharedMaterials = mats;
-                if (isGun) { if (gunShown == null) gunShown = r0; }
-                else if (armShown == null) armShown = r0;
-                built++;
-            }
-            if (armMat == null) armMat = skinMat;
-            texInfo = "TEX arms " + MapName(skinMap) + " " + TexSize(skinTex) + " gun " + MapName(gunMap) + " " + TexSize(gunTex)
-                    + " | " + vmShader.name + " sup " + vmShader.isSupported + " | " + skinBound + " / " + gunBound;
-            Log("HANDS: material set on " + built + " renderers, shader " + vmShader.name
-                + ", arm map " + MapName(skinMap) + ", gun map " + MapName(gunMap));
-        }
+        texInfo = "TEX untouched, " + keptSlots + " slots, probe off";
+        Log("HANDS: imported materials left alone on " + keptSlots + " slots, probe reflection off");
 
         // The model is authored at whatever unit its author used, and the rig has to end up the size of a
         // real rifle in front of a real camera. This gltf measures its rifle at 1.38 m in the mesh and its
@@ -1073,6 +962,9 @@ public class HandsRig : MonoBehaviour
     public void SetUniform(Color c)
     {
         if (armMat == null) { Warn("HANDS: no arm material to tint"); return; }
+        // the arm material is now the artist's imported one, and a gltf shader does not carry _Color:
+        // writing .color on it logs an error every time the character is chosen and changes nothing
+        if (!armMat.HasProperty("_Color")) { Log("HANDS: imported arm material has no _Color, tint skipped"); return; }
         armMat.color = Color.Lerp(Color.white, new Color(c.r, c.g, c.b, 1f), 0.35f);
         Log("HANDS: arms tinted toward the character colour " + ColorUtility.ToHtmlStringRGB(c));
     }
