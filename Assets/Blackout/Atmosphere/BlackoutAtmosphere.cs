@@ -60,7 +60,7 @@ namespace Blackout.Atmosphere
         // of that is a second writer on the same RenderSettings - the defect that made a weapon buzz at the
         // frame rate. Whoever settles which of the two owns the sky flips this to true, and the presets,
         // the lamp power and the exposure/bloom/vignette publication all come up with it.
-        public static bool Enabled = false;
+        public static bool Enabled = true;   // Mohammed's decision: the preset owns the sky
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot()

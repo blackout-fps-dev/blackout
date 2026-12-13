@@ -903,6 +903,13 @@ public partial class FpsGame : MonoBehaviour
         }
         // the hour, applied after the enhance path so the sky it just built is the sky that is tinted
         ApplySky();
+        // AND THEN THE PRESET, WHICH IS THE ONLY WRITER FROM HERE ON. It has to be applied after this
+        // path, not at load: the atmosphere boots after the scene loads and before Start, and this is
+        // Start, so a preset applied at load would be overwritten by the lighting the map just built.
+        // The map keeps its say over day or night - it declares the preset, it does not tune it.
+        if (Blackout.Atmosphere.BlackoutAtmosphere.Enabled && Blackout.Atmosphere.BlackoutAtmosphere.Instance != null)
+            Blackout.Atmosphere.BlackoutAtmosphere.Instance.Apply(DayLight
+                ? Blackout.Atmosphere.Sky.Day : Blackout.Atmosphere.Sky.Night);
         Debug.Log("ENHANCE " + (EnhanceOn ? "on" : "off") + " fx=" + fx
             + " stack=" + (NightFX.Active ? (NightFX.EffectiveOn ? "on tier " + NightFX.Tier : "off") : "n/a")
             + " shadowDist=" + QualitySettings.shadowDistance.ToString("F0")
