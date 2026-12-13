@@ -114,8 +114,15 @@ public static class HandsProof
                     w.localPosition = new Vector3(0.14f, -0.18f, 0.42f);
                     w.localRotation = Quaternion.identity;
                     w.localScale = Vector3.one * rig.ViewmodelScale;
+                    // THE GAME'S OWN NUMBERS FOR THIS WEAPON, not a stand-in length: FitGun normalises the
+                    // model to def.len and seeds the grip from def.grip, so a pistol is fitted at 21 cm and
+                    // a launcher at 135 cm exactly as the game fits them.
+                    float len = 1.0f;
+                    Vector3 gripSeed = new Vector3(0f, -0.105f, 0.10f);
+                    foreach (var d in WeaponCatalog.All)
+                        if (d != null && d.modelKey == id) { len = d.len; gripSeed = d.grip; break; }
                     var g = UnityEngine.Object.Instantiate(pf, w, false);
-                    var fit = Models.FitGun(g, w, 1.0f, new Vector3(0f, -0.105f, 0.10f));
+                    var fit = Models.FitGun(g, w, len, gripSeed);
                     Debug.Log("HANDS PROOF: " + id + " fitted, grip " + fit.grip.ToString("F3") + " fore " + fit.fore.ToString("F3")
                         + " muzzle " + fit.muzzle.ToString("F3") + " scale " + rig.ViewmodelScale.ToString("F2"));
                     if (!rig.HoldWeapon(w, fit.grip, fit.fore)) { log.AppendLine("HANDS PROOF: " + id + " was refused"); fails++; }
