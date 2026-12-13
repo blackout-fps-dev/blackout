@@ -18,7 +18,10 @@ using UnityEngine;
 // and the FPS pre-export runs. Turn it on only on a branch that is meant to produce the car app.
 public static class CarPrototypeBuild
 {
-    public const bool Enabled = false;
+    // ON THIS BRANCH ONLY. car-test-v1 exists to produce the CAR TEST app and nothing else: with this
+    // true the two guards make the export skip the FPS preparation and build the car instead. Never merge
+    // this line back into anim-v1 or main, or every CI build would ship the car test as the game.
+    public const bool Enabled = true;
 
     const string ScenePath = "Assets/Scenes/CarTest.unity";
     const string MatDir = "Assets/Resources/CarMats";
