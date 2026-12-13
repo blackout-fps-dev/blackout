@@ -49,7 +49,22 @@ public static class Level
         // exist yet is a shot filmed from the player's head.
         Campaign.EnsureAnchors();
         int ch = Campaign.ChapterForMap(Index);
-        if (ch >= 0) Blackout.Cinematics.CinemaHooks.PlayChapterOnce(Campaign.All[ch].id);
+        // CHAPTER ONE OPENS IN THE WALK MODE. The camera does not move and the look stick stays his; the
+        // sequence only times the radio and ramps control back. Every other chapter keeps the old call.
+        // The frame that does move the camera plays first, and both return false when their JSON or stage
+        // data is missing, which means no sequence rather than an exception.
+        bool cine = false;
+        if (ch >= 0)
+        {
+            string id = Campaign.All[ch].id;
+            if (ch == 0)
+            {
+                try { Blackout.Cinematics.CutscenePlayer.Play("frame_anchor"); } catch (System.Exception e) { Debug.LogWarning("CINE frame_anchor: " + e.Message); }
+                try { cine = Blackout.Cinematics.WalkDirector.Play("walk_ch1_entry"); } catch (System.Exception e) { Debug.LogWarning("CINE walk_ch1_entry: " + e.Message); }
+                Debug.Log("CINE: chapter one opening, walk mode " + (cine ? "started" : "not started"));
+            }
+            if (!cine) Blackout.Cinematics.CinemaHooks.PlayChapterOnce(Campaign.All[ch].id);
+        }
         return go;
     }
 }

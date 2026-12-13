@@ -9812,7 +9812,9 @@ public partial class FpsGame : MonoBehaviour
             case St.Loadout: DrawLoadout(); break;
             case St.Over: DrawOver(); break;
         }
-        if (Blackout.Cinematics.CinemaHooks.Active) DrawCineSub();
+        // the walk sequences feed the same subtitle bar, so they need it drawn too or their lines have
+        // nowhere to go
+        if (Blackout.Cinematics.CinemaHooks.Active || Blackout.Cinematics.WalkDirector.Active) DrawCineSub();
         DrawStorySub();
         // A start that failed is drawn here, not only on the probe: a press that threw must not look
         // like a press that did nothing, and the probe can be off. The step, the exception and the first
