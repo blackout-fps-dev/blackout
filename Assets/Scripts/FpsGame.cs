@@ -9960,7 +9960,9 @@ public partial class FpsGame : MonoBehaviour
         // bottom-right block: ammo and health together, sitting in the strip under the action
         // buttons so the thumb never covers them, which is where BF4 puts the pair
         float ax2 = W * 0.895f;
-        Txt(new Rect(W * 0.55f, H * 0.843f, W * 0.30f, H * 0.030f), wpns[curW].name, sSmall, FS(0.024f), new Color(1, 1, 1, 0.7f), TextAnchor.MiddleRight);
+        // THE NAME THE MODEL ACTUALLY IS. The HUD read MP5A3 while the hands held the ready-made AK, because
+        // the slot's name comes from the game's own catalogue and the viewmodel is the model's rifle.
+        Txt(new Rect(W * 0.55f, H * 0.843f, W * 0.30f, H * 0.030f), HudWeaponName(), sSmall, FS(0.024f), new Color(1, 1, 1, 0.7f), TextAnchor.MiddleRight);
         if (curW == 4) Txt(new Rect(W * 0.55f, H * 0.905f, ax2 - W * 0.55f, H * 0.070f), Loc.T("hud.knife"), sBig, FS(0.048f), CInk, TextAnchor.MiddleRight);
         else if (reloadT > 0) Txt(new Rect(W * 0.55f, H * 0.905f, ax2 - W * 0.55f, H * 0.070f), Loc.T("hud.reloading"), sBig, FS(0.048f), CRedHot, TextAnchor.MiddleRight);
         else
@@ -10564,6 +10566,12 @@ public partial class FpsGame : MonoBehaviour
         }
         catch (Exception e) { HLog("LOG: share failed " + e.Message); }
 #endif
+    }
+
+    // the name under the ammo: the model's own weapon while the ready-made model is the viewmodel
+    string HudWeaponName()
+    {
+        return HandsRig.RigTestMode ? "AK-74M" : wpns[curW].name;
     }
 
     void DrawSettings()

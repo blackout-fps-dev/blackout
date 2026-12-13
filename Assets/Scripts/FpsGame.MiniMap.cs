@@ -228,14 +228,17 @@ public partial class FpsGame
     void NoMap(Rect r)
     {
         RBox(r, new Color(0.05f, 0.05f, 0.06f, 0.92f), 8);
-        Txt(new Rect(r.x + 4, r.y + r.height * 0.22f, r.width - 8, FS(0.03f)), "NO MAP", sSmall, FS(0.017f), new Color(1f, 0.45f, 0.35f, 1f), TextAnchor.MiddleCenter);
+        // THE LINES AND THE ARROW DO NOT SHARE A ROW ANY MORE. The arrow disc sat at 70% of the height and
+        // covered the name and NORTH under it, which is the purple circle over the labels in his frame.
+        Txt(new Rect(r.x + 4, r.y + r.height * 0.16f, r.width - 8, FS(0.03f)), "NO MAP", sSmall, FS(0.017f), new Color(1f, 0.45f, 0.35f, 1f), TextAnchor.MiddleCenter);
         string fl = mmFloorCount > 1
             ? MapKit.FloorAt(cc.transform.position.y).ToString()
             : (Level.Name != null ? Level.Name : "-");
-        Txt(new Rect(r.x + 4, r.y + r.height * 0.40f, r.width - 8, FS(0.03f)), fl, sSmall, FS(0.016f), new Color(0.88f, 0.88f, 0.84f, 0.95f), TextAnchor.MiddleCenter);
-        Txt(new Rect(r.x + 4, r.y + r.height * 0.56f, r.width - 8, FS(0.03f)), "NORTH", sSmall, FS(0.014f), new Color(0.62f, 0.80f, 1f, 0.9f), TextAnchor.MiddleCenter);
-        float a = Mathf.Max(r.width, r.height) * 0.10f;
-        Icon(new Rect(r.x + r.width * 0.5f - a, r.y + r.height * 0.70f, a * 2f, a * 2f), "arrow", new Color(0.62f, 0.80f, 1f, 0.95f));
+        Txt(new Rect(r.x + 4, r.y + r.height * 0.34f, r.width - 8, FS(0.03f)), fl, sSmall, FS(0.016f), new Color(0.88f, 0.88f, 0.84f, 0.95f), TextAnchor.MiddleCenter);
+        Txt(new Rect(r.x + 4, r.y + r.height * 0.50f, r.width - 8, FS(0.03f)), "NORTH", sSmall, FS(0.014f), new Color(0.62f, 0.80f, 1f, 0.9f), TextAnchor.MiddleCenter);
+        // the arrow last and lowest, smaller than the text block is wide, so it cannot reach the lines above
+        float a = Mathf.Min(r.width, r.height) * 0.055f;
+        Icon(new Rect(r.x + r.width * 0.5f - a, r.y + r.height * 0.80f - a, a * 2f, a * 2f), "arrow", new Color(0.62f, 0.80f, 1f, 0.95f));
     }
 
     // The doors and the room names of the floor he is standing on.
