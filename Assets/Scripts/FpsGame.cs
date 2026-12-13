@@ -824,7 +824,7 @@ public partial class FpsGame : MonoBehaviour
     // carries the number instead of an estimate.
     public string CapBodyReport()
     {
-        return "cut=" + (PlayerBody.CutOk ? "ok" : "fallback")
+        return "body=" + (PlayerBody.CutOk ? "off" : "NOT HIDDEN")
              + " ms=" + PerfOverlay.Ms.ToString("F2")
              + " fps=" + PerfOverlay.Fps.ToString("F0")
              + " tris=" + PerfOverlay.Triangles
@@ -1645,12 +1645,12 @@ public partial class FpsGame : MonoBehaviour
         c.fieldOfView = 65f;
         c.nearClipPlane = 0.05f;
         c.farClipPlane = 150f;
-        // the man you play has a body under this camera and it is drawn: looking down shows his chest,
-        // his legs and his boots instead of empty ground. His head is not on the mesh (PlayerBody cuts it
-        // the same way it cuts the arms), so the camera at 1.62 m is not inside a closed head, and the
-        // viewmodel, the hands rig and the weapon pose are untouched.
+        // the body's layer stays in the mask because the shot trace and the hit mask name it, but nothing
+        // of the body is drawn any more: PlayerBody switches every one of its renderers off, so looking
+        // down shows the hands rig and the weapon and nothing else. The viewmodel, the hands rig and the
+        // weapon pose are untouched by all of it.
         c.cullingMask |= 1 << PlayerBody.BodyLayer;
-        Debug.Log("CAM: body layer " + PlayerBody.BodyLayer + " is drawn by the fps camera, mask " + c.cullingMask);
+        Debug.Log("CAM: body layer " + PlayerBody.BodyLayer + " in the mask (the body itself is off), mask " + c.cullingMask);
         c.allowMSAA = true;
         // Wide range colour, driven by the quality preset: without it the bloom clips to white and
         // the tone map has nothing to roll off.
@@ -1765,8 +1765,12 @@ public partial class FpsGame : MonoBehaviour
             // its arms whenever the arm solver binds - so the body drew a pair of arms while the rig drew a
             // pair of its own in front of the same camera. The body's arm bones are collapsed into the
             // shoulder, the same way the head is already cut.
-            if (HandsRig.RigTestMode && cc != null)
-                PlayerBody.CollapseArmsNow(cc.transform, handsRig != null ? handsRig.transform : null);
+            // AND THE WHOLE BODY GOES OFF, WHICH IS THE FIX HE ASKED FOR. Not its arms, not its bones:
+            // the body is not drawn in a first person frame at all, and the only thing that stays is the
+            // hands rig and the weapon, by reference. The call logs every renderer it turned off and
+            // everything still visible under the player that is not the rig, which should be nothing.
+            if (cc != null)
+                PlayerBody.HideBodyNow(cc.transform, handsRig != null ? handsRig.transform : null);
             // THE HAND CENSUS. That pass found 0 on his build, so the second hand is not on the player body
             // and this filter is looking in the wrong place. This lists every renderer in the scene whose
             // name or mesh says arm, hand, sleeve or glove, with its full path, whether it is enabled, and
@@ -9449,7 +9453,7 @@ public partial class FpsGame : MonoBehaviour
         sb.Append("\nCAMDUMP VERDICT live=").Append(live)
           .Append(" top=").Append(top != null ? PathOf(top.transform) : "NONE")
           .Append(" ok=").Append(ok)
-          .Append(" cut=").Append(PlayerBody.CutOk)
+          .Append(" body=").Append(PlayerBody.CutOk ? "off" : "ON")
           .Append(" bodyLayer=").Append(PlayerBody.BodyLayer);
         Debug.Log(sb.ToString());
         try
@@ -9466,7 +9470,7 @@ public partial class FpsGame : MonoBehaviour
                                   + " hdr=" + (m != null && m.allowHDR ? 1 : 0)
                                   + " tt=" + (m != null && m.targetTexture != null ? "yes" : "none")
                                   + " body=" + (m != null && (m.cullingMask & (1 << PlayerBody.BodyLayer)) != 0 ? 1 : 0)
-                                  + " cut=" + (PlayerBody.CutOk ? 1 : 0));
+                                  + " body=" + (PlayerBody.CutOk ? 1 : 0));
         }
         catch (Exception) { }
     }

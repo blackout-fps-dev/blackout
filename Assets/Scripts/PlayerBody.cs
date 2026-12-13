@@ -13,31 +13,29 @@ using UnityEngine;
 // rather than the direction of travel: a first person body that turns to face a strafe reads as
 // somebody else walking.
 //
-// Known, and deliberate for now: the body's own arms hang in the idle pose, so looking down shows the
-// arms at the sides next to the viewmodel hands on the weapon. There is no rifle hold clip in the
-// library to pose them with (the pack has pistol idle and pistol aim only), so the arms are left in
-// idle rather than pushed into a pose that would be wrong in a different way.
+// THE BODY IS NOT DRAWN IN FIRST PERSON. It is there for the shadow and for the walk it drives, and
+// every renderer it owns is switched off the moment it exists. That is his decision after four builds
+// of taking the arms off selectively: nothing is matched by bone name, nothing depends on finding a
+// "body" object, and there is no second pair of arms to appear in the frame, because the only body in
+// the frame is the hands rig's.
 public class PlayerBody : MonoBehaviour
 {
-    // The camera sits at 1.62 m, which is inside the head of a 1.82 m body. "A closed mesh seen from
-    // the inside is culled" was the assumption that put his own shoulders across the whole frame on
-    // his phone: back face culling does not save you when the surface in front of the lens faces you.
-    // The body lives on a layer of its own and the first person camera DOES draw that layer, on purpose,
-    // so looking down shows his chest, legs and boots. The arms and the head are cut out of the mesh in
-    // Build, which is what keeps anything from reaching the lens; the layer is not a hiding place.
-    // so no triangle of his own body can reach the lens, and the shadow he casts stays.
+    // The body keeps a layer of its own so the shot trace and the hit mask can exclude it by layer, which
+    // they do. The camera still lists that layer, and that no longer matters: nothing of the body is
+    // drawn at all.
     public const int BodyLayer = 9;
 
-    // True only when every skinned mesh was really cut open. A body left on the drawn layer with its arms
-    // and head still on it is the camera inside his own neck, so the two are decided together and the log
-    // says which state this build is in.
+    // True when the body was found and its renderers are off. The log and the diag overlay print it, so a
+    // build whose body was not found says so in one line instead of looking the same as one that worked.
     public static bool CutOk;
 
-    // Collapsing the head bone leaves a headless neck looking straight down, so it stays off: the
-    // layer above is the fix, not this.
-    const bool HideHead = false;
-    // true while the arms are on the weapon: CutArms then takes the head only
-    static bool KeepArms;
+    // THE BODY DOES NOT DRAW IN FIRST PERSON. Four builds were spent taking the body's arms off by bone
+    // name, then by triangle weights, then by reference, and the extra hand survived every one of them.
+    // The body has nothing to do in a first person frame: the hands and the weapon are the viewmodel
+    // rig's. So the body's renderers are switched off whole, and nothing in that path matches a bone
+    // name, a mesh name, or a "body" object - there is one object, the body visual, and it is off.
+    // True only in the rig test, where the body is on screen on purpose.
+    public static bool BodyDrawn;
 
     FpsGame game;
     CharacterController cc;
@@ -101,217 +99,29 @@ public class PlayerBody : MonoBehaviour
             if (FpsGame.LookGear == 0) Human.Dress(h.visual, FpsGame.LookUniform);
             else Human.Pack(h.visual, FpsGame.LookUniform);
         }
-        // The cut is what keeps his own body off the lens. If it could not run, the fallback collapses the
-        // arm and head bones, which leaves the shoulder cap and the neck exactly where the camera sits, so
-        // a body that was not cut is not drawn at all.
-        // the arms stay on the body when the solver can put the hands on the weapon. They still animate:
-        // the clip drives them and the solve only corrects where the hands land, so he walks and turns
-        // with arms instead of with stumps. The head is still cut - that is what keeps the camera out of
-        // a closed skull - and if the solver cannot find the bones the arms are cut as before.
-        BodyArms arms = null;
-        if (game != null)
-        {
-            arms = BodyArms.Attach(h.visual, game);
-            KeepArms = arms != null && arms.ok;
-        }
-        CutOk = CutArms(h.visual);
-        SetBodyLayer(h.visual, BodyLayer);
-        // A body that could not be cut is not drawn at all: shadows only. A layer the camera skips would
-        // depend on that camera's mask, and a mask that carries every layer draws the body anyway; this
-        // does not depend on the mask. He keeps his shadow, which is the reason the body exists.
-        if (!CutOk) ShadowsOnly(h.visual);
-        if (HideHead && h.headBone != null) h.headBone.localScale = Vector3.one * 0.001f;
+        // NO CUT, NO BONE MATCHING, NO ARM SOLVER. The body is not drawn in a first person frame, so
+        // there is nothing of it to cut and no arm to solve: BodyArms is not attached any more, because
+        // it poses arms on a mesh no camera draws.
+        CutOk = HideBodyNow(transform, null);
 
         Debug.Log("PLAYERBODY ok: model=" + model + " soldier=" + h.soldierMode
-                  + " arms=" + (KeepArms ? "on the weapon" : "cut") +
-                  " head=" + (h.headBone != null ? h.headBone.name : "none") + " hideHead=" + HideHead
-                  + " dirBlend=" + h.dirBlend + " cut=" + CutOk
-                  + " body=" + (CutOk ? "drawn" : "shadows only"));
+                  + " drawn=" + BodyDrawn + " body=" + (BodyDrawn ? "drawn" : "off in first person")
+                  + " head=" + (h.headBone != null ? h.headBone.name : "none")
+                  + " dirBlend=" + h.dirBlend);
         try
         {
-            BlackoutDiag.FileNote("PLAYERBODY cut=" + (CutOk ? "yes" : "NO")
-                + " body=" + (CutOk ? "drawn" : "shadowsonly") + " model=" + model
-                + (model == Human.ModelTactical ? " tactical" : ""));
+            BlackoutDiag.FileNote("PLAYERBODY body=" + (BodyDrawn ? "drawn" : "off")
+                + " model=" + model + (model == Human.ModelTactical ? " tactical" : ""));
         }
         catch (System.Exception) { }
     }
 
-    // Casts the shadow and draws nothing. This is the state of a body whose arms and head could not be
-    // removed: the mesh is still there for the light, and no camera of any kind can put it in front of
-    // the lens.
-    static void ShadowsOnly(Transform visual)
+    // THE ONE CULL. Every renderer the body owns goes off, and then everything still visible under the
+    // player that is not the hands rig is listed by name. That list is the evidence: it should be empty,
+    // and one line of the log says so without anyone having to look at a phone.
+    public static bool HideBodyNow(Transform playerRoot, Transform keep)
     {
-        if (visual == null) return;
-        int n = 0;
-        foreach (var r in visual.GetComponentsInChildren<Renderer>(true))
-        {
-            if (r == null) continue;
-            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
-            n++;
-        }
-        Debug.LogWarning("PLAYERBODY: the cut could not run, " + n + " renderer(s) set to shadows only");
-    }
-
-    // Everything he is made of goes on one layer. The first person camera draws that layer, so his own
-    // shoulders, chest and legs are in the frame when he looks down; the head is not on the mesh any
-    // more (see CutArms), which is what makes that safe. The renderers keep casting shadows either way.
-    static void SetBodyLayer(Transform visual, int layer)
-    {
-        if (visual == null) { Debug.LogWarning("PLAYERBODY: no visual to put on layer " + layer); return; }
-        int n = 0;
-        Bounds b = new Bounds(visual.position, Vector3.zero);
-        bool first = true;
-        foreach (var r in visual.GetComponentsInChildren<Renderer>(true))
-        {
-            if (r == null) continue;
-            r.gameObject.layer = layer;
-            if (first) { b = r.bounds; first = false; } else b.Encapsulate(r.bounds);
-            n++;
-        }
-        Debug.Log("PLAYERBODY: " + n + " renderer(s) on layer " + layer + ", body bounds "
-            + b.size.ToString("F2") + " m (a man is about 1.8 tall)");
-    }
-
-    Human Make(int model)
-    {
-        try
-        {
-            // no gun prefab: the weapon in his hands is the viewmodel, and a second one hanging off
-            // the hand bone would be a rifle nobody is holding
-            return Human.Create(follow,
-                Resources.Load<Material>("FpsMats/CharBody"),
-                Resources.Load<Material>("FpsMats/CharEyes"),
-                Resources.Load<Material>("FpsMats/CharBrow"),
-                FpsGame.LookUniform, null, model);
-        }
-        catch (System.Exception ex)
-        {
-            Debug.LogWarning("PLAYERBODY create threw: " + ex.Message);
-            return null;
-        }
-    }
-
-    // The body gives the legs, the torso and the shadow; the hands and the weapon come from the
-    // viewmodel. Two arms hanging at the sides under the camera read as somebody else standing in your
-    // shoes, and the clip library has no rifle hold to pose them with, so the arm geometry comes off the
-    // mesh itself. The arm bones stay and the animation still drives them: only the triangles whose
-    // weights put them on an arm are removed, so what is left is a shoulder cap and no arm.
-    //
-    // The head comes off the same way and for the same reason the arms do: the camera sits at 1.62 m,
-    // inside a 1.82 m body's head, and a closed mesh seen from the inside fills the frame. Collapsing the
-    // head bone instead left a headless neck looking straight down, so the triangles go, not the bone:
-    // the neck and the shoulders stay and the head is simply not there to be inside of.
-    static bool CutArms(Transform visual)
-    {
-        if (visual == null) return false;
-        bool touched = false;
-        // a mesh that could not be read is collapsed instead, and a collapsed arm still leaves its
-        // shoulder in place: the caller has to know, because the layer decision hangs on it
-        bool allCut = true;
-
-        foreach (var sr in visual.GetComponentsInChildren<SkinnedMeshRenderer>(true))
-        {
-            try
-            {
-                var mesh = sr.sharedMesh;
-                if (mesh == null) continue;
-                if (!mesh.isReadable)
-                {
-                    // the editor build sets Read/Write on every model outside /Char/, so this is the
-                    // exception rather than the rule, and it is logged rather than passed over
-                    Debug.LogWarning("PLAYERBODY: " + sr.name + " mesh is not readable, collapsing the arm and head bones instead");
-                    CollapseArms(visual); touched = true; allCut = false; continue;
-                }
-
-                var bones = sr.bones;
-                var arm = new bool[bones.Length];
-                var head = new bool[bones.Length];
-                int armBones = 0, headBones = 0;
-                for (int i = 0; i < bones.Length; i++)
-                {
-                    if (bones[i] == null) continue;
-                    string n = bones[i].name.ToLowerInvariant();
-                    if (n.Contains("shoulder")) continue;   // the shoulder cap is the top of the torso, it stays
-                    if (n.Contains("arm") || n.Contains("hand") || n.Contains("thumb") || n.Contains("finger"))
-                    {
-                        // the arms are only dropped when nothing can hold the weapon with them
-                        if (!KeepArms) { arm[i] = true; armBones++; }
-                    }
-                    // the neck stays: it is what is left under the jaw and it is what you see looking down
-                    else if (n.Contains("head") || n.Contains("jaw") || n.Contains("eye"))
-                    { head[i] = true; headBones++; }
-                }
-                if (armBones == 0 && headBones == 0) { Debug.LogWarning("PLAYERBODY: no arm or head bones in " + sr.name + ", it is left whole"); continue; }
-
-                var bw = mesh.boneWeights;
-                if (bw == null || bw.Length != mesh.vertexCount)
-                {
-                    Debug.LogWarning("PLAYERBODY: " + sr.name + " has no usable bone weights, collapsing the arm and head bones instead");
-                    CollapseArms(visual); touched = true; allCut = false; continue;
-                }
-
-                var copy = UnityEngine.Object.Instantiate(mesh);
-                copy.name = mesh.name + "_NoArms";
-                int droppedArm = 0, droppedHead = 0, total = 0;
-                for (int s = 0; s < mesh.subMeshCount; s++)
-                {
-                    var tri = mesh.GetTriangles(s);
-                    var keep = new System.Collections.Generic.List<int>(tri.Length);
-                    for (int t = 0; t + 2 < tri.Length; t += 3)
-                    {
-                        total++;
-                        if (Masked(bw[tri[t]], arm) || Masked(bw[tri[t + 1]], arm) || Masked(bw[tri[t + 2]], arm)) { droppedArm++; continue; }
-                        if (headBones > 0 && (Masked(bw[tri[t]], head) || Masked(bw[tri[t + 1]], head) || Masked(bw[tri[t + 2]], head))) { droppedHead++; continue; }
-                        keep.Add(tri[t]); keep.Add(tri[t + 1]); keep.Add(tri[t + 2]);
-                    }
-                    copy.SetTriangles(keep, s);
-                }
-                copy.RecalculateBounds();
-                sr.sharedMesh = copy;
-                touched = true;
-                Debug.Log("PLAYERBODY cut: " + sr.name + " dropped " + droppedArm + " arm and " + droppedHead
-                          + " head triangles of " + total);
-                // the count that says the camera is not inside his own head goes to the file as well: on
-                // the phone it is the only evidence the cut ran on this model
-                try { BlackoutDiag.FileNote("PLAYERBODY cut " + sr.name + ": -" + droppedArm + " arm, -" + droppedHead + " head of " + total + " tris"); }
-                catch (System.Exception) { }
-            }
-            catch (System.Exception ex)
-            {
-                Debug.LogWarning("PLAYERBODY cut failed on " + sr.name + ": " + ex.Message);
-                CollapseArms(visual); touched = true; allCut = false;
-            }
-        }
-
-        if (!touched) { Debug.LogWarning("PLAYERBODY: no skinned mesh to cut the arms and the head from"); return false; }
-        return allCut;
-    }
-
-    static bool Masked(BoneWeight w, bool[] mask)
-    {
-        float a = 0f;
-        if (w.boneIndex0 >= 0 && w.boneIndex0 < mask.Length && mask[w.boneIndex0]) a += w.weight0;
-        if (w.boneIndex1 >= 0 && w.boneIndex1 < mask.Length && mask[w.boneIndex1]) a += w.weight1;
-        if (w.boneIndex2 >= 0 && w.boneIndex2 < mask.Length && mask[w.boneIndex2]) a += w.weight2;
-        if (w.boneIndex3 >= 0 && w.boneIndex3 < mask.Length && mask[w.boneIndex3]) a += w.weight3;
-        return a > 0.5f;
-    }
-
-    // Last resort when the mesh cannot be read: the arm bones collapse to a point at the shoulder and the
-    // arm skin comes in with them, and the head does the same so the camera is not left inside a closed
-    // head. Not as clean as dropping the triangles, and the log says which one ran.
-    // THE BODY'S ARMS GO WHEN THE RIG DRAWS ITS OWN. Attach keeps them when the arm solver binds, which
-    // is right for a body on its own and wrong the moment a hands rig holds the weapon in front of the
-    // same camera: two pairs of arms in one frame is the extra hand he keeps reporting, and the renderer
-    // filter in FpsGame found none of it because the body is one skinned mesh with no "arm" in its name.
-    // The bones are collapsed into the shoulder, the same way the head is cut, so the arms cannot draw.
-    public static int CollapseArmsNow(Transform playerRoot, Transform keep)
-    {
-        // ONLY THE BODY VISUAL, AND NEVER FROM THE PLAYER ROOT. The first version fell back to the player
-        // root when the body visual was not found, and the hands rig hangs under that same root through the
-        // camera: so the rig's arms - the ones holding the weapon - were collapsed and the body's empty arms
-        // stayed on screen. That is the inversion he reported. If the body visual cannot be found, nothing is
-        // touched at all and the log says so.
+        if (BodyDrawn) return false;   // the rig test draws the body on purpose
         PlayerBody pb = null;
         if (playerRoot != null)
         {
@@ -322,41 +132,54 @@ public class PlayerBody : MonoBehaviour
         var visual = (pb != null && pb.h != null) ? pb.h.visual : null;
         if (visual == null)
         {
-            Debug.Log("PLAYERBODY: no body visual found, so no arm was collapsed (the rig's arms are untouched)");
-            return 0;
+            Debug.LogWarning("PLAYERBODY: no body visual under " + (playerRoot != null ? playerRoot.name : "nothing")
+                             + ", so nothing of the body was hidden");
+            return false;
         }
         if (keep != null && (visual == keep || visual.IsChildOf(keep)))
         {
-            Debug.Log("PLAYERBODY: the body visual is under the hands rig, refusing to collapse it");
-            return 0;
+            Debug.LogWarning("PLAYERBODY: the body visual is under the hands rig, refusing to hide it");
+            return false;
         }
-        int before = 0;
-        foreach (var b in visual.GetComponentsInChildren<Transform>(true))
+
+        int off = 0;
+        var names = new System.Text.StringBuilder();
+        foreach (var r in visual.GetComponentsInChildren<Renderer>(true))
         {
-            if (keep != null && (b == keep || b.IsChildOf(keep))) continue;      // the rig's own arms stay
-            string n = b.name.ToLowerInvariant();
-            if (n.Contains("arm") || n.Contains("hand") || n.Contains("thumb") || n.Contains("finger")) before++;
+            if (r == null) continue;
+            // the rig is never touched, by reference: it is the hand that holds the weapon
+            if (keep != null && (r.transform == keep || r.transform.IsChildOf(keep))) continue;
+            if (r.enabled) off++;
+            r.enabled = false;
+            if (names.Length < 500) names.Append(r.name).Append(' ');
         }
-        CollapseArms(visual, keep);
-        Debug.Log("PLAYERBODY: the body's arms are collapsed because the hands rig holds the weapon (" + before
-                  + " arm bones in " + visual.name + ", the rig at " + (keep != null ? keep.name : "none") + " is untouched)");
-        return before;
+
+        // what is still drawn under the player, outside the rig: the answer to "did it work"
+        var left = new System.Text.StringBuilder();
+        int leftN = 0;
+        if (playerRoot != null)
+            foreach (var r in playerRoot.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r == null || !r.enabled) continue;
+                if (keep != null && (r.transform == keep || r.transform.IsChildOf(keep))) continue;
+                leftN++;
+                if (left.Length < 500) left.Append(Path(r.transform)).Append(' ');
+            }
+
+        string line = "PLAYERBODY: body off, " + off + " renderer(s) [" + names + "]"
+                      + "; still visible under the player outside the rig: "
+                      + (leftN == 0 ? "none" : leftN + " [" + left + "]");
+        Debug.Log(line);
+        try { BlackoutDiag.FileNote(line); } catch (System.Exception) { }
+        return true;
     }
 
-    static void CollapseArms(Transform visual) { CollapseArms(visual, null); }
-
-    static void CollapseArms(Transform visual, Transform keep)
+    static string Path(Transform t)
     {
-        int n = 0, heads = 0;
-        foreach (var bone in visual.GetComponentsInChildren<Transform>(true))
-        {
-            if (keep != null && (bone == keep || bone.IsChildOf(keep))) continue;
-            string s = bone.name.ToLowerInvariant();
-            if (s.Contains("shoulder")) continue;
-            if (s.Contains("arm") || s.Contains("hand") || s.Contains("thumb") || s.Contains("finger")) { bone.localScale = Vector3.one * 0.001f; n++; }
-            else if (s.Contains("head") || s.Contains("jaw") || s.Contains("eye")) { bone.localScale = Vector3.one * 0.001f; heads++; }
-        }
-        Debug.Log("PLAYERBODY: collapsed " + n + " arm bones and " + heads + " head bones");
+        if (t == null) return "?";
+        string s = t.name;
+        for (var p = t.parent; p != null; p = p.parent) s = p.name + "/" + s;
+        return s;
     }
 
     void LateUpdate()
