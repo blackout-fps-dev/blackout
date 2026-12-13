@@ -87,6 +87,11 @@ public class HandsRig : MonoBehaviour
     // the scale the whole viewmodel is drawn at: the arms and the weapon in them have to be the same size,
     // and this is the one number that says what size that is
     public float ViewmodelScale { get { return biasScale; } }
+    // THE VIEWMODEL BIAS ONLY APPLIES TO A MODEL THAT HAS NOT BEEN NORMALISED. biasScale 0.35 was picked
+    // by eye when the model was drawn at whatever the author's units gave; once CheckDrawnSize has
+    // measured the drawn rifle and written a scale that makes it 0.94 m, multiplying by 0.35 again drew
+    // a 0.33 m rifle - a toy in the corner of the frame, which is exactly what the capture showed.
+    float BiasNow { get { return sizeLocked ? 1f : biasScale; } }
 
     Transform root, scaleRoot, camT, headCam, muzzleT, rifleBody;
     // the node the procedural pose writes: it sits between the clip pose and the model, so a pose this
@@ -1219,7 +1224,7 @@ public class HandsRig : MonoBehaviour
         SetModelRifle(false);
         // the arms keep the viewmodel's scale; the weapon carries the same one (FpsGame sets it), so the
         // hand and the grip are drawn at one size
-        transform.localScale = Vector3.one * biasScale;
+        transform.localScale = Vector3.one * BiasNow;
         if (upArmL != null && foreArmL != null && handBoneL != null) support = true;
         AlignToWeapon(true);
         Log("HANDS: holding " + weaponRoot.name + " at grip " + gripLocal.ToString("F3") + ", palm on the grip "
@@ -1233,7 +1238,7 @@ public class HandsRig : MonoBehaviour
         if (heldRoot == null) return;
         heldRoot = null;
         SetModelRifle(true);
-        transform.localScale = Vector3.one * biasScale;
+        transform.localScale = Vector3.one * BiasNow;
         Log("HANDS: weapon released, the model's own rifle is drawn again");
     }
 
@@ -1397,11 +1402,11 @@ public class HandsRig : MonoBehaviour
         // getting bigger down the sights. Scaling by the same ratio cancels it, so aiming moves the rifle to
         // the sight line and changes its size by nothing at all.
         float distK = Mathf.Lerp(HipSight.z, AdsSight.z, aim) / HipSight.z;
-        transform.localScale = Vector3.one * (biasScale * vmScale * distK);
+        transform.localScale = Vector3.one * (BiasNow * vmScale * distK);
         if (Mathf.Abs(vmScale - vmLogged) > 0.03f)
         {
             vmLogged = vmScale;
-            Log("HANDS: viewmodel scale " + (biasScale * vmScale * distK).ToString("F3") + " (rig " + biasScale.ToString("F2")
+            Log("HANDS: viewmodel scale " + (BiasNow * vmScale * distK).ToString("F3") + " (rig " + BiasNow.ToString("F2")
                 + " x fov " + vmScale.ToString("F2") + ") at aim " + aim.ToString("F2"));
         }
         // NO SIGHT GEOMETRY MEANS NOBODY ELSE PLACES THE RIG. The align block in LateUpdate is gated on
