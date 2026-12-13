@@ -1072,6 +1072,16 @@ public class HandsRig : MonoBehaviour
         // called every frame by the game, so the steady state is a no-op: only the grip point can move
         // under it, and that is the one thing worth refreshing
         if (heldRoot == weaponRoot) { heldGrip = gripLocal; heldFore = foreLocal; return true; }
+        // A FORE-END BEHIND THE GRIP IS NOT A FORE-END. The RPG-7's pack socket sits behind its own grip
+        // along the weapon's forward axis, so a support hand solved onto it is pulled back past the
+        // trigger and hangs under the tube; the game's own left-hand point inherits the same number. When
+        // the socket is not forward of the grip it is ignored and the fore-end is taken along the barrel.
+        if (Vector3.Dot(foreLocal - gripLocal, Vector3.forward) <= 0.02f)
+        {
+            Log("HANDS: fore-end socket " + foreLocal.ToString("F3") + " is not ahead of the grip "
+                + gripLocal.ToString("F3") + ", using a point along the barrel");
+            foreLocal = gripLocal + new Vector3(0f, 0.035f, 0.30f);
+        }
         heldRoot = weaponRoot;
         heldGrip = gripLocal;
         heldFore = foreLocal;
@@ -1426,6 +1436,26 @@ public class HandsRig : MonoBehaviour
             Vector3 at = supportAt;
             // the rifle's own grip point, carried with the rifle, when this rig is holding it
             if (heldRoot != null) at = heldRoot.TransformPoint(heldFore);
+            // AND NO FURTHER OUT THAN THE ARM GOES. A fore-end that is out of reach straightens the arm and
+            // leaves the hand in the air beside the weapon, which reads as a hand that is not holding
+            // anything; the nearest point on the weapon the arm can actually touch is where a hand goes.
+            if (heldRoot != null && upArmL != null && foreArmL != null)
+            {
+                float reach = (Vector3.Distance(upArmL.position, foreArmL.position)
+                             + Vector3.Distance(foreArmL.position, handBoneL.position)) * 0.95f;
+                Vector3 shoulder = upArmL.position;
+                Vector3 axis = at - heldRoot.TransformPoint(heldGrip);
+                float len = axis.magnitude;
+                if (len > 1e-4f)
+                {
+                    axis /= len;
+                    float t = Mathf.Clamp(Vector3.Dot(shoulder - heldRoot.TransformPoint(heldGrip), axis), 0f, len);
+                    Vector3 onWeapon = heldRoot.TransformPoint(heldGrip) + axis * t;
+                    if (Vector3.Distance(shoulder, onWeapon) > reach)
+                        onWeapon = shoulder + (onWeapon - shoulder).normalized * reach;
+                    at = onWeapon;
+                }
+            }
             else if (supportAuthored && supportLocalOk && rifleBody != null) at = rifleBody.TransformPoint(supportLocal);
             TwoBone(upArmL, foreArmL, handBoneL, at, pole);
             // and the wrist is turned the way the artist had it in the bind pose, in the rifle's own frame.
