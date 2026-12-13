@@ -353,7 +353,7 @@ public class Human
     // 1.8x downwards for animation culling, so their min.y sits far below his soles.
     public Transform footL, footR, toeL, toeR; public float sole;
     public Renderer[] rs;
-    PlayableGraph graph; AnimationMixerPlayable mix; AnimationClipPlayable[] cp; float[] tm, wt;
+    PlayableGraph graph; AnimationMixerPlayable mix; AnimationClipPlayable[] cp; float[] tm, wt, rt;
     // Locomotion driven by how fast he is actually moving rather than by an on/off state. The
     // three locomotion clips are Idle, Walk and Jog, and these are the speeds they were authored
     // at: feeding the measured ground speed in means the feet keep pace with the ground with no
@@ -375,7 +375,12 @@ public class Human
     // the ground. At 1.3 the jog clip tops out at JogSpeed * 1.3 = 4.4 m/s, and the AI runs at up to
     // 5.0 (3.7 * 1.35), so the fastest men slid. 1.6 lets the clip follow a man up to 5.4 m/s, which
     // covers every soldier class, and the AI is capped at the same number from its side.
-    public float clipRateMin = 0.75f, clipRateMax = 2.05f;
+    // PLAYTEST: the floor was 0.75, which is the number that made a slow walk skate: a man crossing a
+    // room at 0.6 m/s had his walk clip held at 0.75 of its authored pace, so the feet covered ground
+    // faster than the body did. The ceiling was 2.05 to cover a sprint that no longer exists: the sprint
+    // is 1.30x the jog cycle now, and the fastest AI is 4.7 m/s against a 3.4 jog, so 1.4 covers every
+    // man on the field and stops a clip running faster than the body.
+    public float clipRateMin = 0.15f, clipRateMax = 1.4f;
     public float groundSpeed;              // measured from root movement, m/s
     // CROUCH: set by the caller. While true and he is just standing or moving (not aiming, firing, hit
     // or dead) the Crouch_Idle_Loop and Crouch_Fwd_Loop clips from the same clip library replace the
@@ -889,6 +894,7 @@ public class Human
         h.graph = PlayableGraph.Create("Human"); h.graph.SetTimeUpdateMode(DirectorUpdateMode.GameTime);
         h.mix = AnimationMixerPlayable.Create(h.graph, useClips.Length);
         h.cp = new AnimationClipPlayable[useClips.Length]; h.tm = new float[useClips.Length]; h.wt = new float[useClips.Length];
+        h.rt = new float[useClips.Length]; for (int i = 0; i < h.rt.Length; i++) h.rt[i] = 1f;
         for (int i = 0; i < useClips.Length; i++)
         {
             h.cp[i] = AnimationClipPlayable.Create(h.graph, useClips[i]); h.cp[i].SetSpeed(0);
@@ -1528,7 +1534,15 @@ public class Human
         if (loco)
         {
             float s = Mathf.Max(0f, locoSpeed);
-            if (s <= WalkSpeed) { l1 = s / WalkSpeed; l0 = 1f - l1; }
+            // THE WEIGHT BLENDS, OR THE RATE MATCHES THE GROUND, NEVER BOTH.
+            // This is the actual skating, and it is not the rate floor: the walk weight was set to
+            // speed/WalkSpeed and the walk clip rate was ALSO set to speed/WalkSpeed, so the slowdown
+            // was counted twice. At 0.7 m/s the clip ran at half pace under half weight, the feet
+            // covered a quarter of the ground the body did, and the body slid across it. Above the walk
+            // speed the weights alone match the ground exactly, because the two clips were authored at
+            // those two speeds; below it the walk clip keeps the whole weight and its rate does the
+            // matching. Idle only comes back in the last eighteen centimetres a second, which is a stop.
+            if (s <= WalkSpeed) { l0 = s < 0.18f ? 1f - s / 0.18f : 0f; l1 = 1f - l0; }
             else { l2 = Mathf.Clamp01((s - WalkSpeed) / (JogSpeed - WalkSpeed)); l1 = 1f - l2; }
             if (dir && s > 0.15f && root != null)
             {
@@ -1606,6 +1620,7 @@ public class Human
             if (wt[i] > 0.001f)
             {
                 float rate = 1f;
+                bool settling = false;
                 if (loco && !crouching && airClip < 0 && groundSpeed > 0.2f)
                 {
                     // the pace a clip was authored at, so the feet keep up with the ground in every
@@ -1616,9 +1631,32 @@ public class Human
                     // the crouch set walks at 0.55 of the walk top, and with no authored speed its rate
                     // stayed at 1.0, so a fast crouch-walk slid the feet the same way the strafes did
                     else if (i == (int)A.CrouchWalk || i == (int)A.CrouchBack || i == (int)A.CrouchLeft || i == (int)A.CrouchRight) authored = WalkSpeed * 0.55f;
-                    if (authored > 0f) rate = Mathf.Clamp(groundSpeed / authored, clipRateMin, clipRateMax);
+                    if (authored > 0f)
+                    {
+                        // ONLY ONE OF THE TWO MECHANISMS MAY MATCH THE GROUND AT A TIME. Below the walk
+                        // speed the walk clip carries the whole weight, so its rate is the ground speed
+                        // over its authored speed. Above it the two clips are crossfaded by weight and
+                        // both play at their authored pace, because the blend of a 1.4 clip and a 3.4
+                        // clip weighted by speed is the ground speed already. The jog only takes a rate
+                        // of its own past its authored speed, which is a sprint.
+                        if (groundSpeed <= WalkSpeed) rate = authored == WalkSpeed ? Mathf.Clamp(groundSpeed / WalkSpeed, clipRateMin, 1f) : 1f;
+                        else rate = authored == JogSpeed ? Mathf.Clamp(groundSpeed / JogSpeed, 1f, clipRateMax) : 1f;
+                    }
                 }
-                tm[i] += dt * rate;
+                else if (loco && !crouching && airClip < 0 && (i == 1 || i == 2))
+                {
+                    // SETTLE. He has stopped, but the step already under way finishes instead of freezing
+                    // mid stride: the walk and jog clips keep turning at a decaying rate for the moment
+                    // it takes the body to come to rest. A body that stops dead reads as a switch, and a
+                    // foot pinned to the floor at the end of a stride is the most visible frame of all.
+                    rate = Mathf.Max(0.30f, rt[i] * 0.90f);
+                    settling = true;
+                }
+                // THE RATE FOLLOWS THE SPEED, it does not jump to it: a rate that changes on the same
+                // frame the speed does flickers on every start and stop, and that flicker is the rest of
+                // what reads as skating.
+                rt[i] = settling ? rate : Mathf.Lerp(rt[i], rate, Mathf.Clamp01(dt * 12f));
+                tm[i] += dt * rt[i];
                 float len = soldierMode ? cps((A)i).length : clips[i].length;
                 if (len <= 0.0001f) len = 1f;
                 float tt = looped[i] ? tm[i] % len : Mathf.Min(tm[i], len - 0.001f);
