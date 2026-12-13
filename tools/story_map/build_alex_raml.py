@@ -506,6 +506,7 @@ def main():
                            (110, 12, 88), (-170, 11, 92), (150, -12, 90)):
         m.car(kx, kz, kyaw, "Plaster#8E9AA2")
         m.car(kx + 7, kz, kyaw, "Plaster#7A5B4A")
+    dressing = build_dressing(m)
 
     for (sx, sz, syaw) in ((-206, -6, 90), (-60, 0, 90), (20, 30, 0), (0, 150, 0), (60, 200, 0)):
         m.spawn(sx, 0.12, sz)
@@ -525,9 +526,115 @@ def main():
     m.player_yaw = 90.0
 
     write(m, OUT)
-    print("alex_raml: osm blocks=%d, street-wall blocks=%d (skipped %d), boxes=%d, route=%.0f m"
-          % (n_blocks, filled, skipped, len(m.boxes),
+    print("alex_raml: osm blocks=%d, street-wall blocks=%d (skipped %d), dressing=%d boxes, total=%d, route=%.0f m"
+          % (n_blocks, filled, skipped, dressing, len(m.boxes),
              sum(math.dist(m.route[i], m.route[i + 1]) for i in range(len(m.route) - 1))))
+
+
+
+
+# ---------------------------------------------------------------- street dressing
+# After the collapse, not before it: barricades where a checkpoint would be, rubble where a facade
+# came down, containers used as walls, cars burned where they stopped. Placed by hand, not scattered.
+
+def barricade(m, cx, cz, yaw, w=2.6):
+    """A concrete jersey barrier, solid: this one blocks."""
+    if near_route(cx, cz, 3.6):
+        return
+    a = math.radians(yaw)
+    place(m, cx, cz, a, 0.0, 0.0, w, 0.62, 0.0, 0.34, "Concrete#A9A395")
+    place(m, cx, cz, a, 0.0, 0.0, w - 0.5, 0.44, 0.34, 1.02, "Concrete#9E978A")
+    place(m, cx, cz, a, 0.0, 0.0, w - 0.2, 0.30, 1.02, 1.12, "Concrete#B4AE9F", False)
+
+
+def checkpoint(m, cx, cz, yaw, gap=3.2):
+    """Two barricades with a gap a man can walk through, sandbags on one side, a table by the gap."""
+    if near_route(cx, cz, 5.0):
+        return
+    a = math.radians(yaw)
+    for s in (-1, 1):
+        off = (gap * 0.5 + 1.3) * s
+        barricade(m, cx + math.cos(a) * off, cz + math.sin(a) * off, yaw)
+    sandbag_wall(m, cx + math.cos(a) * (gap * 0.5 + 3.6), cz + math.sin(a) * (gap * 0.5 + 3.6), yaw + 90, 2.4)
+    place(m, cx, cz, a, 0.0, -2.6, 1.6, 0.8, 0.0, 0.95, "Wood#6B4A2E")
+
+
+def sandbag_wall(m, cx, cz, yaw, length, rows=3):
+    a = math.radians(yaw)
+    n = max(2, int(length / 0.62))
+    for r in range(rows):
+        for i in range(n):
+            u = -length * 0.5 + (i + 0.5) * (length / n) + (0.31 if r % 2 else 0.0)
+            place(m, cx, cz, a, u, 0.0, 0.60, 0.44, r * 0.30, r * 0.30 + 0.30,
+                  "Plaster#8E8367" if r % 2 == 0 else "Plaster#7E7358")
+
+
+def rubble(m, cx, cz, spread=2.6, n=9, seed=0):
+    """A pile of broken slab: boxes of different sizes, only the big ones collide."""
+    if near_route(cx, cz, spread + 2.0):
+        return
+    for i in range(n):
+        t = (i * 2.399963 + seed) % (2 * math.pi)
+        r = spread * (0.25 + 0.75 * ((i * 7 + seed) % 11) / 11.0)
+        x = cx + math.cos(t) * r
+        z = cz + math.sin(t) * r
+        s = 0.5 + 0.5 * ((i * 5 + seed) % 7) / 7.0
+        yaw = ((i * 37 + seed * 13) % 90)
+        place(m, x, z, math.radians(yaw), 0.0, 0.0, s * 1.7, s * 1.2,
+              0.0, 0.18 + 0.30 * s, "Concrete#B7B0A2", collide=(s > 0.85))
+        if i % 3 == 0:
+            place(m, x, z, math.radians(yaw + 25), 0.0, 0.0, s * 0.9, 0.10,
+                  0.18 + 0.30 * s, 0.22 + 0.30 * s, "Metal#6E7378", False)
+
+
+def burnt_car(m, cx, cz, yaw):
+    if near_route(cx, cz, 3.4):
+        return
+    a = math.radians(yaw)
+    place(m, cx, cz, a, 0.0, 0.0, 4.3, 1.78, 0.22, 0.95, "Dark#2A2724")
+    place(m, cx, cz, a, -0.25, 0.0, 2.1, 1.66, 0.95, 1.55, "Dark#221F1D")
+    place(m, cx, cz, a, -0.25, 0.0, 1.9, 1.50, 1.30, 1.48, "Glass#1B1B1B", False)
+    for u in (-1.45, 1.45):
+        for v in (-0.85, 0.85):
+            place(m, cx, cz, a, u, v, 0.66, 0.24, 0.0, 0.62, "Dark#1A1817")
+
+
+def debris_line(m, x0, z0, x1, z1, n=14):
+    """The sweepings along a kerb: flat bits of plaster and paper, nothing to walk around."""
+    for i in range(n):
+        t = (i + 0.5) / n
+        x = x0 + (x1 - x0) * t + ((i * 13) % 5 - 2) * 0.35
+        z = z0 + (z1 - z0) * t + ((i * 7) % 5 - 2) * 0.35
+        place(m, x, z, math.radians((i * 41) % 180), 0.0, 0.0, 0.7 + (i % 3) * 0.25, 0.5, 0.0, 0.07,
+              "Concrete#C4BBA8" if i % 2 else "Wood#6B4A2E", False)
+
+
+def build_dressing(m):
+    """Where it reads as a city after the collapse, not an even scatter."""
+    before = len(m.boxes)
+    # the two ends of the island platform, where the station is entered
+    checkpoint(m, -40.0, -7.0, 90.0)
+    checkpoint(m, 40.0, 7.0, 90.0)
+    # the square's edges: rubble where facades came down, debris along the kerbs
+    for (rx, rz, sd) in ((-64, 44, 3), (-40, -48, 7), (70, 58, 11), (92, -12, 5), (-70, -6, 13)):
+        rubble(m, rx, rz, 3.0, 10, sd)
+    debris_line(m, -70, -54, -70, 58, 16)
+    debris_line(m, 94, -54, 94, 58, 16)
+    debris_line(m, -68, -56, 92, -56, 18)
+    # two side streets closed off, away from the walk
+    checkpoint(m, 118.0, -46.0, 20.0)
+    checkpoint(m, -128.0, 44.0, 165.0)
+    sandbag_wall(m, 120.0, -52.0, 110, 3.6)
+    sandbag_wall(m, -130.0, 50.0, 75, 3.2)
+    # containers used as walls, a burnt car where it stopped, more rubble
+    for (kx, kz, kyaw) in ((108, -58, 20), (-120, 36, 165), (84, 66, 8)):
+        if not near_route(kx, kz, 4.0):
+            m.container(kx, kz, kyaw, "Metal#3E5C46", 0.0, 6.0)
+    for (bx, bz, byaw) in ((62, -6, 12), (-96, 18, 74), (14, 62, 150), (140, 30, 100)):
+        burnt_car(m, bx, bz, byaw)
+    for (rx, rz, sd) in ((150, -20, 2), (-150, 10, 9), (40, 110, 6), (-20, 170, 4)):
+        rubble(m, rx, rz, 2.6, 8, sd)
+    return len(m.boxes) - before
 
 
 if __name__ == "__main__":
