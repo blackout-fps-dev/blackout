@@ -903,12 +903,14 @@ public static class ShotCapture
             fillGo.transform.SetParent(cam.transform, false);
             fillGo.transform.localPosition = new Vector3(0.5f, -0.3f, 0.4f);
             fill = fillGo.AddComponent<Light>();
+            // A gentle fill, not a floodlight: at 3.4 the first attempt blew the whole frame white, including
+            // the viewmodel, which is the thing the still exists to show.
             fill.type = LightType.Point;
-            fill.range = 26f;
-            fill.intensity = 3.4f;
+            fill.range = 45f;
+            fill.intensity = 0.55f;
             fill.color = new Color(0.86f, 0.89f, 1f);
             fill.shadows = LightShadows.None;
-            RenderSettings.ambientLight = new Color(0.30f, 0.32f, 0.38f);
+            RenderSettings.ambientLight = new Color(0.17f, 0.18f, 0.22f);
             Debug.Log("SHOTS: capture fill on, ambient raised for the capture only");
         }
         catch (System.Exception e) { Debug.LogWarning("SHOTS: capture fill failed " + One(e)); }
@@ -950,10 +952,12 @@ public static class ShotCapture
 
         // THE HAND STILL. Same build, same map, same night, the camera turned down at the arms and the
         // weapon. If the extra hand is still there it is in this picture, because this is where it lives.
+        // the pose is set the way the video pass sets it, because CapLook alone left the pitch where the
+        // walking left it and the still came back looking at the street instead of at his hands
         game.CapInput(true, false, 0f, false);
         foreach (var f in Frames(6)) yield return null;
-        game.CapLook(yaw0, -58f);
-        foreach (var f in Frames(10)) yield return null;
+        game.CapPose(game.CapPlayerPos, yaw0, -55f, 0f);
+        foreach (var f in Frames(12)) yield return null;
         try
         {
             cam.targetTexture = rt;
