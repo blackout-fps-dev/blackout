@@ -6901,9 +6901,8 @@ public partial class FpsGame : MonoBehaviour
             // arms have never seen behave exactly like the one they were authored around.
             bool canHold = handsRig.HoldWeapon(weapon, gripNow, foreNow);
             if (!canHold) handsRig.ReleaseWeapon();
-            // the whole viewmodel is drawn at one scale, and the weapon carries it so the arms and the
-            // weapon are the same size; the rig's own rifle is drawn at this scale already
-            weapon.localScale = Vector3.one * (canHold ? handsRig.ViewmodelScale : 1f);
+            // (the weapon's scale is written by the pose above, from the same number this rig uses, so the
+            // arms and the weapon are one size and there is still one writer for it)
             // and the support hand is solved onto the foregrip of the weapon that is actually held.
             // The AK used to keep its clip's own grip, and that clip was authored on a different rifle: once
             // the arm retarget started running, the left hand left the AK's foregrip and floated beside the
@@ -7563,7 +7562,11 @@ public partial class FpsGame : MonoBehaviour
         // that is the weapon growing when he aims, for every weapon drawn by the game's own mesh. The hands
         // rig already compensates for it and this did not. Same factor, and this is the only line in the
         // project that writes weapon.localScale, so nothing else can fight it.
-        if (weapon != null) weapon.localScale = Vector3.one * ViewmodelK();
+        // AND AT THE VIEWMODEL'S OWN SIZE WHEN THE RIG IS HOLDING IT. The arms are drawn at the rig's
+        // scale, so a weapon at life size in those hands is a toy pistol in giant fingers; the factor is the
+        // rig's own, read from the rig, so there is still one number and one writer.
+        float vmBase = (handsRig != null && handsRig.HoldsWeapon) ? handsRig.ViewmodelScale : 1f;
+        if (weapon != null) weapon.localScale = Vector3.one * (ViewmodelK() * vmBase);
         Vector3 sightFix = ae > 0.02f ? CenterSightFix(ae) : Vector3.zero;
         weapon.localPosition = Vector3.Lerp(weapon.localPosition, pos + sightFix, 1f - Mathf.Exp(-WeaponFollow * dt));
         weapon.localRotation = Quaternion.Euler(rx + swayY * (1f - 0.85f * ae), ry + swayX * (1f - 0.85f * ae), rz);

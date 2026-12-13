@@ -116,8 +116,10 @@ public static class HandsProof
                     var wGo = new GameObject("Weapon");
                     w = wGo.transform;
                     w.SetParent(camGo.transform, false);
-                    w.localPosition = new Vector3(0.14f, -0.18f, 0.42f);
-                    w.localRotation = Quaternion.identity;
+                    // THE GAME'S OWN HIP POSE, from the pose the game writes every frame: a weapon put
+                    // anywhere else is a picture of a camera pointing at nothing.
+                    w.localPosition = new Vector3(0.06f, -0.19f, 0.33f);
+                    w.localRotation = Quaternion.Euler(-1f, 3f, -4f);
                     w.localScale = Vector3.one * rig.ViewmodelScale;
                     // THE GAME'S OWN NUMBERS FOR THIS WEAPON, not a stand-in length: FitGun normalises the
                     // model to def.len and seeds the grip from def.grip, so a pistol is fitted at 21 cm and
