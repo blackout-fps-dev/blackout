@@ -986,7 +986,7 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
                         || line.Contains("ARMS:") || line.Contains("SOLDIER") || line.Contains("ANIMCHECK") || line.Contains("VIEWMODEL:")
                         || line.Contains("FEETBONES") || line.Contains("GROUNDSPAWN") || line.Contains("ENHTIME")
                         || line.Contains("ENHANCE") || line.Contains("GRENADE") || line.Contains("TRAILER:")
-                        || line.Contains("HANDS:") || line.Contains("CITY:") || line.Contains("[BLACKOUT]") || line.Contains("HAYYHUMAN") || line.Contains("HUMANGUN")) Debug.Log("[" + pass + "] " + line.Trim());
+                        || line.Contains("HANDS:") || line.Contains("HANDS PROOF") || line.Contains("CITY:") || line.Contains("[BLACKOUT]") || line.Contains("HAYYHUMAN") || line.Contains("HUMANGUN")) Debug.Log("[" + pass + "] " + line.Trim());
                 // when nothing above matched, the editor died before it could say anything: the tail of
                 // its own log is the only thing that explains why
                 var all = log.Split('\n');

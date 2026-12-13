@@ -78,7 +78,7 @@ public class HandsRig : MonoBehaviour
     // 1/s: the align solve is a correction of the clip's own motion, not a snap, so it is smoothed. The
     // floor keeps it moving when a frame reports zero delta (the edit-mode proof pumps frames by hand).
     const float AlignRate = 22f;
-    float alignLogT, alignWorstDeg, alignWorstCm;
+    float alignLogT, alignWorstDeg, alignWorstCm, supportLogT;
 
     public bool HoldsWeapon { get { return heldRoot != null; } }
 
@@ -1433,6 +1433,19 @@ public class HandsRig : MonoBehaviour
             // place facing the wrong way, which is a hand lying against the foregrip instead of holding it.
             if ((supportAuthored || heldRoot != null) && handInRifleOk && rifleBody != null)
                 handBoneL.rotation = rifleBody.rotation * handInRifle;
+            // HOW FAR THE SUPPORT HAND LANDED FROM THE FORE-END. An arm that cannot reach a long weapon's
+            // handguard straightens and stops short, and that is a number, not an opinion about a picture.
+            if (heldRoot != null)
+            {
+                supportLogT -= Time.deltaTime;
+                if (supportLogT <= 0f)
+                {
+                    supportLogT = 1f;
+                    Log("HANDS: support hand " + (Vector3.Distance(handBoneL.position, at) * 100f).ToString("F1")
+                        + " cm from the fore-end (reach " + ((Vector3.Distance(upArmL.position, foreArmL.position)
+                        + Vector3.Distance(foreArmL.position, handBoneL.position)) * 100f).ToString("F1") + " cm)");
+                }
+            }
         }
         if (backT > 0f)
         {

@@ -131,6 +131,15 @@ public static class HandsProof
                         if (d != null && d.modelKey == id) { len = d.len; gripSeed = d.grip; break; }
                     var g = UnityEngine.Object.Instantiate(pf, w, false);
                     var fit = Models.FitGun(g, w, len, gripSeed);
+                    // THE PACK'S OWN SOCKETS, exactly as the game uses them: FitGun falls back to a guessed
+                    // grip and fore-end when a model defeats its measure, and a guessed fore-end is what a
+                    // support hand ends up missing.
+                    var sg = WeaponModels.Find(g.transform, "Socket_Grip");
+                    var sh = WeaponModels.Find(g.transform, "Socket_Handguard");
+                    if (sg != null) fit.grip = w.InverseTransformPoint(sg.position);
+                    if (sh != null) fit.fore = w.InverseTransformPoint(sh.position);
+                    Debug.Log("HANDS PROOF: " + id + " fitted, grip " + fit.grip.ToString("F3") + " fore " + fit.fore.ToString("F3")
+                        + " sockets grip " + (sg != null) + " handguard " + (sh != null) + " scale " + rig.ViewmodelScale.ToString("F2"));
                     // WHERE THE GRIP SITS ON SCREEN. The game's own hip pose is built around a weapon drawn
                     // at life size, and the grip lands below the bottom edge with the gun crossing the lower
                     // right corner; at the viewmodel scale that reads as a small gun in the corner. The
@@ -138,8 +147,6 @@ public static class HandsProof
                     // shows the hold rather than the difference between two framings.
                     w.localPosition = GripTarget(cam) - w.TransformVector(fit.grip);
                     gripAt = fit.grip;
-                    Debug.Log("HANDS PROOF: " + id + " fitted, grip " + fit.grip.ToString("F3") + " fore " + fit.fore.ToString("F3")
-                        + " muzzle " + fit.muzzle.ToString("F3") + " scale " + rig.ViewmodelScale.ToString("F2"));
                     if (!rig.HoldWeapon(w, fit.grip, fit.fore)) { log.AppendLine("HANDS PROOF: " + id + " was refused"); fails++; }
                 }
                 // three pumped frames: the align solve is smoothed, and the capture must not photograph the
