@@ -1758,6 +1758,36 @@ public partial class FpsGame : MonoBehaviour
                     if (bodyPaths.Length < 400) bodyPaths.Append(TPath(r.transform)).Append(' ');
                 }
             HLog("HANDS: player body arm/hand renderers off " + offBodyArms + " [" + bodyPaths + "]");
+            // THE HAND CENSUS. That pass found 0 on his build, so the second hand is not on the player body
+            // and this filter is looking in the wrong place. This lists every renderer in the scene whose
+            // name or mesh says arm, hand, sleeve or glove, with its full path, whether it is enabled, and
+            // whether it hangs off the rig; and it counts the hand rigs and the player bodies alive. One
+            // line in the log then names the hand instead of another build guessing at it.
+            {
+                var census = new System.Text.StringBuilder();
+                int handRenders = 0;
+                var allR = UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None);
+                for (int i = 0; i < allR.Length; i++)
+                {
+                    var r = allR[i];
+                    if (r == null) continue;
+                    string rn = r.name.ToLowerInvariant();
+                    string mn = "";
+                    var smr = r as SkinnedMeshRenderer;
+                    if (smr != null && smr.sharedMesh != null) mn = smr.sharedMesh.name.ToLowerInvariant();
+                    bool hit = rn.Contains("arm") || rn.Contains("hand") || rn.Contains("sleeve") || rn.Contains("glove")
+                            || mn.Contains("arm") || mn.Contains("hand");
+                    if (!hit) continue;
+                    handRenders++;
+                    if (census.Length < 900)
+                        census.Append(TPath(r.transform)).Append(r.enabled ? " ON" : " off")
+                              .Append(r.transform.IsChildOf(transform) ? "[rig] " : "").Append("| ");
+                }
+                int rigs = UnityEngine.Object.FindObjectsByType<HandsRig>(FindObjectsSortMode.None).Length;
+                int bodies = UnityEngine.Object.FindObjectsByType<PlayerBody>(FindObjectsSortMode.None).Length;
+                HLog("HANDS: hand census " + handRenders + " renderers, hand rigs " + rigs + ", player bodies " + bodies
+                     + " [" + census + "]");
+            }
             HLog("HANDS: rig is the viewmodel, old arms hidden, " + (rigHoldsTheWeapon
                  ? "the game's weapon stays on and the model's own rifle is off (the rig is holding it)"
                  : "old weapon renderers off " + offGun) + " (arms " + offArms + ") [" + paths + "]");

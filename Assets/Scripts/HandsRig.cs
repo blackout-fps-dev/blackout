@@ -1566,6 +1566,7 @@ public class HandsRig : MonoBehaviour
             // then the motion layer, which adds its bob and kick on top of whatever pose is already there
             FovCompensate();
             AdsPlace();
+            RunCarry();
             MotionLayer(Time.deltaTime);
             TickOneShots(Time.deltaTime);
             TickLocomotion();
@@ -1662,6 +1663,37 @@ public class HandsRig : MonoBehaviour
     // an AK-74M with the stock out, in metres. The number the viewmodel is scaled to, instead of a metre
     // that made every rifle the same wrong length.
     const float RifleLen = 0.94f;
+
+    // ---- THE RIFLE IS HELD WHILE HE RUNS, NOT RAISED ----
+    // The model's own run clip lifts the weapon toward the lens, which is what he saw and did not want: he
+    // asked for it held low and level across the body while he runs. This measures where the rear sight
+    // sits while he stands, and while he runs it takes back however far the clip has lifted it. The clip
+    // still moves the arms and the weapon still rides; it rides at carry height instead of climbing.
+    float idleSightY = float.NaN;
+    bool runCarryLogged;
+    void RunCarry()
+    {
+        if (!sightsBound || rifleBody == null || camT == null) return;
+        float sightY = camT.InverseTransformPoint(rifleBody.TransformPoint(rearLocal)).y;
+        float run = Mathf.Clamp01(mtRun), a = Mathf.Clamp01(aim);
+        if (run < 0.05f && a < 0.05f)
+        {
+            // the reference, followed rather than frozen: the idle clip breathes, and the carry height
+            // has to be the height of the pose that is actually on screen
+            idleSightY = float.IsNaN(idleSightY) ? sightY : Mathf.Lerp(idleSightY, sightY, 1f - Mathf.Exp(-6f * Time.deltaTime));
+            return;
+        }
+        if (float.IsNaN(idleSightY) || a > 0.05f) return;
+        float lift = sightY - idleSightY;
+        if (lift <= 0f) return;                 // the clip is not lifting it, so there is nothing to take back
+        transform.position -= camT.up * (lift * run);
+        if (!runCarryLogged && run > 0.9f)
+        {
+            runCarryLogged = true;
+            Log("HANDS: run carry holds the sight at " + idleSightY.ToString("F3") + " m, the clip lifted it by "
+                + (lift * 100f).ToString("F1") + " cm and that is taken back while he runs");
+        }
+    }
 
     // ---- THE AIM POSE IN THE RIG TEST RIG ----
     // The rig test rig never ran Place(): its LateUpdate returned before the align block, so the aim slider
