@@ -80,16 +80,38 @@ namespace Blackout.Cinematics
             if (scanned) return;
             scanned = true;
 
+            // Every TextAsset in this folder is not a cutscene: the folder also holds the docs and the
+            // audio and voice manifests. One file that does not parse must not take the rest of the
+            // list with it, and the alphabetical order of the load is why a thrown exception here used
+            // to drop everything after the first bad file. Each file is isolated and named.
             TextAsset[] assets = Resources.LoadAll<TextAsset>("Cinematics");
+            int skipped = 0;
             for (int i = 0; i < assets.Length; i++)
             {
                 TextAsset asset = assets[i];
                 if (asset == null) continue;
-                CutsceneData data = JsonUtility.FromJson<CutsceneData>(asset.text);
-                if (data == null || string.IsNullOrEmpty(data.scene)) continue;
+
+                string text = asset.text;
+                if (string.IsNullOrEmpty(text) || text.TrimStart()[0] != '{') { skipped++; continue; }
+
+                CutsceneData data = null;
+                try
+                {
+                    data = JsonUtility.FromJson<CutsceneData>(text);
+                }
+                catch (System.Exception e)
+                {
+                    Debug.LogWarning("[CINEMA] skipped " + asset.name + ": " + e.GetType().Name + ": " + e.Message);
+                    skipped++;
+                    continue;
+                }
+
+                if (data == null) { Debug.LogWarning("[CINEMA] skipped " + asset.name + ": parsed to nothing"); skipped++; continue; }
+                if (string.IsNullOrEmpty(data.scene)) continue;          // played by id, not by scene
+                if (string.IsNullOrEmpty(data.id)) { Debug.LogWarning("[CINEMA] " + asset.name + " has a scene and no id"); skipped++; continue; }
                 if (!sceneToCutscene.ContainsKey(data.scene)) sceneToCutscene.Add(data.scene, data.id);
             }
-            Debug.Log("[CINEMA] cutscenes found: " + sceneToCutscene.Count);
+            Debug.Log("[CINEMA] cutscenes found: " + sceneToCutscene.Count + (skipped > 0 ? (", skipped " + skipped) : ""));
         }
     }
 }
