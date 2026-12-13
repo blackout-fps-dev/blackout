@@ -902,6 +902,17 @@ public static class ShotCapture
         var cam = game.CapCam != null ? game.CapCam.GetComponent<Camera>() : null;
         if (cam == null) { Debug.LogWarning("SHOTS: no capture camera"); yield break; }
 
+        // THE RIFLE SLOT, ON PURPOSE. The mission opens on the pistol slot, and the rifle rig is only put on
+        // the frame while the rifle is the weapon in hand - so every capture so far was filmed with the
+        // viewmodel switched off by the game, and the hand was blamed for it. Slot 0 is the AK.
+        try
+        {
+            game.CapWeapon(0);
+            Debug.Log("SHOTS: weapon slot forced to 0 (the rifle)");
+        }
+        catch (System.Exception e) { Debug.LogWarning("SHOTS: forcing the rifle slot failed " + One(e)); }
+        foreach (var f in Frames(20)) yield return null;
+
         // THE PICTURE HAS TO BE LEGIBLE. Night in this game is dark on purpose, but a frame nobody can read
         // is not evidence of anything: a fill light rides on the capture camera and the ambient is raised
         // for the length of this pass only, then both are put back. None of it is in the game.
