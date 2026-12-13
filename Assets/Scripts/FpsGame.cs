@@ -9294,6 +9294,30 @@ public partial class FpsGame : MonoBehaviour
     static readonly float[] UiSizes = { 0.0115f, 0.014f, 0.016f, 0.017f, 0.018f, 0.019f, 0.02f, 0.021f,
         0.022f, 0.023f, 0.024f, 0.026f, 0.028f, 0.03f, 0.032f, 0.034f, 0.036f, 0.038f, 0.04f, 0.042f,
         0.048f, 0.05f, 0.055f, 0.056f, 0.06f, 0.065f, 0.068f, 0.075f };
+    // EVERY WORD THE SETTINGS SCREEN DRAWS, AS KEYS. The warm-up below only ever asked the font for digits
+    // and a handful of letters, so the first frame of the settings screen requested every other glyph in its
+    // labels one at a time, and a dynamic font rebuilds its whole atlas for each new glyph: that is the
+    // 16284 ms hitch in his log. Resolved through Loc, so the Arabic values are warmed too.
+    static readonly string[] SettingsWarmKeys =
+    {
+        " FPS", "2x MSAA", "4x MSAA", "ADS SENSITIVITY", "ANTI-ALIASING", "ARABIC",
+        "AUTO", "AUTO AIM", "BALANCED", "BATTERY", "BLOOD", "BLOOM",
+        "BOY", "BRIGHTNESS", "BUTTON POSITION  X", "BUTTON POSITION  Y", "BUTTON SIDE", "BUTTON SIZE",
+        "CAMERA", "COLOR GRADE", "COLOUR BLIND MODE", "CROSS", "CROSSHAIR", "CURRENT",
+        "DEUTAN", "DIFFICULTY", "DOT", "DYNAMIC", "EASY", "ENGLISH",
+        "FAST", "FONT SIZE", "FRAME RATE", "GIRL", "HARD", "HIGH",
+        "HIT DIRECTION", "HUD SIZE", "IDEAL", "INTERFACE CONTRAST", "INVERT VERTICAL LOOK", "LANGUAGE",
+        "LARGE", "LEFT HAND", "LOOK SENSITIVITY", "LOW", "MEDIUM", "MINIMAP SIZE",
+        "MOVEMENT FEEL", "NEW", "NORMAL", "OFF", "ON", "PERF",
+        "PERFORMANCE MODE", "PERFORMANCE TEST", "PROTAN", "QUALITY PRESET", "RESOLUTION SCALE", "RIGHT HAND",
+        "RUN 8 SECOND TEST", "SAME AS GAME", "SCREEN SHAKE", "SEND", "SHADOWS", "SHARE THE LOG",
+        "SHOW FPS COUNTER", "SMALL", "SOLDIER VOICE", "SUBTITLE LANGUAGE", "SUBTITLES", "TOUCH SENSITIVITY",
+        "TRITAN", "ULTRA", "VIBRATION", "VIEW DISTANCE", "VIGNETTE + HIT EFFECTS", "WEAPON ANIM",
+        "YOUR PHONE", "avg", "custom", "lowest", "measuring...", "settings.hint.access",
+        "settings.hint.audio", "settings.hint.controls", "settings.hint.gameplay", "settings.hint.lang", "settings.hint.video", "settings.reset",
+        "settings.title",
+    };
+
     IEnumerator WarmFontAtlas()
     {
         yield return null; yield return null;
@@ -9310,6 +9334,18 @@ public partial class FpsGame : MonoBehaviour
             if (++n % 2 == 0) yield return null;    // never one long frame: two sizes, then breathe
         }
         Debug.Log("FONT: warmed " + UiSizes.Length + " sizes for " + f.name);
+        // the settings labels, at the sizes that screen draws them: one request per size is one atlas
+        // rebuild per size instead of one per glyph, and it happens behind the loading screen
+        var sb = new System.Text.StringBuilder();
+        for (int i = 0; i < SettingsWarmKeys.Length; i++) sb.Append(Loc.L(SettingsWarmKeys[i])).Append(' ');
+        string words = sb.ToString();
+        float[] sizes = { 0.065f, 0.032f, 0.028f, 0.023f, 0.021f, 0.020f, 0.019f, 0.018f, 0.017f };
+        for (int i = 0; i < sizes.Length; i++)
+        {
+            f.RequestCharactersInTexture(words, FS(sizes[i]), FontStyle.Normal);
+            yield return null;
+        }
+        Debug.Log("FONT: warmed the settings labels, " + words.Length + " chars at " + sizes.Length + " sizes");
     }
 
     // Shaders are compiled the first time a material is drawn, and the first frame of a match draws

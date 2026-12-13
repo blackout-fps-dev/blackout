@@ -149,6 +149,8 @@ public class HandsRig : MonoBehaviour
     Quaternion handInRifle; bool handInRifleOk;
     string lightInfo = "LIGHT -";
     string texInfo = "TEX -", sizeInfo = "LEN -";
+    bool sizeLocked;
+    int rollLogged;
     int sizeChecks;
     float recZ = -1f;
     // the viewmodel's own field of view, as a scale (see SetAim)
@@ -722,10 +724,68 @@ public class HandsRig : MonoBehaviour
             r0.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
             var fin = r0.sharedMaterial;
             keptSlots += r0.sharedMaterials != null ? r0.sharedMaterials.Length : 0;
+            // THE SURFACE THAT KEEPS DRAWING WHITE, DESCRIBED EXACTLY. A map bound with no size, or a 1x1
+            // placeholder where the picture should be, is white with every material setting correct, and
+            // neither the name of the map nor the name of the shader can tell those apart. So the map is
+            // printed with its size and format, and the material with the property names it really has and
+            // the keywords it is really running: a base map that is bound but whose sampling keyword is off
+            // draws the base colour factor, which is white.
+            string mapLine = "NONE";
+            if (fin != null && fin.mainTexture != null)
+            {
+                var t2 = fin.mainTexture;
+                mapLine = t2.name + " " + t2.width + "x" + t2.height + " " + t2.graphicsFormat;
+            }
+            string props = "-";
+            if (fin != null)
+            {
+                try
+                {
+                    var pn = fin.GetPropertyNames(UnityEngine.MaterialPropertyType.Texture);
+                    var pn2 = fin.GetPropertyNames(UnityEngine.MaterialPropertyType.Float);
+                    var all2 = new System.Collections.Generic.List<string>();
+                    if (pn != null) all2.AddRange(pn);
+                    if (pn2 != null) all2.AddRange(pn2);
+                    props = string.Join(",", all2.ToArray());
+                    if (props.Length > 220) props = props.Substring(0, 220) + "...";
+                }
+                catch (System.Exception) { props = "unreadable"; }
+                // THE BASE COLOUR, WHATEVER THIS SHADER CALLS IT. A glTF PBR material has no _Color, which is
+                // why the tint path reported "no _Color, tint skipped": the factor it does have is named
+                // _BaseColor or _BaseColorFactor, and it is the value multiplied into the map.
+                string[] colourProps = { "_BaseColor", "_BaseColorFactor", "baseColorFactor", "_Color" };
+                for (int cp = 0; cp < colourProps.Length; cp++)
+                    if (fin.HasProperty(colourProps[cp]))
+                    {
+                        Color was = fin.GetColor(colourProps[cp]);
+                        Log("HANDS: base colour on " + r0.name + " is " + colourProps[cp] + " = " + was.ToString("F2"));
+                        break;
+                    }
+            }
+            // WHICH SLOT THE MAP IS REALLY IN. mainTexture answers for whichever property the shader tags
+            // as its main texture, and a texture sitting in a property the shader does not sample draws the
+            // base colour factor instead - white, with the map "assigned" in every log line. So each of the
+            // names a glTF base map goes by is printed with the texture it holds.
+            string slots = "-";
+            if (fin != null)
+            {
+                string[] mapNames = { "_BaseColorMap", "_BaseMap", "_MainTex", "_BaseColorTexture" };
+                var sb2 = new System.Text.StringBuilder();
+                for (int mi = 0; mi < mapNames.Length; mi++)
+                {
+                    if (!fin.HasProperty(mapNames[mi])) continue;
+                    var tm = fin.GetTexture(mapNames[mi]);
+                    if (sb2.Length > 0) sb2.Append(", ");
+                    sb2.Append(mapNames[mi]).Append('=').Append(tm == null ? "null" : tm.name + " " + tm.width + "x" + tm.height);
+                }
+                if (sb2.Length > 0) slots = sb2.ToString();
+            }
+            string kw = "-";
+            if (fin != null && fin.shaderKeywords != null && fin.shaderKeywords.Length > 0) kw = string.Join(",", fin.shaderKeywords);
             Log("HANDS: final " + r0.name + " shader " + (fin == null || fin.shader == null ? "NULL" : fin.shader.name)
-                + " map " + (fin == null || fin.mainTexture == null ? "NONE" : fin.mainTexture.name)
+                + " map " + mapLine
                 + " metal " + (fin == null || !fin.HasProperty("_Metallic") ? "-" : fin.GetFloat("_Metallic").ToString("F2"))
-                + " probes off");
+                + " probes off slots[" + slots + "] keywords[" + kw + "] props[" + props + "]");
             if (IsRifleRenderer(r0)) { if (gunShown == null) gunShown = r0; }
             else if (armShown == null) { armShown = r0; armMat = fin; }
         }
@@ -964,7 +1024,21 @@ public class HandsRig : MonoBehaviour
         if (armMat == null) { Warn("HANDS: no arm material to tint"); return; }
         // the arm material is now the artist's imported one, and a gltf shader does not carry _Color:
         // writing .color on it logs an error every time the character is chosen and changes nothing
-        if (!armMat.HasProperty("_Color")) { Log("HANDS: imported arm material has no _Color, tint skipped"); return; }
+        if (!armMat.HasProperty("_Color"))
+        {
+            // the glTF shader names its base colour differently, and skipping the tint was reported as if the
+            // material had no colour at all. It is written through whichever name this shader uses.
+            string[] cp2 = { "_BaseColor", "_BaseColorFactor", "baseColorFactor" };
+            for (int i = 0; i < cp2.Length; i++)
+                if (armMat.HasProperty(cp2[i]))
+                {
+                    armMat.SetColor(cp2[i], Color.Lerp(Color.white, new Color(c.r, c.g, c.b, 1f), 0.35f));
+                    Log("HANDS: arms tinted toward the character colour " + ColorUtility.ToHtmlStringRGB(c) + " through " + cp2[i]);
+                    return;
+                }
+            Log("HANDS: imported arm material has no colour property at all, tint skipped");
+            return;
+        }
         armMat.color = Color.Lerp(Color.white, new Color(c.r, c.g, c.b, 1f), 0.35f);
         Log("HANDS: arms tinted toward the character colour " + ColorUtility.ToHtmlStringRGB(c));
     }
@@ -1030,19 +1104,23 @@ public class HandsRig : MonoBehaviour
     // rest nothing moves and the arm's world pose is exactly what the model was authored with.
     static Transform[] Chain(Transform arm, string side)
     {
-        var names = new string[] { "Hips", "Spine", "Spine1", "Spine2", "Neck", "Shoulder" };
+        // THE COUNT COMES FROM THE RETARGET, NOT FROM A COPY OF IT. This built six nodes and the retarget
+        // asks for seven, so the length test failed and the whole arm animation was off with "the torso
+        // chain is missing". One number, one owner: HandsRetarget.TorsoCount.
+        var names = new string[] { "Hips", "Spine", "Spine1", "Spine2", "Neck", "Shoulder", "ShoulderEnd" };
         if (arm == null) return null;
-        var made = new Transform[names.Length];
+        int n = HandsRetarget.TorsoCount;
+        var made = new Transform[n];
         Transform cur = arm.parent;
-        for (int i = 0; i < names.Length; i++)
+        for (int i = 0; i < n; i++)
         {
-            var g = new GameObject("Torso" + names[i] + "_" + side);
+            var g = new GameObject("Torso" + names[Mathf.Min(i, names.Length - 1)] + "_" + side);
             g.transform.SetParent(cur, false);
             made[i] = g.transform;
             cur = g.transform;
         }
         arm.SetParent(cur, true);   // keep the arm exactly where it was
-        Log("HANDS: torso chain " + names.Length + " nodes above " + arm.name + " (" + side + ")");
+        Log("HANDS: torso chain " + n + " nodes above " + arm.name + " (" + side + "), the retarget asks for " + HandsRetarget.TorsoCount);
         return made;
     }
 
@@ -1189,8 +1267,21 @@ public class HandsRig : MonoBehaviour
         if (Mathf.Abs(roll) > PlaceDeadDeg)
         {
             Vector3 pivot = rifleBody.position;
-            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.AngleAxis(-roll, camT.forward) * transform.rotation, pk);
+            // FULL, NOT DAMPED. The clip re-poses the arm bones every frame and the rifle hangs off that hand,
+            // so a damped correction was re-fought from scratch each frame and never won: the log measured
+            // -79.9 degrees on the frame it was already correcting. The pose is applied before this runs, so
+            // the correction is the last word on this transform.
+            transform.rotation = Quaternion.AngleAxis(-roll, camT.forward) * transform.rotation;
             transform.position += pivot - rifleBody.position;
+            // AND THE RESIDUAL IS MEASURED. A correction that cannot hold means the up axis is wrong, which is
+            // a different fix from a correction that is merely slow; this line tells them apart.
+            Vector3 upAfter = camT.InverseTransformDirection(rifleBody.TransformDirection(rifLocalUp));
+            float after = Mathf.Atan2(upAfter.x, upAfter.y) * Mathf.Rad2Deg;
+            if (Mathf.Abs(after) > 2f && rollLogged < 4)
+            {
+                rollLogged++;
+                Log("HANDS: roll after the full correction is still " + after.ToString("F1") + " deg (was " + roll.ToString("F1") + "), the rifle up axis may be the wrong one");
+            }
         }
         // 3. the rear sight on the eye line for this aim: hip low and right, ADS on the centre line
         Vector3 target = Vector3.Lerp(HipSight, AdsSight, aim);
@@ -1328,6 +1419,10 @@ public class HandsRig : MonoBehaviour
 
     void CheckDrawnSize()
     {
+        // MEASURED ONCE, THEN LOCKED. This ran four times and each run measured a different animated pose -
+        // 1.04, 1.09, 0.72 and 0.66 m for the same rifle in one second - so each correction undid the last
+        // and the weapon's size was decided by whichever frame happened to be last.
+        if (sizeLocked) return;
         var gunBody = LongestGun();
         if (gunBody == null) return;
         Bounds b = gunBody.bounds;
@@ -1338,7 +1433,19 @@ public class HandsRig : MonoBehaviour
         // already out of it, and it is the frame the normalisation factor acts in. What is left is the
         // model's own metres, the 100x nodes the gltf carries inside it included.
         if (scaleRoot == null) return;
-        Vector3 ls = scaleRoot.InverseTransformVector(b.size);
+        // THE MESH'S OWN BOX, NOT THE ANIMATED WORLD BOX. Renderer.bounds is the world AABB of the pose on
+        // this frame; sharedMesh.bounds is the mesh itself and does not move when a clip plays.
+        Vector3 meshSize = b.size;
+        Mesh gm = null;
+        var smrG = gunBody as SkinnedMeshRenderer;
+        if (smrG != null) gm = smrG.sharedMesh;
+        if (gm == null) { var mfG = gunBody.GetComponent<MeshFilter>(); if (mfG != null) gm = mfG.sharedMesh; }
+        if (gm != null)
+        {
+            var sv = gunBody.transform.lossyScale;
+            meshSize = Vector3.Scale(gm.bounds.size, new Vector3(Mathf.Abs(sv.x), Mathf.Abs(sv.y), Mathf.Abs(sv.z)));
+        }
+        Vector3 ls = scaleRoot.InverseTransformVector(meshSize);
         float modelLen = Mathf.Max(Mathf.Abs(ls.x), Mathf.Max(Mathf.Abs(ls.y), Mathf.Abs(ls.z)));
         if (modelLen < 0.02f)
         {
@@ -1353,11 +1460,12 @@ public class HandsRig : MonoBehaviour
         // is now scaled to.
         modelScale = Mathf.Clamp(RifleLen / modelLen, 0.0002f, 8f);
         WriteScale();          // the measured normalisation, through the one writer
+        sizeLocked = true;     // one measurement decides the size; nothing re-measures it after this
         sizeInfo = "LEN " + Short(gunBody.name) + " model " + modelLen.ToString("F2") + "m -> " + RifleLen.ToString("F2") + "m, rig x"
                  + rigK.ToString("F2") + ", scale " + modelScale.ToString("F4");
         Log("HANDS: drawn rifle (" + gunBody.name + ") " + drawn.ToString("F2") + " m in the world, rig scale " + rigK.ToString("F3")
             + ", so the model measures " + modelLen.ToString("F2") + " m, corrected to " + RifleLen.ToString("F2") + " m (model scale "
-            + modelScale.ToString("F4") + ")");
+            + modelScale.ToString("F4") + ", measured once and locked)");
     }
 
     // A texture from the model's own folder. The typed load is tried first and the untyped one after it,
