@@ -10571,42 +10571,65 @@ public partial class FpsGame : MonoBehaviour
         }
     }
 
-    // the map list: one button per map that exists, the current one lit. Picking a map reloads the
-    // scene, which is the cleanest way to rebuild a level: everything a match owns is created in
-    // Awake, so a fresh scene is a fresh level with no leftovers from the old one.
+    // THE CAMPAIGN LIST: the six story maps, in story order, under the city they are in. It used to be
+    // every map in Maps.All in a three-column grid, which read as a list of levels rather than as a
+    // progression. A map that is not built to Raml Station's standard yet still draws, with the tag on
+    // it, so the shape of the campaign is visible before it is finished; it does not open, because a
+    // chapter that opens on a map below the standard reads as broken rather than as unfinished.
     void DrawMapPick()
     {
         float W = Screen.width, H = Screen.height;
         CrimsonBack(0.82f);
         if (UiBtn(new Rect(W * 0.03f, H * 0.04f, H * 0.11f, H * 0.11f), "", "back", false)) SetState(St.Menu);
-        Txt(new Rect(0, H * 0.05f, W, H * 0.09f), Loc.T("menu.map"), sBig, FS(0.055f), CInk, TextAnchor.MiddleCenter);
-        Txt(new Rect(0, H * 0.14f, W, H * 0.05f), Loc.F("map.pick.sub", Maps.Count), sSmall, FS(0.021f), CDim, TextAnchor.MiddleCenter);
-        int n = Maps.Count, cols = n > 8 ? 3 : 2, rows = (n + cols - 1) / cols;
-        float gw = W * 0.90f, gh = H * 0.68f, cw = gw / cols, ch = gh / rows;
-        float x0 = (W - gw) * 0.5f, y0 = H * 0.20f;
-        for (int k = 0; k < n; k++)
+        Txt(new Rect(0, H * 0.045f, W, H * 0.08f), Loc.T("menu.map"), sBig, FS(0.055f), CInk, TextAnchor.MiddleCenter);
+        Txt(new Rect(0, H * 0.125f, W, H * 0.05f), Loc.F("map.pick.campaign", Maps.CampaignCount), sSmall, FS(0.021f), CDim, TextAnchor.MiddleCenter);
+
+        float x = W * 0.06f, w = W * 0.88f;
+        float headH = H * 0.040f, rowH = H * 0.082f, gap = H * 0.012f;
+        float y = H * 0.205f;
+        string city = null;
+        for (int k = 0; k < Maps.CampaignCount; k++)
         {
-            int i = Maps.PickerAt(k);
-            int c = k % cols, r = k / cols;
-            var rect = new Rect(x0 + c * cw + cw * 0.03f, y0 + r * ch + ch * 0.06f, cw * 0.94f, ch * 0.62f);
-            if (ParaBtn(rect, MapName(i), i == Level.Index, false)) PickMap(i);
-            Txt(new Rect(rect.x, rect.y + rect.height * 0.94f, rect.width, ch * 0.3f), MapTagline(i), sSmall, FS(0.016f), CDim, TextAnchor.MiddleCenter);
+            var e = Maps.Campaign[k];
+            if (e.city != city)
+            {
+                city = e.city;
+                Txt(new Rect(x, y, w, headH), Loc.T(city), sSmall, FS(0.026f), CRedHot, TextAnchor.MiddleLeft);
+                y += headH;
+            }
+            int i = e.map;
+            string label = CampaignName(k);
+            if (!e.ready) label = label + "   ·   " + Loc.T("map.notready");
+            var rect = new Rect(x, y, w, rowH);
+            if (e.ready)
+            {
+                if (ParaBtn(rect, label, i == Level.Index, false)) PickMap(i);
+            }
+            else
+            {
+                // drawn, not tappable: no button at all, just the row in dim ink, so nothing about it
+                // can be pressed or look live
+                Txt(rect, label, sSmall, FS(0.030f), new Color(1, 1, 1, 0.38f), TextAnchor.MiddleCenter);
+            }
+            y += rowH + gap;
         }
     }
 
-    // The picker's words come from the strings file, keyed by the map's code name, so the same list
-    // reads in arabic on the phone. A map that has no line yet keeps its code name and its english
-    // tagline instead of drawing a key, so adding a map to Maps.All is still one entry.
-    static string MapName(int i)
+    // The campaign list's words: the entry names its own strings key, so Raml Station can be called the
+    // place the story gives it while the map it plays on keeps its own name in Maps.All.
+    static string CampaignName(int k)
     {
-        string k = "map." + Maps.All[i].name.ToLowerInvariant();
-        return Loc.Has(k) ? Loc.T(k) : Maps.All[i].name;
+        var e = Maps.Campaign[Mathf.Clamp(k, 0, Maps.CampaignCount - 1)];
+        if (Loc.Has(e.title)) return Loc.T(e.title);
+        return Maps.All[Mathf.Clamp(e.map, 0, Maps.All.Length - 1)].name;
     }
 
-    static string MapTagline(int i)
+    static string CampaignTagline(int k)
     {
-        string k = "map." + Maps.All[i].name.ToLowerInvariant() + ".tag";
-        return Loc.Has(k) ? Loc.T(k) : Maps.All[i].tagline;
+        var e = Maps.Campaign[Mathf.Clamp(k, 0, Maps.CampaignCount - 1)];
+        string key = e.title + ".tag";
+        if (Loc.Has(key)) return Loc.T(key);
+        return Maps.All[Mathf.Clamp(e.map, 0, Maps.All.Length - 1)].tagline;
     }
 
     void PickMap(int i)

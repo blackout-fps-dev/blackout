@@ -324,10 +324,16 @@ public partial class FpsGame
                 Bf4Add(Loc.T("menu.about"), Loc.T("credits.title"), false, () => SetState(St.Credits));
                 break;
             case 1:
-                for (int i = 0; i < Maps.All.Length; i++)
+                // the same six as the drawn map screen, in the same story order: one list, so a map
+                // added to Maps.Campaign cannot appear on one screen and not the other
+                for (int k = 0; k < Maps.CampaignCount; k++)
                 {
-                    int k = i;
-                    Bf4Add(Maps.All[k].name, Maps.All[k].tagline, false, () => PickMap(k));
+                    int c = k;
+                    var e = Maps.Campaign[c];
+                    string sub = CampaignTagline(c);
+                    if (!e.ready) sub = Loc.T("map.notready") + "  ·  " + sub;
+                    if (e.ready) Bf4Add(CampaignName(c), sub, false, () => PickMap(Maps.CampaignAt(c)));
+                    else Bf4Add(CampaignName(c), sub, false, null);
                 }
                 break;
             case 2:

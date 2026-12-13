@@ -746,32 +746,48 @@ public static class Maps
         true,   // DISTRICT the Egyptian block
     };
 
-    // The picker used to show only the four demo maps. Every map in All is playable, so it now shows
-    // all of them, in an order that means something: the four the demo was built around first, then
-    // the street-level maps, then the interiors, then the vertical and industrial ones.
-    public static readonly int[] PickerOrder =
+    // THE CAMPAIGN'S SIX MAPS - his decision, Dec 13: the menu offers the six campaign maps and
+    // nothing else, in story order, under the city they are in, so the list reads as a progression
+    // before a single mission is written for it. Every other map stays in All: METRO is chapter
+    // five's station, and the rest come back with the second chapter. They are simply not offered
+    // here. RIGTEST is the rig room and never appears in a build he runs, which is why the list below
+    // is a list and not a filter over All - a map cannot leak into the menu by being added to All.
+    public struct CampaignMap
     {
-        7,   // MARKET
-        11,  // BUILDING
-        12,  // CORNICHE
-        13,  // DISTRICT
-        1,   // STREET
-        5,   // SQUARE
-        2,   // EGYPT
-        4,   // METRO
-        6,   // WAREHOUSE
-        8,   // GARAGE
-        9,   // ROOFTOP
-        10,  // DEPOT
-        3,   // YARD
-        0,   // PORT
+        public string city;    // the heading this map sits under, a strings key
+        public string title;   // the name the menu shows, a strings key
+        public int map;        // index into All
+        public bool ready;     // built to the standard of Raml Station: a map marked false shows, and does not open
+    }
+
+    static CampaignMap C(string city, string title, int map, bool ready = true)
+    {
+        return new CampaignMap { city = city, title = title, map = map, ready = ready };
+    }
+
+    // story order, chapter one first. Raml Station is the station map (METRO in All): two levels, the
+    // concourse and the platform, which is the station-and-corridors fight chapter five is written
+    // around. Its heading in the menu is the place name the story gives it.
+    public static readonly CampaignMap[] Campaign =
+    {
+        C("city.cairo", "map.street",    1),   // 1  Cairo, the street
+        C("city.cairo", "map.market",    7),   // 2  Cairo, the souq
+        C("city.alex",  "map.corniche", 12),   // 3  Alexandria, the corniche
+        C("city.alex",  "map.district", 13),   // 4  Alexandria, the neighbourhood
+        C("city.alex",  "map.raml",      4),   // 5  Alexandria, Raml Station
+        C("city.port",  "map.port",      0),   // 6  the port, the evacuation
     };
 
-    // k-th entry of the picker, as an index into All
-    public static int PickerAt(int k)
+    public static int CampaignCount { get { return Campaign.Length; } }
+
+    // k-th campaign map, as an index into All
+    public static int CampaignAt(int k) { return Campaign[Mathf.Clamp(k, 0, Campaign.Length - 1)].map; }
+
+    // the campaign position of a map, or -1 when the map is not one of the six
+    public static int CampaignIndexOf(int map)
     {
-        if (PickerOrder.Length == All.Length) return PickerOrder[Mathf.Clamp(k, 0, PickerOrder.Length - 1)];
-        return Mathf.Clamp(k, 0, All.Length - 1);
+        for (int k = 0; k < Campaign.Length; k++) if (Campaign[k].map == map) return k;
+        return -1;
     }
 
     public static int DemoCount

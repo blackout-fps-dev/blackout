@@ -8,14 +8,16 @@ using UnityEngine;
 // is four lanes and a handful of stalls, and it was the first thing he saw and did not like.
 public static class Level
 {
-    public const int Market = 7;   // the souq: still in the picker, no longer the opener
-    public const int District = 13;   // the neighbourhood: the map the demo build opens on
-    // THE RIG TEST ENVIRONMENT OPENS THIS BUILD. His instruction: the model draws right in the rig
-    // test, so put the game in that environment and see. Appended last in Maps.All, so every chapter
-    // and mission that points at a map by position still points at the same one. Put this back to
-    // District to open on the neighbourhood again; the map itself stays in the picker either way.
+    public const int Market = 7;   // the souq
+    public const int District = 13;   // the neighbourhood
+    public const int Street = 1;   // the corridor from the video
+    // THE STREET OPENS THE GAME: it is chapter one of the campaign (Maps.Campaign, story order), and
+    // the story starts with him already running, so the map he lands on has to be that one.
+    // RIGTEST used to open every build while the model was being tested in it. It is the rig room and
+    // his rule is that it never appears in a build he runs, so nothing opens on it any more: the map
+    // stays in Maps.All, and the rig test is reached by the editor and by MapStats, not by the phone.
     public const int RigTestEnv = 14;
-    public static int Index = RigTestEnv;
+    public static int Index = Street;
 
     public static int Count { get { return Maps.Count; } }
     public static string Name { get { return Maps.Name(Index); } }
