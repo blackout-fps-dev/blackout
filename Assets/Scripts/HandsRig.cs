@@ -1436,36 +1436,35 @@ public class HandsRig : MonoBehaviour
             Vector3 at = supportAt;
             // the rifle's own grip point, carried with the rifle, when this rig is holding it
             if (heldRoot != null) at = heldRoot.TransformPoint(heldFore);
-            // AND NO FURTHER OUT THAN THE ARM GOES. A fore-end that is out of reach straightens the arm and
-            // leaves the hand in the air beside the weapon, which reads as a hand that is not holding
-            // anything; the nearest point on the weapon the arm can actually touch is where a hand goes.
+            // AND IF THE ARM CANNOT GET THERE, THE CLIP'S OWN POSE STANDS. A fore-end further out than
+            // the arm is long does not bend the hand onto the weapon: TwoBone straightens the arm and the
+            // hand floats beside the gun, which reads as a hand holding nothing. The idle clip was authored
+            // with a hand on a rifle's foregrip, and since the rig is aligned to the weapon's grip and bore,
+            // that pose is already a plausible hold on anything rifle-shaped. So the solve only runs when
+            // the fore-end is inside the arm's reach, and otherwise nothing moves the arm at all.
+            bool reachable = true;
             if (heldRoot != null && upArmL != null && foreArmL != null)
             {
                 float reach = (Vector3.Distance(upArmL.position, foreArmL.position)
                              + Vector3.Distance(foreArmL.position, handBoneL.position)) * 0.95f;
-                Vector3 shoulder = upArmL.position;
-                Vector3 axis = at - heldRoot.TransformPoint(heldGrip);
-                float len = axis.magnitude;
-                if (len > 1e-4f)
+                float need = Vector3.Distance(upArmL.position, at);
+                reachable = need <= reach;
+                if (!reachable && supportLogT <= 0f)
                 {
-                    axis /= len;
-                    float t = Mathf.Clamp(Vector3.Dot(shoulder - heldRoot.TransformPoint(heldGrip), axis), 0f, len);
-                    Vector3 onWeapon = heldRoot.TransformPoint(heldGrip) + axis * t;
-                    if (Vector3.Distance(shoulder, onWeapon) > reach)
-                        onWeapon = shoulder + (onWeapon - shoulder).normalized * reach;
-                    at = onWeapon;
+                    supportLogT = 1f;
+                    Log("HANDS: fore-end " + (need * 100f).ToString("F1") + " cm from the shoulder, the arm reaches "
+                        + (reach * 100f).ToString("F1") + " cm - the clip's own grip stands");
                 }
             }
-            else if (supportAuthored && supportLocalOk && rifleBody != null) at = rifleBody.TransformPoint(supportLocal);
-            TwoBone(upArmL, foreArmL, handBoneL, at, pole);
+            if (reachable) TwoBone(upArmL, foreArmL, handBoneL, at, pole);
             // and the wrist is turned the way the artist had it in the bind pose, in the rifle's own frame.
             // TwoBone only moves the hand to the grip point; without this the hand can arrive at the right
             // place facing the wrong way, which is a hand lying against the foregrip instead of holding it.
-            if ((supportAuthored || heldRoot != null) && handInRifleOk && rifleBody != null)
+            if (reachable && (supportAuthored || heldRoot != null) && handInRifleOk && rifleBody != null)
                 handBoneL.rotation = rifleBody.rotation * handInRifle;
             // HOW FAR THE SUPPORT HAND LANDED FROM THE FORE-END. An arm that cannot reach a long weapon's
             // handguard straightens and stops short, and that is a number, not an opinion about a picture.
-            if (heldRoot != null)
+            if (heldRoot != null && reachable)
             {
                 supportLogT -= Time.deltaTime;
                 if (supportLogT <= 0f)
