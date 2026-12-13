@@ -116,6 +116,25 @@ public class PlayerBody : MonoBehaviour
         catch (System.Exception) { }
     }
 
+    Human Make(int model)
+    {
+        try
+        {
+            // no gun prefab: the weapon in his hands is the viewmodel, and a second one hanging off
+            // the hand bone would be a rifle nobody is holding
+            return Human.Create(follow,
+                Resources.Load<Material>("FpsMats/CharBody"),
+                Resources.Load<Material>("FpsMats/CharEyes"),
+                Resources.Load<Material>("FpsMats/CharBrow"),
+                FpsGame.LookUniform, null, model);
+        }
+        catch (System.Exception ex)
+        {
+            Debug.LogWarning("PLAYERBODY create threw: " + ex.Message);
+            return null;
+        }
+    }
+
     // THE ONE CULL. Every renderer the body owns goes off, and then everything still visible under the
     // player that is not the hands rig is listed by name. That list is the evidence: it should be empty,
     // and one line of the log says so without anyone having to look at a phone.

@@ -10716,6 +10716,21 @@ public partial class FpsGame : MonoBehaviour
         }
     }
 
+    // The boot screen's words for the map it is loading, keyed by the map's code name, so the same line
+    // reads in arabic on the phone. A map that has no line yet keeps its code name and its english
+    // tagline instead of drawing a key, so adding a map to Maps.All is still one entry.
+    static string MapName(int i)
+    {
+        string k = "map." + Maps.All[i].name.ToLowerInvariant();
+        return Loc.Has(k) ? Loc.T(k) : Maps.All[i].name;
+    }
+
+    static string MapTagline(int i)
+    {
+        string k = "map." + Maps.All[i].name.ToLowerInvariant() + ".tag";
+        return Loc.Has(k) ? Loc.T(k) : Maps.All[i].tagline;
+    }
+
     // The campaign list's words: the entry names its own strings key, so Raml Station can be called the
     // place the story gives it while the map it plays on keeps its own name in Maps.All.
     static string CampaignName(int k)
