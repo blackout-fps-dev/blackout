@@ -643,6 +643,8 @@ def build_dressing(m):
     for (kx, kz, kyaw) in ((108, -58, 20), (-120, 36, 165), (84, 66, 8)):
         if not near_route(kx, kz, 4.0):
             m.container(kx, kz, kyaw, "Metal#3E5C46", 0.0, 6.0)
+    # the one on the camera's side of the island, in the opening shot, clear of the route at z=0
+    burnt_car(m, -14.0, -6.8, 172.0)
     for (bx, bz, byaw) in ((-14, 9, 168), (30, 11, 8), (6, 17, 96),
                            (62, -6, 12), (-96, 18, 74), (14, 62, 150), (140, 30, 100)):
         burnt_car(m, bx, bz, byaw)
