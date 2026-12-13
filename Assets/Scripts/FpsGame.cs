@@ -63,10 +63,6 @@ public partial class FpsGame : MonoBehaviour
 
     // ---- touch ----
     int moveFinger = -1, lookFinger = -1;
-        // THE COMPANION. One of the player's men is his: he follows him, scouts ahead of him and calls
-        // what he sees. cMode is 0 follow, 1 lead, 2 engage.
-        public bool companion; public int cMode; public Vector3 compAt, followAnchor; public float followYaw, modeT;
-        public Enemy callFoe; public float callT, stillT, hurryT, leadT;
     Vector2 moveOrigin, moveVec, lookLast;
     bool fireHeld, jumpPressed, reloadPressed;
 
@@ -86,6 +82,11 @@ public partial class FpsGame : MonoBehaviour
         // which pack model is on his gun right now, so a model that arrives later can replace it once
         public string gunModelFor;
         public float woundT;
+        // THE COMPANION. One of the player's men is his: he follows him, scouts ahead of him and calls
+        // what he sees. cMode is 0 follow, 1 lead, 2 engage. These live on the man, not on the game:
+        // the fuzzed patch put them on the class and the compiler said so twice.
+        public bool companion; public int cMode; public Vector3 compAt, followAnchor; public float followYaw, modeT;
+        public Enemy callFoe; public float callT, stillT, hurryT, leadT;
         public bool downed, dragging, squadGone; public float downT, reviveProg;
         // A MAN WAITING IN A FLAT. post is the spot inside the room he holds, postFace the doorway he
         // watches, and the flags are the whole of his state: engaged means the flat is a fight now,
