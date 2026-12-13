@@ -4953,6 +4953,9 @@ public partial class FpsGame : MonoBehaviour
     readonly Wpn[] wpns = WeaponCatalog.WpnTable();
     // weapon attachments, chosen in the loadout screen and applied to the real weapon stats
     bool attScope, attMag, attSup, attGrip; bool attApplied;
+    // true while the scope is up and the weapon is out of the frame, so the switch happens once per
+    // transition instead of writing every renderer every frame
+    bool scopeHidden;
     float[] baseMag, baseKick, baseSpread; int[] baseRes;
     void LoadAtt()
     {
@@ -7684,6 +7687,21 @@ public partial class FpsGame : MonoBehaviour
 
         // ads and fov
         adsT = Mathf.MoveTowards(adsT, adsTarget, dt * FeelConfig.AdsSpeed);
+        // THROUGH THE GLASS. A scope is an optic model in front of the camera and the scope overlay is drawn
+        // behind it, so aiming with one showed the outside of his own rifle and its tube rather than the
+        // glass. Once the scope is up, the weapon and the rig leave the frame: what is left is the glass and
+        // the reticle. The reticle is at the centre of the screen and the round leaves along the camera axis,
+        // so the shot lands where the reticle points.
+        {
+            bool scoped = attScope && adsT > 0.6f;
+            if (scoped != scopeHidden)
+            {
+                scopeHidden = scoped;
+                if (wpnRend != null) for (int i = 0; i < wpnRend.Length; i++) if (wpnRend[i] != null) wpnRend[i].enabled = !scoped;
+                if (handsRig != null) handsRig.SetScopeHidden(scoped);
+                HLog("SCOPE " + (scoped ? "in the glass: the weapon and the rig are out of the frame" : "out of the glass: the weapon is back"));
+            }
+        }
         sprintT = Mathf.MoveTowards(sprintT, sprinting ? 1f : 0f, dt * 6f);
         float fovBase = FpsSettings.fov + FeelConfig.FovAdd;
         // one knob for the aim zoom: the aimed field of view is the hip one over FeelConfig.AdsZoom, so

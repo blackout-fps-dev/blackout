@@ -2014,6 +2014,24 @@ public class HandsRig : MonoBehaviour
 
     Vector3 rifleCentre; bool rifleBoxDone;
 
+    // THROUGH THE GLASS. With a scope on, the optic is a model standing in front of the camera and the
+    // scope overlay is drawn behind it, so what the player saw was the outside of his own rifle and its
+    // scope tube instead of the glass. While the scope is up the whole rig leaves the frame: glass,
+    // reticle, and nothing else. Coming back, the rifle's own visibility is decided by the same rule as
+    // always (SetRifleVis), so a weapon that does not draw the model's rifle does not get it back here.
+    bool scopeHidden;
+    public void SetScopeHidden(bool on)
+    {
+        if (scopeHidden == on) return;
+        scopeHidden = on;
+        if (modelRenderers == null && inst != null) modelRenderers = inst.GetComponentsInChildren<Renderer>(true);
+        if (modelRenderers == null) return;
+        for (int i = 0; i < modelRenderers.Length; i++)
+            if (modelRenderers[i] != null) modelRenderers[i].enabled = !on;
+        if (!on) SetRifleVis();
+        Log("HANDS: scope view " + (on ? "on, the rig is out of the frame" : "off, the rig is back"));
+    }
+
     void SetRifleVis()
     {
         for (int i = 0; i < gunRenderers.Length; i++)
