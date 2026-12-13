@@ -10,7 +10,12 @@ public static class Level
 {
     public const int Market = 7;   // the souq: still in the picker, no longer the opener
     public const int District = 13;   // the neighbourhood: the map the demo build opens on
-    public static int Index = District;
+    // THE RIG TEST ENVIRONMENT OPENS THIS BUILD. His instruction: the model draws right in the rig
+    // test, so put the game in that environment and see. Appended last in Maps.All, so every chapter
+    // and mission that points at a map by position still points at the same one. Put this back to
+    // District to open on the neighbourhood again; the map itself stays in the picker either way.
+    public const int RigTestEnv = 14;
+    public static int Index = RigTestEnv;
 
     public static int Count { get { return Maps.Count; } }
     public static string Name { get { return Maps.Name(Index); } }

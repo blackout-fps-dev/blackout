@@ -597,6 +597,55 @@ public static class BridgeMap
 
 // ============================================================ the map list
 // One entry per map that exists and builds. Level reads this, and the map select screen is this list
+// ============================================================ MAP  RIG TEST ENVIRONMENT
+// THE RIG TEST'S WORLD, MADE PLAYABLE. His instruction: the model draws correctly in the rig test,
+// so put the game in that environment and see. This is that environment and nothing else - a flat
+// grey floor, six boxes at the rig test's own sizes and distances, one warm sun at 48/-35, flat
+// ambient, no skybox, no fog. The lighting for it is set in FpsGame.BuildRigTestLighting, and the
+// Egyptian block stays in the picker and in the codebase.
+//
+// It answers one question and it is built to answer it cleanly: if the hands are right here and
+// white on the district, the cause is the environment around the viewmodel; if they are white here
+// too, the cause is in our own viewmodel path and the map was never involved.
+public static class RigEnvMap
+{
+    public static Vector3 PlayerStart = new Vector3(0f, 0.2f, 0f);
+    public static float PlayerYaw = 0f;
+    public static Bounds Walkable = new Bounds(new Vector3(0f, 6f, 0f), new Vector3(44f, 16f, 44f));
+    public static List<MapRect> Map { get { return MapKit.Map; } }
+    public static List<Vector3> Spawns { get { return MapKit.Spawns; } }
+    public static List<Vector3> Waypoints { get { return MapKit.Waypoints; } }
+    public static List<Light> Flicker { get { return MapKit.Flicker; } }
+
+    public static GameObject Build()
+    {
+        MapKit.Begin("RIGTEST");
+        // the rig test's floor: 4 x 4 planes of the default primitive, which is 40 x 40 m
+        MapKit.Slab(-20f, 20f, -20f, 20f, "Concrete");
+        // the rig test's six boxes, at the same places and the same heights, so the viewmodel is read
+        // against the same scale it was read against there
+        var spots = new[]
+        {
+            new Vector3(0f, 0.5f, 4f), new Vector3(-2.2f, 0.5f, 5.5f), new Vector3(2.4f, 1f, 6.5f),
+            new Vector3(-4f, 0.75f, 2f), new Vector3(4.5f, 0.4f, 1.5f), new Vector3(0f, 1.5f, 9f)
+        };
+        for (int i = 0; i < spots.Length; i++)
+        {
+            var c = spots[i];
+            MapKit.B(c.x - 0.5f, c.x + 0.5f, 0f, c.y * 2f, c.z - 0.5f, c.z + 0.5f, "Concrete2");
+        }
+        // men to shoot at, on the open floor where the rig test has nothing: the game has to stay a
+        // game in this build, so the same six men stand at the ring the rig test's boxes imply
+        for (int i = 0; i < 6; i++)
+        {
+            float a = i * Mathf.PI / 3f;
+            MapKit.Spawns.Add(new Vector3(Mathf.Sin(a) * 13f, 0.1f, 11f + Mathf.Cos(a) * 6f));
+            MapKit.Waypoints.Add(new Vector3(Mathf.Sin(a) * 8f, 0.1f, 6f + Mathf.Cos(a) * 5f));
+        }
+        return MapKit.End();
+    }
+}
+
 // in order, so adding a map is one entry here and one class above.
 public static class Maps
 {
@@ -666,6 +715,10 @@ public static class Maps
         I("DISTRICT", "egyptian neighbourhood, shops you can walk into", DistrictMap.Build,
           () => DistrictMap.PlayerStart, () => DistrictMap.PlayerYaw, () => DistrictMap.Spawns, () => DistrictMap.Waypoints,
           () => DistrictMap.Map, () => DistrictMap.Flicker, () => DistrictMap.Walkable, -2f),
+        // appended, never inserted: every chapter and mission points at a map by its position here
+        I("RIGTEST", "the rig test's room: flat floor, six boxes, one sun", RigEnvMap.Build,
+          () => RigEnvMap.PlayerStart, () => RigEnvMap.PlayerYaw, () => RigEnvMap.Spawns, () => RigEnvMap.Waypoints,
+          () => RigEnvMap.Map, () => RigEnvMap.Flicker, () => RigEnvMap.Walkable, -2f),
     };
 
     public static int Count { get { return All.Length; } }

@@ -537,6 +537,17 @@ public partial class FpsGame : MonoBehaviour
             // no start screen here: it is set after the clip and the splash, so the title appears once
             // instead of before the intro and again after it
             Ready = true;
+            // STRAIGHT INTO THE MATCH. His instruction for this build: no menu, no start screen, no map
+            // select, so a test takes seconds instead of a click-through. The intro clip, the splash and
+            // the menu are all skipped and the same line the play button uses is called directly. The
+            // pause menu still opens on Escape and holds the settings screen, so the log button stays
+            // reachable; this only decides where the boot lands.
+            if (QuickBoot)
+            {
+                Debug.Log("QUICKBOOT: no menu, straight into the match on " + Level.Name);
+                FrontPlay();
+                return;
+            }
             // one entrance from the title scene: the clip and the splash are the title's job now, so
             // this boot goes straight to the menu instead of playing a second start screen
             if (BlackoutTitleScreen.ConsumeEntrance()) SetState(St.Menu);
@@ -1457,8 +1468,30 @@ public partial class FpsGame : MonoBehaviour
         Debug.Log("LIGHT: red rig applied, " + n + " point lights tinted");
     }
 
+    // THE RIG TEST'S LIGHTING, WORD FOR WORD. Flat ambient at the rig test's own colour, one warm
+    // sun at 48/-35, no skybox, no fog, and the camera cleared to the rig test's grey. This runs only
+    // on the rig test map; the district's own lighting below is untouched.
+    void BuildRigTestLighting()
+    {
+        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+        RenderSettings.ambientLight = new Color(0.42f, 0.44f, 0.5f);
+        RenderSettings.skybox = null;
+        RenderSettings.fog = false;
+        var sunGo = new GameObject("RigSun");
+        var sun = sunGo.AddComponent<Light>();
+        sun.type = LightType.Directional;
+        sun.intensity = 1.15f;
+        sun.color = new Color(1f, 0.96f, 0.9f);
+        sun.shadowStrength = 0.72f;
+        sunGo.transform.rotation = Quaternion.Euler(48f, -35f, 0f);
+        var c = cam != null ? cam : Camera.main;
+        if (c != null) { c.clearFlags = CameraClearFlags.SolidColor; c.backgroundColor = new Color(0.16f, 0.18f, 0.21f); }
+        Debug.Log("RIGENV: rig test environment applied, skybox off, flat ambient 0.42/0.44/0.50, sun 1.15 at 48/-35, fog off, clear solid");
+    }
+
     void BuildLighting()
     {
+        if (Level.Index == Level.RigTestEnv) { BuildRigTestLighting(); return; }
         RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
         var sunGo = new GameObject(DayLight ? "Sun" : "Moon");
         var sun = sunGo.AddComponent<Light>();
@@ -4746,6 +4779,10 @@ public partial class FpsGame : MonoBehaviour
     // ---------------------------------------------------------------- input
     // ================================================================ state
     enum St { Splash, Title, Menu, Playing, Paused, Settings, Credits, Map, MapPick, Loadout, Over, Intro, Customize, IntroVideo }
+    // This build boots into the match instead of the menu, so a test run is seconds not a click-through.
+    // Set it to false to get the front end back; nothing else reads it.
+    public const bool QuickBoot = true;
+
     St state = St.Title, settingsFrom = St.Title;
     int tab = 0, loadoutTab;
     // a match has a beginning and an end now: clear the station and it is won, lose every life and
