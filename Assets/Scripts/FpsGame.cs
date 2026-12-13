@@ -1731,6 +1731,26 @@ public partial class FpsGame : MonoBehaviour
                     r.enabled = false; offGun++;
                     if (paths.Length < 600) paths.Append(TPath(r.transform)).Append(' ');
                 }
+            // THE SECOND HAND. The rig test rig adds its own arms to a frame that already has a player body
+            // under the camera, so his frame showed a hand that holds nothing. Every renderer on the player
+            // that names itself arm, hand or sleeve is switched off - except anything under the rig itself,
+            // because that subtree is the hand that DOES hold the weapon. The count and the paths are logged,
+            // so if the extra hand is somewhere else the next log says this pass found nothing.
+            int offBodyArms = 0;
+            var bodyPaths = new System.Text.StringBuilder();
+            var playerRoot = cc != null ? cc.transform : null;
+            if (playerRoot != null)
+                foreach (var r in playerRoot.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (r == null || !r.enabled) continue;
+                    if (r.transform.IsChildOf(transform)) continue;          // the rig's own arms stay
+                    if (handsRig != null && r.transform.IsChildOf(handsRig.transform)) continue;
+                    string rn = r.name.ToLowerInvariant();
+                    if (!(rn.Contains("arm") || rn.Contains("hand") || rn.Contains("sleeve"))) continue;
+                    r.enabled = false; offBodyArms++;
+                    if (bodyPaths.Length < 400) bodyPaths.Append(TPath(r.transform)).Append(' ');
+                }
+            HLog("HANDS: player body arm/hand renderers off " + offBodyArms + " [" + bodyPaths + "]");
             HLog("HANDS: rig is the viewmodel, old arms hidden, " + (rigHoldsTheWeapon
                  ? "the game's weapon stays on and the model's own rifle is off (the rig is holding it)"
                  : "old weapon renderers off " + offGun) + " (arms " + offArms + ") [" + paths + "]");
