@@ -7159,6 +7159,8 @@ public partial class FpsGame : MonoBehaviour
         fireCd = Mathf.Max(0.3f, drawTotal);
         if (weapon != null) weapon.localPosition = new Vector3(0.22f, -0.45f, 0.45f);
         if (sound) { if (Sfx.I != null) Sfx.I.WeaponSwitch(); else PlayFx(cCharge, 0.6f); }
+        // the hands draw the new weapon instead of it appearing in them
+        if (handsRig != null) handsRig.Draw();
     }
 
     // the slots he asked for: what is in his hands, his pistol, his knife, and back round

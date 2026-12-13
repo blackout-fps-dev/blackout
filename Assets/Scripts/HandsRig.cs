@@ -189,7 +189,7 @@ public class HandsRig : MonoBehaviour
     Vector3 rigBasePos; Quaternion rigBaseRot; bool rigBaseReady;
     float mtWalk, mtRun, mtPhase, mtReload, mtAim, mtT, lastSwayAim;
     float recoil, recoilV;
-    string idleState;
+    string idleState, locoState;
     Vector3 sway;
     int clipMissLogged;
     // THE FEEL TEST'S TWO KNOBS. MotionScale multiplies the whole layer (light / medium / heavy), and the
@@ -1560,7 +1560,7 @@ public class HandsRig : MonoBehaviour
     void LateUpdate()
     {
         if (!ready) return;
-        if (RigTestMode) { FovCompensate(); MotionLayer(Time.deltaTime); TickOneShots(Time.deltaTime); return; }
+        if (RigTestMode) { FovCompensate(); MotionLayer(Time.deltaTime); TickOneShots(Time.deltaTime); TickLocomotion(); return; }
         // the drawn size can only be measured after the mesh has been skinned once, so it is measured a
         // frame in and then three more times in case the first measurement landed before the pose settled.
         // Each pass divides out every scale above the model, so a pass that finds the size already right
@@ -1674,7 +1674,23 @@ public class HandsRig : MonoBehaviour
         if (backT <= 0f) return;
         backT -= dt;
         if (backT > 0f || anim == null || string.IsNullOrEmpty(idleState)) return;
-        anim.Play(idleState, 0, 0f);
+        // hand the animator back to the locomotion, which picks the state his feet are in
+        locoState = null;
+    }
+
+    // THE HANDS MOVE WITH HIM. The model carries AK_Walk and AK_Run and the controller never had them, so the
+    // arms sat in the idle hold however fast he moved and only the rig root swayed - which is what read as
+    // fake. The state follows the same walk and run blends the game already passes in, and the change is a
+    // cross fade so it reads as a shift of weight rather than a cut.
+    void TickLocomotion()
+    {
+        if (anim == null || string.IsNullOrEmpty(idleState)) return;
+        if (backT > 0f) return;                    // a shot or a reload owns the animator until it ends
+        string want = mtRun > 0.5f ? "Run" : (mtWalk > 0.08f ? "Walk" : "Idle");
+        if (!anim.HasState(0, Animator.StringToHash(want))) want = idleState;
+        if (want == locoState) return;
+        locoState = want;
+        anim.CrossFade(want, 0.12f, 0, 0f);
     }
 
     void MotionLayer(float dt)
@@ -1878,6 +1894,15 @@ public class HandsRig : MonoBehaviour
         }
         anim.Play("Shoot", 0, 0f);
         backT = shootLen;
+    }
+
+    // the model carries AK_Draw and the weapon change plays it, so a swap is not a teleport
+    public void Draw()
+    {
+        if (anim == null || anim.runtimeAnimatorController == null) return;
+        if (!anim.HasState(0, Animator.StringToHash("Draw"))) return;
+        anim.Play("Draw", 0, 0f);
+        backT = 0.65f;
     }
 
     public void Reload()

@@ -48,7 +48,7 @@ public static class BlackoutHandsSetup
               + " animator " + (pf.GetComponentInChildren<Animator>() != null)
             : "NULL - the player will not find it either"));
 
-        AnimationClip idle = null, shoot = null, reload = null;
+        AnimationClip idle = null, shoot = null, reload = null, walk = null, run = null, draw = null;
         int seen = 0;
         foreach (var o in AssetDatabase.LoadAllAssetsAtPath(Gltf))
         {
@@ -64,12 +64,30 @@ public static class BlackoutHandsSetup
             // lists them in, which is not a decision anybody made. The plain one is the reload; the
             // other two are alternates and are named as such.
             else if (n.Contains("reload") && !n.Contains("_var") && !n.Contains("full")) reload = c;
+            // THE TWO CLIPS THAT WERE ALWAYS IN THE MODEL AND NEVER IN THE CONTROLLER. He said the hands do not
+            // move when he runs, and he is right: AK_Walk and AK_Run are in this .glb and the controller was
+            // written with idle, shoot and reload only, so the arms sat in the idle hold however fast he moved.
+            else if (walk == null && n.Contains("walk")) walk = c;
+            else if (run == null && n.Contains("run")) run = c;
+            else if (draw == null && n.Contains("draw")) draw = c;
         }
         Debug.Log("HANDS: " + seen + " clips in the model");
         if (idle == null) { Debug.LogWarning("HANDS: no idle clip in the model"); return; }
-        if (AssetDatabase.LoadAssetAtPath<UnityEditor.Animations.AnimatorController>(Path) != null)
+        var existing = AssetDatabase.LoadAssetAtPath<UnityEditor.Animations.AnimatorController>(Path);
+        if (existing != null)
         {
-            Debug.Log("HANDS: controller already there");
+            // A CONTROLLER THAT IS ALREADY THERE IS BROUGHT UP TO DATE, NOT SKIPPED. It is a generated asset, and
+            // skipping it is why a workspace that already had one kept the three states and never got walk, run
+            // or draw. Only the missing states are added, so nothing that already works is rewritten.
+            var sm0 = existing.layers[0].stateMachine;
+            int added = 0;
+            added += AddIfMissing(sm0, "Walk", walk);
+            added += AddIfMissing(sm0, "Run", run);
+            added += AddIfMissing(sm0, "Draw", draw);
+            added += AddIfMissing(sm0, "Shoot", shoot);
+            added += AddIfMissing(sm0, "Reload", reload);
+            if (added > 0) { EditorUtility.SetDirty(existing); AssetDatabase.SaveAssets(); }
+            Debug.Log("HANDS: controller already there, " + added + " states added, now " + sm0.states.Length);
             return;
         }
 
@@ -91,11 +109,27 @@ public static class BlackoutHandsSetup
             var s = sm.AddState("Reload");
             s.motion = reload;
         }
+        if (walk != null) { var s = sm.AddState("Walk"); s.motion = walk; }
+        if (run != null) { var s = sm.AddState("Run"); s.motion = run; }
+        if (draw != null) { var s = sm.AddState("Draw"); s.motion = draw; }
         // no transitions and no conditions: the rig plays a state by name and comes back on its own
         // timer. AnimatorConditionMode is not in this project's editor namespaces, and a controller with
         // states only is enough when the caller decides what plays.
         AssetDatabase.SaveAssets();
         Debug.Log("HANDS: controller written with " + sm.states.Length + " states, idle " + idle.name
-            + ", shoot " + (shoot != null ? shoot.name : "none") + ", reload " + (reload != null ? reload.name : "none"));
+            + ", shoot " + (shoot != null ? shoot.name : "none") + ", reload " + (reload != null ? reload.name : "none")
+            + ", walk " + (walk != null ? walk.name : "none") + ", run " + (run != null ? run.name : "none")
+            + ", draw " + (draw != null ? draw.name : "none"));
+    }
+
+    // adds a state only when the name is not already there and the clip exists
+    static int AddIfMissing(UnityEditor.Animations.AnimatorStateMachine sm, string name, AnimationClip clip)
+    {
+        if (clip == null) return 0;
+        foreach (var st in sm.states)
+            if (st.state != null && st.state.name == name) return 0;
+        var s2 = sm.AddState(name);
+        s2.motion = clip;
+        return 1;
     }
 }
