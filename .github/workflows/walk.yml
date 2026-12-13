@@ -82,6 +82,16 @@ jobs:
               if [ "$ok" != "1" ]; then echo "ACTIVATION FAILED - stopping"; exit 1; fi
 
               mkdir -p Builds
+              # THE HANDS MODEL IS IMPORTED IN ITS OWN LAUNCH FIRST. In the first capture run the viewmodel
+              # came back null four times in a row ("editor model NULL") and the pictures had no arms or
+              # weapon in them at all, because the import of a fresh .glb does not finish inside the same
+              # moment the game asks for it. This launch does nothing but import it and quit, so the capture
+              # launch opens a project where the model is already there.
+              /opt/unity/Editor/Unity -batchmode -nographics -projectPath /project \
+                -executeMethod BlackoutHandsSetup.Run -quit -logFile /project/Builds/hands.log || echo "HANDS IMPORT EXIT $?"
+              grep -aE "^HANDS: editor model|^HANDS: clip" /project/Builds/hands.log | head -12 || true
+              if grep -qa "editor model NULL" /project/Builds/hands.log; then echo "HANDS STILL NULL - the capture will have no viewmodel"; fi
+
               xvfb-run -a -s "-screen 0 1600x900x24" /opt/unity/Editor/Unity -batchmode \
                 -projectPath /project -executeMethod ShotCapture.Run -force-glcore \
                 -logFile /dev/stdout 2>&1 | tee /project/Builds/walk.log | tail -200 || echo "WALK UNITY EXIT $?"
@@ -106,4 +116,5 @@ jobs:
             Builds/walkthrough.mp4
             Builds/shots/*.png
             Builds/walk.log
+            Builds/hands.log
           if-no-files-found: warn
