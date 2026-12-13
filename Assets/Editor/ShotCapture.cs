@@ -68,7 +68,7 @@ public static class ShotCapture
     {
         try
         {
-            if (EditorApplication.timeSinceStartup - t0 > 900.0) { Debug.LogWarning("SHOTS: timed out after 15 min"); Finish(1); return; }
+            if (EditorApplication.timeSinceStartup - t0 > 1800.0) { Debug.LogWarning("SHOTS: timed out after 30 min"); Finish(1); return; }
             if (seq == null) return;
             if (!seq.MoveNext()) { seq = null; Finish(0); }
         }
@@ -866,11 +866,19 @@ public static class ShotCapture
             if (n > 1200) { Debug.LogWarning("SHOTS: play mode never started"); yield break; }
             yield return null;
         }
-        n = 0;
+        // THE BOOT IS WAITED ON BY THE CLOCK, NOT BY A FRAME COUNT. Software GL spends its time in the city
+        // shader stage, where a "frame" can be a second long and a count of them says nothing about how long
+        // the boot still needs: the first capture after the hands model started importing sat in that stage
+        // and the frame limit expired while the game was still working.
+        double bootStart = EditorApplication.timeSinceStartup;
         while (!FpsGame.Ready)
         {
             n++;
-            if (n > 6000) { Debug.LogWarning("SHOTS: the game never finished booting"); yield break; }
+            if (EditorApplication.timeSinceStartup - bootStart > 900.0)
+            {
+                Debug.LogWarning("SHOTS: the game never finished booting (900 s, frames=" + n + ")");
+                yield break;
+            }
             yield return null;
         }
         if (game == null) game = Object.FindFirstObjectByType<FpsGame>();
@@ -905,7 +913,9 @@ public static class ShotCapture
         }
         catch (System.Exception e) { Debug.LogWarning("SHOTS: capture fill failed " + One(e)); }
 
-        const int FPS = 30, SECONDS = 6, CW = 1280, CH = 720;
+        // four seconds, not six: under software GL every frame costs about a second to render, and the whole
+        // capture has a wall-clock budget
+        const int FPS = 30, SECONDS = 4, CW = 1280, CH = 720;
         Directory.CreateDirectory("Shots/walk");
         int saved = Time.captureFramerate;
         Time.captureFramerate = FPS;
