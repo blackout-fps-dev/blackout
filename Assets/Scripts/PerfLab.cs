@@ -11,7 +11,8 @@ using UnityEngine;
 //
 //   1 WET GROUND   flipped, stretched, faded copies of the signs and the lamp pools under the floor, and
 //                  the stone turned glossy. The cheap fallback, not a reflection.
-//   2 BAKED LIGHT  every lamp but two off, ambient and a probe grid carrying the room, the men on probes.
+//   2 BAKED LIGHT  every lamp but two off and ambient carrying the room, which is what a baked map costs at
+//                  runtime: two dynamic lights and no more.
 //   3 SHAFTS       additive cone cards under the lamps. No volumetric pass, no raymarch.
 //   4 CROWD        six full skinned pedestrians near, six instanced billboards far, one draw call for those.
 //   5 MIRROR       the real one: the scene rendered a second time into a half-resolution texture, reflected
@@ -171,15 +172,11 @@ public class PerfLab : MonoBehaviour
         for (int i = 0; i < 3; i++)
             signs.Add(Quad("Sign" + i, new Vector3(-6f + i * 6f, 3.2f, 16.6f), Quaternion.identity, new Vector3(3.2f, 1.2f, 1f), signMat));
 
-        // THE PROBES: with the lamps baked away the men are lit by these, which is the whole point of 2
-        var probeGo = new GameObject("Probes");
-        var group = probeGo.AddComponent<LightProbeGroup>();
-        var positions = new List<Vector3>();
-        for (int x = -1; x <= 1; x++)
-            for (int z = -1; z <= 1; z++)
-                for (int y = 0; y < 2; y++)
-                    positions.Add(new Vector3(x * 8f, 1.2f + y * 1.4f, z * 10f + 2f));
-        group.probePositions = positions.ToArray();
+        // NO PROBE GROUP. A LightProbeGroup only lights anything after a light bake, and this room is built at
+        // runtime by a build that never bakes: adding one would have been a component that changes no pixel
+        // and would have made the "baked light" toggle look like it did something it did not. With the lamps
+        // off the room is carried by ambient light, and that is what the toggle measures. (It also does not
+        // compile: probePositions is read only in this version, which is what broke the first lab build.)
 
         BuildMirrors();
         BuildShafts();
