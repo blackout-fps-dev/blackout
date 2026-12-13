@@ -109,6 +109,13 @@ namespace Blackout.Cinematics
         public int beatsThrough;
         // how long the held last frame may wait for the voice to finish before it gives up. 0 = no hold.
         public float tailMaxSeconds;
+
+        // BF-style sequences: the camera never leaves the player's eyes. walkSpeed is the speed the
+        // game walks him at (0 = his own), and controlReturnSeconds is how long the handover back to
+        // full control takes at the end, so there is no cut.
+        public bool walkMode;
+        public float walkSpeed;
+        public float controlReturnSeconds = 1.2f;
         public AnchorData[] anchors;
         public ShotData[] shots;
         public ShotData[] moments;

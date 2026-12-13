@@ -46,6 +46,31 @@ cutscene close. The cap is a safety net for a voice that never reports back, not
 scene. That is how a 30 s camera plan sits under a 40 s stage without cutting a line:
 `frame_anchor.json` is 30 s of camera and up to 10 s of held frame, bound to stage 101.
 
+## Walk sequences: Battlefield style, no camera at all
+
+`WalkDirector` plays a sequence where the camera never leaves the player's eyes. No third person, no
+orbit, no shot that turns into a film: the player keeps the look stick, the game walks him along the
+path it already has, and the sequence is only a clock for the radio.
+
+`walk_ch1_entry.json` is chapter one's opening on those terms: seven beats of MUZN and RAMI on the
+radio over 32 seconds of walking, bound to stage 11 by name, `walkMode: true`, `walkSpeed: 1.6`, and a
+two second control ramp at the end so the handover is not a cut. It carries no camera data at all.
+
+What the game reads while a walk sequence runs:
+
+```csharp
+if (WalkDirector.Active) { /* keep ticking; let him look */ }
+speed    = WalkDirector.SpeedTarget;      // 0 = his own walk
+movement = WalkDirector.ControlReturn;    // 0..1, multiplies his input at the end
+WalkDirector.LineChanged += (ar, en) => ...;   // the same subtitle bar
+WalkDirector.CueFired    += cue => ...;        // the same cue table
+WalkDirector.NotifyLineFinished();             // when the voice over the last beat ends
+```
+
+Nothing in `WalkDirector` touches a Camera, so it cannot fight the viewmodel work or the player's own
+look. The tension has to come from what is in front of him: a door closing, water rising, a man being
+dragged out. That is a map and mission job, not a camera job.
+
 ## Capture
 
 Every shot in the frame is a fixed camera inside the cab (`handheld` 0.006, the engine idling), timing
