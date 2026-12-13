@@ -300,6 +300,31 @@ public class PlayerBody : MonoBehaviour
     // Last resort when the mesh cannot be read: the arm bones collapse to a point at the shoulder and the
     // arm skin comes in with them, and the head does the same so the camera is not left inside a closed
     // head. Not as clean as dropping the triangles, and the log says which one ran.
+    // THE BODY'S ARMS GO WHEN THE RIG DRAWS ITS OWN. Attach keeps them when the arm solver binds, which
+    // is right for a body on its own and wrong the moment a hands rig holds the weapon in front of the
+    // same camera: two pairs of arms in one frame is the extra hand he keeps reporting, and the renderer
+    // filter in FpsGame found none of it because the body is one skinned mesh with no "arm" in its name.
+    // The bones are collapsed into the shoulder, the same way the head is cut, so the arms cannot draw.
+    public static int CollapseArmsNow(Transform playerRoot)
+    {
+        var visual = playerRoot;
+        if (playerRoot != null)
+        {
+            var pb = playerRoot.GetComponent<PlayerBody>();
+            if (pb != null && pb.h != null && pb.h.visual != null) visual = pb.h.visual;
+        }
+        if (visual == null) return 0;
+        int before = 0;
+        foreach (var b in visual.GetComponentsInChildren<Transform>(true))
+        {
+            string n = b.name.ToLowerInvariant();
+            if (n.Contains("arm") || n.Contains("hand") || n.Contains("thumb") || n.Contains("finger")) before++;
+        }
+        CollapseArms(visual);
+        Debug.Log("PLAYERBODY: the body's arms are collapsed because the hands rig holds the weapon (" + before + " arm bones)");
+        return before;
+    }
+
     static void CollapseArms(Transform visual)
     {
         int n = 0, heads = 0;
