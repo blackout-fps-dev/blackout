@@ -86,7 +86,7 @@ public partial class FpsGame : MonoBehaviour
         // what he sees. cMode is 0 follow, 1 lead, 2 engage. These live on the man, not on the game:
         // the fuzzed patch put them on the class and the compiler said so twice.
         public bool companion; public int cMode; public Vector3 compAt, followAnchor; public float followYaw, modeT;
-        public Enemy callFoe; public float callT, stillT, hurryT, leadT;
+        public Enemy callFoe; public float callT, stillT, hurryT, leadT; public float openT, pauseT;
         public bool downed, dragging, squadGone; public float downT, reviveProg;
         // A MAN WAITING IN A FLAT. post is the spot inside the room he holds, postFace the doorway he
         // watches, and the flags are the whole of his state: engaged means the flat is a fight now,
@@ -3439,6 +3439,10 @@ public partial class FpsGame : MonoBehaviour
     // and he hands the lead back rather than stand in a doorway: a gap narrower than this, or the
     // player coming up level with him, and he is behind the player again
     const float CompTight = 1.7f, CompRejoin = 2.6f, CompModeHold = 0.45f;
+    // A DELIBERATE MAN PAUSES. Every mode change and every arrival costs a beat before he moves again,
+    // which is what makes his movement read as decisions in sequence instead of a body being slid from
+    // point to point. Never in a fight: in engage he moves at once.
+    const float CompPause = 0.35f;
 
     Vector3 CompanionSpot(Enemy e, Vector3 pp, Vector3 fwd, float dt, Enemy foe, bool seeFoe, float fd)
     {
@@ -3468,9 +3472,16 @@ public partial class FpsGame : MonoBehaviour
         if (want != e.cMode && (want == 2 || e.modeT > CompModeHold))
         {
             e.cMode = want; e.modeT = 0f; e.compAt = Vector3.zero; e.followAnchor = Vector3.zero;
+            e.pauseT = CompPause;
             if (actLogs < 220) { actLogs++; Debug.Log("COMPANION " + e.t.name + " mode=" + (want == 0 ? "FOLLOW" : want == 1 ? "LEAD" : "ENGAGE")); }
         }
         e.modeT += dt;
+        // the pause after a decision: he stands where he is for a third of a second before he goes
+        if (e.pauseT > 0f)
+        {
+            e.pauseT -= dt;
+            if (e.cMode != 2) return e.t.position;
+        }
         if (e.cMode == 1) return CompanionLead(e, pp, fwd, dt);
         if (e.cMode == 2) return CompanionCover(e, pp, fwd, foe, dt);
         return CompanionFollow(e, pp, fwd);
@@ -3528,12 +3539,19 @@ public partial class FpsGame : MonoBehaviour
         e.leadT -= dt;
         if (e.compAt == Vector3.zero && e.leadT <= 0f)
         {
-            e.compAt = LeadPoint(pp + fwd * CompLeadAhead, pp);
+            // off the player's own footstep line, so the two of them are not walking the same metre of
+            // pavement one behind the other
+            var side = Vector3.Cross(Vector3.up, fwd) * (e.temper == 0 ? 1.3f : -1.3f);
+            e.compAt = LeadPoint(pp + fwd * CompLeadAhead + side, pp);
             e.leadT = 0.5f;
         }
         if (e.compAt == Vector3.zero) return CompanionFollow(e, pp, fwd);
         // the player got there first, or came up level with the spot: it is not a lead any more
-        if (Vector3.Distance(pp, e.compAt) < CompLeadCatch) { e.compAt = Vector3.zero; return CompanionFollow(e, pp, fwd); }
+        if (Vector3.Distance(pp, e.compAt) < CompLeadCatch)
+        {
+            e.compAt = Vector3.zero; e.pauseT = CompPause;
+            return CompanionFollow(e, pp, fwd);
+        }
         if (Vector3.Distance(e.t.position, e.compAt) < CompLeadArrive)
         {
             // ARRIVED. He holds the corner and sweeps it, so the player walks up to a man who is
@@ -3705,10 +3723,19 @@ public partial class FpsGame : MonoBehaviour
                     wantSpeed = toSlot > 14f ? runSpd : toSlot > 5f ? e.spd : e.spd * 0.7f;
                 }
                 if (!seeFoe)
-                    e.t.rotation = Quaternion.Slerp(e.t.rotation, Quaternion.LookRotation(dir), Mathf.Clamp01(dt * 7f));
+                {
+                    // the same capped turn as the enemy side, so an ally swinging round a corner and an
+                    // enemy doing it read as the same kind of body
+                    float dps = e.cur > 2.5f ? 140f : 260f;
+                    e.t.rotation = UnityEngine.Quaternion.RotateTowards(e.t.rotation, Quaternion.LookRotation(dir), dps * dt);
+                }
             }
         }
-        e.cur = Mathf.MoveTowards(e.cur, wantSpeed, (wantSpeed > e.cur ? 8f : 12f) * dt);
+        // PLAYTEST: weight. Old value 8 m/s2 up and 12 down, which is full speed in a third of a second
+        // and a dead stop in a quarter: no body does either. 4.5 and 7 give a man about a second to
+        // reach his run and about two thirds of a second to come to rest, and the step rate on the
+        // animation side is fed from the speed this produces, so the feet slow down with him.
+        e.cur = Mathf.MoveTowards(e.cur, wantSpeed, (wantSpeed > e.cur ? 4.5f : 7f) * dt);
         if (e.cur > 0.01f)
         {
             var dir2 = goal - ep; dir2.y = 0f;
@@ -4124,7 +4151,10 @@ public partial class FpsGame : MonoBehaviour
                 // fixed 140-300 ms at every difficulty. It is 250-500 ms at the bottom of the slider
                 // and 150-300 at the top, the scout is quicker than that and the armoured man slower,
                 // so the same squad reads as fair on easy and sharp on hard.
-                if (first) e.react = UnityEngine.Random.Range(0.20f, 0.40f) * (e.kind == 1 ? 0.75f : e.kind == 2 ? 1.25f : 1f) * Mathf.Lerp(1.25f, 0.75f, aiAggro);
+                // PLAYTEST: the beat that reads as thinking. Old value 0.20-0.40 s, which is a machine
+                // that had already decided; 0.32-0.58 is long enough to see him see you, and it is the
+                // first thing the player reads as intelligence rather than reflex.
+                if (first) e.react = UnityEngine.Random.Range(0.32f, 0.58f) * (e.kind == 1 ? 0.75f : e.kind == 2 ? 1.25f : 1f) * Mathf.Lerp(1.25f, 0.75f, aiAggro);
                 e.lastSeen = 0f; e.lastKnown = tp; e.sweep = 0; e.sweepTo = Vector3.zero;
                 // CONTACT IS SHARED. A squad that can see the player and says nothing is four men
                 // each guessing on their own: the one who never got eyes walked the same straight
@@ -4623,6 +4653,20 @@ public partial class FpsGame : MonoBehaviour
                       AddTracer(mz, aim, 0.085f, 0.34f);
                       SpawnGlow(mz, 0.9f, 2.4f, 0.20f, new Color(1f, 0.88f, 0.55f, 1f), false);
                       SpawnGlow(mz, 0.5f, 1.4f, 0.32f, new Color(1f, 0.62f, 0.22f, 0.85f), true); }
+                    // NOT STANDING IN THE OPEN. A man who can see the player with nothing between them
+                    // does not keep trading shots from the middle of the street for the whole fight: two
+                    // and a half seconds of that and he wants a wall, and the cover logic that already
+                    // exists takes him to one. The check is the line test itself, run on the beat.
+                    if (canSee && e.st != AIState.Cover && !e.wantCover)
+                    {
+                        e.openT += dt;
+                        if (e.openT > 2.5f)
+                        {
+                            e.openT = 0f;
+                            if (Physics.Linecast(tp + Vector3.up * 1.5f, ep + Vector3.up * 1.15f, NavMask, QueryTriggerInteraction.Ignore)) e.wantCover = true;
+                        }
+                    }
+                    else e.openT = 0f;
                     if (e.h != null) e.h.Play(Human.A.Shoot);
                     PlayGunAt(e, EnemyShot(Vector3.Distance(e.t.position, cc.transform.position)), 0.7f);
                     // a firefight is loud: the rest of his squad comes to look, and so does the other one
@@ -4646,7 +4690,15 @@ public partial class FpsGame : MonoBehaviour
                         hitP *= Mathf.Clamp01((45f - d) / 10f);
                         // and the first round of an engagement is a warning: the tracer arrives
                         // before anything can land, so the player always gets one beat to react
-                        if (!e.engaged) { e.engaged = true; e.engagedAt = Time.time; hitP = 0f; }
+                        if (!e.engaged)
+                        {
+                            e.engaged = true; e.engagedAt = Time.time; hitP = 0f;
+                            // LOOK, THEN SHOOT. The first round of an engagement is already a warning
+                            // that cannot land; the body now also holds its aim for a third of a second
+                            // before that round leaves, which is the difference between a man raising a
+                            // rifle and a turret coming on.
+                            e.aimT = Mathf.Max(e.aimT, 0.30f);
+                        }
                     }
                     if (e.cls == 2) hitP *= 0.75f;
                     // ACCURACY RAMP. He is not a machine that locks on. For the first half second of an
@@ -4792,12 +4844,22 @@ public partial class FpsGame : MonoBehaviour
                     }
                     if (!canSee && !faceThreat)
                     {
-                        float turn = e.cur > 2.5f ? 4.5f : 7f;
-                        e.t.rotation = Quaternion.Slerp(e.t.rotation, Quaternion.LookRotation(dir), Mathf.Clamp01(dt * turn));
+                        // TURN IN AN ARC. The slerp took a fifth of the turn in its first frame and then
+                        // crawled the rest, which reads as a snap followed by a drift, not as a man
+                        // turning. The body now rotates at a capped number of degrees a second, so a turn
+                        // has a start, a middle and an end: 260 on the spot, 140 at a run.
+                        // PLAYTEST: new - old value was a per-frame slerp factor of 4.5 (running) / 7
+                        float degPerSec = e.cur > 2.5f ? 140f : 260f;
+                        var wantRot = Quaternion.LookRotation(dir);
+                        e.t.rotation = UnityEngine.Quaternion.RotateTowards(e.t.rotation, wantRot, degPerSec * dt);
                     }
                 }
             }
-            e.cur = Mathf.MoveTowards(e.cur, wantSpeed, (wantSpeed > e.cur ? 8f : 12f) * dt);
+            // PLAYTEST: weight. Old value 8 m/s2 up and 12 down, which is full speed in a third of a second
+        // and a dead stop in a quarter: no body does either. 4.5 and 7 give a man about a second to
+        // reach his run and about two thirds of a second to come to rest, and the step rate on the
+        // animation side is fed from the speed this produces, so the feet slow down with him.
+        e.cur = Mathf.MoveTowards(e.cur, wantSpeed, (wantSpeed > e.cur ? 4.5f : 7f) * dt);
             if (e.cur > 0.01f)
             {
                 var dir2 = goal - ep; dir2.y = 0f;
