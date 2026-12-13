@@ -8139,6 +8139,44 @@ public partial class FpsGame : MonoBehaviour
     // answer to, and without this it had no way to know one had happened
     public static float LastKillAt = -99f;
 
+    // THE SHOT NEVER TOUCHES THE MAN WHO FIRED IT. Both traces in Shoot used to run against ~0, every
+    // layer, and the only thing that kept a round off the player's own body was the muzzle sitting half
+    // a metre in front of him. The mask drops the player's body layer, and the trace also skips his own
+    // colliders by reference, because his CharacterController sits on the default layer where a mask
+    // cannot pick him out without picking out the world with him.
+    int shotMask = -1;
+    int ShotMask()
+    {
+        if (shotMask >= 0) return shotMask;
+        shotMask = ~0 & ~(1 << PlayerBody.BodyLayer);
+        return shotMask;
+    }
+
+    bool OwnBody(Collider c)
+    {
+        if (c == null) return false;
+        if (cc != null && c == cc) return true;
+        return cc != null && c.transform.IsChildOf(cc.transform);
+    }
+
+    bool ShotTrace(Vector3 origin, Vector3 dir, out RaycastHit hit, float dist)
+    {
+        hit = default(RaycastHit);
+        int mask = ShotMask();
+        RaycastHit h;
+        if (!Physics.Raycast(new Ray(origin, dir), out h, dist, mask, QueryTriggerInteraction.Ignore)) return false;
+        if (!OwnBody(h.collider)) { hit = h; return true; }
+        // he is standing inside his own round: walk past his colliders to the first thing behind them
+        var all = Physics.RaycastAll(new Ray(origin, dir), dist, mask, QueryTriggerInteraction.Ignore);
+        float best = float.MaxValue; bool got = false;
+        for (int i = 0; i < all.Length; i++)
+        {
+            if (OwnBody(all[i].collider)) continue;
+            if (all[i].distance < best) { best = all[i].distance; hit = all[i]; got = true; }
+        }
+        return got;
+    }
+
     void Shoot()
     {
         LastShotAt = Time.time;
@@ -8208,7 +8246,7 @@ public partial class FpsGame : MonoBehaviour
         // lands on that point in the same frame: damage and the impact mark are applied on the hit.
         float aimDist = 120f;
         RaycastHit camHit;
-        if (Physics.Raycast(new Ray(cam.position, aimFwd), out camHit, 120f, ~0, QueryTriggerInteraction.Ignore))
+        if (ShotTrace(cam.position, aimFwd, out camHit, 120f))
             aimDist = Mathf.Max(camHit.distance, 1f);
         int pellets = curW == 3 ? 8 : 1;
         for (int pel = 0; pel < pellets; pel++)
@@ -8219,13 +8257,13 @@ public partial class FpsGame : MonoBehaviour
             Vector3 origin = muzzle != null ? muzzle.position : cam.position;
             Vector3 mdir = (aimPoint - origin).normalized;
             RaycastHit hit;
-            bool got = Physics.Raycast(new Ray(origin, mdir), out hit, 120f, ~0, QueryTriggerInteraction.Ignore);
+            bool got = ShotTrace(origin, mdir, out hit, 120f);
             // barrel pressed into a wall: the muzzle ray would hit the wall beside the player, so
             // fall back to the eye for that shot
             if (got && hit.distance < 0.5f && origin != cam.position)
             {
                 origin = cam.position; mdir = dir;
-                got = Physics.Raycast(new Ray(origin, mdir), out hit, 120f, ~0, QueryTriggerInteraction.Ignore);
+                got = ShotTrace(origin, mdir, out hit, 120f);
             }
             Vector3 end = got ? hit.point : origin + mdir * 120f;
             // SUPPRESSION, THE PLAYER'S SIDE. A round that cracks past a man without touching him still
