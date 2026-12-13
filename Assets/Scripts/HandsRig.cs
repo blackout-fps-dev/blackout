@@ -1560,7 +1560,17 @@ public class HandsRig : MonoBehaviour
     void LateUpdate()
     {
         if (!ready) return;
-        if (RigTestMode) { FovCompensate(); MotionLayer(Time.deltaTime); TickOneShots(Time.deltaTime); TickLocomotion(); return; }
+        if (RigTestMode)
+        {
+            // the scale first, because the sight it aims with is a child of that scale; then the aim pose;
+            // then the motion layer, which adds its bob and kick on top of whatever pose is already there
+            FovCompensate();
+            AdsPlace();
+            MotionLayer(Time.deltaTime);
+            TickOneShots(Time.deltaTime);
+            TickLocomotion();
+            return;
+        }
         // the drawn size can only be measured after the mesh has been skinned once, so it is measured a
         // frame in and then three more times in case the first measurement landed before the pose settled.
         // Each pass divides out every scale above the model, so a pass that finds the size already right
@@ -1653,6 +1663,93 @@ public class HandsRig : MonoBehaviour
     // that made every rifle the same wrong length.
     const float RifleLen = 0.94f;
 
+    // ---- THE AIM POSE IN THE RIG TEST RIG ----
+    // The rig test rig never ran Place(): its LateUpdate returned before the align block, so the aim slider
+    // moved the field of view and the rig's scale and left the rifle at the hip. That is what "ADS does not
+    // look through the sights" was: the view zoomed in on a rifle still held at his waist.
+    // This is a pure function of the base pose, not a running total. Every frame it starts from the base the
+    // rig test captured, measures where the rifle actually is, and applies as much of the correction toward
+    // the sight line as the aim is worth. Nothing accumulates, so half a pull of the aim gives half the
+    // correction, and there is no feedback loop to buzz at the frame rate.
+    float hipRearZ = -1f, hipRearX, hipRearY;
+    bool adsNoSightsLogged, adsLogged2;
+    void AdsPlace()
+    {
+        if (!rigBaseReady || rifleBody == null || camT == null) return;
+        // the base first, every frame: the measurement below is of the rig as the clips posed it, not of
+        // last frame's correction
+        transform.localPosition = rigBasePos;
+        transform.localRotation = rigBaseRot;
+        // the world rotation that base actually is, read off the transform rather than rebuilt from the
+        // camera: whatever the rig is parented to, this is the pose the corrections start from
+        Quaternion baseWorld = transform.rotation;
+        if (!sightsBound)
+        {
+            if (!adsNoSightsLogged) { adsNoSightsLogged = true; Log("HANDS: ADS off, the sights never bound so there is no sight line to aim down"); }
+            return;
+        }
+        float a = Mathf.Clamp01(aim);
+        Vector3 rearHip = camT.InverseTransformPoint(rifleBody.TransformPoint(rearLocal));
+        if (a < 0.05f)
+        {
+            // the hip numbers are followed, not frozen: the clip poses the rifle every frame, and the aim
+            // pose has to be measured against the pose that is really on screen
+            float k = 1f - Mathf.Exp(-6f * Time.deltaTime);
+            if (hipRearZ < 0f) { hipRearZ = rearHip.z; hipRearX = rearHip.x; hipRearY = rearHip.y; }
+            else
+            {
+                hipRearZ = Mathf.Lerp(hipRearZ, rearHip.z, k);
+                hipRearX = Mathf.Lerp(hipRearX, rearHip.x, k);
+                hipRearY = Mathf.Lerp(hipRearY, rearHip.y, k);
+            }
+        }
+        // a build that starts already aiming never sees the hip, so the first frame seeds the numbers from
+        // wherever the rifle is instead of leaving the aim pose waiting for a hip pose that never comes
+        if (hipRearZ < 0f) { hipRearZ = Mathf.Max(0.05f, rearHip.z); hipRearX = rearHip.x; hipRearY = rearHip.y; }
+        if (a <= 0.002f) return;
+        // THE AIM DISTANCE IS A RATIO OF THIS RIG'S OWN, NOT A COPIED NUMBER. The rebuilt rig's 0.24 m of
+        // 0.40 m belongs to a rig drawn at 0.35 scale; this one is drawn at whatever the model ships with,
+        // so the same ratio is applied to the distance this rig actually has.
+        float adsZ = Mathf.Clamp(hipRearZ * 0.6f, 0.14f, 0.9f);
+        Vector3 target = new Vector3(Mathf.Lerp(hipRearX, 0f, a), Mathf.Lerp(hipRearY, -0.004f, a),
+                                     Mathf.Lerp(hipRearZ, adsZ, a));
+        // 1. THE BORE ON THE CAMERA AXIS AND THE TOP SQUARE TO IT, as one exact rotation. Both sight points
+        // sit the same distance above the bore, so a bore on the camera axis puts the front post on the same
+        // line as the rear notch: that line is what looking through the sights means.
+        Quaternion turn = Quaternion.identity;
+        Vector3 bore = rifleBody.TransformDirection(rifLocalFwd);
+        float off = Vector3.Angle(bore, camT.forward);
+        if (off > 0.01f) turn = Quaternion.FromToRotation(bore, camT.forward);
+        Vector3 upCam = camT.InverseTransformDirection(turn * rifleBody.TransformDirection(rifLocalUp));
+        float roll = Mathf.Atan2(upCam.x, upCam.y) * Mathf.Rad2Deg;
+        if (Mathf.Abs(roll) > 0.01f) turn = Quaternion.AngleAxis(-roll, camT.forward) * turn;
+        // turned about the receiver, not about the rig origin, so the sight moves along an arc instead of
+        // being thrown sideways by a rotation about a point half a metre away
+        Vector3 pivot = rifleBody.position;
+        transform.rotation = Quaternion.Slerp(baseWorld, turn * baseWorld, a);
+        transform.position += pivot - rifleBody.position;
+        // 2. THE REAR SIGHT ON THE EYE LINE FOR THIS AIM
+        Vector3 now = camT.InverseTransformPoint(rifleBody.TransformPoint(rearLocal));
+        Vector3 err = camT.TransformVector(target - now);
+        Vector3 errCam = camT.InverseTransformVector(err);
+        errCam.z = Mathf.Clamp(errCam.z, -0.5f, 0.5f);   // the whole hip-to-sight move, never a runaway
+        err = camT.TransformVector(errCam);
+        if (err.magnitude > PlaceDeadM) transform.position += err;
+        // the numbers, once, so the next build answers "does it line up" with a measurement: the bore angle
+        // it had to correct, the rear sight it landed on against the one it aimed for, and where the front
+        // post ended up. A front post on the same camera-space y as the rear notch is a lined-up sight.
+        if (!adsLogged2 && a > 0.95f)
+        {
+            adsLogged2 = true;
+            Vector3 now2 = camT.InverseTransformPoint(rifleBody.TransformPoint(rearLocal));
+            Vector3 frontNow = camT.InverseTransformPoint(rifleBody.TransformPoint(frontLocal));
+            Log("HANDS: ADS placement, bore was " + off.ToString("F1") + " deg off the camera axis, rear sight at "
+                + now2.ToString("F3") + " (target " + target.ToString("F3") + "), front post at "
+                + frontNow.ToString("F3") + ", hip distance " + hipRearZ.ToString("F3") + " m, aim distance "
+                + adsZ.ToString("F3") + " m");
+        }
+    }
+
     // THE ONE THING THE GAME ADDS TO THE RIG TEST RIG. Aiming narrows the camera's field of view and the
     // model hangs under that camera, so without this the weapon grows on screen as the world zooms. It is one
     // scale on the rig root, tan(fov/2)/tan(base/2), and it is not a re-rig: the model inside is untouched.
@@ -1703,7 +1800,9 @@ public class HandsRig : MonoBehaviour
         // bob: two steps per stride, up and down plus a little side to side
         float amp = Mathf.Lerp(0.006f, 0.016f, run) * walk;
         float ph = mtPhase * Mathf.PI * 2f;
-        float k0 = MotionScale;
+        // WITH THE AIM DOWN THE SAME MOTION IS DAMPED, NOT REMOVED: a sight that is perfectly still reads as
+        // a camera, and a sight that swings with the walk is not aimed. mtAim is the game's own aim amount.
+        float k0 = MotionScale * Mathf.Lerp(1f, 0.45f, Mathf.Clamp01(mtAim));
         amp *= k0;
         Vector3 bob = new Vector3(Mathf.Sin(ph) * amp * 0.55f, -Mathf.Abs(Mathf.Sin(ph)) * amp, 0f);
         bobNow = bob.y;
@@ -1719,8 +1818,12 @@ public class HandsRig : MonoBehaviour
         sway = Vector3.Lerp(sway, new Vector3(-dAim * 0.02f, -Mathf.Abs(dAim) * 0.008f, 0f), 1f - Mathf.Exp(-9f * dt));
         // the reload dips the weapon out of the sight line and back
         float dip = mtReload > 0f ? Mathf.Sin(Mathf.Clamp01(mtReload) * Mathf.PI) * 0.03f : 0f;
-        transform.localPosition = rigBasePos + bob + sway * k0 + new Vector3(0f, (breath - dip) * k0, -recoil * 0.013f * k0);
-        transform.localRotation = rigBaseRot * Quaternion.Euler(-recoil * 6.5f * k0, sway.x * 180f * k0, (sway.x * 260f + bob.x * 120f) * k0);
+        // ADDED ON TOP OF THE POSE THAT IS ALREADY THERE, not written from the base: AdsPlace puts the rig on
+        // the sight line before this runs, and writing rigBasePos here would throw that away every frame.
+        // With the aim down, the same sway and bob are damped rather than removed, so a held sight still reads
+        // as a weapon held by a man.
+        transform.localPosition += bob + sway * k0 + new Vector3(0f, (breath - dip) * k0, -recoil * 0.013f * k0);
+        transform.localRotation *= Quaternion.Euler(-recoil * 6.5f * k0, sway.x * 180f * k0, (sway.x * 260f + bob.x * 120f) * k0);
     }
 
     void CheckDrawnSize()
