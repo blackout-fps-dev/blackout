@@ -1915,6 +1915,11 @@ public partial class FpsGame : MonoBehaviour
     // frame. Where he appears and when is the deployment queue's decision now.
     void ReviveEnemy(Enemy e)
     {
+        // A MAN WITH NO TRANSFORM CANNOT BE REVIVED. The body is destroyed when a squad is rebuilt and the
+        // roster can still hold the entry for a frame, and this method dereferenced e.t on its first line:
+        // that is the repeating "ReviveEnemy: NullReferenceException" in the log. Nothing to revive is not
+        // an error, so it returns.
+        if (e == null || e.t == null) return;
         e.hp = e.maxHp; e.alert = false; e.deadT = 0; e.lastPos = e.t.position;
         Debug.Log("ENEMY revive " + (e.t != null ? e.t.name : "?") + " hp=" + e.hp.ToString("0") + " maxHp=" + e.maxHp.ToString("0"));
         e.gy = e.t.position.y; e.snap = true; e.navTo = -1; e.stepAcc = 0f;
@@ -1926,7 +1931,7 @@ public partial class FpsGame : MonoBehaviour
         e.wantCover = false; e.peek = Vector3.zero; e.lookAt = e.t.position;
         e.post = Vector3.zero; e.postFace = Vector3.zero; e.guardEngaged = false; e.indoorOut = false;
         e.doorSeen = 0; e.guardSayT = 0f; e.guardPoll = 0f; e.shotAtT = -99f;
-        foreach (var r in e.rs) r.enabled = true;
+        if (e.rs != null) foreach (var r in e.rs) { if (r != null) r.enabled = true; }
         if (e.h != null) { e.h.Revive(); }
         if (e.col != null) e.col.enabled = true; if (e.hcol != null) e.hcol.enabled = true;
         // off the field, and due back no earlier than the reinforcement delay plus his own jitter, so
