@@ -992,9 +992,14 @@ public class HandsRig : MonoBehaviour
                 float offAxis = (supportLocal - onAxis).magnitude;
                 if (offAxis > 0.25f)
                 {
-                    supportLocal = onAxis;
+                    // AND UNDER THE BARREL, NOT ON ITS CENTRE LINE. A support hand wraps the handguard
+                    // from below, so the fallback point is dropped by the handguard's radius along the
+                    // rifle's own down axis. On the axis itself the solve pulled the arm into the barrel
+                    // and the hand read as open air beside the gun.
+                    Vector3 upLocalNow = rifleBody.InverseTransformDirection(up0).normalized;
+                    supportLocal = onAxis - upLocalNow * 0.045f;
                     Log("HANDS: authored left grip off the barrel by " + offAxis.ToString("F2")
-                        + " m, using the handguard point instead");
+                        + " m, using the handguard point instead, 0.045 m under the bore");
                 }
             }
             Log("HANDS: support grip " + supportLocal.ToString("F3") + " in rifle space");
