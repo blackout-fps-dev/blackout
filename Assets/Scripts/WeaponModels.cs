@@ -124,7 +124,18 @@ public static class WeaponModels
                     Debug.LogWarning("WEAPONMODEL: " + LastError + " (" + uri + ")");
                     return;
                 }
-                byte[] bytes = req.downloadHandler.data;
+                // A SUCCESSFUL REQUEST CAN STILL HAND BACK NOTHING. A jar entry that reads back empty comes
+                // through as Success with no data, and Load(null) throws ArgumentNullException: that is the
+                // crash he saw, with 'Parameter name: data'. Nothing here may throw: a weapon whose model
+                // will not load is a weapon drawn with the built mesh.
+                byte[] bytes = req.downloadHandler != null ? req.downloadHandler.data : null;
+                if (bytes == null || bytes.Length == 0)
+                {
+                    LastError = id + ": the file read back " + (bytes == null ? "null" : "0 bytes");
+                    failedUntil[id] = Time.realtimeSinceStartup + FailBackoff;
+                    Debug.LogWarning("WEAPONMODEL: " + LastError + " (" + uri + ")");
+                    return;
+                }
                 var gltf = new GLTFast.GltfImport();
                 bool ok = await gltf.Load(bytes);
                 if (!ok)
@@ -168,6 +179,18 @@ public static class WeaponModels
     {
         Entry held;
         if (id == null || !cache.TryGetValue(id, out held)) return null;
+        // AN ENTRY WITH NO PREFAB IS NOT A MODEL. Evict disposes a GltfImport and can leave its entry behind
+        // for a frame, and Instantiate on a null original throws ArgumentNullException out of this method and
+        // up through BuildPlayer, which is a BOOT ERROR instead of a weapon drawn with the built mesh. The
+        // entry is dropped here and the caller falls back the way it does for a model that has not loaded.
+        if (held == null || held.prefab == null)
+        {
+            cache.Remove(id);
+            failedUntil[id] = Time.realtimeSinceStartup + FailBackoff;
+            LastError = id + ": the cache held no prefab";
+            Debug.LogWarning("WEAPONMODEL: " + LastError);
+            return null;
+        }
         // THE REFERENCE IS TAKEN BEFORE TOUCH. Touch runs Evict, and Evict picks the oldest entry with no
         // references; taking the reference afterwards leaves a window where this very model still reads
         // as unheld and can be disposed between the Instantiate and the refs++, which puts the copy on
