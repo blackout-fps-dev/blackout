@@ -1,28 +1,30 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// PERF LAB: the four effects we called impossible, in one room, as switches, with a counter.
+// PERF LAB: the effects we called impossible, in one room, as switches, with a counter.
 //
 // This is not the game. It is its own package (com.sostawy.perflab), its own scene and its own room: the
-// same floor, the same camera, the same six soldiers, and four things that can each be turned on and off.
+// same floor, the same camera, the same six soldiers, and six things that can each be turned on and off.
 // The point is not that it looks good. The point is that "wet ground" or "twelve pedestrians" becomes two
 // numbers - the average and the worst frame with it on, next to the same two with it off - and a decision
-// that is made on evidence instead of on a guess.
+// made on evidence instead of on a guess.
 //
-// The four, exactly as he described them:
-//   1 WET GROUND   a flipped, blurred, faded copy of the signs and the lamp pools under the floor. Not a
-//                  reflection probe, not a real reflection: a picture of the light under the stone.
-//   2 BAKED LIGHT  every lamp but two off, ambient and probe light carrying the room, so the map pays for
-//                  no dynamic light and the men are lit from probes.
-//   3 SHAFTS       additive cone cards under the lamps, using the project's own Blackout/ShaftCard shader.
-//                  No volumetric pass, no raymarch.
-//   4 CROWD        twelve pedestrians: six full skinned bodies near, six instanced billboards far.
+//   1 WET GROUND   flipped, stretched, faded copies of the signs and the lamp pools under the floor, and
+//                  the stone turned glossy. The cheap fallback, not a reflection.
+//   2 BAKED LIGHT  every lamp but two off, ambient and a probe grid carrying the room, the men on probes.
+//   3 SHAFTS       additive cone cards under the lamps. No volumetric pass, no raymarch.
+//   4 CROWD        six full skinned pedestrians near, six instanced billboards far, one draw call for those.
+//   5 MIRROR       the real one: the scene rendered a second time into a half-resolution texture, reflected
+//                  about the floor, refreshed every other frame, characters left out of it.
+//   6 DOF          quarter-resolution depth blur, meant to be on while the camera is still and off while
+//                  it moves, so both states are measured.
 //
-// MEASURE runs them one at a time and prints a table: baseline, each effect alone, and the end state.
+// MEASURE runs itself and prints a table: a baseline, then each effect alone, then the two depth-of-field
+// states. Average and worst frame, and the draw calls, for every one.
 public class PerfLab : MonoBehaviour
 {
-    const int Effects = 4;
-    static readonly string[] EffectName = { "WET GROUND", "BAKED LIGHT", "LIGHT SHAFTS", "CROWD 12" };
+    const int Effects = 6;
+    static readonly string[] EffectName = { "WET GROUND", "BAKED LIGHT", "LIGHT SHAFTS", "CROWD 12", "MIRROR", "DOF" };
     readonly bool[] on = new bool[Effects];
 
     // the room
@@ -32,8 +34,8 @@ public class PerfLab : MonoBehaviour
     readonly List<Transform> pools = new List<Transform>();
     readonly List<Transform> signs = new List<Transform>();
     readonly List<Transform> crates = new List<Transform>();
-    Transform floor;
     Material floorMat, stoneMat, signMat, poolMat, mirrorMat, shaftMat;
+    Transform floor;
 
     // the men
     readonly List<Human> men = new List<Human>();
@@ -42,17 +44,37 @@ public class PerfLab : MonoBehaviour
     Mesh billboardMesh;
     Material billboardMat;
     readonly List<Matrix4x4> billboardMats = new List<Matrix4x4>();
+    const int CharacterLayer = 8;
+    // the floor and the reflection plane are invisible to the mirror camera: from under the floor it would
+    // otherwise be looking at the underside of the floor and nothing else
+    const int MirrorExcludeLayer = 9;
 
     Camera cam;
     Transform camRoot;
     float spin;
 
+    // the true mirror
+    Camera mirrorCam;
+    RenderTexture mirrorRT;
+    Material mirrorPlaneMat;
+    Transform mirrorPlane;
+    int mirrorFrames;
+
+    // depth of field
+    Material blurMat, dofMat;
+    RenderTexture blurRT;
+    bool moving;
+
     // the counter
     float fpsAvg = 60f, fpsWorst = 0f, windowTime, windowSum, windowFrames, windowWorst;
+    int drawCalls = -1;
+    Unity.Profiling.ProfilerRecorder dcRecorder;
     readonly List<string> report = new List<string>();
     bool measuring;
     int measureStep = -1;
     float measureUntil;
+    readonly List<string> planName = new List<string>();
+    readonly List<System.Action> planApply = new List<System.Action>();
 
     void Start()
     {
@@ -63,19 +85,23 @@ public class PerfLab : MonoBehaviour
         Screen.autorotateToLandscapeRight = true;
         Screen.orientation = ScreenOrientation.LandscapeLeft;
         QualitySettings.vSyncCount = 0;
+        try { dcRecorder = Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Render, "Draw Calls Count"); }
+        catch (System.Exception) { }
 
         BuildRoom();
         BuildMen();
         BuildCrowd();
+        BuildMirror();
+        BuildDof();
         ApplyAll();
+        BuildPlan();
 
         Debug.Log("PERFLAB: room " + Screen.width + "x" + Screen.height + " men " + men.Count
-                  + " lamps " + lamps.Count + " effects " + Effects);
-        // the run starts itself: a first warm-up, then each effect measured on its own
+                  + " lamps " + lamps.Count + " effects " + Effects + " plan " + planName.Count);
         measuring = true;
         measureStep = -1;
         measureUntil = Time.realtimeSinceStartup + 4f;
-        report.Add("warm-up, 4 s");
+        report.Add("warm-up 4 s");
     }
 
     // ---------------------------------------------------------------- the room
@@ -99,8 +125,8 @@ public class PerfLab : MonoBehaviour
         sun.transform.rotation = Quaternion.Euler(48f, 35f, 0f);
         sun.shadows = LightShadows.Soft;
 
-        // the camera stands still: the same camera for every measurement, which is the only way two
-        // numbers can be compared
+        // the camera stands still unless the plan says otherwise: the same camera for every measurement is
+        // the only way two numbers can be compared
         camRoot = new GameObject("Cam").transform;
         camRoot.position = new Vector3(0f, 1.7f, -9f);
         camRoot.rotation = Quaternion.Euler(6f, 0f, 0f);
@@ -113,25 +139,22 @@ public class PerfLab : MonoBehaviour
         camRoot.gameObject.tag = "MainCamera";
         camRoot.gameObject.AddComponent<AudioListener>();
 
-        // floor and walls: one box each, so the room is the same shape in every build
-        floor = Floor("Floor", new Vector3(0f, 0f, 0f), new Vector3(30f, 0.4f, 34f), stoneMat);
-        Wall(new Vector3(0f, 3f, 17f), new Vector3(30f, 6f, 0.4f));
-        Wall(new Vector3(-15f, 3f, 0f), new Vector3(0.4f, 6f, 34f));
-        Wall(new Vector3(15f, 3f, 0f), new Vector3(0.4f, 6f, 34f));
-        Wall(new Vector3(0f, 3f, -17f), new Vector3(30f, 6f, 0.4f));
+        floor = Box("Floor", new Vector3(0f, 0f, 0f), new Vector3(30f, 0.4f, 34f), stoneMat);
+        floor.gameObject.layer = MirrorExcludeLayer;
+        Box("WallN", new Vector3(0f, 3f, 17f), new Vector3(30f, 6f, 0.4f), stoneMat);
+        Box("WallW", new Vector3(-15f, 3f, 0f), new Vector3(0.4f, 6f, 34f), stoneMat);
+        Box("WallE", new Vector3(15f, 3f, 0f), new Vector3(0.4f, 6f, 34f), stoneMat);
+        Box("WallS", new Vector3(0f, 3f, -17f), new Vector3(30f, 6f, 0.4f), stoneMat);
 
-        // crates: the silhouette the room is read by, and something for the shadows to land on
         var rng = new System.Random(7);
         for (int i = 0; i < 10; i++)
         {
             float x = (float)(rng.NextDouble() * 22.0 - 11.0);
             float z = (float)(rng.NextDouble() * 22.0 - 4.0);
             float h = 0.8f + (float)rng.NextDouble() * 1.6f;
-            var c = Box("Crate" + i, new Vector3(x, h * 0.5f, z), new Vector3(1.6f, h, 1.6f), stoneMat);
-            crates.Add(c);
+            crates.Add(Box("Crate" + i, new Vector3(x, h * 0.5f, z), new Vector3(1.6f, h, 1.6f), stoneMat));
         }
 
-        // four lamps over the floor, each with a pool of light painted on the stone and a sign on a wall
         for (int i = 0; i < 4; i++)
         {
             var p = new Vector3(-9f + i * 6f, 0f, 2f + (i % 2) * 6f);
@@ -143,18 +166,12 @@ public class PerfLab : MonoBehaviour
             l.shadows = LightShadows.Soft;
             l.transform.position = p + new Vector3(0f, 4.2f, 0f);
             lamps.Add(l);
-
-            var pool = Quad("Pool" + i, p + new Vector3(0f, 0.22f, 0f), Quaternion.Euler(90f, 0f, 0f), new Vector3(7f, 7f, 1f), poolMat);
-            pools.Add(pool);
+            pools.Add(Quad("Pool" + i, p + new Vector3(0f, 0.22f, 0f), Quaternion.Euler(90f, 0f, 0f), new Vector3(7f, 7f, 1f), poolMat));
         }
         for (int i = 0; i < 3; i++)
-        {
-            var s = Quad("Sign" + i, new Vector3(-6f + i * 6f, 3.2f, 16.6f), Quaternion.identity, new Vector3(3.2f, 1.2f, 1f), signMat);
-            signs.Add(s);
-        }
+            signs.Add(Quad("Sign" + i, new Vector3(-6f + i * 6f, 3.2f, 16.6f), Quaternion.identity, new Vector3(3.2f, 1.2f, 1f), signMat));
 
-        // THE PROBES: with the lamps baked away the men have to be lit by something, and a probe grid is
-        // that something. Three by three by two, at head height and at chest height.
+        // THE PROBES: with the lamps baked away the men are lit by these, which is the whole point of 2
         var probeGo = new GameObject("Probes");
         var group = probeGo.AddComponent<LightProbeGroup>();
         var positions = new List<Vector3>();
@@ -168,9 +185,8 @@ public class PerfLab : MonoBehaviour
         BuildShafts();
     }
 
-    // 1 WET GROUND: the light, mirrored under the stone. A copy of each sign and each pool, flipped
-    // through the floor plane, made bigger and fainter so it reads as a blur rather than as a second
-    // sign, and drawn under the floor. Nothing is reflected: it is a picture of the light on the ground.
+    // 1 WET GROUND: the light, mirrored under the stone. A copy of each sign and each pool, flipped through
+    // the floor plane, made bigger and fainter so it reads as a blur rather than as a second sign.
     void BuildMirrors()
     {
         var root = new GameObject("WetMirrors").transform;
@@ -186,14 +202,13 @@ public class PerfLab : MonoBehaviour
         go.name = src.name + "_Mirror";
         var p = src.position; p.y = -p.y;
         go.transform.position = p;
-        // a flip through the floor, then a stretch: a stretched copy is a cheap blur
         go.transform.rotation = src.rotation;
         go.transform.localScale = new Vector3(src.localScale.x * spread, src.localScale.y * spread, src.localScale.z);
         var r = go.GetComponent<Renderer>();
         if (r != null) { r.sharedMaterial = mirrorMat; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false; }
     }
 
-    // 3 SHAFTS: an additive cone of light under each lamp, the project's own shaft shader, no volumetrics.
+    // 3 SHAFTS: an additive cone card under each lamp, no volumetrics
     void BuildShafts()
     {
         var root = new GameObject("Shafts").transform;
@@ -203,16 +218,66 @@ public class PerfLab : MonoBehaviour
             var go = new GameObject("ShaftCard");
             go.transform.SetParent(root, false);
             go.transform.position = l.transform.position + new Vector3(0f, -1.9f, 0f);
-            go.transform.rotation = Quaternion.identity;
             go.transform.localScale = new Vector3(5.5f, 4.6f, 1f);
-            var mf = go.AddComponent<MeshFilter>();
-            mf.sharedMesh = QuadMesh();
+            go.AddComponent<MeshFilter>().sharedMesh = QuadMesh();
             var mr = go.AddComponent<MeshRenderer>();
             mr.sharedMaterial = shaftMat;
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             mr.receiveShadows = false;
         }
         root.gameObject.SetActive(false);
+    }
+
+    // 5 MIRROR: a second camera under the floor, half resolution, refreshed every other frame, characters
+    // left out of its mask. The texture it renders is drawn on a plane just above the stone.
+    void BuildMirror()
+    {
+        int w = Mathf.Max(320, Screen.width / 2), h = Mathf.Max(180, Screen.height / 2);
+        mirrorRT = new RenderTexture(w, h, 16, RenderTextureFormat.Default);
+        mirrorRT.name = "PerfLabMirror";
+        mirrorRT.Create();
+
+        var go = new GameObject("MirrorCam");
+        mirrorCam = go.AddComponent<Camera>();
+        mirrorCam.enabled = false;                     // rendered by hand, on its own schedule
+        mirrorCam.clearFlags = CameraClearFlags.SolidColor;
+        mirrorCam.backgroundColor = new Color(0.03f, 0.035f, 0.05f);
+        mirrorCam.fieldOfView = cam.fieldOfView;
+        mirrorCam.nearClipPlane = 0.05f;
+        mirrorCam.farClipPlane = 140f;
+        mirrorCam.targetTexture = mirrorRT;
+        // large structures, signs and lights only: the men are the expensive part and a reflection of a
+        // man in wet stone is not what sells the effect
+        mirrorCam.cullingMask = ~((1 << CharacterLayer) | (1 << MirrorExcludeLayer));
+        mirrorCam.depthTextureMode = DepthTextureMode.None;
+        mirrorCam.allowHDR = false;
+        mirrorCam.allowMSAA = false;
+
+        var sh = Shader.Find("Blackout/PerfLabMirrorPlane");
+        if (sh == null) sh = Shader.Find("Unlit/Texture");
+        if (sh == null) sh = Shader.Find("Sprites/Default");
+        mirrorPlaneMat = new Material(sh);
+        if (mirrorPlaneMat.HasProperty("_MainTex")) mirrorPlaneMat.SetTexture("_MainTex", mirrorRT);
+        if (mirrorPlaneMat.HasProperty("_Fade")) mirrorPlaneMat.SetFloat("_Fade", 0.42f);
+        if (mirrorPlaneMat.HasProperty("_Color")) mirrorPlaneMat.color = new Color(1f, 1f, 1f, 0.42f);
+        mirrorPlane = Quad("MirrorPlane", new Vector3(0f, 0.24f, 0f), Quaternion.Euler(90f, 0f, 0f), new Vector3(30f, 34f, 1f), mirrorPlaneMat);
+        mirrorPlane.gameObject.layer = MirrorExcludeLayer;
+        mirrorPlane.gameObject.SetActive(false);
+        Debug.Log("PERFLAB: mirror texture " + w + "x" + h + " (half of " + Screen.width + "x" + Screen.height + "), every other frame");
+    }
+
+    // 6 DOF
+    void BuildDof()
+    {
+        var b = Shader.Find("Blackout/PerfLabBlur");
+        var d = Shader.Find("Blackout/PerfLabDof");
+        if (b == null || d == null)
+        {
+            Debug.LogWarning("PERFLAB: depth of field shaders missing, the toggle will do nothing");
+            return;
+        }
+        blurMat = new Material(b);
+        dofMat = new Material(d);
     }
 
     // ---------------------------------------------------------------- the men
@@ -236,20 +301,19 @@ public class PerfLab : MonoBehaviour
             h.speedBlend = true;
             h.dirBlend = true;
             h.faceVelocity = true;
+            SetLayer(root, CharacterLayer);
             men.Add(h);
             menRoots.Add(root);
         }
-        Debug.Log("PERFLAB: men " + men.Count + " of 6");
+        Debug.Log("PERFLAB: men " + men.Count + " of 6 on layer " + CharacterLayer);
     }
 
-    // 4 CROWD: six full bodies near the camera and six billboards far off. The far ones are drawn with
-    // Graphics.DrawMeshInstanced, one call for all six: that is the whole point of the toggle.
+    // 4 CROWD: six full bodies near and six instanced billboards far, one draw call for the far ones
     void BuildCrowd()
     {
         var body = Resources.Load<Material>("FpsMats/CharBody");
         var eyes = Resources.Load<Material>("FpsMats/CharEyes");
         var brow = Resources.Load<Material>("FpsMats/CharBrow");
-        var gun = Resources.Load<GameObject>("Models/Guns/M4A1");
         var tint = new Color(0.36f, 0.34f, 0.30f);
         var nearRoot = new GameObject("CrowdNear").transform;
         for (int i = 0; i < 6; i++)
@@ -263,8 +327,9 @@ public class PerfLab : MonoBehaviour
             if (h == null || !h.ok) continue;
             h.speedBlend = true;
             h.dirBlend = true;
+            SetLayer(root, CharacterLayer);
             crowdNear.Add(root);
-            men.Add(h);              // the same tick drives them, so the crowd costs what it costs
+            men.Add(h);
             menRoots.Add(root);
         }
         billboardMesh = QuadMesh();
@@ -273,24 +338,32 @@ public class PerfLab : MonoBehaviour
         Debug.Log("PERFLAB: crowd near " + crowdNear.Count + " full, 6 instanced far");
     }
 
+    static void SetLayer(Transform t, int layer)
+    {
+        foreach (var x in t.GetComponentsInChildren<Transform>(true)) x.gameObject.layer = layer;
+    }
+
     // ---------------------------------------------------------------- toggles
     void ApplyAll()
     {
-        // 1 wet ground: the mirrors come on and the stone itself turns glossy, which is half of the look
-        // and costs nothing: one material swap, not a reflection
+        // 1 wet ground
         if (mirrors.Count > 0) mirrors[0].gameObject.SetActive(on[0]);
         if (floor != null)
         {
             var fr = floor.GetComponent<Renderer>();
             if (fr != null) fr.sharedMaterial = on[0] ? floorMat : stoneMat;
         }
-        // 2 baked light: two lamps left burning, ambient carrying the room, the men on probes
+        // 2 baked light
         for (int i = 0; i < lamps.Count; i++) lamps[i].enabled = on[1] ? (i < 2) : true;
         RenderSettings.ambientLight = on[1] ? new Color(0.26f, 0.27f, 0.31f) : new Color(0.12f, 0.13f, 0.16f);
         // 3 shafts
         if (shafts.Count > 0) shafts[0].gameObject.SetActive(on[2]);
         // 4 crowd
         if (crowdNear.Count > 0) crowdNear[0].parent.gameObject.SetActive(on[3]);
+        // 5 mirror
+        if (mirrorPlane != null) mirrorPlane.gameObject.SetActive(on[4]);
+        // 6 depth of field: the depth buffer is only paid for while it is on
+        if (cam != null) cam.depthTextureMode = on[5] ? DepthTextureMode.Depth : DepthTextureMode.None;
     }
 
     void Toggle(int i)
@@ -298,9 +371,43 @@ public class PerfLab : MonoBehaviour
         on[i] = !on[i];
         ApplyAll();
         Debug.Log("PERFLAB: " + EffectName[i] + (on[i] ? " on" : " off"));
-        // a manual flip starts its own measurement window, so a number is never read off a state that
-        // had a second to settle
+        ResetWindow();
+    }
+
+    void ResetWindow()
+    {
         windowSum = 0f; windowFrames = 0f; windowWorst = 0f; windowTime = 0f;
+    }
+
+    // ---------------------------------------------------------------- the plan
+    void BuildPlan()
+    {
+        planName.Clear(); planApply.Clear();
+        Plan("baseline", () => All(false));
+        for (int i = 0; i < 4; i++)
+        {
+            int k = i;
+            Plan(EffectName[i], () => { All(false); on[k] = true; });
+        }
+        Plan("MIRROR half, every 2nd", () => { All(false); on[4] = true; });
+        Plan("MIRROR + WET together", () => { All(false); on[0] = true; on[4] = true; });
+        Plan("DOF still", () => { All(false); moving = false; on[5] = true; });
+        Plan("camera MOVING, no dof", () => { All(false); moving = true; });
+        Plan("camera MOVING, dof on", () => { All(false); moving = true; on[5] = true; });
+        Plan("all six on", () => { All(true); moving = true; });
+    }
+
+    void Plan(string name, System.Action apply)
+    {
+        planName.Add(name);
+        planApply.Add(apply);
+    }
+
+    void All(bool v)
+    {
+        for (int i = 0; i < Effects; i++) on[i] = v;
+        if (!v) moving = false;
+        ApplyAll();
     }
 
     // ---------------------------------------------------------------- the counter
@@ -315,11 +422,23 @@ public class PerfLab : MonoBehaviour
         {
             fpsAvg = windowFrames > 0f ? (1000f / (windowSum / windowFrames)) : 0f;
             fpsWorst = windowWorst > 0f ? (1000f / windowWorst) : 0f;
-            windowTime = 0f; windowSum = 0f; windowFrames = 0f; windowWorst = 0f;
+            try { if (dcRecorder.Valid) drawCalls = (int)dcRecorder.LastValue; } catch (System.Exception) { }
+            ResetWindow();
         }
 
-        // the men walk a circle, so the animation cost is the same in every state
         spin += dt;
+        if (moving)
+        {
+            // the same walk for the moving state, so "still" and "running" differ by the camera alone
+            camRoot.position = new Vector3(Mathf.Sin(spin * 0.9f) * 3.5f, 1.7f + Mathf.Sin(spin * 2.1f) * 0.05f, -9f + Mathf.Cos(spin * 0.9f) * 1.2f);
+            camRoot.rotation = Quaternion.Euler(6f + Mathf.Sin(spin * 1.7f) * 2f, Mathf.Sin(spin * 0.6f) * 18f, 0f);
+        }
+        else
+        {
+            camRoot.position = new Vector3(0f, 1.7f, -9f);
+            camRoot.rotation = Quaternion.Euler(6f, 0f, 0f);
+        }
+
         for (int i = 0; i < menRoots.Count; i++)
         {
             var r = menRoots[i];
@@ -336,7 +455,8 @@ public class PerfLab : MonoBehaviour
             try { men[i].Tick(dt); } catch (System.Exception) { }
         }
 
-        // the far crowd, one instanced call
+        if (on[4] && mirrorCam != null) RenderMirror();
+
         if (on[3] && billboardMesh != null && billboardMat != null)
         {
             billboardMats.Clear();
@@ -349,30 +469,57 @@ public class PerfLab : MonoBehaviour
             Graphics.DrawMeshInstanced(billboardMesh, 0, billboardMat, billboardMats);
         }
 
-        // the automatic run: warm-up, then each effect measured alone for eight seconds
         if (!measuring) return;
         if (Time.realtimeSinceStartup < measureUntil) return;
-        if (measureStep >= 0)
+        if (measureStep >= 0 && measureStep < planName.Count)
         {
-            report.Add(EffectName[measureStep] + " " + (on[measureStep] ? "ON " : "OFF") + "  avg "
-                       + fpsAvg.ToString("F1") + "  worst " + fpsWorst.ToString("F1"));
+            report.Add(planName[measureStep] + "  avg " + fpsAvg.ToString("F1") + "  worst " + fpsWorst.ToString("F1")
+                       + "  dc " + drawCalls);
             Debug.Log("PERFLAB RESULT " + report[report.Count - 1]);
-            on[measureStep] = false;                 // back to the baseline before the next one
-            ApplyAll();
         }
         measureStep++;
-        if (measureStep >= Effects)
+        if (measureStep >= planName.Count)
         {
             measuring = false;
+            All(false);
             Debug.Log("PERFLAB DONE\n" + string.Join("\n", report.ToArray()));
             return;
         }
-        on[measureStep] = true;                      // each effect alone, on top of the baseline
-        ApplyAll();
+        planApply[measureStep]();
+        ResetWindow();
         measureUntil = Time.realtimeSinceStartup + 8f;
-        report.Add("baseline before " + EffectName[measureStep] + "  avg " + fpsAvg.ToString("F1")
-                   + "  worst " + fpsWorst.ToString("F1"));
-        Debug.Log("PERFLAB RESULT " + report[report.Count - 1]);
+    }
+
+    // the reflection: mirrored camera, mirrored view, half resolution, every other frame
+    void RenderMirror()
+    {
+        mirrorFrames++;
+        if ((mirrorFrames & 1) == 1) return;          // every other frame, as asked
+        var p = camRoot.position;
+        var f = camRoot.forward;
+        var u = camRoot.up;
+        mirrorCam.transform.position = new Vector3(p.x, -p.y, p.z);
+        mirrorCam.transform.rotation = Quaternion.LookRotation(new Vector3(f.x, -f.y, f.z), new Vector3(u.x, -u.y, u.z));
+        mirrorCam.fieldOfView = cam.fieldOfView;
+        mirrorCam.Render();
+    }
+
+    // 6 DOF: quarter-resolution blur, mixed by depth
+    void OnRenderImage(RenderTexture src, RenderTexture dst)
+    {
+        if (!on[5] || blurMat == null || dofMat == null) { Graphics.Blit(src, dst); return; }
+        int w = Mathf.Max(64, src.width / 4), h = Mathf.Max(36, src.height / 4);
+        if (blurRT == null || blurRT.width != w || blurRT.height != h)
+        {
+            if (blurRT != null) { blurRT.Release(); Destroy(blurRT); }
+            blurRT = new RenderTexture(w, h, 0, RenderTextureFormat.Default);
+            blurRT.Create();
+        }
+        Graphics.Blit(src, blurRT, blurMat);
+        dofMat.SetTexture("_BlurTex", blurRT);
+        dofMat.SetFloat("_Focus", 6f);
+        dofMat.SetFloat("_Range", 45f);
+        Graphics.Blit(src, dst, dofMat);
     }
 
     // ---------------------------------------------------------------- the screen
@@ -380,33 +527,33 @@ public class PerfLab : MonoBehaviour
     {
         float W = Screen.width, H = Screen.height;
         var style = new GUIStyle(GUI.skin.label);
-        style.fontSize = Mathf.RoundToInt(H * 0.030f);
+        style.fontSize = Mathf.RoundToInt(H * 0.028f);
         style.normal.textColor = Color.white;
         GUI.color = new Color(0f, 0f, 0f, 0.62f);
-        GUI.DrawTexture(new Rect(0f, 0f, W, H * 0.30f), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(0f, 0f, W, H * 0.42f), Texture2D.whiteTexture);
         GUI.color = Color.white;
 
-        GUI.Label(new Rect(H * 0.02f, H * 0.012f, W * 0.6f, H * 0.05f),
-                  "PERF LAB   " + Mathf.RoundToInt(fpsAvg) + " avg   " + Mathf.RoundToInt(fpsWorst) + " worst", style);
+        GUI.Label(new Rect(H * 0.02f, H * 0.010f, W * 0.62f, H * 0.045f),
+                  "PERF LAB   " + Mathf.RoundToInt(fpsAvg) + " avg   " + Mathf.RoundToInt(fpsWorst) + " worst   dc " + drawCalls, style);
 
-        float y = H * 0.062f;
+        float y = H * 0.056f;
         for (int i = 0; i < Effects; i++)
         {
-            var r = new Rect(H * 0.02f, y, W * 0.30f, H * 0.052f);
+            var r = new Rect(H * 0.02f, y, W * 0.31f, H * 0.048f);
             var old = GUI.color;
             GUI.color = on[i] ? new Color(0.2f, 0.75f, 0.35f) : new Color(0.28f, 0.28f, 0.32f);
             if (GUI.Button(r, "")) Toggle(i);
             GUI.color = old;
-            GUI.Label(new Rect(r.x + H * 0.012f, r.y + H * 0.008f, r.width, r.height),
+            GUI.Label(new Rect(r.x + H * 0.012f, r.y + H * 0.006f, r.width, r.height),
                       EffectName[i] + "  " + (on[i] ? "ON" : "OFF"), style);
-            y += H * 0.058f;
+            y += H * 0.052f;
         }
 
-        float ry = H * 0.012f;
-        for (int i = Mathf.Max(0, report.Count - 10); i < report.Count; i++)
+        float ry = H * 0.010f;
+        for (int i = Mathf.Max(0, report.Count - 12); i < report.Count; i++)
         {
-            GUI.Label(new Rect(W * 0.44f, ry, W * 0.54f, H * 0.034f), report[i], style);
-            ry += H * 0.034f;
+            GUI.Label(new Rect(W * 0.40f, ry, W * 0.59f, H * 0.030f), report[i], style);
+            ry += H * 0.030f;
         }
     }
 
@@ -441,7 +588,8 @@ public class PerfLab : MonoBehaviour
 
     static Material Shaft()
     {
-        var sh = Shader.Find("Blackout/ShaftCard");
+        var sh = Shader.Find("Blackout/PerfLabShaft");
+        if (sh == null) sh = Shader.Find("Blackout/ShaftCard");
         if (sh == null) sh = Shader.Find("Sprites/Default");
         var m = new Material(sh);
         m.color = new Color(0.85f, 0.78f, 0.6f, 0.35f);
@@ -449,7 +597,7 @@ public class PerfLab : MonoBehaviour
         return m;
     }
 
-    // a silhouette for the far crowd: a body shape on a transparent card, so the billboards read as men
+    // a silhouette for the far crowd: a body shape on a card, instanced
     static Material Billboard()
     {
         var tex = new Texture2D(32, 64, TextureFormat.RGBA32, false);
@@ -462,8 +610,6 @@ public class PerfLab : MonoBehaviour
                 tex.SetPixel(x, y, (body || head) ? new Color(0.13f, 0.13f, 0.14f, 1f) : new Color(0f, 0f, 0f, 0f));
             }
         tex.Apply();
-        // Standard in transparent mode, with instancing on: Sprites/Default cannot be instanced, and a
-        // DrawMeshInstanced call against a shader that cannot instance draws nothing at all
         var sh = Shader.Find("Standard");
         if (sh == null) sh = Shader.Find("Sprites/Default");
         var m = new Material(sh);
@@ -494,10 +640,6 @@ public class PerfLab : MonoBehaviour
         m.RecalculateBounds();
         return m;
     }
-
-    static Transform Floor(string name, Vector3 p, Vector3 size, Material mat) { return Box(name, p, size, mat); }
-
-    static Transform Wall(Vector3 p, Vector3 size) { return Box("Wall", p, size, null); }
 
     static Transform Box(string name, Vector3 p, Vector3 size, Material mat)
     {

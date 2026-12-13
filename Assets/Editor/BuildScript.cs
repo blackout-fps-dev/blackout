@@ -98,10 +98,42 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
     // effects we called impossible to be tried and measured, not argued about: this apk carries them as
     // switches with a counter, so each one is a pair of numbers on his own phone. Nothing here is in the
     // game's build, and the game's build does not call this.
+    // Puts a shader in ProjectSettings/GraphicsSettings.asset's always-included list, once. The lab build
+    // calls this for every shader it finds by name, because a build keeps only the shaders something
+    // references and the lab's materials are all made at runtime.
+    static void IncludeShader(string name)
+    {
+        try
+        {
+            var sh = Shader.Find(name);
+            if (sh == null) { Debug.LogWarning("PERFLAB: shader " + name + " not found, it cannot be included"); return; }
+            var gs = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/GraphicsSettings.asset");
+            if (gs == null || gs.Length == 0) { Debug.LogWarning("PERFLAB: no GraphicsSettings asset"); return; }
+            var so = new SerializedObject(gs[0]);
+            var arr = so.FindProperty("m_AlwaysIncludedShaders");
+            if (arr == null) { Debug.LogWarning("PERFLAB: no always-included list"); return; }
+            for (int i = 0; i < arr.arraySize; i++)
+                if (arr.GetArrayElementAtIndex(i).objectReferenceValue == sh) return;
+            arr.InsertArrayElementAtIndex(arr.arraySize);
+            arr.GetArrayElementAtIndex(arr.arraySize - 1).objectReferenceValue = sh;
+            so.ApplyModifiedProperties();
+            AssetDatabase.SaveAssets();
+            Debug.Log("PERFLAB: included shader " + name);
+        }
+        catch (System.Exception e) { Debug.LogWarning("PERFLAB: include " + name + " failed: " + e.Message); }
+    }
+
     public static void BuildPerfLab()
     {
         AppId = "com.sostawy.perflab";
         Prepare();
+        // THE LAB'S SHADERS HAVE TO BE IN THE BUILD. A shader reached only through Shader.Find at runtime is
+        // stripped out of a build where no material asset references it, and the lab builds every material
+        // at runtime: without this the floor, the shafts and the reflection would draw as nothing and the
+        // measurements would be of an empty room. Standard is not in Unity's default always-included list
+        // either, and the wet stone is Standard with the gloss turned up.
+        foreach (var sh in new[] { "Standard", "Sprites/Default", "Blackout/PerfLabShaft", "Blackout/PerfLabMirrorPlane", "Blackout/PerfLabBlur", "Blackout/PerfLabDof" })
+            IncludeShader(sh);
         Directory.CreateDirectory("Assets/Scenes");
         const string scenePath = "Assets/Scenes/PerfLab.unity";
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
