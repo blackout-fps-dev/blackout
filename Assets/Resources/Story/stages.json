@@ -2,7 +2,7 @@
   "stages": [
     {
       "stageId": 101,
-      "titleAr": "حارة العطارين",
+      "titleAr": "القاهرة — الشارع",
       "titleEn": "",
       "objectiveAr": "توصل لبيت شوقي من غير ما الحراس يشوفوك",
       "objectiveEn": "",
@@ -11,7 +11,7 @@
     },
     {
       "stageId": 102,
-      "titleAr": "حارة العطارين",
+      "titleAr": "القاهرة — الشارع",
       "titleEn": "",
       "objectiveAr": "تحمي شوقي وهو بيدوّر في الكراسة",
       "objectiveEn": "",
@@ -20,7 +20,7 @@
     },
     {
       "stageId": 103,
-      "titleAr": "حارة العطارين",
+      "titleAr": "القاهرة — الشارع",
       "titleEn": "",
       "objectiveAr": "تخرج من الحارة والغراب قافلها",
       "objectiveEn": "",
@@ -29,7 +29,7 @@
     },
     {
       "stageId": 201,
-      "titleAr": "مرسى الأنفوشي",
+      "titleAr": "القاهرة — السوق",
       "titleEn": "",
       "objectiveAr": "توصل لعم صلاح على المرسى",
       "objectiveEn": "",
@@ -38,7 +38,7 @@
     },
     {
       "stageId": 202,
-      "titleAr": "مرسى الأنفوشي",
+      "titleAr": "القاهرة — السوق",
       "titleEn": "",
       "objectiveAr": "تفتح مصنع التلج القديم",
       "objectiveEn": "",
@@ -47,7 +47,7 @@
     },
     {
       "stageId": 203,
-      "titleAr": "مرسى الأنفوشي",
+      "titleAr": "القاهرة — السوق",
       "titleEn": "",
       "objectiveAr": "تعرف إن الشحنة رايحة لفرج أبو سليم",
       "objectiveEn": "",
@@ -56,7 +56,7 @@
     },
     {
       "stageId": 301,
-      "titleAr": "عمارة محرم بك",
+      "titleAr": "إسكندرية — الكورنيش",
       "titleEn": "",
       "objectiveAr": "تطلع العمارة وتلاقي غادة",
       "objectiveEn": "",
@@ -65,7 +65,7 @@
     },
     {
       "stageId": 302,
-      "titleAr": "عمارة محرم بك",
+      "titleAr": "إسكندرية — الكورنيش",
       "titleEn": "",
       "objectiveAr": "تاخد الدفاتر وتحميها من بدر",
       "objectiveEn": "",
@@ -74,7 +74,7 @@
     },
     {
       "stageId": 303,
-      "titleAr": "عمارة محرم بك",
+      "titleAr": "إسكندرية — الكورنيش",
       "titleEn": "",
       "objectiveAr": "تهرب من العمارة مع سلمى",
       "objectiveEn": "",
@@ -83,7 +83,7 @@
     },
     {
       "stageId": 401,
-      "titleAr": "كورنيش النوّة",
+      "titleAr": "إسكندرية — الحي",
       "titleEn": "",
       "objectiveAr": "تشق طريقك والغراب قافل الشارع من الناحيتين",
       "objectiveEn": "",
@@ -92,7 +92,7 @@
     },
     {
       "stageId": 402,
-      "titleAr": "كورنيش النوّة",
+      "titleAr": "إسكندرية — الحي",
       "titleEn": "",
       "objectiveAr": "تفضل ورا يوسف لحد السراديب",
       "objectiveEn": "",
@@ -101,7 +101,7 @@
     },
     {
       "stageId": 403,
-      "titleAr": "كورنيش النوّة",
+      "titleAr": "إسكندرية — الحي",
       "titleEn": "",
       "objectiveAr": "تحمي لابتوب الأرشيف",
       "objectiveEn": "",
@@ -110,7 +110,7 @@
     },
     {
       "stageId": 501,
-      "titleAr": "سراديب الورديان",
+      "titleAr": "إسكندرية — محطة الرمل",
       "titleEn": "",
       "objectiveAr": "تنزل السراديب من غير نور",
       "objectiveEn": "",
@@ -119,7 +119,7 @@
     },
     {
       "stageId": 502,
-      "titleAr": "سراديب الورديان",
+      "titleAr": "إسكندرية — محطة الرمل",
       "titleEn": "",
       "objectiveAr": "تسمع راديو آدم وتلاقي الحاوية",
       "objectiveEn": "",
@@ -128,7 +128,7 @@
     },
     {
       "stageId": 503,
-      "titleAr": "سراديب الورديان",
+      "titleAr": "إسكندرية — محطة الرمل",
       "titleEn": "",
       "objectiveAr": "تواجه الغراب على المفتاح",
       "objectiveEn": "",
@@ -137,7 +137,7 @@
     },
     {
       "stageId": 601,
-      "titleAr": "شحنة الفجر",
+      "titleAr": "الميناء — الإخلاء",
       "titleEn": "",
       "objectiveAr": "تدخل الميناء",
       "objectiveEn": "",
@@ -146,7 +146,7 @@
     },
     {
       "stageId": 602,
-      "titleAr": "شحنة الفجر",
+      "titleAr": "الميناء — الإخلاء",
       "titleEn": "",
       "objectiveAr": "توصل للحاوية ١٤",
       "objectiveEn": "",
@@ -155,7 +155,7 @@
     },
     {
       "stageId": 603,
-      "titleAr": "شحنة الفجر",
+      "titleAr": "الميناء — الإخلاء",
       "titleEn": "",
       "objectiveAr": "القرار الأخير",
       "objectiveEn": "",

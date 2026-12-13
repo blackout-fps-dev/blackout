@@ -25,8 +25,10 @@ SEC_EXTRACT, SEC_ASSAULT, SEC_DEFEND, SEC_HOLD_PAD = 300.0, 300.0, 300.0, 90.0
 
 def chapters():
     src = open(CAMP, encoding="utf-8").read()
+    # map is an int, or NoMap while a chapter's map is still being built, so it is read as text and
+    # only kept for reference: the stage data does not depend on it.
     ch_re = re.compile(
-        r'new Chapter \{ id = "(chapter_\d+)", title = "([^"]+)", map = (\d+),\s*stages = new\[\] \{(.*?)\n        \}\},',
+        r'new Chapter \{ id = "(chapter_\d+)", title = "([^"]+)", map = (\w+),\s*stages = new\[\] \{(.*?)\n        \}\},',
         re.S)
     st_re = re.compile(r'S\("([^"]+)", "([^"]+)", Scenario\.(\w+), (\d+)([^)]*)\)')
     out = []
@@ -44,7 +46,7 @@ def chapters():
                 hold = float(hm.group(1))
             stages.append({"id": s.group(1), "objective": s.group(2), "kind": s.group(3),
                            "weapon": int(s.group(4)), "moment": moment, "hold": hold})
-        out.append({"id": m.group(1), "title": m.group(2), "map": int(m.group(3)), "stages": stages})
+        out.append({"id": m.group(1), "title": m.group(2), "map": m.group(3), "stages": stages})
     return out
 
 
