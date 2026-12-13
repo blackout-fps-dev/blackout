@@ -176,6 +176,13 @@ public class HandsRig : MonoBehaviour
     string lightInfo = "LIGHT -";
     string texInfo = "TEX -", sizeInfo = "LEN -";
     bool sizeLocked;
+    // THE RIG TEST RIG, AS IT IS. His decision after three failed builds: take the model and its own weapon
+    // exactly as the rig test build has them, and stop rebuilding the hold in the game. In this mode the model
+    // is instantiated, its own camera node is put on the camera, its own animator plays its own clips, and
+    // nothing else is built: no torso chain, no retarget, no procedural pose, no sight solve, no socket hold.
+    // Set it to false to get the rebuilt rig back; nothing else reads it.
+    public const bool RigTestMode = true;
+    float baseFov = 65f;
     int rollLogged;
     int sizeChecks;
     float recZ = -1f;
@@ -817,6 +824,31 @@ public class HandsRig : MonoBehaviour
         }
         texInfo = "TEX untouched, " + keptSlots + " slots, probe off";
         Log("HANDS: imported materials left alone on " + keptSlots + " slots, probe reflection off");
+
+        if (RigTestMode)
+        {
+            // THE RIG TEST'S OWN TWO STEPS, AND NOTHING ELSE. Its holder is placed so that the model's own
+            // camera node sits exactly where our camera is, which is how its author framed it; then the
+            // model's animator, with the controller it ships with, plays its clips on its own.
+            if (headCam != null)
+            {
+                Quaternion d = camT.rotation * Quaternion.Inverse(headCam.rotation);
+                transform.rotation = d * transform.rotation;
+                transform.position += camT.position - headCam.position;
+                Log("HANDS: RIGTEST aligned on " + headCam.name + ", the model's own camera node on the camera");
+            }
+            else
+            {
+                transform.localPosition = new Vector3(0f, -0.1f, 0.1f);
+                Log("HANDS: RIGTEST has no camera node, using the rig test's own guessed offset");
+            }
+            var cc0 = camT.GetComponent<Camera>();
+            baseFov = cc0 != null ? cc0.fieldOfView : 65f;
+            ready = true;
+            Log("HANDS: RIGTEST rig ready, the model and its own weapon as in the rig test build, clips "
+                + (ctrl != null ? ctrl.animationClips.Length.ToString() : "0") + ", no retarget, no procedural pose, no sight solve");
+            return;
+        }
 
         // The model is authored at whatever unit its author used, and the rig has to end up the size of a
         // real rifle in front of a real camera. This gltf measures its rifle at 1.38 m in the mesh and its
@@ -1484,6 +1516,7 @@ public class HandsRig : MonoBehaviour
     void LateUpdate()
     {
         if (!ready) return;
+        if (RigTestMode) { FovCompensate(); return; }
         // the drawn size can only be measured after the mesh has been skinned once, so it is measured a
         // frame in and then three more times in case the first measurement landed before the pose settled.
         // Each pass divides out every scale above the model, so a pass that finds the size already right
@@ -1575,6 +1608,17 @@ public class HandsRig : MonoBehaviour
     // an AK-74M with the stock out, in metres. The number the viewmodel is scaled to, instead of a metre
     // that made every rifle the same wrong length.
     const float RifleLen = 0.94f;
+
+    // THE ONE THING THE GAME ADDS TO THE RIG TEST RIG. Aiming narrows the camera's field of view and the
+    // model hangs under that camera, so without this the weapon grows on screen as the world zooms. It is one
+    // scale on the rig root, tan(fov/2)/tan(base/2), and it is not a re-rig: the model inside is untouched.
+    void FovCompensate()
+    {
+        var c = camT != null ? camT.GetComponent<Camera>() : null;
+        if (c == null) return;
+        float k = Mathf.Tan(c.fieldOfView * 0.5f * Mathf.Deg2Rad) / Mathf.Tan(baseFov * 0.5f * Mathf.Deg2Rad);
+        transform.localScale = Vector3.one * Mathf.Clamp(k, 0.2f, 1.3f);
+    }
 
     void CheckDrawnSize()
     {

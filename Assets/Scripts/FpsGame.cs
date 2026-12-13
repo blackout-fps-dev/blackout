@@ -6979,7 +6979,8 @@ public partial class FpsGame : MonoBehaviour
             // in the frame: the weapon in the hands is the one the game built, put on the grip its own
             // model measured, and the rig is placed onto it every frame. That is what makes a weapon the
             // arms have never seen behave exactly like the one they were authored around.
-            bool canHold = handsRig.HoldWeapon(weapon, gripNow, foreNow);
+            // the socket hold is part of the rebuilt rig; the rig test rig holds its own weapon
+            bool canHold = !HandsRig.RigTestMode && handsRig.HoldWeapon(weapon, gripNow, foreNow);
             if (!canHold) handsRig.ReleaseWeapon();
             // (the weapon's scale is written by the pose above, from the same number this rig uses, so the
             // arms and the weapon are one size and there is still one writer for it)
