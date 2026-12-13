@@ -31,7 +31,7 @@ namespace Blackout.Atmosphere
     {
         public static BlackoutAtmosphere Instance { get; private set; }
 
-        [SerializeField] Sky _sky = Sky.Night;
+        [SerializeField] Sky _sky = Blackout.Atmosphere.Sky.Night;
         [SerializeField] Light _sun;
         [SerializeField] float _transitionSeconds = 0f;
 
@@ -107,7 +107,7 @@ namespace Blackout.Atmosphere
             SkyPreset p = new SkyPreset();
             switch (sky)
             {
-                case Sky.Dawn:
+                case Blackout.Atmosphere.Sky.Dawn:
                     p.sunColor = new Color(1.00f, 0.62f, 0.40f); p.sunIntensity = 0.85f;
                     p.sunEuler = new Vector3(14f, 96f, 0f);
                     p.ambientSky = new Color(0.155f, 0.170f, 0.240f);
@@ -119,7 +119,7 @@ namespace Blackout.Atmosphere
                     p.exposure = 1.35f; p.bloom = 0.42f; p.vignette = 0.34f;
                     p.rain = 0f; p.dust = 0.15f; p.embers = 0f;
                     break;
-                case Sky.Day:
+                case Blackout.Atmosphere.Sky.Day:
                     p.sunColor = new Color(1.00f, 0.96f, 0.88f); p.sunIntensity = 1.30f;
                     p.sunEuler = new Vector3(53f, 140f, 0f);
                     p.ambientSky = new Color(0.30f, 0.36f, 0.48f);
@@ -131,7 +131,7 @@ namespace Blackout.Atmosphere
                     p.exposure = 1.05f; p.bloom = 0.20f; p.vignette = 0.26f;
                     p.rain = 0f; p.dust = 0.55f; p.embers = 0f;
                     break;
-                case Sky.Overcast:
+                case Blackout.Atmosphere.Sky.Overcast:
                     p.sunColor = new Color(0.82f, 0.84f, 0.86f); p.sunIntensity = 0.65f;
                     p.sunEuler = new Vector3(49f, 130f, 0f);
                     p.ambientSky = new Color(0.55f, 0.57f, 0.60f);
