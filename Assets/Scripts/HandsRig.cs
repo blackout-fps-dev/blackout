@@ -61,6 +61,9 @@ public class HandsRig : MonoBehaviour
     };
 
     Transform root, scaleRoot, camT, headCam, muzzleT, rifleBody;
+    // the node the procedural pose writes: it sits between the clip pose and the model, so a pose this
+    // rig makes itself composes with the clips instead of fighting them
+    Transform procNode;
     Animator anim;
     HandsAnim poseAnim;
     Renderer[] gunRenderers;
@@ -604,7 +607,9 @@ public class HandsRig : MonoBehaviour
         // another, and the measurement below always has a known frame to measure in.
         var scaleGo = new GameObject("WeaponScaleRoot");
         scaleRoot = scaleGo.transform;
-        scaleRoot.SetParent(poseGo.transform, false);
+        procNode = new GameObject("HandsProc").transform;
+        procNode.SetParent(poseGo.transform, false);
+        scaleRoot.SetParent(procNode, false);
         root.SetParent(scaleRoot, false);
 
         // the model's own camera reference and muzzle: the first is what places the rig, the second is
@@ -1104,6 +1109,7 @@ public class HandsRig : MonoBehaviour
     public void Fire()
     {
         if (retarget != null && retarget.ok) retarget.Fire();
+        procKick = Mathf.Min(1f, procKick + 0.9f);
     }
 
     // the gltf node names all carry an index suffix (PBody_058), so match on the stem
@@ -1293,6 +1299,34 @@ public class HandsRig : MonoBehaviour
         }
     }
 
+    // The always-available pose. Small on purpose: it must read as a weapon that is held by a person,
+    // not as a camera on a spring, and it is added on top of whatever the clips are doing, so a build
+    // where the retarget does bind still gets the bob and the kick.
+    float procT, procKick;
+    void ProceduralPose()
+    {
+        if (procNode == null) return;
+        float dt = Time.deltaTime;
+        if (dt <= 0f) dt = 0.016f;
+        procT += dt;
+        float speed = Mathf.Clamp01(Mathf.Max(rWalk, rRun));
+        float stride = procT * Mathf.Lerp(1.5f, 8.0f, speed) * Mathf.PI * 2f;
+        // at rest only the breath; moving, a stride bob twice per cycle and a roll once per stride
+        float bobY = Mathf.Sin(stride * 2f) * (0.0012f + 0.011f * speed);
+        float bobX = Mathf.Sin(stride) * (0.0006f + 0.008f * speed);
+        float roll = Mathf.Sin(stride) * (0.5f + 3.4f * speed);
+        // a reload drops the weapon and brings it back up over the reload's own progress
+        float dip = 0f, dipRoll = 0f;
+        if (rReload >= 0f)
+        {
+            float arc = Mathf.Sin(Mathf.Clamp01(rReload) * Mathf.PI);
+            dip = -0.030f * arc; dipRoll = 14f * arc;
+        }
+        procKick = Mathf.Lerp(procKick, 0f, 1f - Mathf.Exp(-16f * dt));
+        procNode.localPosition = new Vector3(bobX, bobY + dip, -procKick * 0.012f);
+        procNode.localRotation = Quaternion.Euler(-procKick * 2.2f, 0f, roll + dipRoll);
+    }
+
     void LateUpdate()
     {
         if (!ready) return;
@@ -1303,6 +1337,13 @@ public class HandsRig : MonoBehaviour
         if (sizeChecks < 4 && ++framesSeen > 1) { framesSeen = 0; sizeChecks++; sizeChecked = sizeChecks >= 4; CheckDrawnSize(); }
         // the arms first, so the rifle they hold is where it really is before the sights are lined up
         if (retarget != null && retarget.ok) retarget.Tick(Time.deltaTime, rIdle, rWalk, rRun, rReload);
+        // IF THE RETARGET DID NOT BIND, SOMETHING STILL HAS TO MOVE THE ARMS. The clips and the Mixamo
+        // retarget are two paths that can fail silently on a skeleton they do not recognise, and when
+        // both do, the viewmodel stands still in the frame, which is exactly what he saw. This pose is
+        // made by the rig itself and cannot fail to bind: it needs no clip and no bone name, it moves
+        // the node the whole model hangs from. Breathing at rest, a stride bob and roll while moving, a
+        // kick when the rifle fires, and a dip through the reload.
+        ProceduralPose();
         if (want == Grip.Rifle && sightsBound) Place();
         // (the placement is Place(), called above, so nothing here has to move the rig)
         if (support && upArmL != null && foreArmL != null && handBoneL != null)
