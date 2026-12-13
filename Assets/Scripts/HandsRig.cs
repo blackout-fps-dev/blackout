@@ -183,6 +183,14 @@ public class HandsRig : MonoBehaviour
     // Set it to false to get the rebuilt rig back; nothing else reads it.
     public const bool RigTestMode = true;
     float baseFov = 65f;
+    // THE MOTION LAYER. It is applied to the rig's own root, never inside the model, so the rig test's
+    // shape, weapon and scale are untouched: sway and bob with the feet, a damped recoil on every shot,
+    // a little breathing at rest, and a dip through the reload.
+    Vector3 rigBasePos; Quaternion rigBaseRot; bool rigBaseReady;
+    float mtWalk, mtRun, mtPhase, mtReload, mtAim, mtT, lastSwayAim;
+    float recoil, recoilV;
+    Vector3 sway;
+    int clipMissLogged;
     int rollLogged;
     int sizeChecks;
     float recZ = -1f;
@@ -844,6 +852,20 @@ public class HandsRig : MonoBehaviour
             }
             var cc0 = camT.GetComponent<Camera>();
             baseFov = cc0 != null ? cc0.fieldOfView : 65f;
+            rigBasePos = transform.localPosition;
+            rigBaseRot = transform.localRotation;
+            rigBaseReady = true;
+            if (ctrl != null)
+            {
+                // WHAT THE MODEL'S OWN CONTROLLER CAN ACTUALLY PLAY. The one-shots are useless if the state
+                // is not there, and an Animator.Play on a missing state is an error per shot rather than a
+                // visible failure, so the inventory is logged once.
+                var names = new System.Collections.Generic.List<string>();
+                foreach (var c in ctrl.animationClips) if (c != null) names.Add(c.name);
+                Log("HANDS: RIGTEST controller " + ctrl.name + " clips [" + string.Join(", ", names.ToArray()) + "]"
+                    + " shoot state " + (anim.HasState(0, Animator.StringToHash("Shoot")) ? "yes" : "NO")
+                    + " reload state " + (anim.HasState(0, Animator.StringToHash("Reload")) ? "yes" : "NO"));
+            }
             ready = true;
             Log("HANDS: RIGTEST rig ready, the model and its own weapon as in the rig test build, clips "
                 + (ctrl != null ? ctrl.animationClips.Length.ToString() : "0") + ", no retarget, no procedural pose, no sight solve");
@@ -1243,6 +1265,8 @@ public class HandsRig : MonoBehaviour
 
     public void DrivePose(float dt, float walk01, float phase01, float reload01, float run01)
     {
+        // the motion layer reads these whether or not the old pose stack runs
+        mtWalk = walk01; mtPhase = phase01; mtReload = reload01; mtRun = run01;
         if (want != Grip.Rifle) { rIdle = 1f; rWalk = 0f; rRun = 0f; rReload = -1f; return; }
         if (poseAnim != null && poseAnim.ok) poseAnim.Pose(dt, aim, walk01, phase01);
         // idle, walk and run cross faded by how fast we are moving, and a reload overrides all three
@@ -1276,6 +1300,8 @@ public class HandsRig : MonoBehaviour
 
     public void Fire()
     {
+        // every shot kicks the rig back along its own axis and the spring brings it home
+        recoilV += 1.35f;
         if (retarget != null && retarget.ok) retarget.Fire();
         procKick = Mathf.Min(1f, procKick + 0.9f);
     }
@@ -1301,6 +1327,7 @@ public class HandsRig : MonoBehaviour
     {
         if (!ready) return;
         aim = Mathf.Clamp01(a);
+        mtAim = aim;
         // WHILE HOLDING A WEAPON THIS METHOD WRITES NOTHING ELSE. The weapon is what moves the viewmodel
         // now - its sway, its kick and its aim are the game's, already tuned - so the rig's own pose table
         // and view scale would be a second writer on the same transform, and its scale would size the arms
@@ -1516,7 +1543,7 @@ public class HandsRig : MonoBehaviour
     void LateUpdate()
     {
         if (!ready) return;
-        if (RigTestMode) { FovCompensate(); return; }
+        if (RigTestMode) { FovCompensate(); MotionLayer(Time.deltaTime); return; }
         // the drawn size can only be measured after the mesh has been skinned once, so it is measured a
         // frame in and then three more times in case the first measurement landed before the pose settled.
         // Each pass divides out every scale above the model, so a pass that finds the size already right
@@ -1618,6 +1645,36 @@ public class HandsRig : MonoBehaviour
         if (c == null) return;
         float k = Mathf.Tan(c.fieldOfView * 0.5f * Mathf.Deg2Rad) / Mathf.Tan(baseFov * 0.5f * Mathf.Deg2Rad);
         transform.localScale = Vector3.one * Mathf.Clamp(k, 0.2f, 1.3f);
+    }
+
+    // THE MOTION LAYER, ON THE ROOT AND NOWHERE ELSE. The rig test's model, weapon and scale are exactly as
+    // they are; this moves and turns the rig's own root around the pose it was aligned to, so nothing inside
+    // the model is rebuilt, re-posed or re-scaled by it.
+    void MotionLayer(float dt)
+    {
+        if (!rigBaseReady) return;
+        mtT += dt;
+        float walk = Mathf.Clamp01(mtWalk);
+        float run = Mathf.Clamp01(mtRun);
+        float idle = 1f - walk;
+        // bob: two steps per stride, up and down plus a little side to side
+        float amp = Mathf.Lerp(0.006f, 0.016f, run) * walk;
+        float ph = mtPhase * Mathf.PI * 2f;
+        Vector3 bob = new Vector3(Mathf.Sin(ph) * amp * 0.55f, -Mathf.Abs(Mathf.Sin(ph)) * amp, 0f);
+        // breathing at rest, small enough to read as life rather than as drift
+        float breath = Mathf.Sin(mtT * 1.55f) * 0.0022f * idle;
+        // recoil: a spring, so the kick comes back to rest instead of sticking
+        const float K = 210f, C = 21f;
+        recoilV += (-K * recoil - C * recoilV) * dt;
+        recoil += recoilV * dt;
+        // sway follows the aim change: the weapon lags the turn and catches up
+        float dAim = Mathf.Clamp(mtAim - lastSwayAim, -0.25f, 0.25f);
+        lastSwayAim = mtAim;
+        sway = Vector3.Lerp(sway, new Vector3(-dAim * 0.02f, -Mathf.Abs(dAim) * 0.008f, 0f), 1f - Mathf.Exp(-9f * dt));
+        // the reload dips the weapon out of the sight line and back
+        float dip = mtReload > 0f ? Mathf.Sin(Mathf.Clamp01(mtReload) * Mathf.PI) * 0.03f : 0f;
+        transform.localPosition = rigBasePos + bob + sway + new Vector3(0f, breath - dip, -recoil * 0.013f);
+        transform.localRotation = rigBaseRot * Quaternion.Euler(-recoil * 6.5f, sway.x * 180f, sway.x * 260f + bob.x * 120f);
     }
 
     void CheckDrawnSize()
@@ -1784,6 +1841,11 @@ public class HandsRig : MonoBehaviour
     public void Shoot()
     {
         if (anim == null || anim.runtimeAnimatorController == null) return;
+        if (!anim.HasState(0, Animator.StringToHash("Shoot")))
+        {
+            if (clipMissLogged < 2) { clipMissLogged += 2; Log("HANDS: the model's controller has no Shoot state, the shot is the motion layer's recoil only"); }
+            return;
+        }
         anim.Play("Shoot", 0, 0f);
         backT = shootLen;
     }
@@ -1791,6 +1853,11 @@ public class HandsRig : MonoBehaviour
     public void Reload()
     {
         if (anim == null || anim.runtimeAnimatorController == null) return;
+        if (!anim.HasState(0, Animator.StringToHash("Reload")))
+        {
+            if (clipMissLogged < 1) { clipMissLogged++; Log("HANDS: the model's controller has no Reload state, the reload is the motion layer's dip only"); }
+            return;
+        }
         anim.Play("Reload", 0, 0f);
         backT = reloadLen;
     }
