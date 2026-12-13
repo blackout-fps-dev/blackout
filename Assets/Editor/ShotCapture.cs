@@ -884,6 +884,27 @@ public static class ShotCapture
         var cam = game.CapCam != null ? game.CapCam.GetComponent<Camera>() : null;
         if (cam == null) { Debug.LogWarning("SHOTS: no capture camera"); yield break; }
 
+        // THE PICTURE HAS TO BE LEGIBLE. Night in this game is dark on purpose, but a frame nobody can read
+        // is not evidence of anything: a fill light rides on the capture camera and the ambient is raised
+        // for the length of this pass only, then both are put back. None of it is in the game.
+        Light fill = null;
+        Color ambientWas = RenderSettings.ambientLight;
+        try
+        {
+            var fillGo = new GameObject("CaptureFill");
+            fillGo.transform.SetParent(cam.transform, false);
+            fillGo.transform.localPosition = new Vector3(0.5f, -0.3f, 0.4f);
+            fill = fillGo.AddComponent<Light>();
+            fill.type = LightType.Point;
+            fill.range = 26f;
+            fill.intensity = 3.4f;
+            fill.color = new Color(0.86f, 0.89f, 1f);
+            fill.shadows = LightShadows.None;
+            RenderSettings.ambientLight = new Color(0.30f, 0.32f, 0.38f);
+            Debug.Log("SHOTS: capture fill on, ambient raised for the capture only");
+        }
+        catch (System.Exception e) { Debug.LogWarning("SHOTS: capture fill failed " + One(e)); }
+
         const int FPS = 30, SECONDS = 6, CW = 1280, CH = 720;
         Directory.CreateDirectory("Shots/walk");
         int saved = Time.captureFramerate;
@@ -938,6 +959,12 @@ public static class ShotCapture
         catch (System.Exception e) { Debug.LogWarning("SHOTS: hand still failed " + e.Message); }
 
         Time.captureFramerate = saved;
+        try
+        {
+            if (fill != null) Object.DestroyImmediate(fill.gameObject);
+            RenderSettings.ambientLight = ambientWas;
+        }
+        catch (System.Exception) { }
         Object.DestroyImmediate(tex);
         rt.Release();
         Debug.Log("SHOTS: walkthrough done");
