@@ -6204,23 +6204,29 @@ public partial class FpsGame : MonoBehaviour
         // rebuild after that - a weapon switch, and the WeaponModels.Loaded callback that fires when a pack
         // model finishes loading - created fresh enabled renderers, and his frame held the model's rifle and
         // the game's at once. The flag is what the hide sets, so the rebuild respects it.
-        if (gameWeaponHidden) HideGameWeapon();
+        if (gameWeaponHidden) HideGameWeapon(true);
     }
 
     // true while the viewmodel is the ready-made model with its own rifle: the game's weapon keeps its
     // transforms (the muzzle, the attachments, the ammo path read them) and draws nothing
     bool gameWeaponHidden;
+    Renderer[] hiddenGun;
 
-    void HideGameWeapon()
+    // The array is cached: this runs every frame to keep the weapon off, and GetComponentsInChildren
+    // allocates a new array on every call, which is not something to do at 25 fps on his phone. A rebuild
+    // passes rescan: true because the old renderers are gone with the old model.
+    void HideGameWeapon(bool rescan = false)
     {
         if (weapon == null) return;
+        if (hiddenGun == null || rescan) hiddenGun = weapon.GetComponentsInChildren<Renderer>(true);
         int n = 0;
-        foreach (var r in weapon.GetComponentsInChildren<Renderer>(true))
+        for (int i = 0; i < hiddenGun.Length; i++)
         {
+            var r = hiddenGun[i];
             if (r == null || !r.enabled) continue;
             r.enabled = false; n++;
         }
-        if (n > 0) HLog("HANDS: game weapon renderers off again after a rebuild " + n);
+        if (n > 0) HLog("HANDS: game weapon renderers off again " + n + (rescan ? " (after a rebuild)" : ""));
     }
 
     Transform magObj, chargeObj;
@@ -6924,7 +6930,10 @@ public partial class FpsGame : MonoBehaviour
         {
             if (handsRig.gameObject.activeSelf != useRig) handsRig.gameObject.SetActive(useRig);
             if (armRoot != null && armRoot.gameObject.activeSelf == useRig) armRoot.gameObject.SetActive(!useRig);
-            if (!useRig && modelRifleOn)
+            // UNLESS THE MODEL'S OWN RIFLE IS THE WEAPON. This restore was written when the game's rifle had
+            // to come back whenever the rig stepped aside; with the ready-made model holding its own rifle,
+            // bringing the game's back is a second gun in the frame, which is exactly what he saw.
+            if (!useRig && modelRifleOn && !gameWeaponHidden)
             {
                 modelRifleOn = false;
                 if (wpnRend != null) for (int i = 0; i < wpnRend.Length; i++) if (wpnRend[i] != null) wpnRend[i].enabled = true;
@@ -6934,13 +6943,16 @@ public partial class FpsGame : MonoBehaviour
         // runs while the rig is Ready; if the rig is destroyed or rebuilt mid-match (respawn, loadout
         // change) that block never runs and the renderers stay off, which is a player with no weapon
         // and no hands in frame. So the restore lives here, outside every condition.
-        if (!useRig && modelRifleOn)
+        if (!useRig && modelRifleOn && !gameWeaponHidden)
         {
             modelRifleOn = false;
             if (wpnRend == null || wpnRend.Length == 0 || wpnRend[0] == null)
                 wpnRend = weapon != null ? weapon.GetComponentsInChildren<Renderer>(true) : null;
             if (wpnRend != null) for (int i = 0; i < wpnRend.Length; i++) if (wpnRend[i] != null) wpnRend[i].enabled = true;
         }
+        // AND IT STAYS OFF. Every rebuild and every one of these restores is re-checked here, so no path can
+        // leave the game's rifle drawn beside the model's.
+        if (gameWeaponHidden) HideGameWeapon();
         // The TT-33 ships its own two arms holding it, so with the pistol in hand the rifle rig is hidden
         // and the package's rig is driven instead. A pistol in a rifle hold is what this replaces: the old
         // code played the AK's pistol pose, which is a rifle grip with the rifle hidden, and the fingers
