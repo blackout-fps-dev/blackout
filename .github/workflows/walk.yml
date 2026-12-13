@@ -103,6 +103,10 @@ jobs:
                 ffmpeg -y -framerate 30 -i Shots/walk/f%04d.png -c:v libx264 -pix_fmt yuv420p -movflags +faststart Builds/walkthrough.mp4 2>&1 | tail -3
               fi
               mkdir -p Builds/shots && cp Shots/walk/hand.png Builds/shots/hand.png 2>/dev/null || true
+              # the still at the pitch a player walks with, and one full frame from the walk itself:
+              # a viewmodel only visible when the camera stares at the ground is not in the game
+              cp Shots/walk/eye.png Builds/shots/eye.png 2>/dev/null || true
+              cp Shots/walk/f0060.png Builds/shots/mid.png 2>/dev/null || true
               cp Shots/walk/f0000.png Builds/shots/first.png 2>/dev/null || true
               ls -la Builds Builds/shots || true
             '

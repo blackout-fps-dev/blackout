@@ -806,6 +806,16 @@ public static class ShotCapture
         catch (System.Exception e) { Debug.LogWarning("CITY: failed " + One(e)); }
     }
 
+    // a short path from the camera down to a renderer, so the log names where the thing actually is
+    static string CamPath(Transform root, Transform t)
+    {
+        var sb = new System.Text.StringBuilder(t.name);
+        var p = t.parent;
+        int guard = 0;
+        while (p != null && p != root && guard++ < 8) { sb.Insert(0, p.name + "/"); p = p.parent; }
+        return sb.ToString();
+    }
+
     static void CityShot(Camera cam, GameObject camGo, string name, Vector3 pos, float yaw)
     {
         camGo.transform.position = pos;
@@ -983,7 +993,26 @@ public static class ShotCapture
                 Debug.Log("VMBOX " + seen + " renderer(s) under the rig, rig scale "
                     + hands.lossyScale.ToString("F3") + ", cam fov " + cam.fieldOfView.ToString("F1")
                     + ", near " + cam.nearClipPlane.ToString("F2"));
+                Debug.Log("VMBOX rig active " + hands.gameObject.activeInHierarchy);
             }
+            // WHAT IS ACTUALLY DRAWN IN FRONT OF THIS CAMERA. The rig can be perfect and still be switched
+            // off by the game, and then the frame shows something else entirely and every guess about the
+            // rig is wasted. This lists every renderer under the camera that is on and live, nearest first,
+            // so the brown mass in the still is named instead of argued about.
+            var all = new System.Collections.Generic.List<Renderer>();
+            foreach (var r in cam.GetComponentsInChildren<Renderer>(true))
+                if (r != null && r.enabled && r.gameObject.activeInHierarchy) all.Add(r);
+            all.Sort((a, b) => Vector3.Distance(cam.transform.position, a.bounds.center)
+                .CompareTo(Vector3.Distance(cam.transform.position, b.bounds.center)));
+            int lim = Mathf.Min(all.Count, 20);
+            for (int i = 0; i < lim; i++)
+            {
+                var r = all[i];
+                Debug.Log("VMLIVE " + i + " " + r.transform.name + " path=" + CamPath(cam.transform, r.transform) + " size=" + r.bounds.size.ToString("F2")
+                    + " dist=" + Vector3.Distance(cam.transform.position, r.bounds.center).ToString("F2")
+                    + " centre=" + r.bounds.center.ToString("F2"));
+            }
+            Debug.Log("VMLIVE " + all.Count + " renderer(s) on and live under the camera");
         }
         catch (System.Exception e) { Debug.LogWarning("SHOTS: viewmodel measure failed " + e.Message); }
         try
