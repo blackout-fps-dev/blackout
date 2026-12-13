@@ -105,6 +105,7 @@ public static class HandsProof
                 string id = Cases[i];
                 string label = i == 0 ? "0_model_own_ak" : (i + "_" + id.Replace("gun_", ""));
                 Transform w = null;
+                Vector3 gripAt = Vector3.zero;
                 if (id.Length > 0)
                 {
                     var pf = ImportWeapon(id);
@@ -116,9 +117,9 @@ public static class HandsProof
                     var wGo = new GameObject("Weapon");
                     w = wGo.transform;
                     w.SetParent(camGo.transform, false);
-                    // THE GAME'S OWN HIP POSE, from the pose the game writes every frame: a weapon put
-                    // anywhere else is a picture of a camera pointing at nothing.
-                    w.localPosition = new Vector3(0.06f, -0.19f, 0.33f);
+                    // the game's carry angle, and the position filled in below once the model's own grip
+                    // point is known
+                    w.localPosition = Vector3.zero;
                     w.localRotation = Quaternion.Euler(-1f, 3f, -4f);
                     w.localScale = Vector3.one * rig.ViewmodelScale;
                     // THE GAME'S OWN NUMBERS FOR THIS WEAPON, not a stand-in length: FitGun normalises the
@@ -130,6 +131,13 @@ public static class HandsProof
                         if (d != null && d.modelKey == id) { len = d.len; gripSeed = d.grip; break; }
                     var g = UnityEngine.Object.Instantiate(pf, w, false);
                     var fit = Models.FitGun(g, w, len, gripSeed);
+                    // WHERE THE GRIP SITS ON SCREEN. The game's own hip pose is built around a weapon drawn
+                    // at life size, and the grip lands below the bottom edge with the gun crossing the lower
+                    // right corner; at the viewmodel scale that reads as a small gun in the corner. The
+                    // proof puts the GRIP on the sight line the hands rig was approved at, so the picture
+                    // shows the hold rather than the difference between two framings.
+                    w.localPosition = GripTarget(cam) - w.TransformVector(fit.grip);
+                    gripAt = fit.grip;
                     Debug.Log("HANDS PROOF: " + id + " fitted, grip " + fit.grip.ToString("F3") + " fore " + fit.fore.ToString("F3")
                         + " muzzle " + fit.muzzle.ToString("F3") + " scale " + rig.ViewmodelScale.ToString("F2"));
                     if (!rig.HoldWeapon(w, fit.grip, fit.fore)) { log.AppendLine("HANDS PROOF: " + id + " was refused"); fails++; }
@@ -142,7 +150,8 @@ public static class HandsProof
                 // the receiver is between the camera and the right hand, so a picture that looks right can
                 // still be a hand floating a hand's width off the grip. This camera stands behind the right
                 // shoulder and looks down at the hands, where the grip is the middle of the picture.
-                if (ShootThreeQuarter(cam, label + "_grip", log)) shots++; else fails++;
+                Vector3 look = w != null ? w.TransformPoint(gripAt) : cam.transform.position + cam.transform.forward * 0.40f - cam.transform.up * 0.12f;
+                if (ShootThreeQuarter(cam, label + "_grip", look, log)) shots++; else fails++;
                 if (w != null)
                 {
                     rig.ReleaseWeapon();
@@ -201,7 +210,13 @@ public static class HandsProof
         }
     }
 
-    static bool ShootThreeQuarter(Camera cam, string label, StringBuilder log)
+    // the point the hands rig was approved holding its own AK at, in front of the camera
+    static Vector3 GripTarget(Camera cam)
+    {
+        return cam.transform.position + cam.transform.right * 0.075f - cam.transform.up * 0.115f + cam.transform.forward * 0.40f;
+    }
+
+    static bool ShootThreeQuarter(Camera cam, string label, Vector3 look, StringBuilder log)
     {
         var go = new GameObject("ProofThreeQuarter");
         var tp = go.AddComponent<Camera>();
@@ -210,12 +225,11 @@ public static class HandsProof
         tp.farClipPlane = 60f;
         tp.clearFlags = CameraClearFlags.SolidColor;
         tp.backgroundColor = cam.backgroundColor;
-        Vector3 eye = cam.transform.position;
-        Vector3 fwd = cam.transform.forward, right = cam.transform.right, up = cam.transform.up;
-        // the viewmodel is a third of life size and a third of a metre out, so this camera is at arm's
-        // length from the hands, not a metre
-        tp.transform.position = eye + right * 0.30f - fwd * 0.16f + up * 0.10f;
-        tp.transform.LookAt(eye + fwd * 0.26f - up * 0.10f);
+        // PLACED ON THE THING IT IS MEANT TO SHOW. Aiming it at a guess at where the hands are is how the
+        // first three-quarter frames came out empty; the grip is a point this proof already knows.
+        Vector3 right = cam.transform.right, up = cam.transform.up, fwd = cam.transform.forward;
+        tp.transform.position = look + right * 0.26f + up * 0.14f - fwd * 0.06f;
+        tp.transform.LookAt(look);
         bool ok = Shoot(tp, label, log);
         UnityEngine.Object.DestroyImmediate(go);
         return ok;
