@@ -1646,7 +1646,10 @@ public partial class FpsGame : MonoBehaviour
                 for (int i = 0; i < enemies.Count; i++)
                     if (enemies[i] != null && enemies[i].gunModelFor == id) { enemies[i].gunModelFor = null; FitEnemyGun(enemies[i]); }
         };
-        BuildArms();
+        // THE OLD VIEWMODEL IS NOT BUILT AT ALL ANY MORE. It is not hidden and not disabled: the template
+        // arms are never created, so there is nothing left in the path that can draw them. The rig test
+        // proved the ready-made model and its weapon render and animate on his phone, so that model is the
+        // viewmodel and it is the only one.
         // the unified grip rig takes over the viewmodel when the CC-BY hands model is in the build
         try { handsRig = HandsRig.Attach(cam); }
         catch (Exception e) { BlackoutDiag.Record("HandsRig.Attach", e); handsRig = null; }
@@ -1659,7 +1662,9 @@ public partial class FpsGame : MonoBehaviour
             if (armRoot != null) armRoot.gameObject.SetActive(false);
             HLog("HANDS: rig is the viewmodel, old arms hidden");
         }
-        if (!armsReady) { handR = MakeGlove("HandR", false); handL = MakeGlove("HandL", true); }
+        // THE BLOCKY WHITE GLOVES ARE GONE TOO. They were the fallback that drew a white hand when the
+        // model did not load, and on his phone they were what he saw. A missing model now means no hands,
+        // which is honest and visible, instead of a white hand that looks like a material bug.
     }
 
     Transform Part(Transform parent, Vector3 lp, Vector3 size)

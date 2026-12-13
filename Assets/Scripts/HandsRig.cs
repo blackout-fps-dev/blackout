@@ -564,8 +564,11 @@ public class HandsRig : MonoBehaviour
     public static HandsRig Attach(Transform cam)
     {
         if (cam == null) return null;
+        // THE SELF-CONTAINED .GLB ONLY. The .gltf next to it needs its .bin and seven textures resolved by
+        // the importer, and on a machine without a warm Library it came back null on four retries while the
+        // .glb loaded cleanly with three renderers and an animator. Two sources means a build can quietly
+        // get the broken one; there is one source now.
         var pf = Resources.Load<GameObject>(ModelPath);
-        if (pf == null) pf = Resources.Load<GameObject>(ModelPathOld);
         if (pf == null) { Warn("HANDS: " + ModelPath + " not in Resources, keeping the old arms"); return null; }
         var go = new GameObject("HandsRig");
         go.transform.SetParent(cam, false);
