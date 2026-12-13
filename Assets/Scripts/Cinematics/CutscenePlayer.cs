@@ -80,6 +80,13 @@ namespace Blackout.Cinematics
         Vector3 forwardDir = Vector3.forward;
         float orbitSweep = 45f;
 
+        // THE SHOT'S VOICE. Every shot in the data carries a voKey and the player never read it, so an opening
+        // cutscene was silent subtitles even when the wav existed: the stage path loads
+        // Resources/Story/Voice/<key> and this now does the same. A missing clip is a warning once per key, not
+        // an error, because the audio is dropped in after the lines are written.
+        AudioSource voice;
+        readonly HashSet<string> voiceWarned = new HashSet<string>();
+
         void Awake()
         {
             if (Instance != null && Instance != this)
@@ -90,8 +97,42 @@ namespace Blackout.Cinematics
             Instance = this;
         }
 
+        void PlayVoice(ShotData shot)
+        {
+            if (shot == null || string.IsNullOrEmpty(shot.voKey)) return;
+            if (voice == null)
+            {
+                voice = gameObject.GetComponent<AudioSource>();
+                if (voice == null) voice = gameObject.AddComponent<AudioSource>();
+                voice.playOnAwake = false;
+                voice.spatialBlend = 0f;      // a cutscene line is not somewhere in the room
+            }
+            var clip = Resources.Load<AudioClip>("Story/Voice/" + shot.voKey);
+            if (clip == null)
+            {
+                if (voiceWarned.Add(shot.voKey))
+                    Debug.LogWarning("[CINEMA] no voice clip at Resources/Story/Voice/" + shot.voKey + " (shot " + shot.id + ")");
+                return;
+            }
+            voice.Stop();
+            voice.clip = clip;
+            voice.Play();
+            lineFinished = false;
+            // the tail waits on the line: when the clip ends the held last frame may come down. Counted on the
+            // unscaled clock, because a cutscene holds timeScale where it likes and Invoke would never fire.
+            voiceEndsAt = Time.unscaledTime + Mathf.Max(0.01f, clip.length);
+        }
+
+        float voiceEndsAt = -1f;
+
         void Update()
         {
+            // the line that was playing has ended: the held last frame is allowed to come down
+            if (voiceEndsAt > 0f && Time.unscaledTime >= voiceEndsAt)
+            {
+                voiceEndsAt = -1f;
+                lineFinished = true;
+            }
             if (!IsPlaying) return;
 
             if (Input.GetKeyDown(KeyCode.Escape))
@@ -298,6 +339,7 @@ namespace Blackout.Cinematics
                 CurrentShot = shot;
                 Card = string.IsNullOrEmpty(shot.card) ? null : shot.card;
                 if (SubtitleChanged != null) SubtitleChanged(shot.line, shot.lineEn);
+                PlayVoice(shot);
                 if (LightChanged != null) LightChanged(shot.light == null ? string.Empty : shot.light);
                 yield return StartCoroutine(RunShot(shot, isMoment));
 

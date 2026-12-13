@@ -5745,7 +5745,17 @@ public partial class FpsGame : MonoBehaviour
         {
             // the campaign builds its structure for the map being played: a failure in it must not take
             // the whole start down, because the match can run without it
-            try { Campaign.Begin(Level.Index); }
+            try
+            {
+                if (Campaign.Begin(Level.Index))
+                {
+                    // THE STORY DIRECTOR HAS TO BE TOLD WHICH STAGE IS RUNNING. It loads its stage data and then
+                    // sits idle: nothing in the campaign ever started one, so the eighteen stages were read and
+                    // never played. The id is chapter * 100 + sub-stage + 1, which is the scheme the stage data
+                    // uses: 101 for chapter one's first sub-stage through 603 for chapter six's last.
+                    StoryStart(Campaign.Index * 100 + Campaign.StageIndex + 1);
+                }
+            }
             catch (Exception ex)
             {
                 BlackoutDiag.Record("Campaign.Begin", ex);
@@ -9248,6 +9258,9 @@ public partial class FpsGame : MonoBehaviour
             Debug.Log("CAMPAIGN: now " + Campaign.Title() + ", " + st.objective);
             if (!string.IsNullOrEmpty(st.moment))
                 Blackout.Cinematics.CutscenePlayer.PlayMoment(Campaign.Active.id, st.moment);
+            // the new sub-stage's own stage, started after its opening moment so the moment's line is not
+            // talked over. Same id scheme: chapter * 100 + sub-stage + 1.
+            StoryStart(Campaign.Index * 100 + Campaign.StageIndex + 1);
             return;
         }
         // the chapter's last sub-stage: its ending scene, then the next chapter on its own map
