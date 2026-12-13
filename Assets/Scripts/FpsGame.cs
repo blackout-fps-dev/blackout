@@ -63,6 +63,10 @@ public partial class FpsGame : MonoBehaviour
 
     // ---- touch ----
     int moveFinger = -1, lookFinger = -1;
+        // THE COMPANION. One of the player's men is his: he follows him, scouts ahead of him and calls
+        // what he sees. cMode is 0 follow, 1 lead, 2 engage.
+        public bool companion; public int cMode; public Vector3 compAt, followAnchor; public float followYaw, modeT;
+        public Enemy callFoe; public float callT, stillT, hurryT, leadT;
     Vector2 moveOrigin, moveVec, lookLast;
     bool fireHeld, jumpPressed, reloadPressed;
 
@@ -1349,6 +1353,9 @@ public partial class FpsGame : MonoBehaviour
                 t.SetPixel(x, y, new Color(1f, 1f, 1f, a));
             }
         t.Apply();
+        // ONE OF THEM IS HIS COMPANION. Slot zero, so it is always the same man, and the police marking
+        // below starts at PerTeam and can never take him.
+        if (e.team == TeamPlayer && e.allySlot == 0) e.companion = true;
         return t;
     }
 
@@ -3419,6 +3426,168 @@ public partial class FpsGame : MonoBehaviour
         }
     }
 
+    // ================================================================ THE COMPANION
+    // Mohammed's companion walks with him, fights with him and tells him what he sees. This is the
+    // spot he works from: behind the player's left shoulder, held until the player actually moves.
+    const float CompBack = 3.2f, CompSide = 1.6f, CompAnchorMove = 2.5f, CompAnchorTurn = 70f;
+    // LEAD. He goes seven metres up the player's nose, takes the nearest thing there is to a corner,
+    // looks it over and waits; the player catching up sends him on to the next one.
+    const float CompLeadAhead = 7f, CompLeadCatch = 4.5f, CompLeadArrive = 1.3f;
+    // and he hands the lead back rather than stand in a doorway: a gap narrower than this, or the
+    // player coming up level with him, and he is behind the player again
+    const float CompTight = 1.7f, CompRejoin = 2.6f, CompModeHold = 0.45f;
+
+    Vector3 CompanionSpot(Enemy e, Vector3 pp, Vector3 fwd, float dt, Enemy foe, bool seeFoe, float fd)
+    {
+        // HE WAITS, BUT NOT FOREVER. Two seconds of the player standing still and the companion says
+        // something about it; nine seconds more and he says it again, and only while the player has
+        // still not moved. Nothing while the player is walking, and nothing while he himself is the
+        // one still catching up, and nothing at all in the middle of a fight.
+        if (pSpeed < 0.4f) e.stillT += dt;
+        else { e.stillT = 0f; e.hurryT = 0f; }
+        if (e.stillT > 2f && Time.time - e.hurryT > 9f && e.cMode != 2
+            && Vector3.Distance(e.t.position, pp) < 6f)
+        {
+            e.hurryT = Time.time;
+            RadioLine(3);
+            if (actLogs < 220) { actLogs++; Debug.Log("COMPANION HURRY " + e.t.name + " player still " + e.stillT.ToString("0.0") + " s"); }
+        }
+        int want;
+        if (seeFoe && foe != null && fd < AllySight) want = 2;
+        else
+        {
+            bool tight = !WideEnough(e.t.position, fwd, CompTight);
+            bool overtaken = Vector3.Distance(e.t.position, pp) < CompRejoin
+                             && Vector3.Dot(e.t.position - pp, fwd) > 0.4f;
+            want = (tight || overtaken) ? 0 : 1;
+        }
+        // a mode is not flipped on one frame: engage wins at once, the other two have to hold a beat
+        if (want != e.cMode && (want == 2 || e.modeT > CompModeHold))
+        {
+            e.cMode = want; e.modeT = 0f; e.compAt = Vector3.zero; e.followAnchor = Vector3.zero;
+            if (actLogs < 220) { actLogs++; Debug.Log("COMPANION " + e.t.name + " mode=" + (want == 0 ? "FOLLOW" : want == 1 ? "LEAD" : "ENGAGE")); }
+        }
+        e.modeT += dt;
+        if (e.cMode == 1) return CompanionLead(e, pp, fwd, dt);
+        if (e.cMode == 2) return CompanionCover(e, pp, fwd, foe, dt);
+        return CompanionFollow(e, pp, fwd);
+    }
+
+    // HE TELLS THE PLAYER WHAT HE SEES. A man he has not called yet is a call; the same man is not
+    // called again for a while, and a man who has gone out of sight is forgotten so the next sight of
+    // him is worth calling again.
+    void CompanionCall(Enemy e, Enemy foe, bool seeFoe, float fd)
+    {
+        if (!seeFoe || foe == null) { e.callFoe = null; return; }
+        if (e.callFoe == foe && Time.time - e.callT < 14f) return;
+        e.callFoe = foe; e.callT = Time.time;
+        SquadCall(e, 0);
+        // with the squad voice switched off the spoken line is gone, and the caption is the only thing
+        // left that tells the player anything, so it goes up on its own in that case
+        if (!SquadVoiceOn) RadioLine(0);
+        if (actLogs < 220) { actLogs++; Debug.Log("COMPANION CALL " + e.t.name + " contact at " + fd.ToString("0") + " m"); }
+    }
+
+    // ENGAGE. He does not stand in the open beside the player and trade shots: he takes the nearest
+    // cover that keeps him within nine metres of the player, and only when there is none does he fight
+    // from the player's shoulder. The spot is kept for a beat and a half, because re-picking it every
+    // frame walks him from box to box in the middle of a burst.
+    Vector3 CompanionCover(Enemy e, Vector3 pp, Vector3 fwd, Enemy foe, float dt)
+    {
+        e.coverT -= dt;
+        if (e.compAt == Vector3.zero || e.coverT <= 0f)
+        {
+            e.coverT = 1.5f;
+            // the four argument FindCover takes a retry pass, not a man: the companion asks the three
+            // argument form and does the nine metre test himself below
+            var spot = foe != null ? FindCover(e.t.position, foe.t.position, 9f) : Vector3.zero;
+            e.compAt = (spot != Vector3.zero && Vector3.Distance(spot, pp) < 9f) ? spot : CompanionFollow(e, pp, fwd);
+        }
+        return e.compAt;
+    }
+
+    // Is there room to work ahead? True if at least one side of him is clear, so a corridor and a
+    // doorway send him back behind the player and an open street lets him take the lead.
+    bool WideEnough(Vector3 p, Vector3 fwd, float width)
+    {
+        var right = Vector3.Cross(Vector3.up, fwd);
+        var a = p + Vector3.up * 1.2f;
+        bool r = Physics.Raycast(a, right, width, NavMask, QueryTriggerInteraction.Ignore);
+        bool l = Physics.Raycast(a, -right, width, NavMask, QueryTriggerInteraction.Ignore);
+        return !(r && l);
+    }
+
+    Vector3 CompanionLead(Enemy e, Vector3 pp, Vector3 fwd, float dt)
+    {
+        // the point is picked off the whole navigation graph, so it is picked at most twice a second
+        // and never every frame: a player walking past the spot would otherwise empty and refill it on
+        // every frame of the walk
+        e.leadT -= dt;
+        if (e.compAt == Vector3.zero && e.leadT <= 0f)
+        {
+            e.compAt = LeadPoint(pp + fwd * CompLeadAhead, pp);
+            e.leadT = 0.5f;
+        }
+        if (e.compAt == Vector3.zero) return CompanionFollow(e, pp, fwd);
+        // the player got there first, or came up level with the spot: it is not a lead any more
+        if (Vector3.Distance(pp, e.compAt) < CompLeadCatch) { e.compAt = Vector3.zero; return CompanionFollow(e, pp, fwd); }
+        if (Vector3.Distance(e.t.position, e.compAt) < CompLeadArrive)
+        {
+            // ARRIVED. He holds the corner and sweeps it, so the player walks up to a man who is
+            // already looking where the trouble would come from instead of one standing with his back
+            // to it.
+            var face = fwd; face.y = 0f;
+            if (face.sqrMagnitude > 0.01f)
+            {
+                float scan = Mathf.Sin(Time.time * 1.6f) * 28f;
+                var look = Quaternion.Euler(0f, scan, 0f) * face.normalized;
+                e.t.rotation = Quaternion.Slerp(e.t.rotation, UnityEngine.Quaternion.LookRotation(look), Mathf.Clamp01(dt * 4f));
+            }
+            return e.t.position;
+        }
+        return e.compAt;
+    }
+
+    // The nearest point of the navigation graph to where he wants to be, dropped onto the floor. The
+    // graph is the only thing on this map that knows where a man can actually stand, so a scout point
+    // picked off it is a point he can walk to.
+    Vector3 LeadPoint(Vector3 target, Vector3 from)
+    {
+        Vector3 best = target; float bd = 1e9f;
+        if (wp != null && wp.Count > 0)
+        {
+            for (int i = 0; i < wp.Count; i++)
+            {
+                var p = wp[i];
+                if (Mathf.Abs(p.y - from.y) > 2.5f) continue;
+                float dd = (p - target).sqrMagnitude;
+                if (dd < bd) { bd = dd; best = p; }
+            }
+        }
+        RaycastHit hh;
+        if (Physics.Raycast(best + Vector3.up * 3f, Vector3.down, out hh, 8f, NavMask, QueryTriggerInteraction.Ignore)) best = hh.point;
+        return best;
+    }
+
+    Vector3 CompanionFollow(Enemy e, Vector3 pp, Vector3 fwd)
+    {
+        var right = Vector3.Cross(Vector3.up, fwd);
+        float yawNow = cc.transform.eulerAngles.y;
+        // THE SPOT ONLY MOVES WHEN THE PLAYER HAS GONE SOMEWHERE, or turned a long way. Recomputing it
+        // every frame is exactly what makes a follower walk in circles round the man he is following.
+        if (e.followAnchor == Vector3.zero
+            || Vector3.Distance(pp, e.followAnchor) > CompAnchorMove
+            || Mathf.Abs(Mathf.DeltaAngle(e.followYaw, yawNow)) > CompAnchorTurn)
+        {
+            e.followAnchor = pp; e.followYaw = yawNow;
+            e.compAt = pp - fwd * CompBack - right * CompSide;
+        }
+        // AND WHEN THE PLAYER STOPS, HE STOPS. A companion who keeps stepping while the player stands
+        // still reads as a man following a coordinate, not a man following a person.
+        if (pSpeed < 0.4f && Vector3.Distance(e.t.position, e.compAt) < 1.4f) return e.t.position;
+        return e.compAt;
+    }
+
     void AllyTick(Enemy e, float dt, Vector3 ep, Vector3 eye)
     {
         // a man on the ground runs nothing: no slot, no weapon, no fire
@@ -3434,17 +3603,8 @@ public partial class FpsGame : MonoBehaviour
         // HE STANDS HIS POST until the player comes within ten metres of it. That is the street full
         // of police Mohammed asked for: fixed men on fixed corners who only fall in with the player
         // once he is on top of them, instead of four escorts walking at him from the first frame.
+        if (e.companion) e.alert = true;                       // he is with the player from the first frame
         if (!e.alert && Vector3.Distance(ep, pp) <= 10f) e.alert = true;
-
-        int slot = e.allySlot < 0 ? 0 : (e.allySlot & 3);
-        var dirSlot = Quaternion.Euler(0f, AllyAngle[slot], 0f) * fwd;
-        // PLAYTEST: temperament was a speed difference and nothing else (old value: every ally kept the
-        // same 4.5 m ring). An aggressive man works at 3.4 m and a cautious one at 6.1 m, so the pair
-        // reads as two different soldiers from the player's shoulder.
-        float ring = AllyRing * (e.temper == 0 ? 0.75f : 1.35f);
-        var slotPos = e.alert ? pp + dirSlot * ring : e.home;
-        RaycastHit gh;
-        if (Physics.Raycast(slotPos + Vector3.up * 4f, Vector3.down, out gh, 9f, NavMask)) slotPos = gh.point;
 
         Enemy foe = null; float fd = 1e9f;
         foreach (var o in enemies)
@@ -3454,6 +3614,21 @@ public partial class FpsGame : MonoBehaviour
             if (dd < fd) { fd = dd; foe = o; }
         }
         bool seeFoe = foe != null && fd < AllySight && SeesFree(eye, foe.t.position + Vector3.up * 1.15f, e, AllySight, 80f);
+
+        int slot = e.allySlot < 0 ? 0 : (e.allySlot & 3);
+        var dirSlot = Quaternion.Euler(0f, AllyAngle[slot], 0f) * fwd;
+        // PLAYTEST: temperament was a speed difference and nothing else (old value: every ally kept the
+        // same 4.5 m ring). An aggressive man works at 3.4 m and a cautious one at 6.1 m, so the pair
+        // reads as two different soldiers from the player's shoulder.
+        float ring = AllyRing * (e.temper == 0 ? 0.75f : 1.35f);
+        var slotPos = e.alert ? pp + dirSlot * ring : e.home;
+        // THE COMPANION DOES NOT ORBIT. He works a spot behind the player's shoulder and holds it; the
+        // ring is for the escort, and it is what made four men shuffle round the player like a carousel.
+        if (e.companion) slotPos = CompanionSpot(e, pp, fwd, dt, foe, seeFoe, fd);
+        if (e.companion) CompanionCall(e, foe, seeFoe, fd);
+        RaycastHit gh;
+        if (Physics.Raycast(slotPos + Vector3.up * 4f, Vector3.down, out gh, 9f, NavMask)) slotPos = gh.point;
+
         AllyWeaponTick(e, dt, foe, fd, seeFoe);
         bool weaponUp = e.awDraw <= 0f && e.awReload <= 0f;
         // a grenade is for the men he cannot see, so it is asked for outside the sight test
@@ -9828,6 +10003,7 @@ public partial class FpsGame : MonoBehaviour
         // nowhere to go
         if (Blackout.Cinematics.CinemaHooks.Active || Blackout.Cinematics.WalkDirector.Active) DrawCineSub();
         DrawStorySub();
+        DrawRadio();
         // A start that failed is drawn here, not only on the probe: a press that threw must not look
         // like a press that did nothing, and the probe can be off. The step, the exception and the first
         // lines of the message stay on the screen until the next attempt.

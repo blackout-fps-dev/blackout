@@ -62,7 +62,9 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
     // THE ONE PLACE THE PACKAGE IS DECIDED. Every build method that needs a separate app on the phone sets
     // this before Prepare, and ApplySettings and the manifest template both read it, so the two can never
     // disagree - the five wrong rig-test packages came from exactly that disagreement.
-    public static string AppId = "com.sostawy.fps";
+    // ON THIS BRANCH ONLY the game ships as the companion test: its own package so it installs beside
+    // BLACKOUT and can never replace it, and its own product name so the two are told apart on the phone.
+    public static string AppId = "com.sostawy.companiontest";
 
     public static void BuildDiagnosticAndroid() { BuildAndroid(); }
 
@@ -525,7 +527,7 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         // One commit can build two feel variants. They get separate package ids so both can sit on
         // the phone at once and he can flip between them instead of reinstalling to compare; the
         // game inside is the same code, only FeelConfig's gravity differs.
-        string appId = AppId, product = "BLACKOUT";
+        string appId = AppId, product = "BLACKOUT COMPANION";
         if (FeelConfig.Variant != null && FeelConfig.Variant != "ours")
         {
             appId += "." + FeelConfig.Variant;
