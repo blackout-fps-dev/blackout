@@ -588,15 +588,28 @@ def rubble(m, cx, cz, spread=2.6, n=9, seed=0):
 
 
 def burnt_car(m, cx, cz, yaw):
+    """A car where it stopped and burned: real footprint, collapsed roofline, no glass left.
+    The scorch patch on the paving is what makes it read at distance, not the body."""
     if near_route(cx, cz, 3.4):
         return
     a = math.radians(yaw)
-    place(m, cx, cz, a, 0.0, 0.0, 4.3, 1.78, 0.22, 0.95, "Dark#2A2724")
-    place(m, cx, cz, a, -0.25, 0.0, 2.1, 1.66, 0.95, 1.55, "Dark#221F1D")
-    place(m, cx, cz, a, -0.25, 0.0, 1.9, 1.50, 1.30, 1.48, "Glass#1B1B1B", False)
-    for u in (-1.45, 1.45):
-        for v in (-0.85, 0.85):
-            place(m, cx, cz, a, u, v, 0.66, 0.24, 0.0, 0.62, "Dark#1A1817")
+    # the burn mark on the ground: wider than the car, so the silhouette sits on something dark
+    place(m, cx, cz, a, 0.0, 0.0, 6.0, 3.2, 0.0, 0.05, "Scorch#1C1917", False)
+    # wheels first, so the body sits on them rather than floating
+    for u in (-1.50, 1.50):
+        for v in (-0.88, 0.88):
+            place(m, cx, cz, a, u, v, 0.72, 0.26, 0.0, 0.70, "Dark#100F0E", False)
+    # body: 4.4 x 1.80, sill at 0.34, belt line at 1.06
+    place(m, cx, cz, a, 0.0, 0.0, 4.40, 1.80, 0.34, 1.06, "Dark#171514")
+    # bonnet and boot step down from the belt line
+    place(m, cx, cz, a, 1.42, 0.0, 1.50, 1.72, 1.06, 1.14, "Dark#151312", False)
+    place(m, cx, cz, a, -1.55, 0.0, 1.28, 1.72, 1.06, 1.16, "Dark#151312", False)
+    # burned-out roofline: collapsed, low, and only over the cabin
+    place(m, cx, cz, a, -0.15, 0.0, 1.85, 1.60, 1.16, 1.30, "Dark#131110", False)
+    # the pillars that are left standing, thin so they read as burnt-out framing
+    for u in (-0.95, 0.70):
+        for v in (-0.82, 0.82):
+            place(m, cx, cz, a, u, v, 0.10, 0.10, 1.06, 1.28, "Dark#0F0E0D", False)
 
 
 def debris_line(m, x0, z0, x1, z1, n=14):
@@ -630,7 +643,8 @@ def build_dressing(m):
     for (kx, kz, kyaw) in ((108, -58, 20), (-120, 36, 165), (84, 66, 8)):
         if not near_route(kx, kz, 4.0):
             m.container(kx, kz, kyaw, "Metal#3E5C46", 0.0, 6.0)
-    for (bx, bz, byaw) in ((62, -6, 12), (-96, 18, 74), (14, 62, 150), (140, 30, 100)):
+    for (bx, bz, byaw) in ((-14, 9, 168), (30, 11, 8), (6, 17, 96),
+                           (62, -6, 12), (-96, 18, 74), (14, 62, 150), (140, 30, 100)):
         burnt_car(m, bx, bz, byaw)
     for (rx, rz, sd) in ((150, -20, 2), (-150, 10, 9), (40, 110, 6), (-20, 170, 4)):
         rubble(m, rx, rz, 2.6, 8, sd)
