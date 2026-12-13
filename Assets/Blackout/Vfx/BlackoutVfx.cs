@@ -293,7 +293,10 @@ namespace Blackout.Vfx
                     sh.scale = new Vector3(22f, 0.2f, 22f);
                     var rot = ps.rotationOverLifetime; rot.enabled = false;
                     r.material = _alpha;
-                    r.mainTexture = _rainTex;
+                    // the rain sprite goes on the material, not on the renderer: a ParticleSystemRenderer
+                    // has no mainTexture, and this one line was the whole of the first graphics build's
+                    // failure. r.material above is this renderer's own instance of the alpha material.
+                    r.material.mainTexture = _rainTex;
                     r.renderMode = ParticleSystemRenderMode.Stretch;
                     r.velocityScale = 0.02f; r.lengthScale = 3.2f;
                     break;
