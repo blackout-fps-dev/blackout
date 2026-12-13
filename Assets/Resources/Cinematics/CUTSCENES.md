@@ -71,6 +71,28 @@ Nothing in `WalkDirector` touches a Camera, so it cannot fight the viewmodel wor
 look. The tension has to come from what is in front of him: a door closing, water rising, a man being
 dragged out. That is a map and mission job, not a camera job.
 
+## The ending: three beats, one decision
+
+`epilogue.json` holds three closing beats, A, B and C. Each is three shots in his own eyes, no camera
+move, the last one held until the voice ends. The words are not in the file: each shot is bound to a
+stage and a beat in the campaign script, and they are 0 until the campaign names the ending stages.
+
+`EpilogueChoice` is how one of the three gets played:
+
+```csharp
+EpilogueChoice.EnableChooser(true);   // off by default, and it stays off until he decides
+EpilogueChoice.Choose(2);             // the player's one answer: 1 = A, 2 = B, 3 = C
+EpilogueChoice.PlayChosen();          // plays the beat that belongs to it
+```
+
+Three rules in it: the chooser cannot ask anything until it is switched on, the first answer stands so
+the ending cannot be re-rolled at the last second, and a build with no answer simply plays nothing.
+
+**The proposal, for him to accept or change:** the decision is made once, in play, on the deck at the
+end of the last chapter, as one clear choice the player is asked to make — not a flag assembled out of
+things he did hours earlier. The three outcomes are written as closing beats, and nothing about how the
+choice is presented ships until he has said how he wants it made.
+
 ## Capture
 
 Every shot in the frame is a fixed camera inside the cab (`handheld` 0.006, the engine idling), timing
