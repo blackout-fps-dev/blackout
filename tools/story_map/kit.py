@@ -33,6 +33,7 @@ class Map:
         self.grids = []
         self.covers = []
         self.floors = [{"i": 0, "y": 0.0, "name": "Ground"}]
+        self.props = []
         self.route = []
         self.floor = 0
         self.sky = None
@@ -75,6 +76,12 @@ class Map:
     def rect(self, x0, x1, z0, z1, kind, label=None):
         self.rects.append({"r": [round(v, 2) for v in (x0, x1, z0, z1)], "kind": kind,
                            "label": label, "floor": self.floor})
+
+    def prop(self, name, x, y, z, yaw=0.0, scale=1.0):
+        """A prefab placed by name: barricades, rubble, containers, burned cars. The data carries the
+        name, the spot, the turn and the scale; the prefab itself lives at Resources/Story/Props/<name>."""
+        self.props.append({"n": name, "p": [round(x, 3), round(y, 3), round(z, 3)],
+                           "yaw": round(yaw, 2), "s": round(scale, 3)})
 
     def anchor(self, aid, name, x, y, z):
         self.anchors.append({"id": aid, "name": name, "p": [x, y, z]})
@@ -253,6 +260,7 @@ class Map:
             "boxes": self.boxes, "cars": self.cars, "lamps": self.lamps, "points": self.points,
             "spawns": self.spawns, "interiors": self.interiors, "doors": self.doors,
             "anchors": self.anchors, "rects": self.rects, "grids": self.grids, "covers": self.covers,
+            "props": self.props,
             "route": [{"p": list(p)} for p in self.route],
         }
 

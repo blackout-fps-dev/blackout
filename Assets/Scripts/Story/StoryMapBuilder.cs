@@ -37,6 +37,9 @@ public class StoryVec { public float[] p; }
 public class StoryLamp { public float x, z, h; }
 [System.Serializable]
 public class StoryPos { public float x, y, z; }
+// a prefab placed by name: the data says where, the project supplies what
+[System.Serializable]
+public class StoryProp { public string n; public float[] p; public float yaw; public float s; }
 
 [System.Serializable]
 public class StoryMapFile
@@ -57,6 +60,7 @@ public class StoryMapFile
     public StoryRect[] rects;
     public StoryGrid[] grids;
     public StoryPos[] covers;
+    public StoryProp[] props;
     public StoryVec[] route;
 }
 
@@ -161,6 +165,27 @@ public static class StoryMapBuilder
             for (int i = 0; i < d.covers.Length; i++) MapKit.Cover(d.covers[i].x, d.covers[i].z, d.covers[i].y);
         MapKit.FlushCovers();
 
+        // props: street dressing built as prefabs. The data only names them, so a map can be dressed
+        // without a line of code, and a missing prefab is a warning, not a broken level.
+        if (d.props != null)
+            for (int i = 0; i < d.props.Length; i++)
+            {
+                var pr = d.props[i];
+                var prefab = Resources.Load<GameObject>("Story/Props/" + pr.n);
+                if (prefab == null)
+                {
+                    Debug.LogWarning("STORYPROP: no prefab at Resources/Story/Props/" + pr.n);
+                    continue;
+                }
+                var go = UnityEngine.Object.Instantiate(prefab);
+                go.name = "prop_" + pr.n;
+                go.transform.SetParent(MapKit.Root, false);
+                go.transform.position = new Vector3(pr.p[0], pr.p[1], pr.p[2]);
+                go.transform.rotation = Quaternion.Euler(0f, pr.yaw, 0f);
+                float sc = pr.s <= 0.001f ? 1f : pr.s;
+                go.transform.localScale = new Vector3(sc, sc, sc);
+            }
+
         if (d.anchors != null)
             for (int i = 0; i < d.anchors.Length; i++)
             {
@@ -174,7 +199,8 @@ public static class StoryMapBuilder
         Debug.Log("STORYMAP " + d.id + ": boxes=" + d.boxes.Length + " doors=" + DistrictDoor.Count
                   + " anchors=" + Anchors.Count + " route=" + Route.Count
                   + " lightsAuthored=" + (d.points == null ? 0 : d.points.Length)
-                  + " lightsActive=" + StoryMapLights.LastActive);
+                  + " lightsActive=" + StoryMapLights.LastActive
+                  + " props=" + (d.props == null ? 0 : d.props.Length));
         return MapKit.End();
     }
 

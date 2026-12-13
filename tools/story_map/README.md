@@ -74,6 +74,18 @@ them, walked onto the nearest authored lights around the camera. Ostervik author
 The count is `StoryMapLights.Budget` in `Assets/Scripts/Story/StoryMapLights.cs`; set
 `StoryMapLights.Pooled = false` to build every authored light the old way.
 
+## Props (street dressing)
+
+A map can place prefabs by name, with no code and no box geometry:
+
+    m.prop("barricade_a", x, y, z, yaw=35.0, scale=1.0)
+
+The data carries `props`: name, position, yaw, uniform scale. `StoryMapBuilder` loads
+`Resources/Story/Props/<name>` and instantiates it under the map root; a missing prefab is a warning in
+the log and nothing else, so a map can ship before its props exist. This is the hook for the post-
+apocalypse dressing kit — somebody with Unity makes one prefab per prop under that path and the maps
+place them like any other element.
+
 ## Chunk seed (nothing reads it yet)
 
 Every box carries `cx`/`cz`, the 16 m cell it sits in, and the file carries `cells`, an index of
