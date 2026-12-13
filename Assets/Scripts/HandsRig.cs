@@ -760,7 +760,13 @@ public class HandsRig : MonoBehaviour
             // loose textures in Resources. The replacement is what drew white. So when the imported material
             // has a working shader - which is the case in the player, because the glTF shaders are pinned -
             // it is kept, and the rebuild below only runs for a slot that has no shader at all.
-            int kept = 0, forced = 0;
+            // A KEPT MATERIAL IS STILL CHECKED, BECAUSE A KEPT MATERIAL IS WHAT DREW WHITE. The artist's
+            // shader and the artist's colour map are both kept; a slot whose shader was stripped by the build
+            // (Hidden/InternalErrorShader is not null, so "has a shader" was never the test that mattered) or
+            // whose map did not arrive is fixed in place and counted. The state of every renderer is written
+            // after the fix, so the boot section of the log names the one that is still wrong instead of
+            // leaving it to a screenshot.
+            int kept = 0, bound = 0, forced = 0;
             foreach (var r0 in inst.GetComponentsInChildren<Renderer>(true))
             {
                 if (r0 == null) continue;
@@ -769,7 +775,15 @@ public class HandsRig : MonoBehaviour
                 if (mats == null || mats.Length == 0) mats = new Material[1];
                 for (int k = 0; k < mats.Length; k++)
                 {
-                    if (mats[k] != null && mats[k].shader != null) { kept++; continue; }
+                    var m0 = mats[k];
+                    bool live = m0 != null && m0.shader != null && m0.shader.name != "Hidden/InternalErrorShader";
+                    if (live)
+                    {
+                        if (m0.mainTexture == null) { SetMap(m0, isGun ? gunMap : skinMap); bound++; }
+                        Opaque(m0);
+                        kept++;
+                        continue;
+                    }
                     var sub = new Material(vmShader);
                     sub.name = isGun ? "GunFallback" : "SkinFallback";
                     SetMap(sub, isGun ? gunMap : skinMap);
@@ -777,10 +791,14 @@ public class HandsRig : MonoBehaviour
                     mats[k] = sub; forced++;
                 }
                 r0.sharedMaterials = mats;
+                var fin = r0.sharedMaterial;
+                Log("HANDS: final " + r0.name + " shader " + (fin == null || fin.shader == null ? "NULL" : fin.shader.name)
+                    + " map " + (fin == null || fin.mainTexture == null ? "NONE" : fin.mainTexture.name)
+                    + " metal " + (fin == null || !fin.HasProperty("_Metallic") ? "-" : fin.GetFloat("_Metallic").ToString("F2")));
                 if (isGun) { if (gunShown == null) gunShown = r0; }
                 else if (armShown == null) armShown = r0;
             }
-            texInfo = "TEX kept imported " + kept + ", built for empty slots " + forced + " shader " + vmShader.name;
+            texInfo = "TEX kept imported " + kept + ", map bound on " + bound + ", rebuilt slots " + forced + " shader " + vmShader.name;
         }
         else
         {
