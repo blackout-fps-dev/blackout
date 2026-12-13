@@ -194,7 +194,11 @@ public class HandsRig : MonoBehaviour
     int clipMissLogged;
     // THE FEEL TEST'S TWO KNOBS. MotionScale multiplies the whole layer (light / medium / heavy), and the
     // two readouts are what the test screen prints so he can say a number instead of "heavy".
-    public static float MotionScale = 1f;
+    // THE ONE NUMBER FOR THE WHOLE FEEL. He tried the three in the feel test and picked MEDIUM, so this is
+    // the value the game ships: 0.50 is what the feel test called LIGHT and 1.90 what it called HEAVY. Change
+    // this one line to change bob, sway, recoil, breathing and the reload dip together.
+    public const float FeelLight = 0.50f, FeelMedium = 1.00f, FeelHeavy = 1.90f;
+    public static float MotionScale = FeelMedium;
     public float BobNow { get { return bobNow; } }
     public float RecoilNow { get { return recoil; } }
     float bobNow;

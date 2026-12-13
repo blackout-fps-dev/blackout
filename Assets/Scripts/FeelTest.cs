@@ -11,7 +11,8 @@ public class FeelTest : MonoBehaviour
     const string ControllerPath = "Hands/AK74M/AK";
 
     // light / medium / heavy, as multipliers on the motion layer. Medium is what the game ships.
-    static readonly float[] Feel = { 0.5f, 1f, 1.9f };
+    // the same three numbers the game reads, from the one place they are defined
+    static readonly float[] Feel = { HandsRig.FeelLight, HandsRig.FeelMedium, HandsRig.FeelHeavy };
     static readonly string[] FeelName = { "LIGHT", "MEDIUM", "HEAVY" };
     int feel = 1;
 
