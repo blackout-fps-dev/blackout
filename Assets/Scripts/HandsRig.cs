@@ -186,7 +186,7 @@ public class HandsRig : MonoBehaviour
     // stands at the author's own scale with its own camera bone on our camera and nothing else. The
     // walk capture now keeps a still at the walking pitch in both modes, so the answer is a frame and
     // not an argument.
-    public const bool RigTestMode = false;
+    public const bool RigTestMode = true;
     float baseFov = 65f;
     // THE MOTION LAYER. It is applied to the rig's own root, never inside the model, so the rig test's
     // shape, weapon and scale are untouched: sway and bob with the feet, a damped recoil on every shot,
