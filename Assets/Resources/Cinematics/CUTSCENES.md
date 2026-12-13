@@ -93,6 +93,18 @@ end of the last chapter, as one clear choice the player is asked to make — not
 things he did hours earlier. The three outcomes are written as closing beats, and nothing about how the
 choice is presented ships until he has said how he wants it made.
 
+## Rebuilding the chapters
+
+`Tools/story_cutscenes/build_chapters.py` writes a chapter's cutscene file from the campaign script:
+chapter c owns stages c*10+1..3, so the opening is a walk sequence over the first stage's beats, the
+in-play moment is the middle stage's first beat, and the ending block is the last stage's beats in his
+own eyes with the final line held. It never copies a line — every beat carries its stage and beat
+number and the line is read at load. Run it once the campaign's chapter and stage ids are settled:
+
+```
+python3 Tools/story_cutscenes/build_chapters.py --out Assets/Resources/Cinematics [--path-b]
+```
+
 ## Capture
 
 Every shot in the frame is a fixed camera inside the cab (`handheld` 0.006, the engine idling), timing
