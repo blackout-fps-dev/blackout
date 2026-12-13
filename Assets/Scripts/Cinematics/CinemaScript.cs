@@ -28,7 +28,10 @@ namespace Blackout.Cinematics
         [Serializable]
         public class Stage
         {
+            // the campaign keys a stage one of two ways: a number (11, 12, ...) or a name ("م١").
+            // Both are read; a cutscene may point at either with stage or stageKey.
             public int stageId;
+            public string stageKey = "";
             public string titleEn = "";
             public Beat[] beats = new Beat[0];
         }
@@ -69,11 +72,26 @@ namespace Blackout.Cinematics
         public static bool TryLine(int stageId, int beatNumber, out string speaker, out string lineAr,
                                    out string lineEn, out string voiceKey)
         {
+            return TryLine(stageId, null, beatNumber, out speaker, out lineAr, out lineEn, out voiceKey);
+        }
+
+        /// the same, for a campaign that keys its stages by name
+        public static bool TryLine(string stageKey, int beatNumber, out string speaker, out string lineAr,
+                                   out string lineEn, out string voiceKey)
+        {
+            return TryLine(0, stageKey, beatNumber, out speaker, out lineAr, out lineEn, out voiceKey);
+        }
+
+        static bool TryLine(int stageId, string stageKey, int beatNumber, out string speaker, out string lineAr,
+                            out string lineEn, out string voiceKey)
+        {
             speaker = "";
             lineAr = "";
             lineEn = "";
             voiceKey = "";
-            if (stageId <= 0 || beatNumber <= 0) return false;
+            bool byNumber = stageId > 0;
+            bool byName = !string.IsNullOrEmpty(stageKey);
+            if ((!byNumber && !byName) || beatNumber <= 0) return false;
 
             StageSet set = Load();
             if (set == null || set.stages == null) return false;
@@ -81,7 +99,10 @@ namespace Blackout.Cinematics
             for (int i = 0; i < set.stages.Length; i++)
             {
                 Stage stage = set.stages[i];
-                if (stage == null || stage.stageId != stageId || stage.beats == null) continue;
+                if (stage == null || stage.beats == null) continue;
+                bool match = byNumber ? stage.stageId == stageId
+                                      : (!string.IsNullOrEmpty(stage.stageKey) && stage.stageKey == stageKey);
+                if (!match) continue;
                 for (int b = 0; b < stage.beats.Length; b++)
                 {
                     Beat beat = stage.beats[b];
@@ -90,13 +111,13 @@ namespace Blackout.Cinematics
                     lineAr = beat.lineAr;
                     lineEn = beat.lineEn;
                     voiceKey = beat.voiceKey;
-                    lastStage = stageId;
+                    lastStage = stage.stageId;
                     lastBeat = beatNumber;
                     return !string.IsNullOrEmpty(lineEn);
                 }
             }
 
-            Debug.LogWarning("[CINEMA] story beat not found: stage " + stageId + " beat " + beatNumber);
+            Debug.LogWarning("[CINEMA] story beat not found: stage " + (byNumber ? stageId.ToString() : stageKey) + " beat " + beatNumber);
             return false;
         }
 
@@ -120,11 +141,16 @@ namespace Blackout.Cinematics
             for (int i = 0; i < shots.Length; i++)
             {
                 ShotData shot = shots[i];
-                if (shot == null || shot.stage <= 0 || shot.beat <= 0) continue;
+                if (shot == null || shot.beat <= 0) continue;
+                bool hasStage = shot.stage > 0 || !string.IsNullOrEmpty(shot.stageKey);
+                if (!hasStage) continue;
                 if (!string.IsNullOrEmpty(shot.lineEn) && !string.IsNullOrEmpty(shot.line)) continue;
 
                 string speaker, ar, line, voice;
-                if (!TryLine(shot.stage, shot.beat, out speaker, out ar, out line, out voice)) continue;
+                bool found = shot.stage > 0
+                    ? TryLine(shot.stage, shot.beat, out speaker, out ar, out line, out voice)
+                    : TryLine(shot.stageKey, shot.beat, out speaker, out ar, out line, out voice);
+                if (!found) continue;
 
                 if (string.IsNullOrEmpty(shot.line)) shot.line = ar;
                 if (string.IsNullOrEmpty(shot.lineEn)) shot.lineEn = line;

@@ -20,6 +20,15 @@ import argparse
 import json
 import os
 
+def key_fields(stage):
+    """a stage is keyed by a number (11) or by a name ("م١"); the cutscene carries whichever it is."""
+    sid = stage.get("stageId", stage.get("stageKey"))
+    if isinstance(sid, int):
+        return sid, None
+    if isinstance(sid, str) and sid.isdigit():
+        return int(sid), None
+    return 0, (str(sid) if sid else "")
+
 def beat_shot(bid, name, seconds, stage, beat, note, hold=False):
     return {
         "id": bid, "name": name, "move": "hand", "duration": round(max(0.5, seconds), 2),
@@ -30,7 +39,7 @@ def beat_shot(bid, name, seconds, stage, beat, note, hold=False):
         "audioCue": "", "audioDesc": "", "voKey": "", "note": note,
         "slowMoScale": 0.0, "slowMoSeconds": 0.0, "offset": None,
         "posFrom": None, "posTo": None, "lookAt": None, "card": "",
-        "stage": stage, "beat": beat, "holdTail": hold,
+        "stage": stage[0], "stageKey": stage[1], "beat": beat, "holdTail": hold,
     }
 
 def timeline(stage):
@@ -48,20 +57,20 @@ def chapter_file(chapter, stage_open, stage_mid, stage_close):
     shots = []
     for b, dur in timeline(stage_open):
         shots.append(beat_shot("C%d_W%02d" % (chapter, b["beatNumber"]), "RADIO %d" % b["beatNumber"],
-                               dur, stage_open["stageId"], b["beatNumber"],
+                               dur, key_fields(stage_open), b["beatNumber"],
                                "No camera: the player walks and looks, this only times the radio.",
                                hold=(b is (stage_open.get("beats") or [])[-1])))
     moments = []
     mid_beats = stage_mid.get("beats") or []
     if mid_beats:
         b = mid_beats[0]
-        moments.append(beat_shot("C%d_M1" % chapter, "MOMENT", 3.0, stage_mid["stageId"], b["beatNumber"],
+        moments.append(beat_shot("CS%d_M1" % chapter, "MOMENT", 3.0, key_fields(stage_mid), b["beatNumber"],
                                  "One beat in play, his own eyes, no camera move.", hold=True))
     ending_shots = []
     close_beats = stage_close.get("beats") or []
     for i, (b, dur) in enumerate(timeline(stage_close)):
         ending_shots.append(beat_shot("C%d_E%02d" % (chapter, b["beatNumber"]), "ENDING %d" % b["beatNumber"],
-                                      dur, stage_close["stageId"], b["beatNumber"],
+                                      dur, key_fields(stage_close), b["beatNumber"],
                                       "His eyes where he is standing. The last line is held until the voice ends.",
                                       hold=(i == len(close_beats) - 1)))
 
@@ -74,7 +83,8 @@ def chapter_file(chapter, stage_open, stage_mid, stage_close):
         "skipDelay": 2.0,
         "letterbox": False,
         "music": "",
-        "stageId": stage_open["stageId"],
+        "stageId": key_fields(stage_open)[0],
+        "stageKey": key_fields(stage_open)[1] or "",
         "beatsThrough": max([b["beatNumber"] for b, _ in timeline(stage_open)] or [0]),
         "tailMaxSeconds": 8.0,
         "walkMode": True,

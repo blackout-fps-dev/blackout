@@ -70,7 +70,10 @@ namespace Blackout.Cinematics
 
         // the line this shot says is NOT written here when these are set: they name a beat in
         // Resources/Story/stages.json, and the campaign script stays the only copy of it.
+        // stage is the numeric id; stageKey is for a campaign that keys its stages by name (the
+        // approved six chapters key them as "م١" and so on). Either one, never both.
         public int stage;
+        public string stageKey;
         public int beat;
     }
 
