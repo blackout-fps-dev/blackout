@@ -165,6 +165,70 @@ window.__walk = (t) => {
   renderer.render(scene, camera);
 };
 
+
+// ---------------------------------------------------------------- cinematic shot
+// A look-at-it camera for Raml Station: low on the island with the two trams, a drift past the
+// shelter, then a slow rise and pull back over the square to the corniche and the sea.
+const CINE_PATH = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(-46, 2.10, -11.5),
+  new THREE.Vector3(-20, 2.10, -10.8),
+  new THREE.Vector3(4, 2.20, -10.2),
+  new THREE.Vector3(26, 2.40, -9.6),
+  new THREE.Vector3(40, 7.5, -15.0),
+  new THREE.Vector3(52, 20.0, -34.0),
+  new THREE.Vector3(62, 42.0, -60.0),
+], false, 'catmullrom', 0.35);
+const CINE_LOOK = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(-8, 3.1, 0.0),
+  new THREE.Vector3(12, 3.4, 1.0),
+  new THREE.Vector3(26, 3.0, 2.0),
+  new THREE.Vector3(34, 4.0, 18.0),
+  new THREE.Vector3(24, 14.0, 110.0),
+  new THREE.Vector3(14, 24.0, 210.0),
+], false, 'catmullrom', 0.35);
+
+window.__cineSecs = 40;
+let cineShadows = false;
+function enableShadows() {
+  if (cineShadows) return;
+  cineShadows = true;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  const c = sun.shadow.camera;
+  c.left = -170; c.right = 170; c.top = 170; c.bottom = -170; c.near = 10; c.far = 500;
+  sun.shadow.bias = -0.0006;
+  for (const m of meshes) { m.castShadow = true; m.receiveShadow = true; }
+  scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+}
+
+window.__cine = (t) => {
+  // shadows off: they cost 5x the frame time in this renderer and barely read at this light angle
+  renderer.clippingPlanes = [];
+  const SKY = (DATA.sky && DATA.sky.length === 3)
+    ? new THREE.Color(DATA.sky[0] / 255, DATA.sky[1] / 255, DATA.sky[2] / 255)
+    : new THREE.Color(0x2c3a4d);
+  scene.background = SKY;
+  renderer.setClearColor(SKY, 1);
+  hemi.intensity = 0.75;
+  amb.intensity = 1.35;
+  sun.intensity = 1.15;
+  sun.position.set(-90, 120, 70);
+  sun.target.position.set(20, 0, 40);
+  sun.target.updateMatrixWorld();
+  const u = Math.max(0, Math.min(1, t / window.__cineSecs));
+  const e = u * u * (3 - 2 * u);                 // smoothstep: no snap at either end
+  const pos = CINE_PATH.getPointAt(e);
+  const look = CINE_LOOK.getPointAt(Math.min(1, e * 1.02));
+  camera.fov = 50 + 14 * e;                      // widens as it rises
+  camera.updateProjectionMatrix();
+  camera.position.copy(pos);
+  camera.lookAt(look);
+  poolLights(pos);
+  renderer.render(scene, camera);
+};
+
 window.__levels = () => DATA.floors.map((f) => ({ i: f.i, y: f.y, name: f.name || '' }));
 
 window.__plan = (levelY) => {

@@ -139,6 +139,34 @@ if (mode === 'video') {
     await page.screenshot({ path: file });
     console.log('wrote', file, lv.name);
   }
+} else if (mode === 'cine') {
+  // cine <id> <secs> <fps> <from> <to>: the scripted camera in scene.js (window.__cine)
+  const secs = Number(process.argv[4] || 40);
+  const fps = Number(process.argv[5] || 15);
+  const from = Number(process.argv[6] || 0);
+  const to = Number(process.argv[7] || Math.round(secs * fps));
+  const dir = path.join(outDir, 'frames');
+  if (from === 0) fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+  const t0 = Date.now();
+  for (let i = from; i < to; i++) {
+    await page.evaluate((t) => window.__cine(t), i / fps);
+    await page.screenshot({ path: path.join(dir, `f${String(i).padStart(5, '0')}.jpg`), type: 'jpeg', quality: 92 });
+    if ((i - from) % 60 === 0) console.log(`frame ${i}/${to} ${((Date.now() - t0) / 1000).toFixed(0)}s`);
+  }
+  console.log('frames', to - from, 'in', ((Date.now() - t0) / 1000).toFixed(1), 's');
+} else if (mode === 'still') {
+  // still <id> <t> <width> <height> <file>: one hero frame, full size
+  const t = Number(process.argv[4] || 34);
+  const w = Number(process.argv[5] || 1920);
+  const h = Number(process.argv[6] || 1080);
+  const file = process.argv[7] || path.join(outDir, `${mapId}_hero.png`);
+  await page.setViewport({ width: w, height: h, deviceScaleFactor: 1 });
+  await page.evaluate((tt) => window.__cine(tt), t);
+  await new Promise((r) => setTimeout(r, 250));
+  await page.evaluate((tt) => window.__cine(tt), t);
+  await page.screenshot({ path: file });
+  console.log('wrote', file, w + 'x' + h, 't=' + t);
 } else if (mode === 'spot') {
   // a few frames spread over the walk, for a quick look before rendering the whole thing
   const n = Number(process.argv[4] || 6);
