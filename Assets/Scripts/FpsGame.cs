@@ -1354,9 +1354,6 @@ public partial class FpsGame : MonoBehaviour
                 t.SetPixel(x, y, new Color(1f, 1f, 1f, a));
             }
         t.Apply();
-        // ONE OF THEM IS HIS COMPANION. Slot zero, so it is always the same man, and the police marking
-        // below starts at PerTeam and can never take him.
-        if (e.team == TeamPlayer && e.allySlot == 0) e.companion = true;
         return t;
     }
 
@@ -1912,6 +1909,11 @@ public partial class FpsGame : MonoBehaviour
         e.spd = e.temper == 0 ? 3.7f : 3.05f;
         if (e.team == TeamPlayer) InitAllyLoadout(e);
         else InitEnemyLoadout(e);
+        // ONE OF THEM IS HIS COMPANION. Slot zero, so it is always the same man, and the police marking
+        // that starts at PerTeam can never take him. This is after the loadout branch, not inside it:
+        // dropped in front of the else it would have become that else's own if, and every ally who was
+        // not slot zero would have been given the enemy loadout instead of his own.
+        if (e.team == TeamPlayer && e.allySlot == 0) e.companion = true;
         Human hm = null;
         try
         {
