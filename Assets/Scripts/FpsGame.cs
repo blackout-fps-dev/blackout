@@ -7169,14 +7169,16 @@ public partial class FpsGame : MonoBehaviour
     // Z, the same convention as the rifle inside the hands model, so the mesh hangs off the model's rifle bone
     // and takes its Idle/Walk/Run/Shot/Reload. Pistols, the knife and the RPG are left alone on purpose: a
     // rifle grip on a pistol puts the support hand in empty air, and that is a job for their own clips.
-    static readonly string[] RigMountable = { "ak47", "mp5a3", "m870", "svd", "pkm", "m4a1", "ak74m", "hk416d", "uzi", "saiga12k", "m24" };
+    // matched on the HUD name, because that is what the runtime weapon table carries: Wpn has name and
+    // numbers and no id, and the id lives on the catalogue entry the table was built from
+    static readonly string[] RigMountable = { "AK-47", "MP5A3", "M870", "SVD", "PKM", "M4A1", "AK-74M", "HK416D", "UZI", "SAIGA-12K", "M24" };
 
     bool gameWeaponMounted;
 
     void MountGameWeapon()
     {
         if (handsRig == null || weapon == null) return;
-        bool longGun = curW >= 0 && curW < wpns.Length && System.Array.IndexOf(RigMountable, wpns[curW].id) >= 0;
+        bool longGun = curW >= 0 && curW < wpns.Length && System.Array.IndexOf(RigMountable, wpns[curW].name) >= 0;
         if (longGun && HandsRig.RigTestMode)
         {
             gameWeaponMounted = handsRig.MountWeapon(weapon);
@@ -7188,7 +7190,7 @@ public partial class FpsGame : MonoBehaviour
             gameWeaponMounted = false;
             weapon.SetParent(cam, false);
             weapon.localPosition = new Vector3(0.22f, -0.22f, 0.45f);
-            HLog("HANDS: weapon unmounted, " + wpns[curW].id + " is not on the mounted list");
+            HLog("HANDS: weapon unmounted, " + wpns[curW].name + " is not on the mounted list");
         }
     }
 
