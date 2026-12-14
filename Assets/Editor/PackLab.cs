@@ -76,7 +76,13 @@ public static class PackLab
             // the sights line up with this camera's axis, so any camera of ours standing in for it would
             // have to be put exactly where it is - which is the same thing as using theirs.
             var main = cams[0];
-            go.transform.rotation = eyeRot * Quaternion.Inverse(main.transform.rotation) * go.transform.rotation;
+            // THE BODY FACES THE STREET; THE HEAD BONE CARRIES THE CAMERA. Rotating the whole hierarchy until
+            // the pack's camera matches the eye also rotates the body by whatever the head bone is doing, so
+            // the arms swing away from the camera by that angle - which is why the last two frames had the
+            // hands at the bottom right and the rifle out of frame while every layer said the right clip was
+            // playing. The root gets the street's yaw, and only the position is matched to the eye.
+            go.transform.rotation = Quaternion.Euler(0f, StreetMap.PlayerYaw, 0f);
+            go.transform.position = Vector3.zero;
             go.transform.position += eye - main.transform.position;
             Debug.Log("PACK ALIGN: camera at " + main.transform.position.ToString("F3")
                       + " rot " + main.transform.rotation.eulerAngles.ToString("F1")

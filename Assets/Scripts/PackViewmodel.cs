@@ -54,8 +54,10 @@ public class PackViewmodel : MonoBehaviour
         var packCam = go.GetComponentInChildren<Camera>(true);
         if (packCam != null)
         {
-            Quaternion delta = eye.rotation * Quaternion.Inverse(packCam.transform.rotation);
-            Root.rotation = delta * Root.rotation;
+            // THE BODY TAKES THE PLAYER'S LOOK DIRECTION, AND ONLY THE POSITION IS MATCHED TO THE PACK'S
+            // CAMERA. Matching the camera's rotation instead rotates the body by whatever the head bone is
+            // doing, and the arms then swing away from the view - the exact failure the lab frames showed.
+            Root.rotation = eye.rotation;
             Root.position += eye.position - packCam.transform.position;
             Debug.Log("PACKVM: pack camera aligned, offset from the eye "
                       + (packCam.transform.position - eye.position).magnitude.ToString("F4") + " m");
