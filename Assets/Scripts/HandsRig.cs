@@ -198,6 +198,26 @@ public class HandsRig : MonoBehaviour
     static readonly Vector3 AdsPos = new Vector3(0f, -0.058f, 0.46f);
     static readonly Vector3 AdsEuler = Vector3.zero;
     Transform rifleHold, rifleInner; float holdLen;
+    Quaternion innerRotHip, innerRotAds; Vector3 innerPosHip, innerPosAds; float innerScaleHip = 1f, innerScaleAds = 1f;
+
+    // world = rot * s * (p - aStock) + tStock, solved from the two anchors and the two targets
+    static void SolveHold(Vector3 aMuzzle, Vector3 aStock, Vector3 tMuzzle, Vector3 tStock,
+                          out Quaternion rot, out Vector3 pos, out float s)
+    {
+        Vector3 ad = aMuzzle - aStock, td = tMuzzle - tStock;
+        float al = Mathf.Max(0.0001f, ad.magnitude);
+        s = td.magnitude / al;
+        rot = Quaternion.FromToRotation(ad.normalized, td.normalized);
+        pos = tStock - rot * (s * aStock);
+    }
+
+    void ApplyHold(float aim)
+    {
+        if (rifleInner == null) return;
+        rifleInner.localRotation = Quaternion.Slerp(innerRotHip, innerRotAds, aim);
+        rifleInner.localScale = Vector3.one * Mathf.Lerp(innerScaleHip, innerScaleAds, aim);
+        rifleInner.position = Vector3.Lerp(innerPosHip, innerPosAds, aim);
+    }
     float baseFov = 65f;
     // THE RIG TEST'S MODEL, BROUGHT TO THE SIZE OF A RIFLE. This mode returns before the drawn-size
     // measurement the game path does, so the model was drawn at the author's units: the capture measured a
@@ -1856,7 +1876,7 @@ public class HandsRig : MonoBehaviour
         if (dt <= 0f || dt > 0.2f) dt = 0.0166f;
         if (rifleHold == null) return;
         // the size, once: the baked rifle is holdLen long in the model's own units
-        if (holdLen > 0.01f) transform.localScale = Vector3.one * (HoldLength / holdLen);
+        transform.localScale = Vector3.one;   // the solve sets the size on the inner node, once
         aimSm = Mathf.MoveTowards(aimSm, Mathf.Clamp01(aim), dt * 9f);
         // THE KICK. A spring back to centre, so a shot reads as weight and the weapon returns by itself.
         kickV += (-kick * 260f - kickV * 26f) * dt;
@@ -1869,10 +1889,10 @@ public class HandsRig : MonoBehaviour
         bobT += dt;
         float sx = Mathf.Sin(bobT * 1.7f) * 0.0035f * damp + swayX;
         float sy = Mathf.Cos(bobT * 2.3f) * 0.0028f * damp + swayY;
-        rifleHold.localPosition = Vector3.Lerp(HoldPos, AdsPos, aimSm)
-            + new Vector3(sx, sy, -kick * 0.045f);
-        rifleHold.localEulerAngles = Vector3.Lerp(HoldEuler, AdsEuler, aimSm)
-            + new Vector3(-kick * 5.5f, sx * 60f, sx * 120f);
+        // the placement is the solve on the inner node; this node carries only the feel
+        ApplyHold(aimSm);
+        rifleHold.localPosition = new Vector3(sx, sy, -kick * 0.045f);
+        rifleHold.localEulerAngles = new Vector3(-kick * 5.5f, sx * 60f, sx * 120f);
     }
 
     // A SHOT, FROM THE GAME. One call, one kick, and the spring above brings it back.
@@ -1954,34 +1974,43 @@ public class HandsRig : MonoBehaviour
         // itself off the bottom of the frame - the lab's next frame showed nothing but the front sight tip.
         // The hold is moved by the difference between where the rifle's box centre is and where HoldPos says
         // it should be, so the number is about the rifle and not about an invisible origin.
-        // THE AUTHOR'S OWN EYE IS THE ANCHOR. Hand-written constants put the rifle's centre on a number and
-        // the lab showed the muzzle at the bottom of the frame four times, because a number in camera space
-        // says nothing about how a model of unknown pivot was framed. The model ships a camera node, and its
-        // author framed the weapon around it: putting that node where the camera is reproduces the framing
-        // he approved in the rig test, and the rifle is welded and normalised so it cannot drift from it.
-        if (headCam != null && camT != null)
+        // ONE ANALYTIC SOLVE, NOT A NUMBER TRIED AGAIN. Two anchors on the rifle are read off its own
+        // baked mesh: the two extreme points along its long axis, with the muzzle being the end farther
+        // from the magazine. Two target points are chosen in camera space for each pose. The transform is
+        // then solved in closed form - rotation taking the anchor pair's direction onto the target pair's,
+        // scale from the ratio of their lengths, translation so the stock anchor lands exactly on its
+        // target - so if the anchors land where the solve says, the frame is right by construction.
         {
-            Quaternion d0 = camT.rotation * Quaternion.Inverse(headCam.rotation);
-            transform.rotation = d0 * transform.rotation;
-            transform.position += camT.position - headCam.position;
-            Log("HANDS: rig anchored on the model's own camera node " + headCam.name);
-        }
-        rifleHold.localPosition = Vector3.zero;
-        rifleHold.localEulerAngles = HoldEuler;
-        {
-            Bounds wb = new Bounds(); bool any2 = false;
-            foreach (var r2 in rifleInner.GetComponentsInChildren<Renderer>())
+            var rs = rifleInner.GetComponentsInChildren<Renderer>();
+            Bounds lb = new Bounds(); bool anyL = false;
+            foreach (var r3 in rs) { if (r3 == null) continue; if (!anyL) { lb = r3.bounds; anyL = true; } else lb.Encapsulate(r3.bounds); }
+            if (anyL)
             {
-                if (r2 == null) continue;
-                if (!any2) { wb = r2.bounds; any2 = true; } else wb.Encapsulate(r2.bounds);
+                Vector3 sz = lb.size;
+                Vector3 axis = sz.x >= sz.y && sz.x >= sz.z ? Vector3.right : sz.y >= sz.z ? Vector3.up : Vector3.forward;
+                Vector3 e1 = lb.center + axis * (Vector3.Dot(axis, sz) * 0.5f);
+                Vector3 e2 = lb.center - axis * (Vector3.Dot(axis, sz) * 0.5f);
+                Transform magT = rifleInner.Find("Object_99_baked");
+                Vector3 magP = magT != null ? magT.position : lb.center;
+                // the muzzle is the end farther from the magazine
+                Vector3 aMuzzle = Vector3.Distance(e1, magP) > Vector3.Distance(e2, magP) ? e1 : e2;
+                Vector3 aStock = aMuzzle == e1 ? e2 : e1;
+                // camera space, hip: stock low and right, muzzle out toward the middle of the frame
+                Vector3 hStock = new Vector3(0.115f, -0.155f, 0.255f);
+                Vector3 hMuzzle = new Vector3(0.030f, -0.085f, 1.020f);
+                // camera space, aimed: the muzzle on the camera axis, the stock under the eye
+                Vector3 aStockT = new Vector3(0.000f, -0.075f, 0.230f);
+                Vector3 aMuzzleT = new Vector3(0.000f, -0.048f, 0.930f);
+                SolveHold(aMuzzle, aStock, hMuzzle, hStock, out innerRotHip, out innerPosHip, out innerScaleHip);
+                SolveHold(aMuzzle, aStock, aMuzzleT, aStockT, out innerRotAds, out innerPosAds, out innerScaleAds);
+                Log("HANDS: rifle solved, anchors " + aStock.ToString("F3") + " -> " + aMuzzle.ToString("F3")
+                    + " (length " + (aMuzzle - aStock).magnitude.ToString("F3") + " m in the mesh), hip scale "
+                    + innerScaleHip.ToString("F3") + ", ads scale " + innerScaleAds.ToString("F3"));
+                ApplyHold(0f);
+                Log("HANDS: rifle anchors land at stock " + rifleInner.TransformPoint(Vector3.zero).ToString("F3")
+                    + " muzzle " + (rifleInner.position + (aMuzzle - aStock)).ToString("F3"));
             }
-            if (any2)
-            {
-                Vector3 want = transform.TransformPoint(HoldPos);
-                rifleHold.position += want - wb.center;
-                Log("HANDS: rifle centred, box centre moved " + (want - wb.center).magnitude.ToString("F3")
-                    + " m onto " + HoldPos.ToString("F3"));
-            }
+            else Log("HANDS: rifle solve skipped, no baked renderers");
         }
         Log("HANDS: rifle welded, " + gunRenderers.Length + " part(s), bounds " + total.size.ToString("F3")
             + ", longest " + holdLen.ToString("F3") + " m, placed at " + HoldPos.ToString("F3"));
