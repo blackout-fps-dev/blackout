@@ -96,14 +96,22 @@ public static class PackLab
                     + ParamList(a));
             }
 
+            // THE ACTION LAYER IS SILENCED, AND THAT IS THE WHOLE FIX FOR THE FIRST TWO FRAMES. The pack's
+            // demo script clears the Holster layer after the draw animation finishes; nothing here clears it,
+            // so layer 4 sat on A_FP_PCH_AR_01_Unholster at weight 1.00 and both frames were the weapon still
+            // at the hip. A viewmodel that is always drawn does not need a draw animation.
+            SilenceActionLayers(anims);
+
             SetPose(anims, false);
-            Step(anims, 1.0f);
+            Step(anims, 2.5f);
             LogLayers(anims, "idle");
+            LogEye(cams, go, "idle");
             Shoot(cams, go, "pack_idle");
 
             SetPose(anims, true);
-            Step(anims, 1.5f);
+            Step(anims, 3.0f);
             LogLayers(anims, "aim");
+            LogEye(cams, go, "aim");
             Shoot(cams, go, "pack_ads");
 
             Debug.Log("PACK DONE");
@@ -141,6 +149,32 @@ public static class PackLab
         }
         Debug.Log("PACK prefab " + (pf != null ? "loaded " + pf.name : "STILL NULL"));
         return pf;
+    }
+
+    // Every layer above Locomotion whose name says Holster or Action is switched off: those are one-shot
+    // states the demo's own script drives, and left alone they hold the first frame of the draw forever.
+    static void SilenceActionLayers(Animator[] anims)
+    {
+        foreach (var a in anims)
+        {
+            if (a.runtimeAnimatorController == null) continue;
+            for (int l = 0; l < a.layerCount; l++)
+            {
+                string n = a.GetLayerName(l).ToLowerInvariant();
+                if (n.Contains("holster") || n.Contains("action"))
+                {
+                    a.SetLayerWeight(l, 0f);
+                    Debug.Log("PACK layer " + l + " '" + a.GetLayerName(l) + "' silenced");
+                }
+            }
+        }
+    }
+
+    static void LogEye(List<Camera> cams, GameObject go, string tag)
+    {
+        var main = cams[0];
+        Debug.Log("PACK " + tag + " pack camera at " + main.transform.position.ToString("F3")
+                  + " rot " + main.transform.rotation.eulerAngles.ToString("F1"));
     }
 
     static void SetPose(Animator[] anims, bool aim)
@@ -190,7 +224,8 @@ public static class PackLab
                 foreach (var c in ci)
                     if (c.clip != null) sb.Append(c.clip.name).Append('(').Append(c.weight.ToString("F2")).Append(") ");
                 Debug.Log("PACK " + tag + " " + TPath(a.transform) + " layer " + l
-                          + " weight=" + a.GetLayerWeight(l).ToString("F2") + " clips=" + sb);
+                          + " '" + a.GetLayerName(l) + "' weight=" + a.GetLayerWeight(l).ToString("F2")
+                          + " clips=" + sb);
             }
         }
     }

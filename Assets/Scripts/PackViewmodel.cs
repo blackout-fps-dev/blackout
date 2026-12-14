@@ -88,6 +88,21 @@ public class PackViewmodel : MonoBehaviour
                     if (t.name.ToLowerInvariant().Contains("weapon") || t.name.StartsWith("SK_AR") || t.name.StartsWith("SK_Handgun"))
                     { WeaponRoot = t; break; }
         }
+        // THE DRAW ANIMATION IS OFF. The pack's demo script clears its Holster layer once the weapon has been
+        // drawn; a viewmodel that is always in the player's hands never needs to draw, and left on that layer
+        // holds the first frame of the unholster forever - the weapon at the hip, which is exactly what the
+        // first two lab frames showed.
+        for (int i = 0; i < animators.Length; i++)
+        {
+            var a = animators[i];
+            if (a.runtimeAnimatorController == null) continue;
+            for (int l = 0; l < a.layerCount; l++)
+            {
+                string n = a.GetLayerName(l).ToLowerInvariant();
+                if (n.Contains("holster") || n.Contains("action")) a.SetLayerWeight(l, 0f);
+            }
+        }
+
         Ready = true;
         Debug.Log("PACKVM: built, animators " + animators.Length + ", weapon root "
                   + (WeaponRoot != null ? WeaponRoot.name : "NOT FOUND"));
