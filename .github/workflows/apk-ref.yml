@@ -77,8 +77,11 @@ jobs:
       - name: redact the log before it leaves the container
         if: always()
         run: |
-          python3 ci/tools/redact_log.py Builds/unity.log Builds/unity.redacted.log
-          wc -c Builds/unity.redacted.log || true
+          # Builds/ is written by the build container as root, so the scrub writes into a directory
+          # this job creates and owns instead of beside the log it is reading.
+          mkdir -p ci-logs
+          python3 "$GITHUB_WORKSPACE/ci/tools/redact_log.py" Builds/unity.log ci-logs/unity.log || echo "REDACT FAILED - no log uploaded"
+          wc -c ci-logs/unity.log || true
 
       - name: the apk has to be there
         run: ls -la Builds/ViewmodelTest.apk
@@ -90,5 +93,5 @@ jobs:
           name: viewmodeltest-apk-${{ github.run_number }}
           path: |
             Builds/ViewmodelTest.apk
-            Builds/unity.redacted.log
+            ci-logs/unity.log
           if-no-files-found: warn
