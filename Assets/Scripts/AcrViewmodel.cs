@@ -22,6 +22,11 @@ public class AcrViewmodel : MonoBehaviour
     public Camera VmCamera { get; private set; }
     public float HipFov = 66.5f, AdsFov = 74f;
 
+    // THE CLIPS COME FROM THE ASSET AND HAVE TO BE IN PLACE BEFORE ANYTHING IS MEASURED. The Idle clip
+    // animates the armature node's scale as well as the bones, so the model's size at rest is not its size
+    // once posed - the pair measures 121 m at rest and about 1.2 m animated. Everything below is therefore
+    // measured on the posed model, not the bind pose.
+    public static AnimationClip[] PendingClips;
     Animation anim;
     Transform rifle, silencer, scope;
     Vector3 hipPos;
@@ -85,7 +90,11 @@ public class AcrViewmodel : MonoBehaviour
         anim = go.GetComponentInChildren<Animation>();
         if (anim == null) anim = go.AddComponent<Animation>();
         anim.playAutomatically = false;
+        if (PendingClips != null && PendingClips.Length > 0) AssignClips(PendingClips);
         Debug.Log("ACRVM: animation component " + (anim != null) + ", clips " + anim.GetClipCount());
+        bool posed = PlayClip("Idle");
+        if (posed) SampleAt(0.40f);
+        Debug.Log("ACRVM: idle clip playing before measuring: " + posed);
 
         // ---- ORIENT FROM THE MODEL. The long axis of the rifle mesh is the barrel; the scope sits above
         // the bore, so the direction from the barrel axis to the scope is up. Both are measured on the posed
@@ -184,11 +193,11 @@ public class AcrViewmodel : MonoBehaviour
         if (rifle == null) return 0f;
         var rr = rifle.GetComponent<Renderer>();
         if (rr == null) return 0f;
-        Bounds b = MeshBounds(rr);
+        Bounds b = rr.bounds.size.sqrMagnitude > 1e-8f ? rr.bounds : MeshBounds(rr);
         if (silencer != null)
         {
             var sr = silencer.GetComponent<Renderer>();
-            if (sr != null) b.Encapsulate(MeshBounds(sr));
+            if (sr != null) b.Encapsulate(sr.bounds.size.sqrMagnitude > 1e-8f ? sr.bounds : MeshBounds(sr));
         }
         Vector3 s = b.size;
         return Mathf.Max(s.x, Mathf.Max(s.y, s.z));
@@ -200,7 +209,7 @@ public class AcrViewmodel : MonoBehaviour
         if (part == null) return Vector3.zero;
         var r = part.GetComponent<Renderer>();
         if (r == null) r = part.GetComponentInChildren<Renderer>();
-        Vector3 world = r != null ? MeshBounds(r).center : part.position;
+        Vector3 world = r != null ? (r.bounds.size.sqrMagnitude > 1e-8f ? r.bounds.center : MeshBounds(r).center) : part.position;
         return hipRot * Vector3.Scale(Root.InverseTransformPoint(world), Root.localScale);
     }
 

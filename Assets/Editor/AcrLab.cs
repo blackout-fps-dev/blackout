@@ -44,6 +44,20 @@ public static class AcrLab
             cam.transform.position = new Vector3(start.x, 1.62f, start.z);
             cam.transform.rotation = Quaternion.Euler(0f, StreetMap.PlayerYaw, 0f);
 
+            // THE EIGHT CLIPS ARE SUB-ASSETS OF THE .glb and the imported prefab holds none of them, so they
+            // are pulled out of the asset and handed over before the viewmodel builds - the Idle clip changes
+            // the model's size, so it has to be playing before anything is measured.
+            {
+                var all0 = AssetDatabase.LoadAllAssetsAtPath("Assets/Resources/ViewmodelTest/acr.glb");
+                var list0 = new System.Collections.Generic.List<AnimationClip>();
+                foreach (var o in all0)
+                {
+                    var c = o as AnimationClip;
+                    if (c != null) list0.Add(c);
+                }
+                Debug.Log("ACRLAB clips found in the asset: " + list0.Count);
+                AcrViewmodel.PendingClips = list0.ToArray();
+            }
             var vm = camGo.AddComponent<AcrViewmodel>();
             if (!vm.BuildNow(cam.transform))
             {
