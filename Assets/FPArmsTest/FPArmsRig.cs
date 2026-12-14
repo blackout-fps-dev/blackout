@@ -981,7 +981,23 @@ public class FPArmsRig : MonoBehaviour
         float handLen = palmL != null ? Vector3.Distance(lh.position, palmL.position) : 0.067f;
         Vector3 ray = target - shoulder0;
         Vector3 wristTarget = ray.sqrMagnitude > 1e-8f ? target - ray.normalized * handLen : target;
-        bool posed = PoseArm("L", wristTarget, Vector3.down + Vector3.left);
+        // POINT THE HAND AT THE HANDGUARD, THEN WALK THE WRIST ONTO IT. A hand left in the rifle's own
+        // orientation carries its palm off to the side: the wrist can be at the right distance and the palm still
+        // 8 cm short, which is what the last run measured. Each pass turns the hand so the palm axis points at
+        // the handguard, then moves the wrist by whatever the palm is still short by.
+        bool posed = false;
+        for (int it = 0; it < 4; it++)
+        {
+            posed = PoseArm("L", wristTarget, Vector3.down + Vector3.left);
+            if (!posed || palmL == null) break;
+            Vector3 want = target - lh.position;
+            Vector3 cur = palmL.position - lh.position;
+            if (cur.sqrMagnitude > 1e-8f && want.sqrMagnitude > 1e-8f)
+                lh.rotation = Quaternion.FromToRotation(cur, want) * lh.rotation;
+            Vector3 err = target - palmL.position;
+            if (err.magnitude < 0.006f) break;
+            wristTarget += err;
+        }
         Vector3 palmNow = palmL != null ? palmL.position : lh.position;
         float toTarget = Vector3.Distance(palmNow, target);
         int verts;
@@ -1180,11 +1196,12 @@ public class FPArmsRig : MonoBehaviour
     // angular size is set by the distance and the distance is set by the arm. So the first-person copy is
     // scaled down and moved into the lower right, the way every first-person game does it, and the world
     // weapon stays at true size for pickups and for other people's hands.
-    // THE WEAPON COMES BACK TO THE BODY; THE ARM IS NEVER STRETCHED. The handguard sits 0.243 m from the left
-    // shoulder and the left arm reaches 0.210 m to the palm, so a two-handed hold is impossible while the rifle
-    // stays where it was. From the scale audit: at 0.300 the handguard should sit 0.17-0.18 m from the left
-    // shoulder for a shouldered rifle, which is the 0.07 m this takes off the wrist depth.
-    public float WeaponBack = 0.07f;
+    // THE WEAPON COMES BACK TO THE BODY; THE ARM IS NEVER STRETCHED. The handguard sat 0.243 m from the left
+    // shoulder and the left arm reaches 0.210 m to the palm, so a two-handed hold was impossible while the rifle
+    // stayed where it was. From the scale audit, a shouldered handguard sits 0.17-0.18 m from the left shoulder
+    // at this rig's 0.300. 0.07 m took it to 0.193 m and left the palm 8 cm short, so it is 0.095 m: 0.025 m
+    // more, still inside the audit's range, not a number fitted to a frame.
+    public float WeaponBack = 0.095f;
     public float WeaponBackMinDepth = 0.20f;   // never pull the wrist nearer the eye than this
     public float ViewmodelScale = 0.36f;   // measured: 0.5 still covered 49.2% of the frame width
     public Vector3 ViewmodelOffset = new Vector3(0.28f, -0.26f, 0.62f);   // camera space, metres at scale 1
