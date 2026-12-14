@@ -67,6 +67,42 @@ public static class Look
         Debug.Log("LOOK: shadow casters trimmed, off=" + off + " kept=" + kept);
     }
 
+    // ---- the street light: what the map's lamp posts put on the pavement ----
+    // The map draws a lamp post with an emissive head and nothing under it; StreetLights pools six
+    // point lights on the nearest posts. In daylight that pool was decoration next to the sun. At
+    // night it is the street: without it the ground is one black band and the frame reads as daylight
+    // with the exposure turned down, which is the thing he did not want. Six lights, no shadows.
+    public static float LampIntensity { get { return !Enabled ? 0f : FpsGame.DayLight ? 1.7f : (Tier >= 2 ? 5.2f : 4.2f); } }
+    public static float LampRange { get { return FpsGame.DayLight ? 11f : (Tier >= 2 ? 16f : 14f); } }
+
+    // The pool is driven from the play loop, which a capture camera does not run the same way. This
+    // keeps the look's own light on whatever camera is drawing the game, and it is the one place that
+    // holds the night light budget, so the numbers above are the only place to change them.
+    class Driver : MonoBehaviour
+    {
+        float t;
+        bool logged;
+        void LateUpdate()
+        {
+            var cam = Camera.main;
+            if (cam == null) return;
+            StreetLights.Attach();
+            StreetLights.Intensity = LampIntensity;
+            StreetLights.Range = LampRange;
+            StreetLights.Tick(Time.unscaledDeltaTime, cam.transform.position);
+            // the preset can put the pixel light budget at 4, which drops the pool off the pavement
+            if (QualitySettings.pixelLightCount < 6) QualitySettings.pixelLightCount = 6;
+            t += Time.unscaledDeltaTime;
+            if (logged || t < 1.5f) return;
+            logged = true;
+            int on = 0;
+            foreach (var l in UnityEngine.Object.FindObjectsByType<Light>(FindObjectsSortMode.None))
+                if (l.enabled && l.type == LightType.Point) on++;
+            Debug.Log("LOOK: night lamps on=" + on + " lamps=" + MapKit.Lamps.Count + " intensity=" + LampIntensity
+                + " range=" + LampRange + " pixelLights=" + QualitySettings.pixelLightCount);
+        }
+    }
+
     // ---- particles and weapon feel, read by the other two passes ------------
     public static bool MuzzleLight { get { return Enabled && Tier >= 1; } }
     public static bool ImpactDecals { get { return Enabled && Tier >= 1; } }
@@ -101,6 +137,8 @@ public static class Look
             QualitySettings.shadowProjection = ShadowProjection.StableFit;
         }
         TrimSmallShadowCasters();
+        if (!FpsGame.DayLight && Enabled && GameObject.Find("LookDriver") == null)
+            new GameObject("LookDriver").AddComponent<Driver>();
         if (p == null) return;
         p.bloom = Bloom;
         p.grade = Grade;
