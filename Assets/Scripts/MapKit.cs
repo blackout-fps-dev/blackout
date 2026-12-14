@@ -150,6 +150,9 @@ public static class MapKit
             m.color = Color.white;
             if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.12f);
         }
+        // the street's own surfaces: colour, normal and roughness from LookTextures, so a lit face has
+        // something in it to catch the sun and the lamps instead of being one flat colour
+        LookTextures.Dress(m, key);
         mats[key] = m;
         return m;
     }

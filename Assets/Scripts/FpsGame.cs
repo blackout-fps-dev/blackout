@@ -888,10 +888,13 @@ public partial class FpsGame : MonoBehaviour
                 // a dark ground, which is what makes the lamps the brightest thing in the street.
                 if (DayLight)
                 {
-                    sky.SetFloat("_AtmosphereThickness", 1.05f);
-                    sky.SetColor("_SkyTint", new Color(0.52f, 0.60f, 0.72f));
-                    sky.SetColor("_GroundColor", new Color(0.42f, 0.36f, 0.30f));
-                    sky.SetFloat("_Exposure", 1.15f);
+                    // 14 Dec 2026: he said the day is not realistic. A procedural sky at 1.15 exposure
+                    // with a cold blue tint is a white lid over grey boxes; a touch less exposure and a
+                    // warmer sky gives the sun something to sit in and the walls a colour to bounce.
+                    sky.SetFloat("_AtmosphereThickness", 0.95f);
+                    sky.SetColor("_SkyTint", new Color(0.60f, 0.68f, 0.82f));
+                    sky.SetColor("_GroundColor", new Color(0.44f, 0.39f, 0.32f));
+                    sky.SetFloat("_Exposure", 0.95f);
                 }
                 else
                 {
@@ -903,7 +906,7 @@ public partial class FpsGame : MonoBehaviour
                 RenderSettings.skybox = sky;
             }
             // the haze takes the colour of the sky it sits under, so the far wall fades into it
-            RenderSettings.fogColor = DayLight ? new Color(0.60f, 0.62f, 0.66f) : new Color(0.030f, 0.040f, 0.058f);
+            RenderSettings.fogColor = DayLight ? new Color(0.62f, 0.68f, 0.74f) : new Color(0.030f, 0.040f, 0.058f);
             RenderSettings.fogStartDistance = DayLight ? 90f : 30f;
             RenderSettings.fogEndDistance = DayLight ? 190f : 110f;
             if (c != null) c.clearFlags = RenderSettings.skybox != null ? CameraClearFlags.Skybox : CameraClearFlags.SolidColor;
