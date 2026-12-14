@@ -53,9 +53,9 @@ jobs:
 
       - name: render the walkthrough
         env:
-          # the station map: METRO is the only station that exists in code, and it is the map the station
-          # chapter is written around. Raml Station itself is still being built by the graphics team.
-          BLACKOUT_CAPTURE_MAP: METRO
+          # THE STREET: he chose night for the street, so the street is what a look comparison has to show.
+          # METRO is a white blockout and a still of it says nothing about his game.
+          BLACKOUT_CAPTURE_MAP: STREET
           BLACKOUT_WALK: "1"
         run: |
           docker run --rm --user root \
