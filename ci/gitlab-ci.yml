@@ -42,7 +42,7 @@ android:
       ok=0
       for i in 1 2 3; do
         out=$("$LC" --activate-all --include-personal --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD" 2>&1) || true
-        echo "$out" | tail -3
+        echo "activation attempt $i: no success line"
         if echo "$out" | grep -qiE "success|activated|entitlement"; then ok=1; break; fi
         sleep 10
       done

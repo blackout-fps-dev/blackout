@@ -111,7 +111,7 @@ jobs:
               echo "===== CAPTURE ====="
               grep -aE "SHOTS:|error CS|Exception|SHOTB64|SHOT " /project/Builds/capture.log | head -120 || true
               echo "===== TAIL ====="
-              tail -40 /project/Builds/capture.log || true
+              python3 ci/tools/redact_log.py /project/Builds/capture.log - | tail -40 || true
               echo "===== FRAMES ====="
               find /project/Builds -name "*.png" -o -name "*.jpg" | head -40
               ls -la /project/Builds || true
@@ -147,6 +147,12 @@ jobs:
           done
           ls -la out
 
+      - name: redact the log before it leaves the container
+        if: always()
+        run: |
+          python3 ci/tools/redact_log.py Builds/capture.log Builds/capture.redacted.log
+          wc -c Builds/capture.redacted.log || true
+
       - name: upload the frames
         if: always()
         uses: actions/upload-artifact@v4
@@ -156,5 +162,5 @@ jobs:
             out/*.mp4
             out/still_*.png
             Builds/**/*.png
-            Builds/capture.log
+            Builds/capture.redacted.log
           if-no-files-found: warn
