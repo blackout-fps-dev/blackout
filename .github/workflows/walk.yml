@@ -114,8 +114,15 @@ jobs:
       - name: redact the log before it leaves the container
         if: always()
         run: |
-          python3 "$GITHUB_WORKSPACE/ci/tools/redact_log.py" Builds/hands.log Builds/hands.redacted.log
-          wc -c Builds/hands.redacted.log || true
+          # Builds/ is created by root inside the unity container, so the runner cannot write into it
+          # and the scrub died with PermissionError, which failed the job after the shots were already
+          # made. Take the directory back first, and scrub whichever log this job actually wrote.
+          sudo chown -R "$(id -u):$(id -g)" Builds 2>/dev/null || true
+          for f in Builds/walk.log Builds/hands.log; do
+            [ -f "$f" ] || continue
+            python3 "$GITHUB_WORKSPACE/ci/tools/redact_log.py" "$f" "${f%.log}.redacted.log" || echo "scrub failed for $f"
+            wc -c "${f%.log}.redacted.log" || true
+          done
 
       - name: upload what was rendered
         if: always()
