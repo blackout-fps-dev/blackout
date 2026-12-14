@@ -712,6 +712,7 @@ public class FPArmsRig : MonoBehaviour
         Vector3 rightElbow = cam.transform.TransformDirection(new Vector3(0.22f, -1f, 0f));
         if (!PoseArm("R", want, rightElbow))
             problems.Add("the right arm could not be posed, the shoulder or elbow bone is missing");
+        PullWeaponBack(rightElbow, "hip");
 
         // Align the actual palm plane as well as the wrist-to-knuckle line. A single FromTo
         // leaves arbitrary roll from the FBX bind pose and can present the edge of the hand.
@@ -904,6 +905,82 @@ public class FPArmsRig : MonoBehaviour
         }
     }
 
+    // THE DISTANCE TO THE HANDGUARD MESH, NOT TO A POINT. The weapon carries no separate handguard object - its
+    // named children are the bolt, the magazine, the selector, the trigger and the ammo - so the handguard is
+    // taken as the band of the weapon's own mesh between 35% and 65% of the grip-to-muzzle span, and the number
+    // reported is the distance from the left palm bone to the nearest vertex inside that band.
+    float PalmToHandguardMesh(Transform hand, out int verts)
+    {
+        verts = 0;
+        if (hand == null || weapon == null || gunGrip == null || gunMuzzle == null) return -1f;
+        Vector3[] vs = null;
+        Transform space = null;
+        Mesh baked = null;
+        var smr = weapon.GetComponentInChildren<SkinnedMeshRenderer>(true);
+        if (smr != null && smr.sharedMesh != null)
+        {
+            baked = new Mesh();
+            smr.BakeMesh(baked, true);
+            vs = baked.vertices;
+            space = smr.transform;
+        }
+        else
+        {
+            var mf = weapon.GetComponentInChildren<MeshFilter>(true);
+            if (mf != null && mf.sharedMesh != null) { vs = mf.sharedMesh.vertices; space = mf.transform; }
+        }
+        if (vs == null || space == null) return -1f;
+        try
+        {
+            Vector3 A = space.InverseTransformPoint(gunGrip.position);
+            Vector3 B = space.InverseTransformPoint(gunMuzzle.position);
+            Vector3 axis = B - A;
+            float L = axis.magnitude;
+            if (L < 1e-4f) return -1f;
+            axis /= L;
+            Vector3 palm = space.InverseTransformPoint(hand.position);
+            float best = float.MaxValue;
+            for (int i = 0; i < vs.Length; i++)
+            {
+                float t = Vector3.Dot(vs[i] - A, axis) / L;
+                if (t < 0.35f || t > 0.65f) continue;
+                verts++;
+                float d = (vs[i] - palm).sqrMagnitude;
+                if (d < best) best = d;
+            }
+            return verts > 0 ? Mathf.Sqrt(best) : -1f;
+        }
+        finally { if (baked != null) UnityEngine.Object.DestroyImmediate(baked); }
+    }
+
+    // RE-POSE THE SUPPORT HAND FOR THE POSE THAT IS SET NOW, AND SAY WHERE IT LANDED. The support arm was posed
+    // once at build time, so the hand rode along with the weapon but never re-aimed at the handguard. This runs
+    // per pose and reports the distance to the handguard mesh, which is the number that says whether the hand is
+    // on the handguard or merely near the rifle.
+    public void PoseSupportForPose(string tag)
+    {
+        var lh = HandBone(anim, "L");
+        if (weapon == null || gunGrip == null || gunMuzzle == null || lh == null || cam == null) return;
+        Vector3 alongBore = Vector3.Lerp(gunGrip.position, gunMuzzle.position, 0.5f);
+        var r = weapon.GetComponentInChildren<Renderer>(true);
+        Bounds box = r != null ? r.bounds : new Bounds(alongBore, Vector3.one * 0.04f);
+        Vector3 nearest = box.ClosestPoint(alongBore);
+        Vector3 outDir = nearest - alongBore;
+        outDir = outDir.sqrMagnitude > 1e-8f ? outDir.normalized : Vector3.down;
+        Vector3 target = nearest + outDir * 0.015f;
+        bool posed = PoseArm("L", target, Vector3.down + Vector3.left);
+        float toTarget = Vector3.Distance(lh.position, target);
+        int verts;
+        float toMesh = PalmToHandguardMesh(lh, out verts);
+        var lu = Bone(anim, HumanBodyBones.LeftUpperArm, "UpperArm.L");
+        float shoulderToTarget = lu != null ? Vector3.Distance(lu.position, target) : -1f;
+        Debug.Log("SUPPORT pose=" + tag + " " + (posed ? "posed" : "NOT POSED")
+                  + " palm to handguard mesh " + (toMesh >= 0f ? toMesh.ToString("F3") + " m over " + verts + " vertices" : "not measurable")
+                  + ", palm to handguard point " + toTarget.ToString("F3") + " m, left shoulder to handguard "
+                  + (shoulderToTarget >= 0f ? shoulderToTarget.ToString("F3") : "-") + " m, handguard point "
+                  + cam.transform.InverseTransformPoint(target).ToString("F3") + " in camera space");
+    }
+
     // THE THICKNESS OF THE MESH AROUND A BONE, from the posed skin: bake the mesh, keep the vertices whose
     // projection falls in the band along the bone, and take twice the largest perpendicular distance. With a == b
     // it measures a blob around a single point instead, which is what the palm needs.
@@ -1024,6 +1101,24 @@ public class FPArmsRig : MonoBehaviour
         return true;
     }
 
+    // BRING THE WEAPON BACK, MEASURED OFF THE WRIST THAT WAS JUST POSED. The shoulder does not move and the arm
+    // is not stretched: the wrist moves WeaponBack metres toward the camera along the camera axis and the arm is
+    // re-posed to it, so the hand and the weapon come back together and the support hand gains the same 0.07 m
+    // of the handguard it was short by. Logged with the depth before and after, because a composition change
+    // nobody can read back is how the last four runs were lost.
+    bool PullWeaponBack(Vector3 pole, string tag)
+    {
+        if (WeaponBack <= 0.001f || rightHand == null || cam == null) return false;
+        Vector3 w = cam.transform.InverseTransformPoint(rightHand.position);
+        float before = w.z;
+        w.z = Mathf.Max(WeaponBackMinDepth, w.z - WeaponBack);
+        if (!PoseArm("R", cam.transform.TransformPoint(w), pole)) return false;
+        Debug.Log("FPARMS: " + tag + " weapon back " + WeaponBack.ToString("F3") + " m, wrist depth "
+                  + before.ToString("F3") + " -> " + w.z.ToString("F3") + " m in camera space"
+                  + (before - w.z < WeaponBack - 1e-4f ? " (held at the minimum depth)" : ""));
+        return true;
+    }
+
     // turn a bone so the line to its child points at the target. World space, so the rest orientation of the
     // bone is irrelevant - which is the whole reason this works on a rig nobody has checked.
     static void AimBone(Transform bone, Transform child, Vector3 target)
@@ -1067,6 +1162,12 @@ public class FPArmsRig : MonoBehaviour
     // angular size is set by the distance and the distance is set by the arm. So the first-person copy is
     // scaled down and moved into the lower right, the way every first-person game does it, and the world
     // weapon stays at true size for pickups and for other people's hands.
+    // THE WEAPON COMES BACK TO THE BODY; THE ARM IS NEVER STRETCHED. The handguard sits 0.243 m from the left
+    // shoulder and the left arm reaches 0.210 m to the palm, so a two-handed hold is impossible while the rifle
+    // stays where it was. From the scale audit: at 0.300 the handguard should sit 0.17-0.18 m from the left
+    // shoulder for a shouldered rifle, which is the 0.07 m this takes off the wrist depth.
+    public float WeaponBack = 0.07f;
+    public float WeaponBackMinDepth = 0.20f;   // never pull the wrist nearer the eye than this
     public float ViewmodelScale = 0.36f;   // measured: 0.5 still covered 49.2% of the frame width
     public Vector3 ViewmodelOffset = new Vector3(0.28f, -0.26f, 0.62f);   // camera space, metres at scale 1
     public float ViewmodelYaw = -4f;    // degrees, muzzle toward the crosshair
@@ -1141,6 +1242,7 @@ public class FPArmsRig : MonoBehaviour
         Vector3 composed = eye.TransformPoint(composition);
         if (PoseArm("R", composed, eye.TransformDirection(elbowPole)))
         {
+            PullWeaponBack(eye.TransformDirection(elbowPole), "aimed");
             rightWrist.rotation = wristRotation;
             PoseArm("L", weapon.TransformPoint(leftContact), leftPole);
             leftWrist.rotation = leftRotation;

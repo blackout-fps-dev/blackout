@@ -9,24 +9,28 @@ using UnityEngine;
 public class WeaponSway : MonoBehaviour
 {
     public Transform Eye;                  // the camera the viewmodel hangs from
-    // LESS FLOAT, MORE KICK. He said the weapon's fault was the shake, and that it has to feel heavy and
-    // hit. So the two motions that read as float - the lag on a head turn and the step bob - are cut hard:
-    // the lag to a third of what it was and the bob to a third, and the bob is now a hint that the feet are
-    // moving rather than a bounce. The recoil is turned up instead and takes longer to come back, because
-    // weight in the hands is the kick and the recovery, not the drift.
-    public float SwayDegreesPerRadian = 0.018f;  // positional lag per radian of look per second
-    public float SwayMax = 0.012f;               // metres; clamp, so a fast flick does not throw the weapon off frame
-    public float SwaySmooth = 14f;               // how fast the lag settles back: quicker, so it does not hang
-    public float BobMetres = 0.004f;             // peak vertical travel at walking speed
+    public float SwayDegreesPerRadian = 0.055f;  // positional lag per radian of look per second
+    public float SwayMax = 0.035f;               // metres; clamp, so a fast flick does not throw the weapon off frame
+    public float SwaySmooth = 9f;                // how fast the lag settles back
+    // BOB, SET FROM THE REFERENCE CLIPS. Two shipped mobile clips decoded frame by frame (39.27 and 41.31 fps)
+    // give 2.4-2.5% of frame height of vertical weapon travel at 2.8-3.2 steps/s, and the amplitude barely moves
+    // between the two cadences. At 0.40 m from the eye and a 66.5 degree viewmodel FOV, 2.45% is 0.0128 m.
+    // The old 0.012 m was scaled by speed/4.5, so a walk got 0.82% - about a third of the reference - and only a
+    // sprint reached the reference's amplitude.
+    public float BobMetres = 0.013f;             // peak vertical travel at BobWalkSpeed
+    public float BobWalkSpeed = 1.6f;            // m/s; the speed the amplitude was measured at
     public float BobStepsPerMetre = 1.9f;        // steps per metre walked, so the bob matches the ground speed
+    public float BobMaxStepsPerSecond = 3.4f;    // the reference's fastest clip is 3.22 steps/s; a run must not buzz
     public float BobMaxSpeed = 4.5f;             // m/s; running bobs no harder than this
-    public float RecoilKick = 0.026f;            // metres back per unit of recoil
-    public float RecoilDegrees = 3.2f;           // degrees of muzzle rise per unit of recoil
-    public float RecoilRecover = 10f;            // how fast the kick is absorbed: slower, so the hit is felt
+    public float BobTurnFull = 1.6f;             // rad/s of look that gives the full sideways travel (about 90 deg/s)
+    public float RecoilKick = 0.02f;             // metres back per unit of recoil
+    public float RecoilDegrees = 2.5f;           // degrees of muzzle rise per unit of recoil
+    public float RecoilRecover = 12f;            // how fast the kick is absorbed
 
     Vector3 basePos;
     Quaternion baseRot;
     Vector3 sway;        // metres, current lag
+    Vector3 bobNow;      // metres, current step bob
     Vector3 recoilPos;   // metres
     Vector3 recoilRot;   // degrees
     float phase;
@@ -34,7 +38,7 @@ public class WeaponSway : MonoBehaviour
     float lastYaw, lastPitch;
     bool haveLook;
 
-    public Vector3 PositionOffset => sway + recoilPos;
+    public Vector3 PositionOffset => sway + bobNow + recoilPos;
     public Vector3 RotationOffset => recoilRot;
     public float DistanceWalked => distance;
 
@@ -56,9 +60,30 @@ public class WeaponSway : MonoBehaviour
         // bob keeps pace with the feet at any speed.
         float v = Mathf.Clamp(speed, 0f, BobMaxSpeed);
         distance += v * dt;
-        phase += v * dt * Mathf.PI * 2f * BobStepsPerMetre;
-        Vector3 bob = new Vector3(Mathf.Cos(phase) * BobMetres * 0.5f,
-                                  Mathf.Abs(Mathf.Sin(phase)) * BobMetres, 0f) * (v / BobMaxSpeed);
+
+        // CADENCE: right at a walk, 2.7x too fast at a run. 1.9 steps/m is a 0.53 m stride, which gives 3.04
+        // steps/s at 1.6 m/s - inside the reference's 2.8-3.2 - and 8.6 steps/s at 4.5 m/s, which reads as a
+        // vibration rather than footsteps. The cap sits just above the reference's fastest clip.
+        float stepsPerSecond = Mathf.Min(v * BobStepsPerMetre, BobMaxStepsPerSecond);
+        phase += stepsPerSecond * dt * Mathf.PI * 2f;
+
+        // AMPLITUDE: the measured travel at the walking reference, holding to 1.1x at a run, because the two
+        // reference clips show 2.4% and 2.5% at their two cadences - the amplitude is nearly flat with speed.
+        float amp = Mathf.Clamp(v / Mathf.Max(0.1f, BobWalkSpeed), 0f, 1.1f);
+
+        // THE DIP: fast down on the footfall, slow recovery. Measured on the reference, 23-26% of every cycle
+        // sits below the midline, so the weapon drops quickly into the step and eases back. The old abs(sin)
+        // only ever lifted the weapon, so it rose and settled instead of dropping.
+        float u = Mathf.Repeat(phase / (Mathf.PI * 2f), 1f);
+        float dip = u < 0.25f
+            ? -Mathf.Sin(u / 0.25f * Mathf.PI * 0.5f)
+            : -Mathf.Cos((u - 0.25f) / 0.75f * Mathf.PI * 0.5f);
+
+        // LATERAL: the reference travels 2.5% of frame height sideways while the view is turning and 0.4% while
+        // walking straight, so the sideways term follows the turn instead of wobbling a fixed amount always.
+        float turn = Mathf.Clamp01(Mathf.Abs(yawDelta) / Mathf.Max(dt, 1e-4f) / Mathf.Max(0.1f, BobTurnFull));
+        Vector3 bob = new Vector3(Mathf.Cos(phase) * BobMetres * 0.5f * turn, dip * BobMetres, 0f) * amp;
+        bobNow = bob;
 
         // RECOIL: an impulse that decays. Applied on top of the clip, never instead of it.
         recoilPos += new Vector3(0f, RecoilKick * 0.15f, -RecoilKick) * recoil;

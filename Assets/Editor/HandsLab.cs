@@ -103,9 +103,11 @@ public static class HandsLab
             // code. A frame now says which pose it is and sets it in the same breath.
             fp.PoseForShot(false);
             Debug.Log("LAB map_hip pose=hip set explicitly");
+            fp.PoseSupportForPose("hip");
             Composite(cam, fp, "map_hip");
             fp.PoseForShot(true);
             Debug.Log("LAB map_ads pose=aimed set explicitly");
+            fp.PoseSupportForPose("aimed");
             Composite(cam, fp, "map_ads");
 
             // the same aimed pose from the side: the eye cannot show the receiver's side, the hand on the
@@ -132,6 +134,7 @@ public static class HandsLab
             // THE WALK FRAME IS THE HIP CARRY WITH THE BOB ON IT, so it sets the hip pose itself.
             fp.PoseForShot(false);
             Debug.Log("LAB map_walk pose=hip set explicitly, then the sway simulated");
+            fp.PoseSupportForPose("walk");
             var sway = fp.GetComponentInChildren<WeaponSway>();
             if (sway != null)
             {
