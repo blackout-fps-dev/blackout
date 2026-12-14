@@ -71,9 +71,15 @@ public class AcrViewmodel : MonoBehaviour
         foreach (var r in go.GetComponentsInChildren<Rigidbody>(true)) { r.isKinematic = true; r.detectCollisions = false; }
         foreach (var s in go.GetComponentsInChildren<SkinnedMeshRenderer>(true)) s.updateWhenOffscreen = true;
 
-        rifle = FindByMeshName(go, "Rifle");
-        silencer = FindByMeshName(go, "Silencer");
-        scope = FindByMeshName(go, "Scope");
+        // THE MESH NAME, NOT THE OBJECT NAME. The first run matched "Rifle" against the empty "ACRRifle"
+        // parent node, so every measurement came back zero and the pair was drawn with no pose at all. The
+        // renderer's own mesh name is the one that says which part this is.
+        rifle = FindByMeshName(go, "_rifle_0");
+        silencer = FindByMeshName(go, "_silencer_0");
+        scope = FindByMeshName(go, "_scope_0");
+        var arms = FindByMeshName(go, "arms_arms");
+        Debug.Log("ACRVM: parts rifle " + (rifle != null) + " silencer " + (silencer != null)
+                  + " scope " + (scope != null) + " arms " + (arms != null));
         Debug.Log("ACRVM: parts rifle " + (rifle != null) + " silencer " + (silencer != null) + " scope " + (scope != null));
 
         anim = go.GetComponentInChildren<Animation>();
@@ -183,7 +189,7 @@ public class AcrViewmodel : MonoBehaviour
         if (part == null) return Vector3.zero;
         var r = part.GetComponent<Renderer>();
         if (r == null) r = part.GetComponentInChildren<Renderer>();
-        Vector3 world = r != null ? r.bounds.center : part.position;
+        Vector3 world = r != null ? MeshBounds(r).center : part.position;
         return hipRot * Vector3.Scale(Root.InverseTransformPoint(world), Root.localScale);
     }
 
@@ -194,7 +200,7 @@ public class AcrViewmodel : MonoBehaviour
         if (r == null) r = part.GetComponentInChildren<Renderer>();
         if (r == null) return new Bounds(part.position, Vector3.zero);
         // the renderer's bounds are in world space; the root's inverse brings them into the root's own space
-        Bounds b = r.bounds;
+        Bounds b = MeshBounds(r);
         Matrix4x4 inv = Root.worldToLocalMatrix;
         Vector3 c = inv.MultiplyPoint3x4(b.center);
         Vector3 e = inv.MultiplyVector(b.extents);
@@ -204,15 +210,53 @@ public class AcrViewmodel : MonoBehaviour
 
     static Transform FindByMeshName(GameObject go, string part)
     {
-        foreach (var t in go.GetComponentsInChildren<Transform>(true))
-            if (t.name.ToLowerInvariant().Contains(part.ToLowerInvariant())) return t;
+        foreach (var r in go.GetComponentsInChildren<Renderer>(true))
+        {
+            var smr = r as SkinnedMeshRenderer;
+            string n = smr != null && smr.sharedMesh != null ? smr.sharedMesh.name : r.name;
+            if (n.ToLowerInvariant().Contains(part.ToLowerInvariant())) return r.transform;
+        }
         return null;
+    }
+
+    // THE BIND POSE, NOT THE SKINNED BOUNDS. A freshly instantiated skinned renderer reports a zero box
+    // until it has been updated once, which is what the first run measured. The mesh's own bounds, taken
+    // through the renderer's transform, are the geometry as authored and are there on the first frame.
+    static Bounds MeshBounds(Renderer r)
+    {
+        var smr = r as SkinnedMeshRenderer;
+        if (smr == null || smr.sharedMesh == null) return r.bounds;
+        Bounds local = smr.sharedMesh.bounds;
+        Matrix4x4 m = smr.transform.localToWorldMatrix;
+        Vector3 c = local.center, e = local.extents;
+        Bounds w = new Bounds(m.MultiplyPoint3x4(c), Vector3.zero);
+        for (int i = 0; i < 8; i++)
+        {
+            Vector3 corner = c + new Vector3(((i & 1) == 0 ? -e.x : e.x), ((i & 2) == 0 ? -e.y : e.y), ((i & 4) == 0 ? -e.z : e.z));
+            w.Encapsulate(m.MultiplyPoint3x4(corner));
+        }
+        return w;
     }
 
     static void SetLayer(GameObject go, int layer)
     {
         go.layer = layer;
         foreach (var t in go.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = layer;
+    }
+
+    // THE CLIPS COME FROM THE ASSET, NOT FROM THE INSTANTIATED PREFAB. glTFast's import leaves an Animation
+    // component on the prefab with an empty clip list; the eight clips are sub-assets of the .glb, so the
+    // editor hands them over and this wires them up by name.
+    public void AssignClips(AnimationClip[] clips)
+    {
+        if (anim == null) anim = GetComponentInChildren<Animation>();
+        if (anim == null) { Debug.LogWarning("ACRVM: no Animation component to put the clips on"); return; }
+        foreach (var c in clips)
+        {
+            if (c == null) continue;
+            if (anim.GetClip(c.name) == null) anim.AddClip(c, c.name);
+        }
+        Debug.Log("ACRVM: clips assigned " + anim.GetClipCount() + " -> " + ClipList());
     }
 
     public void SetAim01(float a) { aim01 = Mathf.Clamp01(a); }

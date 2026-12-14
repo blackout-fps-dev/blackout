@@ -51,6 +51,17 @@ public static class AcrLab
                 EditorApplication.Exit(1);
                 return;
             }
+            // THE EIGHT CLIPS ARE SUB-ASSETS OF THE .glb. The prefab arrives with an empty Animation
+            // component, so they are pulled out of the asset here and handed to the viewmodel by name.
+            var all = AssetDatabase.LoadAllAssetsAtPath("Assets/Resources/ViewmodelTest/acr.glb");
+            var clips = new System.Collections.Generic.List<AnimationClip>();
+            foreach (var o in all)
+            {
+                var c = o as AnimationClip;
+                if (c != null) clips.Add(c);
+            }
+            Debug.Log("ACRLAB clips found in the asset: " + clips.Count);
+            vm.AssignClips(clips.ToArray());
             Debug.Log("ACRLAB clips: " + vm.ClipList());
 
             bool idle = vm.PlayClip("Idle");
