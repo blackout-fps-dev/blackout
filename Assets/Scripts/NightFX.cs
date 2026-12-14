@@ -113,7 +113,24 @@ public static class NightFX
             // its fast mode, which is the half-resolution pyramid, and the full path is the wide one.
             bloom.fastMode.Override(Tier < 2);
         }
-        if (cg != null) cg.enabled.Override(on);
+        if (cg != null)
+        {
+            cg.enabled.Override(on);
+            // one grade, two maps: the cold night numbers are wrong in daylight, where the same ACES
+            // curve with a neutral white balance and a little more contrast is what a lit street wants
+            if (FpsGame.DayLight)
+            {
+                cg.temperature.Override(2f); cg.tint.Override(0f);
+                cg.saturation.Override(6f); cg.contrast.Override(14f);
+                cg.postExposure.Override(0.05f);
+            }
+            else
+            {
+                cg.temperature.Override(-10f); cg.tint.Override(3f);
+                cg.saturation.Override(-8f); cg.contrast.Override(10f);
+                cg.postExposure.Override(0.15f);
+            }
+        }
         if (vig != null) vig.enabled.Override(on);
         if (grain != null) grain.enabled.Override(on && Tier >= 2);
         if (ao != null) ao.enabled.Override(on && Tier >= 2);
