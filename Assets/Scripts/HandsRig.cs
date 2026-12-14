@@ -211,12 +211,27 @@ public class HandsRig : MonoBehaviour
         pos = tStock - rot * (s * aStock);
     }
 
+    // The solved pose is expressed in CAMERA space, which is what the target points were chosen in. It is
+    // converted through the live camera every time it is applied, so the pose is right wherever the rig
+    // happens to sit in the world and whatever rotation the rig root carries.
     void ApplyHold(float aim)
     {
         if (rifleInner == null) return;
-        rifleInner.localRotation = Quaternion.Slerp(innerRotHip, innerRotAds, aim);
-        rifleInner.localScale = Vector3.one * Mathf.Lerp(innerScaleHip, innerScaleAds, aim);
-        rifleInner.position = Vector3.Lerp(innerPosHip, innerPosAds, aim);
+        Vector3 cp = Vector3.Lerp(innerPosHip, innerPosAds, aim);
+        Quaternion cr = Quaternion.Slerp(innerRotHip, innerRotAds, aim);
+        float cs = Mathf.Lerp(innerScaleHip, innerScaleAds, aim);
+        var cam = ViewCam();
+        if (cam != null)
+        {
+            rifleInner.position = cam.transform.TransformPoint(cp);
+            rifleInner.rotation = cam.transform.rotation * cr;
+        }
+        else
+        {
+            rifleInner.localPosition = cp;
+            rifleInner.localRotation = cr;
+        }
+        rifleInner.localScale = Vector3.one * cs;
     }
     float baseFov = 65f;
     // THE RIG TEST'S MODEL, BROUGHT TO THE SIZE OF A RIFLE. This mode returns before the drawn-size
@@ -1993,8 +2008,11 @@ public class HandsRig : MonoBehaviour
                 Transform magT = rifleInner.Find("Object_99_baked");
                 Vector3 magP = magT != null ? magT.position : lb.center;
                 // the muzzle is the end farther from the magazine
-                Vector3 aMuzzle = Vector3.Distance(e1, magP) > Vector3.Distance(e2, magP) ? e1 : e2;
-                Vector3 aStock = aMuzzle == e1 ? e2 : e1;
+                Vector3 aMuzzleW = Vector3.Distance(e1, magP) > Vector3.Distance(e2, magP) ? e1 : e2;
+                Vector3 aStockW = aMuzzleW == e1 ? e2 : e1;
+                // the solve is done in the mesh's own local space, so the anchors are converted once here
+                Vector3 aMuzzle = rifleInner.InverseTransformPoint(aMuzzleW);
+                Vector3 aStock = rifleInner.InverseTransformPoint(aStockW);
                 // camera space, hip: stock low and right, muzzle out toward the middle of the frame
                 Vector3 hStock = new Vector3(0.115f, -0.155f, 0.255f);
                 Vector3 hMuzzle = new Vector3(0.030f, -0.085f, 1.020f);
@@ -2007,8 +2025,13 @@ public class HandsRig : MonoBehaviour
                     + " (length " + (aMuzzle - aStock).magnitude.ToString("F3") + " m in the mesh), hip scale "
                     + innerScaleHip.ToString("F3") + ", ads scale " + innerScaleAds.ToString("F3"));
                 ApplyHold(0f);
-                Log("HANDS: rifle anchors land at stock " + rifleInner.TransformPoint(Vector3.zero).ToString("F3")
-                    + " muzzle " + (rifleInner.position + (aMuzzle - aStock)).ToString("F3"));
+                var camNow = ViewCam();
+                if (camNow != null)
+                    Log("HANDS: rifle anchors land at stock "
+                        + camNow.transform.InverseTransformPoint(rifleInner.TransformPoint(aStock)).ToString("F3")
+                        + " muzzle "
+                        + camNow.transform.InverseTransformPoint(rifleInner.TransformPoint(aMuzzle)).ToString("F3")
+                        + " (targets " + hStock.ToString("F3") + " / " + hMuzzle.ToString("F3") + ")");
             }
             else Log("HANDS: rifle solve skipped, no baked renderers");
         }
