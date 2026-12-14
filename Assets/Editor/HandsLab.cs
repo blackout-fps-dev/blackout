@@ -153,10 +153,16 @@ public static class HandsLab
                 }
                 else
                 {
+                    // THE GRIP TRANSFORM STANDS OFF THE SURFACE, NOT ON IT. Placed exactly on the fore-end point
+                    // it puts the palm inside the weapon's skin - measured last run at 0.022 m from the mesh
+                    // against 0.005 m for the rig's own target, which stands 2 cm outside on the side the hand
+                    // comes from.
+                    Vector3 awayDir = hgWorld - leftUp.position;
+                    awayDir = awayDir.sqrMagnitude > 1e-8f ? awayDir.normalized : weaponT.up;
                     var gripGo = new GameObject("LeftHandGrip");
                     var grip = gripGo.transform;
                     grip.SetParent(weaponT, true);
-                    grip.position = hgWorld;
+                    grip.position = hgWorld + awayDir * 0.02f;
                     grip.rotation = weaponT.rotation;
                     var whg = weaponT.gameObject.AddComponent<WeaponHandGrip>();
                     whg.leftHandGrip = grip;
@@ -168,6 +174,24 @@ public static class HandsLab
                     Vector3 before = leftHand.position;
                     solver.Solve();
                     int v2; float toMesh = fp.PalmToHandguardMeshForLab(leftHand, out v2);
+                    // WHAT THE HAND ROTATION OFFSET SHOULD BE, MEASURED RATHER THAN GUESSED: the hand's long
+                    // axis is wrist to middle knuckle, and the grip's across direction is the weapon's up.
+                    {
+                        Transform mid = null;
+                        foreach (var t in leftHand.GetComponentsInChildren<Transform>(true))
+                        {
+                            string n = t.name.ToLowerInvariant().Replace("_", "").Replace(".", "").Replace(":", "");
+                            if (n.Contains("middle1")) { mid = t; break; }
+                        }
+                        Vector3 handLong = mid != null ? (mid.position - leftHand.position).normalized : Vector3.zero;
+                        Vector3 handFwd = leftHand.forward;
+                        float twist = handLong.sqrMagnitude > 1e-6f ? Vector3.Angle(handLong, weaponT.up) : -1f;
+                        float fwdErr = Vector3.Angle(handFwd, weaponT.up);
+                        Debug.Log("IK OFFSET: hand long axis vs the grip across " + twist.ToString("F1")
+                                  + " deg, hand forward vs the grip across " + fwdErr.ToString("F1")
+                                  + " deg, hand forward " + handFwd.ToString("F3") + " grip across "
+                                  + weaponT.up.ToString("F3"));
+                    }
                     Debug.Log("IK TEST: grip placed on the fore-end at " + hgVerts + " vertices, left hand moved "
                               + Vector3.Distance(before, leftHand.position).ToString("F3") + " m, palm to the "
                               + "fore-end mesh now " + toMesh.ToString("F3") + " m, slide axis "
@@ -322,8 +346,14 @@ public static class HandsLab
         Bounds b = rends[0].bounds;
         for (int i = 1; i < rends.Length; i++) b.Encapsulate(rends[i].bounds);
         var hidden = new System.Collections.Generic.List<Renderer>();
+        // THE WEAPON IS A CHILD OF THE RIGHT HAND BONE, so hiding everything under the arms root hides the
+        // weapon too and the portrait comes out empty - which is exactly what the first attempt did.
         foreach (var r in fp.ArmsRoot.GetComponentsInChildren<Renderer>(true))
-            if (r != null && r.enabled) { r.enabled = false; hidden.Add(r); }
+        {
+            if (r == null || !r.enabled) continue;
+            if (r.transform.IsChildOf(w)) continue;
+            r.enabled = false; hidden.Add(r);
+        }
         var go = new GameObject("PortraitCam");
         var c = go.AddComponent<Camera>();
         c.clearFlags = CameraClearFlags.SolidColor;
