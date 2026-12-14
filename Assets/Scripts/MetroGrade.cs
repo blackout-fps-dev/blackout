@@ -286,12 +286,29 @@ public static class MetroGrade
         // squared: 32 x 32 = 1024, which is exactly the file that was delivered.
         cg.gradingMode.Override(GradingMode.LowDefinitionRange);
         cg.tonemapper.Override(Tonemapper.None);   // LDR grading: ACES over an 8-bit input is not what the numbers were measured for
+        // THE DAY GRADE AND THE NIGHT GRADE ARE TWO SETS OF NUMBERS, NOT ONE TUNED TWICE. 14 Dec 2026:
+        // the day numbers below lift the black point (lift 0x5C3A2A at 0.16) and flatten the top (the
+        // master curve ends at 0.862). That is right for a daylight frame and wrong for a night one:
+        // seven times less scene light came out of it as a 23% darker picture, and a wall that no light
+        // value could move. The night set has a real black point, a midtone that stays down, and a top
+        // that stops short of white. Nothing in the day branch changed.
         cg.postExposure.Override(-0.55f);
-        cg.contrast.Override(16f);
-        cg.colorFilter.Override(new Color(1.02f, 0.97f, 0.90f));
-        cg.saturation.Override(-12f);
-        cg.temperature.Override(6f);
-        cg.tint.Override(3f);
+        if (FpsGame.DayLight)
+        {
+            cg.contrast.Override(16f);
+            cg.colorFilter.Override(new Color(1.02f, 0.97f, 0.90f));
+            cg.saturation.Override(-12f);
+            cg.temperature.Override(6f);
+            cg.tint.Override(3f);
+        }
+        else
+        {
+            cg.contrast.Override(24f);
+            cg.colorFilter.Override(new Color(1.00f, 0.98f, 0.95f));
+            cg.saturation.Override(-6f);
+            cg.temperature.Override(4f);
+            cg.tint.Override(2f);
+        }
         // the channel mixer is a percentage here and 100 is neutral, so the variant's +7 / -4 / -3 are 107 / 96 / 97
         cg.mixerRedOutRedIn.Override(107f); cg.mixerRedOutGreenIn.Override(96f); cg.mixerRedOutBlueIn.Override(97f);
         cg.mixerGreenOutRedIn.Override(99f); cg.mixerGreenOutGreenIn.Override(102f); cg.mixerGreenOutBlueIn.Override(99f);
@@ -300,14 +317,27 @@ public static class MetroGrade
         // and Gain, which are the same three bands under the names it uses. The variant's slider (16, 18, 10)
         // has no field of its own either, so it is carried as how far each wheel is pulled off its neutral:
         // shadows lift off black, midtones and highlights off white.
-        Color sh = Hex(0x5C3A2A), mid = Hex(0x8A6A50), hi = Hex(0xFFE2C0);
-        cg.lift.Override(new Vector4(sh.r * 0.16f, sh.g * 0.16f, sh.b * 0.16f, 0f));
-        cg.gamma.Override(new Vector4(Mathf.Lerp(1f, mid.r, 0.18f), Mathf.Lerp(1f, mid.g, 0.18f), Mathf.Lerp(1f, mid.b, 0.18f), 0f));
-        cg.gain.Override(new Vector4(Mathf.Lerp(1f, hi.r, 0.10f), Mathf.Lerp(1f, hi.g, 0.10f), Mathf.Lerp(1f, hi.b, 0.10f), 0f));
-        // the master curve, the variant's four points
-        var mc = new AnimationCurve(
-            new Keyframe(0f, 0.014f), new Keyframe(0.12f, 0.088f),
-            new Keyframe(0.50f, 0.482f), new Keyframe(1f, 0.862f));
+        // night: a shadow colour near black instead of a lifted brown, a gentler midtone pull, and a
+        // gain that stops short of white, so a lamp head is the brightest thing in the frame and not a
+        // blown patch. The day values are the variant's own, untouched.
+        Color sh = FpsGame.DayLight ? Hex(0x5C3A2A) : Hex(0x120A06);
+        Color mid = FpsGame.DayLight ? Hex(0x8A6A50) : Hex(0x4A3C30);
+        Color hi = FpsGame.DayLight ? Hex(0xFFE2C0) : Hex(0xFFD9A8);
+        float shK = FpsGame.DayLight ? 0.16f : 0.05f;
+        float midK = FpsGame.DayLight ? 0.18f : 0.10f;
+        float hiK = FpsGame.DayLight ? 0.10f : 0.05f;
+        cg.lift.Override(new Vector4(sh.r * shK, sh.g * shK, sh.b * shK, 0f));
+        cg.gamma.Override(new Vector4(Mathf.Lerp(1f, mid.r, midK), Mathf.Lerp(1f, mid.g, midK), Mathf.Lerp(1f, mid.b, midK), 0f));
+        cg.gain.Override(new Vector4(Mathf.Lerp(1f, hi.r, hiK), Mathf.Lerp(1f, hi.g, hiK), Mathf.Lerp(1f, hi.b, hiK), 0f));
+        // the master curve: the variant's four points by day, and at night a black point at zero, a
+        // midtone that stays down, and a top at 0.78 instead of clipping flat at 0.862
+        var mc = FpsGame.DayLight
+            ? new AnimationCurve(
+                new Keyframe(0f, 0.014f), new Keyframe(0.12f, 0.088f),
+                new Keyframe(0.50f, 0.482f), new Keyframe(1f, 0.862f))
+            : new AnimationCurve(
+                new Keyframe(0f, 0.000f), new Keyframe(0.10f, 0.040f),
+                new Keyframe(0.45f, 0.300f), new Keyframe(1f, 0.780f));
         cg.masterCurve.Override(new Spline(mc, 0f, false, new Vector2(0f, 1f)));
 
         // ---- bloom: the lamps, not the sky
@@ -353,9 +383,13 @@ public static class MetroGrade
         lut.wrapMode = TextureWrapMode.Clamp;
         lut.filterMode = FilterMode.Bilinear;
         cg.ldrLut.Override(lut);
-        cg.ldrLutContribution.Override(1.0f);
+        // the LUT is a whole-frame colour map: at full strength it decides the picture and the curve
+        // above cannot be felt. 1.0 by day; at night it is a warm lean at 0.45 and the night curve sets
+        // the picture.
+        float contrib = FpsGame.DayLight ? 1.0f : 0.45f;
+        cg.ldrLutContribution.Override(contrib);
         LutNote = "lut MetroDarkWarmLean " + lut.width + "x" + lut.height + " -> ldrLut, width==height^2 "
-                + (lut.width == lut.height * lut.height) + ", contribution 1.0";
+                + (lut.width == lut.height * lut.height) + ", contribution " + contrib;
     }
 #endif
 }
