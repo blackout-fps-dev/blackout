@@ -32,6 +32,18 @@ namespace Blackout.Cinematics
         /// the shot on screen right now, null between cutscenes. Handy for debug overlays.
         public static ShotData CurrentShot { get; private set; }
 
+        /// the title card the current shot holds on screen, empty when there is none.
+        public static string Card { get; private set; }
+
+        /// the game calls this when the line playing over the held last frame has finished, so the
+        /// cutscene can end on the audio instead of on the clock.
+        public static void NotifyLineFinished()
+        {
+            if (Instance != null) Instance.lineFinished = true;
+        }
+
+        bool lineFinished;
+
 
         Camera cam;
         Transform camT;
@@ -43,8 +55,21 @@ namespace Blackout.Cinematics
         Coroutine running;
         bool skipRequested;
         bool musicStarted;
+        bool skippable = true;
         float skipVisibleAt;
         float lastTapAt = -1f;
+
+        // what is playing, so Restart can replay it from the first shot
+        CutsceneData lastData;
+        ShotData[] lastShots;
+        bool lastIsMoment;
+        string lastSuffix = string.Empty;
+        Action lastDone;
+
+        // anchor free framing: the point a shot looks at when its lookAt is set
+        Transform originT;
+        Vector3 lookPoint;
+        bool hasLook;
 
         Transform fromAnchor;
         Transform toAnchor;
@@ -54,6 +79,13 @@ namespace Blackout.Cinematics
         Vector3 toPos;
         Vector3 forwardDir = Vector3.forward;
         float orbitSweep = 45f;
+
+        // THE SHOT'S VOICE. Every shot in the data carries a voKey and the player never read it, so an opening
+        // cutscene was silent subtitles even when the wav existed: the stage path loads
+        // Resources/Story/Voice/<key> and this now does the same. A missing clip is a warning once per key, not
+        // an error, because the audio is dropped in after the lines are written.
+        AudioSource voice;
+        readonly HashSet<string> voiceWarned = new HashSet<string>();
 
         void Awake()
         {
@@ -65,13 +97,47 @@ namespace Blackout.Cinematics
             Instance = this;
         }
 
+        void PlayVoice(ShotData shot)
+        {
+            if (shot == null || string.IsNullOrEmpty(shot.voKey)) return;
+            if (voice == null)
+            {
+                voice = gameObject.GetComponent<AudioSource>();
+                if (voice == null) voice = gameObject.AddComponent<AudioSource>();
+                voice.playOnAwake = false;
+                voice.spatialBlend = 0f;      // a cutscene line is not somewhere in the room
+            }
+            var clip = Resources.Load<AudioClip>("Story/Voice/" + shot.voKey);
+            if (clip == null)
+            {
+                if (voiceWarned.Add(shot.voKey))
+                    Debug.LogWarning("[CINEMA] no voice clip at Resources/Story/Voice/" + shot.voKey + " (shot " + shot.id + ")");
+                return;
+            }
+            voice.Stop();
+            voice.clip = clip;
+            voice.Play();
+            lineFinished = false;
+            // the tail waits on the line: when the clip ends the held last frame may come down. Counted on the
+            // unscaled clock, because a cutscene holds timeScale where it likes and Invoke would never fire.
+            voiceEndsAt = Time.unscaledTime + Mathf.Max(0.01f, clip.length);
+        }
+
+        float voiceEndsAt = -1f;
+
         void Update()
         {
+            // the line that was playing has ended: the held last frame is allowed to come down
+            if (voiceEndsAt > 0f && Time.unscaledTime >= voiceEndsAt)
+            {
+                voiceEndsAt = -1f;
+                lineFinished = true;
+            }
             if (!IsPlaying) return;
 
             if (Input.GetKeyDown(KeyCode.Escape))
             {
-                Skip();
+                if (CanSkipNow()) Skip();
                 return;
             }
 
@@ -85,7 +151,7 @@ namespace Blackout.Cinematics
                 tap = true;
             }
 
-            if (tap)
+            if (tap && CanSkipNow())
             {
                 if (lastTapAt > 0f && Time.unscaledTime - lastTapAt < 0.35f)
                 {
@@ -99,6 +165,39 @@ namespace Blackout.Cinematics
             }
         }
 
+        /// true when the player is allowed to skip right now: the cutscene is skippable and the
+        /// skip delay has passed. The game shows its skip hint from the same flag.
+        bool CanSkipNow()
+        {
+            return IsPlaying && skippable && Time.unscaledTime >= skipVisibleAt;
+        }
+
+        /// replay the cutscene that is playing from its first shot, for a restart button and for
+        /// looking at a shot again after a change. Returns false when nothing is playing.
+        public static bool Restart()
+        {
+            if (Instance == null) return false;
+            return Instance.RestartNow();
+        }
+
+        bool RestartNow()
+        {
+            if (lastData == null || lastShots == null || lastShots.Length == 0) return false;
+            if (running != null) StopCoroutine(running);
+            running = null;
+            Time.timeScale = 1f;
+            // put the camera back where the run found it, so the restart starts from the same frame
+            if (camT != null)
+            {
+                camT.position = savedPos;
+                camT.rotation = savedRot;
+            }
+            if (cam != null && savedFov > 0f) cam.fieldOfView = savedFov;
+            StartCutscene(lastData, lastShots, lastIsMoment, lastSuffix, lastDone);
+            Debug.Log("[CINEMA] restart " + lastData.id);
+            return true;
+        }
+
         public static CutsceneData Load(string id)
         {
             if (string.IsNullOrEmpty(id)) return null;
@@ -110,6 +209,8 @@ namespace Blackout.Cinematics
             }
             CutsceneData data = JsonUtility.FromJson<CutsceneData>(asset.text);
             if (data == null) Debug.LogWarning("[CINEMA] could not parse " + id);
+            // a shot that names a stage and beat says the line from the campaign script, not a copy
+            else CinemaScript.Resolve(data);
             return data;
         }
 
@@ -185,6 +286,7 @@ namespace Blackout.Cinematics
         public static void Skip()
         {
             if (Instance == null || !IsPlaying) return;
+            if (!Instance.skippable) return;
             Instance.skipRequested = true;
         }
 
@@ -211,9 +313,18 @@ namespace Blackout.Cinematics
             savedFov = cam.fieldOfView;
             PauseCameraBehaviours();
 
+            lastData = data;
+            lastShots = shots;
+            lastIsMoment = isMoment;
+            lastSuffix = seenSuffix;
+            lastDone = onDone;
+
             IsPlaying = true;
             skipRequested = false;
             lastTapAt = -1f;
+            skippable = data.skippable;
+            lineFinished = false;
+            Card = null;
             if (CinematicStateChanged != null) CinematicStateChanged(true);
             musicStarted = !isMoment;
             if (musicStarted && MusicChanged != null) MusicChanged(data.music);
@@ -226,12 +337,26 @@ namespace Blackout.Cinematics
                 ShotData shot = shots[i];
                 if (shot == null) continue;
                 CurrentShot = shot;
+                Card = string.IsNullOrEmpty(shot.card) ? null : shot.card;
                 if (SubtitleChanged != null) SubtitleChanged(shot.line, shot.lineEn);
+                PlayVoice(shot);
                 if (LightChanged != null) LightChanged(shot.light == null ? string.Empty : shot.light);
                 yield return StartCoroutine(RunShot(shot, isMoment));
+
+                // the tail: the last frame stays up until the voice over it finishes, so a line is
+                // never cut to fit the cutscene. The cap is only there in case the voice never
+                // reports back.
+                if (shot.holdTail && !isMoment && data.tailMaxSeconds > 0f)
+                {
+                    float deadline = Time.unscaledTime + data.tailMaxSeconds;
+                    while (!skipRequested && !lineFinished && Time.unscaledTime < deadline)
+                        yield return null;
+                    Debug.Log("[CINEMA] tail " + (lineFinished ? "ended on the voice" : "hit its cap"));
+                }
             }
 
             CurrentShot = null;
+            Card = null;
             Time.timeScale = 1f;
             if (SubtitleChanged != null) SubtitleChanged(string.Empty, string.Empty);
             if (LightChanged != null) LightChanged(string.Empty);
@@ -415,13 +540,24 @@ namespace Blackout.Cinematics
             toAnchor = FindAnchor(shot.anchorTo);
             lookTarget = null;
             player = FindPlayer();
+            hasLook = false;
+            originT = FindOrigin();
+            Vector3 o = originT != null ? originT.position : Vector3.zero;
             float h = shot.height <= 0f ? 1.6f : shot.height;
+
+            // a lookAt point frames the shot on its own, with or without anchors
+            if (HasPos(shot.lookAt))
+            {
+                lookPoint = o + Vec(shot.lookAt);
+                hasLook = true;
+            }
 
             if (shot.firstPerson)
             {
                 // first person inserts bypass the third person anchors completely
                 fromPos = EyePosition(0f);
-                forwardDir = player != null ? player.forward : camT.forward;
+                forwardDir = hasLook ? (lookPoint - fromPos).normalized
+                                     : (player != null ? player.forward : camT.forward);
                 if (toAnchor != null) lookTarget = toAnchor;
                 toPos = fromPos;
                 orbitSweep = 0f;
@@ -432,6 +568,12 @@ namespace Blackout.Cinematics
             {
                 fromPos = fromAnchor.position + Vector3.up * h;
                 forwardDir = fromAnchor.forward;
+            }
+            else if (HasPos(shot.posFrom))
+            {
+                // the shot carries its own camera position, in the cutscene's local frame
+                fromPos = o + Vec(shot.posFrom);
+                forwardDir = hasLook ? (lookPoint - fromPos).normalized : camT.forward;
             }
             else if (isMoment)
             {
@@ -449,6 +591,7 @@ namespace Blackout.Cinematics
             }
 
             if (toAnchor != null) toPos = toAnchor.position + Vector3.up * h;
+            else if (HasPos(shot.posTo)) toPos = o + Vec(shot.posTo);
             else if (shot.move == "crane") toPos = fromPos + Vector3.up * 4f;
             else toPos = fromPos + forwardDir * 3f;
 
@@ -458,8 +601,27 @@ namespace Blackout.Cinematics
             orbitSweep = shot.move == "orbit" ? 45f : 0f;
         }
 
+        static bool HasPos(float[] v)
+        {
+            return v != null && v.Length == 3;
+        }
+
+        static Vector3 Vec(float[] v)
+        {
+            return new Vector3(v[0], v[1], v[2]);
+        }
+
+        /// the empty the map puts down to place a cutscene's local frame; without one the cutscene
+        /// uses the world origin, which is what a map that has no anchors yet gets.
+        static Transform FindOrigin()
+        {
+            GameObject go = GameObject.Find("~CinemaOrigin");
+            return go != null ? go.transform : null;
+        }
+
         Vector3 PivotPoint()
         {
+            if (hasLook) return lookPoint;
             if (toAnchor != null) return toAnchor.position + Vector3.up * 1.2f;
             if (fromAnchor != null) return fromPos + forwardDir * 4f;
             if (lookTarget != null) return lookTarget.position + Vector3.up * 1.2f;
@@ -469,7 +631,8 @@ namespace Blackout.Cinematics
         Quaternion LookRotation(Vector3 pos)
         {
             Vector3 dir;
-            if (lookTarget != null) dir = lookTarget.position + Vector3.up * 1.2f - pos;
+            if (hasLook) dir = lookPoint - pos;
+            else if (lookTarget != null) dir = lookTarget.position + Vector3.up * 1.2f - pos;
             else dir = forwardDir;
 
             if (dir.sqrMagnitude < 0.0001f) return camT.rotation;

@@ -597,6 +597,55 @@ public static class BridgeMap
 
 // ============================================================ the map list
 // One entry per map that exists and builds. Level reads this, and the map select screen is this list
+// ============================================================ MAP  RIG TEST ENVIRONMENT
+// THE RIG TEST'S WORLD, MADE PLAYABLE. His instruction: the model draws correctly in the rig test,
+// so put the game in that environment and see. This is that environment and nothing else - a flat
+// grey floor, six boxes at the rig test's own sizes and distances, one warm sun at 48/-35, flat
+// ambient, no skybox, no fog. The lighting for it is set in FpsGame.BuildRigTestLighting, and the
+// Egyptian block stays in the picker and in the codebase.
+//
+// It answers one question and it is built to answer it cleanly: if the hands are right here and
+// white on the district, the cause is the environment around the viewmodel; if they are white here
+// too, the cause is in our own viewmodel path and the map was never involved.
+public static class RigEnvMap
+{
+    public static Vector3 PlayerStart = new Vector3(0f, 0.2f, 0f);
+    public static float PlayerYaw = 0f;
+    public static Bounds Walkable = new Bounds(new Vector3(0f, 6f, 0f), new Vector3(44f, 16f, 44f));
+    public static List<MapRect> Map { get { return MapKit.Map; } }
+    public static List<Vector3> Spawns { get { return MapKit.Spawns; } }
+    public static List<Vector3> Waypoints { get { return MapKit.Waypoints; } }
+    public static List<Light> Flicker { get { return MapKit.Flicker; } }
+
+    public static GameObject Build()
+    {
+        MapKit.Begin("RIGTEST");
+        // the rig test's floor: 4 x 4 planes of the default primitive, which is 40 x 40 m
+        MapKit.Slab(-20f, 20f, -20f, 20f, "Concrete");
+        // the rig test's six boxes, at the same places and the same heights, so the viewmodel is read
+        // against the same scale it was read against there
+        var spots = new[]
+        {
+            new Vector3(0f, 0.5f, 4f), new Vector3(-2.2f, 0.5f, 5.5f), new Vector3(2.4f, 1f, 6.5f),
+            new Vector3(-4f, 0.75f, 2f), new Vector3(4.5f, 0.4f, 1.5f), new Vector3(0f, 1.5f, 9f)
+        };
+        for (int i = 0; i < spots.Length; i++)
+        {
+            var c = spots[i];
+            MapKit.B(c.x - 0.5f, c.x + 0.5f, 0f, c.y * 2f, c.z - 0.5f, c.z + 0.5f, "Concrete2");
+        }
+        // men to shoot at, on the open floor where the rig test has nothing: the game has to stay a
+        // game in this build, so the same six men stand at the ring the rig test's boxes imply
+        for (int i = 0; i < 6; i++)
+        {
+            float a = i * Mathf.PI / 3f;
+            MapKit.Spawns.Add(new Vector3(Mathf.Sin(a) * 13f, 0.1f, 11f + Mathf.Cos(a) * 6f));
+            MapKit.Waypoints.Add(new Vector3(Mathf.Sin(a) * 8f, 0.1f, 6f + Mathf.Cos(a) * 5f));
+        }
+        return MapKit.End();
+    }
+}
+
 // in order, so adding a map is one entry here and one class above.
 public static class Maps
 {
@@ -666,13 +715,21 @@ public static class Maps
         I("DISTRICT", "egyptian neighbourhood, shops you can walk into", DistrictMap.Build,
           () => DistrictMap.PlayerStart, () => DistrictMap.PlayerYaw, () => DistrictMap.Spawns, () => DistrictMap.Waypoints,
           () => DistrictMap.Map, () => DistrictMap.Flicker, () => DistrictMap.Walkable, -2f),
-        // chapter one of THE NORTHERN FRONTIER: three levels under a station, built from data
+        // appended, never inserted: every chapter and mission points at a map by its position here
+        I("RIGTEST", "the rig test's room: flat floor, six boxes, one sun", RigEnvMap.Build,
+          () => RigEnvMap.PlayerStart, () => RigEnvMap.PlayerYaw, () => RigEnvMap.Spawns, () => RigEnvMap.Waypoints,
+          () => RigEnvMap.Map, () => RigEnvMap.Flicker, () => RigEnvMap.Walkable, -2f),
+        // the story maps, built from data by StoryMapBuilder. Ostervik and Wadi are held for later
+        // chapters; Raml Station is chapter five and is the one the campaign list points at.
         I("OSTERVIK", "three levels under the station: hall, flooded platform, signal room", OstervikMap.Build,
           () => OstervikMap.PlayerStart, () => OstervikMap.PlayerYaw, () => OstervikMap.Spawns, () => OstervikMap.Waypoints,
           () => OstervikMap.Map, () => OstervikMap.Flicker, () => OstervikMap.Walkable, -26f, true),
         I("WADI", "the desert road and the gun on the ridge", WadiMap.Build,
           () => WadiMap.PlayerStart, () => WadiMap.PlayerYaw, () => WadiMap.Spawns, () => WadiMap.Waypoints,
           () => WadiMap.Map, () => WadiMap.Flicker, () => WadiMap.Walkable, -2f),
+        I("ALEX_RAML", "Raml Station: the tram island, the square, the corniche", AlexRamlMap.Build,
+          () => AlexRamlMap.PlayerStart, () => AlexRamlMap.PlayerYaw, () => AlexRamlMap.Spawns, () => AlexRamlMap.Waypoints,
+          () => AlexRamlMap.Map, () => AlexRamlMap.Flicker, () => AlexRamlMap.Walkable, -2f)
     };
 
     public static int Count { get { return All.Length; } }
@@ -698,36 +755,59 @@ public static class Maps
         true,   // BUILDING the apartment block from inside
         true,   // CORNICHE the sea wall, the walk, the road, the cafe
         true,   // DISTRICT the Egyptian block
+        false,  // RIGTEST  the rig room, never in a build he runs
         false,  // OSTERVIK the story map, not in the demo picker
-        false,  // WADI the story map, not in the demo picker
+        false,  // WADI     the story map, not in the demo picker
+        false,  // ALEX_RAML Raml Station, opened by the campaign, not the demo picker
     };
 
-    // The picker used to show only the four demo maps. Every map in All is playable, so it now shows
-    // all of them, in an order that means something: the four the demo was built around first, then
-    // the street-level maps, then the interiors, then the vertical and industrial ones.
-    public static readonly int[] PickerOrder =
+    // THE CAMPAIGN'S SIX MAPS - his decision, Dec 13: the menu offers the six campaign maps and
+    // nothing else, in story order, under the city they are in, so the list reads as a progression
+    // before a single mission is written for it. Every other map stays in All: METRO is chapter
+    // five's station, and the rest come back with the second chapter. They are simply not offered
+    // here. RIGTEST is the rig room and never appears in a build he runs, which is why the list below
+    // is a list and not a filter over All - a map cannot leak into the menu by being added to All.
+    public struct CampaignMap
     {
-        7,   // MARKET
-        11,  // BUILDING
-        12,  // CORNICHE
-        13,  // DISTRICT
-        1,   // STREET
-        5,   // SQUARE
-        2,   // EGYPT
-        4,   // METRO
-        6,   // WAREHOUSE
-        8,   // GARAGE
-        9,   // ROOFTOP
-        10,  // DEPOT
-        3,   // YARD
-        0,   // PORT
+        public string city;    // the heading this map sits under, a strings key
+        public string title;   // the name the menu shows, a strings key
+        public int map;        // index into All, or NoMap when the map is not built yet
+        public bool ready;     // built to the standard of Raml Station: a map marked false shows, and does not open
+    }
+
+    // a chapter whose map is being built by the graphics team and is not in this build
+    public const int NoMap = -1;
+
+    static CampaignMap C(string city, string title, int map, bool ready = true)
+    {
+        return new CampaignMap { city = city, title = title, map = map, ready = ready };
+    }
+
+    // story order, chapter one first, and the same order as Campaign.All.
+    public static readonly CampaignMap[] Campaign =
+    {
+        C("city.cairo", "map.street",    1),   // 1  Cairo, the street
+        C("city.cairo", "map.market",    7),   // 2  Cairo, the souq
+        C("city.alex",  "map.corniche", 12),   // 3  Alexandria, the corniche
+        C("city.alex",  "map.district", 13),   // 4  Alexandria, the neighbourhood
+        // Raml Station is built: the tram island, the square, the corniche and four enterable
+        // buildings, from Assets/Resources/Story/alex_raml.json. StoryMaps.AlexRaml is its index in
+        // All, and chapter five of Campaign points at the same constant, so the two cannot drift.
+        C("city.alex",  "map.raml", StoryMaps.AlexRaml),   // 5  Alexandria, Raml Station
+        C("city.port",  "map.port",      0),   // 6  the port, the evacuation
     };
 
-    // k-th entry of the picker, as an index into All
-    public static int PickerAt(int k)
+    public static int CampaignCount { get { return Campaign.Length; } }
+
+    // k-th campaign map, as an index into All
+    public static int CampaignAt(int k) { return Campaign[Mathf.Clamp(k, 0, Campaign.Length - 1)].map; }
+
+    // the campaign position of a map, or -1 when the map is not one of the six
+    public static int CampaignIndexOf(int map)
     {
-        if (PickerOrder.Length == All.Length) return PickerOrder[Mathf.Clamp(k, 0, PickerOrder.Length - 1)];
-        return Mathf.Clamp(k, 0, All.Length - 1);
+        if (map < 0) return -1;
+        for (int k = 0; k < Campaign.Length; k++) if (Campaign[k].map == map) return k;
+        return -1;
     }
 
     public static int DemoCount

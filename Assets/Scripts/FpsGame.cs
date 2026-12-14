@@ -30,6 +30,15 @@ public partial class FpsGame : MonoBehaviour
     // pass drives it one grip and one size at a time so a single build answers those questions
     // the same reason the rig has its own: a HANDS line that only reaches Debug.Log never reaches us
     static void HLog(string s) { Debug.Log(s); BlackoutDiag.FileNote(s); }
+
+    // a full path down from the scene root, so a renderer left on is named rather than guessed at
+    static string TPath(Transform t)
+    {
+        if (t == null) return "-";
+        var s2 = t.name;
+        while (t.parent != null) { t = t.parent; s2 = t.name + "/" + s2; }
+        return s2;
+    }
     HandsRig handsRig; int handsGripOverride = -1; bool rigInUse, handsStateLogged; int rigLogSig = -1;
     Renderer[] wpnRend; bool modelRifleOn;
     float yaw, pitch, velY, recoil, recoilVis, flashT, fireCd, reloadT;
@@ -73,6 +82,8 @@ public partial class FpsGame : MonoBehaviour
         // which pack model is on his gun right now, so a model that arrives later can replace it once
         public string gunModelFor;
         public float woundT;
+        // how long he has held an open sight line on the player, so he looks before he shoots
+        public float openT;
         public bool downed, dragging, squadGone; public float downT, reviveProg;
         // A MAN WAITING IN A FLAT. post is the spot inside the room he holds, postFace the doorway he
         // watches, and the flags are the whole of his state: engaged means the flat is a fight now,
@@ -191,14 +202,12 @@ public partial class FpsGame : MonoBehaviour
     readonly Vector3[] lastDeployPos = new Vector3[2];
     static int SquadFor(int preset)
     {
-        // he asked for more enemies and more teams, so the default is twelve soldiers on the field:
-        // six a side. The setting still moves it, down to eight total for a slow phone and up to
-        // fourteen for a fast one.
-        if (preset <= 0) return 4;
-        if (preset == 1) return 5;
-        if (preset == 2) return 6;
-        if (preset == 3) return 7;
-        return 6;
+        // HIS DECISION, Dec 13: a stable thirty with six men who think beats twenty that do not and a
+        // game that stutters. The field is two teams of this plus the police, so three a side is eight
+        // men and two a side is six. It goes up only when the frame rate holds, which is a measurement,
+        // not a hope: the PERF lines carry the men count next to the frame rate.
+        if (preset <= 1) return 2;   // six on the field
+        return 3;                    // eight on the field
     }
     readonly int[] teamKills = new int[2];
     readonly int[] teamDown = new int[2];      // men lost since the squad last reformed
@@ -221,6 +230,13 @@ public partial class FpsGame : MonoBehaviour
     readonly List<Glow> glows = new List<Glow>();
     Transform flashQuad;
     Transform handR, handL; Light vmLight;
+    // The on-screen size he was promised stays constant. Measured in pixels off the camera projection at
+    // three moments - at the hip, down the sights, and halfway through a reload - and printed on the
+    // overlay, because "it still grows" is a number and this is where it gets written down.
+    Vector2 pxHip, pxAds, pxMid;
+    bool pxHipOk, pxAdsOk, pxMidOk;
+    float pxAxisHip = -1f, pxAxisAds = -1f, pxAxisMid = -1f;
+    int pxLogSig;
 
     // ---- first person arms
     // CC0 WRAD arms: a real rigged pair of arms with finger bones, posed every frame by a two bone
@@ -263,6 +279,7 @@ public partial class FpsGame : MonoBehaviour
     // try/catch has to live out here: C# refuses yield inside a try that has a catch.
     IEnumerator Start()
     {
+        LockLandscape();
         ShowBootScreen();
         yield return null; yield return null;
         // the loading screen and the state now agree: the probe used to read Title while the loading
@@ -359,6 +376,26 @@ public partial class FpsGame : MonoBehaviour
     static string BootTip()
     {
         try { return MapInRange ? MapTagline(Level.Index) : ""; } catch (Exception) { return ""; }
+    }
+
+    // THE SCREEN HAS TO BE LANDSCAPE BEFORE ANYTHING IS DRAWN ON IT. The apk's manifest already asks
+    // for landscape and the phone still presented the game in portrait, so the request is repeated on
+    // the first frame and the auto-rotate flags are pinned with it. The old call sat three frames into
+    // the boot, after the loading screen had already been laid out at the wrong size, and it never
+    // touched the flags: a device that rotates on its own can put a landscape request back.
+    static void LockLandscape()
+    {
+        try
+        {
+            Screen.autorotateToPortrait = false;
+            Screen.autorotateToPortraitUpsideDown = false;
+            Screen.autorotateToLandscapeLeft = true;
+            Screen.autorotateToLandscapeRight = true;
+            Screen.orientation = ScreenOrientation.LandscapeLeft;
+            Debug.Log("SCREEN: " + Screen.width + "x" + Screen.height + " orientation " + Screen.orientation
+                      + " safe " + Screen.safeArea.width + "x" + Screen.safeArea.height);
+        }
+        catch (Exception e) { Debug.LogWarning("SCREEN: orientation lock failed: " + e.Message); }
     }
 
     IEnumerator BootSteps()
@@ -476,6 +513,7 @@ public partial class FpsGame : MonoBehaviour
         Debug.Log("SQUAD: preset=" + FpsSettings.preset + " perTeam=" + PerTeam + " police=" + PoliceCount + " on the field=" + (AllyCount + PerTeam));
         for (int i = 0; i < AllyCount + PerTeam; i++) SpawnEnemy(i);
         Debug.Log("SQUAD: squad=" + PerTeam + " police=" + PoliceCount + " allies=" + AllyCount + " rivals=" + PerTeam);
+        DrawCensus();
         // two of the player's side are the street police. They are not a new body: they are allies
         // whose post is fixed, so the squad, the spawn and the fight are all untouched.
         for (int i = 0, marked = 0; i < enemies.Count && marked < PoliceCount; i++)
@@ -509,6 +547,17 @@ public partial class FpsGame : MonoBehaviour
             // no start screen here: it is set after the clip and the splash, so the title appears once
             // instead of before the intro and again after it
             Ready = true;
+            // STRAIGHT INTO THE MATCH. His instruction for this build: no menu, no start screen, no map
+            // select, so a test takes seconds instead of a click-through. The intro clip, the splash and
+            // the menu are all skipped and the same line the play button uses is called directly. The
+            // pause menu still opens on Escape and holds the settings screen, so the log button stays
+            // reachable; this only decides where the boot lands.
+            if (QuickBoot)
+            {
+                Debug.Log("QUICKBOOT: no menu, straight into the match on " + Level.Name);
+                FrontPlay();
+                yield break;   // an iterator ends with yield break, not return
+            }
             // one entrance from the title scene: the clip and the splash are the title's job now, so
             // this boot goes straight to the menu instead of playing a second start screen
             if (BlackoutTitleScreen.ConsumeEntrance()) SetState(St.Menu);
@@ -774,7 +823,7 @@ public partial class FpsGame : MonoBehaviour
     // carries the number instead of an estimate.
     public string CapBodyReport()
     {
-        return "cut=" + (PlayerBody.CutOk ? "ok" : "fallback")
+        return "body=" + (PlayerBody.CutOk ? "off" : "NOT HIDDEN")
              + " ms=" + PerfOverlay.Ms.ToString("F2")
              + " fps=" + PerfOverlay.Fps.ToString("F0")
              + " tris=" + PerfOverlay.Triangles
@@ -855,6 +904,13 @@ public partial class FpsGame : MonoBehaviour
         }
         // the hour, applied after the enhance path so the sky it just built is the sky that is tinted
         ApplySky();
+        // AND THEN THE PRESET, WHICH IS THE ONLY WRITER FROM HERE ON. It has to be applied after this
+        // path, not at load: the atmosphere boots after the scene loads and before Start, and this is
+        // Start, so a preset applied at load would be overwritten by the lighting the map just built.
+        // The map keeps its say over day or night - it declares the preset, it does not tune it.
+        if (Blackout.Atmosphere.BlackoutAtmosphere.Enabled && Blackout.Atmosphere.BlackoutAtmosphere.Instance != null)
+            Blackout.Atmosphere.BlackoutAtmosphere.Instance.Apply(DayLight
+                ? Blackout.Atmosphere.Sky.Day : Blackout.Atmosphere.Sky.Night);
         Debug.Log("ENHANCE " + (EnhanceOn ? "on" : "off") + " fx=" + fx
             + " stack=" + (NightFX.Active ? (NightFX.EffectiveOn ? "on tier " + NightFX.Tier : "off") : "n/a")
             + " shadowDist=" + QualitySettings.shadowDistance.ToString("F0")
@@ -862,7 +918,58 @@ public partial class FpsGame : MonoBehaviour
             + " sky=" + (RenderSettings.skybox != null) + " grade=" + (post != null && post.grade)
             + " bloom=" + (post != null ? post.bloom : -1));
     }
+    // WHERE THE FRAME'S DRAW CALLS COME FROM, counted instead of guessed. He saw 320 in an empty test
+    // room with boxes in it, which means the map is not the cost: this counts every enabled renderer,
+    // how many of those cast a shadow (each one is drawn twice), how many belong to the soldiers, and
+    // what the interface drew on the same frame.
+    void DrawCensus()
+    {
+        try
+        {
+            int men = 0, menR = 0;
+            for (int i = 0; i < enemies.Count; i++)
+            {
+                var e = enemies[i];
+                if (e == null || e.t == null) continue;
+                men++;
+                menR += e.t.GetComponentsInChildren<Renderer>(true).Length;
+            }
+            var all = UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None);
+            int on = 0, shadow = 0;
+            for (int i = 0; i < all.Length; i++)
+            {
+                var r = all[i];
+                if (r == null || !r.enabled) continue;
+                on++;
+                if (r.shadowCastingMode != UnityEngine.Rendering.ShadowCastingMode.Off) shadow++;
+            }
+            string line = "DRAWS: renderers enabled=" + on + " shadowCasters=" + shadow
+                        + " (each caster is drawn twice: once for the eye, once for the light)"
+                        + " soldiers=" + men + " men/" + menR + " renderers"
+                        + " gui=" + GuiDrawsLast + " drawcalls=" + DrawCalls;
+            Debug.Log(line);
+            try { BlackoutDiag.FileNote(line); } catch (Exception) { }
+        }
+        catch (Exception ex) { Debug.LogWarning("DRAWS: census failed " + ex.Message); }
+    }
+
     public Vector3 CapEnemy(int i) { return (i >= 0 && i < enemies.Count) ? enemies[i].t.position : Vector3.zero; }
+
+    // how many men are still on their feet, which is the number the frame rate is measured against:
+    // a crowd is the most expensive thing on a phone and "with a crowd" has to mean a count
+    public int MenAlive
+    {
+        get
+        {
+            int n = 0;
+            for (int i = 0; i < enemies.Count; i++)
+            {
+                var e = enemies[i];
+                if (e != null && e.hp > 0f) n++;
+            }
+            return n;
+        }
+    }
     // Capture only: is the soldier's playable graph actually moving the skeleton? The pose number is
     // a sum of every bone's local euler, so two samples a few frames apart either differ or they do
     // not, and the clip mask says which of the seven clips the build actually found.
@@ -1429,8 +1536,30 @@ public partial class FpsGame : MonoBehaviour
         Debug.Log("LIGHT: red rig applied, " + n + " point lights tinted");
     }
 
+    // THE RIG TEST'S LIGHTING, WORD FOR WORD. Flat ambient at the rig test's own colour, one warm
+    // sun at 48/-35, no skybox, no fog, and the camera cleared to the rig test's grey. This runs only
+    // on the rig test map; the district's own lighting below is untouched.
+    void BuildRigTestLighting()
+    {
+        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+        RenderSettings.ambientLight = new Color(0.42f, 0.44f, 0.5f);
+        RenderSettings.skybox = null;
+        RenderSettings.fog = false;
+        var sunGo = new GameObject("RigSun");
+        var sun = sunGo.AddComponent<Light>();
+        sun.type = LightType.Directional;
+        sun.intensity = 1.15f;
+        sun.color = new Color(1f, 0.96f, 0.9f);
+        sun.shadowStrength = 0.72f;
+        sunGo.transform.rotation = Quaternion.Euler(48f, -35f, 0f);
+        var c = camComp != null ? camComp : (cam != null ? camComp = cam.GetComponent<Camera>() : Camera.main);
+        if (c != null) { c.clearFlags = CameraClearFlags.SolidColor; c.backgroundColor = new Color(0.16f, 0.18f, 0.21f); }
+        Debug.Log("RIGENV: rig test environment applied, skybox off, flat ambient 0.42/0.44/0.50, sun 1.15 at 48/-35, fog off, clear solid");
+    }
+
     void BuildLighting()
     {
+        if (Level.Index == Level.RigTestEnv) { BuildRigTestLighting(); return; }
         RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
         var sunGo = new GameObject(DayLight ? "Sun" : "Moon");
         var sun = sunGo.AddComponent<Light>();
@@ -1566,12 +1695,12 @@ public partial class FpsGame : MonoBehaviour
         c.fieldOfView = 65f;
         c.nearClipPlane = 0.05f;
         c.farClipPlane = 150f;
-        // the man you play has a body under this camera and it is drawn: looking down shows his chest,
-        // his legs and his boots instead of empty ground. His head is not on the mesh (PlayerBody cuts it
-        // the same way it cuts the arms), so the camera at 1.62 m is not inside a closed head, and the
-        // viewmodel, the hands rig and the weapon pose are untouched.
+        // the body's layer stays in the mask because the shot trace and the hit mask name it, but nothing
+        // of the body is drawn any more: PlayerBody switches every one of its renderers off, so looking
+        // down shows the hands rig and the weapon and nothing else. The viewmodel, the hands rig and the
+        // weapon pose are untouched by all of it.
         c.cullingMask |= 1 << PlayerBody.BodyLayer;
-        Debug.Log("CAM: body layer " + PlayerBody.BodyLayer + " is drawn by the fps camera, mask " + c.cullingMask);
+        Debug.Log("CAM: body layer " + PlayerBody.BodyLayer + " in the mask (the body itself is off), mask " + c.cullingMask);
         c.allowMSAA = true;
         // Wide range colour, driven by the quality preset: without it the bloom clips to white and
         // the tone map has nothing to roll off.
@@ -1618,7 +1747,10 @@ public partial class FpsGame : MonoBehaviour
                 for (int i = 0; i < enemies.Count; i++)
                     if (enemies[i] != null && enemies[i].gunModelFor == id) { enemies[i].gunModelFor = null; FitEnemyGun(enemies[i]); }
         };
-        BuildArms();
+        // THE OLD VIEWMODEL IS NOT BUILT AT ALL ANY MORE. It is not hidden and not disabled: the template
+        // arms are never created, so there is nothing left in the path that can draw them. The rig test
+        // proved the ready-made model and its weapon render and animate on his phone, so that model is the
+        // viewmodel and it is the only one.
         // the unified grip rig takes over the viewmodel when the CC-BY hands model is in the build
         try { handsRig = HandsRig.Attach(cam); }
         catch (Exception e) { BlackoutDiag.Record("HandsRig.Attach", e); handsRig = null; }
@@ -1629,9 +1761,103 @@ public partial class FpsGame : MonoBehaviour
         if (handsRig != null)
         {
             if (armRoot != null) armRoot.gameObject.SetActive(false);
-            HLog("HANDS: rig is the viewmodel, old arms hidden");
+            // THE SECOND RIFLE. The old viewmodel's arms were hidden and its weapon was not, and the ready-made
+            // model carries its own rifle: both were drawn, and he saw two guns in one frame - "وفي سلاحين مش
+            // سلاح". Every renderer under the old weapon is switched off, and the paths are logged so the next
+            // log names what was left on if anything still is. The object itself stays, because the muzzle, the
+            // attachments and the ammo path read its transform.
+            int offArms = 0, offGun = 0;
+            var paths = new System.Text.StringBuilder();
+            if (armRoot != null)
+                foreach (var r in armRoot.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (r == null || !r.enabled) continue;
+                    r.enabled = false; offArms++;
+                    if (paths.Length < 600) paths.Append(TPath(r.transform)).Append(' ');
+                }
+            // UNLESS THE RIG IS HOLDING IT. The socket rig takes the game's own weapon as the viewmodel and
+            // aligns the hands to its grip and bore; hiding that weapon is what made his rifle disappear
+            // entirely ("مبقاش في سلاح"). In that case the weapon stays on and the model's own rifle is the
+            // one that goes, so exactly one rifle is drawn - the one in the hands.
+            bool rigHoldsTheWeapon = handsRig.HoldingWeapon;
+            // the model carries its own rifle, so the game's weapon stays hidden from here on, rebuilds included
+            gameWeaponHidden = !rigHoldsTheWeapon;
+            if (rigHoldsTheWeapon) handsRig.SetModelRifle(false);
+            else if (weapon != null)
+                foreach (var r in weapon.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (r == null || !r.enabled) continue;
+                    r.enabled = false; offGun++;
+                    if (paths.Length < 600) paths.Append(TPath(r.transform)).Append(' ');
+                }
+            // THE SECOND HAND. The rig test rig adds its own arms to a frame that already has a player body
+            // under the camera, so his frame showed a hand that holds nothing. Every renderer on the player
+            // that names itself arm, hand or sleeve is switched off - except anything under the rig itself,
+            // because that subtree is the hand that DOES hold the weapon. The count and the paths are logged,
+            // so if the extra hand is somewhere else the next log says this pass found nothing.
+            int offBodyArms = 0;
+            var bodyPaths = new System.Text.StringBuilder();
+            var playerRoot = cc != null ? cc.transform : null;
+            if (playerRoot != null)
+                foreach (var r in playerRoot.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (r == null || !r.enabled) continue;
+                    if (r.transform.IsChildOf(transform)) continue;          // the rig's own arms stay
+                    if (handsRig != null && r.transform.IsChildOf(handsRig.transform)) continue;
+                    string rn = r.name.ToLowerInvariant();
+                    if (!(rn.Contains("arm") || rn.Contains("hand") || rn.Contains("sleeve"))) continue;
+                    r.enabled = false; offBodyArms++;
+                    if (bodyPaths.Length < 400) bodyPaths.Append(TPath(r.transform)).Append(' ');
+                }
+            HLog("HANDS: player body arm/hand renderers off " + offBodyArms + " [" + bodyPaths + "]");
+            // AND THE BODY'S OWN ARMS GO, WHICH IS THE ACTUAL FIX. The renderer filter above found none of
+            // them because the player's body is one skinned mesh with no "arm" in its name, and it keeps
+            // its arms whenever the arm solver binds - so the body drew a pair of arms while the rig drew a
+            // pair of its own in front of the same camera. The body's arm bones are collapsed into the
+            // shoulder, the same way the head is already cut.
+            // AND THE WHOLE BODY GOES OFF, WHICH IS THE FIX HE ASKED FOR. Not its arms, not its bones:
+            // the body is not drawn in a first person frame at all, and the only thing that stays is the
+            // hands rig and the weapon, by reference. The call logs every renderer it turned off and
+            // everything still visible under the player that is not the rig, which should be nothing.
+            if (cc != null)
+                PlayerBody.HideBodyNow(cc.transform, handsRig != null ? handsRig.transform : null);
+            // THE HAND CENSUS. That pass found 0 on his build, so the second hand is not on the player body
+            // and this filter is looking in the wrong place. This lists every renderer in the scene whose
+            // name or mesh says arm, hand, sleeve or glove, with its full path, whether it is enabled, and
+            // whether it hangs off the rig; and it counts the hand rigs and the player bodies alive. One
+            // line in the log then names the hand instead of another build guessing at it.
+            {
+                var census = new System.Text.StringBuilder();
+                int handRenders = 0;
+                var allR = UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None);
+                for (int i = 0; i < allR.Length; i++)
+                {
+                    var r = allR[i];
+                    if (r == null) continue;
+                    string rn = r.name.ToLowerInvariant();
+                    string mn = "";
+                    var smr = r as SkinnedMeshRenderer;
+                    if (smr != null && smr.sharedMesh != null) mn = smr.sharedMesh.name.ToLowerInvariant();
+                    bool hit = rn.Contains("arm") || rn.Contains("hand") || rn.Contains("sleeve") || rn.Contains("glove")
+                            || mn.Contains("arm") || mn.Contains("hand");
+                    if (!hit) continue;
+                    handRenders++;
+                    if (census.Length < 900)
+                        census.Append(TPath(r.transform)).Append(r.enabled ? " ON" : " off")
+                              .Append(r.transform.IsChildOf(transform) ? "[rig] " : "").Append("| ");
+                }
+                int rigs = UnityEngine.Object.FindObjectsByType<HandsRig>(FindObjectsSortMode.None).Length;
+                int bodies = UnityEngine.Object.FindObjectsByType<PlayerBody>(FindObjectsSortMode.None).Length;
+                HLog("HANDS: hand census " + handRenders + " renderers, hand rigs " + rigs + ", player bodies " + bodies
+                     + " [" + census + "]");
+            }
+            HLog("HANDS: rig is the viewmodel, old arms hidden, " + (rigHoldsTheWeapon
+                 ? "the game's weapon stays on and the model's own rifle is off (the rig is holding it)"
+                 : "old weapon renderers off " + offGun) + " (arms " + offArms + ") [" + paths + "]");
         }
-        if (!armsReady) { handR = MakeGlove("HandR", false); handL = MakeGlove("HandL", true); }
+        // THE BLOCKY WHITE GLOVES ARE GONE TOO. They were the fallback that drew a white hand when the
+        // model did not load, and on his phone they were what he saw. A missing model now means no hands,
+        // which is honest and visible, instead of a white hand that looks like a material bug.
     }
 
     Transform Part(Transform parent, Vector3 lp, Vector3 size)
@@ -1768,9 +1994,10 @@ public partial class FpsGame : MonoBehaviour
         charRoots.Add(root);
         e.home = SpawnPoint(e.team, i);
         root.position = e.home;
-        // one man in four is a scout, one in four is armoured, the rest are ordinary riflemen, so
-        // every squad has all three on the field at once instead of twelve copies of one soldier
-        int kind = (i % 4) == 3 ? 2 : (i % 4) == 1 ? 1 : 0;
+        // ONE ENEMY, THE LIGHT ONE. His decision, Dec 13: the same militia man for all of them, no
+        // scout and no armoured variant, because every variant was another body, another set of
+        // materials and another draw. kind 0 is the plain rifleman, and the tint below is one colour.
+        int kind = 0;
         e.kind = kind;
         // the split is made per squad, not across the field, so each side has both characters in it
         int teamIdx = e.team == TeamPlayer ? i : i - AllyCount;
@@ -1785,8 +2012,12 @@ public partial class FpsGame : MonoBehaviour
             // the two sides are told apart at a glance. A body that is asked for and is not in the build
             // falls back to the SWAT soldier by itself.
             hm = Human.Create(root, Resources.Load<Material>("FpsMats/CharBody"), Resources.Load<Material>("FpsMats/CharEyes"), Resources.Load<Material>("FpsMats/CharBrow"),
-                TeamTint(e.team, i, kind),
-                Resources.Load<GameObject>((i % 4) == 2 ? "Models/Guns/Suomi_KP" : (i % 4) == 1 ? "Models/Guns/Shotgun" : "Models/Guns/M4A1"),
+                // one colour for every man on a side: four tints across a squad is four material sets
+                // and four times the state changes, for a difference nobody reads at range
+                TeamTint(e.team, 0, kind),
+                // one gun for the same reason: three weapon meshes across a squad is three sets of
+                // materials and three more draws for no gameplay difference
+                Resources.Load<GameObject>("Models/Guns/M4A1"),
                 EnemyBody);
         }
         catch (System.Exception ex) { Debug.LogWarning("Human fallback: " + ex.Message); hm = null; }
@@ -1882,6 +2113,11 @@ public partial class FpsGame : MonoBehaviour
     // frame. Where he appears and when is the deployment queue's decision now.
     void ReviveEnemy(Enemy e)
     {
+        // A MAN WITH NO TRANSFORM CANNOT BE REVIVED. The body is destroyed when a squad is rebuilt and the
+        // roster can still hold the entry for a frame, and this method dereferenced e.t on its first line:
+        // that is the repeating "ReviveEnemy: NullReferenceException" in the log. Nothing to revive is not
+        // an error, so it returns.
+        if (e == null || e.t == null) return;
         e.hp = e.maxHp; e.alert = false; e.deadT = 0; e.lastPos = e.t.position;
         Debug.Log("ENEMY revive " + (e.t != null ? e.t.name : "?") + " hp=" + e.hp.ToString("0") + " maxHp=" + e.maxHp.ToString("0"));
         e.gy = e.t.position.y; e.snap = true; e.navTo = -1; e.stepAcc = 0f;
@@ -1893,7 +2129,7 @@ public partial class FpsGame : MonoBehaviour
         e.wantCover = false; e.peek = Vector3.zero; e.lookAt = e.t.position;
         e.post = Vector3.zero; e.postFace = Vector3.zero; e.guardEngaged = false; e.indoorOut = false;
         e.doorSeen = 0; e.guardSayT = 0f; e.guardPoll = 0f; e.shotAtT = -99f;
-        foreach (var r in e.rs) r.enabled = true;
+        if (e.rs != null) foreach (var r in e.rs) { if (r != null) r.enabled = true; }
         if (e.h != null) { e.h.Revive(); }
         if (e.col != null) e.col.enabled = true; if (e.hcol != null) e.hcol.enabled = true;
         // off the field, and due back no earlier than the reinforcement delay plus his own jitter, so
@@ -2403,6 +2639,10 @@ public partial class FpsGame : MonoBehaviour
         foreach (var smr in visual.GetComponentsInChildren<SkinnedMeshRenderer>())
         {
             float a, b;
+    // A DELIBERATE MAN PAUSES. Every mode change and every arrival costs a beat before he moves again,
+    // which is what makes his movement read as decisions in sequence instead of a body being slid from
+    // point to point. Never in a fight: in engage he moves at once.
+    const float CompPause = 0.35f;
             if (BakeSpan(smr, out a, out b) && a < lo) lo = a;
         }
         return lo;
@@ -3396,10 +3636,19 @@ public partial class FpsGame : MonoBehaviour
                     wantSpeed = toSlot > 14f ? runSpd : toSlot > 5f ? e.spd : e.spd * 0.7f;
                 }
                 if (!seeFoe)
-                    e.t.rotation = Quaternion.Slerp(e.t.rotation, Quaternion.LookRotation(dir), Mathf.Clamp01(dt * 7f));
+                {
+                    // the same capped turn as the enemy side, so an ally swinging round a corner and an
+                    // enemy doing it read as the same kind of body
+                    float dps = e.cur > 2.5f ? 140f : 260f;
+                    e.t.rotation = UnityEngine.Quaternion.RotateTowards(e.t.rotation, Quaternion.LookRotation(dir), dps * dt);
+                }
             }
         }
-        e.cur = Mathf.MoveTowards(e.cur, wantSpeed, (wantSpeed > e.cur ? 8f : 12f) * dt);
+        // PLAYTEST: weight. Old value 8 m/s2 up and 12 down, which is full speed in a third of a second
+        // and a dead stop in a quarter: no body does either. 4.5 and 7 give a man about a second to
+        // reach his run and about two thirds of a second to come to rest, and the step rate on the
+        // animation side is fed from the speed this produces, so the feet slow down with him.
+        e.cur = Mathf.MoveTowards(e.cur, wantSpeed, (wantSpeed > e.cur ? 4.5f : 7f) * dt);
         if (e.cur > 0.01f)
         {
             var dir2 = goal - ep; dir2.y = 0f;
@@ -3815,7 +4064,10 @@ public partial class FpsGame : MonoBehaviour
                 // fixed 140-300 ms at every difficulty. It is 250-500 ms at the bottom of the slider
                 // and 150-300 at the top, the scout is quicker than that and the armoured man slower,
                 // so the same squad reads as fair on easy and sharp on hard.
-                if (first) e.react = UnityEngine.Random.Range(0.20f, 0.40f) * (e.kind == 1 ? 0.75f : e.kind == 2 ? 1.25f : 1f) * Mathf.Lerp(1.25f, 0.75f, aiAggro);
+                // PLAYTEST: the beat that reads as thinking. Old value 0.20-0.40 s, which is a machine
+                // that had already decided; 0.32-0.58 is long enough to see him see you, and it is the
+                // first thing the player reads as intelligence rather than reflex.
+                if (first) e.react = UnityEngine.Random.Range(0.32f, 0.58f) * (e.kind == 1 ? 0.75f : e.kind == 2 ? 1.25f : 1f) * Mathf.Lerp(1.25f, 0.75f, aiAggro);
                 e.lastSeen = 0f; e.lastKnown = tp; e.sweep = 0; e.sweepTo = Vector3.zero;
                 // CONTACT IS SHARED. A squad that can see the player and says nothing is four men
                 // each guessing on their own: the one who never got eyes walked the same straight
@@ -4314,6 +4566,20 @@ public partial class FpsGame : MonoBehaviour
                       AddTracer(mz, aim, 0.085f, 0.34f);
                       SpawnGlow(mz, 0.9f, 2.4f, 0.20f, new Color(1f, 0.88f, 0.55f, 1f), false);
                       SpawnGlow(mz, 0.5f, 1.4f, 0.32f, new Color(1f, 0.62f, 0.22f, 0.85f), true); }
+                    // NOT STANDING IN THE OPEN. A man who can see the player with nothing between them
+                    // does not keep trading shots from the middle of the street for the whole fight: two
+                    // and a half seconds of that and he wants a wall, and the cover logic that already
+                    // exists takes him to one. The check is the line test itself, run on the beat.
+                    if (canSee && e.st != AIState.Cover && !e.wantCover)
+                    {
+                        e.openT += dt;
+                        if (e.openT > 2.5f)
+                        {
+                            e.openT = 0f;
+                            if (Physics.Linecast(tp + Vector3.up * 1.5f, ep + Vector3.up * 1.15f, NavMask, QueryTriggerInteraction.Ignore)) e.wantCover = true;
+                        }
+                    }
+                    else e.openT = 0f;
                     if (e.h != null) e.h.Play(Human.A.Shoot);
                     PlayGunAt(e, EnemyShot(Vector3.Distance(e.t.position, cc.transform.position)), 0.7f);
                     // a firefight is loud: the rest of his squad comes to look, and so does the other one
@@ -4337,7 +4603,15 @@ public partial class FpsGame : MonoBehaviour
                         hitP *= Mathf.Clamp01((45f - d) / 10f);
                         // and the first round of an engagement is a warning: the tracer arrives
                         // before anything can land, so the player always gets one beat to react
-                        if (!e.engaged) { e.engaged = true; e.engagedAt = Time.time; hitP = 0f; }
+                        if (!e.engaged)
+                        {
+                            e.engaged = true; e.engagedAt = Time.time; hitP = 0f;
+                            // LOOK, THEN SHOOT. The first round of an engagement is already a warning
+                            // that cannot land; the body now also holds its aim for a third of a second
+                            // before that round leaves, which is the difference between a man raising a
+                            // rifle and a turret coming on.
+                            e.aimT = Mathf.Max(e.aimT, 0.30f);
+                        }
                     }
                     if (e.cls == 2) hitP *= 0.75f;
                     // ACCURACY RAMP. He is not a machine that locks on. For the first half second of an
@@ -4483,12 +4757,22 @@ public partial class FpsGame : MonoBehaviour
                     }
                     if (!canSee && !faceThreat)
                     {
-                        float turn = e.cur > 2.5f ? 4.5f : 7f;
-                        e.t.rotation = Quaternion.Slerp(e.t.rotation, Quaternion.LookRotation(dir), Mathf.Clamp01(dt * turn));
+                        // TURN IN AN ARC. The slerp took a fifth of the turn in its first frame and then
+                        // crawled the rest, which reads as a snap followed by a drift, not as a man
+                        // turning. The body now rotates at a capped number of degrees a second, so a turn
+                        // has a start, a middle and an end: 260 on the spot, 140 at a run.
+                        // PLAYTEST: new - old value was a per-frame slerp factor of 4.5 (running) / 7
+                        float degPerSec = e.cur > 2.5f ? 140f : 260f;
+                        var wantRot = Quaternion.LookRotation(dir);
+                        e.t.rotation = UnityEngine.Quaternion.RotateTowards(e.t.rotation, wantRot, degPerSec * dt);
                     }
                 }
             }
-            e.cur = Mathf.MoveTowards(e.cur, wantSpeed, (wantSpeed > e.cur ? 8f : 12f) * dt);
+            // PLAYTEST: weight. Old value 8 m/s2 up and 12 down, which is full speed in a third of a second
+        // and a dead stop in a quarter: no body does either. 4.5 and 7 give a man about a second to
+        // reach his run and about two thirds of a second to come to rest, and the step rate on the
+        // animation side is fed from the speed this produces, so the feet slow down with him.
+        e.cur = Mathf.MoveTowards(e.cur, wantSpeed, (wantSpeed > e.cur ? 4.5f : 7f) * dt);
             if (e.cur > 0.01f)
             {
                 var dir2 = goal - ep; dir2.y = 0f;
@@ -4708,7 +4992,12 @@ public partial class FpsGame : MonoBehaviour
     // ---------------------------------------------------------------- input
     // ================================================================ state
     enum St { Splash, Title, Menu, Playing, Paused, Settings, Credits, Map, MapPick, Loadout, Over, Intro, Customize, IntroVideo }
+    // This build boots into the match instead of the menu, so a test run is seconds not a click-through.
+    // Set it to false to get the front end back; nothing else reads it.
+    public const bool QuickBoot = true;
+
     St state = St.Title, settingsFrom = St.Title;
+    bool pausedByUser;
     int tab = 0, loadoutTab;
     // a match has a beginning and an end now: clear the station and it is won, lose every life and
     // it is lost. Both numbers are here so they are one edit to change.
@@ -4774,6 +5063,9 @@ public partial class FpsGame : MonoBehaviour
     readonly Wpn[] wpns = WeaponCatalog.WpnTable();
     // weapon attachments, chosen in the loadout screen and applied to the real weapon stats
     bool attScope, attMag, attSup, attGrip; bool attApplied;
+    // true while the scope is up and the weapon is out of the frame, so the switch happens once per
+    // transition instead of writing every renderer every frame
+    bool scopeHidden;
     float[] baseMag, baseKick, baseSpread; int[] baseRes;
     void LoadAtt()
     {
@@ -5270,6 +5562,11 @@ public partial class FpsGame : MonoBehaviour
         // that could not put it back.
         hitStopT = 0f;
         Time.timeScale = (s == St.Paused || s == St.Over) ? 0f : 1f;
+        // ONE LINE PER STATE CHANGE, WITH THE THREE THINGS THAT DECIDE WHETHER HE CAN PLAY AGAIN: the state
+        // itself, the clock, and how many fingers the input layer still thinks are down. He gets stuck in
+        // the pause screen, and this is the line that says which of the three was wrong when it happened.
+        HLog("STATE " + s + " timeScale " + Time.timeScale.ToString("F2") + " touches " + Input.touchCount
+             + " from " + settingsFrom + " paused=" + pausedByUser);
         // ids are built from rect coordinates and two screens can produce the same number: a press
         // that was held across a state change must not belong to a row on the screen it lands on
         pressId = 0; activeSlider = 0;
@@ -5313,8 +5610,12 @@ public partial class FpsGame : MonoBehaviour
     {
         matchMode = Mode.Campaign;
         int ch = Campaign.StoredChapter();
-        if (ch < 0 || Campaign.MapOf(ch) == Level.Index) { StartGame(); return; }
-        Level.Index = Campaign.MapOf(ch);
+        // a chapter whose map is not in this build cannot open: the story starts at the first chapter
+        // that has one rather than loading an index that does not exist
+        if (ch < 0 || Campaign.MapOf(ch) < 0) ch = Campaign.FirstPlayable;
+        int map = Campaign.MapOf(ch);
+        if (map < 0 || map == Level.Index) { StartGame(); return; }
+        Level.Index = map;
         Campaign.Resume = ch;
         metroSpawns.Clear(); streetSpawns.Clear();
         UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);
@@ -5444,7 +5745,17 @@ public partial class FpsGame : MonoBehaviour
         {
             // the campaign builds its structure for the map being played: a failure in it must not take
             // the whole start down, because the match can run without it
-            try { Campaign.Begin(Level.Index); }
+            try
+            {
+                if (Campaign.Begin(Level.Index))
+                {
+                    // THE STORY DIRECTOR HAS TO BE TOLD WHICH STAGE IS RUNNING. It loads its stage data and then
+                    // sits idle: nothing in the campaign ever started one, so the eighteen stages were read and
+                    // never played. The id is chapter * 100 + sub-stage + 1, which is the scheme the stage data
+                    // uses: 101 for chapter one's first sub-stage through 603 for chapter six's last.
+                    StoryStart(Campaign.Index * 100 + Campaign.StageIndex + 1);
+                }
+            }
             catch (Exception ex)
             {
                 BlackoutDiag.Record("Campaign.Begin", ex);
@@ -5572,6 +5883,10 @@ public partial class FpsGame : MonoBehaviour
     Vector2 BtnCenter(int b, out float r)
     {
         float W = Screen.width, H = Screen.height, s = FpsSettings.hud;
+        // the touch layout is measured from the SHORT side of the screen, not from the height.
+        // In landscape those are the same number, so nothing moves there; on a tall screen the old
+        // height-based maths drew 2.2x discs and pushed the whole cluster off the right edge.
+        float U = Mathf.Min(W, H);
         Vector2 c;
         switch ((Btn)b)
         {
@@ -5581,35 +5896,40 @@ public partial class FpsGame : MonoBehaviour
             // two rows of three in the bottom right corner, plus the two small ones on the top edge:
             // the whole action set now sits within 0.39 of the screen height from the right edge and
             // below 0.46 of the height, so nothing covers the weapon or the middle of the screen
-            case Btn.Fire: r = 0.0845f * H * s; c = new Vector2(W - 0.121f * H, H - 0.280f * H); break;
-            case Btn.Aim: r = 0.050f * H * s; c = new Vector2(W - 0.121f * H, H - 0.460f * H); break;
+            case Btn.Fire: r = 0.0845f * U * s; c = new Vector2(W - 0.121f * U, H - 0.280f * U); break;
+            case Btn.Aim: r = 0.050f * U * s; c = new Vector2(W - 0.121f * U, H - 0.460f * U); break;
             // the two lean buttons sit under the aim button, in the same thumb column, because leaning is
             // most useful while aimed and the thumb is already there.
             // LEFT is the disc nearer the left edge of the screen and it leans left. The pair was the other
             // way round, so the disc on the left leaned right and the input read as inverted on the phone;
             // what was wrong was the layout, not the lean sign.
-            case Btn.LeanL: r = 0.042f * H * s; c = new Vector2(W - 0.390f * H, H - 0.560f * H); break;
-            case Btn.LeanR: r = 0.042f * H * s; c = new Vector2(W - 0.280f * H, H - 0.560f * H); break;
-            case Btn.Crouch: r = 0.047f * H * s; c = new Vector2(W - 0.280f * H, H - 0.460f * H); break;
-            case Btn.Gren: r = 0.045f * H * s; c = new Vector2(W - 0.390f * H, H - 0.460f * H); break;
-            case Btn.Reload: r = 0.047f * H * s; c = new Vector2(W - 0.280f * H, H - 0.280f * H); break;
-            case Btn.Jump: r = 0.045f * H * s; c = new Vector2(W - 0.390f * H, H - 0.280f * H); break;
-            case Btn.Swap: r = 0.040f * H * s; c = new Vector2(W - 0.170f * H, 0.09f * H); break;
-            case Btn.Pause: r = 0.040f * H; c = new Vector2(W - 0.065f * H, 0.09f * H); break;
-            case Btn.Map: r = 0.040f * H; c = new Vector2(W - 0.265f * H, 0.09f * H); break;   // not drawn: the map opens from the pause menu
+            case Btn.LeanL: r = 0.042f * U * s; c = new Vector2(W - 0.390f * U, H - 0.560f * U); break;
+            case Btn.LeanR: r = 0.042f * U * s; c = new Vector2(W - 0.280f * U, H - 0.560f * U); break;
+            case Btn.Crouch: r = 0.047f * U * s; c = new Vector2(W - 0.280f * U, H - 0.460f * U); break;
+            case Btn.Gren: r = 0.045f * U * s; c = new Vector2(W - 0.390f * U, H - 0.460f * U); break;
+            case Btn.Reload: r = 0.047f * U * s; c = new Vector2(W - 0.280f * U, H - 0.280f * U); break;
+            case Btn.Jump: r = 0.045f * U * s; c = new Vector2(W - 0.390f * U, H - 0.280f * U); break;
+            case Btn.Swap: r = 0.040f * U * s; c = new Vector2(W - 0.170f * U, 0.09f * U); break;
+            case Btn.Pause: r = 0.040f * U; c = new Vector2(W - 0.065f * U, 0.09f * U); break;
+            case Btn.Map: r = 0.040f * U; c = new Vector2(W - 0.265f * U, 0.09f * U); break;   // not drawn: the map opens from the pause menu
             // the door button keeps its place above the action cluster, in the same thumb column as
             // fire and aim: the branch that added it is not in the layout patch, so its spot is set
             // relative to the new cluster rather than at the absolute 0.446 of the height it had
-            case Btn.Open: r = 0.050f * H * s; c = new Vector2(W - 0.121f * H, H - 0.640f * H); break;
-            default: r = 0.065f * H * s; c = new Vector2(0.37f * W, 0.52f * H); break;   // FireL
+            case Btn.Open: r = 0.050f * U * s; c = new Vector2(W - 0.121f * U, H - 0.640f * U); break;
+            default: r = 0.065f * U * s; c = new Vector2(0.37f * W, 0.52f * U); break;   // FireL
         }
         // left handed players get the whole action cluster mirrored, and everyone can nudge it
         if (b != (int)Btn.Pause && b != (int)Btn.Map)
         {
             if (FpsSettings.hudLayout == 1) c.x = W - c.x;
             c.x += FpsSettings.hudOffX * W;
-            c.y += FpsSettings.hudOffY * H;
+            c.y += FpsSettings.hudOffY * U;
         }
+        // nothing may leave the screen: a disc whose centre plus radius is outside the screen is a
+        // button he can see and cannot press
+        float pad = 0.006f * U;
+        c.x = Mathf.Clamp(c.x, r + pad, Mathf.Max(r + pad, W - r - pad));
+        c.y = Mathf.Clamp(c.y, r + pad, Mathf.Max(r + pad, H - r - pad));
         return c;
     }
 
@@ -5687,7 +6007,10 @@ public partial class FpsGame : MonoBehaviour
         // PLAYTEST: the view used to move at the same speed whether a man was under the crosshair
         // or empty sky was. Old: yaw += d.x * k; pitch += d.y * k;
         float slow = AimSlow();
-        yaw += d.x * k * slow; pitch += d.y * k * slow;
+        // INVERT VERTICAL LOOK. The switch existed in the settings and nothing read it, so it moved the
+        // view the same way in both positions. One factor here, and the row is live.
+        float flip = FpsSettings.invertY ? -1f : 1f;
+        yaw += d.x * k * slow; pitch += d.y * k * slow * flip;
         lookDelta += d;
     }
 
@@ -5714,9 +6037,13 @@ public partial class FpsGame : MonoBehaviour
                 // two corner hotspots, above everything and away from the sticks: the top left turns the
                 // readout on and off, the top right walks the three load levels so he can stand still and
                 // read three numbers instead of waiting for a build
-                if (t.position.y > H * 0.86f && t.position.x < W * 0.18f) { PerfOverlay.On = !PerfOverlay.On; continue; }
-                if (t.position.y > H * 0.86f && t.position.x > W * 0.82f) { PerfOverlay.CycleLoad(); ApplyLoadMode(); continue; }
+                // A DRAWN BUTTON WINS OVER THE TWO CORNER HOTSPOTS. The pause disc sits inside the
+                // bottom right hotspot, so the hotspot swallowed every pause tap and cycled the load
+                // level instead of pausing - the button was drawn, receiving nothing, and the menu it
+                // should open never opened. HitBtn runs first and the hotspots only see what missed.
                 int b = HitBtn(p);
+                if (b < 0 && t.position.y > H * 0.86f && t.position.x < W * 0.18f) { PerfOverlay.On = !PerfOverlay.On; continue; }
+                if (b < 0 && t.position.y > H * 0.86f && t.position.x > W * 0.82f) { PerfOverlay.CycleLoad(); ApplyLoadMode(); continue; }
                 if (b >= 0 && btnFinger[b] == -1)
                 {
                     btnFinger[b] = t.fingerId; btnLast[b] = p;
@@ -5740,7 +6067,7 @@ public partial class FpsGame : MonoBehaviour
             {
                 if (t.fingerId == moveFinger)
                 {
-                    float R = H * 0.11f; var d = p - moveOrigin;
+                    float R = Mathf.Min(W, H) * 0.11f; var d = p - moveOrigin;
                     if (d.magnitude > R) { moveOrigin += d.normalized * (d.magnitude - R); d = p - moveOrigin; }
                     var n = d / R; float m = n.magnitude;
                     if (m < 0.05f) moveVec = Vector2.zero;
@@ -5915,7 +6242,12 @@ public partial class FpsGame : MonoBehaviour
         }
         // returned, not applied: the weapon is written once a frame, below, from a target that already
         // includes this. Adding it after the write made the second writer read the first one's result.
-        return fix;
+        // AND IN THE WEAPON'S OWN UNITS: the error above is in metres on the sight's plane, and this number
+        // is added to a local position, which the viewmodel scale divides. Without this the sight would be
+        // corrected by a third of the error it was measured to have.
+        float ws = weapon.lossyScale.x;
+        if (ws < 0.0001f) ws = 1f;
+        return fix / ws;
     }
 
     void BuildWeaponModel(int w)
@@ -6067,6 +6399,33 @@ public partial class FpsGame : MonoBehaviour
         muzzleLight.color = new Color(1f, 0.78f, 0.45f); muzzleLight.shadows = LightShadows.None;
         BuildGunExtras(real);
         BuildFlash();
+        // THE SECOND RIFLE CAME BACK BECAUSE THIS METHOD REBUILDS IT. The hide ran once, at attach; every
+        // rebuild after that - a weapon switch, and the WeaponModels.Loaded callback that fires when a pack
+        // model finishes loading - created fresh enabled renderers, and his frame held the model's rifle and
+        // the game's at once. The flag is what the hide sets, so the rebuild respects it.
+        if (gameWeaponHidden) HideGameWeapon(true);
+    }
+
+    // true while the viewmodel is the ready-made model with its own rifle: the game's weapon keeps its
+    // transforms (the muzzle, the attachments, the ammo path read them) and draws nothing
+    bool gameWeaponHidden;
+    Renderer[] hiddenGun;
+
+    // The array is cached: this runs every frame to keep the weapon off, and GetComponentsInChildren
+    // allocates a new array on every call, which is not something to do at 25 fps on his phone. A rebuild
+    // passes rescan: true because the old renderers are gone with the old model.
+    void HideGameWeapon(bool rescan = false)
+    {
+        if (weapon == null) return;
+        if (hiddenGun == null || rescan) hiddenGun = weapon.GetComponentsInChildren<Renderer>(true);
+        int n = 0;
+        for (int i = 0; i < hiddenGun.Length; i++)
+        {
+            var r = hiddenGun[i];
+            if (r == null || !r.enabled) continue;
+            r.enabled = false; n++;
+        }
+        if (n > 0) HLog("HANDS: game weapon renderers off again " + n + (rescan ? " (after a rebuild)" : ""));
     }
 
     Transform magObj, chargeObj;
@@ -6642,16 +7001,85 @@ public partial class FpsGame : MonoBehaviour
         return Mathf.Clamp(k, 0.2f, 1.3f);
     }
 
+    // THE MEASUREMENT THE PLAYER ASKED FOR, IN PIXELS. Hip, sights and mid-reload are each sampled where
+    // that state is unambiguous, and each keeps its last value so a screenshot at any moment carries all
+    // three. Nothing here changes what is drawn: it reads the projection and writes numbers.
+    void SampleVmPx(float ae, float rp01)
+    {
+        if (handsRig == null || !handsRig.Ready) return;
+        float w, h;
+        if (!handsRig.PxSize(out w, out h)) return;
+        float ax = handsRig.AxisPx();
+        if (ae <= 0.05f && rp01 < 0f && sprintT < 0.2f)
+        { pxHip = new Vector2(w, h); pxHipOk = true; pxAxisHip = ax; }
+        else if (ae >= 0.90f && rp01 < 0f)
+        { pxAds = new Vector2(w, h); pxAdsOk = true; pxAxisAds = ax; }
+        else if (rp01 >= 0.30f && rp01 <= 0.70f)
+        { pxMid = new Vector2(w, h); pxMidOk = true; pxAxisMid = ax; }
+        if (!pxHipOk || !pxAdsOk || !pxMidOk) return;
+        int sig = Mathf.RoundToInt(pxAds.x) * 7919 + Mathf.RoundToInt(pxMid.x) * 104729 + Mathf.RoundToInt(pxHip.y);
+        if (sig == pxLogSig) return;
+        pxLogSig = sig;
+        BlackoutDiag.StepLog(VmPxLine() + " ax " + F0(pxAxisHip) + "/" + F0(pxAxisAds) + "/" + F0(pxAxisMid));
+    }
+    // Which rig a renderer belongs to, in one word. Both the overlay and the steps file label their audit
+    // lines with it, so a line read off a screenshot and a line read off the file mean the same thing.
+    string AuditTag(Renderer r)
+    {
+        if (r == null) return "?";
+        if (handsRig != null && r.transform.IsChildOf(handsRig.transform)) return "RIG";
+        if (armRoot != null && r.transform.IsChildOf(armRoot)) return "OLDARM";
+        if (handR != null && r.transform.IsChildOf(handR)) return "GLOVE";
+        if (handL != null && r.transform.IsChildOf(handL)) return "GLOVE";
+        if (tt33 != null && r.transform.IsChildOf(tt33.transform)) return "TT";
+        if (weapon != null && r.transform.IsChildOf(weapon)) return "WPN";
+        return "CAM";
+    }
+
+    // THE COMPLETE AUDIT, IN THE STEPS FILE. The overlay shows the first nine so they can be read off a
+    // screenshot; this writes every one of them, so the answer to "which renderer is the white one" is in
+    // the log after the match even if the line was below the fold on the phone.
+    void LogFrameAudit()
+    {
+        if (cam == null) return;
+        var rs = cam.GetComponentsInChildren<Renderer>(true);
+        BlackoutDiag.FileNote("AUDIT frame " + rs.Length + " rend, rig " + (handsRig != null && handsRig.Ready ? 1 : 0)
+            + " inUse " + (rigInUse ? 1 : 0) + " oldArms " + (armRoot != null && armRoot.gameObject.activeSelf ? 1 : 0)
+            + " curW " + curW + " owner " + (rigInUse ? "rig" : armsReady ? "oldarms" : "gloves"));
+        for (int i = 0; i < rs.Length; i++)
+        {
+            var r = rs[i];
+            if (r == null) continue;
+            BlackoutDiag.FileNote(HandsRig.Audit(r, AuditTag(r)));
+        }
+    }
+    static string F0(float v) { return v < 0f ? "-" : v.ToString("F0"); }
+    static string Px(Vector2 v) { return Mathf.RoundToInt(v.x) + "x" + Mathf.RoundToInt(v.y); }
+    // the overlay line: the three sizes, how much bigger the sights are than the hip in percent, and the
+    // barrel-to-receiver length as the same three moments. The screen size is on it because the same
+    // weapon is a different number of pixels on a different phone, and the ratio is what must not move.
+    public string VmPxLine()
+    {
+        string s = "PXS hip " + (pxHipOk ? Px(pxHip) : "-")
+                 + " ads " + (pxAdsOk ? Px(pxAds) : "-")
+                 + " mid " + (pxMidOk ? Px(pxMid) : "-");
+        if (pxHipOk && pxAdsOk && pxHip.x > 1f)
+        {
+            int g = Mathf.RoundToInt((pxAds.x - pxHip.x) / pxHip.x * 100f);
+            s += " grow " + (g >= 0 ? "+" : "") + g + "%";
+        }
+        s += " scr " + Screen.width + "x" + Screen.height;
+        return s;
+    }
+
     void HandHold(float dt, float ae)
     {
         // The authored hands and rifle are right for the AK only. Every other weapon is the game's own mesh,
         // and the hands that hold it have to move with it, so they are the old arms that follow the weapon
         // object; the rig is switched off for them instead of holding an AK that is not there.
         bool rigOk = handsRig != null && handsRig.Ready;
-        // A weapon other than the AK is held by the old arms, and the rig steps aside for them. But if
-        // those arms are not in this build there is nothing to step aside FOR, and the player spends the
-        // match with no hands and no weapon in frame: the rig stays, holding the AK, rather than nothing.
-        bool armsMissing = !armsReady;
+        // (the old arms no longer decide anything here: the rig holds every weapon, and it is only the
+        // pistol package - when the build carries it - that takes the frame away from it)
         // the reload progress, needed by both rigs, so it is computed once before either of them runs
         float rp01 = (reloadT > 0f && reloadTotal > 0.01f) ? 1f - reloadT / reloadTotal : -1f;
         // The pistol owns the frame whenever it is in hand, and its rig is attached BEFORE the decision
@@ -6666,7 +7094,10 @@ public partial class FpsGame : MonoBehaviour
         // hands and nothing in them: the TT-33 is the only thing that can draw the pistol once the
         // fallback is off, so it is the TT-33's readiness that decides, not the weapon index.
         bool ttReady = tt && tt33 != null && tt33.Ready;
-        bool useRig = rigOk && (curW == 0 || (armsMissing && (curW != 1 || tt33 == null)));
+        // THE RIG CARRIES EVERY WEAPON NOW. It used to own the frame only for the AK, because the arms and
+        // the AK were one model and there was nothing else the hands could close on; the pistol package is
+        // the only slot that still has its own arms of its own, so it keeps them when it is in the build.
+        bool useRig = rigOk && (curW != 1 || tt33 == null);
         rigInUse = useRig;
         // One line, once per change, saying which rig owns the frame and whether either of them has
         // anything switched on. The hands and the gun have now gone missing twice with nothing in
@@ -6689,13 +7120,19 @@ public partial class FpsGame : MonoBehaviour
                     + " inv" + (handsRig != null && handsRig.InView ? 1 : 0)
                     + " rz" + (handsRig != null ? handsRig.ReceiverZ.ToString("F2") : "na")
                     + " rend" + onRend);
+                // the whole frame, per renderer, at the moment the rig takes over: this is the pass that
+                // names the white hand, and it runs once per change of owner rather than every frame
+                LogFrameAudit();
             }
         }
         if (rigOk)
         {
             if (handsRig.gameObject.activeSelf != useRig) handsRig.gameObject.SetActive(useRig);
             if (armRoot != null && armRoot.gameObject.activeSelf == useRig) armRoot.gameObject.SetActive(!useRig);
-            if (!useRig && modelRifleOn)
+            // UNLESS THE MODEL'S OWN RIFLE IS THE WEAPON. This restore was written when the game's rifle had
+            // to come back whenever the rig stepped aside; with the ready-made model holding its own rifle,
+            // bringing the game's back is a second gun in the frame, which is exactly what he saw.
+            if (!useRig && modelRifleOn && !gameWeaponHidden)
             {
                 modelRifleOn = false;
                 if (wpnRend != null) for (int i = 0; i < wpnRend.Length; i++) if (wpnRend[i] != null) wpnRend[i].enabled = true;
@@ -6705,13 +7142,16 @@ public partial class FpsGame : MonoBehaviour
         // runs while the rig is Ready; if the rig is destroyed or rebuilt mid-match (respawn, loadout
         // change) that block never runs and the renderers stay off, which is a player with no weapon
         // and no hands in frame. So the restore lives here, outside every condition.
-        if (!useRig && modelRifleOn)
+        if (!useRig && modelRifleOn && !gameWeaponHidden)
         {
             modelRifleOn = false;
             if (wpnRend == null || wpnRend.Length == 0 || wpnRend[0] == null)
                 wpnRend = weapon != null ? weapon.GetComponentsInChildren<Renderer>(true) : null;
             if (wpnRend != null) for (int i = 0; i < wpnRend.Length; i++) if (wpnRend[i] != null) wpnRend[i].enabled = true;
         }
+        // AND IT STAYS OFF. Every rebuild and every one of these restores is re-checked here, so no path can
+        // leave the game's rifle drawn beside the model's.
+        if (gameWeaponHidden) HideGameWeapon();
         // The TT-33 ships its own two arms holding it, so with the pistol in hand the rifle rig is hidden
         // and the package's rig is driven instead. A pistol in a rifle hold is what this replaces: the old
         // code played the AK's pistol pose, which is a rifle grip with the rifle hidden, and the fingers
@@ -6756,22 +7196,38 @@ public partial class FpsGame : MonoBehaviour
         }
         if (useRig)
         {
+            // THE PRIMITIVE GLOVES ARE A FALLBACK, AND THE RIG OWNING THE FRAME MEANS THEY ARE NOT IN IT.
+            // They are switched on in the frame where the rig is not ready yet, and nothing switched them
+            // off when it became ready: that is a spare hand hanging beside the rig's own two. They are also
+            // the one surface in the frame still built from Shader.Find("Standard"), so a build that did not
+            // carry that shader draws them with no shader at all, which is a white hand.
+            if (handR != null && handR.gameObject.activeSelf) handR.gameObject.SetActive(false);
+            if (handL != null && handL.gameObject.activeSelf) handL.gameObject.SetActive(false);
             if (handsGripOverride < 0)
                 handsRig.SetGrip(curW == 4 ? HandsRig.Grip.Knife : (curW == 1 ? HandsRig.Grip.Pistol : HandsRig.Grip.Rifle));
             handsRig.SetAim(ae, ViewmodelK());
             // the step phase as 0..1 through one stride, so the walk clip is on his feet. The reload goes in
             // as how far through it we are (-1 when not reloading) so the reload clip runs with the real timer.
             handsRig.DrivePose(dt, bobBlend, stridePhase / (Mathf.PI * 2f), rp01, sprintT);
-            // The AK that lives inside the rig is drawn only while the AK is the weapon in hand. With
-            // any other weapon it was a second rifle in the frame and the hands were holding that one
-            // while the game's own mesh floated beside it.
-            handsRig.SetModelRifle(curW == 0 || armsMissing);
+            // THE ARMS HOLD THE GAME'S OWN WEAPON. The AK inside the model is not drawn while the rig is
+            // in the frame: the weapon in the hands is the one the game built, put on the grip its own
+            // model measured, and the rig is placed onto it every frame. That is what makes a weapon the
+            // arms have never seen behave exactly like the one they were authored around.
+            // the socket hold is part of the rebuilt rig; the rig test rig holds its own weapon
+            bool canHold = !HandsRig.RigTestMode && handsRig.HoldWeapon(weapon, gripNow, foreNow);
+            if (!canHold) handsRig.ReleaseWeapon();
+            // (the weapon's scale is written by the pose above, from the same number this rig uses, so the
+            // arms and the weapon are one size and there is still one writer for it)
             // and the support hand is solved onto the foregrip of the weapon that is actually held.
             // The AK used to keep its clip's own grip, and that clip was authored on a different rifle: once
             // the arm retarget started running, the left hand left the AK's foregrip and floated beside the
             // barrel. It is solved now onto the point the artist put it on, carried by this rifle. Off during
             // the reload, where the clip takes that hand to the magazine, and during the sprint pose.
-            if (curW == 0) handsRig.SetSupportAuthored(rp01 < 0f && sprintT < 0.5f);
+            if (canHold)
+            {
+                // the rig solves the support hand onto the held weapon's own fore-end by itself
+            }
+            else if (curW == 0) handsRig.SetSupportAuthored(rp01 < 0f && sprintT < 0.5f);
             else if (curW == 4) handsRig.SetSupport(false, Vector3.zero);
             else
             {
@@ -6784,7 +7240,7 @@ public partial class FpsGame : MonoBehaviour
             // own muzzle bone instead of a point guessed from the old rifle.
             // and only while the rig is verifiably in front of the camera: hiding the game's own rifle for a
             // viewmodel that is somewhere else is exactly how the player ended up holding nothing at all
-            bool useModelRifle = curW == 0 && handsRig.RifleShown && handsRig.InView;
+            bool useModelRifle = !canHold && curW == 0 && handsRig.RifleShown && handsRig.InView;
             if (wpnRend == null || wpnRend.Length == 0 || wpnRend[0] == null)
             {
                 wpnRend = weapon != null ? weapon.GetComponentsInChildren<Renderer>(true) : null;
@@ -6804,6 +7260,9 @@ public partial class FpsGame : MonoBehaviour
                 muzzle.position = handsRig.MuzzlePoint.position;
                 muzzle.rotation = handsRig.MuzzlePoint.rotation;
             }
+            // the three numbers, taken after the pose for this frame has been written, so they describe the
+            // frame the player is looking at and not the one before it
+            SampleVmPx(ae, rp01);
             return;
         }
         if (armsReady) { PoseArms(dt); return; }
@@ -6899,9 +7358,41 @@ public partial class FpsGame : MonoBehaviour
         fireCd = Mathf.Max(0.3f, drawTotal);
         if (weapon != null) weapon.localPosition = new Vector3(0.22f, -0.45f, 0.45f);
         if (sound) { if (Sfx.I != null) Sfx.I.WeaponSwitch(); else PlayFx(cCharge, 0.6f); }
+        // the hands draw the new weapon instead of it appearing in them
+        if (handsRig != null) handsRig.Draw();
+        MountGameWeapon();
     }
 
     // the slots he asked for: what is in his hands, his pistol, his knife, and back round
+    // THE LONG GUNS CARRY THE MODEL'S ANIMATION. Every weapon .glb here is authored in metres with the bore on
+    // Z, the same convention as the rifle inside the hands model, so the mesh hangs off the model's rifle bone
+    // and takes its Idle/Walk/Run/Shot/Reload. Pistols, the knife and the RPG are left alone on purpose: a
+    // rifle grip on a pistol puts the support hand in empty air, and that is a job for their own clips.
+    // matched on the HUD name, because that is what the runtime weapon table carries: Wpn has name and
+    // numbers and no id, and the id lives on the catalogue entry the table was built from
+    static readonly string[] RigMountable = { "AK-47", "MP5A3", "M870", "SVD", "PKM", "M4A1", "AK-74M", "HK416D", "UZI", "SAIGA-12K", "M24" };
+
+    bool gameWeaponMounted;
+
+    void MountGameWeapon()
+    {
+        if (handsRig == null || weapon == null) return;
+        bool longGun = curW >= 0 && curW < wpns.Length && System.Array.IndexOf(RigMountable, wpns[curW].name) >= 0;
+        if (longGun && HandsRig.RigTestMode)
+        {
+            gameWeaponMounted = handsRig.MountWeapon(weapon);
+            HLog("HANDS: weapon mount " + (gameWeaponMounted ? "ok " + handsRig.MountInfo : "FAILED, the model's own rifle stays"));
+        }
+        else if (gameWeaponMounted)
+        {
+            handsRig.UnmountWeapon();
+            gameWeaponMounted = false;
+            weapon.SetParent(cam, false);
+            weapon.localPosition = new Vector3(0.22f, -0.22f, 0.45f);
+            HLog("HANDS: weapon unmounted, " + wpns[curW].name + " is not on the mounted list");
+        }
+    }
+
     void EquipSlot(int s, bool sound)
     {
         wslot = Mathf.Clamp(s, 0, 2);
@@ -6999,6 +7490,10 @@ public partial class FpsGame : MonoBehaviour
         // screenshotted, and the file is the only thing that comes back from that run
         BlackoutDiag.Heartbeat(state.ToString());
         BlackoutDiag.Frame(Time.unscaledDeltaTime * 1000f);
+        // the frame rate, written down with the map and the men in it: every ten seconds one line, in
+        // the steps file he can send from inside the game and in logcat
+        try { PerfLog.Frame(Time.unscaledDeltaTime * 1000f, Level.Name, state.ToString(), MenAlive, GuiDrawsLast, DrawCalls); }
+        catch (Exception) { }
         // a frame that took a quarter of a second is a stall he will see as a freeze: name it, with the
         // state it happened in, in the log and in the file the diag writes
         float hitchMs = Time.unscaledDeltaTime * 1000f;
@@ -7179,7 +7674,13 @@ public partial class FpsGame : MonoBehaviour
 
         if (Sfx.I != null) { Sfx.I.Vitals(health / 100f, true); Sfx.I.Ambience(); }
         ReadInput();
-        if (pausePressed) { focusDoor = null; SetState(St.Paused); return; }
+        if (pausePressed)
+        {
+            focusDoor = null; pausedByUser = true;
+            HLog("PAUSE pressed at frame " + Time.frameCount + ", state " + state + ", touches " + Input.touchCount);
+            SetState(St.Paused);
+            return;
+        }
         if (mapPressed) { SetState(St.Map); return; }
         if (swapPressed) SwapWeapon();
 
@@ -7317,6 +7818,21 @@ public partial class FpsGame : MonoBehaviour
 
         // ads and fov
         adsT = Mathf.MoveTowards(adsT, adsTarget, dt * FeelConfig.AdsSpeed);
+        // THROUGH THE GLASS. A scope is an optic model in front of the camera and the scope overlay is drawn
+        // behind it, so aiming with one showed the outside of his own rifle and its tube rather than the
+        // glass. Once the scope is up, the weapon and the rig leave the frame: what is left is the glass and
+        // the reticle. The reticle is at the centre of the screen and the round leaves along the camera axis,
+        // so the shot lands where the reticle points.
+        {
+            bool scoped = attScope && adsT > 0.6f;
+            if (scoped != scopeHidden)
+            {
+                scopeHidden = scoped;
+                if (wpnRend != null) for (int i = 0; i < wpnRend.Length; i++) if (wpnRend[i] != null) wpnRend[i].enabled = !scoped;
+                if (handsRig != null) handsRig.SetScopeHidden(scoped);
+                HLog("SCOPE " + (scoped ? "in the glass: the weapon and the rig are out of the frame" : "out of the glass: the weapon is back"));
+            }
+        }
         sprintT = Mathf.MoveTowards(sprintT, sprinting ? 1f : 0f, dt * 6f);
         float fovBase = FpsSettings.fov + FeelConfig.FovAdd;
         // one knob for the aim zoom: the aimed field of view is the hip one over FeelConfig.AdsZoom, so
@@ -7418,10 +7934,19 @@ public partial class FpsGame : MonoBehaviour
         // that is the weapon growing when he aims, for every weapon drawn by the game's own mesh. The hands
         // rig already compensates for it and this did not. Same factor, and this is the only line in the
         // project that writes weapon.localScale, so nothing else can fight it.
-        if (weapon != null) weapon.localScale = Vector3.one * ViewmodelK();
-        Vector3 sightFix = ae > 0.02f ? CenterSightFix(ae) : Vector3.zero;
-        weapon.localPosition = Vector3.Lerp(weapon.localPosition, pos + sightFix, 1f - Mathf.Exp(-WeaponFollow * dt));
-        weapon.localRotation = Quaternion.Euler(rx + swayY * (1f - 0.85f * ae), ry + swayX * (1f - 0.85f * ae), rz);
+        // AND AT THE VIEWMODEL'S OWN SIZE WHEN THE RIG IS HOLDING IT. The arms are drawn at the rig's
+        // scale, so a weapon at life size in those hands is a toy pistol in giant fingers; the factor is the
+        // rig's own, read from the rig, so there is still one number and one writer.
+        float vmBase = (handsRig != null && handsRig.HoldsWeapon) ? handsRig.ViewmodelScale : 1f;
+        // A MOUNTED WEAPON IS NOT PLACED BY THIS CODE. It hangs off the model's rifle bone, so its transform
+        // belongs to the hands' animation; writing it here every frame would drag it back out of the grip.
+        if (!gameWeaponMounted)
+        {
+            if (weapon != null) weapon.localScale = Vector3.one * (ViewmodelK() * vmBase);
+            Vector3 sightFix = ae > 0.02f ? CenterSightFix(ae) : Vector3.zero;
+            weapon.localPosition = Vector3.Lerp(weapon.localPosition, pos + sightFix, 1f - Mathf.Exp(-WeaponFollow * dt));
+            weapon.localRotation = Quaternion.Euler(rx + swayY * (1f - 0.85f * ae), ry + swayX * (1f - 0.85f * ae), rz);
+        }
         HandHold(dt, ae);
         UpdateShells(dt);
         recoilVis = Mathf.Lerp(recoilVis, 0f, dt * 9f);
@@ -7769,6 +8294,44 @@ public partial class FpsGame : MonoBehaviour
     // answer to, and without this it had no way to know one had happened
     public static float LastKillAt = -99f;
 
+    // THE SHOT NEVER TOUCHES THE MAN WHO FIRED IT. Both traces in Shoot used to run against ~0, every
+    // layer, and the only thing that kept a round off the player's own body was the muzzle sitting half
+    // a metre in front of him. The mask drops the player's body layer, and the trace also skips his own
+    // colliders by reference, because his CharacterController sits on the default layer where a mask
+    // cannot pick him out without picking out the world with him.
+    int shotMask = -1;
+    int ShotMask()
+    {
+        if (shotMask >= 0) return shotMask;
+        shotMask = ~0 & ~(1 << PlayerBody.BodyLayer);
+        return shotMask;
+    }
+
+    bool OwnBody(Collider c)
+    {
+        if (c == null) return false;
+        if (cc != null && c == cc) return true;
+        return cc != null && c.transform.IsChildOf(cc.transform);
+    }
+
+    bool ShotTrace(Vector3 origin, Vector3 dir, out RaycastHit hit, float dist)
+    {
+        hit = default(RaycastHit);
+        int mask = ShotMask();
+        RaycastHit h;
+        if (!Physics.Raycast(new Ray(origin, dir), out h, dist, mask, QueryTriggerInteraction.Ignore)) return false;
+        if (!OwnBody(h.collider)) { hit = h; return true; }
+        // he is standing inside his own round: walk past his colliders to the first thing behind them
+        var all = Physics.RaycastAll(new Ray(origin, dir), dist, mask, QueryTriggerInteraction.Ignore);
+        float best = float.MaxValue; bool got = false;
+        for (int i = 0; i < all.Length; i++)
+        {
+            if (OwnBody(all[i].collider)) continue;
+            if (all[i].distance < best) { best = all[i].distance; hit = all[i]; got = true; }
+        }
+        return got;
+    }
+
     void Shoot()
     {
         LastShotAt = Time.time;
@@ -7838,7 +8401,7 @@ public partial class FpsGame : MonoBehaviour
         // lands on that point in the same frame: damage and the impact mark are applied on the hit.
         float aimDist = 120f;
         RaycastHit camHit;
-        if (Physics.Raycast(new Ray(cam.position, aimFwd), out camHit, 120f, ~0, QueryTriggerInteraction.Ignore))
+        if (ShotTrace(cam.position, aimFwd, out camHit, 120f))
             aimDist = Mathf.Max(camHit.distance, 1f);
         int pellets = curW == 3 ? 8 : 1;
         for (int pel = 0; pel < pellets; pel++)
@@ -7849,13 +8412,13 @@ public partial class FpsGame : MonoBehaviour
             Vector3 origin = muzzle != null ? muzzle.position : cam.position;
             Vector3 mdir = (aimPoint - origin).normalized;
             RaycastHit hit;
-            bool got = Physics.Raycast(new Ray(origin, mdir), out hit, 120f, ~0, QueryTriggerInteraction.Ignore);
+            bool got = ShotTrace(origin, mdir, out hit, 120f);
             // barrel pressed into a wall: the muzzle ray would hit the wall beside the player, so
             // fall back to the eye for that shot
             if (got && hit.distance < 0.5f && origin != cam.position)
             {
                 origin = cam.position; mdir = dir;
-                got = Physics.Raycast(new Ray(origin, mdir), out hit, 120f, ~0, QueryTriggerInteraction.Ignore);
+                got = ShotTrace(origin, mdir, out hit, 120f);
             }
             Vector3 end = got ? hit.point : origin + mdir * 120f;
             // SUPPRESSION, THE PLAYER'S SIDE. A round that cracks past a man without touching him still
@@ -8695,6 +9258,9 @@ public partial class FpsGame : MonoBehaviour
             Debug.Log("CAMPAIGN: now " + Campaign.Title() + ", " + st.objective);
             if (!string.IsNullOrEmpty(st.moment))
                 Blackout.Cinematics.CutscenePlayer.PlayMoment(Campaign.Active.id, st.moment);
+            // the new sub-stage's own stage, started after its opening moment so the moment's line is not
+            // talked over. Same id scheme: chapter * 100 + sub-stage + 1.
+            StoryStart(Campaign.Index * 100 + Campaign.StageIndex + 1);
             return;
         }
         // the chapter's last sub-stage: its ending scene, then the next chapter on its own map
@@ -8707,7 +9273,9 @@ public partial class FpsGame : MonoBehaviour
     {
         int next = Campaign.Finish();
         if (next < 0) { Win(); return; }
-        Level.Index = Campaign.MapOf(next);
+        int nextMap = Campaign.MapOf(next);
+        if (nextMap < 0) { Win(); return; }
+        Level.Index = nextMap;
         // the spawn split is cached in statics and the map is built at boot, so a chapter transition
         // reloads the scene the same way the map picker does
         metroSpawns.Clear(); streetSpawns.Clear();
@@ -8787,14 +9355,25 @@ public partial class FpsGame : MonoBehaviour
     static readonly Color Accent = new Color(0.84f, 0.12f, 0.16f);
     static readonly Color Accent2 = new Color(1f, 0.30f, 0.22f);
     static readonly Color Panel = new Color(0.045f, 0.045f, 0.05f, 0.95f);
-    static readonly Color Ink = new Color(0.92f, 0.95f, 1f, 1f);
+    // INTERFACE CONTRAST was a slider nothing read. The interface draws its text in four inks, so the
+    // setting is applied at those four and nowhere else: above 1 they are pushed away from the
+    // background, below 1 they are pulled toward it.
+    static Color Contrasted(Color c)
+    {
+        float k = FpsSettings.contrast;
+        if (Mathf.Approximately(k, 1f)) return c;
+        return new Color(Mathf.Clamp01(0.5f + (c.r - 0.5f) * k), Mathf.Clamp01(0.5f + (c.g - 0.5f) * k),
+                         Mathf.Clamp01(0.5f + (c.b - 0.5f) * k), c.a);
+    }
+
+    static Color Ink { get { return Contrasted(new Color(0.92f, 0.95f, 1f, 1f)); } }
     // ---------------------------------------------------------------- crimson look
     // The approved menu art: near-black glass, one red accent, slanted buttons, small centred type.
     // Everything below is drawn from primitives so it scales to any phone instead of stretching a picture.
     static readonly Color CRed = new Color(0.78f, 0.09f, 0.12f);
-    static readonly Color CRedHot = new Color(0.96f, 0.18f, 0.16f);
-    static readonly Color CInk = new Color(0.94f, 0.95f, 0.97f);
-    static readonly Color CDim = new Color(1f, 1f, 1f, 0.52f);
+    static Color CRedHot { get { return Contrasted(new Color(0.96f, 0.18f, 0.16f)); } }
+    static Color CInk { get { return Contrasted(new Color(0.94f, 0.95f, 0.97f)); } }
+    static Color CDim { get { return Contrasted(new Color(1f, 1f, 1f, 0.52f)); } }
     static readonly Color CSlab = new Color(0.035f, 0.035f, 0.042f, 0.88f);
 
     static Matrix4x4 ShearAround(float k, Vector2 c)
@@ -8966,7 +9545,7 @@ public partial class FpsGame : MonoBehaviour
         sb.Append("\nCAMDUMP VERDICT live=").Append(live)
           .Append(" top=").Append(top != null ? PathOf(top.transform) : "NONE")
           .Append(" ok=").Append(ok)
-          .Append(" cut=").Append(PlayerBody.CutOk)
+          .Append(" body=").Append(PlayerBody.CutOk ? "off" : "ON")
           .Append(" bodyLayer=").Append(PlayerBody.BodyLayer);
         Debug.Log(sb.ToString());
         try
@@ -8983,7 +9562,7 @@ public partial class FpsGame : MonoBehaviour
                                   + " hdr=" + (m != null && m.allowHDR ? 1 : 0)
                                   + " tt=" + (m != null && m.targetTexture != null ? "yes" : "none")
                                   + " body=" + (m != null && (m.cullingMask & (1 << PlayerBody.BodyLayer)) != 0 ? 1 : 0)
-                                  + " cut=" + (PlayerBody.CutOk ? 1 : 0));
+                                  + " body=" + (PlayerBody.CutOk ? 1 : 0));
         }
         catch (Exception) { }
     }
@@ -9083,7 +9662,21 @@ public partial class FpsGame : MonoBehaviour
         StartCoroutine(WarmShaders());
     }
 
-    void Fill(Rect r, Color c) { var o = GUI.color; GUI.color = c; GUI.DrawTexture(r, white); GUI.color = o; }
+    // how many things the interface drew this frame: the HUD is IMGUI, and every label and every icon is
+    // its own draw. It is counted here because it is half of the draw-call question and nobody could
+    // answer it from the code before.
+    public static int GuiDraws { get; private set; }        // what this frame has drawn so far
+    public static int GuiDrawsLast { get; private set; }    // what the last finished frame drew
+    static int guiDrawsFrame = -1;
+    void CountGui()
+    {
+        if (guiDrawsFrame == Time.frameCount) return;
+        GuiDrawsLast = GuiDraws;
+        GuiDraws = 0;
+        guiDrawsFrame = Time.frameCount;
+    }
+
+    void Fill(Rect r, Color c) { CountGui(); GuiDraws++; var o = GUI.color; GUI.color = c; GUI.DrawTexture(r, white); GUI.color = o; }
     void RBox(Rect r, Color c, float rad) { GUI.DrawTexture(r, white, ScaleMode.StretchToFill, true, 0, c, Vector4.zero, new Vector4(rad, rad, rad, rad)); }
     void Icon(Rect r, string n, Color c) { var o = GUI.color; GUI.color = c; GUI.DrawTexture(r, FpsIcons.Get(n), ScaleMode.ScaleToFit, true); GUI.color = o; }
     // A GUIStyle carries its font size, and assigning fontSize marks that style dirty and asks the
@@ -9111,6 +9704,7 @@ public partial class FpsGame : MonoBehaviour
     }
     void Txt(Rect r, string s, GUIStyle st, int size, Color c, TextAnchor a)
     {
+        CountGui(); GuiDraws++;
         var u = AtSize(st, size);
         u.alignment = a; var o = u.normal.textColor; u.normal.textColor = c; GUI.Label(r, s, u); u.normal.textColor = o;
     }
@@ -9122,6 +9716,30 @@ public partial class FpsGame : MonoBehaviour
     static readonly float[] UiSizes = { 0.0115f, 0.014f, 0.016f, 0.017f, 0.018f, 0.019f, 0.02f, 0.021f,
         0.022f, 0.023f, 0.024f, 0.026f, 0.028f, 0.03f, 0.032f, 0.034f, 0.036f, 0.038f, 0.04f, 0.042f,
         0.048f, 0.05f, 0.055f, 0.056f, 0.06f, 0.065f, 0.068f, 0.075f };
+    // EVERY WORD THE SETTINGS SCREEN DRAWS, AS KEYS. The warm-up below only ever asked the font for digits
+    // and a handful of letters, so the first frame of the settings screen requested every other glyph in its
+    // labels one at a time, and a dynamic font rebuilds its whole atlas for each new glyph: that is the
+    // 16284 ms hitch in his log. Resolved through Loc, so the Arabic values are warmed too.
+    static readonly string[] SettingsWarmKeys =
+    {
+        " FPS", "2x MSAA", "4x MSAA", "ADS SENSITIVITY", "ANTI-ALIASING", "ARABIC",
+        "AUTO", "AUTO AIM", "BALANCED", "BATTERY", "BLOOD", "BLOOM",
+        "BOY", "BRIGHTNESS", "BUTTON POSITION  X", "BUTTON POSITION  Y", "BUTTON SIDE", "BUTTON SIZE",
+        "CAMERA", "COLOR GRADE", "COLOUR BLIND MODE", "CROSS", "CROSSHAIR", "CURRENT",
+        "DEUTAN", "DIFFICULTY", "DOT", "DYNAMIC", "EASY", "ENGLISH",
+        "FAST", "FONT SIZE", "FRAME RATE", "GIRL", "HARD", "HIGH",
+        "HIT DIRECTION", "HUD SIZE", "IDEAL", "INTERFACE CONTRAST", "INVERT VERTICAL LOOK", "LANGUAGE",
+        "LARGE", "LEFT HAND", "LOOK SENSITIVITY", "LOW", "MEDIUM", "MINIMAP SIZE",
+        "MOVEMENT FEEL", "NEW", "NORMAL", "OFF", "ON", "PERF",
+        "PERFORMANCE MODE", "PERFORMANCE TEST", "PROTAN", "QUALITY PRESET", "RESOLUTION SCALE", "RIGHT HAND",
+        "RUN 8 SECOND TEST", "SAME AS GAME", "SCREEN SHAKE", "SEND", "SHADOWS", "SHARE THE LOG",
+        "SHOW FPS COUNTER", "SMALL", "SOLDIER VOICE", "SUBTITLE LANGUAGE", "SUBTITLES", "TOUCH SENSITIVITY",
+        "TRITAN", "ULTRA", "VIBRATION", "VIEW DISTANCE", "VIGNETTE + HIT EFFECTS", "WEAPON ANIM",
+        "YOUR PHONE", "avg", "custom", "lowest", "measuring...", "settings.hint.access",
+        "settings.hint.audio", "settings.hint.controls", "settings.hint.gameplay", "settings.hint.lang", "settings.hint.video", "settings.reset",
+        "settings.title",
+    };
+
     IEnumerator WarmFontAtlas()
     {
         yield return null; yield return null;
@@ -9138,6 +9756,18 @@ public partial class FpsGame : MonoBehaviour
             if (++n % 2 == 0) yield return null;    // never one long frame: two sizes, then breathe
         }
         Debug.Log("FONT: warmed " + UiSizes.Length + " sizes for " + f.name);
+        // the settings labels, at the sizes that screen draws them: one request per size is one atlas
+        // rebuild per size instead of one per glyph, and it happens behind the loading screen
+        var sb = new System.Text.StringBuilder();
+        for (int i = 0; i < SettingsWarmKeys.Length; i++) sb.Append(Loc.L(SettingsWarmKeys[i])).Append(' ');
+        string words = sb.ToString();
+        float[] sizes = { 0.065f, 0.032f, 0.028f, 0.023f, 0.021f, 0.020f, 0.019f, 0.018f, 0.017f };
+        for (int i = 0; i < sizes.Length; i++)
+        {
+            f.RequestCharactersInTexture(words, FS(sizes[i]), FontStyle.Normal);
+            yield return null;
+        }
+        Debug.Log("FONT: warmed the settings labels, " + words.Length + " chars at " + sizes.Length + " sizes");
     }
 
     // Shaders are compiled the first time a material is drawn, and the first frame of a match draws
@@ -9226,7 +9856,9 @@ public partial class FpsGame : MonoBehaviour
     }
     // arabic reads larger than latin at the same pixel size, so it gets a slightly smaller cut of the
     // same row instead of crowding the control beside it
-    int FS(float f) { return Mathf.Max(10, Mathf.RoundToInt(Screen.height * f * (Loc.Arabic ? 0.90f : 1f))); }
+    // FONT SIZE was a slider nothing read. It is applied here, which is the one place every screen in
+    // the game asks for a text size, so the row moves all of them and not a single label.
+    int FS(float f) { return Mathf.Max(10, Mathf.RoundToInt(Screen.height * f * (Loc.Arabic ? 0.90f : 1f) * FpsSettings.fontScale)); }
 
     bool UiBtn(Rect r, string label, string icon, bool accent)
     {
@@ -9455,7 +10087,9 @@ public partial class FpsGame : MonoBehaviour
             case St.Loadout: DrawLoadout(); break;
             case St.Over: DrawOver(); break;
         }
-        if (Blackout.Cinematics.CinemaHooks.Active) DrawCineSub();
+        // the walk sequences feed the same subtitle bar, so they need it drawn too or their lines have
+        // nowhere to go
+        if (Blackout.Cinematics.CinemaHooks.Active || Blackout.Cinematics.WalkDirector.Active) DrawCineSub();
         DrawStorySub();
         // A start that failed is drawn here, not only on the probe: a press that threw must not look
         // like a press that did nothing, and the probe can be off. The step, the exception and the first
@@ -9660,7 +10294,9 @@ public partial class FpsGame : MonoBehaviour
         // bottom-right block: ammo and health together, sitting in the strip under the action
         // buttons so the thumb never covers them, which is where BF4 puts the pair
         float ax2 = W * 0.895f;
-        Txt(new Rect(W * 0.55f, H * 0.843f, W * 0.30f, H * 0.030f), wpns[curW].name, sSmall, FS(0.024f), new Color(1, 1, 1, 0.7f), TextAnchor.MiddleRight);
+        // THE NAME THE MODEL ACTUALLY IS. The HUD read MP5A3 while the hands held the ready-made AK, because
+        // the slot's name comes from the game's own catalogue and the viewmodel is the model's rifle.
+        Txt(new Rect(W * 0.55f, H * 0.843f, W * 0.30f, H * 0.030f), HudWeaponName(), sSmall, FS(0.024f), new Color(1, 1, 1, 0.7f), TextAnchor.MiddleRight);
         if (curW == 4) Txt(new Rect(W * 0.55f, H * 0.905f, ax2 - W * 0.55f, H * 0.070f), Loc.T("hud.knife"), sBig, FS(0.048f), CInk, TextAnchor.MiddleRight);
         else if (reloadT > 0) Txt(new Rect(W * 0.55f, H * 0.905f, ax2 - W * 0.55f, H * 0.070f), Loc.T("hud.reloading"), sBig, FS(0.048f), CRedHot, TextAnchor.MiddleRight);
         else
@@ -9720,7 +10356,15 @@ public partial class FpsGame : MonoBehaviour
         if (FpsSettings.showFps)
         {
             int cap = FpsSettings.fpsCap; bool ok = avgFps >= cap * 0.92f;
-            if (DevHud) Txt(new Rect(W * 0.35f, H * 0.950f, W * 0.30f, H * 0.035f), Mathf.RoundToInt(avgFps) + " FPS  |  cap " + cap + "  |  low " + Mathf.RoundToInt(lowFps), sSmall, FS(0.022f), ok ? new Color(0.5f, 1f, 0.55f) : new Color(1f, 0.75f, 0.3f), TextAnchor.MiddleCenter);
+            if (DevHud)
+            {
+                Txt(new Rect(W * 0.35f, H * 0.950f, W * 0.30f, H * 0.035f), Mathf.RoundToInt(avgFps) + " FPS  |  cap " + cap + "  |  low " + Mathf.RoundToInt(lowFps), sSmall, FS(0.022f), ok ? new Color(0.5f, 1f, 0.55f) : new Color(1f, 0.75f, 0.3f), TextAnchor.MiddleCenter);
+                // WHICH WEAPON AND WHERE IT SITS. If he says "the MP5 is too far forward" this line has the
+                // numbers to move it in one line instead of a whole tuning build.
+                if (handsRig != null)
+                    Txt(new Rect(W * 0.30f, H * 0.918f, W * 0.40f, H * 0.030f), HudWeaponName() + "  " + handsRig.MountInfo,
+                        sSmall, FS(0.018f), new Color(0.75f, 0.9f, 1f, 0.9f), TextAnchor.MiddleCenter);
+            }
             if (DevHud && holdWarn.Length > 0) Txt(new Rect(W * 0.2f, H * 0.115f, W * 0.6f, H * 0.04f), holdWarn, sSmall, FS(0.024f), new Color(1f, 0.75f, 0.3f), TextAnchor.MiddleCenter);
         }
         if (DevHud) Txt(new Rect(W * 0.012f, H * 0.008f, W * 0.6f, H * 0.03f), Version, sSmall, FS(0.02f), new Color(1, 1, 1, 0.35f), TextAnchor.MiddleLeft);
@@ -10016,7 +10660,12 @@ public partial class FpsGame : MonoBehaviour
         float colW = W * 0.52f, rowH = H * 0.060f;
         float x = rtl ? W - W * 0.075f - colW : W * 0.075f;
         float y = H * 0.300f;
-        if (B3Row(new Rect(x, y, colW, rowH * 1.25f), Loc.T("pause.resume"), true, true)) SetState(St.Playing);
+        if (B3Row(new Rect(x, y, colW, rowH * 1.25f), Loc.T("pause.resume"), true, true))
+        {
+            pausedByUser = false;
+            HLog("RESUME pressed, state was " + state + ", timeScale " + Time.timeScale.ToString("F2"));
+            SetState(St.Playing);
+        }
         y += rowH * 1.25f + rowH * 0.55f;
         if (B3Row(new Rect(x, y, colW, rowH), Loc.T("pause.restart"), false, false)) StartGame();
         y += rowH * 1.18f;
@@ -10035,30 +10684,52 @@ public partial class FpsGame : MonoBehaviour
         }
     }
 
-    // the map list: one button per map that exists, the current one lit. Picking a map reloads the
-    // scene, which is the cleanest way to rebuild a level: everything a match owns is created in
-    // Awake, so a fresh scene is a fresh level with no leftovers from the old one.
+    // THE CAMPAIGN LIST: the six story maps, in story order, under the city they are in. It used to be
+    // every map in Maps.All in a three-column grid, which read as a list of levels rather than as a
+    // progression. A map that is not built to Raml Station's standard yet still draws, with the tag on
+    // it, so the shape of the campaign is visible before it is finished; it does not open, because a
+    // chapter that opens on a map below the standard reads as broken rather than as unfinished.
     void DrawMapPick()
     {
         float W = Screen.width, H = Screen.height;
         CrimsonBack(0.82f);
         if (UiBtn(new Rect(W * 0.03f, H * 0.04f, H * 0.11f, H * 0.11f), "", "back", false)) SetState(St.Menu);
-        Txt(new Rect(0, H * 0.05f, W, H * 0.09f), Loc.T("menu.map"), sBig, FS(0.055f), CInk, TextAnchor.MiddleCenter);
-        Txt(new Rect(0, H * 0.14f, W, H * 0.05f), Loc.F("map.pick.sub", Maps.Count), sSmall, FS(0.021f), CDim, TextAnchor.MiddleCenter);
-        int n = Maps.Count, cols = n > 8 ? 3 : 2, rows = (n + cols - 1) / cols;
-        float gw = W * 0.90f, gh = H * 0.68f, cw = gw / cols, ch = gh / rows;
-        float x0 = (W - gw) * 0.5f, y0 = H * 0.20f;
-        for (int k = 0; k < n; k++)
+        Txt(new Rect(0, H * 0.045f, W, H * 0.08f), Loc.T("menu.map"), sBig, FS(0.055f), CInk, TextAnchor.MiddleCenter);
+        Txt(new Rect(0, H * 0.125f, W, H * 0.05f), Loc.F("map.pick.campaign", Maps.CampaignCount), sSmall, FS(0.021f), CDim, TextAnchor.MiddleCenter);
+
+        float x = W * 0.06f, w = W * 0.88f;
+        float headH = H * 0.040f, rowH = H * 0.082f, gap = H * 0.012f;
+        float y = H * 0.205f;
+        string city = null;
+        for (int k = 0; k < Maps.CampaignCount; k++)
         {
-            int i = Maps.PickerAt(k);
-            int c = k % cols, r = k / cols;
-            var rect = new Rect(x0 + c * cw + cw * 0.03f, y0 + r * ch + ch * 0.06f, cw * 0.94f, ch * 0.62f);
-            if (ParaBtn(rect, MapName(i), i == Level.Index, false)) PickMap(i);
-            Txt(new Rect(rect.x, rect.y + rect.height * 0.94f, rect.width, ch * 0.3f), MapTagline(i), sSmall, FS(0.016f), CDim, TextAnchor.MiddleCenter);
+            var e = Maps.Campaign[k];
+            if (e.city != city)
+            {
+                city = e.city;
+                Txt(new Rect(x, y, w, headH), Loc.T(city), sSmall, FS(0.026f), CRedHot, TextAnchor.MiddleLeft);
+                y += headH;
+            }
+            int i = e.map;
+            bool opens = e.ready && i >= 0;
+            string label = CampaignName(k);
+            if (!opens) label = label + "   ·   " + Loc.T("map.notready");
+            var rect = new Rect(x, y, w, rowH);
+            if (opens)
+            {
+                if (ParaBtn(rect, label, i == Level.Index, false)) PickMap(i);
+            }
+            else
+            {
+                // drawn, not tappable: no button at all, just the row in dim ink, so nothing about it
+                // can be pressed or look live
+                Txt(rect, label, sSmall, FS(0.030f), new Color(1, 1, 1, 0.38f), TextAnchor.MiddleCenter);
+            }
+            y += rowH + gap;
         }
     }
 
-    // The picker's words come from the strings file, keyed by the map's code name, so the same list
+    // The boot screen's words for the map it is loading, keyed by the map's code name, so the same line
     // reads in arabic on the phone. A map that has no line yet keeps its code name and its english
     // tagline instead of drawing a key, so adding a map to Maps.All is still one entry.
     static string MapName(int i)
@@ -10071,6 +10742,23 @@ public partial class FpsGame : MonoBehaviour
     {
         string k = "map." + Maps.All[i].name.ToLowerInvariant() + ".tag";
         return Loc.Has(k) ? Loc.T(k) : Maps.All[i].tagline;
+    }
+
+    // The campaign list's words: the entry names its own strings key, so Raml Station can be called the
+    // place the story gives it while the map it plays on keeps its own name in Maps.All.
+    static string CampaignName(int k)
+    {
+        var e = Maps.Campaign[Mathf.Clamp(k, 0, Maps.CampaignCount - 1)];
+        if (Loc.Has(e.title)) return Loc.T(e.title);
+        return Maps.All[Mathf.Clamp(e.map, 0, Maps.All.Length - 1)].name;
+    }
+
+    static string CampaignTagline(int k)
+    {
+        var e = Maps.Campaign[Mathf.Clamp(k, 0, Maps.CampaignCount - 1)];
+        string key = e.title + ".tag";
+        if (Loc.Has(key)) return Loc.T(key);
+        return Maps.All[Mathf.Clamp(e.map, 0, Maps.All.Length - 1)].tagline;
     }
 
     void PickMap(int i)
@@ -10238,7 +10926,40 @@ public partial class FpsGame : MonoBehaviour
     void LeaveSettings()
     {
         FpsSettings.Save();
+        if (settingsFrom == St.Paused) pausedByUser = false;
+        HLog("SETTINGS close, from " + settingsFrom + ", going to " + (settingsFrom == St.Paused ? St.Playing : settingsFrom));
         SetState(settingsFrom == St.Paused ? St.Playing : settingsFrom);
+    }
+
+    // The steps file the game writes lives in Android/data/<package>, which Android 11 and later hide from
+    // every other app: he cannot open it and he has no PC. The system share sheet can carry it, needs no
+    // permission, and puts it in a chat in two taps.
+    void ShareLog()
+    {
+        string body = BlackoutDiag.Tail(1200);
+        HLog("LOG: share " + body.Length + " chars");
+#if UNITY_ANDROID && !UNITY_EDITOR
+        try
+        {
+            using (var intent = new AndroidJavaObject("android.content.Intent"))
+            {
+                intent.Call<AndroidJavaObject>("setAction", "android.intent.action.SEND");
+                intent.Call<AndroidJavaObject>("setType", "text/plain");
+                intent.Call<AndroidJavaObject>("putExtra", "android.intent.extra.SUBJECT", "BLACKOUT log " + FrontVersion);
+                intent.Call<AndroidJavaObject>("putExtra", "android.intent.extra.TEXT", body);
+                using (var jp = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+                using (var act = jp.GetStatic<AndroidJavaObject>("currentActivity"))
+                    act.Call("startActivity", intent);
+            }
+        }
+        catch (Exception e) { HLog("LOG: share failed " + e.Message); }
+#endif
+    }
+
+    // the name under the ammo: the model's own weapon while the ready-made model is the viewmodel
+    string HudWeaponName()
+    {
+        return HandsRig.RigTestMode ? "AK-74M" : wpns[curW].name;
     }
 
     void DrawSettings()
@@ -10273,7 +10994,7 @@ public partial class FpsGame : MonoBehaviour
 
         float lx = pr.x + W * 0.03f, cx = pr.x + W * 0.31f, cw = pr.width - W * 0.35f;
         float y0 = pr.y + H * 0.15f, yEnd = pr.yMax - H * 0.125f;
-        int need = tab == 0 ? 13 : tab == 1 ? (FpsSettings.WeaponAnimIdeal ? 17 : 16) : tab == 2 ? 6 : tab == 3 ? 9 : tab == 4 ? 5 : 3;
+        int need = tab == 0 ? 13 : tab == 1 ? (FpsSettings.WeaponAnimIdeal ? 17 : 16) : tab == 2 ? 6 : tab == 3 ? 9 : tab == 4 ? 6 : 3;
         float rh = Mathf.Min(H * 0.082f, (yEnd - y0) / (need * (Loc.Arabic ? 1.26f : 1.14f)));
         uiRowH = rh;
         float y = y0;
@@ -10466,8 +11187,9 @@ public partial class FpsGame : MonoBehaviour
         // ---------------------------------------------------------- access
         else if (tab == 4)
         {
-            Row(lx, y, Loc.L("COLOUR BLIND MODE")); int cb = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { Loc.L("OFF"), Loc.L("PROTAN"), Loc.L("DEUTAN"), Loc.L("TRITAN") }, FpsSettings.colorblind);
-            if (cb != FpsSettings.colorblind) { FpsSettings.colorblind = cb; changed = true; } y += rh * 1.14f;
+            // COLOUR BLIND MODE is not drawn: the switch was there and nothing in the game read it, so it
+            // changed a number and no pixel. A real one is a filter over the whole frame, which is a job
+            // of its own; until then the row is gone rather than looking live.
             Row(lx, y, Loc.L("FONT SIZE")); float fs2 = FpsSettings.fontScale;
             if (Slider(new Rect(cx, y, cw, rh * 0.8f), ref fs2, 0.8f, 1.5f, 41, Mathf.RoundToInt(fs2 * 100) + "%")) changed = true;
             FpsSettings.fontScale = fs2; y += rh * 1.14f;
@@ -10476,6 +11198,13 @@ public partial class FpsGame : MonoBehaviour
             FpsSettings.contrast = ct2; y += rh * 1.14f;
             Row(lx, y, Loc.L("SUBTITLES")); int sb = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { Loc.L("OFF"), Loc.L("ON") }, FpsSettings.subtitles);
             if (sb != FpsSettings.subtitles) { FpsSettings.subtitles = sb; changed = true; } y += rh * 1.14f;
+            // SEND THE LOG. Android 11 hides Android/data/<package> from every other app, so the steps
+            // file the game writes cannot be reached with a file manager and the player has no PC. This
+            // hands the tail of it to the system share sheet: no permission, no path to find, and it
+            // lands in whatever chat he picks.
+            Row(lx, y, Loc.L("SHARE THE LOG"));
+            if (ParaBtn(new Rect(cx, y, cw, rh * 0.8f), Loc.L("SEND"), false, false)) ShareLog();
+            y += rh * 1.14f;
             Txt(new Rect(lx, y, pr.width - W * 0.06f, rh), Loc.T("settings.hint.access"), sSmall, FS(0.026f), new Color(1, 1, 1, 0.6f), TextAnchor.UpperLeft);
         }
         // ---------------------------------------------------------- language

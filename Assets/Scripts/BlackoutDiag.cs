@@ -104,6 +104,41 @@ public static class BlackoutDiag
         Append(text);
     }
 
+    // THE LOG HAS TO BE SENDABLE FROM INSIDE THE GAME. On Android 11 and later Android/data/<package> is
+    // hidden from every other app, so the file this writes cannot be reached with a file manager: the
+    // player has no PC and no path. This returns the tail of both files as one string for the share sheet.
+    public static string Tail(int lines)
+    {
+        var sb = new System.Text.StringBuilder();
+        try
+        {
+            sb.Append("BLACKOUT ").Append(Application.version).Append(" steps, last ").Append(lines).Append(" lines\n");
+            if (File.Exists(StepsPath))
+            {
+                var l = File.ReadAllLines(StepsPath);
+                // THE BOOT IS THE PART THAT ANSWERS THE QUESTION, AND THE TAIL IS WHAT HE PRESSES THE
+                // BUTTON DURING. The first share was the last 1200 lines, which by then was nothing but
+                // "gui enter Settings" repeats: the rig builds at boot and had scrolled out long before.
+                // So the head is always included, with the tail after it, and the join says where the
+                // cut is so nobody reads a jump in time as a gap in the run.
+                int head = Mathf.Min(400, l.Length);
+                for (int i = 0; i < head; i++) sb.Append(l[i]).Append('\n');
+                int from = Mathf.Max(head, l.Length - lines);
+                if (from > head) sb.Append("--- ").Append(from - head).Append(" lines skipped ---\n");
+                for (int i = from; i < l.Length; i++) sb.Append(l[i]).Append('\n');
+            }
+            else sb.Append("no steps file at ").Append(StepsPath).Append('\n');
+            if (File.Exists(DiagPath))
+            {
+                var d = File.ReadAllText(DiagPath);
+                if (d.Length > 6000) d = d.Substring(d.Length - 6000);
+                sb.Append("\n--- diag ---\n").Append(d);
+            }
+        }
+        catch (System.Exception e) { sb.Append("log read failed: ").Append(e.Message); }
+        return sb.ToString();
+    }
+
     // read before the file is truncated for this run
     public static void LoadPrevRun()
     {

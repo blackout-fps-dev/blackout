@@ -1,0 +1,53 @@
+# THE STORY MAP CHECK. Two questions, no Unity, about a minute.
+#
+#   check_map.py     is it a map: a walk route that clears solid geometry, spawns and anchors that are
+#                    not inside walls, and enough ground to stage a fight (90 s of walk, 20,000 m2)
+#   check_schema.py  will Unity read all of it: every field StoryMapFile declares is in the JSON, with
+#                    the right type, so a renamed key cannot turn into a silent zero in the build
+#
+# Neither needs the editor image, so this runs on every push that touches a story map instead of on
+# demand. The editor-side cost of a map is mapstats.yml's job; this is only whether the data is sound.
+#
+# A map that fails here is a map the capture pass would film into a wall.
+name: story-maps
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/story-maps.yml'
+      - 'Assets/Resources/Story/*.json'
+      - 'Assets/Scripts/Story/StoryMapBuilder.cs'
+      - 'tools/story_map/check_map.py'
+      - 'tools/story_map/check_schema.py'
+      - 'tools/story_map/build_*.py'
+      - 'tools/story_map/kit.py'
+
+concurrency:
+  group: story-maps-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      # Every map in Assets/Resources/Story, discovered from the directory: a new map is checked
+      # without anyone remembering to add it here.
+      - name: the data is the shape StoryMapBuilder reads
+        run: python3 tools/story_map/check_schema.py
+
+      - name: every map is a map a camera can walk through
+        run: |
+          set -e
+          for f in Assets/Resources/Story/*.json; do
+            id=$(basename "$f" .json)
+            [ "$id" = "stages" ] && continue
+            python3 tools/story_map/check_map.py "$id"
+          done

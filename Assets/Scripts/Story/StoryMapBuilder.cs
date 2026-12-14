@@ -269,14 +269,40 @@ public static class WadiMap
     public static GameObject Build() { return StoryMapBuilder.Build(Data); }
 }
 
+// RAML STATION - chapter five. The real place: the tram island with its two cars, the station
+// canopy, the square, the corniche with the sea at the edge, and four buildings he can walk into.
+//
+// Every number below comes out of the JSON, not out of this file: playerStart, playerYaw and the
+// walkable box are the map's own. Changing the map in tools/story_map/build_alex_raml.py and
+// rebuilding the JSON moves the spawn with it.
+public static class AlexRamlMap
+{
+    public const string Data = "Story/alex_raml";
+
+    public static Vector3 PlayerStart = new Vector3(-206f, 0.12f, -6f);
+    public static float PlayerYaw = 90f;
+    // centre (5, 0, 20), size (490, 34, 460): the whole footprint the walk, the fall net and the
+    // campaign's point picking read
+    public static Bounds Walkable = new Bounds(new Vector3(5f, 0f, 20f), new Vector3(490f, 34f, 460f));
+    public static List<MapRect> Map { get { return MapKit.Map; } }
+    public static List<Vector3> Spawns { get { return MapKit.Spawns; } }
+    public static List<Vector3> Waypoints { get { return MapKit.Waypoints; } }
+    public static List<Light> Flicker { get { return MapKit.Flicker; } }
+
+    public static GameObject Build() { return StoryMapBuilder.Build(Data); }
+}
+
 // The registry the campaign and the capture pass read.
 public static class StoryMaps
 {
-    // index into Maps.All
-    public const int Ostervik = 14;
-    public const int WadiAlRamad = 15;
+    // index into Maps.All. These have to match the position of the I("...") entry in Maps.All: the
+    // list is append-only, so RIGTEST taking 14 moved the story maps up one. Maps.cs uses these
+    // constants rather than numbers, so a mismatch is one edit in one place.
+    public const int Ostervik = 15;
+    public const int WadiAlRamad = 16;
+    public const int AlexRaml = 17;
 
-    public static readonly string[] Ids = { "ostervik_underground", "wadi_al_ramad" };
+    public static readonly string[] Ids = { "ostervik_underground", "wadi_al_ramad", "alex_raml" };
 
     public static GameObject Build(string id)
     {
@@ -284,6 +310,7 @@ public static class StoryMaps
         {
             case "ostervik_underground": return OstervikMap.Build();
             case "wadi_al_ramad": return WadiMap.Build();
+            case "alex_raml": return AlexRamlMap.Build();
             default: Debug.LogWarning("STORYMAPS: unknown id '" + id + "'"); return null;
         }
     }

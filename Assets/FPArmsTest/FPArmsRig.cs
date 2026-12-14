@@ -62,7 +62,11 @@ public class FPArmsRig : MonoBehaviour
     // small rifle between them. Widening shrinks everything in the frame by 1/tan(fov/2) without touching the
     // arm or the weapon's proportions, and the hand target comes nearer to keep the rifle the same size in the
     // picture. 66.5 -> 88 degrees is 0.655/0.966 = 0.68, so the arm reads a third smaller at the same distance.
-    public float VmFovAds = 88f;
+    // 88 WAS TOO FAR. At 88 the weapon measured 5.5% of the frame width and 0.0% of the pixels in the aiming
+    // shot: widening shrinks everything in the picture, and it shrank the rifle out of sight behind the hand.
+    // 74 keeps the arm from filling the frame (tan(88/2)/tan(74/2) = 1.28, so the rifle reads 28% bigger than
+    // it did at 88) without going back to the 66.5 that made the arm a wall.
+    public float VmFovAds = 74f;
     // THE ARM IS POSED IN CODE, NOT BY A CLIP.
     //
     // Everything tonight went through a Mixamo clip, an avatar and an AnimatorController, and every one of those
@@ -978,6 +982,63 @@ public class FPArmsRig : MonoBehaviour
     public float ViewmodelYaw = -4f;    // degrees, muzzle toward the crosshair
     public float ViewmodelRoll = 2f;
 
+    Transform[] aimPoseBones;
+    Quaternion[] idlePoseRotations;
+    bool aimPoseWasApplied;
+
+    void CacheAimPose()
+    {
+        if (!characterArms || !PoseInCode) return;
+        var bones = new[] {
+            Bone(anim, HumanBodyBones.RightUpperArm, "UpperArm.R"),
+            Bone(anim, HumanBodyBones.RightLowerArm, "LowerArm.R"), rightHand,
+            Bone(anim, HumanBodyBones.LeftUpperArm, "UpperArm.L"),
+            Bone(anim, HumanBodyBones.LeftLowerArm, "LowerArm.L"), HandBone(anim, "L")
+        };
+        foreach (var bone in bones) if (bone == null) return;
+        aimPoseBones = bones;
+        idlePoseRotations = new Quaternion[bones.Length];
+        for (int i = 0; i < bones.Length; i++) idlePoseRotations[i] = bones[i].localRotation;
+    }
+
+    // Run before the sight constraint. No sight, camera or grip changes: this only provides a
+    // bent pose to the existing constraint. Restore the exact hip rotations on release.
+    void ApplyAimArmPose(float blend)
+    {
+        if (aimPoseBones == null || (!aimPoseWasApplied && blend <= 0f)) return;
+        for (int i = 0; i < aimPoseBones.Length; i++) aimPoseBones[i].localRotation = idlePoseRotations[i];
+        aimPoseWasApplied = blend > 0f;
+        if (!aimPoseWasApplied) return;
+
+        Transform eye = cam.transform;
+        Transform rightWrist = aimPoseBones[2];
+        Transform leftWrist = aimPoseBones[5];
+        Vector3 hipWrist = eye.InverseTransformPoint(rightWrist.position);
+        Quaternion wristRotation = rightWrist.rotation;
+        Quaternion leftRotation = leftWrist.rotation;
+        Vector3 leftContact = weapon.InverseTransformPoint(leftWrist.position);
+        Vector3 shoulder = eye.InverseTransformPoint(aimPoseBones[0].position);
+        Vector3 retracted = shoulder + (hipWrist - shoulder) * 0.65f;
+        Vector3 wristTarget = Vector3.Lerp(hipWrist, retracted, blend);
+        Vector3 elbowPole = Vector3.Lerp(new Vector3(0.22f, -1f, 0f), new Vector3(0.65f, -1f, 0f), blend);
+        if (!PoseArm("R", eye.TransformPoint(wristTarget), eye.TransformDirection(elbowPole))) return;
+        rightWrist.rotation = wristRotation; // keep the mesh grip and device child rigid to the wrist
+        Vector3 leftPole = eye.TransformDirection(new Vector3(-0.65f, -1f, 0f));
+        PoseArm("L", weapon.TransformPoint(leftContact), leftPole);
+        leftWrist.rotation = leftRotation;
+
+        // Translate the bent rig as a unit so the wrist keeps the inherited lateral layout.
+        // The sight constraint then owns the final x/y alignment and roll.
+        // Use the measured palm-width upper bound from this viewmodel and the ADS camera
+        // projection. 0.149 m at 74 degrees and portrait aspect gives 0.935 m for 23.5%.
+        const float referencePalmWidth = 0.149f;
+        const float targetPalmFraction = 0.235f;
+        float frameWidthAtOneMetre = 2f * Mathf.Tan(VmFovAds * 0.5f * Mathf.Deg2Rad) * TargetAspect;
+        float aimedWristZ = referencePalmWidth / Mathf.Max(0.01f, frameWidthAtOneMetre * targetPalmFraction);
+        Vector3 composition = new Vector3(hipWrist.x, hipWrist.y, Mathf.Lerp(hipWrist.z, aimedWristZ, blend));
+        soldier.transform.position += eye.TransformPoint(composition) - rightWrist.position;
+    }
+
     void ApplyAimOffset()
     {
         if (soldier == null || !ready) return;
@@ -991,6 +1052,12 @@ public class FPArmsRig : MonoBehaviour
                        * ViewmodelScale;
         soldier.transform.localPosition = basePos + (Vector3.Lerp(hip, ads, aim) - hip) + offset;
         soldier.transform.localRotation = Quaternion.Euler(0f, ViewmodelYaw * (1f - aim), ViewmodelRoll * (1f - aim));
+        // THE AIMING ARM SOLVER, IN THE HOLE RESERVED FOR IT. It is called with aim 0 as well as 1, because
+        // that is how it puts the hip rotations back when the player releases the aim; it returns at once when
+        // there is nothing to restore. The sight constraint runs immediately after and owns the final x/y and
+        // the roll, so whatever this does to the hand and the elbow is constrained by the sight, not the other
+        // way round.
+        ApplyAimArmPose(aim);
         if (aim > 0.001f) AimSight(aim);
     }
 
@@ -1001,18 +1068,69 @@ public class FPArmsRig : MonoBehaviour
     // view and then slides the whole rig - arm and weapon together, so the grip never leaves the palm - until the
     // point between grip and muzzle is on the view axis. Both steps are in world space and read only the bones
     // and sockets that already exist, so the check session and the phone run the same arithmetic.
-    public float AdsSightY = -0.02f;   // metres below the view axis the bore midpoint is put, so the irons sit on the crosshair
+    // THE BORE MIDPOINT ON THE CROSSHAIR PUTS THE HAND ON THE CROSSHAIR TOO. The pistol grip hangs 2.8 cm under
+    // the bore, so with the bore centred the palm sits 1.7 degrees below the axis at 0.93 m - measured, the hand
+    // was at y -0.028 and the aiming shot had the rifle at 0.0% of the pixels. A player looks OVER the receiver,
+    // not down the bore: dropping the bore below the crosshair moves the hand out of the way and the top of the
+    // weapon comes up to the middle of the picture. The projectile still leaves along the view axis, so the drop
+    // changes what the picture shows, not where the shot goes.
+    public float AdsSightY = -0.075f;   // metres below the view axis the sight point is put
+    // WHERE ALONG THE BARREL THE SIGHT POINT IS, 0 at the grip and 1 at the muzzle. This was the middle of the
+    // bore, and the middle of the bore is a point the player never aims with: the rear sight is the thing that
+    // sits on the crosshair. 0.25 puts it just forward of the receiver, where an AK's rear sight is.
+    public float AdsSightFrac = 0.25f;
+    // THE RIFLE IS ROLLED ABOUT ITS OWN BORE WHEN AIMING. Pointed straight down the view axis a rifle shows the
+    // camera nothing but its cross-section, and the hand sits inside that silhouette: measured on the aiming
+    // shot the weapon was 8.0% of the width and 0.3% of the pixels, a sliver behind a glove. Rolling it swings
+    // the magazine and the stock out from behind the hand so the weapon has a side to see, while the barrel
+    // stays parallel to the view and the bore stays inside the 12 degree window.
+    // NEGATIVE, because Unity is left handed about +z (forward): a positive angle carries the bottom of the
+    // weapon toward +x, which is where the palm already is. Negative carries the magazine to the left, into
+    // the open half of the frame.
+    public float AdsRoll = -15f;
+
+    // Visual anchors read from this viewmodel's GLB, in its imported root space. The rear
+    // point is between the two notch ears; the front point is at the top of the centre post,
+    // not the ring above it or the muzzle socket. Both are on the mesh's symmetry plane.
+    static readonly Vector3 VmRearNotch = new Vector3(0f, 0.107f, -0.029f);
+    static readonly Vector3 VmFrontPost = new Vector3(0f, 0.117f, -0.372f);
+    const float VmSightTargetY = 0f;
 
     void AimSight(float aim)
     {
         if (soldier == null || weapon == null || gunGrip == null || gunMuzzle == null || cam == null) return;
+        if (aimPoseBones != null)
+        {
+            Transform eye = cam.transform;
+            Vector3 rear = weapon.TransformPoint(VmRearNotch);
+            Vector3 front = weapon.TransformPoint(VmFrontPost);
+            Vector3 line = front - rear;
+            if (line.sqrMagnitude > 1e-6f)
+            {
+                // Resolve pitch, yaw and up from the model, then keep the existing 15-degree
+                // presentation roll about the screen axis. The two points stay aligned.
+                Quaternion have = Quaternion.LookRotation(line, weapon.up);
+                Quaternion wantSight = Quaternion.LookRotation(eye.forward, eye.up);
+                Quaternion rollSight = Quaternion.AngleAxis(AdsRoll, eye.forward);
+                Quaternion rotation = rollSight * wantSight * Quaternion.Inverse(have);
+                soldier.transform.rotation = Quaternion.Slerp(soldier.transform.rotation,
+                    rotation * soldier.transform.rotation, aim);
+                Vector3 p = eye.InverseTransformPoint(weapon.TransformPoint(VmRearNotch));
+                soldier.transform.position += eye.TransformVector(new Vector3(-p.x, VmSightTargetY - p.y, 0f)) * aim;
+                return;
+            }
+        }
+        // Other rig variants retain their original socket-based behavior.
         Vector3 barrel = gunMuzzle.position - gunGrip.position;
         if (barrel.sqrMagnitude > 1e-6f)
         {
             Quaternion fix = Quaternion.FromToRotation(barrel.normalized, cam.transform.forward);
-            soldier.transform.rotation = Quaternion.Slerp(soldier.transform.rotation, fix * soldier.transform.rotation, aim);
+            // the roll goes on AFTER the barrel is on the view axis, so it turns the weapon about the line it
+            // is already pointing down instead of tipping the muzzle off the axis
+            Quaternion roll = Quaternion.AngleAxis(AdsRoll, cam.transform.forward);
+            soldier.transform.rotation = Quaternion.Slerp(soldier.transform.rotation, roll * fix * soldier.transform.rotation, aim);
         }
-        Vector3 sight = Vector3.Lerp(gunGrip.position, gunMuzzle.position, 0.5f);
+        Vector3 sight = Vector3.Lerp(gunGrip.position, gunMuzzle.position, Mathf.Clamp01(AdsSightFrac));
         Vector3 e = cam.transform.InverseTransformPoint(sight);
         Vector3 want = new Vector3(0f, AdsSightY, e.z);
         soldier.transform.position += cam.transform.TransformVector(want - e) * aim;
@@ -1183,6 +1301,7 @@ public class FPArmsRig : MonoBehaviour
         {
             PoseRightGrip();
             PoseSupportArm();
+            CacheAimPose();
         }
         Debug.Log("FPARMS: weapon is a child of " + rightHand.name + ", grip on " + gripSource
             + ", palm to grip " + handToGrip.ToString("F3") + " m, wrist to grip " + wristToGrip.ToString("F3") + " m");
@@ -1210,6 +1329,7 @@ public class FPArmsRig : MonoBehaviour
         cam.transform.localRotation = Quaternion.Euler(look.x, look.y, 0f);
         aim = Mathf.MoveTowards(aim, aimed ? 1f : 0f, Time.deltaTime * 6f);
         cam.fieldOfView = Mathf.Lerp(HipFov, AdsFov, aim);
+        if (vmCam != null && aimPoseBones != null) vmCam.fieldOfView = Mathf.Lerp(VmFov, VmFovAds, aim);
         ApplyAimOffset();
 
         if (reloading)
@@ -1472,6 +1592,20 @@ public class FPArmsRig : MonoBehaviour
                         + " weaponRoot " + w.ToString("F3") + " | handScale " + rightHand.lossyScale.ToString("F3")
                         + " weaponLocalScale " + weapon.localScale.ToString("F3")
                         + " weaponLocalPos " + weapon.localPosition.ToString("F3");
+                if (aimPoseBones != null)
+                {
+                    Vector3 shoulder = cam.transform.InverseTransformPoint(aimPoseBones[0].position);
+                    Vector3 elbow = cam.transform.InverseTransformPoint(aimPoseBones[1].position);
+                    sight += " | right shoulder " + shoulder.ToString("F3") + " elbow " + elbow.ToString("F3")
+                        + " | elbow angle " + Vector3.Angle(shoulder - elbow, h - elbow).ToString("F1") + " deg"
+                        + " | forearm vs sight " + Vector3.Angle(h - elbow, Vector3.forward).ToString("F1") + " deg";
+                    Vector3 rear = cam.transform.InverseTransformPoint(weapon.TransformPoint(VmRearNotch));
+                    Vector3 front = cam.transform.InverseTransformPoint(weapon.TransformPoint(VmFrontPost));
+                    sight += " | modeled rear sight " + rear.ToString("F3")
+                        + " front sight " + front.ToString("F3") + " in camera metres"
+                        + " | sight target Y " + VmSightTargetY.ToString("F3") + " m, configured roll "
+                        + AdsRoll.ToString("F1") + " deg";
+                }
                 var midKnuckle = characterArms ? PalmBone(anim, "R") : null;
                 if (midKnuckle != null)
                 {

@@ -12,6 +12,13 @@ using UnityEngine;
 // capability, not a change to the match.
 public partial class FpsGame
 {
+    // THE PRESET OWNS THE SKY. Mohammed's decision: BlackoutAtmosphere is the only writer of
+    // RenderSettings, so the sun, the ambient, the fog and the skybox tint come from one preset per
+    // map and never from these keys. The keys stay in the file, compiled and readable, and this one
+    // flag is what keeps them out of the build's behaviour - flip it to false and the old hour comes
+    // back with nothing else changed.
+    public const bool PresetSky = true;
+
     // 1 = day. Below that the sun drops, the ambient goes cold and the haze thickens.
     public static float TimeOfDay = 1f;
     // the float: the light walks from day towards dusk over a round. Off, so today's look is today's.
@@ -109,6 +116,8 @@ public partial class FpsGame
     // Everything the light is made of, from the one number. At 1 it does nothing at all.
     void ApplySky()
     {
+        // the preset writes the sky now: see PresetSky above
+        if (PresetSky) return;
         float t = Mathf.Clamp01(TimeOfDay);
         if (t >= 0.999f) return;
         if (sunLight != null)
@@ -179,6 +188,16 @@ public partial class FpsGame
         TickFlash();
     }
 
-    // For a menu row or a cinematic: set the hour outright.
-    public static void SetTimeOfDay(float t) { TimeOfDay = Mathf.Clamp01(t); }
+    // For a menu row or a cinematic: set the hour outright. With the preset owning the sky this moves
+    // a number nothing reads, so it says so once instead of looking like it worked.
+    public static void SetTimeOfDay(float t)
+    {
+        TimeOfDay = Mathf.Clamp01(t);
+        if (PresetSky && !hourIgnoredLogged)
+        {
+            hourIgnoredLogged = true;
+            Debug.Log("SKY: the hour was set to " + TimeOfDay.ToString("F2") + " but the atmosphere preset owns the sky, so the keys are not applied");
+        }
+    }
+    static bool hourIgnoredLogged;
 }

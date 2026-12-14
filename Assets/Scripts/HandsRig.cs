@@ -33,7 +33,16 @@ public class HandsRig : MonoBehaviour
     // is built without walking the hierarchy again.
     Material armMat;
 
-    const string ModelPath = "Hands/AK74M/scene";
+    // THE MODEL IS A .GLB NOW, NOT THE .GLTF. The .gltf next to it needs its .bin and its seven
+    // textures resolved by the importer, and in a clean checkout that import leaves nothing behind: the
+    // build log says the model is NULL and the model has 0 clips, so the rig never builds and the game
+    // draws the fallback white arms. A .glb carries the buffer and the textures inside itself, and the
+    // pistol package already proves that path works - it is a .glb in Resources loaded exactly like this.
+    const string ModelPath = "Hands/AK74M/AK74M_mobile";
+    // the rig test's list, in the rig test's order
+    static readonly string[] ModelPaths = { "Hands/AK74M/scene", "Hands/AK74M/AK74M_mobile" };
+    // the old path is still tried, so a project where the .gltf does import is not made worse
+    const string ModelPathOld = "Hands/AK74M/scene";
     const string CtrlPath = "Hands/AK74M/AK";
     const float Blend = 0.25f;
 
@@ -53,7 +62,36 @@ public class HandsRig : MonoBehaviour
         new Pose { pos = new Vector3(0.15f, -0.21f, 0.42f), eul = Vector3.zero, aimPos = new Vector3(0.00f, -0.10f, 0.34f), scale = 1f, rifle = false },
     };
 
+    // ---- HOLDING A WEAPON THAT IS NOT THIS MODEL'S OWN ----
+    //
+    // The arms are welded to an AK-74M in this model: the rifle and its magazine are two skinned meshes on
+    // the same skeleton as the hands, so the only way the rig could hold anything else was to hide them and
+    // let the game's own mesh sit in the frame, held by nothing. That is the weld this removes.
+    //
+    // Holding is the whole mechanism: the rig is placed every frame so the right palm is on the weapon's
+    // grip and the model's own barrel lies along the weapon's bore. Nothing is baked per weapon, because
+    // nothing here knows which weapon it is - it measures the one in front of it. A new weapon model needs
+    // no entry, no offset and no scale in this file.
+    //
+    // The rig is NOT parented to the weapon. The game rebuilds the weapon on every swap by destroying its
+    // children, so a rig parented under it would be destroyed with them; it stays on the camera and follows.
+    Transform heldRoot;
+    Vector3 heldGrip, heldFore;
+    // 1/s: the align solve is a correction of the clip's own motion, not a snap, so it is smoothed. The
+    // floor keeps it moving when a frame reports zero delta (the edit-mode proof pumps frames by hand).
+    const float AlignRate = 22f;
+    float alignLogT, alignWorstDeg, alignWorstCm, supportLogT;
+
+    public bool HoldsWeapon { get { return heldRoot != null; } }
+
+    // the scale the whole viewmodel is drawn at: the arms and the weapon in them have to be the same size,
+    // and this is the one number that says what size that is
+    public float ViewmodelScale { get { return biasScale; } }
+
     Transform root, scaleRoot, camT, headCam, muzzleT, rifleBody;
+    // the node the procedural pose writes: it sits between the clip pose and the model, so a pose this
+    // rig makes itself composes with the clips instead of fighting them
+    Transform procNode;
     Animator anim;
     HandsAnim poseAnim;
     Renderer[] gunRenderers;
@@ -137,6 +175,34 @@ public class HandsRig : MonoBehaviour
     Quaternion handInRifle; bool handInRifleOk;
     string lightInfo = "LIGHT -";
     string texInfo = "TEX -", sizeInfo = "LEN -";
+    bool sizeLocked;
+    // THE RIG TEST RIG, AS IT IS. His decision after three failed builds: take the model and its own weapon
+    // exactly as the rig test build has them, and stop rebuilding the hold in the game. In this mode the model
+    // is instantiated, its own camera node is put on the camera, its own animator plays its own clips, and
+    // nothing else is built: no torso chain, no retarget, no procedural pose, no sight solve, no socket hold.
+    // Set it to false to get the rebuilt rig back; nothing else reads it.
+    public const bool RigTestMode = true;
+    float baseFov = 65f;
+    // THE MOTION LAYER. It is applied to the rig's own root, never inside the model, so the rig test's
+    // shape, weapon and scale are untouched: sway and bob with the feet, a damped recoil on every shot,
+    // a little breathing at rest, and a dip through the reload.
+    Vector3 rigBasePos; Quaternion rigBaseRot; bool rigBaseReady;
+    float mtWalk, mtRun, mtPhase, mtReload, mtAim, mtT, lastSwayAim;
+    float recoil, recoilV;
+    string idleState, locoState;
+    Vector3 sway;
+    int clipMissLogged;
+    // THE FEEL TEST'S TWO KNOBS. MotionScale multiplies the whole layer (light / medium / heavy), and the
+    // two readouts are what the test screen prints so he can say a number instead of "heavy".
+    // THE ONE NUMBER FOR THE WHOLE FEEL. He tried the three in the feel test and picked MEDIUM, so this is
+    // the value the game ships: 0.50 is what the feel test called LIGHT and 1.90 what it called HEAVY. Change
+    // this one line to change bob, sway, recoil, breathing and the reload dip together.
+    public const float FeelLight = 0.50f, FeelMedium = 1.00f, FeelHeavy = 1.90f;
+    public static float MotionScale = FeelMedium;
+    public float BobNow { get { return bobNow; } }
+    public float RecoilNow { get { return recoil; } }
+    float bobNow;
+    int rollLogged;
     int sizeChecks;
     float recZ = -1f;
     // the viewmodel's own field of view, as a scale (see SetAim)
@@ -199,6 +265,81 @@ public class HandsRig : MonoBehaviour
                 "EYE receiver " + (recZ < 0f ? "-" : recZ.ToString("F2") + "m"),
             };
         }
+    }
+
+    // ---- the frame audit ---------------------------------------------------------------
+    // ONE LINE PER RENDERER THE CAMERA DRAWS, in the terms the complaint was made in. "One hand is white
+    // and the other is coloured" is a fact about a renderer, and the two hands are not necessarily the same
+    // renderer: the arms of this model are a single skinned mesh, so a white hand beside a coloured one is
+    // either a second object in the frame or a second material slot nobody set. This prints which object
+    // each one is, which rig it belongs to, the material it really carries, its shader, whether that
+    // shader's colour map property is bound and to what, and whether it is switched on at all. Compared
+    // side by side on one screenshot, the white one names itself.
+    public static string Audit(Renderer r, string tag)
+    {
+        if (r == null) return "A " + tag + " null";
+        var sb = new System.Text.StringBuilder(96);
+        sb.Append("A ").Append(tag).Append(' ').Append(Short(r.name));
+        sb.Append(r is SkinnedMeshRenderer ? " S" : " M");
+        var ms = r.sharedMaterials;
+        sb.Append(" sl").Append(ms == null ? 0 : ms.Length);
+        if (ms != null && ms.Length > 0 && ms[0] != null)
+        {
+            var m = ms[0];
+            sb.Append(' ').Append(Short(m.name));
+            sb.Append(' ').Append(m.shader != null ? Short(m.shader.name) : "noSh");
+            sb.Append(" MT:").Append(Prop(m, "_MainTex")).Append(" BM:").Append(Prop(m, "_BaseMap"));
+        }
+        else sb.Append(" NOMAT");
+        sb.Append(r.enabled ? " en1" : " en0");
+        sb.Append(r.gameObject.activeInHierarchy ? " act1" : " act0");
+        return sb.ToString();
+    }
+
+    // HOW MANY PIXELS THE RIFLE COVERS ON SCREEN, from the camera's own projection rather than from the
+    // scale the code believes it set. The eight corners of the rifle's world box are projected and the span
+    // of the ones in front of the camera is the answer. This is the number he was promised would not change
+    // when he aims, so it is measured at the hip, at the sights and mid-reload and put on the overlay.
+    // A skinned mesh reports bounds that follow its bones, so this is the drawn box, not a guess.
+    public bool PxSize(out float w, out float h)
+    {
+        w = 0f; h = 0f;
+        var cam = ViewCam();
+        if (cam == null) return false;
+        Renderer r = gunShown;
+        if (r == null && gunRenderers != null && gunRenderers.Length > 0) r = gunRenderers[0];
+        if (r == null) return false;
+        Bounds b = r.bounds;
+        Vector3 c = b.center, e = b.extents;
+        float minX = float.MaxValue, maxX = float.MinValue, minY = float.MaxValue, maxY = float.MinValue;
+        int used = 0;
+        for (int i = 0; i < 8; i++)
+        {
+            Vector3 p = c + new Vector3((i & 1) == 0 ? -e.x : e.x, (i & 2) == 0 ? -e.y : e.y, (i & 4) == 0 ? -e.z : e.z);
+            Vector3 s = cam.WorldToScreenPoint(p);
+            if (s.z <= 0f) continue;
+            used++;
+            if (s.x < minX) minX = s.x;
+            if (s.x > maxX) maxX = s.x;
+            if (s.y < minY) minY = s.y;
+            if (s.y > maxY) maxY = s.y;
+        }
+        if (used < 2) return false;
+        w = maxX - minX; h = maxY - minY;
+        return true;
+    }
+
+    // The same question asked a second, independent way: the barrel and the receiver are two real points
+    // on the model, so the pixel distance between them is a length on screen that owes nothing to a bounding
+    // box. If one number moves and the other does not, the box is what moved.
+    public float AxisPx()
+    {
+        var cam = ViewCam();
+        if (cam == null || muzzleT == null || rifleBody == null) return -1f;
+        Vector3 a = cam.WorldToScreenPoint(muzzleT.position);
+        Vector3 b = cam.WorldToScreenPoint(rifleBody.position);
+        if (a.z <= 0f || b.z <= 0f) return -1f;
+        return Vector2.Distance(new Vector2(a.x, a.y), new Vector2(b.x, b.y));
     }
 
     // What a renderer really draws with, read back after the material was set, not what was intended. The
@@ -482,8 +623,19 @@ public class HandsRig : MonoBehaviour
     public static HandsRig Attach(Transform cam)
     {
         if (cam == null) return null;
-        var pf = Resources.Load<GameObject>(ModelPath);
-        if (pf == null) { Warn("HANDS: " + ModelPath + " not in Resources, keeping the old arms"); return null; }
+        // THE RIG TEST'S ORDER, COPIED. The rig test asks for the .gltf scene first and falls back to the
+        // self-contained .glb, and it is the build that draws this model correctly on his phone. The game
+        // asked for the .glb alone, so the two builds were not loading the same thing. Both are tried in
+        // the same order here and the log names the one that answered.
+        GameObject pf = null;
+        string usedPath = null;
+        for (int i = 0; i < ModelPaths.Length && pf == null; i++)
+        {
+            pf = Resources.Load<GameObject>(ModelPaths[i]);
+            if (pf != null) usedPath = ModelPaths[i];
+        }
+        if (pf == null) { Warn("HANDS: no model in Resources at " + string.Join(", ", ModelPaths) + ", keeping the old arms"); return null; }
+        Log("HANDS: model " + usedPath + " renderers " + pf.GetComponentsInChildren<Renderer>(true).Length);
         var go = new GameObject("HandsRig");
         go.transform.SetParent(cam, false);
         var r = go.AddComponent<HandsRig>();
@@ -518,7 +670,9 @@ public class HandsRig : MonoBehaviour
         // another, and the measurement below always has a known frame to measure in.
         var scaleGo = new GameObject("WeaponScaleRoot");
         scaleRoot = scaleGo.transform;
-        scaleRoot.SetParent(poseGo.transform, false);
+        procNode = new GameObject("HandsProc").transform;
+        procNode.SetParent(poseGo.transform, false);
+        scaleRoot.SetParent(procNode, false);
         root.SetParent(scaleRoot, false);
 
         // the model's own camera reference and muzzle: the first is what places the rig, the second is
@@ -605,103 +759,134 @@ public class HandsRig : MonoBehaviour
             }
         }
 
-        // The model's own texture files, loaded here. A null here is a material with no colour map, which
-        // draws white on the phone, so the result of every load is logged and every material built below
-        // carries a solid colour when its file did not arrive.
-        var skinTex = ViewTexture("Hands/AK74M/textures/arms_baseColor");
-        var skinNor = ViewTexture("Hands/AK74M/textures/arms_normal");
-        var gunTex = ViewTexture("Hands/AK74M/textures/ak74m_baseColor");
-        var gunNor = ViewTexture("Hands/AK74M/textures/ak74m_normal");
-        Log("HANDS: textures arms base " + (skinTex != null ? skinTex.name : "MISSING")
-            + ", arms normal " + (skinNor != null ? skinNor.name : "MISSING")
-            + ", gun base " + (gunTex != null ? gunTex.name : "MISSING")
-            + ", gun normal " + (gunNor != null ? gunNor.name : "MISSING"));
-
-        // THE MATERIAL IS SET HERE IN CODE, NOT LEFT TO THE IMPORT. The imported materials are logged
-        // above as evidence and then every renderer on the rig is given a material built here, because the
-        // one thing the phone screenshots kept showing was a bright untextured surface: either the imported
-        // material arrived with no colour map, or it arrived with a metallic value that draws white metal
-        // under the viewmodel light. Keeping the artist's material when it looked complete on the desktop
-        // is what let that survive a build, so it is no longer kept. Every step is written to the steps
-        // file and repeated on the on-screen overlay, which is read off a screenshot instead of a log.
-        var skinMap = skinTex != null ? (Texture)skinTex : Solid(new Color(0.55f, 0.40f, 0.30f, 1f), "SkinSolid");
-        var gunMap = gunTex != null ? (Texture)gunTex : Solid(new Color(0.22f, 0.22f, 0.23f, 1f), "GunSolid");
-        // THE SHADER THE RENDERERS ALREADY DRAW WITH COMES FIRST. Shader.Find only answers for a shader the
-        // build kept, and the imported gltf material arrives on the phone with no colour map bound - the
-        // two together are a white viewmodel, whether the list missed and the imported material stayed or
-        // the material was rebuilt on a shader that never reads the map. The renderer's own shader is in the
-        // build by definition, so it is tried first and the list is only the fallback.
-        var vmShader = ViewShaderOf(inst);
-        // the material asset is looked for before the decision below, because it can rescue the case that branch
-        // exists for: an asset that carries a working shader is a shader the build has.
-        var matAsset = ViewMaterialAsset();
-        if (vmShader == null && matAsset == null)
+        // THE RIG TEST'S PATH, COPIED: NOTHING IS REBUILT. The rig test loads this model, keeps the
+        // materials it shipped with, and draws it correctly on his phone with the same file. The game
+        // replaced them with materials built from loose textures in Resources, and the replacement is what
+        // drew white. So the imported materials are left exactly as they arrived, and the only things
+        // written are the two renderer settings the rig test gets for free from a scene that has no
+        // reflection probes and no skybox, and that this map does not: probe reflection and light probe
+        // sampling are off, so the surface is lit by the viewmodel light and the ambient colour alone,
+        // which is the rig test's lighting. The state of every renderer is logged after that, so the boot
+        // section names the surface that is still wrong instead of leaving it to a screenshot.
+        int keptSlots = 0;
+        foreach (var r0 in inst.GetComponentsInChildren<Renderer>(true))
         {
-            // NO SHADER AT ALL. The imported materials used to be kept as they came, and that is the pair
-            // that draws a white arm and no rifle at all: a gltf material arrives with no colour map bound
-            // (white) and the rifle's arrives transparent (nothing drawn). They are given the map and forced
-            // opaque here instead, so the worst case is a flat-coloured rifle rather than no rifle.
-            Warn("HANDS: no usable shader on this device, the imported materials are forced opaque");
-            int fixedM = 0;
-            foreach (var r0 in inst.GetComponentsInChildren<Renderer>(true))
+            if (r0 == null) continue;
+            r0.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
+            r0.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
+            var fin = r0.sharedMaterial;
+            keptSlots += r0.sharedMaterials != null ? r0.sharedMaterials.Length : 0;
+            // THE SURFACE THAT KEEPS DRAWING WHITE, DESCRIBED EXACTLY. A map bound with no size, or a 1x1
+            // placeholder where the picture should be, is white with every material setting correct, and
+            // neither the name of the map nor the name of the shader can tell those apart. So the map is
+            // printed with its size and format, and the material with the property names it really has and
+            // the keywords it is really running: a base map that is bound but whose sampling keyword is off
+            // draws the base colour factor, which is white.
+            string mapLine = "NONE";
+            if (fin != null && fin.mainTexture != null)
             {
-                if (r0 == null) continue;
-                bool isGun = IsRifleRenderer(r0);
-                var mats0 = r0.sharedMaterials;
-                if (mats0 == null || mats0.Length == 0) mats0 = new Material[1];
-                for (int k = 0; k < mats0.Length; k++)
+                var t2 = fin.mainTexture;
+                mapLine = t2.name + " " + t2.width + "x" + t2.height + " " + t2.graphicsFormat;
+            }
+            string props = "-";
+            if (fin != null)
+            {
+                try
                 {
-                    var m0 = mats0[k];
-                    if (m0 == null) continue;
-                    SetMap(m0, isGun ? gunMap : skinMap);
-                    Opaque(m0);
-                    fixedM++;
+                    var pn = fin.GetPropertyNames(UnityEngine.MaterialPropertyType.Texture);
+                    var pn2 = fin.GetPropertyNames(UnityEngine.MaterialPropertyType.Float);
+                    var all2 = new System.Collections.Generic.List<string>();
+                    if (pn != null) all2.AddRange(pn);
+                    if (pn2 != null) all2.AddRange(pn2);
+                    props = string.Join(",", all2.ToArray());
+                    if (props.Length > 220) props = props.Substring(0, 220) + "...";
                 }
-                r0.sharedMaterials = mats0;
+                catch (System.Exception) { props = "unreadable"; }
+                // THE BASE COLOUR, WHATEVER THIS SHADER CALLS IT. A glTF PBR material has no _Color, which is
+                // why the tint path reported "no _Color, tint skipped": the factor it does have is named
+                // _BaseColor or _BaseColorFactor, and it is the value multiplied into the map.
+                string[] colourProps = { "_BaseColor", "_BaseColorFactor", "baseColorFactor", "_Color" };
+                for (int cp = 0; cp < colourProps.Length; cp++)
+                    if (fin.HasProperty(colourProps[cp]))
+                    {
+                        Color was = fin.GetColor(colourProps[cp]);
+                        Log("HANDS: base colour on " + r0.name + " is " + colourProps[cp] + " = " + was.ToString("F2"));
+                        break;
+                    }
             }
-            texInfo = "TEX arms " + MapName(skinTex) + " gun " + MapName(gunTex) + " SHADER NONE, opaque forced on " + fixedM;
-        }
-        else
-        {
-            if (vmShader == null) vmShader = matAsset.shader;   // rescued by the asset
-            var skinMat = matAsset != null ? new Material(matAsset) : new Material(vmShader);
-            skinMat.name = "Skin";
-            string skinBound = SetMap(skinMat, skinMap);
-            Opaque(skinMat);
-            if (skinNor != null && skinMat.HasProperty("_BumpMap")) { skinMat.SetTexture("_BumpMap", skinNor); skinMat.EnableKeyword("_NORMALMAP"); }
-            if (skinMat.HasProperty("_Metallic")) skinMat.SetFloat("_Metallic", 0f);
-            if (skinMat.HasProperty("_Glossiness")) skinMat.SetFloat("_Glossiness", 0.18f);
-            if (skinMat.HasProperty("_Color")) skinMat.SetColor("_Color", Color.white);
-
-            var gunMat = matAsset != null ? new Material(matAsset) : new Material(vmShader);
-            gunMat.name = "Gun";
-            string gunBound = SetMap(gunMat, gunMap);
-            Opaque(gunMat);
-            if (gunNor != null && gunMat.HasProperty("_BumpMap")) { gunMat.SetTexture("_BumpMap", gunNor); gunMat.EnableKeyword("_NORMALMAP"); }
-            if (gunMat.HasProperty("_Metallic")) gunMat.SetFloat("_Metallic", 0.2f);
-            if (gunMat.HasProperty("_Glossiness")) gunMat.SetFloat("_Glossiness", 0.45f);
-            if (gunMat.HasProperty("_Color")) gunMat.SetColor("_Color", Color.white);
-
-            int built = 0;
-            foreach (var r0 in inst.GetComponentsInChildren<Renderer>(true))
+            // WHICH SLOT THE MAP IS REALLY IN. mainTexture answers for whichever property the shader tags
+            // as its main texture, and a texture sitting in a property the shader does not sample draws the
+            // base colour factor instead - white, with the map "assigned" in every log line. So each of the
+            // names a glTF base map goes by is printed with the texture it holds.
+            string slots = "-";
+            if (fin != null)
             {
-                if (r0 == null) continue;
-                bool isGun = IsRifleRenderer(r0);
-                var mats = r0.sharedMaterials;
-                // an empty array is given a slot: with no slot there is nothing for a material to sit in,
-                // and the renderer draws with the default white material
-                if (mats == null || mats.Length == 0) mats = new Material[1];
-                for (int k = 0; k < mats.Length; k++) mats[k] = isGun ? gunMat : skinMat;
-                r0.sharedMaterials = mats;
-                if (isGun) { if (gunShown == null) gunShown = r0; }
-                else if (armShown == null) armShown = r0;
-                built++;
+                string[] mapNames = { "_BaseColorMap", "_BaseMap", "_MainTex", "_BaseColorTexture" };
+                var sb2 = new System.Text.StringBuilder();
+                for (int mi = 0; mi < mapNames.Length; mi++)
+                {
+                    if (!fin.HasProperty(mapNames[mi])) continue;
+                    var tm = fin.GetTexture(mapNames[mi]);
+                    if (sb2.Length > 0) sb2.Append(", ");
+                    sb2.Append(mapNames[mi]).Append('=').Append(tm == null ? "null" : tm.name + " " + tm.width + "x" + tm.height);
+                }
+                if (sb2.Length > 0) slots = sb2.ToString();
             }
-            if (armMat == null) armMat = skinMat;
-            texInfo = "TEX arms " + MapName(skinMap) + " " + TexSize(skinTex) + " gun " + MapName(gunMap) + " " + TexSize(gunTex)
-                    + " | " + vmShader.name + " sup " + vmShader.isSupported + " | " + skinBound + " / " + gunBound;
-            Log("HANDS: material set on " + built + " renderers, shader " + vmShader.name
-                + ", arm map " + MapName(skinMap) + ", gun map " + MapName(gunMap));
+            string kw = "-";
+            if (fin != null && fin.shaderKeywords != null && fin.shaderKeywords.Length > 0) kw = string.Join(",", fin.shaderKeywords);
+            Log("HANDS: final " + r0.name + " shader " + (fin == null || fin.shader == null ? "NULL" : fin.shader.name)
+                + " map " + mapLine
+                + " metal " + (fin == null || !fin.HasProperty("_Metallic") ? "-" : fin.GetFloat("_Metallic").ToString("F2"))
+                + " probes off slots[" + slots + "] keywords[" + kw + "] props[" + props + "]");
+            if (IsRifleRenderer(r0)) { if (gunShown == null) gunShown = r0; }
+            else if (armShown == null) { armShown = r0; armMat = fin; }
+        }
+        texInfo = "TEX untouched, " + keptSlots + " slots, probe off";
+        Log("HANDS: imported materials left alone on " + keptSlots + " slots, probe reflection off");
+
+        if (RigTestMode)
+        {
+            // THE RIG TEST'S OWN TWO STEPS, AND NOTHING ELSE. Its holder is placed so that the model's own
+            // camera node sits exactly where our camera is, which is how its author framed it; then the
+            // model's animator, with the controller it ships with, plays its clips on its own.
+            if (headCam != null)
+            {
+                Quaternion d = camT.rotation * Quaternion.Inverse(headCam.rotation);
+                transform.rotation = d * transform.rotation;
+                transform.position += camT.position - headCam.position;
+                Log("HANDS: RIGTEST aligned on " + headCam.name + ", the model's own camera node on the camera");
+            }
+            else
+            {
+                transform.localPosition = new Vector3(0f, -0.1f, 0.1f);
+                Log("HANDS: RIGTEST has no camera node, using the rig test's own guessed offset");
+            }
+            var cc0 = camT.GetComponent<Camera>();
+            baseFov = cc0 != null ? cc0.fieldOfView : 65f;
+            rigBasePos = transform.localPosition;
+            rigBaseRot = transform.localRotation;
+            rigBaseReady = true;
+            if (ctrl != null)
+            {
+                // WHAT THE MODEL'S OWN CONTROLLER CAN ACTUALLY PLAY. The one-shots are useless if the state
+                // is not there, and an Animator.Play on a missing state is an error per shot rather than a
+                // visible failure, so the inventory is logged once.
+                var names = new System.Collections.Generic.List<string>();
+                foreach (var c in ctrl.animationClips) if (c != null) names.Add(c.name);
+                Log("HANDS: RIGTEST controller " + ctrl.name + " clips [" + string.Join(", ", names.ToArray()) + "]"
+                    + " shoot state " + (anim.HasState(0, Animator.StringToHash("Shoot")) ? "yes" : "NO")
+                    + " reload state " + (anim.HasState(0, Animator.StringToHash("Reload")) ? "yes" : "NO"));
+                // THE STATE TO COME BACK TO. A one-shot that is played and never left keeps playing: the
+                // reload state loops, so his reload happened again and again. The way back is a name that
+                // exists in this controller, not a guessed "Idle".
+                if (anim.HasState(0, Animator.StringToHash("Idle"))) idleState = "Idle";
+                else if (names.Count > 0) idleState = names[0];
+                Log("HANDS: RIGTEST returns to state " + (idleState ?? "NONE"));
+            }
+            ready = true;
+            Log("HANDS: RIGTEST rig ready, the model and its own weapon as in the rig test build, clips "
+                + (ctrl != null ? ctrl.animationClips.Length.ToString() : "0") + ", no retarget, no procedural pose, no sight solve");
+            return;
         }
 
         // The model is authored at whatever unit its author used, and the rig has to end up the size of a
@@ -934,6 +1119,23 @@ public class HandsRig : MonoBehaviour
     public void SetUniform(Color c)
     {
         if (armMat == null) { Warn("HANDS: no arm material to tint"); return; }
+        // the arm material is now the artist's imported one, and a gltf shader does not carry _Color:
+        // writing .color on it logs an error every time the character is chosen and changes nothing
+        if (!armMat.HasProperty("_Color"))
+        {
+            // the glTF shader names its base colour differently, and skipping the tint was reported as if the
+            // material had no colour at all. It is written through whichever name this shader uses.
+            string[] cp2 = { "_BaseColor", "_BaseColorFactor", "baseColorFactor" };
+            for (int i = 0; i < cp2.Length; i++)
+                if (armMat.HasProperty(cp2[i]))
+                {
+                    armMat.SetColor(cp2[i], Color.Lerp(Color.white, new Color(c.r, c.g, c.b, 1f), 0.35f));
+                    Log("HANDS: arms tinted toward the character colour " + ColorUtility.ToHtmlStringRGB(c) + " through " + cp2[i]);
+                    return;
+                }
+            Log("HANDS: imported arm material has no colour property at all, tint skipped");
+            return;
+        }
         armMat.color = Color.Lerp(Color.white, new Color(c.r, c.g, c.b, 1f), 0.35f);
         Log("HANDS: arms tinted toward the character colour " + ColorUtility.ToHtmlStringRGB(c));
     }
@@ -943,6 +1145,98 @@ public class HandsRig : MonoBehaviour
         if (g == want) return;
         want = g;
         Apply(g, false);
+    }
+
+    // HAND THE RIG A WEAPON TO HOLD. gripLocal and foreLocal are the weapon's own grip and fore-end points,
+    // in the weapon's space - the same numbers the game already uses to place the hands on it. The weapon's
+    // +Z is its bore (Models.FitGun puts the model's barrel there), so the aim of the weapon is the aim of
+    // the arms and nothing has to be told which way the gun points.
+    public bool HoldWeapon(Transform weaponRoot, Vector3 gripLocal, Vector3 foreLocal)
+    {
+        if (!ready || weaponRoot == null || rifleBody == null || handBoneR == null)
+        {
+            Warn("HANDS: cannot hold " + (weaponRoot != null ? weaponRoot.name : "null") + " - rig " + ready
+                + ", rifle bone " + (rifleBody != null) + ", right hand " + (handBoneR != null));
+            return false;
+        }
+        // called every frame by the game, so the steady state is a no-op: only the grip point can move
+        // under it, and that is the one thing worth refreshing
+        if (heldRoot == weaponRoot) { heldGrip = gripLocal; heldFore = foreLocal; return true; }
+        // A FORE-END BEHIND THE GRIP IS NOT A FORE-END. The RPG-7's pack socket sits behind its own grip
+        // along the weapon's forward axis, so a support hand solved onto it is pulled back past the
+        // trigger and hangs under the tube; the game's own left-hand point inherits the same number. When
+        // the socket is not forward of the grip it is ignored and the fore-end is taken along the barrel.
+        if (Vector3.Dot(foreLocal - gripLocal, Vector3.forward) <= 0.02f)
+        {
+            Log("HANDS: fore-end socket " + foreLocal.ToString("F3") + " is not ahead of the grip "
+                + gripLocal.ToString("F3") + ", using a point along the barrel");
+            foreLocal = gripLocal + new Vector3(0f, 0.035f, 0.30f);
+        }
+        heldRoot = weaponRoot;
+        heldGrip = gripLocal;
+        heldFore = foreLocal;
+        // the AK this model carries is not the weapon in hand, and two weapons in one frame is the defect
+        // this whole change exists to end
+        SetModelRifle(false);
+        // the arms keep the viewmodel's scale; the weapon carries the same one (FpsGame sets it), so the
+        // hand and the grip are drawn at one size
+        transform.localScale = Vector3.one * biasScale;
+        if (upArmL != null && foreArmL != null && handBoneL != null) support = true;
+        AlignToWeapon(true);
+        Log("HANDS: holding " + weaponRoot.name + " at grip " + gripLocal.ToString("F3") + ", palm on the grip "
+            + (Vector3.Distance(handBoneR.position, weaponRoot.TransformPoint(gripLocal)) * 100f).ToString("F1") + " cm");
+        return true;
+    }
+
+    // back to the model's own rifle, for a weapon that has no model of its own (the code-built fallbacks)
+    public void ReleaseWeapon()
+    {
+        if (heldRoot == null) return;
+        heldRoot = null;
+        SetModelRifle(true);
+        transform.localScale = Vector3.one * biasScale;
+        Log("HANDS: weapon released, the model's own rifle is drawn again");
+    }
+
+    // ONE SOLVE, EVERY FRAME. The rotation happens about the palm and only then is the palm slid onto the
+    // grip socket: the other order drags the hand off the grip by the whole rotation error, which on a
+    // reload clip is several centimetres, and that reads as the hand letting go of the gun.
+    void AlignToWeapon(bool instant)
+    {
+        if (heldRoot == null || rifleBody == null || handBoneR == null) return;
+        // the model's own barrel, measured from its mesh when the sights were bound; the bone pair is the
+        // fallback, and it is a shorter baseline so it is only used when the mesh measure is not there
+        Vector3 modelFwd = sightsBound ? rifleBody.TransformDirection(rifLocalFwd)
+                                       : (muzzleT != null ? muzzleT.position - rifleBody.position : rifleBody.forward);
+        Vector3 modelUp = sightsBound ? rifleBody.TransformDirection(rifLocalUp) : rifleBody.up;
+        if (modelFwd.sqrMagnitude < 1e-8f || modelUp.sqrMagnitude < 1e-8f) return;
+        Quaternion want = Quaternion.LookRotation(heldRoot.forward, heldRoot.up)
+                        * Quaternion.Inverse(Quaternion.LookRotation(modelFwd.normalized, modelUp.normalized));
+        float k = instant ? 1f : Mathf.Clamp01(1f - Mathf.Exp(-AlignRate * Mathf.Max(Time.deltaTime, 0.016f)));
+        Quaternion r = Quaternion.Slerp(Quaternion.identity, want, k);
+        Vector3 pivot = handBoneR.position;
+        transform.rotation = r * transform.rotation;
+        transform.position = pivot + r * (transform.position - pivot);
+        // then the palm goes onto the grip, measured again after the rotation
+        transform.position += heldRoot.TransformPoint(heldGrip) - handBoneR.position;
+        // THE NUMBERS, IN THE LOG. Two lines a second for the first eight seconds and then the worst case
+        // for the rest of the run, so a capture answers "is the hand on the grip" with a distance in
+        // centimetres and an angle in degrees instead of an opinion about a picture.
+        float cm = Vector3.Distance(handBoneR.position, heldRoot.TransformPoint(heldGrip)) * 100f;
+        // the two BORES, not the two bones: a bone's own axes are whatever the artist's exporter left, so
+        // the angle between the bones says nothing. The angle between the barrel directions is the number
+        // that decides whether the weapon points where the arms point.
+        float deg = Vector3.Angle(rifleBody.TransformDirection(rifLocalFwd), heldRoot.forward);
+        if (cm > alignWorstCm) alignWorstCm = cm;
+        if (deg > alignWorstDeg) alignWorstDeg = deg;
+        alignLogT -= Time.deltaTime;
+        if (instant || alignLogT <= 0f)
+        {
+            alignLogT = 0.5f;
+            Log("HANDS: hold " + heldRoot.name + " palm-to-grip " + cm.ToString("F2") + " cm, bore off "
+                + deg.ToString("F1") + " deg (worst " + alignWorstCm.ToString("F1") + " cm / "
+                + alignWorstDeg.ToString("F1") + " deg)");
+        }
     }
 
     // the nominal pose SetAim hands to Place on the frames Place owns the transform, and the depth probe's
@@ -988,6 +1282,8 @@ public class HandsRig : MonoBehaviour
 
     public void DrivePose(float dt, float walk01, float phase01, float reload01, float run01)
     {
+        // the motion layer reads these whether or not the old pose stack runs
+        mtWalk = walk01; mtPhase = phase01; mtReload = reload01; mtRun = run01;
         if (want != Grip.Rifle) { rIdle = 1f; rWalk = 0f; rRun = 0f; rReload = -1f; return; }
         if (poseAnim != null && poseAnim.ok) poseAnim.Pose(dt, aim, walk01, phase01);
         // idle, walk and run cross faded by how fast we are moving, and a reload overrides all three
@@ -999,25 +1295,32 @@ public class HandsRig : MonoBehaviour
     // rest nothing moves and the arm's world pose is exactly what the model was authored with.
     static Transform[] Chain(Transform arm, string side)
     {
-        var names = new string[] { "Hips", "Spine", "Spine1", "Spine2", "Neck", "Shoulder" };
+        // THE COUNT COMES FROM THE RETARGET, NOT FROM A COPY OF IT. This built six nodes and the retarget
+        // asks for seven, so the length test failed and the whole arm animation was off with "the torso
+        // chain is missing". One number, one owner: HandsRetarget.TorsoCount.
+        var names = new string[] { "Hips", "Spine", "Spine1", "Spine2", "Neck", "Shoulder", "ShoulderEnd" };
         if (arm == null) return null;
-        var made = new Transform[names.Length];
+        int n = HandsRetarget.TorsoCount;
+        var made = new Transform[n];
         Transform cur = arm.parent;
-        for (int i = 0; i < names.Length; i++)
+        for (int i = 0; i < n; i++)
         {
-            var g = new GameObject("Torso" + names[i] + "_" + side);
+            var g = new GameObject("Torso" + names[Mathf.Min(i, names.Length - 1)] + "_" + side);
             g.transform.SetParent(cur, false);
             made[i] = g.transform;
             cur = g.transform;
         }
         arm.SetParent(cur, true);   // keep the arm exactly where it was
-        Log("HANDS: torso chain " + names.Length + " nodes above " + arm.name + " (" + side + ")");
+        Log("HANDS: torso chain " + n + " nodes above " + arm.name + " (" + side + "), the retarget asks for " + HandsRetarget.TorsoCount);
         return made;
     }
 
     public void Fire()
     {
+        // every shot kicks the rig back along its own axis and the spring brings it home
+        recoilV += 1.35f;
         if (retarget != null && retarget.ok) retarget.Fire();
+        procKick = Mathf.Min(1f, procKick + 0.9f);
     }
 
     // the gltf node names all carry an index suffix (PBody_058), so match on the stem
@@ -1041,6 +1344,12 @@ public class HandsRig : MonoBehaviour
     {
         if (!ready) return;
         aim = Mathf.Clamp01(a);
+        mtAim = aim;
+        // WHILE HOLDING A WEAPON THIS METHOD WRITES NOTHING ELSE. The weapon is what moves the viewmodel
+        // now - its sway, its kick and its aim are the game's, already tuned - so the rig's own pose table
+        // and view scale would be a second writer on the same transform, and its scale would size the arms
+        // against the weapon instead of with it.
+        if (heldRoot != null) return;
         poseNominalValid = false;      // only the rifle branch below may hand Place a nominal pose this frame
         vmScale = Mathf.Clamp(viewK, 0.2f, 1.3f);
         // THE DISTANCE COUNTS TOO. The view factor keeps the size right only while the rifle stays the same
@@ -1157,8 +1466,21 @@ public class HandsRig : MonoBehaviour
         if (Mathf.Abs(roll) > PlaceDeadDeg)
         {
             Vector3 pivot = rifleBody.position;
+            // DAMPED, AND THAT IS THE MEASURED ANSWER. Applying it in full was tried: the log then read
+            // -159.9, 35.0, -79.4 and 151.8 degrees on consecutive frames, because the correction turns the
+            // rig by the angle measured in the frame before and the rifle follows the hand it hangs from, so
+            // a full correction overshoots past the target and back. A slerp walks toward the target instead.
             transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.AngleAxis(-roll, camT.forward) * transform.rotation, pk);
             transform.position += pivot - rifleBody.position;
+            // AND THE RESIDUAL IS MEASURED. A correction that cannot hold means the up axis is wrong, which is
+            // a different fix from a correction that is merely slow; this line tells them apart.
+            Vector3 upAfter = camT.InverseTransformDirection(rifleBody.TransformDirection(rifLocalUp));
+            float after = Mathf.Atan2(upAfter.x, upAfter.y) * Mathf.Rad2Deg;
+            if (Mathf.Abs(after) > 2f && rollLogged < 4)
+            {
+                rollLogged++;
+                Log("HANDS: roll after the full correction is still " + after.ToString("F1") + " deg (was " + roll.ToString("F1") + "), the rifle up axis may be the wrong one");
+            }
         }
         // 3. the rear sight on the eye line for this aim: hip low and right, ADS on the centre line
         Vector3 target = Vector3.Lerp(HipSight, AdsSight, aim);
@@ -1207,9 +1529,49 @@ public class HandsRig : MonoBehaviour
         }
     }
 
+    // The always-available pose. Small on purpose: it must read as a weapon that is held by a person,
+    // not as a camera on a spring, and it is added on top of whatever the clips are doing, so a build
+    // where the retarget does bind still gets the bob and the kick.
+    float procT, procKick;
+    void ProceduralPose()
+    {
+        if (procNode == null) return;
+        float dt = Time.deltaTime;
+        if (dt <= 0f) dt = 0.016f;
+        procT += dt;
+        float speed = Mathf.Clamp01(Mathf.Max(rWalk, rRun));
+        float stride = procT * Mathf.Lerp(1.5f, 8.0f, speed) * Mathf.PI * 2f;
+        // at rest only the breath; moving, a stride bob twice per cycle and a roll once per stride
+        float bobY = Mathf.Sin(stride * 2f) * (0.0012f + 0.011f * speed);
+        float bobX = Mathf.Sin(stride) * (0.0006f + 0.008f * speed);
+        float roll = Mathf.Sin(stride) * (0.5f + 3.4f * speed);
+        // a reload drops the weapon and brings it back up over the reload's own progress
+        float dip = 0f, dipRoll = 0f;
+        if (rReload >= 0f)
+        {
+            float arc = Mathf.Sin(Mathf.Clamp01(rReload) * Mathf.PI);
+            dip = -0.030f * arc; dipRoll = 14f * arc;
+        }
+        procKick = Mathf.Lerp(procKick, 0f, 1f - Mathf.Exp(-16f * dt));
+        procNode.localPosition = new Vector3(bobX, bobY + dip, -procKick * 0.012f);
+        procNode.localRotation = Quaternion.Euler(-procKick * 2.2f, 0f, roll + dipRoll);
+    }
+
     void LateUpdate()
     {
         if (!ready) return;
+        if (RigTestMode)
+        {
+            // the scale first, because the sight it aims with is a child of that scale; then the aim pose;
+            // then the motion layer, which adds its bob and kick on top of whatever pose is already there
+            FovCompensate();
+            AdsPlace();
+            RunCarry();
+            MotionLayer(Time.deltaTime);
+            TickOneShots(Time.deltaTime);
+            TickLocomotion();
+            return;
+        }
         // the drawn size can only be measured after the mesh has been skinned once, so it is measured a
         // frame in and then three more times in case the first measurement landed before the pose settled.
         // Each pass divides out every scale above the model, so a pass that finds the size already right
@@ -1217,7 +1579,17 @@ public class HandsRig : MonoBehaviour
         if (sizeChecks < 4 && ++framesSeen > 1) { framesSeen = 0; sizeChecks++; sizeChecked = sizeChecks >= 4; CheckDrawnSize(); }
         // the arms first, so the rifle they hold is where it really is before the sights are lined up
         if (retarget != null && retarget.ok) retarget.Tick(Time.deltaTime, rIdle, rWalk, rRun, rReload);
-        if (want == Grip.Rifle && sightsBound) Place();
+        // IF THE RETARGET DID NOT BIND, SOMETHING STILL HAS TO MOVE THE ARMS. The clips and the Mixamo
+        // retarget are two paths that can fail silently on a skeleton they do not recognise, and when
+        // both do, the viewmodel stands still in the frame, which is exactly what he saw. This pose is
+        // made by the rig itself and cannot fail to bind: it needs no clip and no bone name, it moves
+        // the node the whole model hangs from. Breathing at rest, a stride bob and roll while moving, a
+        // kick when the rifle fires, and a dip through the reload.
+        ProceduralPose();
+        // the socket rig, when it is holding the game's own weapon, aligns to that weapon's grip and bore;
+        // otherwise the model's own rifle is placed against the sights
+        if (heldRoot != null) AlignToWeapon(false);
+        else if (want == Grip.Rifle && sightsBound) Place();
         // (the placement is Place(), called above, so nothing here has to move the rig)
         if (support && upArmL != null && foreArmL != null && handBoneL != null)
         {
@@ -1225,13 +1597,46 @@ public class HandsRig : MonoBehaviour
                                     : handBoneL.position + Vector3.down * 0.5f;
             Vector3 at = supportAt;
             // the rifle's own grip point, carried with the rifle, when this rig is holding it
-            if (supportAuthored && supportLocalOk && rifleBody != null) at = rifleBody.TransformPoint(supportLocal);
-            TwoBone(upArmL, foreArmL, handBoneL, at, pole);
+            if (heldRoot != null) at = heldRoot.TransformPoint(heldFore);
+            // AND IF THE ARM CANNOT GET THERE, THE CLIP'S OWN POSE STANDS. A fore-end further out than
+            // the arm is long does not bend the hand onto the weapon: TwoBone straightens the arm and the
+            // hand floats beside the gun, which reads as a hand holding nothing. The idle clip was authored
+            // with a hand on a rifle's foregrip, and since the rig is aligned to the weapon's grip and bore,
+            // that pose is already a plausible hold on anything rifle-shaped. So the solve only runs when
+            // the fore-end is inside the arm's reach, and otherwise nothing moves the arm at all.
+            bool reachable = true;
+            if (heldRoot != null && upArmL != null && foreArmL != null)
+            {
+                float reach = (Vector3.Distance(upArmL.position, foreArmL.position)
+                             + Vector3.Distance(foreArmL.position, handBoneL.position)) * 0.95f;
+                float need = Vector3.Distance(upArmL.position, at);
+                reachable = need <= reach;
+                if (!reachable && supportLogT <= 0f)
+                {
+                    supportLogT = 1f;
+                    Log("HANDS: fore-end " + (need * 100f).ToString("F1") + " cm from the shoulder, the arm reaches "
+                        + (reach * 100f).ToString("F1") + " cm - the clip's own grip stands");
+                }
+            }
+            if (reachable) TwoBone(upArmL, foreArmL, handBoneL, at, pole);
             // and the wrist is turned the way the artist had it in the bind pose, in the rifle's own frame.
             // TwoBone only moves the hand to the grip point; without this the hand can arrive at the right
             // place facing the wrong way, which is a hand lying against the foregrip instead of holding it.
-            if (supportAuthored && handInRifleOk && rifleBody != null)
+            if (reachable && (supportAuthored || heldRoot != null) && handInRifleOk && rifleBody != null)
                 handBoneL.rotation = rifleBody.rotation * handInRifle;
+            // HOW FAR THE SUPPORT HAND LANDED FROM THE FORE-END. An arm that cannot reach a long weapon's
+            // handguard straightens and stops short, and that is a number, not an opinion about a picture.
+            if (heldRoot != null && reachable)
+            {
+                supportLogT -= Time.deltaTime;
+                if (supportLogT <= 0f)
+                {
+                    supportLogT = 1f;
+                    Log("HANDS: support hand " + (Vector3.Distance(handBoneL.position, at) * 100f).ToString("F1")
+                        + " cm from the fore-end (reach " + ((Vector3.Distance(upArmL.position, foreArmL.position)
+                        + Vector3.Distance(foreArmL.position, handBoneL.position)) * 100f).ToString("F1") + " cm)");
+                }
+            }
         }
         if (backT > 0f)
         {
@@ -1259,8 +1664,206 @@ public class HandsRig : MonoBehaviour
     // that made every rifle the same wrong length.
     const float RifleLen = 0.94f;
 
+    // ---- THE RIFLE IS HELD WHILE HE RUNS, NOT RAISED ----
+    // The model's own run clip lifts the weapon toward the lens, which is what he saw and did not want: he
+    // asked for it held low and level across the body while he runs. This measures where the rear sight
+    // sits while he stands, and while he runs it takes back however far the clip has lifted it. The clip
+    // still moves the arms and the weapon still rides; it rides at carry height instead of climbing.
+    float idleSightY = float.NaN;
+    bool runCarryLogged;
+    void RunCarry()
+    {
+        if (!sightsBound || rifleBody == null || camT == null) return;
+        float sightY = camT.InverseTransformPoint(rifleBody.TransformPoint(rearLocal)).y;
+        float run = Mathf.Clamp01(mtRun), a = Mathf.Clamp01(aim);
+        if (run < 0.05f && a < 0.05f)
+        {
+            // the reference, followed rather than frozen: the idle clip breathes, and the carry height
+            // has to be the height of the pose that is actually on screen
+            idleSightY = float.IsNaN(idleSightY) ? sightY : Mathf.Lerp(idleSightY, sightY, 1f - Mathf.Exp(-6f * Time.deltaTime));
+            return;
+        }
+        if (float.IsNaN(idleSightY) || a > 0.05f) return;
+        float lift = sightY - idleSightY;
+        if (lift <= 0f) return;                 // the clip is not lifting it, so there is nothing to take back
+        transform.position -= camT.up * (lift * run);
+        if (!runCarryLogged && run > 0.9f)
+        {
+            runCarryLogged = true;
+            Log("HANDS: run carry holds the sight at " + idleSightY.ToString("F3") + " m, the clip lifted it by "
+                + (lift * 100f).ToString("F1") + " cm and that is taken back while he runs");
+        }
+    }
+
+    // ---- THE AIM POSE IN THE RIG TEST RIG ----
+    // The rig test rig never ran Place(): its LateUpdate returned before the align block, so the aim slider
+    // moved the field of view and the rig's scale and left the rifle at the hip. That is what "ADS does not
+    // look through the sights" was: the view zoomed in on a rifle still held at his waist.
+    // This is a pure function of the base pose, not a running total. Every frame it starts from the base the
+    // rig test captured, measures where the rifle actually is, and applies as much of the correction toward
+    // the sight line as the aim is worth. Nothing accumulates, so half a pull of the aim gives half the
+    // correction, and there is no feedback loop to buzz at the frame rate.
+    float hipRearZ = -1f, hipRearX, hipRearY;
+    bool adsNoSightsLogged, adsLogged2;
+    void AdsPlace()
+    {
+        if (!rigBaseReady || rifleBody == null || camT == null) return;
+        // the base first, every frame: the measurement below is of the rig as the clips posed it, not of
+        // last frame's correction
+        transform.localPosition = rigBasePos;
+        transform.localRotation = rigBaseRot;
+        // the world rotation that base actually is, read off the transform rather than rebuilt from the
+        // camera: whatever the rig is parented to, this is the pose the corrections start from
+        Quaternion baseWorld = transform.rotation;
+        if (!sightsBound)
+        {
+            if (!adsNoSightsLogged) { adsNoSightsLogged = true; Log("HANDS: ADS off, the sights never bound so there is no sight line to aim down"); }
+            return;
+        }
+        float a = Mathf.Clamp01(aim);
+        Vector3 rearHip = camT.InverseTransformPoint(rifleBody.TransformPoint(rearLocal));
+        if (a < 0.05f)
+        {
+            // the hip numbers are followed, not frozen: the clip poses the rifle every frame, and the aim
+            // pose has to be measured against the pose that is really on screen
+            float k = 1f - Mathf.Exp(-6f * Time.deltaTime);
+            if (hipRearZ < 0f) { hipRearZ = rearHip.z; hipRearX = rearHip.x; hipRearY = rearHip.y; }
+            else
+            {
+                hipRearZ = Mathf.Lerp(hipRearZ, rearHip.z, k);
+                hipRearX = Mathf.Lerp(hipRearX, rearHip.x, k);
+                hipRearY = Mathf.Lerp(hipRearY, rearHip.y, k);
+            }
+        }
+        // a build that starts already aiming never sees the hip, so the first frame seeds the numbers from
+        // wherever the rifle is instead of leaving the aim pose waiting for a hip pose that never comes
+        if (hipRearZ < 0f) { hipRearZ = Mathf.Max(0.05f, rearHip.z); hipRearX = rearHip.x; hipRearY = rearHip.y; }
+        if (a <= 0.002f) return;
+        // THE AIM DISTANCE IS A RATIO OF THIS RIG'S OWN, NOT A COPIED NUMBER. The rebuilt rig's 0.24 m of
+        // 0.40 m belongs to a rig drawn at 0.35 scale; this one is drawn at whatever the model ships with,
+        // so the same ratio is applied to the distance this rig actually has.
+        float adsZ = Mathf.Clamp(hipRearZ * 0.6f, 0.14f, 0.9f);
+        Vector3 target = new Vector3(Mathf.Lerp(hipRearX, 0f, a), Mathf.Lerp(hipRearY, -0.004f, a),
+                                     Mathf.Lerp(hipRearZ, adsZ, a));
+        // 1. THE BORE ON THE CAMERA AXIS AND THE TOP SQUARE TO IT, as one exact rotation. Both sight points
+        // sit the same distance above the bore, so a bore on the camera axis puts the front post on the same
+        // line as the rear notch: that line is what looking through the sights means.
+        Quaternion turn = Quaternion.identity;
+        Vector3 bore = rifleBody.TransformDirection(rifLocalFwd);
+        float off = Vector3.Angle(bore, camT.forward);
+        if (off > 0.01f) turn = Quaternion.FromToRotation(bore, camT.forward);
+        Vector3 upCam = camT.InverseTransformDirection(turn * rifleBody.TransformDirection(rifLocalUp));
+        float roll = Mathf.Atan2(upCam.x, upCam.y) * Mathf.Rad2Deg;
+        if (Mathf.Abs(roll) > 0.01f) turn = Quaternion.AngleAxis(-roll, camT.forward) * turn;
+        // turned about the receiver, not about the rig origin, so the sight moves along an arc instead of
+        // being thrown sideways by a rotation about a point half a metre away
+        Vector3 pivot = rifleBody.position;
+        transform.rotation = Quaternion.Slerp(baseWorld, turn * baseWorld, a);
+        transform.position += pivot - rifleBody.position;
+        // 2. THE REAR SIGHT ON THE EYE LINE FOR THIS AIM
+        Vector3 now = camT.InverseTransformPoint(rifleBody.TransformPoint(rearLocal));
+        Vector3 err = camT.TransformVector(target - now);
+        Vector3 errCam = camT.InverseTransformVector(err);
+        errCam.z = Mathf.Clamp(errCam.z, -0.5f, 0.5f);   // the whole hip-to-sight move, never a runaway
+        err = camT.TransformVector(errCam);
+        if (err.magnitude > PlaceDeadM) transform.position += err;
+        // the numbers, once, so the next build answers "does it line up" with a measurement: the bore angle
+        // it had to correct, the rear sight it landed on against the one it aimed for, and where the front
+        // post ended up. A front post on the same camera-space y as the rear notch is a lined-up sight.
+        if (!adsLogged2 && a > 0.95f)
+        {
+            adsLogged2 = true;
+            Vector3 now2 = camT.InverseTransformPoint(rifleBody.TransformPoint(rearLocal));
+            Vector3 frontNow = camT.InverseTransformPoint(rifleBody.TransformPoint(frontLocal));
+            Log("HANDS: ADS placement, bore was " + off.ToString("F1") + " deg off the camera axis, rear sight at "
+                + now2.ToString("F3") + " (target " + target.ToString("F3") + "), front post at "
+                + frontNow.ToString("F3") + ", hip distance " + hipRearZ.ToString("F3") + " m, aim distance "
+                + adsZ.ToString("F3") + " m");
+        }
+    }
+
+    // THE ONE THING THE GAME ADDS TO THE RIG TEST RIG. Aiming narrows the camera's field of view and the
+    // model hangs under that camera, so without this the weapon grows on screen as the world zooms. It is one
+    // scale on the rig root, tan(fov/2)/tan(base/2), and it is not a re-rig: the model inside is untouched.
+    void FovCompensate()
+    {
+        var c = camT != null ? camT.GetComponent<Camera>() : null;
+        if (c == null) return;
+        float k = Mathf.Tan(c.fieldOfView * 0.5f * Mathf.Deg2Rad) / Mathf.Tan(baseFov * 0.5f * Mathf.Deg2Rad);
+        transform.localScale = Vector3.one * Mathf.Clamp(k, 0.2f, 1.3f);
+    }
+
+    // THE MOTION LAYER, ON THE ROOT AND NOWHERE ELSE. The rig test's model, weapon and scale are exactly as
+    // they are; this moves and turns the rig's own root around the pose it was aligned to, so nothing inside
+    // the model is rebuilt, re-posed or re-scaled by it.
+    // A one-shot is played and then left. Without this the reload state keeps looping, which is the reload
+    // that happened again and again in his hand.
+    void TickOneShots(float dt)
+    {
+        if (backT <= 0f) return;
+        backT -= dt;
+        if (backT > 0f || anim == null || string.IsNullOrEmpty(idleState)) return;
+        // hand the animator back to the locomotion, which picks the state his feet are in
+        locoState = null;
+    }
+
+    // THE HANDS MOVE WITH HIM. The model carries AK_Walk and AK_Run and the controller never had them, so the
+    // arms sat in the idle hold however fast he moved and only the rig root swayed - which is what read as
+    // fake. The state follows the same walk and run blends the game already passes in, and the change is a
+    // cross fade so it reads as a shift of weight rather than a cut.
+    void TickLocomotion()
+    {
+        if (anim == null || string.IsNullOrEmpty(idleState)) return;
+        if (backT > 0f) return;                    // a shot or a reload owns the animator until it ends
+        string want = mtRun > 0.5f ? "Run" : (mtWalk > 0.08f ? "Walk" : "Idle");
+        if (!anim.HasState(0, Animator.StringToHash(want))) want = idleState;
+        if (want == locoState) return;
+        locoState = want;
+        anim.CrossFade(want, 0.12f, 0, 0f);
+    }
+
+    void MotionLayer(float dt)
+    {
+        if (!rigBaseReady) return;
+        mtT += dt;
+        float walk = Mathf.Clamp01(mtWalk);
+        float run = Mathf.Clamp01(mtRun);
+        float idle = 1f - walk;
+        // bob: two steps per stride, up and down plus a little side to side
+        float amp = Mathf.Lerp(0.006f, 0.016f, run) * walk;
+        float ph = mtPhase * Mathf.PI * 2f;
+        // WITH THE AIM DOWN THE SAME MOTION IS DAMPED, NOT REMOVED: a sight that is perfectly still reads as
+        // a camera, and a sight that swings with the walk is not aimed. mtAim is the game's own aim amount.
+        float k0 = MotionScale * Mathf.Lerp(1f, 0.45f, Mathf.Clamp01(mtAim));
+        amp *= k0;
+        Vector3 bob = new Vector3(Mathf.Sin(ph) * amp * 0.55f, -Mathf.Abs(Mathf.Sin(ph)) * amp, 0f);
+        bobNow = bob.y;
+        // breathing at rest, small enough to read as life rather than as drift
+        float breath = Mathf.Sin(mtT * 1.55f) * 0.0022f * idle;
+        // recoil: a spring, so the kick comes back to rest instead of sticking
+        const float K = 210f, C = 21f;
+        recoilV += (-K * recoil - C * recoilV) * dt;
+        recoil += recoilV * dt;
+        // sway follows the aim change: the weapon lags the turn and catches up
+        float dAim = Mathf.Clamp(mtAim - lastSwayAim, -0.25f, 0.25f);
+        lastSwayAim = mtAim;
+        sway = Vector3.Lerp(sway, new Vector3(-dAim * 0.02f, -Mathf.Abs(dAim) * 0.008f, 0f), 1f - Mathf.Exp(-9f * dt));
+        // the reload dips the weapon out of the sight line and back
+        float dip = mtReload > 0f ? Mathf.Sin(Mathf.Clamp01(mtReload) * Mathf.PI) * 0.03f : 0f;
+        // ADDED ON TOP OF THE POSE THAT IS ALREADY THERE, not written from the base: AdsPlace puts the rig on
+        // the sight line before this runs, and writing rigBasePos here would throw that away every frame.
+        // With the aim down, the same sway and bob are damped rather than removed, so a held sight still reads
+        // as a weapon held by a man.
+        transform.localPosition += bob + sway * k0 + new Vector3(0f, (breath - dip) * k0, -recoil * 0.013f * k0);
+        transform.localRotation *= Quaternion.Euler(-recoil * 6.5f * k0, sway.x * 180f * k0, (sway.x * 260f + bob.x * 120f) * k0);
+    }
+
     void CheckDrawnSize()
     {
+        // MEASURED ONCE, THEN LOCKED. This ran four times and each run measured a different animated pose -
+        // 1.04, 1.09, 0.72 and 0.66 m for the same rifle in one second - so each correction undid the last
+        // and the weapon's size was decided by whichever frame happened to be last.
+        if (sizeLocked) return;
         var gunBody = LongestGun();
         if (gunBody == null) return;
         Bounds b = gunBody.bounds;
@@ -1271,7 +1874,19 @@ public class HandsRig : MonoBehaviour
         // already out of it, and it is the frame the normalisation factor acts in. What is left is the
         // model's own metres, the 100x nodes the gltf carries inside it included.
         if (scaleRoot == null) return;
-        Vector3 ls = scaleRoot.InverseTransformVector(b.size);
+        // THE MESH'S OWN BOX, NOT THE ANIMATED WORLD BOX. Renderer.bounds is the world AABB of the pose on
+        // this frame; sharedMesh.bounds is the mesh itself and does not move when a clip plays.
+        Vector3 meshSize = b.size;
+        Mesh gm = null;
+        var smrG = gunBody as SkinnedMeshRenderer;
+        if (smrG != null) gm = smrG.sharedMesh;
+        if (gm == null) { var mfG = gunBody.GetComponent<MeshFilter>(); if (mfG != null) gm = mfG.sharedMesh; }
+        if (gm != null)
+        {
+            var sv = gunBody.transform.lossyScale;
+            meshSize = Vector3.Scale(gm.bounds.size, new Vector3(Mathf.Abs(sv.x), Mathf.Abs(sv.y), Mathf.Abs(sv.z)));
+        }
+        Vector3 ls = scaleRoot.InverseTransformVector(meshSize);
         float modelLen = Mathf.Max(Mathf.Abs(ls.x), Mathf.Max(Mathf.Abs(ls.y), Mathf.Abs(ls.z)));
         if (modelLen < 0.02f)
         {
@@ -1286,11 +1901,12 @@ public class HandsRig : MonoBehaviour
         // is now scaled to.
         modelScale = Mathf.Clamp(RifleLen / modelLen, 0.0002f, 8f);
         WriteScale();          // the measured normalisation, through the one writer
+        sizeLocked = true;     // one measurement decides the size; nothing re-measures it after this
         sizeInfo = "LEN " + Short(gunBody.name) + " model " + modelLen.ToString("F2") + "m -> " + RifleLen.ToString("F2") + "m, rig x"
                  + rigK.ToString("F2") + ", scale " + modelScale.ToString("F4");
         Log("HANDS: drawn rifle (" + gunBody.name + ") " + drawn.ToString("F2") + " m in the world, rig scale " + rigK.ToString("F3")
             + ", so the model measures " + modelLen.ToString("F2") + " m, corrected to " + RifleLen.ToString("F2") + " m (model scale "
-            + modelScale.ToString("F4") + ")");
+            + modelScale.ToString("F4") + ", measured once and locked)");
     }
 
     // A texture from the model's own folder. The typed load is tried first and the untyped one after it,
@@ -1341,6 +1957,81 @@ public class HandsRig : MonoBehaviour
 
     // the AK mesh inside the rig is drawn only for the AK; every other weapon is the game's own
     public void SetModelRifle(bool on) { if (modelRifle == on) return; modelRifle = on; SetRifleVis(); }
+    // TRUE WHEN THE RIG IS HOLDING THE GAME'S OWN WEAPON. The game has to know: the weapon it hid last
+    // build is the one this rig is holding, and hiding it is what made the rifle disappear from the frame.
+    public bool HoldingWeapon { get { return heldRoot != null; } }
+    // THE GAME'S OWN WEAPON, MOUNTED IN THE MODEL'S HANDS. The arms are one rig and the animation is the
+    // arms', so any weapon can hang off the rifle bone and take the same Idle/Walk/Run/Shot/Reload. The mount
+    // is computed, not guessed: every weapon .glb in this project is authored in metres with the bore on Z,
+    // the same convention as the rifle inside this model, so the centre of its bounds goes on the centre of
+    // the model rifle's bounds and the scale is the ratio between the two spaces.
+    public Transform RifleBone { get { return rifleBody; } }
+    public bool WeaponMounted { get { return mountedWeapon != null; } }
+    public string MountInfo { get { return mountInfo; } }
+    Transform mountedWeapon;
+    string mountInfo = "-";
+
+    public bool MountWeapon(Transform w)
+    {
+        if (rifleBody == null || w == null) return false;
+        // the model rifle's own bounds in the bone's space, measured once
+        if (!rifleBoxDone)
+        {
+            var gun = LongestGun();
+            if (gun != null)
+            {
+                Bounds b = gun.bounds;
+                rifleCentre = rifleBody.InverseTransformPoint(b.center);
+                rifleBoxDone = true;
+            }
+        }
+        // the weapon's own bounds in its own space
+        var rs = w.GetComponentsInChildren<Renderer>(true);
+        if (rs.Length == 0) return false;
+        Bounds wb = rs[0].bounds;
+        for (int i = 1; i < rs.Length; i++) if (rs[i] != null) wb.Encapsulate(rs[i].bounds);
+        Vector3 wcLocal = w.InverseTransformPoint(wb.center);
+        float s = rifleBody.lossyScale.x > 1e-4f ? 1f / rifleBody.lossyScale.x : 1f;
+        w.SetParent(rifleBody, false);
+        w.localRotation = Quaternion.identity;
+        w.localScale = Vector3.one * s;
+        w.localPosition = rifleCentre - wcLocal * s;
+        mountedWeapon = w;
+        SetModelRifle(false);
+        mountInfo = "MOUNT " + w.name + " scale " + s.ToString("F3") + " off " + w.localPosition.ToString("F3");
+        Log("HANDS: " + mountInfo + " (the weapon hangs off " + rifleBody.name + ", the model's own rifle is off)");
+        return true;
+    }
+
+    public void UnmountWeapon()
+    {
+        if (mountedWeapon == null) return;
+        mountedWeapon.SetParent(null, true);
+        mountedWeapon = null;
+        mountInfo = "-";
+        SetModelRifle(true);
+    }
+
+    Vector3 rifleCentre; bool rifleBoxDone;
+
+    // THROUGH THE GLASS. With a scope on, the optic is a model standing in front of the camera and the
+    // scope overlay is drawn behind it, so what the player saw was the outside of his own rifle and its
+    // scope tube instead of the glass. While the scope is up the whole rig leaves the frame: glass,
+    // reticle, and nothing else. Coming back, the rifle's own visibility is decided by the same rule as
+    // always (SetRifleVis), so a weapon that does not draw the model's rifle does not get it back here.
+    bool scopeHidden;
+    public void SetScopeHidden(bool on)
+    {
+        if (scopeHidden == on) return;
+        scopeHidden = on;
+        // the model instance is a local in Setup; its root is the field this class keeps
+        if (modelRenderers == null && root != null) modelRenderers = root.GetComponentsInChildren<Renderer>(true);
+        if (modelRenderers == null) return;
+        for (int i = 0; i < modelRenderers.Length; i++)
+            if (modelRenderers[i] != null) modelRenderers[i].enabled = !on;
+        if (!on) SetRifleVis();
+        Log("HANDS: scope view " + (on ? "on, the rig is out of the frame" : "off, the rig is back"));
+    }
 
     void SetRifleVis()
     {
@@ -1403,13 +2094,32 @@ public class HandsRig : MonoBehaviour
     public void Shoot()
     {
         if (anim == null || anim.runtimeAnimatorController == null) return;
+        if (!anim.HasState(0, Animator.StringToHash("Shoot")))
+        {
+            if (clipMissLogged < 2) { clipMissLogged += 2; Log("HANDS: the model's controller has no Shoot state, the shot is the motion layer's recoil only"); }
+            return;
+        }
         anim.Play("Shoot", 0, 0f);
         backT = shootLen;
+    }
+
+    // the model carries AK_Draw and the weapon change plays it, so a swap is not a teleport
+    public void Draw()
+    {
+        if (anim == null || anim.runtimeAnimatorController == null) return;
+        if (!anim.HasState(0, Animator.StringToHash("Draw"))) return;
+        anim.Play("Draw", 0, 0f);
+        backT = 0.65f;
     }
 
     public void Reload()
     {
         if (anim == null || anim.runtimeAnimatorController == null) return;
+        if (!anim.HasState(0, Animator.StringToHash("Reload")))
+        {
+            if (clipMissLogged < 1) { clipMissLogged++; Log("HANDS: the model's controller has no Reload state, the reload is the motion layer's dip only"); }
+            return;
+        }
         anim.Play("Reload", 0, 0f);
         backT = reloadLen;
     }

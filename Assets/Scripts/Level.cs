@@ -8,9 +8,16 @@ using UnityEngine;
 // is four lanes and a handful of stalls, and it was the first thing he saw and did not like.
 public static class Level
 {
-    public const int Market = 7;   // the souq: still in the picker, no longer the opener
-    public const int District = 13;   // the neighbourhood: the map the demo build opens on
-    public static int Index = District;
+    public const int Market = 7;   // the souq
+    public const int District = 13;   // the neighbourhood
+    public const int Street = 1;   // the corridor from the video
+    // THE STREET OPENS THE GAME: it is chapter one of the campaign (Maps.Campaign, story order), and
+    // the story starts with him already running, so the map he lands on has to be that one.
+    // RIGTEST used to open every build while the model was being tested in it. It is the rig room and
+    // his rule is that it never appears in a build he runs, so nothing opens on it any more: the map
+    // stays in Maps.All, and the rig test is reached by the editor and by MapStats, not by the phone.
+    public const int RigTestEnv = 14;
+    public static int Index = Street;
 
     public static int Count { get { return Maps.Count; } }
     public static string Name { get { return Maps.Name(Index); } }
@@ -44,7 +51,22 @@ public static class Level
         // exist yet is a shot filmed from the player's head.
         Campaign.EnsureAnchors();
         int ch = Campaign.ChapterForMap(Index);
-        if (ch >= 0) Blackout.Cinematics.CinemaHooks.PlayChapterOnce(Campaign.All[ch].id);
+        // CHAPTER ONE OPENS IN THE WALK MODE. The camera does not move and the look stick stays his; the
+        // sequence only times the radio and ramps control back. Every other chapter keeps the old call.
+        // The frame that does move the camera plays first, and both return false when their JSON or stage
+        // data is missing, which means no sequence rather than an exception.
+        bool cine = false;
+        if (ch >= 0)
+        {
+            string id = Campaign.All[ch].id;
+            if (ch == 0)
+            {
+                try { Blackout.Cinematics.CutscenePlayer.Play("frame_anchor"); } catch (System.Exception e) { Debug.LogWarning("CINE frame_anchor: " + e.Message); }
+                try { cine = Blackout.Cinematics.WalkDirector.Play("walk_ch1_entry"); } catch (System.Exception e) { Debug.LogWarning("CINE walk_ch1_entry: " + e.Message); }
+                Debug.Log("CINE: chapter one opening, walk mode " + (cine ? "started" : "not started"));
+            }
+            if (!cine) Blackout.Cinematics.CinemaHooks.PlayChapterOnce(Campaign.All[ch].id);
+        }
         return go;
     }
 }
