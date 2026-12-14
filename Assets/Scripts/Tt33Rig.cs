@@ -37,6 +37,10 @@ public class Tt33Rig : MonoBehaviour
     // how far in front of the eye the rear sight sits when the sights are up: the eye relief of a
     // view model, not of a real pistol held at arm's length
     const float EyeRelief = 0.20f;
+    // WHERE THE PISTOL IS DRAWN. The package framed its own camera 6 cm behind the slide, inside the near
+    // clip, so the weapon was invisible. 0.38 m from the eye is the distance the rifle's own hip pose uses
+    // and it keeps the sights readable.
+    const float ViewDist = 0.38f;
     Animator anim;
     PlayableGraph graph;
     AnimationMixerPlayable mix;
@@ -129,6 +133,27 @@ public class Tt33Rig : MonoBehaviour
             Vector3 offLocal = p.InverseTransformPoint(camNode.position);
             p.rotation = cam.rotation * Quaternion.Inverse(camNode.rotation);
             p.position = cam.position - p.rotation * offLocal;
+            // AND OUT OF THE LENS. The package's own camera node sits about 6 cm behind the slide, which is
+            // inside the camera's 5 cm near clip, so the whole pistol was clipped away and the player
+            // holding it saw no weapon at all - the thing he reported. The rig is pushed back along the
+            // camera axis until the model's own bounds centre is ViewDist from the eye, so the distance is
+            // measured from what is drawn, not assumed.
+            var rs0 = inst.GetComponentsInChildren<Renderer>(true);
+            bool any0 = false; Bounds b0 = new Bounds();
+            for (int i0 = 0; i0 < rs0.Length; i0++)
+            {
+                if (rs0[i0] == null) continue;
+                if (!any0) { b0 = rs0[i0].bounds; any0 = true; } else b0.Encapsulate(rs0[i0].bounds);
+            }
+            if (any0)
+            {
+                float dist0 = Vector3.Dot(b0.center - cam.position, cam.forward);
+                float push = ViewDist - dist0;
+                p.position += cam.forward * push;
+                Debug.Log("TT33: viewmodel distance was " + dist0.ToString("F3") + " m, pushed "
+                          + push.ToString("F3") + " m to " + ViewDist.ToString("F2") + " m (near clip "
+                          + cam.nearClipPlane.ToString("F2") + ")");
+            }
         }
         anim = inst.GetComponentInChildren<Animator>();
         if (anim == null) anim = inst.AddComponent<Animator>();

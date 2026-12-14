@@ -104,6 +104,8 @@ jobs:
               fi
               mkdir -p Builds/shots && cp Shots/walk/hand.png Builds/shots/hand.png 2>/dev/null || true
               cp Shots/walk/f0000.png Builds/shots/first.png 2>/dev/null || true
+              # the four measured stills: two weapons, hip and aimed, from the same build
+              for f in pistol_hip pistol_ads rifle_hip rifle_ads; do cp "Shots/walk/$f.png" "Builds/shots/$f.png" 2>/dev/null || true; done
               ls -la Builds Builds/shots || true
             '
 

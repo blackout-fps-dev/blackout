@@ -806,6 +806,39 @@ public static class ShotCapture
         catch (System.Exception e) { Debug.LogWarning("CITY: failed " + One(e)); }
     }
 
+    // WHAT THE VIEWMODEL IS, IN METRES, AT THIS INSTANT. The camera's field of view, then every renderer
+    // under the hands rig and under the pistol rig with its drawn size, distance and whether the camera can
+    // see it. His report is that the weapon is missing and that it grows when he aims; this is the number
+    // that answers both without anyone judging a picture by eye.
+    static void MeasureViewmodel(string tag, Camera cam)
+    {
+        try
+        {
+            var planes = GeometryUtility.CalculateFrustumPlanes(cam);
+            Debug.Log("VM " + tag + " fov=" + cam.fieldOfView.ToString("F1"));
+            string[] rigs = { "HandsRig", "Tt33Rig" };
+            for (int i = 0; i < rigs.Length; i++)
+            {
+                var rig = cam.transform.Find(rigs[i]);
+                if (rig == null) { Debug.Log("VM " + tag + " no " + rigs[i]); continue; }
+                Debug.Log("VM " + tag + " " + rigs[i] + " active=" + rig.gameObject.activeInHierarchy
+                    + " scale=" + rig.lossyScale.ToString("F3"));
+                foreach (var r in rig.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (r == null) continue;
+                    var b = r.bounds;
+                    if (b.size.sqrMagnitude < 1e-8f) continue;
+                    Debug.Log("VM " + tag + " " + r.name + " on=" + r.enabled
+                        + " live=" + r.gameObject.activeInHierarchy
+                        + " size=" + b.size.ToString("F3")
+                        + " dist=" + Vector3.Distance(cam.transform.position, b.center).ToString("F3")
+                        + " inView=" + GeometryUtility.TestPlanesAABB(planes, b));
+                }
+            }
+        }
+        catch (System.Exception e) { Debug.LogWarning("VM " + tag + " failed " + e.Message); }
+    }
+
     static void CityShot(Camera cam, GameObject camGo, string name, Vector3 pos, float yaw)
     {
         camGo.transform.position = pos;
@@ -950,73 +983,40 @@ public static class ShotCapture
         game.CapInput(false, false, 0f, false);
         Debug.Log("SHOTS: walk wrote " + written + " frames at " + FPS + " fps on " + Level.Name);
 
-        // THE HAND STILL. Same build, same map, same night, the camera turned down at the arms and the
-        // weapon. If the extra hand is still there it is in this picture, because this is where it lives.
-        // the pose is set the way the video pass sets it, because CapLook alone left the pitch where the
-        // walking left it and the still came back looking at the street instead of at his hands
-        game.CapInput(true, false, 0f, false);
-        foreach (var f in Frames(6)) yield return null;
-        game.CapPose(game.CapPlayerPos, yaw0, -55f, 0f);
-        foreach (var f in Frames(12)) yield return null;
-        // MEASURE THE VIEWMODEL, do not guess at it. Every renderer under the rig, at the exact pose of
-        // the still below: whether it is on, how big it is in metres, how far it is from the camera and
-        // whether the camera can see it at all. The still on its own showed a brown mass and no hand, so
-        // the next run has to say what that mass is instead of leaving it to the eye.
-        try
+        // FOUR STILLS, TWO WEAPONS, TWO POSES. The report from the phone is that the weapon is missing and
+        // that it grows when he aims. Both are answered by a picture and by the drawn size in metres at each
+        // pose, from the same build on the same street: pistol hip, pistol aimed, rifle hip, rifle aimed.
+        // The pistol is first because it is the weapon the mission opens with.
+        string[] wname = { "pistol", "rifle" };
+        int[] widx = { 1, 0 };
+        for (int wi = 0; wi < 2; wi++)
         {
-            var hands = cam.transform.Find("HandsRig");
-            if (hands == null) Debug.LogWarning("SHOTS: no HandsRig under " + cam.transform.name);
-            else
+            try { game.CapWeapon(widx[wi]); } catch (System.Exception e) { Debug.LogWarning("SHOTS: weapon " + wname[wi] + " failed " + One(e)); }
+            foreach (var f in Frames(16)) yield return null;
+            for (int pi = 0; pi < 2; pi++)
             {
-                var planes = GeometryUtility.CalculateFrustumPlanes(cam);
-                int seen = 0;
-                foreach (var r in hands.GetComponentsInChildren<Renderer>(true))
+                float ads = pi == 0 ? 0f : 1f;
+                string tag = wname[wi] + (pi == 0 ? " hip" : " ads");
+                game.CapInput(true, false, ads, false);
+                game.CapPose(game.CapPlayerPos, yaw0, -6f, ads);
+                foreach (var f in Frames(18)) yield return null;
+                MeasureViewmodel(tag, cam);
+                try
                 {
-                    seen++;
-                    var b = r.bounds;
-                    Debug.Log("VMBOX " + r.name + " on=" + r.enabled + " live=" + r.gameObject.activeInHierarchy
-                        + " size=" + b.size.ToString("F3") + " centre=" + b.center.ToString("F2")
-                        + " dist=" + Vector3.Distance(cam.transform.position, b.center).ToString("F2")
-                        + " inView=" + GeometryUtility.TestPlanesAABB(planes, b)
-                        + " scale=" + r.transform.lossyScale.ToString("F3"));
+                    cam.targetTexture = rt;
+                    cam.Render();
+                    RenderTexture.active = rt;
+                    tex.ReadPixels(new Rect(0, 0, CW, CH), 0, 0);
+                    tex.Apply();
+                    cam.targetTexture = null;
+                    RenderTexture.active = null;
+                    File.WriteAllBytes("Shots/walk/" + wname[wi] + (pi == 0 ? "_hip" : "_ads") + ".png", tex.EncodeToPNG());
+                    Debug.Log("SHOTS: " + tag + " still written on " + Level.Name);
                 }
-                Debug.Log("VMBOX " + seen + " renderer(s) under the rig, rig scale "
-                    + hands.lossyScale.ToString("F3") + ", cam fov " + cam.fieldOfView.ToString("F1")
-                    + ", near " + cam.nearClipPlane.ToString("F2"));
+                catch (System.Exception e) { Debug.LogWarning("SHOTS: " + tag + " still failed " + e.Message); }
             }
         }
-        catch (System.Exception e) { Debug.LogWarning("SHOTS: viewmodel measure failed " + e.Message); }
-        try
-        {
-            cam.targetTexture = rt;
-            cam.Render();
-            RenderTexture.active = rt;
-            tex.ReadPixels(new Rect(0, 0, CW, CH), 0, 0);
-            tex.Apply();
-            cam.targetTexture = null;
-            RenderTexture.active = null;
-            File.WriteAllBytes("Shots/walk/hand.png", tex.EncodeToPNG());
-            Debug.Log("SHOTS: hand still written on " + Level.Name);
-        }
-        catch (System.Exception e) { Debug.LogWarning("SHOTS: hand still failed " + e.Message); }
-
-        // AND THE SAME FRAME AT A NORMAL LOOK. A viewmodel you can only see by staring at your own feet
-        // is not a viewmodel in the game, so the capture keeps one still at the pitch a player walks with.
-        game.CapPose(game.CapPlayerPos, yaw0, -6f, 0f);
-        foreach (var f in Frames(8)) yield return null;
-        try
-        {
-            cam.targetTexture = rt;
-            cam.Render();
-            RenderTexture.active = rt;
-            tex.ReadPixels(new Rect(0, 0, CW, CH), 0, 0);
-            tex.Apply();
-            cam.targetTexture = null;
-            RenderTexture.active = null;
-            File.WriteAllBytes("Shots/walk/eye.png", tex.EncodeToPNG());
-            Debug.Log("SHOTS: eye still written on " + Level.Name);
-        }
-        catch (System.Exception e) { Debug.LogWarning("SHOTS: eye still failed " + e.Message); }
+        game.CapInput(false, false, 0f, false);
 
         Time.captureFramerate = saved;
         try
