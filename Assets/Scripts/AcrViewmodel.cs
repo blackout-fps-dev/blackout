@@ -28,7 +28,7 @@ public class AcrViewmodel : MonoBehaviour
     public float HipFov = 66.5f, AdsFov = 74f;
     // THE PAIR IS SIZED BY THE FRAME, NOT BY THE FILE. At true scale the rifle is 1.34 m and the phone's
     // visible height at 0.6 m is about 0.8 m, so the weapon filled the frame and the arm filled the rest.
-    public float PairScale = 0.5f;
+    public float PairScale = 1.0f;   // true scale: anchored by the shoulder, not shrunk to fit
 
     // THE CLIPS COME FROM THE ASSET AND HAVE TO BE IN PLACE BEFORE ANYTHING IS MEASURED. The Idle clip
     // animates the armature node's scale as well as the bones, so the model's size at rest is not its size
@@ -157,17 +157,18 @@ public class AcrViewmodel : MonoBehaviour
         Debug.Log("ACRVM: rifle centre " + rifleCentre.ToString("F3") + ", scope centre " + scopeCentre.ToString("F3")
                   + " in the viewmodel camera's space");
 
-        // Hip: the receiver sits low and right of the eye, the barrel down the street. In the phone's tall
-        // frame the horizontal half-width at 0.45 m is only about 0.13 m, so a hip carry 0.15 m to the right
-        // is off the edge of the screen entirely - which is what the run before this one drew.
-        Vector3 hipTarget = new Vector3(0.13f, -0.24f, 0.62f);
-        hipPos = hipTarget - rifleCentre;
+        // THE CAMERA IS THE SHOULDER AND THE EYE. The pair is full length - shoulder to hand on a real-scale
+        // rifle - so it is placed by the joint that would be the shoulder, at true scale, and the weapon falls
+        // where it falls. Shrinking it was compensating for a camera that sat in the wrong place, and that is
+        // why the arm kept growing into the frame.
+        Vector3 shoulder = ShoulderOffset();
+        Vector3 hipTarget = new Vector3(0f, -0.10f, -0.15f);
+        hipPos = hipTarget - shoulder;
+        Debug.Log("ACRVM: right shoulder sits at " + shoulder.ToString("F3") + " from the anchor, put at "
+                  + hipTarget.ToString("F3") + " from the eye");
 
-        // Aim: THE EYE GOES BEHIND THE EYEPIECE, ON THE OPTIC'S OWN AXIS. Putting the scope's centre on the
-        // camera axis instead leaves the camera outside the optic looking at its back plate - which is what
-        // the first aimed frame was, and it is not a sight picture. The eyepiece is the rear end of the scope
-        // along the barrel, so the scope's own extent along that axis is measured and the eye is set a
-        // realistic eye relief behind it.
+        // Aim: the eye goes at the eyepiece and the line of sight runs down the bore. Everything behind the
+        // eyepiece - stock, butt, shoulder - is behind the camera and is hidden rather than measured around.
         float scopeLength = 0f;
         if (scope != null)
         {
@@ -175,20 +176,7 @@ public class AcrViewmodel : MonoBehaviour
             if (sr != null) scopeLength = Mathf.Abs(Vector3.Dot(sr.bounds.size, Vector3.forward));
         }
         Vector3 scopeRear = scopeCentre - Vector3.forward * (scopeLength * 0.5f);
-        float eyeRelief = 0.085f;
-        aimPos = new Vector3(0f, 0f, eyeRelief) - scopeRear;
-        // the scope body goes when aiming, so the eye is on the bore line and the street is visible. THE PAIR
-        // STAYS AT ARM'S LENGTH: bringing the eyepiece to a real 8.5 cm of eye relief pulls a full-bodied pair
-        // into the camera, because the shoulders come with it - measured at 0.04 m from the lens with the arms
-        // at 654% of the frame. At 0.34 m the bore line still runs down the centre of the screen and the arms
-        // stay out of the way.
-        // THE EYE GOES WHERE A CHEEK WELD PUTS IT, just behind the optic and a little above the bore. At 0.34 m
-        // the camera sits behind the butt of the stock and the view is the back of the rifle, which is what the
-        // previous frame was. 0.15 m is where an eye actually is when the stock is in the shoulder.
-        aimPos = new Vector3(0f, 0.015f, 0.15f) - (scopeCentre - Vector3.forward * (scopeLength * 0.5f));
-        Debug.Log("ACRVM: scope " + scopeLength.ToString("F3") + " m long, eyepiece put at "
-                  + (scopeRear.z + aimPos.z).ToString("F3") + " m in front of the eye, eye relief "
-                  + eyeRelief.ToString("F3"));
+        aimPos = new Vector3(0f, 0.010f, 0.07f) - scopeRear;
 
         Root.localPosition = hipPos;
         Root.localRotation = hipRot;
@@ -394,6 +382,27 @@ public class AcrViewmodel : MonoBehaviour
     // orients and scales the pair, but it is not where the geometry ends up after Idle has run - the clip
     // moves the skeleton, and the first posed run put the whole pair out of frame. This measures the posed
     // renderer instead, so the two poses are anchored to what is actually drawn.
+    // The right upper-arm joint, the one the camera stands in for.
+    Vector3 ShoulderOffset()
+    {
+        if (Model == null) return Vector3.zero;
+        Transform shoulder = null;
+        foreach (var t in Model.GetComponentsInChildren<Transform>(true))
+        {
+            string n = t.name.ToLowerInvariant();
+            if (n.Contains("uparm_r") || n.Contains("arm_r_08") || n.Contains("uparmr")) { shoulder = t; break; }
+        }
+        if (shoulder == null)
+        {
+            foreach (var t in Model.GetComponentsInChildren<Transform>(true))
+                if (t.name.ToLowerInvariant().Contains("forearm_r")) { shoulder = t; break; }
+        }
+        if (shoulder == null) { Debug.Log("ACRVM: no right upper-arm bone found"); return Vector3.zero; }
+        Debug.Log("ACRVM: shoulder bone " + shoulder.name);
+        Vector3 camSpace = Root.parent.InverseTransformPoint(shoulder.position);
+        return camSpace - Root.localPosition;
+    }
+
     Vector3 PosedOffset(Transform part)
     {
         if (part == null) return Vector3.zero;
@@ -408,17 +417,17 @@ public class AcrViewmodel : MonoBehaviour
         if (!Ready) return;
         Vector3 cR = PosedOffset(rifle);
         Vector3 cS = scope != null ? PosedOffset(scope) : cR + Vector3.up * 0.06f;
-        var rr = rifle != null ? rifle.GetComponent<Renderer>() : null;
+        Vector3 shoulder = ShoulderOffset();
         Debug.Log("ACRVM: posed offsets, rifle " + cR.ToString("F3") + ", scope " + cS.ToString("F3")
-                  + ", rifle bounds size " + (rr != null ? rr.bounds.size.ToString("F3") : "-"));
-        hipPos = new Vector3(0.13f, -0.24f, 0.62f) - cR;
+                  + ", shoulder " + shoulder.ToString("F3"));
+        hipPos = new Vector3(0f, -0.10f, -0.15f) - shoulder;
         float scLen = 0f;
         if (scope != null)
         {
             var sr2 = scope.GetComponent<Renderer>();
             if (sr2 != null) scLen = Mathf.Abs(Vector3.Dot(sr2.bounds.size, Vector3.forward));
         }
-        aimPos = new Vector3(0f, 0.015f, 0.15f) - (cS - Vector3.forward * (scLen * 0.5f));
+        aimPos = new Vector3(0f, 0.010f, 0.07f) - (cS - Vector3.forward * (scLen * 0.5f));
         ApplyPose();
     }
 
