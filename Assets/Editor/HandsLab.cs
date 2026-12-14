@@ -64,6 +64,19 @@ public static class HandsLab
             cam.transform.position = new Vector3(start.x, 1.62f, start.z);
             cam.transform.rotation = Quaternion.Euler(0f, StreetMap.PlayerYaw, 0f);
 
+            // ---- THE CHARACTER'S OWN ARMS, CUT FROM HIS MESH, BEFORE THE RIG ASKS FOR THEM.
+            // The rig wants Resources/FPArms/GasMaskArms: the character's forearms and hands cut by bone
+            // weight, sleeve and all. It is an asset the editor builds, not one the repo carries, so a fresh
+            // checkout has none and the rig silently falls back to the stock arms template - which is bare
+            // skin on a mesh cut for a bare arm, and reads as a ragged polygon at the elbow. Cutting it here
+            // is the difference between the soldier's sleeve and a placeholder.
+            if (Resources.Load<GameObject>("FPArms/GasMaskArms") == null)
+            {
+                try { ArmMeshSplit.Run(); }
+                catch (System.Exception e) { Debug.Log("LAB: the arms split failed, the stock arms will be used: " + e.Message); }
+                Debug.Log("LAB: cut arms " + (Resources.Load<GameObject>("FPArms/GasMaskArms") != null ? "built" : "STILL MISSING"));
+            }
+
             // ---- the viewmodel: the test build's own rig, with its test street off
             var fp = camGo.AddComponent<FPArmsRig>();
             fp.TestScene = false;
@@ -107,6 +120,7 @@ public static class HandsLab
     {
         var vm = fp.ViewmodelCamera;
         LogRig(world, fp, name);
+        LogBore(world, fp, name);
         try
         {
             var rt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32);
@@ -132,6 +146,35 @@ public static class HandsLab
             Debug.Log("LAB " + name + " written");
         }
         catch (System.Exception e) { Debug.Log("LAB " + name + " render failed " + e.Message); }
+    }
+
+    // WHERE THE BORE POINTS, IN DEGREES OFF THE CAMERA'S OWN AXIS. A weapon at the right size pointing the
+    // wrong way is still wrong, and this is the number that says which: the grip socket to the muzzle socket
+    // is the bore, so the angle between it and the camera's forward is the aim error, and its sign is which
+    // side the muzzle has drifted to.
+    static void LogBore(Camera cam, FPArmsRig fp, string name)
+    {
+        var root = fp.Root;
+        Transform grip = null, muzzle = null, weapon = null;
+        foreach (var t in root.GetComponentsInChildren<Transform>(true))
+        {
+            if (t.name == "Socket_Grip") grip = t;
+            else if (t.name == "Socket_Muzzle") muzzle = t;
+            else if (t.name == "FP_Weapon") weapon = t;
+        }
+        if (grip == null || muzzle == null)
+        {
+            Debug.Log("LAB " + name + " bore: no sockets found (grip " + (grip != null) + ", muzzle " + (muzzle != null) + ")");
+            return;
+        }
+        Vector3 bore = (muzzle.position - grip.position).normalized;
+        float off = Vector3.Angle(bore, cam.transform.forward);
+        Vector3 local = cam.transform.InverseTransformDirection(bore);
+        Debug.Log("LAB " + name + " bore grip->muzzle " + bore.ToString("F3")
+                  + " off camera axis " + off.ToString("F2") + " deg"
+                  + " (camera space " + local.ToString("F3") + ")"
+                  + ", weapon " + (weapon != null ? "found" : "MISSING")
+                  + ", length " + (muzzle.position - grip.position).magnitude.ToString("F3") + " m");
     }
 
     // The numbers that say what is in the frame, measured on the rig's own renderers in the world frame.
