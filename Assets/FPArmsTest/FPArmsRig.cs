@@ -1436,6 +1436,17 @@ public class FPArmsRig : MonoBehaviour
                     rotation * soldier.transform.rotation, aim);
                 Vector3 p = eye.InverseTransformPoint(weapon.TransformPoint(VmRearNotch));
                 soldier.transform.position += eye.TransformVector(new Vector3(-p.x, VmSightTargetY - p.y, 0f)) * aim;
+                // HOW FAR THE SIGHT IS FROM THE EYE IS WHAT DECIDES THE SIGHT PICTURE, not the angle. Aligned but
+                // close and the buttstock sits between the eye and the notch and fills the frame, which is what
+                // the aimed frame shows. Printed every aim so the number is never guessed again.
+                if (aim > 0.5f)
+                {
+                    Vector3 q = eye.InverseTransformPoint(weapon.TransformPoint(VmRearNotch));
+                    Vector3 butt = eye.InverseTransformPoint(weapon.TransformPoint(VmRearNotch + new Vector3(0f, 0f, 0.09f)));
+                    Debug.Log("FPARMS: rear notch " + q.z.ToString("F3") + " m from the eye at (" + q.x.ToString("F3")
+                              + ", " + q.y.ToString("F3") + "), buttstock " + butt.z.ToString("F3")
+                              + " m from the eye - a sight closer than about 0.20 m puts the stock in the picture");
+                }
                 return;
             }
         }
