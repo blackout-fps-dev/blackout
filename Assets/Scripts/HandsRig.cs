@@ -165,6 +165,9 @@ public class HandsRig : MonoBehaviour
     // the model's own unit scale: the gltf ships a 100 on its scene root, so the rig has to bring the
     // model back to the size of a real rifle before biasScale decides how big the viewmodel reads
     float modelScale = 1f;
+    // the model's own scale, as the import authored it, so the arms can be brought to the weapon's scale
+    // by the one factor the weapon was brought by, and by nothing else
+    Vector3 rootScaleAuthored = Vector3.one;
     bool sizeChecked; int framesSeen;
 
     // what the overlay carries so a screenshot answers what a build log cannot: the material each group
@@ -197,6 +200,19 @@ public class HandsRig : MonoBehaviour
     static readonly Vector3 HoldEuler = new Vector3(0f, -2.5f, 0f);
     static readonly Vector3 AdsPos = new Vector3(0f, -0.058f, 0.46f);
     static readonly Vector3 AdsEuler = Vector3.zero;
+    // ============================================================ THE RIFLE'S UP IS AUTHORED
+    // SolveHold fixes the bore with FromToRotation, which leaves the turn about the bore free, and that
+    // free turn is the roll: the receiver showed its top instead of its side. The last pass took the
+    // missing half of the rotation from the magazine, and the magazine cannot give it - it sits 4 cm
+    // under the bore on a 39 cm tall weapon, so the part of its offset that is across the bore is noise,
+    // and rolling that noise onto the camera's down turned the weapon about a third of a turn about its
+    // own bore and put the magazine out of the top of the frame.
+    // So the up is written down once, here, in the mesh's own space, and never derived again. It is the
+    // axis of the rifle's own box that is across the bore and reaches the sights: of the two axes across
+    // the bore, the long one is the one the sights stand on top of and the magazine hangs under, 0.385
+    // of the mesh's units against 0.097 of thickness, and in this mesh it is +Y. It is a serialized
+    // field so it is visible and editable, and it is read through each part's own orientation below.
+    [SerializeField] Vector3 rifleUpModel = new Vector3(0f, 1f, 0f);
     Transform rifleHold, rifleInner; float holdLen;
     Quaternion innerRotHip, innerRotAds; Vector3 innerPosHip, innerPosAds; float innerScaleHip = 1f, innerScaleAds = 1f;
     Vector3 gripLocal, guardLocal;
@@ -210,8 +226,9 @@ public class HandsRig : MonoBehaviour
         Vector3 ad = (aMuzzle - aStock).normalized, td = (tMuzzle - tStock).normalized;
         rot = Quaternion.FromToRotation(ad, td);
         // THE ROLL. FromToRotation leaves the rotation about the bore free, which is why the receiver showed
-        // its top. The magazine gives the rifle its own down; the solved rotation is then rolled about the
-        // bore until that down matches the camera's down. Two vectors, one signed angle, no guessing.
+        // its top. The rifle's own down comes in as an argument - the authored axis, not the magazine - and
+        // the solved rotation is then rolled about the bore until that down matches the camera's down. Two
+        // vectors, one signed angle, no guessing.
         Vector3 p1 = Vector3.ProjectOnPlane(rot * downLocal, td);
         Vector3 p2 = Vector3.ProjectOnPlane(Vector3.down, td);
         if (p1.sqrMagnitude > 1e-8f && p2.sqrMagnitude > 1e-8f)
@@ -219,17 +236,90 @@ public class HandsRig : MonoBehaviour
         pos = tStock - rot * (s * aStock);
     }
 
-    // The right hand on the grip, the left on the handguard, both taken from the rifle's own points. The
-    // wrist is turned to follow the weapon, so the hand reads as holding it rather than lying near it.
+    // THE HANDS HOLD THE WEAPON WITH BOTH BONES OF THE ARM, NOT WITH THE HAND ALONE.
+    // A hand bone is the end of a chain. Setting handBoneR.position and handBoneL.position and nothing
+    // else leaves the upper arm and the forearm where the clip put them and stretches the sleeve from
+    // the elbow to a hand a metre away, which is the arm lying across the middle of the frame and
+    // hiding the weapon. So each arm is solved as two bones - shoulder to elbow, elbow to wrist - with
+    // the wrist put on the weapon's own grip and handguard points and the elbow placed by a pole, which
+    // is the one degree of freedom a two-bone chain has left over. The parent is turned and the children
+    // follow: nothing here is scaled, and no bone is moved twice.
     void PlaceHands()
     {
         if (rifleInner == null) return;
-        if (handBoneR != null)
+        var cam = ViewCam();
+        Vector3 down = cam != null ? -cam.transform.up : -transform.up;
+        Vector3 right = cam != null ? cam.transform.right : transform.right;
+        Vector3 fwd = cam != null ? cam.transform.forward : transform.forward;
+        // THE POLES ARE WHERE AN ELBOW GOES, NOT NUMBERS TO TUNE. An elbow sits below the hand that it
+        // serves and out to its own side, a little behind it, which is the only thing a two-bone chain
+        // cannot work out for itself.
+        Vector3 poleR = (down + right * 0.45f - fwd * 0.20f).normalized;
+        Vector3 poleL = (down - right * 0.80f - fwd * 0.20f).normalized;
+        // the right hand on the grip, its wrist turned to follow the weapon so it reads as holding it
+        ArmIK(upArmR, foreArmR, handBoneR, rifleInner.TransformPoint(gripLocal), poleR, rifleInner.rotation, true);
+        // the left hand on the handguard; its wrist keeps the rotation the clip gives it, which was
+        // authored on a foregrip and does not need a second opinion from here
+        ArmIK(upArmL, foreArmL, handBoneL, rifleInner.TransformPoint(guardLocal), poleL, Quaternion.identity, false);
+    }
+
+    // One arm, solved. The elbow lands on the plane the pole picks out, the wrist lands on the target,
+    // and the reach is clamped to what the two bones can actually span so a target just out of range
+    // straightens the arm instead of breaking it.
+    void ArmIK(Transform upper, Transform fore, Transform hand, Vector3 target, Vector3 pole,
+               Quaternion wrist, bool turnWrist)
+    {
+        if (upper == null || fore == null || hand == null) return;
+        float l1 = Vector3.Distance(upper.position, fore.position);
+        float l2 = Vector3.Distance(fore.position, hand.position);
+        Vector3 to = target - upper.position;
+        float reach = to.magnitude;
+        if (l1 < 1e-5f || l2 < 1e-5f || reach < 1e-5f) return;
+        Vector3 dir = to / reach;
+        float d = Mathf.Clamp(reach, Mathf.Abs(l1 - l2) + 1e-3f, l1 + l2 - 1e-3f);
+        Vector3 bend = Vector3.ProjectOnPlane(pole, dir);
+        if (bend.sqrMagnitude < 1e-8f) bend = Vector3.ProjectOnPlane(transform.up, dir);
+        if (bend.sqrMagnitude < 1e-8f) return;
+        bend.Normalize();
+        // the shoulder angle, from the triangle the two bones and the reach make
+        float cosA = Mathf.Clamp((l1 * l1 + d * d - l2 * l2) / (2f * l1 * d), -1f, 1f);
+        Vector3 axis = Vector3.Cross(dir, bend);
+        if (axis.sqrMagnitude < 1e-8f) return;
+        Vector3 upperDir = Quaternion.AngleAxis(Mathf.Acos(cosA) * Mathf.Rad2Deg, axis.normalized) * dir;
+        TurnBone(upper, fore, upperDir);
+        Vector3 wristDir = target - fore.position;
+        if (wristDir.sqrMagnitude < 1e-8f) return;
+        TurnBone(fore, hand, wristDir.normalized);
+        if (turnWrist) hand.rotation = wrist;
+    }
+
+    // Turn a bone so the line to its own child lies along a direction. The child comes with it, which is
+    // the whole point: the chain follows the hand instead of the sleeve stretching to reach it.
+    static void TurnBone(Transform b, Transform child, Vector3 worldDir)
+    {
+        if (b == null || child == null) return;
+        Vector3 cur = child.position - b.position;
+        if (cur.sqrMagnitude < 1e-10f) return;
+        b.rotation = Quaternion.FromToRotation(cur, worldDir) * b.rotation;
+    }
+
+    // THE AUTHORED UP, CARRIED INTO THE WELDED FRAME. The baked parts keep the mesh's own orientation, so
+    // the mesh's own axis converts with one direction change per part. The parts are averaged so a single
+    // stray part cannot decide the roll.
+    Vector3 AuthoredUp(Transform frame, Renderer[] parts)
+    {
+        Vector3 sum = Vector3.zero; int n = 0;
+        for (int i = 0; i < parts.Length; i++)
         {
-            handBoneR.position = rifleInner.TransformPoint(gripLocal);
-            handBoneR.rotation = rifleInner.rotation * Quaternion.Euler(0f, 0f, 0f);
+            if (parts[i] == null) continue;
+            Vector3 l = frame.InverseTransformDirection(parts[i].transform.TransformDirection(rifleUpModel));
+            if (l.sqrMagnitude < 1e-8f) continue;
+            sum += l.normalized; n++;
         }
-        if (handBoneL != null) handBoneL.position = rifleInner.TransformPoint(guardLocal);
+        if (n == 0) { Log("HANDS: no baked part to read the up from, using the rig's up"); return Vector3.up; }
+        sum /= n;
+        if (sum.sqrMagnitude < 1e-8f) { Log("HANDS: the authored up cancels across the parts, using the rig's up"); return Vector3.up; }
+        return sum.normalized;
     }
 
     void ApplyHold(float aim)
@@ -733,6 +823,7 @@ public class HandsRig : MonoBehaviour
         var inst = Instantiate(pf);
         inst.name = "HandsModel";
         root = inst.transform;
+        rootScaleAuthored = root.localScale;
         root.SetParent(transform, false);
         // The pose node: the clips animate this transform and the align step keeps writing the rig above
         // it, so a real animation and the sight correction never write the same transform.
@@ -1993,19 +2084,6 @@ public class HandsRig : MonoBehaviour
                      : total.size.y >= total.size.z ? Vector3.up : Vector3.forward;
         Vector3 boreW = bore;   // total.size is a world box, so its longest axis is a world axis
         rifleInner.rotation = Quaternion.FromToRotation(boreW, transform.forward) * rifleInner.rotation;
-        // the magazine is the one part that is unambiguously below the bore
-        Transform mag = rifleHold.Find("Object_99_baked");
-        if (mag != null)
-        {
-            Vector3 b2 = transform.forward;
-            Vector3 side = mag.position - rifleInner.position;
-            side -= Vector3.Dot(side, b2) * b2;
-            if (side.sqrMagnitude > 1e-6f && Vector3.Dot(side.normalized, transform.up) > 0f)
-            {
-                rifleInner.rotation = Quaternion.AngleAxis(180f, transform.forward) * rifleInner.rotation;
-                Log("HANDS: rifle rolled 180, the magazine was above the bore");
-            }
-        }
         // THE CENTRE ON THE NUMBER, NOT THE PIVOT. The baked rifle hangs off its own node's origin, which is
         // wherever the model put it, so setting the hold to HoldPos put the gun's pivot there and the gun
         // itself off the bottom of the frame - the lab's next frame showed nothing but the front sight tip.
@@ -2036,12 +2114,14 @@ public class HandsRig : MonoBehaviour
                 Vector3 aStock = rifleInner.InverseTransformPoint(aStockW);
                 Vector3 dir = (aMuzzle - aStock).normalized;
                 float L = (aMuzzle - aStock).magnitude;
-                // THE RIFLE'S OWN DOWN, from the magazine: the part of the mag offset that is perpendicular
-                // to the bore points at the ground when the weapon is upright.
-                Vector3 side = rifleInner.InverseTransformPoint(magP) - aStock;
-                side -= Vector3.Dot(side, dir) * dir;
-                Vector3 downLocal = side.sqrMagnitude > 1e-8f ? side.normalized : Vector3.down;
-                Vector3 upLocal = -downLocal;
+                // THE RIFLE'S OWN UP, AUTHORED AND STORED, NOT TAKEN FROM THE MAGAZINE. Read through the
+                // baked parts, so it arrives in the welded frame whatever orientation the import gave it.
+                Vector3 upLocal = AuthoredUp(rifleInner, rs);
+                Vector3 downLocal = -upLocal;
+                float upAlongBore = Mathf.Abs(Vector3.Dot(upLocal, dir));
+                if (upAlongBore > 0.25f)
+                    Warn("HANDS: the authored up is " + (upAlongBore * 100f).ToString("F0")
+                         + " percent along the bore and cannot roll the weapon - check rifleUpModel");
                 // the top of the weapon, measured off its own box, is where the sights sit
                 float top = 0f;
                 foreach (var r4 in rs)
@@ -2074,6 +2154,13 @@ public class HandsRig : MonoBehaviour
                 SolveHold(aMuzzle, aStock, hMuzzle, hStock, sTrue, downLocal, out innerRotHip, out innerPosHip);
                 SolveHold(frontPost, rearSight, aFrontT, aRearT, sTrue, downLocal, out innerRotAds, out innerPosAds);
                 innerScaleHip = innerScaleAds = sTrue;
+                // THE ARMS CARRY THE SAME ONE SCALE AS THE WEAPON. The model is authored at 2.76 m of
+                // rifle - the lab measured it - and the weld takes the rifle to 0.94 m; the arms were left
+                // at the author's size, so the lab drew 2.38 m of arm around a 0.94 m weapon and the
+                // forearm filled the frame whatever the hand bone did. Same factor, applied once, to the
+                // model root: the weapon lives under rifleInner and is not under this node, so this cannot
+                // change its size, and it is the same sTrue the weapon is scaled by, not a second scale.
+                if (root != null) root.localScale = rootScaleAuthored * sTrue;
                 // where the hands go on the weapon, from the same anchors
                 gripLocal = aStock + dir * (L * 0.32f) - upLocal * (top * 0.35f);
                 guardLocal = aStock + dir * (L * 0.66f) - upLocal * (top * 0.45f);
