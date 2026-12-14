@@ -89,7 +89,12 @@ public class FPArmsRig : MonoBehaviour
     // than the hand can hold it. At fov 50 the rifle covered 49.6% of the frame width; the same weapon at 66.5
     // degrees covers about 35%, with the arm where the clip puts it. If 66.5 warps the rifle at the edges the
     // answer is to narrow this and accept a little more coverage, not to go back to 50.
-    public float VmFov = 66.5f, VmNear = 0.01f, VmFar = 10f;
+    // 0.01 CLIPPED NOTHING, so the arm mesh's open cut end - ArmMeshSplit cuts by bone weight and does not
+    // cap the boundary - was drawn as a ragged polygon whenever the arms came close, which is exactly what
+    // the aimed frame showed at 0.329 m. The cut ends are the nearest thing in the frame; 0.18 m removes
+    // them the way every first-person view removes a sleeve, and the hip frame is unaffected because its
+    // cut ends already sit outside the frame.
+    public float VmFov = 66.5f, VmNear = 0.18f, VmFar = 10f;
     public float WeaponFrameFraction = 0.35f;
     public float LastCoverage = -1f;   // the frame-width share the gate measured on the last run, if it was known
     public float CoverageDistanceScale = 1.42f;   // measured: 49.6% of the frame width at the old distance, wanted 35%
