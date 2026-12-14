@@ -135,7 +135,18 @@ namespace Blackout.Cinematics
 
         static void OnShot(ShotData shot)
         {
-            if (shot == null || string.IsNullOrEmpty(shot.audioCue)) return;
+            if (shot == null) return;
+            // the shot's own voice line, if it has one. The key is the file name under
+            // Resources/Story/Voice, which is where the story director already looks for its lines, so a
+            // line recorded once serves both the frame and the mission it came from.
+            if (!string.IsNullOrEmpty(shot.voKey))
+            {
+                AudioClip vo = Resources.Load<AudioClip>("Story/Voice/" + shot.voKey);
+                if (vo != null) Play(vo);
+                else if (loggedMissing.Add("vo:" + shot.voKey))
+                    Debug.Log("[CINEMA] no voice clip Story/Voice/" + shot.voKey + " (logged once)");
+            }
+            if (string.IsNullOrEmpty(shot.audioCue)) return;
             string[] ids = shot.audioCue.Split(new[] { ',', '،' }, System.StringSplitOptions.RemoveEmptyEntries);
             var used = new HashSet<string>();
             foreach (string raw in ids)
