@@ -968,15 +968,29 @@ public class FPArmsRig : MonoBehaviour
         Vector3 outDir = nearest - alongBore;
         outDir = outDir.sqrMagnitude > 1e-8f ? outDir.normalized : Vector3.down;
         Vector3 target = nearest + outDir * 0.015f;
-        bool posed = PoseArm("L", target, Vector3.down + Vector3.left);
-        float toTarget = Vector3.Distance(lh.position, target);
+        // AIM THE WRIST SO THE PALM LANDS ON THE HANDGUARD. The arm reaches 0.143 m to the wrist and the palm
+        // carries another hand length past it, so aiming the wrist AT the handguard point leaves the hand
+        // exactly one hand length short - measured 0.067 m, which is the hand - and that is what every frame so
+        // far has shown as a hand beside the rifle. The wrist now aims at a point one hand length short of the
+        // handguard along the shoulder-to-handguard line, so the palm arrives on it.
+        var lu0 = Bone(anim, HumanBodyBones.LeftUpperArm, "UpperArm.L");
+        Vector3 shoulder0 = lu0 != null ? lu0.position : lh.position;
+        Transform palmL = null;
+        foreach (var j in lh.GetComponentsInChildren<Transform>(true))
+            if (Norm(j.name) == Norm("LeftHandMiddle1")) { palmL = j; break; }
+        float handLen = palmL != null ? Vector3.Distance(lh.position, palmL.position) : 0.067f;
+        Vector3 ray = target - shoulder0;
+        Vector3 wristTarget = ray.sqrMagnitude > 1e-8f ? target - ray.normalized * handLen : target;
+        bool posed = PoseArm("L", wristTarget, Vector3.down + Vector3.left);
+        Vector3 palmNow = palmL != null ? palmL.position : lh.position;
+        float toTarget = Vector3.Distance(palmNow, target);
         int verts;
-        float toMesh = PalmToHandguardMesh(lh, out verts);
-        var lu = Bone(anim, HumanBodyBones.LeftUpperArm, "UpperArm.L");
+        float toMesh = PalmToHandguardMesh(palmL != null ? palmL : lh, out verts);
+        var lu = lu0;
         float shoulderToTarget = lu != null ? Vector3.Distance(lu.position, target) : -1f;
         Debug.Log("SUPPORT pose=" + tag + " " + (posed ? "posed" : "NOT POSED")
                   + " palm to handguard mesh " + (toMesh >= 0f ? toMesh.ToString("F3") + " m over " + verts + " vertices" : "not measurable")
-                  + ", palm to handguard point " + toTarget.ToString("F3") + " m, left shoulder to handguard "
+                  + ", palm to handguard point " + toTarget.ToString("F3") + " m (hand length " + handLen.ToString("F3") + " m), left shoulder to handguard "
                   + (shoulderToTarget >= 0f ? shoulderToTarget.ToString("F3") : "-") + " m, handguard point "
                   + cam.transform.InverseTransformPoint(target).ToString("F3") + " in camera space");
     }
@@ -1111,6 +1125,10 @@ public class FPArmsRig : MonoBehaviour
         if (WeaponBack <= 0.001f || rightHand == null || cam == null) return false;
         Vector3 w = cam.transform.InverseTransformPoint(rightHand.position);
         float before = w.z;
+        // NEVER PUSH THE HAND FORWARD. The build-time hip pose leaves the wrist nearer the eye than the minimum,
+        // and clamping it up to the minimum moved the hand 0.124 m AWAY - the opposite of the change - which is
+        // what the first run of this fix measured. If it is already inside, the weapon is as far back as it goes.
+        if (before <= WeaponBackMinDepth + 1e-4f) return false;
         w.z = Mathf.Max(WeaponBackMinDepth, w.z - WeaponBack);
         if (!PoseArm("R", cam.transform.TransformPoint(w), pole)) return false;
         Debug.Log("FPARMS: " + tag + " weapon back " + WeaponBack.ToString("F3") + " m, wrist depth "
