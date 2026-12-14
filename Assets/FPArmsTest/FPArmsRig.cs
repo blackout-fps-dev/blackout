@@ -135,7 +135,20 @@ public class FPArmsRig : MonoBehaviour
     string stateReport = "-", sizeReport = "-", rigReport = "-", animReport = "-", handReport = "-";
     readonly List<string> problems = new List<string>();
 
-    void Start()
+    // THE TEST SCENE'S OWN FURNITURE, OFF WHEN THIS RIG IS THE GAME'S VIEWMODEL. The little street of
+    // primitives and the two lights exist so a still can be read against known sizes; in the game the map
+    // is behind it and the game lights it.
+    public bool TestScene = true;
+
+    // the camera the viewmodel is drawn with, and the root the measurements are taken on
+    public Camera ViewmodelCamera { get { return vmCam; } }
+    public Transform Root { get { return soldier != null ? soldier.transform : transform; } }
+
+    void Start() { BuildNow(); }
+
+    // THE SAME BUILD, CALLABLE. Start does not run outside play mode, and the lab that renders the frames
+    // is an editor script, so the build has to be a method the lab can call itself.
+    public void BuildNow()
     {
         Application.targetFrameRate = 60;
         cam = GetComponentInChildren<Camera>(true);
@@ -158,6 +171,8 @@ public class FPArmsRig : MonoBehaviour
         Debug.Log("FPARMS: viewmodel camera fov " + VmFov.ToString("F0") + ", near " + VmNear.ToString("F2")
                 + " m, layer " + VMLayer + "; the world camera no longer draws that layer");
 
+        if (!TestScene) { BuildArmsAndWeapon(); return; }
+
         var key = new GameObject("Key").AddComponent<Light>();
         key.type = LightType.Directional; key.intensity = 1.1f; key.color = new Color(1f, 0.96f, 0.90f);
         key.transform.rotation = Quaternion.Euler(35f, -140f, 0f);
@@ -166,7 +181,11 @@ public class FPArmsRig : MonoBehaviour
         fill.transform.rotation = Quaternion.Euler(-10f, 40f, 0f);
 
         BuildMap();
+        BuildArmsAndWeapon();
+    }
 
+    void BuildArmsAndWeapon()
+    {
         if (UseKit) { BuildKit(); Report(); return; }
 
         BuildArms();
