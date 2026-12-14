@@ -4,8 +4,8 @@ Every spoken line in the campaign, in the order the player hears it. `voiceKey` 
 under `Assets/Resources/Story/Voice/`, without the extension: the story director and the
 cutscene player both load it from there.
 
-Six speakers, one voice each. Two of them (ANCHOR, GARRISON) are always on a radio and never in
-the room. There are no crowd lines and no lines for anybody outside the six.
+Six speakers, one voice each. ANCHOR and GARRISON are always on a radio and never in the room.
+There are no crowd lines and no lines for anybody outside the six.
 
 ## Stage 11: The Run
 
@@ -50,36 +50,36 @@ the room. There are no crowd lines and no lines for anybody outside the six.
 
 | key | speaker | line | direction |
 |---|---|---|---|
-| `21_01_muzn` | MUZN | Checkpoint's empty. Barrier's down. | clipped, quick, alert |
-| `21_02_rami` | RAMI | Barrier down means somebody left in a hurry. | flat, tired, low |
-| `21_03_muzn` | MUZN | Or somebody's still here. | clipped, quick, alert |
-| `21_04_anchor` | ANCHOR | The gate opens from the booth. Nine men came through it two nights ago. None of them came back. | radio voice: close mic, level, professional, a little warmth |
-| `21_05_muzn` | MUZN | Nine. | clipped, quick, alert |
-| `21_06_rami` | RAMI | Then nine is what's inside. | flat, tired, low |
-| `21_07_muzn` | MUZN | You say that like it's good news. | clipped, quick, alert |
+| `21_01_muzn` | MUZN | The checkpoint's empty. The barrier's down across the road and there's nobody standing at it. | clipped, quick, alert |
+| `21_02_rami` | RAMI | How long has it been down. | flat, tired, low |
+| `21_03_muzn` | MUZN | Long enough for the dust to settle on it. Look at the barrier, it's gone grey. | clipped, quick, alert |
+| `21_04_anchor` | ANCHOR | The gate opens from the booth. Nine men came through it two nights ago and none of them came back. | radio voice: close mic, level, professional, a little warmth |
+| `21_05_muzn` | MUZN | Nine men went through a checkpoint and not one came back, and you're telling us this now. | clipped, quick, alert |
+| `21_06_anchor` | ANCHOR | I'm telling you now because now is when you're standing in front of it. | radio voice: close mic, level, professional, a little warmth |
+| `21_07_rami` | RAMI | Then nine is what's inside. Stay behind me and don't touch the barrier. | flat, tired, low |
 
 ## Stage 22: The Road to Fajr Base
 
 | key | speaker | line | direction |
 |---|---|---|---|
-| `22_01_anchor` | ANCHOR | Truck's turning. Hold the gate forty seconds. | radio voice: close mic, level, professional, a little warmth |
-| `22_02_muzn` | MUZN | Forty seconds is a long time in a gate. | clipped, quick, alert |
-| `22_03_anchor` | ANCHOR | It's the time the truck needs. | radio voice: close mic, level, professional, a little warmth |
-| `22_04_muzn` | MUZN | Does she ever answer a question with a plan? | clipped, quick, alert |
-| `22_05_rami` | RAMI | I've got a rifle. | flat, tired, low |
-| `22_06_muzn` | MUZN | You've got a shotgun and half a plan. | clipped, quick, alert |
-| `22_07_rami` | RAMI | Then stand behind the half. | flat, tired, low |
+| `22_01_anchor` | ANCHOR | The truck's turning. You need to hold that gate for forty seconds. | radio voice: close mic, level, professional, a little warmth |
+| `22_02_muzn` | MUZN | Forty seconds is a long time to stand in a doorway. | clipped, quick, alert |
+| `22_03_anchor` | ANCHOR | It's the time the truck needs. If the gate closes, it doesn't come back. | radio voice: close mic, level, professional, a little warmth |
+| `22_04_muzn` | MUZN | Does she ever answer a question with a plan, or does she only ever answer with a number. | clipped, quick, alert |
+| `22_05_rami` | RAMI | I've got a shotgun. | flat, tired, low |
+| `22_06_muzn` | MUZN | You've got a shotgun and half a plan, and I'm standing behind the half. | clipped, quick, alert |
+| `22_07_rami` | RAMI | Then keep your head down and make the half count. | flat, tired, low |
 
 ## Stage 23: The Road to Fajr Base
 
 | key | speaker | line | direction |
 |---|---|---|---|
-| `23_01_anchor` | ANCHOR | Relay's on the roof. Twelve metres of aerial and a battery that's dying. | radio voice: close mic, level, professional, a little warmth |
-| `23_02_rami` | RAMI | How long have I got? | flat, tired, low |
-| `23_03_anchor` | ANCHOR | Long enough to say one thing. Make it the right thing. | radio voice: close mic, level, professional, a little warmth |
+| `23_01_anchor` | ANCHOR | The relay's on the roof. Twelve metres of aerial and a battery that's dying, so whatever you say, say it once. | radio voice: close mic, level, professional, a little warmth |
+| `23_02_rami` | RAMI | How long have I got. | flat, tired, low |
+| `23_03_anchor` | ANCHOR | Long enough to say one thing. Make it the thing that matters. | radio voice: close mic, level, professional, a little warmth |
 | `23_04_muzn` | MUZN | And after the relay? | clipped, quick, alert |
-| `23_05_anchor` | ANCHOR | Then you call me, and I bring noise. | radio voice: close mic, level, professional, a little warmth |
-| `23_06_muzn` | MUZN | Noise brings them. | clipped, quick, alert |
+| `23_05_anchor` | ANCHOR | Then you call me and I bring noise down on that road. | radio voice: close mic, level, professional, a little warmth |
+| `23_06_muzn` | MUZN | Noise brings them. You know that, and you're still offering it. | clipped, quick, alert |
 | `23_07_anchor` | ANCHOR | Yes. That's the price of me. Nobody rides for free. | radio voice: close mic, level, professional, a little warmth |
 
 ## Stage 31: Wadi al-Ramad

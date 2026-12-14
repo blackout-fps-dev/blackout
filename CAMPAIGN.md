@@ -193,34 +193,34 @@ happening. The squad argues and gets things wrong. Rami answers less than he sho
 
 ### Chapter 2: The Road to Fajr Base
 
-**Stage 21: Open the checkpoint gate** (extract; rifle)
+**Stage 21: Open the checkpoint gate** (; rifle)
 
-- **MUZN**: Checkpoint's empty. Barrier's down.  ·  نقطة التفتيش فاضية. الحاجز واقع.
-- **RAMI**: Barrier down means somebody left in a hurry.  ·  الحاجز واقع معناه حد مشي مستعجل.
-- **MUZN**: Or somebody's still here.  ·  أو معناه حد لسه هنا.
-- **ANCHOR**: The gate opens from the booth. Nine men came through it two nights ago. None of them came back.  ·  البوابة بتتفتح من الكشك. تسع رجالة عدوا منها قبل ليلتين. ولا واحد فيهم رجع.
-- **MUZN**: Nine.  ·  تسعة.
-- **RAMI**: Then nine is what's inside.  ·  يبقى جوه تسعة.
-- **MUZN**: You say that like it's good news.  ·  إنت بتقولها كأنها خبر حلو.
+- **MUZN**: The checkpoint's empty. The barrier's down across the road and there's nobody standing at it.  ·  نقطة التفتيش فاضية. الحاجز واقع على الطريق ومفيش حد واقف عليه.
+- **RAMI**: How long has it been down.  ·  واقع من إمتى؟
+- **MUZN**: Long enough for the dust to settle on it. Look at the barrier, it's gone grey.  ·  من مدة تخلي التراب يستقر عليه. بص على الحاجز، بقى رمادي.
+- **ANCHOR**: The gate opens from the booth. Nine men came through it two nights ago and none of them came back.  ·  البوابة بتتفتح من الكشك. تسع رجالة عدوا منها قبل ليلتين، ولا واحد فيهم رجع.
+- **MUZN**: Nine men went through a checkpoint and not one came back, and you're telling us this now.  ·  تسع رجالة عدوا نقطة تفتيش ومحدش رجع، وإنت بتقولنا دلوقتي.
+- **ANCHOR**: I'm telling you now because now is when you're standing in front of it.  ·  بقولك دلوقتي عشان دلوقتي إنت واقف قصادها.
+- **RAMI**: Then nine is what's inside. Stay behind me and don't touch the barrier.  ·  يبقى جوه تسعة. اقفي ورايا وماتلمسيش الحاجز.
 
-**Stage 22: Hold the gate** (hold, 40s, 9m; shotgun)
+**Stage 22: Hold the gate** (; rifle)
 
-- **ANCHOR**: Truck's turning. Hold the gate forty seconds.  ·  العربية بتلف. امسك البوابة أربعين ثانية.
-- **MUZN**: Forty seconds is a long time in a gate.  ·  أربعين ثانية في بوابة دي كتير.
-- **ANCHOR**: It's the time the truck needs.  ·  دي المدة اللي العربية محتاجاها.
-- **MUZN**: Does she ever answer a question with a plan?  ·  هي عمرها ردّت على سؤال بخطة؟
-- **RAMI**: I've got a rifle.  ·  أنا معايا بندقية.
-- **MUZN**: You've got a shotgun and half a plan.  ·  معاك شوزن ونص خطة.
-- **RAMI**: Then stand behind the half.  ·  يبقى قفي ورا النص.
+- **ANCHOR**: The truck's turning. You need to hold that gate for forty seconds.  ·  العربية بتلف. محتاج تمسك البوابة دي أربعين ثانية.
+- **MUZN**: Forty seconds is a long time to stand in a doorway.  ·  أربعين ثانية وقت كتير عشان حد يقف في باب.
+- **ANCHOR**: It's the time the truck needs. If the gate closes, it doesn't come back.  ·  دي المدة اللي العربية محتاجاها. لو البوابة اتقفلت، مش هترجع.
+- **MUZN**: Does she ever answer a question with a plan, or does she only ever answer with a number.  ·  هي عمرها ردّت على سؤال بخطة، ولا ردّها دايمًا رقم؟
+- **RAMI**: I've got a shotgun.  ·  معايا شوزن.
+- **MUZN**: You've got a shotgun and half a plan, and I'm standing behind the half.  ·  معاك شوزن ونص خطة، وأنا واقفة ورا النص.
+- **RAMI**: Then keep your head down and make the half count.  ·  يبقى خلّي راسك واطي وخلّي النص يسوى حاجة.
 
-**Stage 23: Get to the relay** (extract; rifle)
+**Stage 23: Get to the relay** (; rifle)
 
-- **ANCHOR**: Relay's on the roof. Twelve metres of aerial and a battery that's dying.  ·  الريلاي على السطح. اتناشر متر سلك وبطارية بتموت.
-- **RAMI**: How long have I got?  ·  عندي وقت قد إيه؟
-- **ANCHOR**: Long enough to say one thing. Make it the right thing.  ·  قد ما تقول حاجة واحدة. خليها الحاجة الصح.
+- **ANCHOR**: The relay's on the roof. Twelve metres of aerial and a battery that's dying, so whatever you say, say it once.  ·  الريلاي على السطح. اتناشر متر سلك وبطارية بتموت، فمهما تقول قوله مرة واحدة.
+- **RAMI**: How long have I got.  ·  عندي وقت قد إيه.
+- **ANCHOR**: Long enough to say one thing. Make it the thing that matters.  ·  قد ما تقول حاجة واحدة. خليها الحاجة اللي تفرق.
 - **MUZN**: And after the relay?  ·  وبعد الريلاي؟
-- **ANCHOR**: Then you call me, and I bring noise.  ·  بعدها تندهلي، وأنا أجيب دوشة.
-- **MUZN**: Noise brings them.  ·  الدوشة بتجيبهم.
+- **ANCHOR**: Then you call me and I bring noise down on that road.  ·  بعدها تندهلي وأنا أنزّل دوشة على الطريق ده.
+- **MUZN**: Noise brings them. You know that, and you're still offering it.  ·  الدوشة بتجيبهم. إنت عارفة كده، ولسه بتعرضيها.
 - **ANCHOR**: Yes. That's the price of me. Nobody rides for free.  ·  أيوه. ده تمني. محدش بيركب ببلاش.
 
 ### Chapter 3: Wadi al-Ramad
