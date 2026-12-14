@@ -1954,7 +1954,19 @@ public class HandsRig : MonoBehaviour
         // itself off the bottom of the frame - the lab's next frame showed nothing but the front sight tip.
         // The hold is moved by the difference between where the rifle's box centre is and where HoldPos says
         // it should be, so the number is about the rifle and not about an invisible origin.
-        rifleHold.localPosition = HoldPos;
+        // THE AUTHOR'S OWN EYE IS THE ANCHOR. Hand-written constants put the rifle's centre on a number and
+        // the lab showed the muzzle at the bottom of the frame four times, because a number in camera space
+        // says nothing about how a model of unknown pivot was framed. The model ships a camera node, and its
+        // author framed the weapon around it: putting that node where the camera is reproduces the framing
+        // he approved in the rig test, and the rifle is welded and normalised so it cannot drift from it.
+        if (headCam != null && camT != null)
+        {
+            Quaternion d0 = camT.rotation * Quaternion.Inverse(headCam.rotation);
+            transform.rotation = d0 * transform.rotation;
+            transform.position += camT.position - headCam.position;
+            Log("HANDS: rig anchored on the model's own camera node " + headCam.name);
+        }
+        rifleHold.localPosition = Vector3.zero;
         rifleHold.localEulerAngles = HoldEuler;
         {
             Bounds wb = new Bounds(); bool any2 = false;
