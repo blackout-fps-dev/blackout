@@ -30,17 +30,12 @@ public static class FeelConfig
     // for 1.82x its own cadence. 1.55x is the fastest the same cycle can run and still read as a man
     // sprinting rather than a man shuffling, so the sprint is 5.27 m/s instead of 6.2. Slower, and the
     // feet stay on the ground: that is the trade that was chosen.
-    // 1.55x was still too fast for him. A man with a rifle, a vest and kit sprints at about 4.4 m/s,
-    // which is 1.30x the jog cycle, so that is what both presets now use: the feet stay on the ground
-    // and the run reads as carrying weight rather than as a track sprint.
-    public static float SprintTop { get { return New ? Human.JogSpeed * 1.30f : 5.4f; } }
+    public static float SprintTop { get { return New ? Human.JogSpeed * 1.55f : 6.9f; } }
 
     // how fast he reaches that speed, m/s per second: the biggest single number in how heavy the game
     // feels. 20 m/s2 takes a quarter of a second to reach 5.4; 26 does it in under a fifth.
     public static float AccelRun { get { return New ? 26f : 20f; } }
-    // AND IT RAMPS IN. 14 m/s2 reached the top in a third of a second, which reads as a snap rather than
-    // as a man picking up speed with weight on his back; 5.5 takes about eight tenths of a second.
-    public static float AccelSprint { get { return New ? 5.5f : 5.0f; } }
+    public static float AccelSprint { get { return New ? 14f : 11f; } }
     public static float AccelStop { get { return New ? 34f : 26f; } }
     public static float AirControl { get { return New ? 0.35f : 0.25f; } }
 
@@ -59,7 +54,10 @@ public static class FeelConfig
     public const float ScopeFov = 28f;
     public static float FovLerp { get { return New ? 18f : 12f; } }
 
-    public static float AdsSpeed { get { return New ? 7f : 5.5f; } }
+    // 3.0 is a third of a second to the sights. It was 7, which is 0.143 s, and at that speed the aimed pose
+    // reads as a jump cut rather than a move. The reference clip's 0.75 s was measured from a low-ready
+    // carry and not from the hip, so it is not this transition; a third of a second is the rifle figure.
+    public static float AdsSpeed { get { return 3f; } }
     public static float AdsMove { get { return New ? 0.65f : 0.55f; } }
     // how far the camera leans when he strafes: the shipped value leans hard enough to read as weight
     public static float RollMul { get { return New ? 1.0f : 1.6f; } }
