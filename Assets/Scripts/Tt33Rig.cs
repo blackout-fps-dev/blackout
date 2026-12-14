@@ -154,6 +154,15 @@ public class Tt33Rig : MonoBehaviour
                 float dist0 = Vector3.Dot(b0.center - cam.position, cam.forward);
                 float push = ViewDist - dist0;
                 p.position += cam.forward * push;
+                // AND ON THE CAMERA'S AXIS. The package framed its own camera off to one side of the gun, so
+                // pushing it out of the lens put it out of the frame instead: the slide measured 0.587 m from
+                // the eye and inView was false. The rig is slid sideways until the model's bounds centre sits
+                // on the camera axis, so the pistol is in front of the player and not beside him.
+                Vector3 off1 = b0.center - cam.position;
+                Vector3 lateral = off1 - Vector3.Project(off1, cam.forward);
+                p.position -= lateral;
+                Debug.Log("TT33: viewmodel centred, " + lateral.magnitude.ToString("F3")
+                          + " m of sideways offset taken out");
                 baseLocal = p.localPosition; baseLocalOk = true;
                 Debug.Log("TT33: viewmodel distance was " + dist0.ToString("F3") + " m, pushed "
                           + push.ToString("F3") + " m to " + ViewDist.ToString("F2") + " m (near clip "

@@ -992,14 +992,17 @@ public static class ShotCapture
         for (int wi = 0; wi < 2; wi++)
         {
             try { game.CapWeapon(widx[wi]); } catch (System.Exception e) { Debug.LogWarning("SHOTS: weapon " + wname[wi] + " failed " + One(e)); }
-            foreach (var f in Frames(16)) yield return null;
+            foreach (var f in Frames(24)) yield return null;
             for (int pi = 0; pi < 2; pi++)
             {
                 float ads = pi == 0 ? 0f : 1f;
                 string tag = wname[wi] + (pi == 0 ? " hip" : " ads");
                 game.CapInput(true, false, ads, false);
                 game.CapPose(game.CapPlayerPos, yaw0, -6f, ads);
-                foreach (var f in Frames(18)) yield return null;
+                // LONG ENOUGH FOR THE FIELD OF VIEW TO SETTLE. At 18 frames the aim zoom from the previous
+                // still was still lerping: the rifle's hip still read 50.5 deg where the pistol's hip read
+                // 66.8, so the two poses were not the two states they were meant to be.
+                foreach (var f in Frames(40)) yield return null;
                 MeasureViewmodel(tag, cam);
                 try
                 {

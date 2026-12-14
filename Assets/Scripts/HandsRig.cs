@@ -183,6 +183,11 @@ public class HandsRig : MonoBehaviour
     // Set it to false to get the rebuilt rig back; nothing else reads it.
     public const bool RigTestMode = true;
     float baseFov = 65f;
+    // THE RIG TEST'S MODEL, BROUGHT TO THE SIZE OF A RIFLE. This mode returns before the drawn-size
+    // measurement the game path does, so the model was drawn at the author's units: the capture measured a
+    // 2.09 m rifle and 2.46 m of arms. One measured factor, 0.94 m / the rifle's own length, applied in
+    // FovCompensate because that is the only writer of the rig's scale in this mode.
+    float testNorm = 1f;
     // THE MOTION LAYER. It is applied to the rig's own root, never inside the model, so the rig test's
     // shape, weapon and scale are untouched: sway and bob with the feet, a damped recoil on every shot,
     // a little breathing at rest, and a dip through the reload.
@@ -882,6 +887,29 @@ public class HandsRig : MonoBehaviour
                 if (anim.HasState(0, Animator.StringToHash("Idle"))) idleState = "Idle";
                 else if (names.Count > 0) idleState = names[0];
                 Log("HANDS: RIGTEST returns to state " + (idleState ?? "NONE"));
+            }
+            {
+                var gb = LongestGun();
+                float len = 0f;
+                if (gb != null)
+                {
+                    var smr0 = gb as SkinnedMeshRenderer;
+                    var gm0 = smr0 != null ? smr0.sharedMesh : null;
+                    if (gm0 == null) { var mf0 = gb.GetComponent<MeshFilter>(); if (mf0 != null) gm0 = mf0.sharedMesh; }
+                    if (gm0 != null)
+                    {
+                        var sv0 = gb.transform.lossyScale;
+                        var sz0 = Vector3.Scale(gm0.bounds.size, new Vector3(Mathf.Abs(sv0.x), Mathf.Abs(sv0.y), Mathf.Abs(sv0.z)));
+                        len = Mathf.Max(sz0.x, Mathf.Max(sz0.y, sz0.z));
+                    }
+                }
+                if (len > 0.05f)
+                {
+                    testNorm = 0.94f / len;
+                    Log("HANDS: rig test model normalised, rifle " + len.ToString("F2") + " m -> 0.94 m, factor "
+                        + testNorm.ToString("F4"));
+                }
+                else Log("HANDS: rig test model not normalised, no rifle mesh to measure");
             }
             ready = true;
             Log("HANDS: RIGTEST rig ready, the model and its own weapon as in the rig test build, clips "
@@ -1796,7 +1824,7 @@ public class HandsRig : MonoBehaviour
         var c = camT != null ? camT.GetComponent<Camera>() : null;
         if (c == null) return;
         float k = Mathf.Tan(c.fieldOfView * 0.5f * Mathf.Deg2Rad) / Mathf.Tan(baseFov * 0.5f * Mathf.Deg2Rad);
-        transform.localScale = Vector3.one * Mathf.Clamp(k, 0.2f, 1.3f);
+        transform.localScale = Vector3.one * (Mathf.Clamp(k, 0.2f, 1.3f) * testNorm);
     }
 
     // THE MOTION LAYER, ON THE ROOT AND NOWHERE ELSE. The rig test's model, weapon and scale are exactly as
