@@ -193,7 +193,7 @@ happening. The squad argues and gets things wrong. Rami answers less than he sho
 
 ### Chapter 2: The Road to Fajr Base
 
-**Stage 21: Open the checkpoint gate** (; rifle)
+**Stage 21: Open the checkpoint gate** (extract; rifle)
 
 - **MUZN**: The checkpoint's empty. The barrier's down across the road and there's nobody standing at it.  ·  نقطة التفتيش فاضية. الحاجز واقع على الطريق ومفيش حد واقف عليه.
 - **RAMI**: How long has it been down.  ·  واقع من إمتى؟
@@ -203,7 +203,7 @@ happening. The squad argues and gets things wrong. Rami answers less than he sho
 - **ANCHOR**: I'm telling you now because now is when you're standing in front of it.  ·  بقولك دلوقتي عشان دلوقتي إنت واقف قصادها.
 - **RAMI**: Then nine is what's inside. Stay behind me and don't touch the barrier.  ·  يبقى جوه تسعة. اقفي ورايا وماتلمسيش الحاجز.
 
-**Stage 22: Hold the gate** (; rifle)
+**Stage 22: Hold the gate** (hold, 40s, 9m; shotgun)
 
 - **ANCHOR**: The truck's turning. You need to hold that gate for forty seconds.  ·  العربية بتلف. محتاج تمسك البوابة دي أربعين ثانية.
 - **MUZN**: Forty seconds is a long time to stand in a doorway.  ·  أربعين ثانية وقت كتير عشان حد يقف في باب.
@@ -213,7 +213,7 @@ happening. The squad argues and gets things wrong. Rami answers less than he sho
 - **MUZN**: You've got a shotgun and half a plan, and I'm standing behind the half.  ·  معاك شوزن ونص خطة، وأنا واقفة ورا النص.
 - **RAMI**: Then keep your head down and make the half count.  ·  يبقى خلّي راسك واطي وخلّي النص يسوى حاجة.
 
-**Stage 23: Get to the relay** (; rifle)
+**Stage 23: Get to the relay** (extract; rifle)
 
 - **ANCHOR**: The relay's on the roof. Twelve metres of aerial and a battery that's dying, so whatever you say, say it once.  ·  الريلاي على السطح. اتناشر متر سلك وبطارية بتموت، فمهما تقول قوله مرة واحدة.
 - **RAMI**: How long have I got.  ·  عندي وقت قد إيه.
