@@ -50,8 +50,7 @@ public static class ShotCapture
             SessionState.SetBool(ACTIVE, true);
             bool probe = System.Environment.GetEnvironmentVariable("FPS_PROBE") == "1";
             bool trailer = System.Environment.GetEnvironmentVariable("BLACKOUT_TRAILER") == "1";
-            bool walk = System.Environment.GetEnvironmentVariable("BLACKOUT_WALK") == "1";
-            seq = walk ? WalkPass() : (trailer ? ShotsThenTrailer() : (probe ? ProbePass() : Sequence()));
+            seq = trailer ? ShotsThenTrailer() : (probe ? ProbePass() : Sequence());
             t0 = EditorApplication.timeSinceStartup;
             EditorApplication.update += Tick;
             Debug.Log("SHOTS: entering play mode");
@@ -68,7 +67,7 @@ public static class ShotCapture
     {
         try
         {
-            if (EditorApplication.timeSinceStartup - t0 > 1800.0) { Debug.LogWarning("SHOTS: timed out after 30 min"); Finish(1); return; }
+            if (EditorApplication.timeSinceStartup - t0 > 900.0) { Debug.LogWarning("SHOTS: timed out after 15 min"); Finish(1); return; }
             if (seq == null) return;
             if (!seq.MoveNext()) { seq = null; Finish(0); }
         }
@@ -806,39 +805,6 @@ public static class ShotCapture
         catch (System.Exception e) { Debug.LogWarning("CITY: failed " + One(e)); }
     }
 
-    // WHAT THE VIEWMODEL IS, IN METRES, AT THIS INSTANT. The camera's field of view, then every renderer
-    // under the hands rig and under the pistol rig with its drawn size, distance and whether the camera can
-    // see it. His report is that the weapon is missing and that it grows when he aims; this is the number
-    // that answers both without anyone judging a picture by eye.
-    static void MeasureViewmodel(string tag, Camera cam)
-    {
-        try
-        {
-            var planes = GeometryUtility.CalculateFrustumPlanes(cam);
-            Debug.Log("VM " + tag + " fov=" + cam.fieldOfView.ToString("F1"));
-            string[] rigs = { "HandsRig", "Tt33Rig" };
-            for (int i = 0; i < rigs.Length; i++)
-            {
-                var rig = cam.transform.Find(rigs[i]);
-                if (rig == null) { Debug.Log("VM " + tag + " no " + rigs[i]); continue; }
-                Debug.Log("VM " + tag + " " + rigs[i] + " active=" + rig.gameObject.activeInHierarchy
-                    + " scale=" + rig.lossyScale.ToString("F3"));
-                foreach (var r in rig.GetComponentsInChildren<Renderer>(true))
-                {
-                    if (r == null) continue;
-                    var b = r.bounds;
-                    if (b.size.sqrMagnitude < 1e-8f) continue;
-                    Debug.Log("VM " + tag + " " + r.name + " on=" + r.enabled
-                        + " live=" + r.gameObject.activeInHierarchy
-                        + " size=" + b.size.ToString("F3")
-                        + " dist=" + Vector3.Distance(cam.transform.position, b.center).ToString("F3")
-                        + " inView=" + GeometryUtility.TestPlanesAABB(planes, b));
-                }
-            }
-        }
-        catch (System.Exception e) { Debug.LogWarning("VM " + tag + " failed " + e.Message); }
-    }
-
     static void CityShot(Camera cam, GameObject camGo, string name, Vector3 pos, float yaw)
     {
         camGo.transform.position = pos;
@@ -885,146 +851,6 @@ public static class ShotCapture
         dst.SetPixels(src.GetPixels(ax, ay, w, h));
         dst.Apply();
         return dst;
-    }
-
-    // THE WALKTHROUGH: a few seconds of the built scene from the player's own camera, walking, then one
-    // still with that same camera pointed down at the hands. The still is not chosen for how it looks: it
-    // is the view a player has when he looks at his own arms, which is the view he has been reporting.
-    static IEnumerator WalkPass()
-    {
-        int n = 0;
-        while (!Application.isPlaying)
-        {
-            n++;
-            if (n > 1200) { Debug.LogWarning("SHOTS: play mode never started"); yield break; }
-            yield return null;
-        }
-        // THE BOOT IS WAITED ON BY THE CLOCK, NOT BY A FRAME COUNT. Software GL spends its time in the city
-        // shader stage, where a "frame" can be a second long and a count of them says nothing about how long
-        // the boot still needs: the first capture after the hands model started importing sat in that stage
-        // and the frame limit expired while the game was still working.
-        double bootStart = EditorApplication.timeSinceStartup;
-        while (!FpsGame.Ready)
-        {
-            n++;
-            if (EditorApplication.timeSinceStartup - bootStart > 900.0)
-            {
-                Debug.LogWarning("SHOTS: the game never finished booting (900 s, frames=" + n + ")");
-                yield break;
-            }
-            yield return null;
-        }
-        if (game == null) game = Object.FindFirstObjectByType<FpsGame>();
-        if (game == null) { Debug.LogWarning("SHOTS: no game"); yield break; }
-
-        // night, as the story has it: the map's own lights, the night pass on
-        try { if (!FpsGame.NightFxOn) FpsGame.ToggleNightFx(); } catch (System.Exception e) { Debug.LogWarning("SHOTS: night " + One(e)); }
-        try { game.CapPlay(); } catch (System.Exception e) { Debug.LogWarning("SHOTS: play " + One(e)); }
-        foreach (var f in Frames(75)) yield return null;
-
-        var cam = game.CapCam != null ? game.CapCam.GetComponent<Camera>() : null;
-        if (cam == null) { Debug.LogWarning("SHOTS: no capture camera"); yield break; }
-
-        // THE PICTURE HAS TO BE LEGIBLE. Night in this game is dark on purpose, but a frame nobody can read
-        // is not evidence of anything: a fill light rides on the capture camera and the ambient is raised
-        // for the length of this pass only, then both are put back. None of it is in the game.
-        Light fill = null;
-        Color ambientWas = RenderSettings.ambientLight;
-        try
-        {
-            var fillGo = new GameObject("CaptureFill");
-            fillGo.transform.SetParent(cam.transform, false);
-            fillGo.transform.localPosition = new Vector3(0.5f, -0.3f, 0.4f);
-            fill = fillGo.AddComponent<Light>();
-            // A gentle fill, not a floodlight: at 3.4 the first attempt blew the whole frame white, including
-            // the viewmodel, which is the thing the still exists to show.
-            fill.type = LightType.Point;
-            fill.range = 45f;
-            fill.intensity = 0.55f;
-            fill.color = new Color(0.86f, 0.89f, 1f);
-            fill.shadows = LightShadows.None;
-            RenderSettings.ambientLight = new Color(0.17f, 0.18f, 0.22f);
-            Debug.Log("SHOTS: capture fill on, ambient raised for the capture only");
-        }
-        catch (System.Exception e) { Debug.LogWarning("SHOTS: capture fill failed " + One(e)); }
-
-        // four seconds, not six: under software GL every frame costs about a second to render, and the whole
-        // capture has a wall-clock budget
-        const int FPS = 30, SECONDS = 4, CW = 1280, CH = 720;
-        Directory.CreateDirectory("Shots/walk");
-        int saved = Time.captureFramerate;
-        Time.captureFramerate = FPS;
-        var rt = new RenderTexture(CW, CH, 24, RenderTextureFormat.ARGB32);
-        var tex = new Texture2D(CW, CH, TextureFormat.RGB24, false);
-        float yaw0 = game.CapYaw;
-        int written = 0;
-
-        for (int i = 0; i < FPS * SECONDS; i++)
-        {
-            float t = i / (float)FPS;
-            // walking forward with a slow look across the room, which is what a player does in a station
-            game.CapInput(true, true, 0f, false);
-            game.CapLook(yaw0 + Mathf.Sin(t * 0.55f) * 14f, 2f - t * 1.2f);
-            yield return null;
-            try
-            {
-                cam.targetTexture = rt;
-                cam.Render();
-                RenderTexture.active = rt;
-                tex.ReadPixels(new Rect(0, 0, CW, CH), 0, 0);
-                tex.Apply();
-                cam.targetTexture = null;
-                RenderTexture.active = null;
-                File.WriteAllBytes("Shots/walk/f" + written.ToString("D4") + ".png", tex.EncodeToPNG());
-                written++;
-            }
-            catch (System.Exception e) { Debug.LogWarning("SHOTS: walk frame failed " + e.Message); }
-        }
-        game.CapInput(false, false, 0f, false);
-        Debug.Log("SHOTS: walk wrote " + written + " frames at " + FPS + " fps on " + Level.Name);
-
-        // FOUR STILLS OF THE RIFLE IN THE STREET, because that is how he wants to see it: the weapon and
-        // the grip inside the map, from the gameplay camera, not against the lab's grey wall. Hip, aimed,
-        // the moment of firing with the kick in it, and the weapon back at centre afterwards.
-        string[] tags = { "rifle hip", "rifle ads", "rifle fire", "rifle return" };
-        float[] adsAt = { 0f, 1f, 1f, 1f };
-        int[] waitFrames = { 40, 40, 3, 24 };
-        bool[] fireAt = { false, false, true, false };
-        for (int pi = 0; pi < tags.Length; pi++)
-        {
-            game.CapInput(true, false, adsAt[pi], fireAt[pi]);
-            game.CapPose(game.CapPlayerPos, yaw0, -4f, adsAt[pi]);
-            // long enough for the field of view to settle; the firing frame is deliberately short, because
-            // the point of it is the kick and the kick is gone in a third of a second
-            foreach (var f in Frames(waitFrames[pi])) yield return null;
-            MeasureViewmodel(tags[pi], cam);
-            try
-            {
-                cam.targetTexture = rt;
-                cam.Render();
-                RenderTexture.active = rt;
-                tex.ReadPixels(new Rect(0, 0, CW, CH), 0, 0);
-                tex.Apply();
-                cam.targetTexture = null;
-                RenderTexture.active = null;
-                File.WriteAllBytes("Shots/walk/" + (pi == 0 ? "rifle_hip" : pi == 1 ? "rifle_ads" : pi == 2 ? "rifle_fire" : "rifle_return") + ".png", tex.EncodeToPNG());
-                Debug.Log("SHOTS: " + tags[pi] + " still written on " + Level.Name);
-            }
-            catch (System.Exception e) { Debug.LogWarning("SHOTS: " + tags[pi] + " still failed " + e.Message); }
-            if (fireAt[pi]) game.CapInput(true, false, adsAt[pi], false);
-        }
-        game.CapInput(false, false, 0f, false);
-
-        Time.captureFramerate = saved;
-        try
-        {
-            if (fill != null) Object.DestroyImmediate(fill.gameObject);
-            RenderSettings.ambientLight = ambientWas;
-        }
-        catch (System.Exception) { }
-        Object.DestroyImmediate(tex);
-        rt.Release();
-        Debug.Log("SHOTS: walkthrough done");
     }
 
     static IEnumerator VideoPass(Vector3 st, float yaw0)

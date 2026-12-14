@@ -163,20 +163,7 @@ public static class BlackoutProbe
         int shown = lines2.Length, hidden = 0;
         if (shown > MaxShown) { hidden = shown - MaxShown; shown = MaxShown; }
         int rows = Mathf.Max(1, shown) + (hidden > 0 ? 1 : 0);
-        // THE FRAME RATE, MEASURED. One line, rewritten every ten seconds by PerfLog: the map, the men
-        // alive, the average, the 1% low and the worst frame. A screenshot of this panel carries the
-        // same numbers the steps file does, which is the fastest way a number gets off his phone.
-        float perfY = r.yMax + 6f;
-        if (!string.IsNullOrEmpty(PerfLog.Last))
-        {
-            var rp = new Rect(6f, perfY, 420f, 15f);
-            GUI.color = new Color(0f, 0f, 0f, 0.78f);
-            GUI.DrawTexture(rp, white);
-            GUI.color = old;
-            GUI.Label(new Rect(rp.x + 6f, rp.y + 1f, rp.width - 12f, 14f), PerfLog.Last, s);
-            perfY += 17f;
-        }
-        var r2 = new Rect(6f, perfY, 420f, 30f + rows * 12f);
+        var r2 = new Rect(6f, r.yMax + 6f, 420f, 30f + rows * 12f);
         GUI.color = new Color(0f, 0f, 0f, 0.78f);
         GUI.DrawTexture(r2, white);
         GUI.color = old;

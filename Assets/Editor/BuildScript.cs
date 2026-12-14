@@ -59,40 +59,7 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
     }
 
     // The Cloud Build target may still call the diagnostic entry point name.
-    // THE ONE PLACE THE PACKAGE IS DECIDED. Every build method that needs a separate app on the phone sets
-    // this before Prepare, and ApplySettings and the manifest template both read it, so the two can never
-    // disagree - the five wrong rig-test packages came from exactly that disagreement.
-    public static string AppId = "com.sostawy.fps";
-
     public static void BuildDiagnosticAndroid() { BuildAndroid(); }
-
-    // THE FEEL TEST: the rig test's room, the model and its weapon, and the new motion layer, with nothing
-    // else in the frame. A separate package, so it installs beside the game and he can flip between them.
-    public static void BuildFeelTest()
-    {
-        AppId = "com.sostawy.feeltest";
-        Prepare();
-        Directory.CreateDirectory("Assets/Scenes");
-        const string scenePath = "Assets/Scenes/FeelTest.unity";
-        var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-        var go = new GameObject("FeelTest");
-        go.AddComponent<FeelTest>();
-        EditorSceneManager.SaveScene(scene, scenePath);
-        EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(scenePath, true) };
-        Debug.Log("FEELTEST: package " + PlayerSettings.GetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Android)
-                  + ", product " + PlayerSettings.productName);
-        Directory.CreateDirectory("Builds");
-        var options = new BuildPlayerOptions
-        {
-            scenes = new[] { scenePath },
-            locationPathName = "Builds/FeelTest.apk",
-            target = BuildTarget.Android,
-            options = BuildOptions.None
-        };
-        BuildReport report = BuildPipeline.BuildPlayer(options);
-        Debug.Log("FEELTEST BUILD RESULT: " + report.summary.result + " size=" + report.summary.totalSize);
-        EditorApplication.Exit(report.summary.result == BuildResult.Succeeded ? 0 : 1);
-    }
 
     [InitializeOnLoadMethod]
     static void OnLoad()
@@ -270,31 +237,14 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         {
             string fbx = "Assets/Resources/Mixamo/" + want0 + ".fbx";
             if (!File.Exists(fbx)) { Debug.Log("MIXCLIPS: no " + fbx); continue; }
-            // THE CLIP IS ONLY THERE IF THE FBX WAS IMPORTED WITH ITS ANIMATION. Every one of the five read
-            // "no clip inside" in the 0.1042 build log, so the retarget loaded 0/5 and the arms stood still.
-            // The importer is asked for the animation before the assets are read, and only when it is off, so
-            // a project that already has it right is not reimported on every build.
-            var mi = AssetImporter.GetAtPath(fbx) as ModelImporter;
-            if (mi != null && (!mi.importAnimation || mi.animationType == ModelImporterAnimationType.None))
-            {
-                mi.importAnimation = true;
-                if (mi.animationType == ModelImporterAnimationType.None) mi.animationType = ModelImporterAnimationType.Generic;
-                mi.SaveAndReimport();
-                Debug.Log("MIXCLIPS: " + fbx + " reimported with animation (was off)");
-            }
             AnimationClip src = null;
-            AnimationClip preview = null;
             foreach (var o in AssetDatabase.LoadAllAssetsAtPath(fbx))
             {
                 var c = o as AnimationClip;
-                if (c == null) continue;
-                // a take may be the only clip, or the file may carry just the preview take: the preview is
-                // still the animation, so it is the fallback rather than something to throw away
-                if (c.name.StartsWith("__preview__")) { if (preview == null) preview = c; continue; }
+                if (c == null || c.name.StartsWith("__preview__")) continue;
                 // a take may be named after the file (fp_rifle_idle) or prefixed with it (fp_rifle_idle|...)
                 if (src == null || c.name == want0 || c.name.EndsWith("|" + want0)) src = c;
             }
-            if (src == null) src = preview;
             if (src == null) { Debug.Log("MIXCLIPS: no clip inside " + fbx); continue; }
             string path = dir + "/" + want0 + ".anim";
             // rewritten every build, not kept if it exists: the fbx is the source, and a clip left over
@@ -525,7 +475,7 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         // One commit can build two feel variants. They get separate package ids so both can sit on
         // the phone at once and he can flip between them instead of reinstalling to compare; the
         // game inside is the same code, only FeelConfig's gravity differs.
-        string appId = AppId, product = "BLACKOUT";
+        string appId = "com.sostawy.fps", product = "BLACKOUT";
         if (FeelConfig.Variant != null && FeelConfig.Variant != "ours")
         {
             appId += "." + FeelConfig.Variant;
@@ -797,9 +747,7 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
                 if (close < 0) { Debug.LogWarning("VIBRATE: template has no closing manifest tag"); return; }
                 xml = xml.Insert(close, "  <uses-permission android:name=\"android.permission.VIBRATE\" />\n");
             }
-            // the package comes from the same one place the player settings do, so a test build cannot end up
-            // with the game's package and overwrite BLACKOUT on his phone
-            xml = xml.Replace("package=\"com.unity3d.player\"", "package=\"" + AppId + "\"");
+            xml = xml.Replace("package=\"com.unity3d.player\"", "package=\"com.sostawy.fps\"");
             Directory.CreateDirectory("Assets/Plugins/Android");
             System.IO.File.WriteAllText("Assets/Plugins/Android/AndroidManifest.xml", xml);
             AssetDatabase.Refresh();
@@ -997,17 +945,13 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
                 string tag = job[4];
                 double spent = (System.DateTime.Now - System.Diagnostics.Process.GetCurrentProcess().StartTime).TotalMinutes;
                 if (spent > 300) { Debug.Log("SHOTS: " + pass + " skipped, " + spent.ToString("F0") + " min into the job"); continue; }
-                // "hands" is the viewmodel proof: it renders the arms holding the game's own weapon
-                // models and needs no apk, no map and no game. It is the same second-editor route.
-                bool hands = pass == "hands";
-                string env = hands ? "BLACKOUT_HANDS=1 " : (pass == "city" ? "BLACKOUT_CITY=1 " : "BLACKOUT_TRAILER=1 ");
+                string env = pass == "city" ? "BLACKOUT_CITY=1 " : "BLACKOUT_TRAILER=1 ";
                 if (tag.Length > 0)
                     env += "BLACKOUT_CAPTURE_MAP=" + job[1] + " BLACKOUT_CAPTURE_ROUTE=" + job[2]
                         + " BLACKOUT_CAPTURE_SECS=" + job[3] + " BLACKOUT_CAPTURE_PASS=" + tag + " ";
                 Debug.Log("SHOTS: capture pass " + pass);
-                string method = hands ? "HandsProof.Run" : "ShotCapture.Run";
                 string cmd = env + "timeout 2400 xvfb-run -a " + unity + " -batchmode -force-glcore -projectPath " + dst
-                    + " -executeMethod " + method + " -logFile " + capLog;
+                    + " -executeMethod ShotCapture.Run -logFile " + capLog;
                 Debug.Log("SHOTS: starting " + cmd);
                 Debug.Log(Sh(cmd));
                 // the capture process writes its frames inside the project copy, so the clip frames have
@@ -1038,7 +982,7 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
                         || line.Contains("ARMS:") || line.Contains("SOLDIER") || line.Contains("ANIMCHECK") || line.Contains("VIEWMODEL:")
                         || line.Contains("FEETBONES") || line.Contains("GROUNDSPAWN") || line.Contains("ENHTIME")
                         || line.Contains("ENHANCE") || line.Contains("GRENADE") || line.Contains("TRAILER:")
-                        || line.Contains("HANDS:") || line.Contains("HANDS PROOF") || line.Contains("CITY:") || line.Contains("[BLACKOUT]") || line.Contains("HAYYHUMAN") || line.Contains("HUMANGUN")) Debug.Log("[" + pass + "] " + line.Trim());
+                        || line.Contains("HANDS:") || line.Contains("CITY:") || line.Contains("[BLACKOUT]") || line.Contains("HAYYHUMAN") || line.Contains("HUMANGUN")) Debug.Log("[" + pass + "] " + line.Trim());
                 // when nothing above matched, the editor died before it could say anything: the tail of
                 // its own log is the only thing that explains why
                 var all = log.Split('\n');

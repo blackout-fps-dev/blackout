@@ -121,13 +121,6 @@ public partial class FpsGame
 
     void Bf4Layout()
     {
-        // A PORTRAIT SCREEN MUST NOT SCALE THIS PLANE BY HEIGHT. 1600x900 matched to the height of a
-        // 1080x2400 screen is 2.67x, which makes the plane 4267 wide on a 1080 screen: the wordmark
-        // runs off the right edge ("BLACKOU"), the cards read as one horizontal row, and one card fills
-        // the whole visible area. Matching the height is right in landscape and wrong in portrait, so
-        // the axis is chosen from the screen every time the layout runs.
-        var scaler = bf4Canvas != null ? bf4Canvas.GetComponent<CanvasScaler>() : null;
-        if (scaler != null) scaler.matchWidthOrHeight = Screen.height > Screen.width ? 0f : 1f;
         var safe = Screen.safeArea;
         if (safe.width < 1f || safe.height < 1f) safe = new Rect(0f, 0f, Screen.width, Screen.height);
         bf4Area = safe;
@@ -324,17 +317,10 @@ public partial class FpsGame
                 Bf4Add(Loc.T("menu.about"), Loc.T("credits.title"), false, () => SetState(St.Credits));
                 break;
             case 1:
-                // the same six as the drawn map screen, in the same story order: one list, so a map
-                // added to Maps.Campaign cannot appear on one screen and not the other
-                for (int k = 0; k < Maps.CampaignCount; k++)
+                for (int i = 0; i < Maps.All.Length; i++)
                 {
-                    int c = k;
-                    var e = Maps.Campaign[c];
-                    string sub = CampaignTagline(c);
-                    if (!e.ready) sub = Loc.T("map.notready") + "  ·  " + sub;
-                    int map = Maps.CampaignAt(c);
-                    if (e.ready && map >= 0) Bf4Add(CampaignName(c), sub, false, () => PickMap(map));
-                    else Bf4Add(CampaignName(c), sub, false, null);
+                    int k = i;
+                    Bf4Add(Maps.All[k].name, Maps.All[k].tagline, false, () => PickMap(k));
                 }
                 break;
             case 2:

@@ -37,8 +37,8 @@ public static class Campaign
     public struct Chapter
     {
         public string id;         // chapter_01: the cutscene in Resources/Cinematics
-        public string title;      // القاهرة — الشارع
-        public int map;           // index into Maps.All, or NoMap while the map is still being built
+        public string title;      // حارة العطارين
+        public int map;           // index into Maps.All the chapter is played on
         public Stage[] stages;    // exactly three
     }
 
@@ -51,44 +51,44 @@ public static class Campaign
                            weapon = weapon, moment = moment };
     }
 
-    // The six chapters, in the order the story tells them. His decision, Dec 13: the map list and this
-    // list are the same six in the same order, the names are the places, and the old names
-    // (حارة العطارين, مرسى الأنفوشي and the rest) are gone.
+    // The six chapters, in the order the story tells them.
     //
-    // Chapter five plays on Raml Station, which the graphics team is building and which is not in this
-    // build yet. A chapter with no map is NoMap: the menu shows it marked not ready and does not open,
-    // the story stops before it with a line in the log instead of dropping him on the wrong map, and
-    // when the map lands it is one number here.
-    public const int NoMap = Maps.NoMap;
-
+    // map is which map the chapter is played on TODAY. Chapters two, five and six name places that have
+    // no map of their own yet (the old ice factory, the Wardian tunnels, Daheila port), so they play on
+    // the closest thing that exists: the port quay, the metro (the only map under the ground) and the
+    // depot (container rows and a gate). When the real maps are built, the number changes and nothing
+    // else in this file does.
     public static readonly Chapter[] All =
     {
-        new Chapter { id = "chapter_01", title = "القاهرة — الشارع", map = 1, stages = new[] {
+        // chapter one is the map the game opens on, so it moved with the opener: the district is a
+        // street with shops, which is what the first chapter was always meant to be. Its camera
+        // anchors are the ring EnsureAnchors lays inside the map's own walkable box.
+        new Chapter { id = "chapter_01", title = "حارة العطارين", map = 13, stages = new[] {
             S("م١", "توصل لبيت شوقي من غير ما الحراس يشوفوك", Scenario.Extract, 1),
             S("م٢", "تحمي شوقي وهو بيدوّر في الكراسة", Scenario.Defend, 2, waves: 2, moment: "CS1_M1"),
             S("م٣", "تخرج من الحارة والغراب قافلها", Scenario.Assault, 0, kills: 12),
         }},
-        new Chapter { id = "chapter_02", title = "القاهرة — السوق", map = 7, stages = new[] {
+        new Chapter { id = "chapter_02", title = "مرسى الأنفوشي", map = 0, stages = new[] {
             S("م١", "توصل لعم صلاح على المرسى", Scenario.Extract, 1),
             S("م٢", "تفتح مصنع التلج القديم", Scenario.Assault, 3, kills: 12, moment: "CS2_M1"),
             S("م٣", "تعرف إن الشحنة رايحة لفرج أبو سليم", Scenario.Extract, 0),
         }},
-        new Chapter { id = "chapter_03", title = "إسكندرية — الكورنيش", map = 12, stages = new[] {
+        new Chapter { id = "chapter_03", title = "عمارة محرم بك", map = 11, stages = new[] {
             S("م١", "تطلع العمارة وتلاقي غادة", Scenario.Extract, 1),
             S("م٢", "تاخد الدفاتر وتحميها من بدر", Scenario.Defend, 2, waves: 2, moment: "CS3_M1"),
             S("م٣", "تهرب من العمارة مع سلمى", Scenario.Extract, 1),
         }},
-        new Chapter { id = "chapter_04", title = "إسكندرية — الحي", map = 13, stages = new[] {
+        new Chapter { id = "chapter_04", title = "كورنيش النوّة", map = 12, stages = new[] {
             S("م١", "تشق طريقك والغراب قافل الشارع من الناحيتين", Scenario.Assault, 0, kills: 14),
             S("م٢", "تفضل ورا يوسف لحد السراديب", Scenario.Extract, 0, moment: "CS4_M1"),
             S("م٣", "تحمي لابتوب الأرشيف", Scenario.Defend, 2, waves: 2),
         }},
-        new Chapter { id = "chapter_05", title = "إسكندرية — محطة الرمل", map = NoMap, stages = new[] {
+        new Chapter { id = "chapter_05", title = "سراديب الورديان", map = 4, stages = new[] {
             S("م١", "تنزل السراديب من غير نور", Scenario.Extract, 1),
             S("م٢", "تسمع راديو آدم وتلاقي الحاوية", Scenario.Assault, 2, kills: 12, moment: "CS5_M1"),
             S("م٣", "تواجه الغراب على المفتاح", Scenario.Hold, 6, holdSeconds: 45f, radius: 8f),
         }},
-        new Chapter { id = "chapter_06", title = "الميناء — الإخلاء", map = 0, stages = new[] {
+        new Chapter { id = "chapter_06", title = "شحنة الفجر", map = 10, stages = new[] {
             S("م١", "تدخل الميناء", Scenario.Extract, 0),
             S("م٢", "توصل للحاوية ١٤", Scenario.Assault, 3, kills: 14, moment: "CS6_M1"),
             S("م٣", "القرار الأخير", Scenario.Hold, 0, holdSeconds: 60f, radius: 8f),
@@ -123,30 +123,11 @@ public static class Campaign
 
     public static int MapOf(int chapter) { return All[Mathf.Clamp(chapter, 0, All.Length - 1)].map; }
 
-    // the chapter the story stopped on, or -1 on a fresh install. A chapter whose map is not in this
-    // build counts as no chapter: the story cannot open on a map that does not exist.
+    // the chapter the story stopped on, or -1 on a fresh install
     public static int StoredChapter()
     {
         int ch = PlayerPrefs.GetInt(PrefChapter, -1);
-        if (ch < 0 || ch >= All.Length) return -1;
-        if (All[ch].map == NoMap) return -1;
-        return ch;
-    }
-
-    // the first chapter that has a map in this build
-    public static int FirstPlayable
-    {
-        get
-        {
-            for (int i = 0; i < All.Length; i++) if (All[i].map != NoMap) return i;
-            return 0;
-        }
-    }
-
-    public static bool HasMap(int chapter)
-    {
-        if (chapter < 0 || chapter >= All.Length) return false;
-        return All[chapter].map != NoMap;
+        return (ch >= 0 && ch < All.Length) ? ch : -1;
     }
 
     // Start the campaign on the map the match is being played on. The stored chapter wins when its map
@@ -181,17 +162,6 @@ public static class Campaign
     public static int Finish()
     {
         int next = Index + 1;
-        // the next chapter's map is still being built: stop the story here and say so, rather than
-        // dropping him onto a map that is not the one the chapter is written for
-        if (next < All.Length && All[next].map == NoMap)
-        {
-            string note = "CAMPAIGN: chapter " + (next + 1) + " " + All[next].title
-                        + " has no map in this build, so the story stops at the end of chapter " + (Index + 1);
-            Debug.Log(note);
-            try { BlackoutDiag.FileNote(note); } catch (System.Exception) { }
-            Stop();
-            return -1;
-        }
         if (next >= All.Length)
         {
             PlayerPrefs.SetInt(PrefChapter, 0); PlayerPrefs.Save(); Stop();

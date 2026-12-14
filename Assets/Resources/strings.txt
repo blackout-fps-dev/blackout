@@ -151,10 +151,3 @@ tab.controls	CONTROLS	التحكم
 tab.video	VIDEO	الرسوميات
 tab.audio	AUDIO	الصوت
 tab.access	ACCESSIBILITY	سهولة الوصول
-city.cairo	CAIRO	القاهرة
-city.alex	ALEXANDRIA	إسكندرية
-city.port	THE PORT	الميناء
-map.raml	RAML STATION	محطة الرمل
-map.raml.tag	the station and its corridors	المحطة والممرات
-map.notready	NOT READY YET	لسه مش جاهزة
-map.pick.campaign	{0} maps, in the order the story tells them	{0} خرائط، بترتيب ما القصة بتحكيها

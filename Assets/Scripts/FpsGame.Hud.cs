@@ -166,9 +166,6 @@ public partial class FpsGame
             + " tt" + (tt33 != null && tt33.gameObject.activeSelf ? 1 : 0)
             + " w" + curW
             + " vmL " + (vmLight != null ? vmLight.intensity.ToString("F2") + (vmLight.enabled ? "on" : "off") : "none"));
-        // the size in pixels, straight under the owner line: hip, sights, mid-reload, and how far the
-        // sights differ from the hip in percent. This is the number that was promised not to move.
-        lines.Add(VmPxLine());
         if (handsRig != null && handsRig.Diag != null) lines.AddRange(handsRig.Diag);
         // The body under the camera is drawn on purpose (layer 9), with its arms and head cut out of the
         // mesh. If that cut did not run, the whole body is set to shadows only. So "his own arms are in the
@@ -189,30 +186,6 @@ public partial class FpsGame
         // and when there is no rig at all, the reason it did not build: that is the case where the player
         // holds an empty pair of hands, and it used to be the one case with nothing on the screen
         else lines.Add("TT33 none " + Tt33Rig.LastFail);
-        // THE FRAME AUDIT. Every renderer the camera will draw, one line each: which rig it belongs to, its
-        // name, its slots, the material and shader it really carries, whether the colour map is bound, and
-        // whether it is switched on. The arms of the rig model are one skinned mesh, so a white hand next to
-        // a coloured one is a second object in the frame - and this is the list that says which object it is.
-        // Switched-off weapon and glove renderers are left out: they draw nothing, so they cannot be the
-        // white hand, and their lines would push the ones that matter off the screen.
-        if (cam != null)
-        {
-            var rs = cam.GetComponentsInChildren<Renderer>(true);
-            int shown = 0, total = 0;
-            for (int i = 0; i < rs.Length; i++)
-            {
-                var r = rs[i];
-                if (r == null) continue;
-                string tag = AuditTag(r);
-                bool draws = r.enabled && r.gameObject.activeInHierarchy;
-                if (!draws && (tag == "WPN" || tag == "GLOVE")) continue;
-                total++;
-                if (shown >= 9) continue;
-                lines.Add(HandsRig.Audit(r, tag));
-                shown++;
-            }
-            if (total > shown) lines.Add("A +" + (total - shown) + " more, all in the steps log");
-        }
         if (lines.Count == 0) return;
         float lh = H * 0.022f;
         float pw = W * 0.94f;

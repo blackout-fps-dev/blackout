@@ -484,11 +484,7 @@ public partial class FpsGame
     {
         float W = Screen.width, H = Screen.height;
         CrimsonBack(0.86f);
-        // THE WAY OUT GOES THROUGH LeaveSettings, NOT STRAIGHT TO settingsFrom. Opened from the pause screen
-        // that field holds St.Paused, and setting it directly put him back on a screen the pause menu had
-        // already left - which is the settings screen he could not get out of. LeaveSettings knows that the
-        // pause screen means "back into the match" and restores the clock and the input on the way.
-        if (UiBtn(new Rect(W * 0.03f, H * 0.04f, H * 0.11f, H * 0.11f), "", "back", false)) { LeaveSettings(); return; }
+        if (UiBtn(new Rect(W * 0.03f, H * 0.04f, H * 0.11f, H * 0.11f), "", "back", false)) { SetState(settingsFrom); return; }
         Txt(new Rect(0, H * 0.055f, W, H * 0.09f), Loc.T("settings.title"), sBig, FS(0.055f), CInk, TextAnchor.MiddleCenter);
         Divider(W * 0.5f, H * 0.152f, W * 0.026f, Mathf.Max(2f, H * 0.005f), CRedHot);
 

@@ -37,14 +37,6 @@ public class Tt33Rig : MonoBehaviour
     // how far in front of the eye the rear sight sits when the sights are up: the eye relief of a
     // view model, not of a real pistol held at arm's length
     const float EyeRelief = 0.20f;
-    // WHERE THE PISTOL IS DRAWN. The package framed its own camera 6 cm behind the slide, inside the near
-    // clip, so the weapon was invisible. 0.38 m from the eye is the distance the rifle's own hip pose uses
-    // and it keeps the sights readable.
-    const float ViewDist = 0.38f;
-    // WHERE THE RIG SITS WHEN THE BOB IS ZERO. The bob used to write transform.localPosition outright,
-    // which threw away the push that takes the pistol out of the lens and put it back on the camera every
-    // frame: the log said the rig had been moved 0.418 m and the slide still measured 0.059 m from the eye.
-    Vector3 baseLocal; bool baseLocalOk;
     Animator anim;
     PlayableGraph graph;
     AnimationMixerPlayable mix;
@@ -137,37 +129,6 @@ public class Tt33Rig : MonoBehaviour
             Vector3 offLocal = p.InverseTransformPoint(camNode.position);
             p.rotation = cam.rotation * Quaternion.Inverse(camNode.rotation);
             p.position = cam.position - p.rotation * offLocal;
-            // AND OUT OF THE LENS. The package's own camera node sits about 6 cm behind the slide, which is
-            // inside the camera's 5 cm near clip, so the whole pistol was clipped away and the player
-            // holding it saw no weapon at all - the thing he reported. The rig is pushed back along the
-            // camera axis until the model's own bounds centre is ViewDist from the eye, so the distance is
-            // measured from what is drawn, not assumed.
-            var rs0 = inst.GetComponentsInChildren<Renderer>(true);
-            bool any0 = false; Bounds b0 = new Bounds();
-            for (int i0 = 0; i0 < rs0.Length; i0++)
-            {
-                if (rs0[i0] == null) continue;
-                if (!any0) { b0 = rs0[i0].bounds; any0 = true; } else b0.Encapsulate(rs0[i0].bounds);
-            }
-            if (any0)
-            {
-                float dist0 = Vector3.Dot(b0.center - cam.position, cam.forward);
-                float push = ViewDist - dist0;
-                p.position += cam.forward * push;
-                // AND ON THE CAMERA'S AXIS. The package framed its own camera off to one side of the gun, so
-                // pushing it out of the lens put it out of the frame instead: the slide measured 0.587 m from
-                // the eye and inView was false. The rig is slid sideways until the model's bounds centre sits
-                // on the camera axis, so the pistol is in front of the player and not beside him.
-                Vector3 off1 = b0.center - cam.position;
-                Vector3 lateral = off1 - Vector3.Project(off1, cam.forward);
-                p.position -= lateral;
-                Debug.Log("TT33: viewmodel centred, " + lateral.magnitude.ToString("F3")
-                          + " m of sideways offset taken out");
-                baseLocal = p.localPosition; baseLocalOk = true;
-                Debug.Log("TT33: viewmodel distance was " + dist0.ToString("F3") + " m, pushed "
-                          + push.ToString("F3") + " m to " + ViewDist.ToString("F2") + " m (near clip "
-                          + (cam.GetComponent<Camera>() != null ? cam.GetComponent<Camera>().nearClipPlane.ToString("F2") : "?") + ")");
-            }
         }
         anim = inst.GetComponentInChildren<Animator>();
         if (anim == null) anim = inst.AddComponent<Animator>();
@@ -425,8 +386,7 @@ public class Tt33Rig : MonoBehaviour
         AlignSights(aimT);
         // the walk cycle is carried by the body under the view model, so the rig only takes a small
         // amount of bob here: a view model that sways on its own reads as detached from the player
-        transform.localPosition = (baseLocalOk ? baseLocal : Vector3.zero)
-            + new Vector3(Mathf.Sin(stride) * 0.004f * bob, -Mathf.Abs(Mathf.Cos(stride)) * 0.004f * bob, 0f);
+        transform.localPosition = new Vector3(Mathf.Sin(stride) * 0.004f * bob, -Mathf.Abs(Mathf.Cos(stride)) * 0.004f * bob, 0f);
     }
 
     // The sights the package names are the ones used here: the rear sight is put on the camera axis at

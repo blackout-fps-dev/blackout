@@ -7,10 +7,8 @@ the length of a build.
 - Keystore type: PKCS12, RSA 2048, valid until 2054-04-28
 - Alias: `blackout`
 - Secrets: `ANDROID_KEYSTORE_B64` (the keystore, base64), `ANDROID_KEYSTORE_PASS`, `ANDROID_KEY_ALIAS_PASS`
-- Certificate SHA-256: `9A:35:FB:10:95:4F:F7:A0:BA:F4:D0:EF:97:76:5E:C0:BC:0C:78:D2:EE:A8:41:F1:2C:09:5A:24:07:28:51:E6`
-- Created 2026-12-12, after the key made on 2026-12-10 (`52:BE:A9:88...`) was retired. That one did not leak;
-  it was rotated because a still older key did. The phone holds a build signed with `52:BE:A9:88...`, so the
-  first install of a `9A:35:FB:10...` build needs the old app uninstalled once.
+- Certificate SHA-256: `52:BE:A9:88:83:80:5C:63:0E:FA:A4:E3:88:37:BF:7C:12:A7:C5:01:41:69:FA:8C:79:41:5D:BB:6F:5F:9B:6E`
+- Created 2026-12-10, after the key made on 2026-12-08 was lost with the suspended GitHub account.
 
 Android only installs an update over an app signed with the same key, so this key must not be
 replaced casually. Every build before 2026-12-10 (Unity Build Automation, CircleCI, GitLab, the
@@ -49,28 +47,3 @@ and the build that reads them. There is no keystore file in this repository, enc
 
 The three secrets are unchanged in name: `ANDROID_KEYSTORE_B64` (the PKCS12 keystore, base64), 
 `ANDROID_KEYSTORE_PASS`, and `ANDROID_KEY_ALIAS_PASS`.
-
-## 12 December 2026 - this key signs everything from here on
-
-**`9A:35:FB:10:95:4F:F7:A0:BA:F4:D0:EF:97:76:5E:C0:BC:0C:78:D2:EE:A8:41:F1:2C:09:5A:24:07:28:51:E6`
-signs every build from `blackout-apk-21` onward. Every future update installs over the last one, with no
-uninstall and no lost progress.**
-
-That is the point of the rotation, and it is the rule: nobody swaps this keystore again without a leak that can
-be pointed at - a key value that reached a stored artifact, a log, a public file or anyone outside the account.
-"I would rather start from a fresh key" is not a reason. A rotation costs the player everything the app keeps
-in its own storage: XP, kills, the open campaign chapter and its checkpoint, the loadout and attachment flags,
-and every setting. One uninstall is a bad evening; a key that changes per build is a game nobody can keep
-playing.
-
-The chain, so the next person does not have to reconstruct it:
-
-| key | when | why it is not current |
-| --- | --- | --- |
-| `7C:4A:2B:35...` | 2026-12-06 | committed to the repo at 581ec22 with its password beside it; removed at 5b7eb1d, still in history |
-| `52:BE:A9:88...` | 2026-12-10 | retired 2026-12-12 as a precaution. Never leaked. Its encrypted copy is still in history at 016a8a3 and the password is in the credential vault; it cannot be restored without that password, which no agent can read |
-| `82:A0:37:25...` | 2026-12-12 | **leaked**: Gradle echoed the signing configuration into a build log that was stored as a run artifact. Retired immediately |
-| `9A:35:FB:10...` | 2026-12-12 | current, and stays current |
-
-If this key ever has to be replaced, replace the secrets and this table in the same change, and say in the
-commit message which leak caused it.

@@ -21,11 +21,6 @@ public class HandsRetarget
     static readonly string[] ArmSrc = { "LeftArm", "LeftForeArm", "LeftHand", "RightArm", "RightForeArm", "RightHand" };
     static readonly string[] ArmDst = { "UpArm_L", "Forearm_L", "Hand_L", "UpArm_R", "Forearm_R", "Hand_R" };
     static readonly string[] TorsoSrc = { "Hips", "Spine", "Spine1", "Spine2", "Neck", "LeftShoulder", "RightShoulder" };
-    // THE ONE NUMBER BOTH SIDES READ. HandsRig builds the chain that carries this pose and this class
-    // consumes it, and the two were written against different counts - the chain made six nodes and this
-    // asks for seven - so the length test failed and the entire arm animation was switched off with
-    // "arm retarget OFF, the torso chain is missing". The builder now takes its count from here.
-    public static int TorsoCount { get { return TorsoSrc.Length; } }
 
     GameObject sampler;
     Transform[] armSrc, armDst, torsoL, torsoR, torsoSrc;
@@ -81,11 +76,7 @@ public class HandsRetarget
         torsoR = torsoChainR;
         if (torsoL == null || torsoR == null || torsoL.Length != TorsoSrc.Length || torsoR.Length != TorsoSrc.Length)
         {
-            // THE NUMBERS, NOT JUST THE VERDICT. "the torso chain is missing" cost a whole build: the chain
-            // was built with six nodes and this asks for seven, and the line did not say so.
-            why = "the torso chain is " + (torsoL == null ? "null" : torsoL.Length.ToString())
-                + "/" + (torsoR == null ? "null" : torsoR.Length.ToString())
-                + " nodes, the retarget needs " + TorsoSrc.Length;
+            why = "the torso chain is missing";
             return;
         }
         torsoSrc = new Transform[TorsoSrc.Length];
@@ -93,13 +84,7 @@ public class HandsRetarget
         for (int i = 0; i < TorsoSrc.Length; i++)
         {
             var t = Exact(sampler.transform, "mixamorig:" + TorsoSrc[i]);
-            if (t == null)
-            {
-                // WHAT IT LOOKED FOR AND WHAT IS THERE. A name that misses is only fixable if the next log
-                // carries the names the sampler actually has.
-                why = "the sampler has no bone named mixamorig:" + TorsoSrc[i] + " (sampler has: " + BoneNames(sampler.transform, 24) + ")";
-                return;
-            }
+            if (t == null) { why = "the sampler has no bone named mixamorig:" + TorsoSrc[i]; return; }
             torsoSrc[i] = t;
             torsoSrcRest[i] = t.localRotation;
         }
@@ -188,20 +173,6 @@ public class HandsRetarget
             if (r != null) return r;
         }
         return null;
-    }
-
-    // the first names on the sampler, for the log line above
-    static string BoneNames(Transform root, int max)
-    {
-        var sb = new System.Text.StringBuilder();
-        var all = root.GetComponentsInChildren<Transform>(true);
-        for (int i = 0; i < all.Length && i < max; i++)
-        {
-            if (sb.Length > 0) sb.Append(", ");
-            sb.Append(all[i].name);
-        }
-        if (all.Length > max) sb.Append(", ... " + all.Length + " nodes");
-        return sb.ToString();
     }
 
     static Transform Exact(Transform t, string name)
