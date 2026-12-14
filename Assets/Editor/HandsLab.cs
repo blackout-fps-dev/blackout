@@ -70,6 +70,15 @@ public static class HandsLab
             // checkout has none and the rig silently falls back to the stock arms template - which is bare
             // skin on a mesh cut for a bare arm, and reads as a ragged polygon at the elbow. Cutting it here
             // is the difference between the soldier's sleeve and a placeholder.
+            // THE CLIP SET IS BUILT BY THE EDITOR TOO. FPArms.controller, the arms-only mask and the three
+            // rifle clips are written by FPArmsBuild.MakeAssets and carried by nothing in the repo, so a
+            // fresh checkout has no animation to tune. Build them here, before the rig asks for them.
+            if (Resources.Load<RuntimeAnimatorController>("FPArms/FPArms") == null)
+            {
+                try { FPArmsBuild.MakeAssets(); }
+                catch (System.Exception e) { Debug.Log("LAB: the clip set did not build: " + e.Message); }
+                Debug.Log("LAB: clip controller " + (Resources.Load<RuntimeAnimatorController>("FPArms/FPArms") != null ? "built" : "STILL MISSING"));
+            }
             if (Resources.Load<GameObject>("FPArms/GasMaskArms") == null)
             {
                 try { ArmMeshSplit.Run(); }
@@ -103,6 +112,19 @@ public static class HandsLab
                                       + cam.transform.up * 0.06f - cam.transform.forward * 0.10f;
             cam2Go.transform.rotation = Quaternion.LookRotation((look - cam2Go.transform.position).normalized, Vector3.up);
             Composite(cam2, fp, "map_ads_side");
+
+            // ---- and one frame with the feet moving, because the bob and the sway are what he called the
+            // shake. The pose is still the code's own - the clip set is built but the rig does not play it yet
+            // - so this frame is the motion layer's bob at walking speed, and it says so.
+            var sway = fp.GetComponentInChildren<WeaponSway>();
+            if (sway != null)
+            {
+                for (int i = 0; i < 40; i++) sway.Simulate(1f / 60f, 0f, 0f, 1.4f, 0f);
+                Debug.Log("LAB map_walk bob " + sway.PositionOffset.ToString("F4") + " m, rotation "
+                          + sway.RotationOffset.ToString("F2") + " deg, walked " + sway.DistanceWalked.ToString("F2") + " m");
+            }
+            else Debug.Log("LAB map_walk: no sway component, the frame is the standing pose");
+            Composite(cam, fp, "map_walk");
 
             Debug.Log("LAB DONE, fails=" + fails);
             EditorApplication.Exit(fails == 0 ? 0 : 1);

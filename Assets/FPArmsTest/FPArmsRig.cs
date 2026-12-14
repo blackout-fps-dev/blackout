@@ -537,7 +537,15 @@ public class FPArmsRig : MonoBehaviour
         // authored around the origin and has to be shrunk to read as a viewmodel. This arm is a human arm: shrunk
         // to 0.36 its reach is 0.14 m, so the hand could not get further than 14 cm from the eye and a 0.32 m
         // rifle at that distance is a wall. At 1.0 the hand sits 0.36 m out and the rifle reads 28% of the frame.
-        if (characterArms) ViewmodelScale = 1f;
+        // THE SCALE IS THE ONE THE TEST BUILD USED, ON EVERY ARM. 0.36 was tuned for the stock arms template
+        // and the character's own arm is a human arm, so this used to force 1.0 for it - which put the weapon
+        // at its true 0.88 m and the forearm across the lower third of the frame. He was told to reproduce the
+        // test app, and the test app was 0.36: the weapon and the arms small together, reading as one unit.
+        // So the field wins, and the log says which value it took and what the arm's reach is at it, because
+        // at 0.36 a human forearm reaches 0.36 of 0.6 m and the hand cannot sit further from the eye than that.
+        float reach = ForearmReach();
+        Log("FPARMS: scale " + ViewmodelScale.ToString("F2") + " on " + (characterArms ? "the character's own arms" : "the stock arms")
+            + ", shoulder-to-wrist " + (reach > 0f ? (reach * ViewmodelScale).ToString("F3") + " m at this scale" : "not bound yet"));
         if (ViewmodelScale > 0.01f) soldier.transform.localScale *= ViewmodelScale;
         AnchorShoulder();
 
@@ -1324,6 +1332,17 @@ public class FPArmsRig : MonoBehaviour
         }
         Debug.Log("FPARMS: weapon is a child of " + rightHand.name + ", grip on " + gripSource
             + ", palm to grip " + handToGrip.ToString("F3") + " m, wrist to grip " + wristToGrip.ToString("F3") + " m");
+    }
+
+    // how far this arm reaches from the shoulder to the wrist, in the model's own metres, measured on the
+    // bones the rig actually poses. -1 when they are not bound yet, so the log never claims a number it
+    // does not have.
+    float ForearmReach()
+    {
+        var bones = aimPoseBones;
+        if (bones == null || bones.Length < 3 || bones[0] == null || bones[2] == null) return -1f;
+        float k = Mathf.Max(0.0001f, soldier.transform.lossyScale.x);
+        return Vector3.Distance(bones[0].position, bones[2].position) / k;
     }
 
     void Update()
