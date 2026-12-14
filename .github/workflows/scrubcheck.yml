@@ -19,10 +19,15 @@ jobs:
 
       - name: a Builds directory owned by root, the way the build container leaves it
         run: |
-          mkdir -p Builds
+          # THE DIRECTORY ITSELF HAS TO BE ROOT-OWNED, not just the file. Creating Builds on the runner
+          # first makes it runner-owned and hides the bug: that is exactly what the first version of this
+          # check did, and it reported the old destination as working. The build container creates Builds/
+          # itself, as root, so this does the same.
           docker run --rm --user root -v "$PWD:/project" alpine sh -c \
-            'printf "Gradle daemon\nUNITY_PASSWORD = hunter2-should-not-survive\nlevel load ok\n" > /project/Builds/unity.log'
+            'mkdir -p /project/Builds && printf "Gradle daemon\nUNITY_PASSWORD = hunter2-should-not-survive\nlevel load ok\n" > /project/Builds/unity.log'
+          ls -lnd Builds
           ls -ln Builds
+          test "$(stat -c %u Builds)" = "0" || { echo "Builds is not root-owned, this check proves nothing"; exit 1; }
 
       - name: redact the log before it leaves the container
         if: always()
