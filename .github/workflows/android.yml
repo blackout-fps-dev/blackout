@@ -61,7 +61,11 @@ jobs:
               pn = files.get('pathname')
               if not pn:
                   continue
-              path = pn.decode('utf-8', 'replace').strip()
+              # THE PATHNAME IS THE FIRST LINE ONLY. Every pathname in this package carries a trailing
+              # newline and a '00' after it, so a naive strip leaves '\n00' on the end of every filename:
+              # the pack landed as 'P_LPSP_FP_CH.prefab<newline>00', Unity gave it the DefaultImporter, and
+              # Resources.Load quite rightly found nothing. First line, nothing else.
+              path = pn.decode('utf-8', 'replace').splitlines()[0].strip()
               if not path.startswith('Assets/'):
                   continue
               drop = (path.endswith('.cs') or path.endswith('_Additive.anim')
