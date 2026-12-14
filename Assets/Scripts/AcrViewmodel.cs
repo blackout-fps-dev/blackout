@@ -126,8 +126,10 @@ public class AcrViewmodel : MonoBehaviour
         Debug.Log("ACRVM: rifle centre " + rifleCentre.ToString("F3") + ", scope centre " + scopeCentre.ToString("F3")
                   + " in the viewmodel camera's space");
 
-        // Hip: the receiver sits low and right of the eye, the barrel down the street.
-        Vector3 hipTarget = new Vector3(0.15f, -0.17f, 0.32f);
+        // Hip: the receiver sits low and right of the eye, the barrel down the street. In the phone's tall
+        // frame the horizontal half-width at 0.45 m is only about 0.13 m, so a hip carry 0.15 m to the right
+        // is off the edge of the screen entirely - which is what the run before this one drew.
+        Vector3 hipTarget = new Vector3(0.06f, -0.13f, 0.45f);
         hipPos = hipTarget - rifleCentre;
 
         // Aim: the scope's own centre goes on the camera's axis, so the eye looks straight down the optic.
@@ -174,11 +176,20 @@ public class AcrViewmodel : MonoBehaviour
         return forward.sqrMagnitude > 0.5f && up.sqrMagnitude > 0.5f;
     }
 
+    // IN WORLD METRES, so the number in the log is the length the player sees and the scale check below
+    // is comparing like with like. Measuring in the root's own space reported 121 m both before and after
+    // the correction, which made a working scale look broken.
     float RifleLength()
     {
         if (rifle == null) return 0f;
-        Bounds b = PartBounds(rifle);
-        if (silencer != null) b.Encapsulate(PartBounds(silencer));
+        var rr = rifle.GetComponent<Renderer>();
+        if (rr == null) return 0f;
+        Bounds b = MeshBounds(rr);
+        if (silencer != null)
+        {
+            var sr = silencer.GetComponent<Renderer>();
+            if (sr != null) b.Encapsulate(MeshBounds(sr));
+        }
         Vector3 s = b.size;
         return Mathf.Max(s.x, Mathf.Max(s.y, s.z));
     }
@@ -254,6 +265,9 @@ public class AcrViewmodel : MonoBehaviour
         foreach (var c in clips)
         {
             if (c == null) continue;
+            // LEGACY, OR AddClip REFUSES IT. The glTF clips are modern clips, and Animation.AddClip only
+            // takes legacy ones - it failed silently and the clip list stayed empty.
+            c.legacy = true;
             if (anim.GetClip(c.name) == null) anim.AddClip(c, c.name);
         }
         Debug.Log("ACRVM: clips assigned " + anim.GetClipCount() + " -> " + ClipList());
