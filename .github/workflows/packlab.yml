@@ -78,7 +78,12 @@ jobs:
                       or '/Audio/' in path or '/Art/Fonts/' in path or '/Art/Sprites/' in path
                       or '/Prefabs/Demo/' in path or '/Prefabs/Interface/' in path
                       or '/Input/' in path or '/Art/Post Processing/' in path)
-              if drop:
+              # ONE FILE FROM THE CODE FOLDER IS KEPT, and it is the whole reason the first frames were wrong.
+              # CharacterKinematics is the pack's hand IK: it snaps both hands onto the weapon's sockets in
+              # OnAnimatorIK. Without it the clips play, every layer reports the right pose, and the arms still
+              # hang with the rifle at the hip - which is exactly what the frames showed. It is self-contained:
+              # UnityEngine and System.Collections.Generic, nothing else from the demo.
+              if drop and not path.endswith('CharacterKinematics.cs'):
                   skipped += 1
                   continue
               # THE PACK'S OWN ROOT IS STRIPPED. Unity references everything by GUID, so the folder it sits

@@ -73,7 +73,7 @@ jobs:
                       or '/Audio/' in path or '/Art/Fonts/' in path or '/Art/Sprites/' in path
                       or '/Prefabs/Demo/' in path or '/Prefabs/Interface/' in path
                       or '/Input/' in path or '/Art/Post Processing/' in path)
-              if drop:
+              if drop and not path.endswith('CharacterKinematics.cs'):
                   continue
               rel = path[len('Assets/'):]
               root = 'Infima Games/Low Poly Shooter Pack - Free Sample/'
