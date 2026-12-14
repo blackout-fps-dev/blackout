@@ -20,7 +20,7 @@ public static class LookTextures
 {
     public static bool Enabled = true;
 
-    struct Surf { public Texture2D albedo, normal, gloss; }
+    struct Surf { public Texture2D albedo, normal, gloss; public float bump; }
     static Dictionary<string, Surf> map;
 
     static Texture2D Load(string n)
@@ -49,19 +49,21 @@ public static class LookTextures
     {
         if (!Enabled) return;
         map = new Dictionary<string, Surf>();
-        Add("Asphalt", "asphalt");
-        Add("Concrete", "concrete");
-        Add("Concrete2", "concrete");
-        Add("Plaster", "plaster");
-        Add("Brick", "concrete");
+        // the road is seen at a grazing angle down the whole street, so its relief is pushed harder
+        // than the walls' or the asphalt reads as a grey sheet however good the texture is
+        Add("Asphalt", "asphalt", 1.9f);
+        Add("Concrete", "concrete", 1.2f);
+        Add("Concrete2", "concrete", 1.2f);
+        Add("Plaster", "plaster", 1.1f);
+        Add("Brick", "concrete", 1.3f);
         Debug.Log("LOOKTEX: " + map.Count + " surfaces textured, CC0 Poly Haven, 512px");
     }
 
-    static void Add(string key, string tex)
+    static void Add(string key, string tex, float bump)
     {
         var a = Load(tex + "_diff");
         if (a == null) return;
-        map[key] = new Surf { albedo = a, normal = Load(tex + "_nor"), gloss = Gloss(Load(tex + "_rough")) };
+        map[key] = new Surf { albedo = a, normal = Load(tex + "_nor"), gloss = Gloss(Load(tex + "_rough")), bump = bump };
     }
 
     // called from MapKit.M for a material it has just built. A tinted key ("Plaster#6E6A63") keeps its
@@ -86,7 +88,7 @@ public static class LookTextures
         {
             m.SetTexture("_BumpMap", s.normal);
             m.EnableKeyword("_NORMALMAP");
-            if (m.HasProperty("_BumpScale")) m.SetFloat("_BumpScale", 1.1f);
+            if (m.HasProperty("_BumpScale")) m.SetFloat("_BumpScale", s.bump > 0f ? s.bump : 1.1f);
         }
     }
 }

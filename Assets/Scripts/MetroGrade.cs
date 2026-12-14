@@ -130,7 +130,7 @@ public static class MetroGrade
             // the walls, so a textured face has something to catch.
             if (FpsGame.DayLight)
             {
-                l.intensity = 1.00f;
+                l.intensity = 0.55f;   // 14 Dec 2026: 1.0 clipped every sunlit face to white on flat albedo
                 l.color = Hex(0xFFEFD2);
                 l.transform.rotation = Quaternion.Euler(44f, 38f, 0f);
             }
@@ -423,7 +423,7 @@ public static class MetroGrade
         // the LUT is a whole-frame colour map: at full strength it decides the picture and the curve
         // above cannot be felt. 1.0 by day; at night it is a warm lean at 0.45 and the night curve sets
         // the picture.
-        float contrib = FpsGame.DayLight ? 0.50f : 0.45f;
+        float contrib = FpsGame.DayLight ? 0.35f : 0.45f;
         cg.ldrLutContribution.Override(contrib);
         LutNote = "lut MetroDarkWarmLean " + lut.width + "x" + lut.height + " -> ldrLut, width==height^2 "
                 + (lut.width == lut.height * lut.height) + ", contribution " + contrib;
