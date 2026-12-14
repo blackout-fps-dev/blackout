@@ -72,9 +72,14 @@ public static class MetroGrade
         // ambient: three colours, no skybox contribution. The reference is nearly monochrome and the
         // colour comes from the grade, so the ambient is a cold blue-grey and nothing warmer.
         RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
-        RenderSettings.ambientSkyColor = Hex(0x24333F);
-        RenderSettings.ambientEquatorColor = Hex(0x182430);
-        RenderSettings.ambientGroundColor = Hex(0x0A0E12);
+        // 14 Dec 2026: the ambient was the light on the street, not the moon. At 0x24333F the sky
+        // ambient alone put every flat wall at about two thirds brightness, so the moon could be set to
+        // anything and the frame did not move - two renders from different sun values came out the same.
+        // The blue lean stays and the amount comes down to a quarter: the road is lit by the lamps now
+        // and the ambient only keeps the shadows from being black holes.
+        RenderSettings.ambientSkyColor = Hex(0x0B1016);
+        RenderSettings.ambientEquatorColor = Hex(0x070A0E);
+        RenderSettings.ambientGroundColor = Hex(0x040508);
         RenderSettings.ambientIntensity = 1f;
         // reflections from a dark environment: a wet road under a black sky is a dim reflection, not a
         // bright one. The cubemap is made here rather than shipped, because the look only needs a colour.
