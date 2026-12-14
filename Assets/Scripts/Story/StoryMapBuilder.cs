@@ -59,6 +59,7 @@ public class StoryMapFile
     public StoryAnchor[] anchors;
     public StoryRect[] rects;
     public StoryGrid[] grids;
+    public StoryPos[] waypoints;            // hand-placed nodes, a stair flight and the like
     public StoryPos[] covers;
     public StoryProp[] props;
     public StoryVec[] route;
@@ -160,6 +161,14 @@ public static class StoryMapBuilder
                 var g = d.grids[i];
                 if (i == 0) MapKit.Grid(g.x0, g.x1, g.z0, g.z1, g.step, g.y);
                 else MapKit.GridAdd(g.x0, g.x1, g.z0, g.z1, g.step, g.y);
+            }
+        // hand-placed nodes last, because MapKit.Grid empties the list: this is how a stair gets a
+        // chain up it, the same thing BuildingMap does by hand in C#
+        if (d.waypoints != null)
+            for (int i = 0; i < d.waypoints.Length; i++)
+            {
+                var w = d.waypoints[i];
+                MapKit.Waypoints.Add(new Vector3(w.x, w.y, w.z));
             }
         if (d.covers != null)
             for (int i = 0; i < d.covers.Length; i++) MapKit.Cover(d.covers[i].x, d.covers[i].z, d.covers[i].y);

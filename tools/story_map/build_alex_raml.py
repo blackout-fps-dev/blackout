@@ -38,6 +38,10 @@ SEA_Z = 232.0                               # the sea starts here, at the north 
 PLAZA_R = 66.0                              # the square: no OSM block survives inside this radius
 FLOOR_H = 3.4
 
+# The four buildings the player can walk into: centre x, centre z, width, depth. One list, because the
+# OSM block loop has to know where they are as much as the enterable() calls do.
+SITES = [(56.0, 40.0, 20.0, 14.0), (26.0, 84.0, 20.0, 14.0), (-34.0, 88.0, 24.0, 16.0), (98.0, -34.0, 22.0, 16.0)]
+
 WALLS = ["Plaster#D9C9A8", "Plaster#C9A87C", "Plaster#C7B79B", "Brick#9A6B52",
          "Plaster#D6C3A0", "Plaster#BFA07E", "Plaster#CDB69A", "Concrete2#C4BBA8"]
 SHOPS = ["Dark#3A3330", "Glass#5E7A80", "Wood#6B4A2E", "Metal#4A5054"]
@@ -216,6 +220,32 @@ def build_block(m, cx, cz, du, dv, ang, levels, key, detail):
                 place(m, cx, cz, ang, u, v + sd * 1.45, 2.9, 0.10, y + 0.22, y + 1.05, "Metal#4C4A46", False)
 
 
+def slab_hole(m, x0, x1, z0, z1, hx0, hx1, hz0, hz1, key, top, thick):
+    """A floor slab with a hole in it. A stair that climbs into a solid slab is a stair that goes
+    nowhere, and the flight has to pass through the floor it arrives on."""
+    m.slab(x0, x1, z0, hz0, key, top=top, thick=thick)
+    m.slab(x0, x1, hz1, z1, key, top=top, thick=thick)
+    m.slab(x0, hx0, hz0, hz1, key, top=top, thick=thick)
+    m.slab(hx1, x1, hz0, hz1, key, top=top, thick=thick)
+
+
+def stair_chain(m, x, z0, z1, y0, y1, n=5):
+    """A hand-placed chain of nodes up one flight.
+
+    A grid is a flat rectangle, so no grid can follow a stair. This is the same thing BuildingMap
+    does in C#: a handful of nodes down the middle of the flight, each one a step higher, close
+    enough together that BuildNav's 26 m linecast joins them and far enough apart that they are not
+    the same node twice. Without it the levels stay disconnected: a man in an apartment can move
+    around the flat and can never come down.
+    """
+    # one node per step, standing on the top of that step: the flights are solid boxes from the floor
+    # up, so a node at the interpolated height sits inside the next step and nothing can reach it
+    steps = 10
+    for i in range(steps):
+        t = (i + 0.5) / float(steps)
+        m.wp(x, y0 + (y1 - y0) * (i + 1) / float(steps) + 0.25, z0 + (z1 - z0) * t)
+
+
 def enterable(m, cx, cz, sx, sz, floors, key, door, label, anchor_id, anchor_name, furniture):
     """A building the player can walk into and up: a ground floor with the door and the first flight,
     an apartment on every floor above it, stairs that keep going, and a roof deck he can stand on.
@@ -269,12 +299,22 @@ def enterable(m, cx, cz, sx, sz, floors, key, door, label, anchor_id, anchor_nam
     # ---- the first flight: ground floor to the first apartment
     m.stairs(cx + sx * 0.5 - 3.4, cx + sx * 0.5 - 2.0, cz - sz * 0.5 + 1.2, cz + sz * 0.5 - 1.2,
              y0, y0 + FLOOR_H, n=10)
+    stair_chain(m, cx + sx * 0.5 - 2.7, cz - sz * 0.5 + 1.2, cz + sz * 0.5 - 1.2, y0, y0 + FLOOR_H)
 
     # ---- every floor above the ground: slab, corridor, two apartments, a light, a man in each
     for f in range(2, floors + 1):
         yb = y0 + (f - 1) * FLOOR_H                 # the slab this floor stands on
         yt = yb + FLOOR_H
-        m.slab(x0 + t, x1 - t, z0 + t, z1 - t, "Concrete#9E978A", top=yb, thick=0.3)
+        # the hole is over the flight that ARRIVES on this floor, which was built on the previous
+        # pass: east for an even floor below, west for an odd one
+        # east unless the arriving flight was one of the odd-numbered west ones. The ground flight is
+        # east, and the flight from floor 2 is east too, so the first two floors both open east.
+        if (f - 1) <= 1 or (f - 1) % 2 == 0:
+            hx0, hx1 = cx + sx * 0.5 - 3.8, cx + sx * 0.5 - 1.6
+        else:
+            hx0, hx1 = cx - sx * 0.5 + 1.6, cx - sx * 0.5 + 3.8
+        slab_hole(m, x0 + t, x1 - t, z0 + t, z1 - t, hx0, hx1, cz - sz * 0.5 + 0.8, cz + sz * 0.5 - 0.8,
+                  "Concrete#9E978A", yb, 0.3)
         # a window band on the two long faces, and the wall above and below it
         for v in (z0, z1 - t):
             m.B(x0, x1, yb, yb + 0.9, v, v + t, key)
@@ -301,9 +341,11 @@ def enterable(m, cx, cz, sx, sz, floors, key, door, label, anchor_id, anchor_nam
             if f % 2 == 0:
                 m.stairs(cx + sx * 0.5 - 3.4, cx + sx * 0.5 - 2.0, cz - sz * 0.5 + 1.2, cz + sz * 0.5 - 1.2,
                          yb, yt, n=10)
+                stair_chain(m, cx + sx * 0.5 - 2.7, cz - sz * 0.5 + 1.2, cz + sz * 0.5 - 1.2, yb, yt)
             else:
                 m.stairs(cx - sx * 0.5 + 2.0, cx - sx * 0.5 + 3.4, cz + sz * 0.5 - 1.2, cz - sz * 0.5 + 1.2,
                          yb, yt, n=10)
+                stair_chain(m, cx - sx * 0.5 + 2.7, cz + sz * 0.5 - 1.2, cz - sz * 0.5 + 1.2, yb, yt)
 
     # ---- the roof: a slab with a hole over the stair, a parapet, and a way up to it
     yr = y0 + FLOOR_H * floors
@@ -318,6 +360,7 @@ def enterable(m, cx, cz, sx, sz, floors, key, door, label, anchor_id, anchor_nam
         m.B(ax0, ax1, yr + 0.3, yr + 1.15, az0, az1, key)                       # the parapet
     m.stairs(cx + sx * 0.5 - 3.4, cx + sx * 0.5 - 2.0, cz + sz * 0.5 - 1.2, cz - sz * 0.5 + 1.2,
              y0 + FLOOR_H * (floors - 1), yr, n=10)
+    stair_chain(m, cx + sx * 0.5 - 2.7, cz + sz * 0.5 - 1.2, cz - sz * 0.5 + 1.2, y0 + FLOOR_H * (floors - 1), yr)
     # ---- navigation: one grid per level, inside the building's own walls.
     # The map's ground grid is a 10 m pass over the whole street and it already covers the ground
     # floor of every building, so only the levels above it and the roof are added. Step 5, because
@@ -507,7 +550,7 @@ def main():
 
     n_blocks = 0
     skipped = 0
-    occupied = [(56, 40), (26, 84), (-34, 88), (98, -34)]   # the four enterable sites stay clear
+    occupied = [(ex, ez) for (ex, ez, _w, _d) in SITES]   # the four enterable sites stay clear
     for b in osm["buildings"]:
         pts = [W(*q) for q in b["p"]]
         if len(pts) < 3:
@@ -532,6 +575,14 @@ def main():
         except ValueError:
             levels = 5
         levels = max(3, min(8, levels))
+        # a block that stands where an enterable building goes has to go, or the building is buried
+        # in the OSM mass and its door opens into a wall. The four sites are cut out of the massing.
+        half_u, half_v = du * 0.5 * abs(math.cos(ang)) + dv * 0.5 * abs(math.sin(ang)), \
+                         du * 0.5 * abs(math.sin(ang)) + dv * 0.5 * abs(math.cos(ang))
+        if any(abs(cx - ex) < half_u + ew * 0.5 + 1.0 and abs(cz - ez) < half_v + ed * 0.5 + 1.0
+               for (ex, ez, ew, ed) in SITES):
+            skipped += 1
+            continue
         detail = 2 if plaza < 120 else 1
         build_block(m, cx, cz, du, dv, ang, levels, WALLS[n_blocks % len(WALLS)], detail)
         occupied.append((cx, cz))
@@ -600,6 +651,21 @@ def main():
     m.route = [(float(x), 0.12, float(z)) for (x, z) in route]
     m.player_start = [route[0][0], 0.12, route[0][1]]
     m.player_yaw = 90.0
+
+    # Every hand-placed node has to be somewhere a soldier can stand. The flights are solid boxes and
+    # the buildings have walls, so a chain node that lands inside one is a node nothing can reach; they
+    # are dropped here and counted out loud rather than left for the AI to find.
+    def _blocked(x, y, z, r=0.10):
+        for b in m.boxes:
+            if not b.get("c"):
+                continue
+            bb = b["b"]
+            if bb[0] - r <= x <= bb[1] + r and bb[2] - r <= y <= bb[3] + r and bb[4] - r <= z <= bb[5] + r:
+                return True
+        return False
+    kept = [w for w in m.waypoints if not _blocked(w["x"], w["y"], w["z"])]
+    print("alex_raml: stair nodes %d kept, %d dropped for sitting inside geometry" % (len(kept), len(m.waypoints) - len(kept)))
+    m.waypoints = kept
 
     write(m, OUT)
     print("alex_raml: osm blocks=%d, street-wall blocks=%d (skipped %d), dressing=%d boxes, total=%d, route=%.0f m"

@@ -31,6 +31,7 @@ class Map:
         self.anchors = []
         self.rects = []
         self.grids = []
+        self.waypoints = []          # hand-placed nodes, for a stair or a ramp the grids cannot express
         self.covers = []
         self.floors = [{"i": 0, "y": 0.0, "name": "Ground"}]
         self.props = []
@@ -97,6 +98,10 @@ class Map:
 
     def point(self, x, y, z, rng, intensity, rgb=(1.0, 0.85, 0.65)):
         self.points.append({"p": [x, y, z], "r": rng, "i": intensity, "c": list(rgb)})
+
+    def wp(self, x, y, z):
+        """One navigation node placed by hand: a stair flight needs a chain, and a grid is flat."""
+        self.waypoints.append({"x": x, "y": y, "z": z})
 
     def grid(self, x0, x1, z0, z1, step=10.0, y=0.1):
         self.grids.append({"x0": x0, "x1": x1, "z0": z0, "z1": z1, "step": step, "y": y})
@@ -260,6 +265,7 @@ class Map:
             "boxes": self.boxes, "cars": self.cars, "lamps": self.lamps, "points": self.points,
             "spawns": self.spawns, "interiors": self.interiors, "doors": self.doors,
             "anchors": self.anchors, "rects": self.rects, "grids": self.grids, "covers": self.covers,
+            "waypoints": self.waypoints,
             "props": self.props,
             "route": [{"p": list(p)} for p in self.route],
         }
