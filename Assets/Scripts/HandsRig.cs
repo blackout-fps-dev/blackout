@@ -199,21 +199,39 @@ public class HandsRig : MonoBehaviour
     static readonly Vector3 AdsEuler = Vector3.zero;
     Transform rifleHold, rifleInner; float holdLen;
     Quaternion innerRotHip, innerRotAds; Vector3 innerPosHip, innerPosAds; float innerScaleHip = 1f, innerScaleAds = 1f;
+    Vector3 gripLocal, guardLocal;
 
-    // world = rot * s * (p - aStock) + tStock, solved from the two anchors and the two targets
-    static void SolveHold(Vector3 aMuzzle, Vector3 aStock, Vector3 tMuzzle, Vector3 tStock,
-                          out Quaternion rot, out Vector3 pos, out float s)
+    // world = rot * s * (p - aStock) + tStock, solved from the two anchors and the two targets. The scale is
+    // NOT taken from the ratio of the two lengths: it is passed in, because the rifle must be the same size
+    // at the hip and down the sights. A weapon that grows when you aim is exactly what he reported.
+    static void SolveHold(Vector3 aMuzzle, Vector3 aStock, Vector3 tMuzzle, Vector3 tStock, float s,
+                          Vector3 downLocal, out Quaternion rot, out Vector3 pos)
     {
-        Vector3 ad = aMuzzle - aStock, td = tMuzzle - tStock;
-        float al = Mathf.Max(0.0001f, ad.magnitude);
-        s = td.magnitude / al;
-        rot = Quaternion.FromToRotation(ad.normalized, td.normalized);
+        Vector3 ad = (aMuzzle - aStock).normalized, td = (tMuzzle - tStock).normalized;
+        rot = Quaternion.FromToRotation(ad, td);
+        // THE ROLL. FromToRotation leaves the rotation about the bore free, which is why the receiver showed
+        // its top. The magazine gives the rifle its own down; the solved rotation is then rolled about the
+        // bore until that down matches the camera's down. Two vectors, one signed angle, no guessing.
+        Vector3 p1 = Vector3.ProjectOnPlane(rot * downLocal, td);
+        Vector3 p2 = Vector3.ProjectOnPlane(Vector3.down, td);
+        if (p1.sqrMagnitude > 1e-8f && p2.sqrMagnitude > 1e-8f)
+            rot = Quaternion.AngleAxis(Vector3.SignedAngle(p1.normalized, p2.normalized, td), td) * rot;
         pos = tStock - rot * (s * aStock);
     }
 
-    // The solved pose is expressed in CAMERA space, which is what the target points were chosen in. It is
-    // converted through the live camera every time it is applied, so the pose is right wherever the rig
-    // happens to sit in the world and whatever rotation the rig root carries.
+    // The right hand on the grip, the left on the handguard, both taken from the rifle's own points. The
+    // wrist is turned to follow the weapon, so the hand reads as holding it rather than lying near it.
+    void PlaceHands()
+    {
+        if (rifleInner == null) return;
+        if (handBoneR != null)
+        {
+            handBoneR.position = rifleInner.TransformPoint(gripLocal);
+            handBoneR.rotation = rifleInner.rotation * Quaternion.Euler(0f, 0f, 0f);
+        }
+        if (handBoneL != null) handBoneL.position = rifleInner.TransformPoint(guardLocal);
+    }
+
     void ApplyHold(float aim)
     {
         if (rifleInner == null) return;
@@ -1908,6 +1926,10 @@ public class HandsRig : MonoBehaviour
         ApplyHold(aimSm);
         rifleHold.localPosition = new Vector3(sx, sy, -kick * 0.045f);
         rifleHold.localEulerAngles = new Vector3(-kick * 5.5f, sx * 60f, sx * 120f);
+        // THE HANDS GO ON THE WEAPON. Both points are computed from the rifle's own anchors, so the grip and
+        // the handguard are on the mesh, not near it. The bones are moved after the animation has run, which
+        // is why this is in the rig's late update: a bone a clip drives has to be placed after the clip.
+        PlaceHands();
     }
 
     // A SHOT, FROM THE GAME. One call, one kick, and the spring above brings it back.
@@ -2010,45 +2032,72 @@ public class HandsRig : MonoBehaviour
                 // the muzzle is the end farther from the magazine
                 Vector3 aMuzzleW = Vector3.Distance(e1, magP) > Vector3.Distance(e2, magP) ? e1 : e2;
                 Vector3 aStockW = aMuzzleW == e1 ? e2 : e1;
-                // the solve is done in the mesh's own local space, so the anchors are converted once here
                 Vector3 aMuzzle = rifleInner.InverseTransformPoint(aMuzzleW);
                 Vector3 aStock = rifleInner.InverseTransformPoint(aStockW);
-                // camera space, hip: stock low and right, muzzle out toward the middle of the frame
-                Vector3 hStock = new Vector3(0.115f, -0.155f, 0.255f);
-                Vector3 hMuzzle = new Vector3(0.030f, -0.085f, 1.020f);
-                // camera space, aimed: the muzzle on the camera axis, the stock under the eye
-                Vector3 aStockT = new Vector3(0.000f, -0.075f, 0.230f);
-                Vector3 aMuzzleT = new Vector3(0.000f, -0.048f, 0.930f);
-                SolveHold(aMuzzle, aStock, hMuzzle, hStock, out innerRotHip, out innerPosHip, out innerScaleHip);
-                SolveHold(aMuzzle, aStock, aMuzzleT, aStockT, out innerRotAds, out innerPosAds, out innerScaleAds);
-                Log("HANDS: rifle solved, anchors " + aStock.ToString("F3") + " -> " + aMuzzle.ToString("F3")
-                    + " (length " + (aMuzzle - aStock).magnitude.ToString("F3") + " m in the mesh), hip scale "
-                    + innerScaleHip.ToString("F3") + ", ads scale " + innerScaleAds.ToString("F3"));
-                ApplyHold(0f);
-                // STEP 4, MEASURED FIRST. The grip and the handguard are points on the rifle, computed from
-                // the same two anchors: the grip sits 0.30 m forward of the stock, the handguard 0.62 m. The
-                // hands are animated bones, so they are not moved here - moving a bone that a clip and a
-                // retarget both drive is how the arms were broken before. What is reported is the distance
-                // from each hand to its point on the rifle, in centimetres, so "the hands float" becomes a
-                // number instead of an impression.
+                Vector3 dir = (aMuzzle - aStock).normalized;
+                float L = (aMuzzle - aStock).magnitude;
+                // THE RIFLE'S OWN DOWN, from the magazine: the part of the mag offset that is perpendicular
+                // to the bore points at the ground when the weapon is upright.
+                Vector3 side = rifleInner.InverseTransformPoint(magP) - aStock;
+                side -= Vector3.Dot(side, dir) * dir;
+                Vector3 downLocal = side.sqrMagnitude > 1e-8f ? side.normalized : Vector3.down;
+                Vector3 upLocal = -downLocal;
+                // the top of the weapon, measured off its own box, is where the sights sit
+                float top = 0f;
+                foreach (var r4 in rs)
                 {
-                    Vector3 dirL = (aMuzzle - aStock).normalized;
-                    Vector3 gripW = rifleInner.TransformPoint(aStock + dirL * (aMuzzle - aStock).magnitude * 0.32f);
-                    Vector3 hgW = rifleInner.TransformPoint(aStock + dirL * (aMuzzle - aStock).magnitude * 0.66f);
-                    if (handBoneR != null)
-                        Log("HANDS: right hand to grip " + (Vector3.Distance(handBoneR.position, gripW) * 100f).ToString("F1") + " cm");
-                    else Log("HANDS: right hand bone not bound");
-                    if (handBoneL != null)
-                        Log("HANDS: left hand to handguard " + (Vector3.Distance(handBoneL.position, hgW) * 100f).ToString("F1") + " cm");
-                    else Log("HANDS: left hand bone not bound");
+                    if (r4 == null) continue;
+                    Bounds wb = r4.bounds;
+                    for (int c = 0; c < 8; c++)
+                    {
+                        Vector3 corner = new Vector3(
+                            (c & 1) == 0 ? wb.min.x : wb.max.x,
+                            (c & 2) == 0 ? wb.min.y : wb.max.y,
+                            (c & 4) == 0 ? wb.min.z : wb.max.z);
+                        float h = Vector3.Dot(rifleInner.InverseTransformPoint(corner) - aStock, upLocal);
+                        if (h > top) top = h;
+                    }
                 }
+                // ONE SIZE FOR BOTH POSES: the rifle is 0.94 m, and that is the only scale used.
+                float sTrue = 0.94f / L;
+                // the sight line: the rear sight 0.33 m along the weapon, the front post 0.83 m along it,
+                // both on the top of the receiver - the same two numbers the sight binding uses
+                Vector3 rearSight = aStock + dir * (L * (0.33f / 0.94f)) + upLocal * top;
+                Vector3 frontPost = aStock + dir * (L * (0.83f / 0.94f)) + upLocal * top;
+                // hip: stock low and right, muzzle out toward the middle of the frame
+                Vector3 hStock = new Vector3(0.115f, -0.155f, 0.255f);
+                Vector3 hMuzzle = hStock + Vector3.Normalize(new Vector3(-0.065f, 0.135f, 1.745f)) * (L * sTrue);
+                // aimed: THE SIGHT LINE ON THE CAMERA AXIS, so the eye looks through the sights instead of
+                // over the top of the receiver
+                Vector3 aRearT = new Vector3(0f, 0f, 0.220f);
+                Vector3 aFrontT = new Vector3(0f, 0f, 0.220f + (frontPost - rearSight).magnitude * sTrue);
+                SolveHold(aMuzzle, aStock, hMuzzle, hStock, sTrue, downLocal, out innerRotHip, out innerPosHip);
+                SolveHold(frontPost, rearSight, aFrontT, aRearT, sTrue, downLocal, out innerRotAds, out innerPosAds);
+                innerScaleHip = innerScaleAds = sTrue;
+                // where the hands go on the weapon, from the same anchors
+                gripLocal = aStock + dir * (L * 0.32f) - upLocal * (top * 0.35f);
+                guardLocal = aStock + dir * (L * 0.66f) - upLocal * (top * 0.45f);
+                Log("HANDS: rifle solved, anchors " + aStock.ToString("F3") + " -> " + aMuzzle.ToString("F3")
+                    + " (length " + L.ToString("F3") + " units), one scale " + sTrue.ToString("F4")
+                    + " giving " + (L * sTrue).ToString("F3") + " m at both poses, sights at "
+                    + rearSight.ToString("F3") + " / " + frontPost.ToString("F3") + ", top " + top.ToString("F3"));
+                ApplyHold(0f);
                 var camNow = ViewCam();
                 if (camNow != null)
-                    Log("HANDS: rifle anchors land at stock "
+                {
+                    Log("HANDS: hip anchors land at stock "
                         + camNow.transform.InverseTransformPoint(rifleInner.TransformPoint(aStock)).ToString("F3")
                         + " muzzle "
                         + camNow.transform.InverseTransformPoint(rifleInner.TransformPoint(aMuzzle)).ToString("F3")
                         + " (targets " + hStock.ToString("F3") + " / " + hMuzzle.ToString("F3") + ")");
+                    ApplyHold(1f);
+                    Log("HANDS: ads sight line lands at rear "
+                        + camNow.transform.InverseTransformPoint(rifleInner.TransformPoint(rearSight)).ToString("F3")
+                        + " front "
+                        + camNow.transform.InverseTransformPoint(rifleInner.TransformPoint(frontPost)).ToString("F3")
+                        + " (targets " + aRearT.ToString("F3") + " / " + aFrontT.ToString("F3") + ")");
+                    ApplyHold(0f);
+                }
             }
             else Log("HANDS: rifle solve skipped, no baked renderers");
         }
