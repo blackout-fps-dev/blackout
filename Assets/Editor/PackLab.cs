@@ -120,21 +120,6 @@ public static class PackLab
             LogEye(cams, go, "aim");
             Shoot(cams, go, "pack_ads");
 
-            // WHAT THE POSE ACTUALLY IS, FROM OUTSIDE THE HEAD. Every frame so far has been drawn through the
-            // pack's own head camera, and a camera inside the head cannot tell a body posed wrong from a camera
-            // aimed wrong. This portrait stands outside and looks at the whole posed hierarchy, and the hand
-            // positions are printed in the camera's own space so the picture and the numbers agree.
-            {
-                var handL = FindBone(go, "hand_l");
-                var handR = FindBone(go, "hand_r");
-                var main = cams[0];
-                Debug.Log("PACK HANDS in camera space: left "
-                          + (handL != null ? main.transform.InverseTransformPoint(handL.position).ToString("F3") : "none")
-                          + ", right "
-                          + (handR != null ? main.transform.InverseTransformPoint(handR.position).ToString("F3") : "none"));
-                Portrait(go, "pack_pose");
-            }
-
             Debug.Log("PACK DONE");
             EditorApplication.Exit(0);
         }
@@ -290,52 +275,6 @@ public static class PackLab
                       + " dist=" + d.ToString("F3") + " inView=" + GeometryUtility.TestPlanesAABB(planes, b)
                       + " heightFrac=" + (frac * 100f).ToString("F1") + "%");
         }
-    }
-
-    static Transform FindBone(GameObject go, string name)
-    {
-        foreach (var t in go.GetComponentsInChildren<Transform>(true))
-            if (t.name == name) return t;
-        return null;
-    }
-
-    // THE WHOLE POSED HIERARCHY, FROM OUTSIDE, so the pose can be judged without the head camera in the way.
-    static void Portrait(GameObject go, string name)
-    {
-        Bounds b = new Bounds();
-        bool any = false;
-        foreach (var r in go.GetComponentsInChildren<Renderer>(true))
-        {
-            if (r == null || !r.enabled) continue;
-            if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
-        }
-        if (!any) { Debug.Log("PACK " + name + " skipped: nothing drawn"); return; }
-        var camGo = new GameObject("PackPortrait");
-        var c = camGo.AddComponent<Camera>();
-        c.clearFlags = CameraClearFlags.SolidColor;
-        c.backgroundColor = new Color(0.10f, 0.12f, 0.15f);
-        c.fieldOfView = 40f;
-        c.nearClipPlane = 0.01f;
-        c.farClipPlane = 50f;
-        c.cullingMask = ~0;
-        Vector3 dir = (go.transform.right * 0.9f - go.transform.forward * 0.9f + Vector3.up * 0.25f).normalized;
-        c.transform.position = b.center + dir * 1.8f;
-        c.transform.rotation = Quaternion.LookRotation((b.center - c.transform.position).normalized, Vector3.up);
-        var rt = new RenderTexture(640, 640, 24, RenderTextureFormat.ARGB32);
-        var tex = new Texture2D(640, 640, TextureFormat.RGB24, false);
-        c.targetTexture = rt;
-        c.Render();
-        RenderTexture.active = rt;
-        tex.ReadPixels(new Rect(0, 0, 640, 640), 0, 0);
-        tex.Apply();
-        c.targetTexture = null;
-        RenderTexture.active = null;
-        File.WriteAllBytes(OutDir + "/" + name + ".png", tex.EncodeToPNG());
-        Object.DestroyImmediate(tex);
-        rt.Release();
-        Object.DestroyImmediate(rt);
-        Object.DestroyImmediate(camGo);
-        Debug.Log("PACK " + name + " written, bounds centre " + b.center.ToString("F3") + " size " + b.size.ToString("F3"));
     }
 
     static string TPath(Transform t)
