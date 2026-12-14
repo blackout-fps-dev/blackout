@@ -176,8 +176,12 @@ public class AcrViewmodel : MonoBehaviour
         Vector3 scopeRear = scopeCentre - Vector3.forward * (scopeLength * 0.5f);
         float eyeRelief = 0.085f;
         aimPos = new Vector3(0f, 0f, eyeRelief) - scopeRear;
-        // the scope body goes when aiming, so the eye is on the bore line and the street is visible
-        aimPos = new Vector3(0f, 0f, 0.16f) - (scopeCentre - Vector3.forward * (scopeLength * 0.5f));
+        // the scope body goes when aiming, so the eye is on the bore line and the street is visible. THE PAIR
+        // STAYS AT ARM'S LENGTH: bringing the eyepiece to a real 8.5 cm of eye relief pulls a full-bodied pair
+        // into the camera, because the shoulders come with it - measured at 0.04 m from the lens with the arms
+        // at 654% of the frame. At 0.34 m the bore line still runs down the centre of the screen and the arms
+        // stay out of the way.
+        aimPos = new Vector3(0f, 0f, 0.34f) - (scopeCentre - Vector3.forward * (scopeLength * 0.5f));
         Debug.Log("ACRVM: scope " + scopeLength.ToString("F3") + " m long, eyepiece put at "
                   + (scopeRear.z + aimPos.z).ToString("F3") + " m in front of the eye, eye relief "
                   + eyeRelief.ToString("F3"));
@@ -363,7 +367,7 @@ public class AcrViewmodel : MonoBehaviour
             var sr2 = scope.GetComponent<Renderer>();
             if (sr2 != null) scLen = Mathf.Abs(Vector3.Dot(sr2.bounds.size, Vector3.forward));
         }
-        aimPos = new Vector3(0f, 0f, 0.085f) - (cS - Vector3.forward * (scLen * 0.5f));
+        aimPos = new Vector3(0f, 0f, 0.34f) - (cS - Vector3.forward * (scLen * 0.5f));
         ApplyPose();
     }
 
