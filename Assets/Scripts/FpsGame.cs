@@ -4935,6 +4935,11 @@ public partial class FpsGame : MonoBehaviour
             BlackoutDiag.Record("ModeWeapon", ex);
             BlackoutDiag.FileNote("STARTGUARD respawn: ModeWeapon threw, starting with slot 0");
         }
+        // THE MISSION OPENS ON THE RIFLE WHILE THE HOLD IS BEING REBUILT. The start weapon is the
+        // mission's, and a mission that opens on the pistol slot opens on a rig with no scaling of its own,
+        // which is the empty screen he reported. EquipSlot already refuses the other slots; this is the
+        // same rule at the one place the weapon is chosen without asking.
+        if (HandsRig.SimpleHold && startW != 0) startW = 0;
         if (startW < 0 || startW >= wpns.Length)
         {
             BlackoutDiag.FileNote("STARTGUARD respawn: weapon slot " + startW + " is outside the table of " + wpns.Length + ", using 0");
