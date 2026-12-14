@@ -2025,6 +2025,23 @@ public class HandsRig : MonoBehaviour
                     + " (length " + (aMuzzle - aStock).magnitude.ToString("F3") + " m in the mesh), hip scale "
                     + innerScaleHip.ToString("F3") + ", ads scale " + innerScaleAds.ToString("F3"));
                 ApplyHold(0f);
+                // STEP 4, MEASURED FIRST. The grip and the handguard are points on the rifle, computed from
+                // the same two anchors: the grip sits 0.30 m forward of the stock, the handguard 0.62 m. The
+                // hands are animated bones, so they are not moved here - moving a bone that a clip and a
+                // retarget both drive is how the arms were broken before. What is reported is the distance
+                // from each hand to its point on the rifle, in centimetres, so "the hands float" becomes a
+                // number instead of an impression.
+                {
+                    Vector3 dirL = (aMuzzle - aStock).normalized;
+                    Vector3 gripW = rifleInner.TransformPoint(aStock + dirL * (aMuzzle - aStock).magnitude * 0.32f);
+                    Vector3 hgW = rifleInner.TransformPoint(aStock + dirL * (aMuzzle - aStock).magnitude * 0.66f);
+                    if (handBoneR != null)
+                        Log("HANDS: right hand to grip " + (Vector3.Distance(handBoneR.position, gripW) * 100f).ToString("F1") + " cm");
+                    else Log("HANDS: right hand bone not bound");
+                    if (handBoneL != null)
+                        Log("HANDS: left hand to handguard " + (Vector3.Distance(handBoneL.position, hgW) * 100f).ToString("F1") + " cm");
+                    else Log("HANDS: left hand bone not bound");
+                }
                 var camNow = ViewCam();
                 if (camNow != null)
                     Log("HANDS: rifle anchors land at stock "
