@@ -1416,6 +1416,56 @@ public class FPArmsRig : MonoBehaviour
     // not the ring above it or the muzzle socket. Both are on the mesh's symmetry plane.
     static readonly Vector3 VmRearNotch = new Vector3(0f, 0.107f, -0.029f);
     static readonly Vector3 VmFrontPost = new Vector3(0f, 0.117f, -0.372f);
+    // THE SIGHT ANCHORS WERE TYPED BY HAND AND EVERY AIMED FRAME WAS ALIGNED TO THEM. If they are above the real
+    // sight line the eye ends up behind the buttstock with the sights over the top, which is exactly what the
+    // aimed frames show. They are measured off the weapon's own vertices here instead: the highest point on the
+    // symmetry plane in the rear quarter of the weapon and in the front quarter, along the bore.
+    Vector3 rearNotchAt, frontPostAt;
+    bool sightsMeasured;
+
+    void MeasureSights()
+    {
+        if (sightsMeasured || weapon == null || gunGrip == null || gunMuzzle == null) return;
+        sightsMeasured = true;
+        rearNotchAt = VmRearNotch; frontPostAt = VmFrontPost;
+        Vector3[] vs = null; Transform space = null; Mesh baked = null;
+        var smr = weapon.GetComponentInChildren<SkinnedMeshRenderer>(true);
+        if (smr != null && smr.sharedMesh != null) { baked = new Mesh(); smr.BakeMesh(baked, true); vs = baked.vertices; space = smr.transform; }
+        else { var mf = weapon.GetComponentInChildren<MeshFilter>(true); if (mf != null && mf.sharedMesh != null) { vs = mf.sharedMesh.vertices; space = mf.transform; } }
+        if (vs == null || space == null) return;
+        try
+        {
+            Vector3 A = space.InverseTransformPoint(gunGrip.position);
+            Vector3 B = space.InverseTransformPoint(gunMuzzle.position);
+            Vector3 axis = B - A; float L = axis.magnitude;
+            if (L < 1e-4f) return;
+            axis /= L;
+            float tmin = float.MaxValue, tmax = float.MinValue;
+            for (int i = 0; i < vs.Length; i++) { float t = Vector3.Dot(vs[i] - A, axis); if (t < tmin) tmin = t; if (t > tmax) tmax = t; }
+            Vector3 bestRear = Vector3.zero, bestFront = Vector3.zero;
+            float rearY = float.MinValue, frontY = float.MinValue;
+            int rearN = 0, frontN = 0;
+            for (int i = 0; i < vs.Length; i++)
+            {
+                float t = Vector3.Dot(vs[i] - A, axis);
+                float u = (t - tmin) / Mathf.Max(1e-4f, tmax - tmin);
+                if (u > 0.22f && u < 0.78f) continue;                 // the sights are at the two ends
+                Vector3 w = space.TransformPoint(vs[i]);
+                Vector3 l = weapon.InverseTransformPoint(w);
+                if (Mathf.Abs(l.x) > 0.012f) continue;                // symmetry plane only
+                if (u <= 0.22f) { rearN++; if (l.y > rearY) { rearY = l.y; bestRear = l; } }
+                else { frontN++; if (l.y > frontY) { frontY = l.y; bestFront = l; } }
+            }
+            if (rearN < 4 || frontN < 4) return;
+            rearNotchAt = bestRear; frontPostAt = bestFront;
+            Debug.Log("SIGHTS: typed rear " + VmRearNotch.ToString("F3") + " front " + VmFrontPost.ToString("F3")
+                      + " | measured rear " + rearNotchAt.ToString("F3") + " (" + rearN + " vertices) front "
+                      + frontPostAt.ToString("F3") + " (" + frontN + " vertices) | typed->measured rear "
+                      + Vector3.Distance(VmRearNotch, rearNotchAt).ToString("F3") + " m, front "
+                      + Vector3.Distance(VmFrontPost, frontPostAt).ToString("F3") + " m");
+        }
+        finally { if (baked != null) UnityEngine.Object.DestroyImmediate(baked); }
+    }
     const float VmSightTargetY = 0f;
 
     void AimSight(float aim)
@@ -1424,8 +1474,9 @@ public class FPArmsRig : MonoBehaviour
         if (aimPoseBones != null)
         {
             Transform eye = cam.transform;
-            Vector3 rear = weapon.TransformPoint(VmRearNotch);
-            Vector3 front = weapon.TransformPoint(VmFrontPost);
+            MeasureSights();
+            Vector3 rear = weapon.TransformPoint(rearNotchAt);
+            Vector3 front = weapon.TransformPoint(frontPostAt);
             Vector3 line = front - rear;
             if (line.sqrMagnitude > 1e-6f)
             {
@@ -1437,15 +1488,15 @@ public class FPArmsRig : MonoBehaviour
                 Quaternion rotation = rollSight * wantSight * Quaternion.Inverse(have);
                 soldier.transform.rotation = Quaternion.Slerp(soldier.transform.rotation,
                     rotation * soldier.transform.rotation, aim);
-                Vector3 p = eye.InverseTransformPoint(weapon.TransformPoint(VmRearNotch));
+                Vector3 p = eye.InverseTransformPoint(weapon.TransformPoint(rearNotchAt));
                 soldier.transform.position += eye.TransformVector(new Vector3(-p.x, VmSightTargetY - p.y, 0f)) * aim;
                 // HOW FAR THE SIGHT IS FROM THE EYE IS WHAT DECIDES THE SIGHT PICTURE, not the angle. Aligned but
                 // close and the buttstock sits between the eye and the notch and fills the frame, which is what
                 // the aimed frame shows. Printed every aim so the number is never guessed again.
                 if (aim > 0.5f)
                 {
-                    Vector3 q = eye.InverseTransformPoint(weapon.TransformPoint(VmRearNotch));
-                    Vector3 butt = eye.InverseTransformPoint(weapon.TransformPoint(VmRearNotch + new Vector3(0f, 0f, 0.09f)));
+                    Vector3 q = eye.InverseTransformPoint(weapon.TransformPoint(rearNotchAt));
+                    Vector3 butt = eye.InverseTransformPoint(weapon.TransformPoint(rearNotchAt + new Vector3(0f, 0f, 0.09f)));
                     Debug.Log("FPARMS: rear notch " + q.z.ToString("F3") + " m from the eye at (" + q.x.ToString("F3")
                               + ", " + q.y.ToString("F3") + "), buttstock " + butt.z.ToString("F3")
                               + " m from the eye - a sight closer than about 0.20 m puts the stock in the picture");
@@ -1500,8 +1551,8 @@ public class FPArmsRig : MonoBehaviour
         PoseArm("R", eye.TransformPoint(wristNow), pole);
         AimSight(1f);
         Vector3 shoulder = eye.InverseTransformPoint(aimPoseBones[0].position);
-        Vector3 notch = eye.InverseTransformPoint(weapon.TransformPoint(VmRearNotch));
-        Vector3 butt = eye.InverseTransformPoint(weapon.TransformPoint(VmRearNotch + new Vector3(0f, 0f, 0.09f)));
+        Vector3 notch = eye.InverseTransformPoint(weapon.TransformPoint(rearNotchAt));
+        Vector3 butt = eye.InverseTransformPoint(weapon.TransformPoint(rearNotchAt + new Vector3(0f, 0f, 0.09f)));
         var lu = Bone(anim, HumanBodyBones.LeftUpperArm, "UpperArm.L");
         Vector3 hg; int hv;
         float shoulderToHg = -1f;
