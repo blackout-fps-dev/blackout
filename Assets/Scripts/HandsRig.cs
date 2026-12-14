@@ -194,7 +194,7 @@ public class HandsRig : MonoBehaviour
     static readonly Vector3 HoldEuler = new Vector3(0f, -2.5f, 0f);
     static readonly Vector3 AdsPos = new Vector3(0f, -0.062f, 0.215f);
     static readonly Vector3 AdsEuler = Vector3.zero;
-    Transform rifleHold; float holdLen;
+    Transform rifleHold, rifleInner; float holdLen;
     float baseFov = 65f;
     // THE RIG TEST'S MODEL, BROUGHT TO THE SIZE OF A RIFLE. This mode returns before the drawn-size
     // measurement the game path does, so the model was drawn at the author's units: the capture measured a
@@ -1851,25 +1851,25 @@ public class HandsRig : MonoBehaviour
     void SimpleHoldTick(float dt)
     {
         if (dt <= 0f || dt > 0.2f) dt = 0.0166f;
-        // the size, once: the baked rifle is holdLen long in the rig's own units
+        if (rifleHold == null) return;
+        // the size, once: the baked rifle is holdLen long in the model's own units
         if (holdLen > 0.01f) transform.localScale = Vector3.one * (HoldLength / holdLen);
         aimSm = Mathf.MoveTowards(aimSm, Mathf.Clamp01(aim), dt * 9f);
-        Vector3 pos = Vector3.Lerp(HoldPos, AdsPos, aimSm);
-        Vector3 eul = Vector3.Lerp(HoldEuler, AdsEuler, aimSm);
         // THE KICK. A spring back to centre, so a shot reads as weight and the weapon returns by itself.
         kickV += (-kick * 260f - kickV * 26f) * dt;
         kick += kickV * dt;
-        // THE SWAY. Springs toward wherever the player is looking, damped harder down the sights.
-        float sx = Mathf.Sin(bobT * 1.7f) * 0.004f + swayX;
-        float sy = Mathf.Cos(bobT * 2.3f) * 0.003f + swayY;
-        float damp = Mathf.Lerp(1f, 0.25f, aimSm);
-        bobT += dt;
+        // THE SWAY. Slower and smaller down the sights, so aiming holds still and the hip carries weight.
+        float damp = Mathf.Lerp(1f, 0.22f, aimSm);
         swayVX += (-swayX * 90f - swayVX * 14f) * dt;
         swayVY += (-swayY * 90f - swayVY * 14f) * dt;
         swayX += swayVX * dt; swayY += swayVY * dt;
-        transform.localPosition = pos + new Vector3(sx * damp, sy * damp, -kick * 0.035f);
-        transform.localEulerAngles = eul + new Vector3(-kick * 4.5f, sx * 40f * damp, sx * 90f * damp);
-        if (rigBaseReady) rigBasePos = transform.localPosition;
+        bobT += dt;
+        float sx = Mathf.Sin(bobT * 1.7f) * 0.0035f * damp + swayX;
+        float sy = Mathf.Cos(bobT * 2.3f) * 0.0028f * damp + swayY;
+        rifleHold.localPosition = Vector3.Lerp(HoldPos, AdsPos, aimSm)
+            + new Vector3(sx, sy, -kick * 0.045f);
+        rifleHold.localEulerAngles = Vector3.Lerp(HoldEuler, AdsEuler, aimSm)
+            + new Vector3(-kick * 5.5f, sx * 60f, sx * 120f);
     }
 
     // A SHOT, FROM THE GAME. One call, one kick, and the spring above brings it back.
@@ -1894,6 +1894,11 @@ public class HandsRig : MonoBehaviour
         var holdGo = new GameObject("RifleHold");
         rifleHold = holdGo.transform;
         rifleHold.SetParent(transform, false);
+        // the squared-away frame lives one node lower, so the hold itself is free to be placed by the
+        // constants and the tick can write it every frame without undoing the alignment
+        var innerGo = new GameObject("RifleInner");
+        rifleInner = innerGo.transform;
+        rifleInner.SetParent(rifleHold, false);
         Bounds total = new Bounds(); bool any = false;
         for (int i = 0; i < gunRenderers.Length; i++)
         {
@@ -1913,15 +1918,38 @@ public class HandsRig : MonoBehaviour
             go.transform.position = smr.transform.position;
             go.transform.rotation = smr.transform.rotation;
             go.transform.localScale = smr.transform.lossyScale;
-            go.transform.SetParent(rifleHold, true);
+            go.transform.SetParent(rifleInner, true);
             smr.enabled = false;
             var b = mr.bounds;
             if (!any) { total = b; any = true; } else total.Encapsulate(b);
         }
         if (!any) { Log("HANDS: weld failed, no skinned rifle mesh"); return; }
         holdLen = Mathf.Max(total.size.x, Mathf.Max(total.size.y, total.size.z));
+        // WHICH WAY THE RIFLE POINTS, ASKED OF THE BAKED MESH. The longest side of its own box is the
+        // barrel, exactly the rule the game path uses on the skinned mesh; the difference is that this box
+        // now belongs to a mesh that cannot move. The rifle is turned so that axis is the rig's forward,
+        // then rolled until the magazine hangs below it, and only then placed on the constants.
+        Vector3 bore = total.size.x >= total.size.y && total.size.x >= total.size.z ? Vector3.right
+                     : total.size.y >= total.size.z ? Vector3.up : Vector3.forward;
+        Vector3 boreW = bore;   // total.size is a world box, so its longest axis is a world axis
+        rifleInner.rotation = Quaternion.FromToRotation(boreW, transform.forward) * rifleInner.rotation;
+        // the magazine is the one part that is unambiguously below the bore
+        Transform mag = rifleHold.Find("Object_99_baked");
+        if (mag != null)
+        {
+            Vector3 b2 = transform.forward;
+            Vector3 side = mag.position - rifleInner.position;
+            side -= Vector3.Dot(side, b2) * b2;
+            if (side.sqrMagnitude > 1e-6f && Vector3.Dot(side.normalized, transform.up) > 0f)
+            {
+                rifleInner.rotation = Quaternion.AngleAxis(180f, transform.forward) * rifleInner.rotation;
+                Log("HANDS: rifle rolled 180, the magazine was above the bore");
+            }
+        }
+        rifleHold.localPosition = HoldPos;
+        rifleHold.localEulerAngles = HoldEuler;
         Log("HANDS: rifle welded, " + gunRenderers.Length + " part(s), bounds " + total.size.ToString("F3")
-            + ", longest " + holdLen.ToString("F3") + " m");
+            + ", longest " + holdLen.ToString("F3") + " m, placed at " + HoldPos.ToString("F3"));
     }
 
     // THE MOTION LAYER, ON THE ROOT AND NOWHERE ELSE. The rig test's model, weapon and scale are exactly as
