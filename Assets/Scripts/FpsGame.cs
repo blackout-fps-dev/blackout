@@ -880,16 +880,32 @@ public partial class FpsGame : MonoBehaviour
                 var sky = new Material(sh);
                 sky.SetFloat("_SunSize", 0.035f);
                 sky.SetFloat("_SunSizeConvergence", 5f);
-                sky.SetFloat("_AtmosphereThickness", 1.05f);
-                sky.SetColor("_SkyTint", new Color(0.52f, 0.60f, 0.72f));
-                sky.SetColor("_GroundColor", new Color(0.42f, 0.36f, 0.30f));
-                sky.SetFloat("_Exposure", 1.15f);
+                // 14 Dec 2026: THE NIGHT WAS RENDERING UNDER A DAY SKY. This sky is built here with day
+                // values - a bright blue tint at exposure 1.15 - and it was built the same way at night,
+                // so the biggest lit area in the frame was a daytime sky that no light value could touch.
+                // Three different sun and ambient settings produced the same picture because of it. The
+                // night sky is the same shader at a twentieth of the exposure, a cold near-black tint and
+                // a dark ground, which is what makes the lamps the brightest thing in the street.
+                if (DayLight)
+                {
+                    sky.SetFloat("_AtmosphereThickness", 1.05f);
+                    sky.SetColor("_SkyTint", new Color(0.52f, 0.60f, 0.72f));
+                    sky.SetColor("_GroundColor", new Color(0.42f, 0.36f, 0.30f));
+                    sky.SetFloat("_Exposure", 1.15f);
+                }
+                else
+                {
+                    sky.SetFloat("_AtmosphereThickness", 0.55f);
+                    sky.SetColor("_SkyTint", new Color(0.09f, 0.12f, 0.20f));
+                    sky.SetColor("_GroundColor", new Color(0.020f, 0.018f, 0.022f));
+                    sky.SetFloat("_Exposure", 0.06f);
+                }
                 RenderSettings.skybox = sky;
             }
             // the haze takes the colour of the sky it sits under, so the far wall fades into it
-            RenderSettings.fogColor = new Color(0.60f, 0.62f, 0.66f);
-            RenderSettings.fogStartDistance = 90f;
-            RenderSettings.fogEndDistance = 190f;
+            RenderSettings.fogColor = DayLight ? new Color(0.60f, 0.62f, 0.66f) : new Color(0.030f, 0.040f, 0.058f);
+            RenderSettings.fogStartDistance = DayLight ? 90f : 30f;
+            RenderSettings.fogEndDistance = DayLight ? 190f : 110f;
             if (c != null) c.clearFlags = RenderSettings.skybox != null ? CameraClearFlags.Skybox : CameraClearFlags.SolidColor;
             if (post != null)
             {
