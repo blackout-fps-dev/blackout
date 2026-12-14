@@ -1,0 +1,86 @@
+# THE REFERENCE APK, AND NOTHING ELSE.
+# Builds Assets/FPArmsTest exactly as that tree stood: one camera, the soldier's own arms and the ready-made
+# AKM, the test app's own build entry (FPArmsBuild.BuildAndroid), which writes Builds/ViewmodelTest.apk and
+# nothing else. It never calls the game's BuildScript, so it cannot ship the game, cannot touch its branch,
+# and does not fetch or import the street block.
+name: apk-ref
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: apk-ref-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env:
+      IMAGE: unityci/editor:ubuntu-6000.3.30f1-android-4
+      CI_COMMIT_SHORT_SHA: ${{ github.sha }}
+      UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+      UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: free disk space for the unity image
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/local/.ghcup || true
+          sudo apt-get clean || true
+          df -h /
+
+      - name: pull the unity editor image
+        run: docker pull "$IMAGE"
+
+      - name: restore the Library cache
+        uses: actions/cache@v4
+        with:
+          path: Library
+          key: library-ref-${{ hashFiles('Packages/manifest.json', 'ProjectSettings/ProjectVersion.txt') }}
+          restore-keys: library-
+
+      - name: the test app's own build
+        run: |
+          docker run --rm --user root \
+            -v "$PWD:/project" -w /project \
+            -e CI_COMMIT_SHORT_SHA \
+            -e UNITY_EMAIL -e UNITY_PASSWORD \
+            "$IMAGE" bash -lc '
+              set -o pipefail
+              git config --global --add safe.directory /project
+
+              LC=$(find /opt/unity -name Unity.Licensing.Client -type f | head -1)
+              echo "licensing client: $LC"
+              ok=0
+              for i in 1 2 3; do
+                out=$("$LC" --activate-all --include-personal --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD" 2>&1) || true
+                echo "$out" | tail -3
+                if echo "$out" | grep -qiE "success|activated|entitlement"; then ok=1; break; fi
+                sleep 10
+              done
+              if [ "$ok" != "1" ]; then echo "ACTIVATION FAILED - stopping"; exit 1; fi
+
+              mkdir -p Builds
+              /opt/unity/Editor/Unity -batchmode -nographics -projectPath /project \
+                -executeMethod FPArmsBuild.BuildAndroid -buildTarget Android \
+                -job-worker-count 1 -quit -logFile /project/Builds/unity.log || echo "UNITY EXIT $?"
+              grep -aE "error CS|Scripts have compiler errors|FPARMS|FPARMS BUILD RESULT|BUILD RESULT:" /project/Builds/unity.log | sort -u | head -60 || true
+              if grep -qaE "error CS|Scripts have compiler errors" /project/Builds/unity.log; then echo "COMPILE FAILED"; exit 1; fi
+              ls -la Builds/ || true
+            '
+
+      - name: the apk has to be there
+        run: ls -la Builds/ViewmodelTest.apk
+
+      - name: upload the apk and the log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: viewmodeltest-apk-${{ github.run_number }}
+          path: |
+            Builds/ViewmodelTest.apk
+            Builds/unity.log
+          if-no-files-found: warn
