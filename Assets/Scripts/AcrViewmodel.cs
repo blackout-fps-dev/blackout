@@ -18,7 +18,12 @@ public class AcrViewmodel : MonoBehaviour
 
     public bool Ready { get; private set; }
     public string Failure { get; private set; } = "";
+    // THE ANCHOR IS OURS; THE PREFAB IS THE CLIP'S. The glTF clips animate the imported prefab's own root -
+    // its rotation and its scale - so a pose written on that object is overwritten the moment the animation
+    // samples. That is why the barrel stayed vertical however the root was rotated. The prefab now hangs
+    // under an empty anchor, the clips keep their root, and every pose is written on the anchor.
     public Transform Root { get; private set; }
+    public Transform Model { get; private set; }
     public Camera VmCamera { get; private set; }
     public float HipFov = 66.5f, AdsFov = 74f;
 
@@ -66,11 +71,17 @@ public class AcrViewmodel : MonoBehaviour
         VmCamera.allowHDR = false;
         VmCamera.allowMSAA = false;
 
+        var anchorGo = new GameObject("ACR Anchor");
+        anchorGo.transform.SetParent(vmGo.transform, false);
+        Root = anchorGo.transform;
+
         var go = Instantiate(prefab);
         go.name = "ACR";
-        Root = go.transform;
-        Root.SetParent(vmGo.transform, false);
-        SetLayer(go, VMLayer);
+        Model = go.transform;
+        Model.SetParent(Root, false);
+        Model.localPosition = Vector3.zero;
+        Model.localRotation = Quaternion.identity;
+        SetLayer(anchorGo, VMLayer);
 
         foreach (var c in go.GetComponentsInChildren<Collider>(true)) c.enabled = false;
         foreach (var r in go.GetComponentsInChildren<Rigidbody>(true)) { r.isKinematic = true; r.detectCollisions = false; }
