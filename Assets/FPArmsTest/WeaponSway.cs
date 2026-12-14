@@ -9,20 +9,15 @@ using UnityEngine;
 public class WeaponSway : MonoBehaviour
 {
     public Transform Eye;                  // the camera the viewmodel hangs from
-    // LESS FLOAT, MORE KICK. He said the weapon's fault was the shake, and that it has to feel heavy and
-    // hit. So the two motions that read as float - the lag on a head turn and the step bob - are cut hard:
-    // the lag to a third of what it was and the bob to a third, and the bob is now a hint that the feet are
-    // moving rather than a bounce. The recoil is turned up instead and takes longer to come back, because
-    // weight in the hands is the kick and the recovery, not the drift.
-    public float SwayDegreesPerRadian = 0.018f;  // positional lag per radian of look per second
-    public float SwayMax = 0.012f;               // metres; clamp, so a fast flick does not throw the weapon off frame
-    public float SwaySmooth = 14f;               // how fast the lag settles back: quicker, so it does not hang
-    public float BobMetres = 0.004f;             // peak vertical travel at walking speed
+    public float SwayDegreesPerRadian = 0.055f;  // positional lag per radian of look per second
+    public float SwayMax = 0.035f;               // metres; clamp, so a fast flick does not throw the weapon off frame
+    public float SwaySmooth = 9f;                // how fast the lag settles back
+    public float BobMetres = 0.012f;             // peak vertical travel at walking speed
     public float BobStepsPerMetre = 1.9f;        // steps per metre walked, so the bob matches the ground speed
     public float BobMaxSpeed = 4.5f;             // m/s; running bobs no harder than this
-    public float RecoilKick = 0.026f;            // metres back per unit of recoil
-    public float RecoilDegrees = 3.2f;           // degrees of muzzle rise per unit of recoil
-    public float RecoilRecover = 10f;            // how fast the kick is absorbed: slower, so the hit is felt
+    public float RecoilKick = 0.02f;             // metres back per unit of recoil
+    public float RecoilDegrees = 2.5f;           // degrees of muzzle rise per unit of recoil
+    public float RecoilRecover = 12f;            // how fast the kick is absorbed
 
     Vector3 basePos;
     Quaternion baseRot;

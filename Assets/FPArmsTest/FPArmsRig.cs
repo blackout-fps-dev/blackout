@@ -135,20 +135,7 @@ public class FPArmsRig : MonoBehaviour
     string stateReport = "-", sizeReport = "-", rigReport = "-", animReport = "-", handReport = "-";
     readonly List<string> problems = new List<string>();
 
-    // THE TEST SCENE'S OWN FURNITURE, OFF WHEN THIS RIG IS THE GAME'S VIEWMODEL. The little street of
-    // primitives and the two lights exist so a still can be read against known sizes; in the game the map
-    // is behind it and the game lights it.
-    public bool TestScene = true;
-
-    // the camera the viewmodel is drawn with, and the root the measurements are taken on
-    public Camera ViewmodelCamera { get { return vmCam; } }
-    public Transform Root { get { return soldier != null ? soldier.transform : transform; } }
-
-    void Start() { BuildNow(); }
-
-    // THE SAME BUILD, CALLABLE. Start does not run outside play mode, and the lab that renders the frames
-    // is an editor script, so the build has to be a method the lab can call itself.
-    public void BuildNow()
+    void Start()
     {
         Application.targetFrameRate = 60;
         cam = GetComponentInChildren<Camera>(true);
@@ -171,8 +158,6 @@ public class FPArmsRig : MonoBehaviour
         Debug.Log("FPARMS: viewmodel camera fov " + VmFov.ToString("F0") + ", near " + VmNear.ToString("F2")
                 + " m, layer " + VMLayer + "; the world camera no longer draws that layer");
 
-        if (!TestScene) { BuildArmsAndWeapon(); return; }
-
         var key = new GameObject("Key").AddComponent<Light>();
         key.type = LightType.Directional; key.intensity = 1.1f; key.color = new Color(1f, 0.96f, 0.90f);
         key.transform.rotation = Quaternion.Euler(35f, -140f, 0f);
@@ -181,11 +166,7 @@ public class FPArmsRig : MonoBehaviour
         fill.transform.rotation = Quaternion.Euler(-10f, 40f, 0f);
 
         BuildMap();
-        BuildArmsAndWeapon();
-    }
 
-    void BuildArmsAndWeapon()
-    {
         if (UseKit) { BuildKit(); Report(); return; }
 
         BuildArms();
@@ -482,12 +463,7 @@ public class FPArmsRig : MonoBehaviour
         }
         else if (ArmsOnly)
         {
-            // THE UNIFORM SHEET, NOT THE BARE-HAND ONE. The bare-hand skin was stamped on so a glove would not
-            // read as oversized; what it produces is bare skin on a mesh cut for a sleeve, with the cut sheets
-            // at the elbows showing. The gloved sheet ships for this same mesh and reads as one material with
-            // the weapon in front of it.
-            var tex = Resources.Load<Texture2D>("Models/Arms/arms_gloves_01");
-            if (tex == null) tex = Resources.Load<Texture2D>("Models/Arms/arms_01");
+            var tex = Resources.Load<Texture2D>("Models/Arms/arms_01");
             if (tex != null)
             {
                 int n = 0;
@@ -497,9 +473,9 @@ public class FPArmsRig : MonoBehaviour
                     var m = r.material;                       // an instance, so the asset is not edited
                     if (m != null && m.HasProperty("_MainTex")) { m.mainTexture = tex; n++; }
                 }
-                Debug.Log("FPARMS: arms textured with " + tex.name + " on " + n + " renderer(s)");
+                Debug.Log("FPARMS: arms textured with " + tex.name + " (bare hand) on " + n + " renderer(s)");
             }
-            else problems.Add("Models/Arms/arms_gloves_01 is not in Resources, the arms keep the sheet they came with");
+            else problems.Add("Models/Arms/arms_01 is not in Resources, the arms keep the gloved sheet");
         }
 
         // THE VIEWMODEL IS SIZED TO A HUMAN ARM. The arms asset reaches 0.444 m from shoulder to knuckle where a
@@ -542,15 +518,7 @@ public class FPArmsRig : MonoBehaviour
         // authored around the origin and has to be shrunk to read as a viewmodel. This arm is a human arm: shrunk
         // to 0.36 its reach is 0.14 m, so the hand could not get further than 14 cm from the eye and a 0.32 m
         // rifle at that distance is a wall. At 1.0 the hand sits 0.36 m out and the rifle reads 28% of the frame.
-        // THE SCALE IS THE ONE THE TEST BUILD USED, ON EVERY ARM. 0.36 was tuned for the stock arms template
-        // and the character's own arm is a human arm, so this used to force 1.0 for it - which put the weapon
-        // at its true 0.88 m and the forearm across the lower third of the frame. He was told to reproduce the
-        // test app, and the test app was 0.36: the weapon and the arms small together, reading as one unit.
-        // So the field wins, and the log says which value it took and what the arm's reach is at it, because
-        // at 0.36 a human forearm reaches 0.36 of 0.6 m and the hand cannot sit further from the eye than that.
-        float reach = ForearmReach();
-        Debug.Log("FPARMS: scale " + ViewmodelScale.ToString("F2") + " on " + (characterArms ? "the character's own arms" : "the stock arms")
-            + ", shoulder-to-wrist " + (reach > 0f ? (reach * ViewmodelScale).ToString("F3") + " m at this scale" : "not bound yet"));
+        if (characterArms) ViewmodelScale = 1f;
         if (ViewmodelScale > 0.01f) soldier.transform.localScale *= ViewmodelScale;
         AnchorShoulder();
 
@@ -1310,14 +1278,7 @@ public class FPArmsRig : MonoBehaviour
             {
                 var wbox = WeaponBounds();
                 float longest = Mathf.Max(wbox.size.x, Mathf.Max(wbox.size.y, wbox.size.z));
-                // ONE SCALE FOR THE PAIR, TAKEN FROM THE ARM. The weapon used to be 0.88 * ViewmodelScale,
-                // but the arm is not at ViewmodelScale: it is normalised to a 0.09 m forearm first and then
-                // multiplied by the viewmodel scale, so the arm ends up at 0.405 of a human and the weapon at
-                // 0.36 of a rifle - a rifle 11% smaller than the hand holding it, which is what reads as a toy
-                // in giant hands. The weapon's length is now 0.88 m times the arm's own scale, so the two are
-                // one size and the grip relationship the artist authored is preserved.
-                float armScale = Mathf.Max(0.0001f, soldier.transform.lossyScale.x);
-                float wantLong = 0.88f * armScale;
+                float wantLong = 0.88f * ViewmodelScale;
                 if (longest > 0.01f && Mathf.Abs(longest - wantLong) > 0.004f)
                 {
                     float k = wantLong / longest;
@@ -1346,58 +1307,8 @@ public class FPArmsRig : MonoBehaviour
             + ", palm to grip " + handToGrip.ToString("F3") + " m, wrist to grip " + wristToGrip.ToString("F3") + " m");
     }
 
-    // how far this arm reaches from the shoulder to the wrist, in the model's own metres, measured on the
-    // bones the rig actually poses. -1 when they are not bound yet, so the log never claims a number it
-    // does not have.
-    float ForearmReach()
-    {
-        var bones = aimPoseBones;
-        if (bones == null || bones.Length < 3 || bones[0] == null || bones[2] == null) return -1f;
-        float k = Mathf.Max(0.0001f, soldier.transform.lossyScale.x);
-        return Vector3.Distance(bones[0].position, bones[2].position) / k;
-    }
-
-    // THE GAME DRIVES IT, NOT THE TEST SCENE'S TOUCH INPUT. In the game the look, the aim, the shot and the
-    // reload are already decided by FpsGame. This rig must not read Input and must not write the camera's
-    // rotation, or it fights the player for the camera every frame; it keeps only its own timer.
-    public bool DriveFromGame = false;
-
-    // the aim the player has, 0 at the hip and 1 down the sights
-    public void SetAim01(float a)
-    {
-        aimed = a > 0.5f;
-        aim = Mathf.Clamp01(a);
-        if (cam != null) cam.fieldOfView = Mathf.Lerp(HipFov, AdsFov, aim);
-        if (vmCam != null && aimPoseBones != null) vmCam.fieldOfView = Mathf.Lerp(VmFov, VmFovAds, aim);
-        ApplyAimOffset();
-    }
-
-    // the shot's kick, on the sway that is already carrying the bob
-    public void AddKick(float amount)
-    {
-        var s = GetComponentInChildren<WeaponSway>();
-        if (s != null) s.AddRecoil(amount);
-    }
-
-    public void PlayShoot()
-    {
-        if (anim != null && anim.runtimeAnimatorController != null && anim.HasState(0, Animator.StringToHash("shoot")))
-            anim.Play("shoot", 0, 0f);
-    }
-
-    public void PlayReload() { StartReload(); }
-
     void Update()
     {
-        if (DriveFromGame)
-        {
-            if (reloading)
-            {
-                reloadT -= Time.deltaTime;
-                if (reloadT <= 0f) reloading = false;
-            }
-            return;
-        }
         if (Input.touchCount > 0)
         {
             var t = Input.GetTouch(0);
@@ -1433,8 +1344,7 @@ public class FPArmsRig : MonoBehaviour
     {
         if (!ready) return;
         reloading = true; reloadT = 1.6f;
-        if (anim != null && anim.runtimeAnimatorController != null && anim.HasState(0, Animator.StringToHash("reload")))
-            anim.Play("reload", 0, 0f);
+        anim.Play("reload", 0, 0f);
     }
 
     void Report()

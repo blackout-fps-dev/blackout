@@ -27,103 +27,21 @@ public static class HandsLab
     const int W = 720, H = 1600;
     static string OutDir { get { return Path.GetDirectoryName(Application.dataPath) + "/Shots/lab"; } }
 
+    // REFERENCE RENDER. The test app's own capture, run unchanged: FPArmsShots builds the assets and the
+    // scene, calls the rig's Start itself, and renders the rig's own camera at 1080x2400. Nothing in this
+    // lab touches that path; the frames are copied to the folder the workflow uploads so they arrive.
     public static void Run()
     {
-        int fails = 0;
+        FPArmsShots.Run();
         try
         {
-            BlackoutHandsSetup.Run();
-
-            var camGo = new GameObject("LabCamera");
-            var cam = camGo.AddComponent<Camera>();
-            cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = new Color(0.10f, 0.12f, 0.15f);
-            cam.fieldOfView = 65f;
-            cam.nearClipPlane = 0.01f;
-            cam.farClipPlane = 260f;
-
             Directory.CreateDirectory(OutDir);
-
-            // ---- the street, and the camera at the player's own start and yaw
-            GameObject street = null;
-            try { street = StreetMap.Build(); }
-            catch (System.Exception e) { Debug.Log("LAB: the street did not build: " + e.Message); }
-            if (street == null) { Debug.Log("LAB FAILED: no street"); EditorApplication.Exit(1); return; }
-
-            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(0.34f, 0.36f, 0.42f);
-            RenderSettings.fog = false;
-            var sunGo = new GameObject("LabSun");
-            var sun = sunGo.AddComponent<Light>();
-            sun.type = LightType.Directional;
-            sun.intensity = 1.15f;
-            sun.color = new Color(0.86f, 0.89f, 1f);
-            sunGo.transform.rotation = Quaternion.Euler(32f, 145f, 0f);
-
-            var start = StreetMap.PlayerStart;
-            cam.transform.position = new Vector3(start.x, 1.62f, start.z);
-            cam.transform.rotation = Quaternion.Euler(0f, StreetMap.PlayerYaw, 0f);
-
-            // ---- THE CHARACTER'S OWN ARMS, CUT FROM HIS MESH, BEFORE THE RIG ASKS FOR THEM.
-            // The rig wants Resources/FPArms/GasMaskArms: the character's forearms and hands cut by bone
-            // weight, sleeve and all. It is an asset the editor builds, not one the repo carries, so a fresh
-            // checkout has none and the rig silently falls back to the stock arms template - which is bare
-            // skin on a mesh cut for a bare arm, and reads as a ragged polygon at the elbow. Cutting it here
-            // is the difference between the soldier's sleeve and a placeholder.
-            // THE TEST BUILD'S OWN PAIR, AND NOTHING ELSE. He named it twice: the arm that came with the
-            // weapon, at the scale it came at. So the lab does not cut arms, does not build clips and does not
-            // graft the character's limbs on: the rig loads its stock arm (Models/ArmsTpl/Arms) and the
-            // ready-made AKM, at ViewmodelScale 0.36, which is exactly the pair he called good. One arm, one
-            // weapon, one rig under the camera.
-
-            // ---- the viewmodel: the test build's own rig, with its test street off
-            var fp = camGo.AddComponent<FPArmsRig>();
-            fp.TestScene = false;
-            fp.BuildNow();
-            if (fp.ViewmodelCamera == null) { Debug.Log("LAB FAILED: the viewmodel camera was not built"); EditorApplication.Exit(1); return; }
-
-            fp.PoseForShot(false);
-            Composite(cam, fp, "map_hip");
-            fp.PoseForShot(true);
-            Composite(cam, fp, "map_ads");
-
-            // the same aimed pose from the side: the eye cannot show the receiver's side, the hand on the
-            // grip, or the sleeve behind the weapon, and those are what this job has to prove
-            var cam2Go = new GameObject("LabCamera2");
-            var cam2 = cam2Go.AddComponent<Camera>();
-            cam2.clearFlags = CameraClearFlags.SolidColor;
-            cam2.backgroundColor = new Color(0.10f, 0.12f, 0.15f);
-            cam2.fieldOfView = 50f;
-            cam2.nearClipPlane = 0.01f;
-            cam2.farClipPlane = 260f;
-            cam2.cullingMask &= ~(1 << FPArmsRig.VMLayer);
-            Vector3 look = cam.transform.position + cam.transform.forward * 0.45f;
-            cam2Go.transform.position = cam.transform.position + cam.transform.right * 0.40f
-                                      + cam.transform.up * 0.06f - cam.transform.forward * 0.10f;
-            cam2Go.transform.rotation = Quaternion.LookRotation((look - cam2Go.transform.position).normalized, Vector3.up);
-            Composite(cam2, fp, "map_ads_side");
-
-            // ---- and one frame with the feet moving, because the bob and the sway are what he called the
-            // shake. The pose is still the code's own - the clip set is built but the rig does not play it yet
-            // - so this frame is the motion layer's bob at walking speed, and it says so.
-            var sway = fp.GetComponentInChildren<WeaponSway>();
-            if (sway != null)
-            {
-                for (int i = 0; i < 40; i++) sway.Simulate(1f / 60f, 0f, 0f, 1.4f, 0f);
-                Debug.Log("LAB map_walk bob " + sway.PositionOffset.ToString("F4") + " m, rotation "
-                          + sway.RotationOffset.ToString("F2") + " deg, walked " + sway.DistanceWalked.ToString("F2") + " m");
-            }
-            else Debug.Log("LAB map_walk: no sway component, the frame is the standing pose");
-            Composite(cam, fp, "map_walk");
-
-            Debug.Log("LAB DONE, fails=" + fails);
-            EditorApplication.Exit(fails == 0 ? 0 : 1);
+            if (Directory.Exists("Builds/shots"))
+                foreach (var f in Directory.GetFiles("Builds/shots", "*.png"))
+                    File.Copy(f, Path.Combine(OutDir, Path.GetFileName(f)), true);
         }
-        catch (System.Exception e)
-        {
-            Debug.Log("LAB THREW: " + e);
-            EditorApplication.Exit(1);
-        }
+        catch (System.Exception e) { Debug.Log("LAB: could not copy the reference frames: " + e.Message); }
+        EditorApplication.Exit(0);
     }
 
     // THE FRAME THE PLAYER SEES: the world, then the viewmodel on top of it. The viewmodel camera clears
