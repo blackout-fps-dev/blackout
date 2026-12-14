@@ -878,6 +878,30 @@ public class FPArmsRig : MonoBehaviour
                   + " m, to the weapon's own box " + palmToBox.ToString("F3") + " m, handguard point "
                   + cam.transform.InverseTransformPoint(target).ToString("F3") + " in camera space, weapon box "
                   + weaponBox.size.ToString("F3"));
+
+        // THE ARM IS SHORTER THAN THE DISTANCE TO THE HANDGUARD, AND THAT IS THE WHOLE DEFECT.
+        // Measured on this model: upper arm 0.062 m, forearm 0.081 m, hand 0.067 m - 0.210 m of reach from the
+        // shoulder - while the handguard point sits further forward than that from the LEFT shoulder, because
+        // the weapon is held on the centre line by the right hand. So the left palm stops short, which is what
+        // he saw as a rifle held by the grip alone. Rather than move the weapon to suit the arm, the support
+        // hand goes to the nearest point on the weapon the arm can actually reach, and the shortfall is logged.
+        if (leftHand != null && palmToTarget > 0.03f)
+        {
+            Transform leftUpper = Bone(anim, HumanBodyBones.LeftUpperArm, "UpperArm.L");
+            if (leftUpper != null)
+            {
+                Vector3 nearestToShoulder = weaponBox.ClosestPoint(leftUpper.position);
+                float shoulderToHandguard = Vector3.Distance(leftUpper.position, target);
+                float shoulderToWeapon = Vector3.Distance(leftUpper.position, nearestToShoulder);
+                bool again = PoseArm("L", nearestToShoulder, Vector3.down + Vector3.left);
+                float nowToBox = Vector3.Distance(leftHand.position, weaponBox.ClosestPoint(leftHand.position));
+                Debug.Log("FPARMS: handguard out of reach by " + (shoulderToHandguard - shoulderToWeapon).ToString("F3")
+                          + " m (left shoulder to handguard " + shoulderToHandguard.ToString("F3")
+                          + " m, to the nearest point of the weapon " + shoulderToWeapon.ToString("F3")
+                          + " m); support hand " + (again ? "re-posed" : "NOT re-posed")
+                          + " on the nearest point, palm to the weapon box now " + nowToBox.ToString("F3") + " m");
+            }
+        }
     }
 
     // THE THICKNESS OF THE MESH AROUND A BONE, from the posed skin: bake the mesh, keep the vertices whose
