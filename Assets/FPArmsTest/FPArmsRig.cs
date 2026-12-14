@@ -909,6 +909,59 @@ public class FPArmsRig : MonoBehaviour
     // named children are the bolt, the magazine, the selector, the trigger and the ammo - so the handguard is
     // taken as the band of the weapon's own mesh between 35% and 65% of the grip-to-muzzle span, and the number
     // reported is the distance from the left palm bone to the nearest vertex inside that band.
+    // THE HANDGUARD IS A PLACE ON THE MESH, NOT ON THE SOCKET SPAN. The grip and muzzle sockets span 0.173 m of
+    // a 0.264 m weapon, so half of that span lands at the receiver - which is where every frame so far put the
+    // support hand, and what he complained about. This takes the fore-end off the weapon's own vertices: the
+    // band between 55% and 75% of the mesh's own length along the bore, measured from the stock end, and returns
+    // its centroid as the point the palm should meet.
+    bool HandguardFromMesh(out Vector3 world, out int verts)
+    {
+        world = Vector3.zero; verts = 0;
+        if (weapon == null || gunGrip == null || gunMuzzle == null) return false;
+        Vector3[] vs = null; Transform space = null; Mesh baked = null;
+        var smr = weapon.GetComponentInChildren<SkinnedMeshRenderer>(true);
+        if (smr != null && smr.sharedMesh != null)
+        {
+            baked = new Mesh(); smr.BakeMesh(baked, true);
+            vs = baked.vertices; space = smr.transform;
+        }
+        else
+        {
+            var mf = weapon.GetComponentInChildren<MeshFilter>(true);
+            if (mf != null && mf.sharedMesh != null) { vs = mf.sharedMesh.vertices; space = mf.transform; }
+        }
+        if (vs == null || space == null) return false;
+        try
+        {
+            Vector3 A = space.InverseTransformPoint(gunGrip.position);
+            Vector3 B = space.InverseTransformPoint(gunMuzzle.position);
+            Vector3 axis = B - A;
+            if (axis.magnitude < 1e-4f) return false;
+            axis.Normalize();
+            float tmin = float.MaxValue, tmax = float.MinValue;
+            for (int i = 0; i < vs.Length; i++)
+            {
+                float t = Vector3.Dot(vs[i] - A, axis);
+                if (t < tmin) tmin = t;
+                if (t > tmax) tmax = t;
+            }
+            float lo = tmin + 0.55f * (tmax - tmin), hi = tmin + 0.75f * (tmax - tmin);
+            Vector3 sum = Vector3.zero;
+            for (int i = 0; i < vs.Length; i++)
+            {
+                float t = Vector3.Dot(vs[i] - A, axis);
+                if (t < lo || t > hi) continue;
+                sum += vs[i]; verts++;
+            }
+            if (verts < 8) return false;
+            world = space.TransformPoint(sum / verts);
+            Debug.Log("FPARMS: handguard from the mesh at " + (0.65f).ToString("F2") + " of its own length, "
+                      + verts + " vertices, bore span on the mesh " + (tmax - tmin).ToString("F3") + " m");
+            return true;
+        }
+        finally { if (baked != null) UnityEngine.Object.DestroyImmediate(baked); }
+    }
+
     float PalmToHandguardMesh(Transform hand, out int verts)
     {
         verts = 0;
@@ -962,12 +1015,27 @@ public class FPArmsRig : MonoBehaviour
         var lh = HandBone(anim, "L");
         if (weapon == null || gunGrip == null || gunMuzzle == null || lh == null || cam == null) return;
         Vector3 alongBore = Vector3.Lerp(gunGrip.position, gunMuzzle.position, 0.5f);
-        var r = weapon.GetComponentInChildren<Renderer>(true);
-        Bounds box = r != null ? r.bounds : new Bounds(alongBore, Vector3.one * 0.04f);
-        Vector3 nearest = box.ClosestPoint(alongBore);
-        Vector3 outDir = nearest - alongBore;
-        outDir = outDir.sqrMagnitude > 1e-8f ? outDir.normalized : Vector3.down;
-        Vector3 target = nearest + outDir * 0.015f;
+        Vector3 target;
+        Vector3 meshHandguard;
+        int meshVerts;
+        if (HandguardFromMesh(out meshHandguard, out meshVerts))
+        {
+            // stand the palm just outside the fore-end rather than inside it: push the point out from the bore
+            // line toward the left shoulder, the side the support hand comes from
+            var luT = Bone(anim, HumanBodyBones.LeftUpperArm, "UpperArm.L");
+            Vector3 away = luT != null ? (meshHandguard - luT.position) : Vector3.down;
+            away = away.sqrMagnitude > 1e-8f ? away.normalized : Vector3.down;
+            target = meshHandguard + away * 0.02f;
+        }
+        else
+        {
+            var r = weapon.GetComponentInChildren<Renderer>(true);
+            Bounds box = r != null ? r.bounds : new Bounds(alongBore, Vector3.one * 0.04f);
+            Vector3 nearest = box.ClosestPoint(alongBore);
+            Vector3 outDir = nearest - alongBore;
+            outDir = outDir.sqrMagnitude > 1e-8f ? outDir.normalized : Vector3.down;
+            target = nearest + outDir * 0.015f;
+        }
         // AIM THE WRIST SO THE PALM LANDS ON THE HANDGUARD. The arm reaches 0.143 m to the wrist and the palm
         // carries another hand length past it, so aiming the wrist AT the handguard point leaves the hand
         // exactly one hand length short - measured 0.067 m, which is the hand - and that is what every frame so
