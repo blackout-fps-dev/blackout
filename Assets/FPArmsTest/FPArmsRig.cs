@@ -1353,6 +1353,9 @@ public class FPArmsRig : MonoBehaviour
         // THE SHOULDER'S DISTANCE FROM THE EYE IS THE NUMBER THAT DECIDES whether the cut can be in frame at
         // all. Behind the eye and the cut cannot be seen; in front of it and no near plane will save the frame.
         Vector3 shoulderNow = eye.InverseTransformPoint(aimPoseBones[0].position);
+        Debug.Log("FPARMS: aim shoulder anchor in camera space (" + shoulderNow.x.ToString("F3") + ", "
+                  + shoulderNow.y.ToString("F3") + ", " + shoulderNow.z.ToString("F3")
+                  + ") m - x right, y up, z forward from the eye");
         Debug.Log("FPARMS: aim shoulder at z " + shoulderNow.z.ToString("F3") + " m from the eye (negative is "
                   + "behind it), wrist target z " + composition.z.ToString("F3") + " m, shoulder->wrist "
                   + (composed - aimPoseBones[0].position).magnitude.ToString("F3") + " m");
@@ -1476,6 +1479,38 @@ public class FPArmsRig : MonoBehaviour
         // so the arm and the weapon read smaller in the frame at the same distance instead of filling it.
         if (vmCam != null) vmCam.fieldOfView = Mathf.Lerp(VmFov, VmFovAds, aim);
         ApplyAimOffset();
+    }
+
+    // PUT THE SHOULDER WHERE A SHOULDER ACTUALLY IS, THEN ASK THE SAME TWO QUESTIONS. The aimed pose leaves the
+    // right shoulder anchor 0.226 m IN FRONT of the eye, which no shouldered rifle has. This moves the whole rig
+    // so that anchor sits at the camera-space offset given, re-poses the right arm to the same wrist point and
+    // re-aims, then reports the reach to the fore-end and how far the rear notch and the buttstock are from the
+    // eye. If the hand still reaches the fore-end and the sight has nothing behind it, the shoulder placement was
+    // the defect. If not, the two numbers say so.
+    public void PoseForShotShoulderBehind(Vector3 camSpaceAnchor)
+    {
+        PoseForShot(true);
+        if (cam == null || aimPoseBones == null || aimPoseBones.Length == 0 || rightHand == null) return;
+        Transform eye = cam.transform;
+        Vector3 wantWorld = eye.TransformPoint(camSpaceAnchor);
+        Vector3 haveWorld = aimPoseBones[0].position;
+        soldier.transform.position += wantWorld - haveWorld;
+        Vector3 wristNow = eye.InverseTransformPoint(rightHand.position);
+        Vector3 pole = eye.TransformDirection(new Vector3(0.65f, -1f, 0f));
+        PoseArm("R", eye.TransformPoint(wristNow), pole);
+        AimSight(1f);
+        Vector3 shoulder = eye.InverseTransformPoint(aimPoseBones[0].position);
+        Vector3 notch = eye.InverseTransformPoint(weapon.TransformPoint(VmRearNotch));
+        Vector3 butt = eye.InverseTransformPoint(weapon.TransformPoint(VmRearNotch + new Vector3(0f, 0f, 0.09f)));
+        var lu = Bone(anim, HumanBodyBones.LeftUpperArm, "UpperArm.L");
+        Vector3 hg; int hv;
+        float shoulderToHg = -1f;
+        if (HandguardFromMesh(out hg, out hv) && lu != null) shoulderToHg = Vector3.Distance(lu.position, hg);
+        Debug.Log("SHOULDER TEST: anchor now (" + shoulder.x.ToString("F3") + ", " + shoulder.y.ToString("F3")
+                  + ", " + shoulder.z.ToString("F3") + ") m in camera space, rear notch " + notch.z.ToString("F3")
+                  + " m from the eye, buttstock " + butt.z.ToString("F3") + " m, left shoulder to the mesh fore-end "
+                  + shoulderToHg.ToString("F3") + " m");
+        PoseSupportForPose("shoulder-behind");
     }
 
     // 3: the weapon is a child of the right hand bone, and its grip socket is put on that bone

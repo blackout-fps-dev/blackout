@@ -110,6 +110,13 @@ public static class HandsLab
             fp.PoseSupportForPose("aimed");
             Composite(cam, fp, "map_ads");
 
+            // THE SHOULDER TEST, as its own frame. The aimed pose leaves the right shoulder anchor 0.226 m in
+            // front of the eye; this one puts it behind the eye plane where a shouldered rifle has it and asks
+            // whether the hand still reaches the fore-end and whether the sight has anything behind it.
+            fp.PoseForShotShoulderBehind(new Vector3(0.08f, -0.12f, -0.06f));
+            Debug.Log("LAB map_ads_shoulder pose=aimed with the right shoulder anchor behind the eye, set explicitly");
+            Composite(cam, fp, "map_ads_shoulder");
+
             // the same aimed pose from the side: the eye cannot show the receiver's side, the hand on the
             // grip, or the sleeve behind the weapon, and those are what this job has to prove
             var cam2Go = new GameObject("LabCamera2");
