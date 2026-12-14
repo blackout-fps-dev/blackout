@@ -42,11 +42,17 @@ public static class PackLab
             Vector3 eye = new Vector3(start.x, 1.62f, start.z);
             Quaternion eyeRot = Quaternion.Euler(0f, StreetMap.PlayerYaw, 0f);
 
-            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
+            // THE FIRST IMPORT OF A FOLDER THAT ARRIVED BEFORE THE EDITOR STARTED IS NOT FINISHED WHEN
+            // -executeMethod RUNS. The first pack run proved it: the log shows the prefab's own import
+            // starting, and the load a moment later came back null, so the frame was never drawn. The folder
+            // is imported synchronously first and the load is retried until the asset is really there, the
+            // same way BlackoutHandsSetup handles its own cold-library case.
+            var prefab = LoadPackPrefab();
             if (prefab == null)
             {
                 Debug.Log("PACK FAILED: no prefab at " + PrefabPath
-                          + " - the pack was not fetched into Assets/ThirdParty/LPSP for this run");
+                          + " - file on disk " + File.Exists(PrefabPath)
+                          + ", folder on disk " + Directory.Exists("Assets/ThirdParty/LPSP"));
                 EditorApplication.Exit(1);
                 return;
             }
@@ -107,6 +113,33 @@ public static class PackLab
             Debug.Log("PACK THREW: " + e);
             EditorApplication.Exit(1);
         }
+    }
+
+    static GameObject LoadPackPrefab()
+    {
+        try
+        {
+            AssetDatabase.ImportAsset("Assets/ThirdParty/LPSP",
+                ImportAssetOptions.ImportRecursive | ImportAssetOptions.ForceSynchronousImport);
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+        }
+        catch (System.Exception e) { Debug.Log("PACK import of the folder: " + e.Message); }
+
+        GameObject pf = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
+        for (int attempt = 1; pf == null && attempt <= 6; attempt++)
+        {
+            Debug.Log("PACK: prefab load attempt " + attempt + " came back empty, importing again");
+            try
+            {
+                AssetDatabase.ImportAsset(PrefabPath, ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);
+                AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+                AssetDatabase.SaveAssets();
+            }
+            catch (System.Exception e) { Debug.Log("PACK import of the prefab: " + e.Message); }
+            pf = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
+        }
+        Debug.Log("PACK prefab " + (pf != null ? "loaded " + pf.name : "STILL NULL"));
+        return pf;
     }
 
     static void SetPose(Animator[] anims, bool aim)
