@@ -353,7 +353,15 @@ public class FPArmsRig : MonoBehaviour
         // the stock arms rig is the fallback if the split produced nothing.
         if (prefab == null)
         {
-            prefab = Resources.Load<GameObject>("FPArms/GasMaskArms");
+            // IN THE EDITOR, ASK THE ASSET DATABASE FIRST. The cut arms are written by ArmMeshSplit in the same
+            // session that then asks for them, and Resources.Load is not obliged to see an asset created a
+            // moment ago - the same trap the controller below already works around. Without this the rig fell
+            // back to the stock template in the editor while the asset was sitting on disk, which is how a bare
+            // arm with a torn elbow ended up in a frame that was supposed to show the character's sleeve.
+#if UNITY_EDITOR
+            prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Resources/FPArms/GasMaskArms.prefab");
+#endif
+            if (prefab == null) prefab = Resources.Load<GameObject>("FPArms/GasMaskArms");
             if (prefab != null) { source = "FPArms/GasMaskArms (cut from the gas-mask character)"; characterArms = true; }
             // SAY IT OUT LOUD WHEN THE FALLBACK HAPPENS. The stock arms are a different person: bare skin where
             // the character has an olive sleeve. A silent fallback put that picture in front of Mohammed once.

@@ -70,11 +70,26 @@ public static class HandsLab
             // checkout has none and the rig silently falls back to the stock arms template - which is bare
             // skin on a mesh cut for a bare arm, and reads as a ragged polygon at the elbow. Cutting it here
             // is the difference between the soldier's sleeve and a placeholder.
-            // THE TEST BUILD'S OWN PAIR, AND NOTHING ELSE. He named it twice: the arm that came with the
-            // weapon, at the scale it came at. So the lab does not cut arms, does not build clips and does not
-            // graft the character's limbs on: the rig loads its stock arm (Models/ArmsTpl/Arms) and the
-            // ready-made AKM, at ViewmodelScale 0.36, which is exactly the pair he called good. One arm, one
-            // weapon, one rig under the camera.
+            //
+            // THIS IS THE STEP THAT WAS MISSING, and it is why the four frames of 14 December showed a bare
+            // arm with a torn elbow and a sight 8.5 degrees off the camera. The test build he approved with
+            // "حلو اوي" ran ArmMeshSplit before anything read the arms (FPArmsBuild does it first), so its
+            // frame was the character's own sleeve on the ready AKM. The lab skipped the split, the rig fell
+            // back to the stock template, and two things followed from that one fallback: the bare-skin mesh
+            // he rejected, and the socket-bore aim path - because the notch-and-post aim only runs for the
+            // character arms. The pair he named was the character's arm with the ready weapon; the template
+            // arm was never it.
+            ArmMeshSplit.Run();
+            AssetDatabase.Refresh();
+            var cutArms = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Resources/FPArms/GasMaskArms.prefab");
+            if (cutArms == null) cutArms = Resources.Load<GameObject>("FPArms/GasMaskArms");
+            if (cutArms == null)
+            {
+                Debug.Log("LAB FAILED: FPArms/GasMaskArms is still missing after ArmMeshSplit, so the frame "
+                          + "would be the stock bare-skin template - the one he rejected");
+                fails++;
+            }
+            else Debug.Log("LAB arms: the character's own cut arms are in the frame, not the stock template");
 
             // ---- the viewmodel: the test build's own rig, with its test street off
             var fp = camGo.AddComponent<FPArmsRig>();
