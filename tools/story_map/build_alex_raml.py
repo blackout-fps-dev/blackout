@@ -318,6 +318,14 @@ def enterable(m, cx, cz, sx, sz, floors, key, door, label, anchor_id, anchor_nam
         m.B(ax0, ax1, yr + 0.3, yr + 1.15, az0, az1, key)                       # the parapet
     m.stairs(cx + sx * 0.5 - 3.4, cx + sx * 0.5 - 2.0, cz + sz * 0.5 - 1.2, cz - sz * 0.5 + 1.2,
              y0 + FLOOR_H * (floors - 1), yr, n=10)
+    # ---- navigation: one grid per level, inside the building's own walls.
+    # The map's ground grid is a 10 m pass over the whole street and it already covers the ground
+    # floor of every building, so only the levels above it and the roof are added. Step 5, because
+    # MapKit's own note says interiors need four or the nodes land in walls and the squad stands still.
+    for f in range(1, floors):
+        m.grid(x0 + t + 1.0, x1 - t - 1.0, z0 + t + 1.0, z1 - t - 1.0, 5.0, y0 + f * FLOOR_H)
+    m.grid(x0 + 1.0, x1 - 1.0, z0 + 1.0, z1 - 1.0, 5.0, yr + 0.3)
+
     m.spawn(cx, yr + 0.35, cz + sz * 0.25)
     m.point(cx, yr + 1.6, cz, 8.0, 0.55, (0.85, 0.9, 1.0))
     m.rect(x0, x1, z0, z1, 2, label)
@@ -478,7 +486,13 @@ def main():
     m.player_start = [-206.0, 0.12, -6.0]
     m.player_yaw = 90.0
     m.walkable = [(X0 + X1) * 0.5, 0.0, (Z0 + Z1) * 0.5, X1 - X0, 34.0, Z1 - Z0]
+    # The floors of the four enterable buildings, registered once because all four are built on the
+    # same FLOOR_H and the same slab heights. MapKit.FloorAt picks the floor from the player's height,
+    # and the minimap draws one picture per floor, so these have to be real levels, not decoration.
     m.floor_at(0, 0.0, "Street")
+    for _f in range(1, 6):
+        m.floor_at(_f, 0.10 + _f * FLOOR_H, "Floor %d" % _f)
+    m.floor_at(6, 0.10 + 6 * FLOOR_H, "Roof")
     m.sky = [176, 198, 214]                  # a bright hazy Alexandria afternoon
 
     build_ground(m, osm["streets"], osm["tram"])
@@ -576,6 +590,11 @@ def main():
         m.cover(cx, cz)
 
     m.grid(X0 + 6, X1 - 6, Z0 + 6, SEA_Z - 20, 10.0, 0.1)
+    # The street grid goes first. StoryMapBuilder calls MapKit.Grid on the first entry, which empties
+    # the waypoint list, and MapKit.GridAdd on every one after it: a floor grid that came first would
+    # leave the whole street to be "added" behind it. Ordering by height puts the ground where the
+    # clear belongs and keeps the buildings above it.
+    m.grids.sort(key=lambda g: g["y"])
 
     route = ROUTE_PTS
     m.route = [(float(x), 0.12, float(z)) for (x, z) in route]
