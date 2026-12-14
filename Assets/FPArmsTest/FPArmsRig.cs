@@ -482,7 +482,12 @@ public class FPArmsRig : MonoBehaviour
         }
         else if (ArmsOnly)
         {
-            var tex = Resources.Load<Texture2D>("Models/Arms/arms_01");
+            // THE UNIFORM SHEET, NOT THE BARE-HAND ONE. The bare-hand skin was stamped on so a glove would not
+            // read as oversized; what it produces is bare skin on a mesh cut for a sleeve, with the cut sheets
+            // at the elbows showing. The gloved sheet ships for this same mesh and reads as one material with
+            // the weapon in front of it.
+            var tex = Resources.Load<Texture2D>("Models/Arms/arms_gloves_01");
+            if (tex == null) tex = Resources.Load<Texture2D>("Models/Arms/arms_01");
             if (tex != null)
             {
                 int n = 0;
@@ -492,9 +497,9 @@ public class FPArmsRig : MonoBehaviour
                     var m = r.material;                       // an instance, so the asset is not edited
                     if (m != null && m.HasProperty("_MainTex")) { m.mainTexture = tex; n++; }
                 }
-                Debug.Log("FPARMS: arms textured with " + tex.name + " (bare hand) on " + n + " renderer(s)");
+                Debug.Log("FPARMS: arms textured with " + tex.name + " on " + n + " renderer(s)");
             }
-            else problems.Add("Models/Arms/arms_01 is not in Resources, the arms keep the gloved sheet");
+            else problems.Add("Models/Arms/arms_gloves_01 is not in Resources, the arms keep the sheet they came with");
         }
 
         // THE VIEWMODEL IS SIZED TO A HUMAN ARM. The arms asset reaches 0.444 m from shoulder to knuckle where a
@@ -1305,7 +1310,14 @@ public class FPArmsRig : MonoBehaviour
             {
                 var wbox = WeaponBounds();
                 float longest = Mathf.Max(wbox.size.x, Mathf.Max(wbox.size.y, wbox.size.z));
-                float wantLong = 0.88f * ViewmodelScale;
+                // ONE SCALE FOR THE PAIR, TAKEN FROM THE ARM. The weapon used to be 0.88 * ViewmodelScale,
+                // but the arm is not at ViewmodelScale: it is normalised to a 0.09 m forearm first and then
+                // multiplied by the viewmodel scale, so the arm ends up at 0.405 of a human and the weapon at
+                // 0.36 of a rifle - a rifle 11% smaller than the hand holding it, which is what reads as a toy
+                // in giant hands. The weapon's length is now 0.88 m times the arm's own scale, so the two are
+                // one size and the grip relationship the artist authored is preserved.
+                float armScale = Mathf.Max(0.0001f, soldier.transform.lossyScale.x);
+                float wantLong = 0.88f * armScale;
                 if (longest > 0.01f && Mathf.Abs(longest - wantLong) > 0.004f)
                 {
                     float k = wantLong / longest;
