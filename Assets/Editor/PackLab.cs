@@ -1,0 +1,219 @@
+using System.Collections.Generic;
+using System.IO;
+using UnityEditor;
+using UnityEngine;
+
+// THE PACK LAB. The Low Poly Shooter Pack's own first-person pair, in our street, rendered through the
+// pack's own camera and its own animators. Nothing of our rig is in these frames.
+//
+// The pack ships as arms plus weapon as one hierarchy with its own Animator controllers, so the question
+// this lab answers is not "does our solve fit their mesh" - it is "what does their authored pair look like
+// in our street, idle and aimed", with the numbers next to the pictures.
+//
+// The pack is not in the repo. The workflow drops it into Assets/ThirdParty/LPSP (gitignored) before the
+// editor starts, so a checkout without that folder has no prefab and this says so instead of rendering
+// our rig and calling it theirs.
+public static class PackLab
+{
+    const int W = 720, H = 1600;
+    const string Root = "Assets/ThirdParty/LPSP/Infima Games/Low Poly Shooter Pack - Free Sample";
+    const string PrefabPath = Root + "/Prefabs/P_LPSP_FP_CH.prefab";
+    static string OutDir { get { return Path.GetDirectoryName(Application.dataPath) + "/Shots/lab"; } }
+
+    public static void Run()
+    {
+        Directory.CreateDirectory(OutDir);
+        try
+        {
+            var street = StreetMap.Build();
+            if (street == null) { Debug.Log("PACK FAILED: the street did not build"); EditorApplication.Exit(1); return; }
+
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+            RenderSettings.ambientLight = new Color(0.34f, 0.36f, 0.42f);
+            RenderSettings.fog = false;
+            var sunGo = new GameObject("LabSun");
+            var sun = sunGo.AddComponent<Light>();
+            sun.type = LightType.Directional;
+            sun.intensity = 1.15f;
+            sun.color = new Color(0.86f, 0.89f, 1f);
+            sunGo.transform.rotation = Quaternion.Euler(32f, 145f, 0f);
+
+            var start = StreetMap.PlayerStart;
+            Vector3 eye = new Vector3(start.x, 1.62f, start.z);
+            Quaternion eyeRot = Quaternion.Euler(0f, StreetMap.PlayerYaw, 0f);
+
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
+            if (prefab == null)
+            {
+                Debug.Log("PACK FAILED: no prefab at " + PrefabPath
+                          + " - the pack was not fetched into Assets/ThirdParty/LPSP for this run");
+                EditorApplication.Exit(1);
+                return;
+            }
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+            go.transform.position = Vector3.zero;
+            go.transform.rotation = Quaternion.identity;
+
+            foreach (var t in go.GetComponentsInChildren<Transform>(true))
+                Debug.Log("PACK TREE: " + TPath(t) + " active=" + t.gameObject.activeSelf + " comps=" + Comps(t.gameObject));
+
+            var cams = new List<Camera>(go.GetComponentsInChildren<Camera>(true));
+            if (cams.Count == 0) { Debug.Log("PACK FAILED: the prefab carries no camera"); EditorApplication.Exit(1); return; }
+            cams.Sort(delegate (Camera a, Camera b) { return a.depth.CompareTo(b.depth); });
+            foreach (var c in cams)
+                Debug.Log("PACK CAM: " + TPath(c.transform) + " fov=" + c.fieldOfView.ToString("F1")
+                          + " depth=" + c.depth.ToString("F2") + " mask=" + c.cullingMask
+                          + " clear=" + c.clearFlags + " enabled=" + c.enabled);
+
+            // THE EYE GOES TO THE PACK'S CAMERA, not the other way round. Their aim pose is authored so that
+            // the sights line up with this camera's axis, so any camera of ours standing in for it would
+            // have to be put exactly where it is - which is the same thing as using theirs.
+            var main = cams[0];
+            go.transform.rotation = eyeRot * Quaternion.Inverse(main.transform.rotation) * go.transform.rotation;
+            go.transform.position += eye - main.transform.position;
+            Debug.Log("PACK ALIGN: camera at " + main.transform.position.ToString("F3")
+                      + " rot " + main.transform.rotation.eulerAngles.ToString("F1")
+                      + " wanted " + eye.ToString("F3") + " / " + eyeRot.eulerAngles.ToString("F1"));
+
+            var anims = go.GetComponentsInChildren<Animator>(true);
+            Debug.Log("PACK ANIMS: " + anims.Length);
+            foreach (var a in anims)
+            {
+                a.enabled = true;
+                a.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                a.applyRootMotion = false;
+                a.Rebind();
+                a.Update(0f);
+                Debug.Log("PACK ANIM on " + TPath(a.transform) + " controller " + (a.runtimeAnimatorController != null
+                    ? a.runtimeAnimatorController.name : "NONE") + " layers " + a.layerCount + " params "
+                    + ParamList(a));
+            }
+
+            SetPose(anims, false);
+            Step(anims, 1.0f);
+            LogLayers(anims, "idle");
+            Shoot(cams, go, "pack_idle");
+
+            SetPose(anims, true);
+            Step(anims, 1.5f);
+            LogLayers(anims, "aim");
+            Shoot(cams, go, "pack_ads");
+
+            Debug.Log("PACK DONE");
+            EditorApplication.Exit(0);
+        }
+        catch (System.Exception e)
+        {
+            Debug.Log("PACK THREW: " + e);
+            EditorApplication.Exit(1);
+        }
+    }
+
+    static void SetPose(Animator[] anims, bool aim)
+    {
+        foreach (var a in anims)
+        {
+            if (a.runtimeAnimatorController == null) continue;
+            Try(a, delegate { a.SetBool("Aim", aim); });
+            Try(a, delegate { a.SetFloat("Aiming", aim ? 1f : 0f); });
+            Try(a, delegate { a.SetBool("Running", false); });
+            Try(a, delegate { a.SetFloat("Movement", 0f); });
+            Try(a, delegate { a.SetBool("Holstered", false); });
+        }
+    }
+
+    static void Try(Animator a, System.Action f) { try { f(); } catch (System.Exception) { } }
+
+    static void Step(Animator[] anims, float seconds)
+    {
+        int n = Mathf.CeilToInt(seconds * 60f);
+        for (int i = 0; i < n; i++)
+            foreach (var a in anims)
+                if (a.runtimeAnimatorController != null) a.Update(1f / 60f);
+    }
+
+    static string ParamList(Animator a)
+    {
+        var sb = new System.Text.StringBuilder();
+        try
+        {
+            foreach (var p in a.parameters)
+                sb.Append(p.name.Replace(" ", "_")).Append(':').Append(p.type).Append(' ');
+        }
+        catch (System.Exception) { }
+        return sb.ToString();
+    }
+
+    static void LogLayers(Animator[] anims, string tag)
+    {
+        foreach (var a in anims)
+        {
+            if (a.runtimeAnimatorController == null) continue;
+            for (int l = 0; l < a.layerCount; l++)
+            {
+                var ci = a.GetCurrentAnimatorClipInfo(l);
+                var sb = new System.Text.StringBuilder();
+                foreach (var c in ci)
+                    if (c.clip != null) sb.Append(c.clip.name).Append('(').Append(c.weight.ToString("F2")).Append(") ");
+                Debug.Log("PACK " + tag + " " + TPath(a.transform) + " layer " + l
+                          + " weight=" + a.GetLayerWeight(l).ToString("F2") + " clips=" + sb);
+            }
+        }
+    }
+
+    static void Shoot(List<Camera> cams, GameObject go, string name)
+    {
+        try
+        {
+            var rt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32);
+            var tex = new Texture2D(W, H, TextureFormat.RGB24, false);
+            foreach (var c in cams)
+            {
+                if (!c.enabled) continue;
+                c.targetTexture = rt;
+                c.Render();
+                c.targetTexture = null;
+            }
+            RenderTexture.active = rt;
+            tex.ReadPixels(new Rect(0, 0, W, H), 0, 0);
+            tex.Apply();
+            RenderTexture.active = null;
+            File.WriteAllBytes(OutDir + "/" + name + ".png", tex.EncodeToPNG());
+            Object.DestroyImmediate(tex);
+            rt.Release();
+            Object.DestroyImmediate(rt);
+            Debug.Log("PACK " + name + " written");
+        }
+        catch (System.Exception e) { Debug.Log("PACK " + name + " render failed: " + e.Message); }
+
+        // WHAT IS IN THE FRAME, measured on the pack's own renderers from the pack's own camera.
+        var main = cams[0];
+        var planes = GeometryUtility.CalculateFrustumPlanes(main);
+        foreach (var r in go.GetComponentsInChildren<Renderer>(true))
+        {
+            if (r == null || !r.enabled) continue;
+            var b = r.bounds;
+            if (b.size.sqrMagnitude < 1e-9f) continue;
+            float d = Vector3.Distance(main.transform.position, b.center);
+            float frac = b.size.y / (2f * Mathf.Max(0.01f, d) * Mathf.Tan(main.fieldOfView * 0.5f * Mathf.Deg2Rad));
+            Debug.Log("PACK " + name + " " + r.name + " size=" + b.size.ToString("F3")
+                      + " dist=" + d.ToString("F3") + " inView=" + GeometryUtility.TestPlanesAABB(planes, b)
+                      + " heightFrac=" + (frac * 100f).ToString("F1") + "%");
+        }
+    }
+
+    static string TPath(Transform t)
+    {
+        var s = t.name;
+        while (t.parent != null) { t = t.parent; s = t.name + "/" + s; }
+        return s;
+    }
+
+    static string Comps(GameObject g)
+    {
+        var sb = new System.Text.StringBuilder();
+        foreach (var c in g.GetComponents<Component>())
+            sb.Append(c == null ? "MISSING" : c.GetType().Name).Append(' ');
+        return sb.ToString();
+    }
+}
