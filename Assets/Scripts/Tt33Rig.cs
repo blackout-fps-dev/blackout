@@ -152,7 +152,7 @@ public class Tt33Rig : MonoBehaviour
                 p.position += cam.forward * push;
                 Debug.Log("TT33: viewmodel distance was " + dist0.ToString("F3") + " m, pushed "
                           + push.ToString("F3") + " m to " + ViewDist.ToString("F2") + " m (near clip "
-                          + cam.nearClipPlane.ToString("F2") + ")");
+                          + (cam.GetComponent<Camera>() != null ? cam.GetComponent<Camera>().nearClipPlane.ToString("F2") : "?") + ")");
             }
         }
         anim = inst.GetComponentInChildren<Animator>();
