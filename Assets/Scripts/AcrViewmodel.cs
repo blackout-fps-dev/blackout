@@ -97,6 +97,7 @@ public class AcrViewmodel : MonoBehaviour
         silencer = FindByMeshName(go, "_silencer_0");
         scope = FindByMeshName(go, "_scope_0");
         var arms = FindByMeshName(go, "arms_arms");
+        CutArmsAtElbow(arms);
         Debug.Log("ACRVM: parts rifle " + (rifle != null) + " silencer " + (silencer != null)
                   + " scope " + (scope != null) + " arms " + (arms != null));
         Debug.Log("ACRVM: parts rifle " + (rifle != null) + " silencer " + (silencer != null) + " scope " + (scope != null));
@@ -283,6 +284,53 @@ public class AcrViewmodel : MonoBehaviour
         Vector3 e = inv.MultiplyVector(b.extents);
         e = new Vector3(Mathf.Abs(e.x), Mathf.Abs(e.y), Mathf.Abs(e.z));
         return new Bounds(c, e * 2f);
+    }
+
+    // THE ARM IS CUT AT THE ELBOW, ON A BONE RATHER THAN A PLANE. The pair is one skinned mesh on one
+    // 81-joint skeleton, so there is no upper-arm object to switch off; the triangles are sorted by the bone
+    // that dominates each vertex and everything from the elbow back is dropped. Cutting on the bone keeps the
+    // sleeve's own cross-section instead of slicing it with a plane, and the skeleton is untouched, so the
+    // clips still drive what is left.
+    void CutArmsAtElbow(Transform armsPart)
+    {
+        var smr = armsPart != null ? armsPart.GetComponent<SkinnedMeshRenderer>() : null;
+        if (smr == null || smr.sharedMesh == null) { Debug.Log("ACRVM: arm cut skipped, no skinned renderer"); return; }
+        var mesh = smr.sharedMesh;
+        var bones = smr.bones;
+        if (bones == null || bones.Length == 0) { Debug.Log("ACRVM: arm cut skipped, no bones"); return; }
+        bool[] keepBone = new bool[bones.Length];
+        for (int i = 0; i < bones.Length; i++)
+        {
+            string n = bones[i] != null ? bones[i].name.ToLowerInvariant() : "";
+            bool upper = n.StartsWith("arm_") || n.StartsWith("uparm") || n.Contains("root")
+                         || n.Contains("head_cam") || n.Contains("ik_");
+            keepBone[i] = !upper;
+        }
+        var bw = mesh.boneWeights;
+        var tris = mesh.triangles;
+        if (bw == null || bw.Length == 0) { Debug.Log("ACRVM: arm cut skipped, no weights"); return; }
+        bool[] keepVert = new bool[bw.Length];
+        for (int i = 0; i < bw.Length; i++)
+        {
+            int best = bw[i].boneIndex0; float w = bw[i].weight0;
+            if (bw[i].weight1 > w) { w = bw[i].weight1; best = bw[i].boneIndex1; }
+            if (bw[i].weight2 > w) { w = bw[i].weight2; best = bw[i].boneIndex2; }
+            if (bw[i].weight3 > w) { w = bw[i].weight3; best = bw[i].boneIndex3; }
+            keepVert[i] = best >= 0 && best < keepBone.Length && keepBone[best];
+        }
+        var keep = new System.Collections.Generic.List<int>(tris.Length);
+        for (int t = 0; t + 2 < tris.Length; t += 3)
+            if (keepVert[tris[t]] && keepVert[tris[t + 1]] && keepVert[tris[t + 2]])
+            {
+                keep.Add(tris[t]); keep.Add(tris[t + 1]); keep.Add(tris[t + 2]);
+            }
+        var nm = Object.Instantiate(mesh);
+        nm.name = mesh.name + "_elbowcut";
+        nm.SetTriangles(keep, 0);
+        nm.RecalculateBounds();
+        smr.sharedMesh = nm;
+        Debug.Log("ACRVM: arm cut at the elbow, " + (keep.Count / 3) + " of " + (tris.Length / 3)
+                  + " triangles kept, bones " + bones.Length);
     }
 
     static Transform FindByMeshName(GameObject go, string part)
