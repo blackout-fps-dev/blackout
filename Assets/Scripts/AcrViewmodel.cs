@@ -172,28 +172,44 @@ public class AcrViewmodel : MonoBehaviour
         forward = Vector3.forward;
         up = Vector3.up;
         if (rifle == null) return false;
-        Bounds b = PartBounds(rifle);
-        Vector3 s = b.size;
-        int ax = 0;
-        if (s.y > s[ax]) ax = 1;
-        if (s.z > s[ax]) ax = 2;
-        Vector3 axis = Vector3.zero;
-        axis[ax] = 1f;
-        // which way along that axis is the muzzle: the silencer is at the front
-        if (silencer != null)
+
+        // THE BARREL IS THE LINE FROM THE RIFLE TO THE SILENCER, not the longest side of an axis-aligned box.
+        // A box around a rifle held at an angle has its longest side across the model, not along it, and the
+        // silencer is the one part that is certainly at the muzzle. Up is the direction from the bore to the
+        // scope with the barrel's component removed.
+        Vector3 rC = LocalCentre(rifle);
+        Vector3 fwd = Vector3.zero;
+        if (silencer != null) fwd = LocalCentre(silencer) - rC;
+        if (fwd.sqrMagnitude < 1e-6f)
         {
-            Vector3 toSil = PartBounds(silencer).center - b.center;
-            if (Vector3.Dot(toSil, axis) < 0f) axis = -axis;
+            Bounds b = PartBounds(rifle);
+            Vector3 sz = b.size;
+            int ax = 0;
+            if (sz.y > sz[ax]) ax = 1;
+            if (sz.z > sz[ax]) ax = 2;
+            fwd = Vector3.zero;
+            fwd[ax] = 1f;
         }
-        forward = (Root.worldToLocalMatrix.rotation * (b.center + axis * 0.5f) - Root.worldToLocalMatrix.rotation * (b.center - axis * 0.5f)).normalized;
+        forward = fwd.normalized;
+
         if (scope != null)
         {
-            Vector3 toScope = PartBounds(scope).center - b.center;
-            up = (toScope - Vector3.Project(toScope, forward)).normalized;
+            Vector3 toScope = LocalCentre(scope) - rC;
+            Vector3 perp = toScope - Vector3.Project(toScope, forward);
+            if (perp.sqrMagnitude > 1e-6f) up = perp.normalized;
         }
         Debug.Log("ACRVM: measured forward " + forward.ToString("F3") + " up " + up.ToString("F3")
-                  + " from rifle bounds size " + s.ToString("F3"));
-        return forward.sqrMagnitude > 0.5f && up.sqrMagnitude > 0.5f;
+                  + " from rifle " + rC.ToString("F3"));
+        return true;
+    }
+
+    // A part's centre in the anchor's own frame, which is where the orientation is decided.
+    Vector3 LocalCentre(Transform part)
+    {
+        if (part == null) return Vector3.zero;
+        var r = part.GetComponent<Renderer>();
+        if (r == null) return Vector3.zero;
+        return Root.worldToLocalMatrix.MultiplyPoint3x4(r.bounds.center);
     }
 
     // IN WORLD METRES, so the number in the log is the length the player sees and the scale check below
