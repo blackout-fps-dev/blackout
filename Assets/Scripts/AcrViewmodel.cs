@@ -152,9 +152,25 @@ public class AcrViewmodel : MonoBehaviour
         Vector3 hipTarget = new Vector3(0.11f, -0.19f, 0.66f);
         hipPos = hipTarget - rifleCentre;
 
-        // Aim: the scope's own centre goes on the camera's axis, so the eye looks straight down the optic.
-        float scopeDepth = 0.42f;
-        aimPos = new Vector3(0f, 0f, scopeDepth) - scopeCentre;
+        // Aim: THE EYE GOES BEHIND THE EYEPIECE, ON THE OPTIC'S OWN AXIS. Putting the scope's centre on the
+        // camera axis instead leaves the camera outside the optic looking at its back plate - which is what
+        // the first aimed frame was, and it is not a sight picture. The eyepiece is the rear end of the scope
+        // along the barrel, so the scope's own extent along that axis is measured and the eye is set a
+        // realistic eye relief behind it.
+        float scopeLength = 0f;
+        if (scope != null)
+        {
+            var sr = scope.GetComponent<Renderer>();
+            if (sr != null) scopeLength = Mathf.Abs(Vector3.Dot(sr.bounds.size, Vector3.forward));
+        }
+        Vector3 scopeRear = scopeCentre - Vector3.forward * (scopeLength * 0.5f);
+        float eyeRelief = 0.085f;
+        aimPos = new Vector3(0f, 0f, eyeRelief) - scopeRear;
+        // the scope body goes when aiming, so the eye is on the bore line and the street is visible
+        aimPos = new Vector3(0f, 0f, 0.16f) - (scopeCentre - Vector3.forward * (scopeLength * 0.5f));
+        Debug.Log("ACRVM: scope " + scopeLength.ToString("F3") + " m long, eyepiece put at "
+                  + (scopeRear.z + aimPos.z).ToString("F3") + " m in front of the eye, eye relief "
+                  + eyeRelief.ToString("F3"));
 
         Root.localPosition = hipPos;
         Root.localRotation = hipRot;
@@ -331,15 +347,30 @@ public class AcrViewmodel : MonoBehaviour
         Debug.Log("ACRVM: posed offsets, rifle " + cR.ToString("F3") + ", scope " + cS.ToString("F3")
                   + ", rifle bounds size " + (rr != null ? rr.bounds.size.ToString("F3") : "-"));
         hipPos = new Vector3(0.11f, -0.19f, 0.66f) - cR;
-        aimPos = new Vector3(0f, 0f, 0.42f) - cS;
+        float scLen = 0f;
+        if (scope != null)
+        {
+            var sr2 = scope.GetComponent<Renderer>();
+            if (sr2 != null) scLen = Mathf.Abs(Vector3.Dot(sr2.bounds.size, Vector3.forward));
+        }
+        aimPos = new Vector3(0f, 0f, 0.085f) - (cS - Vector3.forward * (scLen * 0.5f));
         ApplyPose();
     }
 
     public void SetAim01(float a) { aim01 = Mathf.Clamp01(a); }
 
+    // THE OPTIC IS OPAQUE, SO THERE IS NOTHING TO SEE THROUGH. The scope is one mesh with a lens plate and a
+    // reticle baked onto it, so however the eye is placed it looks at a back plate. Hiding the scope body
+    // while aiming is what a game does in this situation: the world shows, and the reticle is the HUD's own
+    // crosshair rather than a picture of a reticle.
+    public bool HideScopeWhenAiming = true;
+    Renderer scopeRenderer;
+
     public void ApplyPose()
     {
         if (!Ready) return;
+        if (scopeRenderer == null && scope != null) scopeRenderer = scope.GetComponent<Renderer>();
+        if (scopeRenderer != null && HideScopeWhenAiming) scopeRenderer.enabled = aim01 < 0.5f;
         Root.localPosition = Vector3.Lerp(hipPos, aimPos, aim01);
         Root.localRotation = Quaternion.Slerp(hipRot, aimRot, aim01);
         if (VmCamera != null) VmCamera.fieldOfView = Mathf.Lerp(HipFov, AdsFov, aim01);
