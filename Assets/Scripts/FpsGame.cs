@@ -39,7 +39,7 @@ public partial class FpsGame : MonoBehaviour
         while (t.parent != null) { t = t.parent; s2 = t.name + "/" + s2; }
         return s2;
     }
-    HandsRig handsRig; int handsGripOverride = -1; bool rigInUse, handsStateLogged; int rigLogSig = -1;
+    HandsRig handsRig; FPArmsRig fpArms; int handsGripOverride = -1; bool rigInUse, handsStateLogged; int rigLogSig = -1;
     Renderer[] wpnRend; bool modelRifleOn;
     float yaw, pitch, velY, recoil, recoilVis, flashT, fireCd, reloadT;
     // the jump arc lives in one place: how high the jump goes, and how hard gravity pulls.
@@ -1752,8 +1752,34 @@ public partial class FpsGame : MonoBehaviour
         // proved the ready-made model and its weapon render and animate on his phone, so that model is the
         // viewmodel and it is the only one.
         // the unified grip rig takes over the viewmodel when the CC-BY hands model is in the build
-        try { handsRig = HandsRig.Attach(cam); }
-        catch (Exception e) { BlackoutDiag.Record("HandsRig.Attach", e); handsRig = null; }
+        // THE VIEWMODEL HE APPROVED IS THE ONE IN THE FRAME NOW. He pointed at the test build - the soldier's
+        // own arms holding the ready-made AKM from the hand bone - and said that was the one that worked, with
+        // only the shake and the animation wrong. So the old arms rig is not built at all, and this rig is
+        // added to the camera instead. The three things the old path did are done here, so nothing from the
+        // previous viewmodel is drawn behind it: the template arms go, the game's own weapon renderers go, and
+        // the player body's arms are collapsed into the shoulders. Two pairs of arms in one frame is worse
+        // than one bad pair, and that was the bug that took a week to find.
+        handsRig = null;
+        try
+        {
+            if (cam != null)
+            {
+                fpArms = cam.gameObject.GetComponent<FPArmsRig>();
+                if (fpArms == null) fpArms = cam.gameObject.AddComponent<FPArmsRig>();
+                if (fpArms != null)
+                {
+                    fpArms.DriveFromGame = true;
+                    if (armRoot != null) armRoot.gameObject.SetActive(false);
+                    if (weapon != null)
+                        foreach (var r in weapon.GetComponentsInChildren<Renderer>(true))
+                            if (r != null) r.enabled = false;
+                    gameWeaponHidden = true;
+                    if (cc != null) PlayerBody.CollapseArmsNow(cc.transform, fpArms.transform);
+                }
+            }
+        }
+        catch (Exception e) { BlackoutDiag.Record("FPArmsRig", e); fpArms = null; }
+        HLog("HANDS: viewmodel " + (fpArms != null ? "FPArmsRig attached, body arms collapsed" : "FAILED to attach FPArmsRig"));
         // the viewmodel arms wear the chosen character's colour: the body under the camera is him, and
         // hands in somebody else's sleeve read as two people in one frame
         if (handsRig != null) handsRig.SetUniform(LookUniform);
@@ -7100,6 +7126,15 @@ public partial class FpsGame : MonoBehaviour
         // the only slot that still has its own arms of its own, so it keeps them when it is in the build.
         bool useRig = rigOk && (curW != 1 || tt33 == null);
         rigInUse = useRig;
+        // THE RIG IN THE FRAME IS FPArmsRig, AND IT TAKES ITS DRIVE HERE. Everything below this point in
+        // HandHold belongs to the old HandsRig - the socket hold, the support solve, the pose table - and it
+        // is all guarded by useRig, which is false now that the old rig is not built. The aim and the shot's
+        // kick still have to reach the viewmodel, so they are handed over before that block runs.
+        if (fpArms != null)
+        {
+            fpArms.SetAim01(ae);
+            if (handsRig != null && handsRig.KickAmount > 0f) { fpArms.AddKick(handsRig.KickAmount); handsRig.KickAmount = 0f; }
+        }
         // One line, once per change, saying which rig owns the frame and whether either of them has
         // anything switched on. The hands and the gun have now gone missing twice with nothing in
         // any log that said which of the two was supposed to be drawing.
@@ -8001,6 +8036,7 @@ public partial class FpsGame : MonoBehaviour
                 if (ammo > 0)
                 {
                     Shoot(); PlayArms("shoot", shootLen); if (handsRig != null) handsRig.Shoot();
+                    if (fpArms != null) fpArms.PlayShoot();
                     // One line, once, at the first shot: if the hands are still missing on the phone this
                     // is the line that says which condition failed, without a second build to find out.
                     if (!handsStateLogged)
@@ -8152,6 +8188,7 @@ public partial class FpsGame : MonoBehaviour
         SoldierVoice.Say(SoldierVoice.Line.Reloading);
         PlayArms("reload", reloadLen);
         if (handsRig != null) handsRig.Reload();
+        if (fpArms != null) fpArms.PlayReload();
     }
 
     // Three named states and no transitions, so the code decides when each one starts: a transition

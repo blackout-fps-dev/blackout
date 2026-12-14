@@ -1345,8 +1345,47 @@ public class FPArmsRig : MonoBehaviour
         return Vector3.Distance(bones[0].position, bones[2].position) / k;
     }
 
+    // THE GAME DRIVES IT, NOT THE TEST SCENE'S TOUCH INPUT. In the game the look, the aim, the shot and the
+    // reload are already decided by FpsGame. This rig must not read Input and must not write the camera's
+    // rotation, or it fights the player for the camera every frame; it keeps only its own timer.
+    public bool DriveFromGame = false;
+
+    // the aim the player has, 0 at the hip and 1 down the sights
+    public void SetAim01(float a)
+    {
+        aimed = a > 0.5f;
+        aim = Mathf.Clamp01(a);
+        if (cam != null) cam.fieldOfView = Mathf.Lerp(HipFov, AdsFov, aim);
+        if (vmCam != null && aimPoseBones != null) vmCam.fieldOfView = Mathf.Lerp(VmFov, VmFovAds, aim);
+        ApplyAimOffset();
+    }
+
+    // the shot's kick, on the sway that is already carrying the bob
+    public void AddKick(float amount)
+    {
+        var s = GetComponentInChildren<WeaponSway>();
+        if (s != null) s.AddRecoil(amount);
+    }
+
+    public void PlayShoot()
+    {
+        if (anim != null && anim.runtimeAnimatorController != null && anim.HasState(0, Animator.StringToHash("shoot")))
+            anim.Play("shoot", 0, 0f);
+    }
+
+    public void PlayReload() { StartReload(); }
+
     void Update()
     {
+        if (DriveFromGame)
+        {
+            if (reloading)
+            {
+                reloadT -= Time.deltaTime;
+                if (reloadT <= 0f) reloading = false;
+            }
+            return;
+        }
         if (Input.touchCount > 0)
         {
             var t = Input.GetTouch(0);
@@ -1382,7 +1421,8 @@ public class FPArmsRig : MonoBehaviour
     {
         if (!ready) return;
         reloading = true; reloadT = 1.6f;
-        anim.Play("reload", 0, 0f);
+        if (anim != null && anim.runtimeAnimatorController != null && anim.HasState(0, Animator.StringToHash("reload")))
+            anim.Play("reload", 0, 0f);
     }
 
     void Report()
