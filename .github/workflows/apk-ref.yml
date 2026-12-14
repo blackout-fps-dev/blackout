@@ -7,6 +7,8 @@ name: apk-ref
 
 on:
   workflow_dispatch:
+  push:
+    branches: [ref/test-build-apk]
 
 concurrency:
   group: apk-ref-${{ github.ref }}
