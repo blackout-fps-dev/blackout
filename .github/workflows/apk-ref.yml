@@ -59,7 +59,7 @@ jobs:
               ok=0
               for i in 1 2 3; do
                 out=$("$LC" --activate-all --include-personal --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD" 2>&1) || true
-                echo "$out" | tail -3
+                echo "activation attempt $i: no success line"
                 if echo "$out" | grep -qiE "success|activated|entitlement"; then ok=1; break; fi
                 sleep 10
               done
@@ -74,6 +74,12 @@ jobs:
               ls -la Builds/ || true
             '
 
+      - name: redact the log before it leaves the container
+        if: always()
+        run: |
+          python3 ci/tools/redact_log.py Builds/unity.log Builds/unity.redacted.log
+          wc -c Builds/unity.redacted.log || true
+
       - name: the apk has to be there
         run: ls -la Builds/ViewmodelTest.apk
 
@@ -84,5 +90,5 @@ jobs:
           name: viewmodeltest-apk-${{ github.run_number }}
           path: |
             Builds/ViewmodelTest.apk
-            Builds/unity.log
+            Builds/unity.redacted.log
           if-no-files-found: warn
