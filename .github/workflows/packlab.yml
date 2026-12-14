@@ -44,7 +44,7 @@ jobs:
           python3 - "$RUNNER_TEMP/lpsp.unitypackage" <<'PY'
           import os, sys, tarfile
           pkg = sys.argv[1]
-          dest = 'Assets/ThirdParty/LPSP'
+          dest = 'Assets/Resources/LPSP/Pack'
           entries = {}
           with tarfile.open(pkg, 'r:gz') as tf:
               for m in tf.getmembers():
@@ -66,7 +66,15 @@ jobs:
               if not path.startswith('Assets/'):
                   skipped += 1
                   continue
-              if path.endswith('.cs') or '/TextMesh Pro/' in path:
+              # THE BULK IS LEFT OUT. The four additive .anim files are 145 MB of baked curves on their own,
+              # and the demo's code, audio, fonts, scenes and interface are not part of a first-person pair.
+              # What is kept is the pair, its animators, its clips, its meshes, materials and textures.
+              drop = (path.endswith('.cs') or path.endswith('_Additive.anim')
+                      or '/TextMesh Pro/' in path or '/Scenes/' in path or '/Code/' in path
+                      or '/Audio/' in path or '/Art/Fonts/' in path or '/Art/Sprites/' in path
+                      or '/Prefabs/Demo/' in path or '/Prefabs/Interface/' in path
+                      or '/Input/' in path or '/Art/Post Processing/' in path)
+              if drop:
                   skipped += 1
                   continue
               out = os.path.normpath(os.path.join(dest, path[len('Assets/'):]))
@@ -85,7 +93,7 @@ jobs:
               written += 1
           print('PACK FETCH: wrote', written, 'files, skipped', skipped)
           PY
-          du -sh Assets/ThirdParty/LPSP
+          du -sh Assets/Resources/LPSP
           git status --short | head -5
           echo "the pack must not appear in git status above"
 

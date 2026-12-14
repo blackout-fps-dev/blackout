@@ -39,7 +39,7 @@ public partial class FpsGame : MonoBehaviour
         while (t.parent != null) { t = t.parent; s2 = t.name + "/" + s2; }
         return s2;
     }
-    HandsRig handsRig; FPArmsRig fpArms; int handsGripOverride = -1; bool rigInUse, handsStateLogged; int rigLogSig = -1;
+    HandsRig handsRig; FPArmsRig fpArms; PackViewmodel packVm; int handsGripOverride = -1; bool rigInUse, handsStateLogged; int rigLogSig = -1;
     Renderer[] wpnRend; bool modelRifleOn;
     float yaw, pitch, velY, recoil, recoilVis, flashT, fireCd, reloadT;
     // the jump arc lives in one place: how high the jump goes, and how hard gravity pulls.
@@ -1764,6 +1764,28 @@ public partial class FpsGame : MonoBehaviour
         {
             if (cam != null)
             {
+                // THE PACK, WHEN THE BUILD HAS IT, IS THE VIEWMODEL AND OUR RIG IS NEVER BUILT. Its arms and
+                // its weapon are one authored hierarchy with its own animators, so there is no grip to solve
+                // and no pose to invent - the clips carry both. A build without the pack in Resources takes
+                // the branch below and nothing changes.
+                var packPrefab = PackViewmodel.LoadPrefab();
+                if (packPrefab != null)
+                {
+                    packVm = cam.gameObject.GetComponent<PackViewmodel>();
+                    if (packVm == null) packVm = cam.gameObject.AddComponent<PackViewmodel>();
+                    if (!packVm.BuildNow(cam.transform)) packVm = null;
+                }
+                if (packVm != null)
+                {
+                    if (armRoot != null) armRoot.gameObject.SetActive(false);
+                    if (weapon != null)
+                        foreach (var r in weapon.GetComponentsInChildren<Renderer>(true))
+                            if (r != null) r.enabled = false;
+                    gameWeaponHidden = true;
+                    if (cc != null) PlayerBody.CollapseArmsNow(cc.transform, packVm.transform);
+                }
+                else
+                {
                 fpArms = cam.gameObject.GetComponent<FPArmsRig>();
                 if (fpArms == null) fpArms = cam.gameObject.AddComponent<FPArmsRig>();
                 if (fpArms != null)
@@ -1776,10 +1798,12 @@ public partial class FpsGame : MonoBehaviour
                     gameWeaponHidden = true;
                     if (cc != null) PlayerBody.CollapseArmsNow(cc.transform, fpArms.transform);
                 }
+                }
             }
         }
         catch (Exception e) { BlackoutDiag.Record("FPArmsRig", e); fpArms = null; }
-        HLog("HANDS: viewmodel " + (fpArms != null ? "FPArmsRig attached, body arms collapsed" : "FAILED to attach FPArmsRig"));
+        HLog("HANDS: viewmodel " + (packVm != null ? "the pack's own pair, P_LPSP_FP_CH, body arms collapsed"
+            : fpArms != null ? "FPArmsRig attached, body arms collapsed" : "FAILED to attach a viewmodel"));
         // the viewmodel arms wear the chosen character's colour: the body under the camera is him, and
         // hands in somebody else's sleeve read as two people in one frame
         if (handsRig != null) handsRig.SetUniform(LookUniform);
@@ -7130,6 +7154,7 @@ public partial class FpsGame : MonoBehaviour
         // HandHold belongs to the old HandsRig - the socket hold, the support solve, the pose table - and it
         // is all guarded by useRig, which is false now that the old rig is not built. The aim and the shot's
         // kick still have to reach the viewmodel, so they are handed over before that block runs.
+        if (packVm != null && packVm.Ready) packVm.SetAim01(ae);
         if (fpArms != null)
         {
             fpArms.SetAim01(ae);

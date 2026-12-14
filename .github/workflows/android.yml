@@ -31,6 +31,65 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # THE PACK IS FETCHED, NEVER COMMITTED. Asset Store Extension Asset, per seat: it arrives from a
+      # private release asset on this repo at build time and lives only in a gitignored folder. Without it
+      # the build still runs and the game falls back to its own rig.
+      - name: fetch the shooter pack from the private release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release download lpsp-pack --repo "$GITHUB_REPOSITORY" --pattern '*.unitypackage' \
+            --output "$RUNNER_TEMP/lpsp.unitypackage" --clobber
+          python3 - "$RUNNER_TEMP/lpsp.unitypackage" <<'PY'
+          import os, sys, tarfile
+          pkg = sys.argv[1]
+          dest = 'Assets/Resources/LPSP/Pack'
+          entries = {}
+          with tarfile.open(pkg, 'r:gz') as tf:
+              for m in tf.getmembers():
+                  parts = m.name.split('/')
+                  if len(parts) != 2:
+                      continue
+                  guid, fn = parts
+                  if fn not in ('pathname', 'asset', 'asset.meta'):
+                      continue
+                  f = tf.extractfile(m)
+                  entries.setdefault(guid, {})[fn] = f.read() if f else b''
+          written = 0
+          for guid, files in entries.items():
+              pn = files.get('pathname')
+              if not pn:
+                  continue
+              path = pn.decode('utf-8', 'replace').strip()
+              if not path.startswith('Assets/'):
+                  continue
+              drop = (path.endswith('.cs') or path.endswith('_Additive.anim')
+                      or '/TextMesh Pro/' in path or '/Scenes/' in path or '/Code/' in path
+                      or '/Audio/' in path or '/Art/Fonts/' in path or '/Art/Sprites/' in path
+                      or '/Prefabs/Demo/' in path or '/Prefabs/Interface/' in path
+                      or '/Input/' in path or '/Art/Post Processing/' in path)
+              if drop:
+                  continue
+              out = os.path.normpath(os.path.join(dest, path[len('Assets/'):]))
+              if not out.startswith(dest + os.sep):
+                  continue
+              meta = files.get('asset.meta')
+              if meta and b'folderAsset: yes' in meta:
+                  os.makedirs(out, exist_ok=True)
+                  open(out + '.meta', 'wb').write(meta)
+                  continue
+              os.makedirs(os.path.dirname(out), exist_ok=True)
+              open(out, 'wb').write(files.get('asset', b''))
+              if meta:
+                  open(out + '.meta', 'wb').write(meta)
+              written += 1
+          print('PACK FETCH: wrote', written, 'files')
+          PY
+          du -sh Assets/Resources/LPSP
+          git status --short | head -5
+          echo "the pack must not appear in git status above"
+
       # android refuses an apk whose bundleVersionCode is lower than the installed one, and the phone
       # still holds builds numbered from the old CI. The run number alone would restart at 1, so the
       # stamp starts at 1000 and the version on the start screen stays four digits.

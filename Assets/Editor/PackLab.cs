@@ -16,8 +16,10 @@ using UnityEngine;
 public static class PackLab
 {
     const int W = 720, H = 1600;
-    const string Root = "Assets/ThirdParty/LPSP/Infima Games/Low Poly Shooter Pack - Free Sample";
-    const string PrefabPath = Root + "/Prefabs/P_LPSP_FP_CH.prefab";
+    // the pack is unpacked here by the workflow, out of git, and loaded by the same Resources path the game
+    // uses - so this lab and the phone build read the same asset through the same door
+    const string PackFolder = "Assets/Resources/LPSP";
+    const string PrefabPath = "Resources/" + PackViewmodel.ResourcePath;
     static string OutDir { get { return Path.GetDirectoryName(Application.dataPath) + "/Shots/lab"; } }
 
     public static void Run()
@@ -50,9 +52,8 @@ public static class PackLab
             var prefab = LoadPackPrefab();
             if (prefab == null)
             {
-                Debug.Log("PACK FAILED: no prefab at " + PrefabPath
-                          + " - file on disk " + File.Exists(PrefabPath)
-                          + ", folder on disk " + Directory.Exists("Assets/ThirdParty/LPSP"));
+                Debug.Log("PACK FAILED: no prefab at Resources/" + PackViewmodel.ResourcePath
+                          + " - folder on disk " + Directory.Exists(PackFolder));
                 EditorApplication.Exit(1);
                 return;
             }
@@ -119,24 +120,24 @@ public static class PackLab
     {
         try
         {
-            AssetDatabase.ImportAsset("Assets/ThirdParty/LPSP",
+            AssetDatabase.ImportAsset(PackFolder,
                 ImportAssetOptions.ImportRecursive | ImportAssetOptions.ForceSynchronousImport);
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
         }
         catch (System.Exception e) { Debug.Log("PACK import of the folder: " + e.Message); }
 
-        GameObject pf = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
+        GameObject pf = PackViewmodel.LoadPrefab();
         for (int attempt = 1; pf == null && attempt <= 6; attempt++)
         {
             Debug.Log("PACK: prefab load attempt " + attempt + " came back empty, importing again");
             try
             {
-                AssetDatabase.ImportAsset(PrefabPath, ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);
+                AssetDatabase.ImportAsset(PackFolder, ImportAssetOptions.ImportRecursive | ImportAssetOptions.ForceSynchronousImport);
                 AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
                 AssetDatabase.SaveAssets();
             }
-            catch (System.Exception e) { Debug.Log("PACK import of the prefab: " + e.Message); }
-            pf = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
+            catch (System.Exception e) { Debug.Log("PACK import of the folder: " + e.Message); }
+            pf = PackViewmodel.LoadPrefab();
         }
         Debug.Log("PACK prefab " + (pf != null ? "loaded " + pf.name : "STILL NULL"));
         return pf;

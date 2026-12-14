@@ -79,4 +79,4 @@ Assets/Resources/Mixamo/anim/
 # THE LOW POLY SHOOTER PACK IS NOT OURS TO COMMIT. Asset Store Extension Asset, Standard EULA, licensed per
 # seat: it is fetched at build time from a private release asset on this repo and unpacked here, and this
 # folder must never enter git. The whole tree is ignored, not just the package file.
-Assets/ThirdParty/
+Assets/Resources/LPSP/
