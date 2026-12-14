@@ -103,7 +103,7 @@ public class HandsRig : MonoBehaviour
     // The live build ran at 1 because only the capture-only SetBias ever wrote this field, and the phone
     // showed what the capture saw at life size: the rifle over half the frame, no hands in view.
     Vector3 bias, biasEul; float biasScale = 0.35f;
-    float placeLogT; int placeLogs;
+    float placeLogT; int placeLogs; int handLogs;
     // sight geometry, measured from the model itself at bind pose (see BindSights)
     Transform handBoneR;
     Transform upArmR, foreArmR, armL, armR;
@@ -176,6 +176,10 @@ public class HandsRig : MonoBehaviour
     Renderer armShown, gunShown;
     Renderer[] modelRenderers;
     Quaternion handInRifle; bool handInRifleOk;
+    // the right hand's authored rotation in the welded rifle's own frame, captured at the weld before the
+    // animator poses anything: the palm faces the grip because the artist put it there, not because the
+    // weapon's rotation is copied onto the wrist
+    Quaternion handInInnerR; bool handInInnerROk;
     string lightInfo = "LIGHT -";
     string texInfo = "TEX -", sizeInfo = "LEN -";
     bool sizeLocked;
@@ -212,7 +216,12 @@ public class HandsRig : MonoBehaviour
     // the bore, the long one is the one the sights stand on top of and the magazine hangs under, 0.385
     // of the mesh's units against 0.097 of thickness, and in this mesh it is +Y. It is a serialized
     // field so it is visible and editable, and it is read through each part's own orientation below.
-    [SerializeField] Vector3 rifleUpModel = new Vector3(0f, 1f, 0f);
+    // THE AXIS, READ BACK FROM THE LAB RATHER THAN ASSUMED. With +Y the lab answered "the authored up is
+    // 100 percent along the bore": the importer turns the file's long axis onto the mesh's own Y, so in the
+    // mesh as Unity holds it the bore is Y and the height - the axis the sights stand on - is Z. -Z is the
+    // side the sights are on, and the lab's "top" number is what proves it: an up on the wrong side gives
+    // zero, because every corner of the box then projects to or below the anchor.
+    [SerializeField] Vector3 rifleUpModel = new Vector3(0f, 0f, -1f);
     Transform rifleHold, rifleInner; float holdLen;
     Quaternion innerRotHip, innerRotAds; Vector3 innerPosHip, innerPosAds; float innerScaleHip = 1f, innerScaleAds = 1f;
     Vector3 gripLocal, guardLocal;
@@ -256,11 +265,29 @@ public class HandsRig : MonoBehaviour
         // cannot work out for itself.
         Vector3 poleR = (down + right * 0.45f - fwd * 0.20f).normalized;
         Vector3 poleL = (down - right * 0.80f - fwd * 0.20f).normalized;
-        // the right hand on the grip, its wrist turned to follow the weapon so it reads as holding it
-        ArmIK(upArmR, foreArmR, handBoneR, rifleInner.TransformPoint(gripLocal), poleR, rifleInner.rotation, true);
+        Vector3 atGrip = rifleInner.TransformPoint(gripLocal);
+        Vector3 atGuard = rifleInner.TransformPoint(guardLocal);
+        // the right hand on the grip, its wrist turned by the authored grip rotation, not by the weapon's
+        // rotation alone: the forearm is aimed by the solve, so copying the weapon onto the wrist only says
+        // which way the gun points and leaves the palm facing wherever that lands
+        Quaternion wristR = handInInnerROk ? rifleInner.rotation * handInInnerR : rifleInner.rotation;
+        ArmIK(upArmR, foreArmR, handBoneR, atGrip, poleR, wristR, true);
         // the left hand on the handguard; its wrist keeps the rotation the clip gives it, which was
         // authored on a foregrip and does not need a second opinion from here
-        ArmIK(upArmL, foreArmL, handBoneL, rifleInner.TransformPoint(guardLocal), poleL, Quaternion.identity, false);
+        ArmIK(upArmL, foreArmL, handBoneL, atGuard, poleL, Quaternion.identity, false);
+        // WHERE THE HANDS ACTUALLY LANDED. A solve that runs and does not reach reads exactly like a solve
+        // that never ran, so the first few frames say which: the bone's own position against the target it
+        // was given, and the reach the two bones have.
+        if (handLogs < 3)
+        {
+            handLogs++;
+            Log("HANDS: right hand " + Pos(handBoneR) + " at " + atGrip.ToString("F3")
+                + " off " + Cm(handBoneR, atGrip) + " cm, reach " + Reach(upArmR, foreArmR, handBoneR)
+                + " cm, need " + Need(upArmR, atGrip) + " cm");
+            Log("HANDS: left hand " + Pos(handBoneL) + " at " + atGuard.ToString("F3")
+                + " off " + Cm(handBoneL, atGuard) + " cm, reach " + Reach(upArmL, foreArmL, handBoneL)
+                + " cm, need " + Need(upArmL, atGuard) + " cm");
+        }
     }
 
     // One arm, solved. The elbow lands on the plane the pole picks out, the wrist lands on the target,
@@ -291,6 +318,21 @@ public class HandsRig : MonoBehaviour
         if (wristDir.sqrMagnitude < 1e-8f) return;
         TurnBone(fore, hand, wristDir.normalized);
         if (turnWrist) hand.rotation = wrist;
+    }
+
+    static string Pos(Transform t) { return t == null ? "NONE" : t.position.ToString("F3"); }
+    static string Cm(Transform t, Vector3 target)
+    {
+        return t == null ? "?" : (Vector3.Distance(t.position, target) * 100f).ToString("F1");
+    }
+    static string Reach(Transform a, Transform b, Transform c)
+    {
+        if (a == null || b == null || c == null) return "?";
+        return ((Vector3.Distance(a.position, b.position) + Vector3.Distance(b.position, c.position)) * 100f).ToString("F1");
+    }
+    static string Need(Transform a, Vector3 target)
+    {
+        return a == null ? "?" : (Vector3.Distance(a.position, target) * 100f).ToString("F1");
     }
 
     // Turn a bone so the line to its own child lies along a direction. The child comes with it, which is
@@ -2050,6 +2092,15 @@ public class HandsRig : MonoBehaviour
         var innerGo = new GameObject("RifleInner");
         rifleInner = innerGo.transform;
         rifleInner.SetParent(rifleHold, false);
+        // THE HAND'S OWN ROTATION ON THE WEAPON, TAKEN FROM THE BIND POSE. The model was authored with the
+        // right hand on the pistol grip, so the wrist's rotation in the rifle's own frame IS the grip. It is
+        // captured here, before any clip has run, and applied at the end as weapon * this.
+        if (handBoneR != null)
+        {
+            handInInnerR = Quaternion.Inverse(rifleInner.rotation) * handBoneR.rotation;
+            handInInnerROk = true;
+            Log("HANDS: authored right wrist captured, " + handInInnerR.eulerAngles.ToString("F1") + " in rifle space");
+        }
         Bounds total = new Bounds(); bool any = false;
         for (int i = 0; i < gunRenderers.Length; i++)
         {
