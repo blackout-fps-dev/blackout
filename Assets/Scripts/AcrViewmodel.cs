@@ -149,11 +149,11 @@ public class AcrViewmodel : MonoBehaviour
         // Hip: the receiver sits low and right of the eye, the barrel down the street. In the phone's tall
         // frame the horizontal half-width at 0.45 m is only about 0.13 m, so a hip carry 0.15 m to the right
         // is off the edge of the screen entirely - which is what the run before this one drew.
-        Vector3 hipTarget = new Vector3(0.06f, -0.13f, 0.45f);
+        Vector3 hipTarget = new Vector3(0.11f, -0.19f, 0.66f);
         hipPos = hipTarget - rifleCentre;
 
         // Aim: the scope's own centre goes on the camera's axis, so the eye looks straight down the optic.
-        float scopeDepth = 0.26f;
+        float scopeDepth = 0.42f;
         aimPos = new Vector3(0f, 0f, scopeDepth) - scopeCentre;
 
         Root.localPosition = hipPos;
@@ -330,8 +330,8 @@ public class AcrViewmodel : MonoBehaviour
         var rr = rifle != null ? rifle.GetComponent<Renderer>() : null;
         Debug.Log("ACRVM: posed offsets, rifle " + cR.ToString("F3") + ", scope " + cS.ToString("F3")
                   + ", rifle bounds size " + (rr != null ? rr.bounds.size.ToString("F3") : "-"));
-        hipPos = new Vector3(0.06f, -0.13f, 0.45f) - cR;
-        aimPos = new Vector3(0f, 0f, 0.26f) - cS;
+        hipPos = new Vector3(0.11f, -0.19f, 0.66f) - cR;
+        aimPos = new Vector3(0f, 0f, 0.42f) - cS;
         ApplyPose();
     }
 
