@@ -70,21 +70,11 @@ public static class HandsLab
             // checkout has none and the rig silently falls back to the stock arms template - which is bare
             // skin on a mesh cut for a bare arm, and reads as a ragged polygon at the elbow. Cutting it here
             // is the difference between the soldier's sleeve and a placeholder.
-            // THE CLIP SET IS BUILT BY THE EDITOR TOO. FPArms.controller, the arms-only mask and the three
-            // rifle clips are written by FPArmsBuild.MakeAssets and carried by nothing in the repo, so a
-            // fresh checkout has no animation to tune. Build them here, before the rig asks for them.
-            if (Resources.Load<RuntimeAnimatorController>("FPArms/FPArms") == null)
-            {
-                try { FPArmsBuild.MakeAssets(); }
-                catch (System.Exception e) { Debug.Log("LAB: the clip set did not build: " + e.Message); }
-                Debug.Log("LAB: clip controller " + (Resources.Load<RuntimeAnimatorController>("FPArms/FPArms") != null ? "built" : "STILL MISSING"));
-            }
-            if (Resources.Load<GameObject>("FPArms/GasMaskArms") == null)
-            {
-                try { ArmMeshSplit.Run(); }
-                catch (System.Exception e) { Debug.Log("LAB: the arms split failed, the stock arms will be used: " + e.Message); }
-                Debug.Log("LAB: cut arms " + (Resources.Load<GameObject>("FPArms/GasMaskArms") != null ? "built" : "STILL MISSING"));
-            }
+            // THE TEST BUILD'S OWN PAIR, AND NOTHING ELSE. He named it twice: the arm that came with the
+            // weapon, at the scale it came at. So the lab does not cut arms, does not build clips and does not
+            // graft the character's limbs on: the rig loads its stock arm (Models/ArmsTpl/Arms) and the
+            // ready-made AKM, at ViewmodelScale 0.36, which is exactly the pair he called good. One arm, one
+            // weapon, one rig under the camera.
 
             // ---- the viewmodel: the test build's own rig, with its test street off
             var fp = camGo.AddComponent<FPArmsRig>();
