@@ -225,38 +225,38 @@ happening. The squad argues and gets things wrong. Rami answers less than he sho
 
 ### Chapter 3: Wadi al-Ramad
 
-**Stage 31: Find the culvert** (hold, 8s, 6m; rifle)
+**Stage 31: Find the culvert**
 
-- **MUZN**: There's a light down there. In the culvert, under the road.  ·  في نور تحت. في البربخ، تحت الطريق.
-- **RAMI**: A light or a fire.  ·  نور ولا نار.
-- **MUZN**: It's a light. It's moving. Somebody's holding it.  ·  نور. بيتحرك. في حد شايله.
-- **RAMI**: Then somebody's alive down there, which means they've been down there a while.  ·  يبقى في حد عايش تحت، يعني قاعد هناك من مدة.
-- **MUZN**: It's wired shut. From the inside, look at it. Who wires themselves in?  ·  متسلّك من جوه، بص عليه. مين يسلسل نفسه من جوه؟
-- **RAMI**: Somebody who doesn't want to be found. Hey. We're not going to hurt you.  ·  حد مش عايز حد يلاقيه. إنت. إحنا مش جايين نعملك حاجة.
-- **SARRAF**: Go away. Please. Just go away.  ·  امشوا. لو سمحت، امشوا.
-- **RAMI**: We're not the convoy. Open it.  ·  إحنا مش القافلة. افتح.
+- **MUZN**: There's a light down there, under the road. In the culvert, where the water comes through.  ·  في نور تحت، تحت الطريق. في البربخ، من الناحية اللي الماية بتعدي منها.
+- **RAMI**: Is it moving.  ·  بيتحرك؟
+- **MUZN**: It's moving. Somebody's holding it. Somebody's sat down there holding a light.  ·  بيتحرك. في حد شايله. في حد قاعد هناك وشايل نور في إيده.
+- **RAMI**: Then somebody's alive, and if somebody's alive down there they've been down there long enough to be careful about it.  ·  يبقى في حد عايش، ولو في حد عايش هناك يبقى قاعد من مدة كفاية إنه يبقى حريص.
+- **MUZN**: The mouth's wired shut. From the inside. Look at it, he's wired himself in.  ·  فم البربخ متسلّك. من جوه. بص عليه، هو اللي سلسل نفسه.
+- **RAMI**: Because he doesn't want anything coming in after him. Hey. We're not going to hurt you.  ·  عشان مش عايز حاجة تدخل وراه. إنت. إحنا مش جايين نعملك حاجة.
+- **SARRAF**: Go away. Please. Whatever you want, go and want it somewhere else.  ·  امشوا. لو سمحت. أي حاجة إنت عايزها، روح عايزها في مكان تاني.
+- **RAMI**: We're not the convoy. Open the wire.  ·  إحنا مش القافلة. افتح السلك.
 
-**Stage 32: Hold the culvert mouth** (hold, 45s, 8m; rifle)
+**Stage 32: Hold the culvert mouth**
 
-- **MUZN**: He's not opening it. He's sat back down.  ·  مش بيفتح. قعد تاني.
-- **RAMI**: Doctor. Your name's on the door of the clinic in Sarmad, so either you're the doctor or you're a man who stole his door.  ·  دكتور. اسمك على باب العيادة في سرمد، يعني يا إنت الدكتور يا إنت واحد سرق بابه.
+- **MUZN**: He's stopped answering. He's sat back down and he's got his hands over his head.  ·  بطّل يرد. قعد تاني وحاطط إيديه على راسه.
+- **RAMI**: Doctor. Your name's on the door of the clinic in Sarmad, so either you're the doctor or you're the man who stole his door.  ·  دكتور. اسمك على باب العيادة في سرمد، يعني يا إنت الدكتور يا إنت الراجل اللي سرق بابه.
 - **SARRAF**: I'm the doctor. And the clinic is empty, and the town is quiet, and you should not have come here.  ·  أنا الدكتور. والعيادة فاضية، والبلد ساكتة، وكان المفروض ماتجوش هنا.
-- **MUZN**: He's shaking. Rami, he's shaking. I don't think he's eaten in days.  ·  بيرتجف. رامي، بيرتجف. أظن مكلش من أيام.
-- **RAMI**: How long have you been in there?  ·  قاعد جوه من إمتى؟
-- **SARRAF**: Four days. Five. The convoy came on the Tuesday, they took everything, and they left me the road.  ·  أربع أيام. خمسة. القافلة جت يوم التلات، خدوا كل حاجة، وسابولي الطريق.
-- **MUZN**: What did they take?  ·  خدوا إيه؟
-- **SARRAF**: Everything that was cold.  ·  كل حاجة كانت باردة.
+- **MUZN**: Rami, he's shaking. Look at his hands. He's shaking and I don't think he's eaten in days.  ·  رامي، بيرتجف. بص على إيديه. بيرتجف وأظن مكلش من أيام.
+- **RAMI**: How long have you been in there.  ·  قاعد جوه من إمتى.
+- **SARRAF**: Four days. Five. The convoy came on the Tuesday morning, they took everything that was cold, and then they left me the road.  ·  أربع أيام. خمسة. القافلة جت صباح التلات، خدوا كل حاجة كانت باردة، وبعدين سابولي الطريق.
+- **MUZN**: What did they take.  ·  خدوا إيه.
+- **SARRAF**: Everything that was cold. I've said it twice now, so say something back to me.  ·  كل حاجة كانت باردة. قلتها مرتين، فقولوا لي حاجة إنتوا كمان.
 
-**Stage 33: Get him to the ridge** (extract; rifle)
+**Stage 33: Get him to the ridge**
 
-- **MUZN**: Can you walk?  ·  تقدر تمشي؟
-- **SARRAF**: I can walk. I can't walk far.  ·  أقدر أمشي. مش أقدر أمشي كتير.
+- **MUZN**: Can you walk.  ·  تقدر تمشي؟
+- **SARRAF**: I can walk. I can't walk far, and I can't walk fast, and I'd rather you knew that before we start.  ·  أقدر أمشي. مش أقدر أمشي بعيد، ومش أقدر أمشي بسرعة، وأنا أفضل إنكم تعرفوا ده قبل ما نبدأ.
 - **RAMI**: Then we walk slow. The path up, that's the only way off this road.  ·  يبقى نمشي على مهلك. الممشى فوق، ده الطريق الوحيد اللي يطلّع من الطريق ده.
-- **SARRAF**: You're going up to the ridge. There's a gun on the ridge.  ·  إنتوا طالعين الحرف. في مدفع على الحرف.
+- **SARRAF**: You're going up to the ridge. There's a gun on the ridge, and it's been up there since before the convoy came.  ·  إنتوا طالعين الحرف. في مدفع على الحرف، وهو هناك من قبل ما القافلة تيجي.
 - **MUZN**: We know about the gun.  ·  عارفين المدفع.
-- **SARRAF**: No, you don't understand. The gun isn't for us. It's for the road. They put it there to close the road behind them.  ·  لأ، إنت مش فاهم. المدفع مش علينا. المدفع على الطريق. حطوه هناك عشان يقفلوا الطريق وراهم.
+- **SARRAF**: No. You don't understand what I'm telling you. The gun isn't for us, it's for the road. They put it there to close the road behind them, and if it's still up there then the men who put it there are still down here.  ·  لأ. إنت مش فاهم أنا بقولك إيه. المدفع مش علينا، المدفع على الطريق. حطوه هناك عشان يقفلوا الطريق وراهم، ولو لسه فوق يبقى الرجالة اللي حطوه لسه هنا تحت.
 - **RAMI**: Then we go up quiet and we take it from them, or we go up quiet and we don't.  ·  يبقى نطلع ساكتين وناخده منهم، أو نطلع ساكتين ومش ناخده.
-- **SARRAF**: You're not listening to me. If the gun is still up there, the convoy is still here.  ·  إنت مش سامعني. لو المدفع لسه فوق، يبقى القافلة لسه هنا.
+- **SARRAF**: You're not listening to me. If that gun is still on the ridge, the convoy is still here.  ·  إنت مش سامعني. لو المدفع ده لسه على الحرف، يبقى القافلة لسه هنا.
 - *(silence, no answer)*
 
 ### Chapter 4: Sarmad

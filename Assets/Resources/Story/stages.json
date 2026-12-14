@@ -6,7 +6,7 @@
       "titleEn": "The Run",
       "objectiveAr": "",
       "objectiveEn": "Get down to the ticket hall",
-      "durationSeconds": 31.8,
+      "durationSeconds": 36.5,
       "beats": [
         {
           "beatNumber": 1,
@@ -34,7 +34,7 @@
         },
         {
           "beatNumber": 3,
-          "atSeconds": 4.6,
+          "atSeconds": 5.1,
           "speakerId": "MUZN",
           "lineAr": "في كتير منهم على البسطة اللي فوقنا. سامعهم على الحديد.",
           "lineEn": "There's more of them on the landing above us. I can hear them on the metal.",
@@ -46,7 +46,7 @@
         },
         {
           "beatNumber": 4,
-          "atSeconds": 11.2,
+          "atSeconds": 11.9,
           "speakerId": "RAMI",
           "lineAr": "أيوه. أنا سامعهم كمان.",
           "lineEn": "Yeah. I hear it too.",
@@ -58,7 +58,7 @@
         },
         {
           "beatNumber": 5,
-          "atSeconds": 13.7,
+          "atSeconds": 15.0,
           "speakerId": "MUZN",
           "lineAr": "البوابات واقعة. خط التذاكر. واقعة ومفيش حد عليها.",
           "lineEn": "The barrier's down. The ticket line. It's down and there's nobody at it.",
@@ -70,7 +70,7 @@
         },
         {
           "beatNumber": 6,
-          "atSeconds": 19.2,
+          "atSeconds": 20.6,
           "speakerId": "RAMI",
           "lineAr": "يبقى يا حد مشي مستعجل يا حد لسه تحت. اديني ثانية أشوف القفل فين.",
           "lineEn": "Then somebody left in a hurry, or somebody's still down there. Give me a second, I need to see where the lock is.",
@@ -82,7 +82,7 @@
         },
         {
           "beatNumber": 7,
-          "atSeconds": 28.5,
+          "atSeconds": 33.4,
           "speakerId": "MUZN",
           "lineAr": "رامي. رامي، هما على السلم.",
           "lineEn": "Rami. Rami, they're on the stairs.",
@@ -100,7 +100,7 @@
       "titleEn": "The Run",
       "objectiveAr": "",
       "objectiveEn": "Hold the platform",
-      "durationSeconds": 38.0,
+      "durationSeconds": 42.6,
       "beats": [
         {
           "beatNumber": 1,
@@ -116,7 +116,7 @@
         },
         {
           "beatNumber": 2,
-          "atSeconds": 6.8,
+          "atSeconds": 6.9,
           "speakerId": "RAMI",
           "lineAr": "كام مدخل؟",
           "lineEn": "How many ways in.",
@@ -128,7 +128,7 @@
         },
         {
           "beatNumber": 3,
-          "atSeconds": 8.8,
+          "atSeconds": 9.5,
           "speakerId": "MUZN",
           "lineAr": "اتنين شايفاهم. ويمكن تلاتة لو النفق مفتوح.",
           "lineEn": "Two that I can see. Maybe three, if the tunnel's open.",
@@ -140,7 +140,7 @@
         },
         {
           "beatNumber": 4,
-          "atSeconds": 13.5,
+          "atSeconds": 14.3,
           "speakerId": "RAMI",
           "lineAr": "مفتوح. دايمًا مفتوح، دي مشكلة الأماكن دي كلها.",
           "lineEn": "It's open. It's always open, that's the whole problem with these places.",
@@ -152,7 +152,7 @@
         },
         {
           "beatNumber": 5,
-          "atSeconds": 18.7,
+          "atSeconds": 21.2,
           "speakerId": "MUZN",
           "lineAr": "الماية على القضبان. لسه على القضبان يا رامي، أنا شايفة الماية بتتحرك.",
           "lineEn": "The water's on the rails. It's still on the rails, Rami. I can see it moving.",
@@ -164,7 +164,7 @@
         },
         {
           "beatNumber": 6,
-          "atSeconds": 25.3,
+          "atSeconds": 28.0,
           "speakerId": "RAMI",
           "lineAr": "يبقى ماتلمسيهاش. ماتلمسيش القضبان وماتقفيش جنبها.",
           "lineEn": "Then don't touch them. Don't touch the rails and don't stand near them.",
@@ -176,7 +176,7 @@
         },
         {
           "beatNumber": 7,
-          "atSeconds": 30.8,
+          "atSeconds": 35.4,
           "speakerId": "MUZN",
           "lineAr": "ولو واحد منهم طلع من النفق؟",
           "lineEn": "And if one of them comes up out of the tunnel?",
@@ -188,7 +188,7 @@
         },
         {
           "beatNumber": 8,
-          "atSeconds": 35.5,
+          "atSeconds": 40.3,
           "speakerId": "",
           "lineAr": "",
           "lineEn": "",
@@ -206,7 +206,7 @@
       "titleEn": "The Run",
       "objectiveAr": "",
       "objectiveEn": "Reach the signal room",
-      "durationSeconds": 54.4,
+      "durationSeconds": 62.8,
       "beats": [
         {
           "beatNumber": 1,
@@ -222,7 +222,7 @@
         },
         {
           "beatNumber": 2,
-          "atSeconds": 5.6,
+          "atSeconds": 5.7,
           "speakerId": "RAMI",
           "lineAr": "ابعدي. ابعدي من قدامه.",
           "lineEn": "Move. Move out of the way.",
@@ -234,7 +234,7 @@
         },
         {
           "beatNumber": 3,
-          "atSeconds": 8.4,
+          "atSeconds": 9.4,
           "speakerId": "MUZN",
           "lineAr": "مش بيتحرك، أنا بحاول. رامي، استنى.",
           "lineEn": "It's not moving, I've been trying. Rami, wait.",
@@ -246,7 +246,7 @@
         },
         {
           "beatNumber": 4,
-          "atSeconds": 12.0,
+          "atSeconds": 13.0,
           "speakerId": "ANCHOR",
           "lineAr": "أي محطة. أي محطة على الشبكة دي، ردّوا.",
           "lineEn": "Any station. Any station on this net, come back.",
@@ -258,7 +258,7 @@
         },
         {
           "beatNumber": 5,
-          "atSeconds": 16.0,
+          "atSeconds": 17.3,
           "speakerId": "MUZN",
           "lineAr": "رامي.",
           "lineEn": "Rami.",
@@ -270,7 +270,7 @@
         },
         {
           "beatNumber": 6,
-          "atSeconds": 18.0,
+          "atSeconds": 18.1,
           "speakerId": "RAMI",
           "lineAr": "أنكور. أنكور، أنا رامي. تسمعيني؟ انتهى.",
           "lineEn": "Anchor. Anchor, this is Rami. Do you read me, over.",
@@ -282,7 +282,7 @@
         },
         {
           "beatNumber": 7,
-          "atSeconds": 22.3,
+          "atSeconds": 23.9,
           "speakerId": "ANCHOR",
           "lineAr": "رامي. سامعك. اتفضل. انتهى.",
           "lineEn": "Rami. I read you. Go ahead, over.",
@@ -294,7 +294,7 @@
         },
         {
           "beatNumber": 8,
-          "atSeconds": 25.5,
+          "atSeconds": 27.4,
           "speakerId": "RAMI",
           "lineAr": "إحنا في أوضة الإشارة، تحت المحطة. اللاسلكي كان ميت هنا طول الطريق. معايا واحد منكم على الخط ومحتاج أعرف إيه اللي بيحصل فوق. انتهى.",
           "lineEn": "We're in the signal room, under the station. The radio's been dead down here the whole way. I've got one of you on the line and I need to know what's happening up there, over.",
@@ -306,7 +306,7 @@
         },
         {
           "beatNumber": 9,
-          "atSeconds": 39.5,
+          "atSeconds": 46.6,
           "speakerId": "ANCHOR",
           "lineAr": "عيلتك على السفينة. هما على السفينة وهما كويسين. السفينة بتمشي بعد تسع أيام، ولو عرفت الحكاية بدأت منين، هما بيحتفظوا بالمكان. سامعني؟ انتهى.",
           "lineEn": "Your family's aboard. They're aboard and they're all right. The ship sails in nine days, and if you find where this started, they keep the berth. Do you read me, over.",
@@ -318,7 +318,7 @@
         },
         {
           "beatNumber": 10,
-          "atSeconds": 51.9,
+          "atSeconds": 60.5,
           "speakerId": "RAMI",
           "lineAr": "سامعك.",
           "lineEn": "I read you.",
@@ -336,7 +336,7 @@
       "titleEn": "The Road to Fajr Base",
       "objectiveAr": "",
       "objectiveEn": "Open the checkpoint gate",
-      "durationSeconds": 24.1,
+      "durationSeconds": 48.0,
       "beats": [
         {
           "beatNumber": 1,
@@ -352,7 +352,7 @@
         },
         {
           "beatNumber": 2,
-          "atSeconds": 2.5,
+          "atSeconds": 6.9,
           "speakerId": "RAMI",
           "lineAr": "واقع من إمتى؟",
           "lineEn": "How long has it been down.",
@@ -364,7 +364,7 @@
         },
         {
           "beatNumber": 3,
-          "atSeconds": 6.1,
+          "atSeconds": 10.6,
           "speakerId": "MUZN",
           "lineAr": "من مدة تخلي التراب يستقر عليه. بص على الحاجز، بقى رمادي.",
           "lineEn": "Long enough for the dust to settle on it. Look at the barrier, it's gone grey.",
@@ -376,7 +376,7 @@
         },
         {
           "beatNumber": 4,
-          "atSeconds": 8.2,
+          "atSeconds": 17.4,
           "speakerId": "ANCHOR",
           "lineAr": "البوابة بتتفتح من الكشك. تسع رجالة عدوا منها قبل ليلتين، ولا واحد فيهم رجع.",
           "lineEn": "The gate opens from the booth. Nine men came through it two nights ago and none of them came back.",
@@ -388,7 +388,7 @@
         },
         {
           "beatNumber": 5,
-          "atSeconds": 16.0,
+          "atSeconds": 26.6,
           "speakerId": "MUZN",
           "lineAr": "تسع رجالة عدوا نقطة تفتيش ومحدش رجع، وإنت بتقولنا دلوقتي.",
           "lineEn": "Nine men went through a checkpoint and not one came back, and you're telling us this now.",
@@ -400,7 +400,7 @@
         },
         {
           "beatNumber": 6,
-          "atSeconds": 18.0,
+          "atSeconds": 33.8,
           "speakerId": "ANCHOR",
           "lineAr": "بقولك دلوقتي عشان دلوقتي إنت واقف قصادها.",
           "lineEn": "I'm telling you now because now is when you're standing in front of it.",
@@ -412,7 +412,7 @@
         },
         {
           "beatNumber": 7,
-          "atSeconds": 20.4,
+          "atSeconds": 40.3,
           "speakerId": "RAMI",
           "lineAr": "يبقى جوه تسعة. اقفي ورايا وماتلمسيش الحاجز.",
           "lineEn": "Then nine is what's inside. Stay behind me and don't touch the barrier.",
@@ -430,7 +430,7 @@
       "titleEn": "The Road to Fajr Base",
       "objectiveAr": "",
       "objectiveEn": "Hold the gate",
-      "durationSeconds": 23.0,
+      "durationSeconds": 39.8,
       "beats": [
         {
           "beatNumber": 1,
@@ -446,7 +446,7 @@
         },
         {
           "beatNumber": 2,
-          "atSeconds": 3.7,
+          "atSeconds": 6.1,
           "speakerId": "MUZN",
           "lineAr": "أربعين ثانية وقت كتير عشان حد يقف في باب.",
           "lineEn": "Forty seconds is a long time to stand in a doorway.",
@@ -458,7 +458,7 @@
         },
         {
           "beatNumber": 3,
-          "atSeconds": 7.7,
+          "atSeconds": 11.0,
           "speakerId": "ANCHOR",
           "lineAr": "دي المدة اللي العربية محتاجاها. لو البوابة اتقفلت، مش هترجع.",
           "lineEn": "It's the time the truck needs. If the gate closes, it doesn't come back.",
@@ -470,7 +470,7 @@
         },
         {
           "beatNumber": 4,
-          "atSeconds": 10.5,
+          "atSeconds": 17.5,
           "speakerId": "MUZN",
           "lineAr": "هي عمرها ردّت على سؤال بخطة، ولا ردّها دايمًا رقم؟",
           "lineEn": "Does she ever answer a question with a plan, or does she only ever answer with a number.",
@@ -482,7 +482,7 @@
         },
         {
           "beatNumber": 5,
-          "atSeconds": 14.4,
+          "atSeconds": 25.1,
           "speakerId": "RAMI",
           "lineAr": "معايا شوزن.",
           "lineEn": "I've got a shotgun.",
@@ -494,7 +494,7 @@
         },
         {
           "beatNumber": 6,
-          "atSeconds": 16.5,
+          "atSeconds": 27.7,
           "speakerId": "MUZN",
           "lineAr": "معاك شوزن ونص خطة، وأنا واقفة ورا النص.",
           "lineEn": "You've got a shotgun and half a plan, and I'm standing behind the half.",
@@ -506,7 +506,7 @@
         },
         {
           "beatNumber": 7,
-          "atSeconds": 20.0,
+          "atSeconds": 33.7,
           "speakerId": "RAMI",
           "lineAr": "يبقى خلّي راسك واطي وخلّي النص يسوى حاجة.",
           "lineEn": "Then keep your head down and make the half count.",
@@ -524,7 +524,7 @@
       "titleEn": "The Road to Fajr Base",
       "objectiveAr": "",
       "objectiveEn": "Get to the relay",
-      "durationSeconds": 25.6,
+      "durationSeconds": 36.4,
       "beats": [
         {
           "beatNumber": 1,
@@ -540,7 +540,7 @@
         },
         {
           "beatNumber": 2,
-          "atSeconds": 6.0,
+          "atSeconds": 10.1,
           "speakerId": "RAMI",
           "lineAr": "عندي وقت قد إيه.",
           "lineEn": "How long have I got.",
@@ -552,7 +552,7 @@
         },
         {
           "beatNumber": 3,
-          "atSeconds": 8.4,
+          "atSeconds": 13.2,
           "speakerId": "ANCHOR",
           "lineAr": "قد ما تقول حاجة واحدة. خليها الحاجة اللي تفرق.",
           "lineEn": "Long enough to say one thing. Make it the thing that matters.",
@@ -564,7 +564,7 @@
         },
         {
           "beatNumber": 4,
-          "atSeconds": 13.2,
+          "atSeconds": 18.8,
           "speakerId": "MUZN",
           "lineAr": "وبعد الريلاي؟",
           "lineEn": "And after the relay?",
@@ -576,7 +576,7 @@
         },
         {
           "beatNumber": 5,
-          "atSeconds": 15.2,
+          "atSeconds": 20.8,
           "speakerId": "ANCHOR",
           "lineAr": "بعدها تندهلي وأنا أنزّل دوشة على الطريق ده.",
           "lineEn": "Then you call me and I bring noise down on that road.",
@@ -588,7 +588,7 @@
         },
         {
           "beatNumber": 6,
-          "atSeconds": 18.8,
+          "atSeconds": 26.5,
           "speakerId": "MUZN",
           "lineAr": "الدوشة بتجيبهم. إنت عارفة كده، ولسه بتعرضيها.",
           "lineEn": "Noise brings them. You know that, and you're still offering it.",
@@ -600,7 +600,7 @@
         },
         {
           "beatNumber": 7,
-          "atSeconds": 20.8,
+          "atSeconds": 31.3,
           "speakerId": "ANCHOR",
           "lineAr": "أيوه. ده تمني. محدش بيركب ببلاش.",
           "lineEn": "Yes. That's the price of me. Nobody rides for free.",
@@ -618,14 +618,14 @@
       "titleEn": "Wadi al-Ramad",
       "objectiveAr": "",
       "objectiveEn": "Find the culvert",
-      "durationSeconds": 34.2,
+      "durationSeconds": 50.9,
       "beats": [
         {
           "beatNumber": 1,
           "atSeconds": 0.5,
           "speakerId": "MUZN",
-          "lineAr": "في نور تحت. في البربخ، تحت الطريق.",
-          "lineEn": "There's a light down there. In the culvert, under the road.",
+          "lineAr": "في نور تحت، تحت الطريق. في البربخ، من الناحية اللي الماية بتعدي منها.",
+          "lineEn": "There's a light down there, under the road. In the culvert, where the water comes through.",
           "voiceKey": "31_01_muzn",
           "holdSeconds": 0.0,
           "actorId": "",
@@ -634,10 +634,10 @@
         },
         {
           "beatNumber": 2,
-          "atSeconds": 5.2,
+          "atSeconds": 7.4,
           "speakerId": "RAMI",
-          "lineAr": "نور ولا نار.",
-          "lineEn": "A light or a fire.",
+          "lineAr": "بيتحرك؟",
+          "lineEn": "Is it moving.",
           "voiceKey": "31_02_rami",
           "holdSeconds": 0.0,
           "actorId": "",
@@ -646,10 +646,10 @@
         },
         {
           "beatNumber": 3,
-          "atSeconds": 7.7,
+          "atSeconds": 9.4,
           "speakerId": "MUZN",
-          "lineAr": "نور. بيتحرك. في حد شايله.",
-          "lineEn": "It's a light. It's moving. Somebody's holding it.",
+          "lineAr": "بيتحرك. في حد شايله. في حد قاعد هناك وشايل نور في إيده.",
+          "lineEn": "It's moving. Somebody's holding it. Somebody's sat down there holding a light.",
           "voiceKey": "31_03_muzn",
           "holdSeconds": 0.0,
           "actorId": "",
@@ -658,10 +658,10 @@
         },
         {
           "beatNumber": 4,
-          "atSeconds": 11.2,
+          "atSeconds": 14.6,
           "speakerId": "RAMI",
-          "lineAr": "يبقى في حد عايش تحت، يعني قاعد هناك من مدة.",
-          "lineEn": "Then somebody's alive down there, which means they've been down there a while.",
+          "lineAr": "يبقى في حد عايش، ولو في حد عايش هناك يبقى قاعد من مدة كفاية إنه يبقى حريص.",
+          "lineEn": "Then somebody's alive, and if somebody's alive down there they've been down there long enough to be careful about it.",
           "voiceKey": "31_04_rami",
           "holdSeconds": 0.0,
           "actorId": "",
@@ -670,10 +670,10 @@
         },
         {
           "beatNumber": 5,
-          "atSeconds": 16.7,
+          "atSeconds": 25.8,
           "speakerId": "MUZN",
-          "lineAr": "متسلّك من جوه، بص عليه. مين يسلسل نفسه من جوه؟",
-          "lineEn": "It's wired shut. From the inside, look at it. Who wires themselves in?",
+          "lineAr": "فم البربخ متسلّك. من جوه. بص عليه، هو اللي سلسل نفسه.",
+          "lineEn": "The mouth's wired shut. From the inside. Look at it, he's wired himself in.",
           "voiceKey": "31_05_muzn",
           "holdSeconds": 0.0,
           "actorId": "",
@@ -682,10 +682,10 @@
         },
         {
           "beatNumber": 6,
-          "atSeconds": 22.2,
+          "atSeconds": 31.8,
           "speakerId": "RAMI",
-          "lineAr": "حد مش عايز حد يلاقيه. إنت. إحنا مش جايين نعملك حاجة.",
-          "lineEn": "Somebody who doesn't want to be found. Hey. We're not going to hurt you.",
+          "lineAr": "عشان مش عايز حاجة تدخل وراه. إنت. إحنا مش جايين نعملك حاجة.",
+          "lineEn": "Because he doesn't want anything coming in after him. Hey. We're not going to hurt you.",
           "voiceKey": "31_06_rami",
           "holdSeconds": 0.0,
           "actorId": "",
@@ -694,10 +694,10 @@
         },
         {
           "beatNumber": 7,
-          "atSeconds": 28.1,
+          "atSeconds": 40.8,
           "speakerId": "SARRAF",
-          "lineAr": "امشوا. لو سمحت، امشوا.",
-          "lineEn": "Go away. Please. Just go away.",
+          "lineAr": "امشوا. لو سمحت. أي حاجة إنت عايزها، روح عايزها في مكان تاني.",
+          "lineEn": "Go away. Please. Whatever you want, go and want it somewhere else.",
           "voiceKey": "31_07_sarraf",
           "holdSeconds": 0.0,
           "actorId": "",
@@ -706,10 +706,10 @@
         },
         {
           "beatNumber": 8,
-          "atSeconds": 30.9,
+          "atSeconds": 46.4,
           "speakerId": "RAMI",
-          "lineAr": "إحنا مش القافلة. افتح.",
-          "lineEn": "We're not the convoy. Open it.",
+          "lineAr": "إحنا مش القافلة. افتح السلك.",
+          "lineEn": "We're not the convoy. Open the wire.",
           "voiceKey": "31_08_rami",
           "holdSeconds": 0.0,
           "actorId": "",
@@ -724,14 +724,14 @@
       "titleEn": "Wadi al-Ramad",
       "objectiveAr": "",
       "objectiveEn": "Hold the culvert mouth",
-      "durationSeconds": 42.3,
+      "durationSeconds": 60.5,
       "beats": [
         {
           "beatNumber": 1,
           "atSeconds": 0.5,
           "speakerId": "MUZN",
-          "lineAr": "مش بيفتح. قعد تاني.",
-          "lineEn": "He's not opening it. He's sat back down.",
+          "lineAr": "بطّل يرد. قعد تاني وحاطط إيديه على راسه.",
+          "lineEn": "He's stopped answering. He's sat back down and he's got his hands over his head.",
           "voiceKey": "32_01_muzn",
           "holdSeconds": 0.0,
           "actorId": "",
@@ -740,10 +740,10 @@
         },
         {
           "beatNumber": 2,
-          "atSeconds": 4.1,
+          "atSeconds": 6.9,
           "speakerId": "RAMI",
-          "lineAr": "دكتور. اسمك على باب العيادة في سرمد، يعني يا إنت الدكتور يا إنت واحد سرق بابه.",
-          "lineEn": "Doctor. Your name's on the door of the clinic in Sarmad, so either you're the doctor or you're a man who stole his door.",
+          "lineAr": "دكتور. اسمك على باب العيادة في سرمد، يعني يا إنت الدكتور يا إنت الراجل اللي سرق بابه.",
+          "lineEn": "Doctor. Your name's on the door of the clinic in Sarmad, so either you're the doctor or you're the man who stole his door.",
           "voiceKey": "32_02_rami",
           "holdSeconds": 0.0,
           "actorId": "",
@@ -752,7 +752,7 @@
         },
         {
           "beatNumber": 3,
-          "atSeconds": 13.8,
+          "atSeconds": 20.3,
           "speakerId": "SARRAF",
           "lineAr": "أنا الدكتور. والعيادة فاضية، والبلد ساكتة، وكان المفروض ماتجوش هنا.",
           "lineEn": "I'm the doctor. And the clinic is empty, and the town is quiet, and you should not have come here.",
@@ -764,10 +764,10 @@
         },
         {
           "beatNumber": 4,
-          "atSeconds": 22.0,
+          "atSeconds": 29.4,
           "speakerId": "MUZN",
-          "lineAr": "بيرتجف. رامي، بيرتجف. أظن مكلش من أيام.",
-          "lineEn": "He's shaking. Rami, he's shaking. I don't think he's eaten in days.",
+          "lineAr": "رامي، بيرتجف. بص على إيديه. بيرتجف وأظن مكلش من أيام.",
+          "lineEn": "Rami, he's shaking. Look at his hands. He's shaking and I don't think he's eaten in days.",
           "voiceKey": "32_04_muzn",
           "holdSeconds": 0.0,
           "actorId": "",
@@ -776,10 +776,10 @@
         },
         {
           "beatNumber": 5,
-          "atSeconds": 27.1,
+          "atSeconds": 36.6,
           "speakerId": "RAMI",
-          "lineAr": "قاعد جوه من إمتى؟",
-          "lineEn": "How long have you been in there?",
+          "lineAr": "قاعد جوه من إمتى.",
+          "lineEn": "How long have you been in there.",
           "voiceKey": "32_05_rami",
           "holdSeconds": 0.0,
           "actorId": "",
@@ -788,10 +788,10 @@
         },
         {
           "beatNumber": 6,
-          "atSeconds": 30.3,
+          "atSeconds": 40.8,
           "speakerId": "SARRAF",
-          "lineAr": "أربع أيام. خمسة. القافلة جت يوم التلات، خدوا كل حاجة، وسابولي الطريق.",
-          "lineEn": "Four days. Five. The convoy came on the Tuesday, they took everything, and they left me the road.",
+          "lineAr": "أربع أيام. خمسة. القافلة جت صباح التلات، خدوا كل حاجة كانت باردة، وبعدين سابولي الطريق.",
+          "lineEn": "Four days. Five. The convoy came on the Tuesday morning, they took everything that was cold, and then they left me the road.",
           "voiceKey": "32_06_sarraf",
           "holdSeconds": 0.0,
           "actorId": "",
@@ -800,10 +800,10 @@
         },
         {
           "beatNumber": 7,
-          "atSeconds": 37.7,
+          "atSeconds": 51.2,
           "speakerId": "MUZN",
-          "lineAr": "خدوا إيه؟",
-          "lineEn": "What did they take?",
+          "lineAr": "خدوا إيه.",
+          "lineEn": "What did they take.",
           "voiceKey": "32_07_muzn",
           "holdSeconds": 0.0,
           "actorId": "",
@@ -812,10 +812,10 @@
         },
         {
           "beatNumber": 8,
-          "atSeconds": 39.8,
+          "atSeconds": 53.3,
           "speakerId": "SARRAF",
-          "lineAr": "كل حاجة كانت باردة.",
-          "lineEn": "Everything that was cold.",
+          "lineAr": "كل حاجة كانت باردة. قلتها مرتين، فقولوا لي حاجة إنتوا كمان.",
+          "lineEn": "Everything that was cold. I've said it twice now, so say something back to me.",
           "voiceKey": "32_08_sarraf",
           "holdSeconds": 0.0,
           "actorId": "",
@@ -830,14 +830,14 @@
       "titleEn": "Wadi al-Ramad",
       "objectiveAr": "",
       "objectiveEn": "Get him to the ridge",
-      "durationSeconds": 45.8,
+      "durationSeconds": 72.8,
       "beats": [
         {
           "beatNumber": 1,
           "atSeconds": 0.5,
           "speakerId": "MUZN",
           "lineAr": "تقدر تمشي؟",
-          "lineEn": "Can you walk?",
+          "lineEn": "Can you walk.",
           "voiceKey": "33_01_muzn",
           "holdSeconds": 0.0,
           "actorId": "",
@@ -846,10 +846,10 @@
         },
         {
           "beatNumber": 2,
-          "atSeconds": 2.5,
+          "atSeconds": 2.1,
           "speakerId": "SARRAF",
-          "lineAr": "أقدر أمشي. مش أقدر أمشي كتير.",
-          "lineEn": "I can walk. I can't walk far.",
+          "lineAr": "أقدر أمشي. مش أقدر أمشي بعيد، ومش أقدر أمشي بسرعة، وأنا أفضل إنكم تعرفوا ده قبل ما نبدأ.",
+          "lineEn": "I can walk. I can't walk far, and I can't walk fast, and I'd rather you knew that before we start.",
           "voiceKey": "33_02_sarraf",
           "holdSeconds": 0.0,
           "actorId": "",
@@ -858,7 +858,7 @@
         },
         {
           "beatNumber": 3,
-          "atSeconds": 5.7,
+          "atSeconds": 11.7,
           "speakerId": "RAMI",
           "lineAr": "يبقى نمشي على مهلك. الممشى فوق، ده الطريق الوحيد اللي يطلّع من الطريق ده.",
           "lineEn": "Then we walk slow. The path up, that's the only way off this road.",
@@ -870,10 +870,10 @@
         },
         {
           "beatNumber": 4,
-          "atSeconds": 11.6,
+          "atSeconds": 19.6,
           "speakerId": "SARRAF",
-          "lineAr": "إنتوا طالعين الحرف. في مدفع على الحرف.",
-          "lineEn": "You're going up to the ridge. There's a gun on the ridge.",
+          "lineAr": "إنتوا طالعين الحرف. في مدفع على الحرف، وهو هناك من قبل ما القافلة تيجي.",
+          "lineEn": "You're going up to the ridge. There's a gun on the ridge, and it's been up there since before the convoy came.",
           "voiceKey": "33_04_sarraf",
           "holdSeconds": 0.0,
           "actorId": "",
@@ -882,7 +882,7 @@
         },
         {
           "beatNumber": 5,
-          "atSeconds": 16.7,
+          "atSeconds": 29.6,
           "speakerId": "MUZN",
           "lineAr": "عارفين المدفع.",
           "lineEn": "We know about the gun.",
@@ -894,10 +894,10 @@
         },
         {
           "beatNumber": 6,
-          "atSeconds": 19.1,
+          "atSeconds": 32.0,
           "speakerId": "SARRAF",
-          "lineAr": "لأ، إنت مش فاهم. المدفع مش علينا. المدفع على الطريق. حطوه هناك عشان يقفلوا الطريق وراهم.",
-          "lineEn": "No, you don't understand. The gun isn't for us. It's for the road. They put it there to close the road behind them.",
+          "lineAr": "لأ. إنت مش فاهم أنا بقولك إيه. المدفع مش علينا، المدفع على الطريق. حطوه هناك عشان يقفلوا الطريق وراهم، ولو لسه فوق يبقى الرجالة اللي حطوه لسه هنا تحت.",
+          "lineEn": "No. You don't understand what I'm telling you. The gun isn't for us, it's for the road. They put it there to close the road behind them, and if it's still up there then the men who put it there are still down here.",
           "voiceKey": "33_06_sarraf",
           "holdSeconds": 0.0,
           "actorId": "",
@@ -906,7 +906,7 @@
         },
         {
           "beatNumber": 7,
-          "atSeconds": 28.5,
+          "atSeconds": 51.6,
           "speakerId": "RAMI",
           "lineAr": "يبقى نطلع ساكتين وناخده منهم، أو نطلع ساكتين ومش ناخده.",
           "lineEn": "Then we go up quiet and we take it from them, or we go up quiet and we don't.",
@@ -918,10 +918,10 @@
         },
         {
           "beatNumber": 8,
-          "atSeconds": 36.3,
+          "atSeconds": 62.3,
           "speakerId": "SARRAF",
-          "lineAr": "إنت مش سامعني. لو المدفع لسه فوق، يبقى القافلة لسه هنا.",
-          "lineEn": "You're not listening to me. If the gun is still up there, the convoy is still here.",
+          "lineAr": "إنت مش سامعني. لو المدفع ده لسه على الحرف، يبقى القافلة لسه هنا.",
+          "lineEn": "You're not listening to me. If that gun is still on the ridge, the convoy is still here.",
           "voiceKey": "33_08_sarraf",
           "holdSeconds": 0.0,
           "actorId": "",
@@ -930,7 +930,7 @@
         },
         {
           "beatNumber": 9,
-          "atSeconds": 43.3,
+          "atSeconds": 70.5,
           "speakerId": "",
           "lineAr": "",
           "lineEn": "",
@@ -948,7 +948,7 @@
       "titleEn": "Sarmad",
       "objectiveAr": "",
       "objectiveEn": "Get into the clinic",
-      "durationSeconds": 26.0,
+      "durationSeconds": 29.1,
       "beats": [
         {
           "beatNumber": 1,
@@ -976,7 +976,7 @@
         },
         {
           "beatNumber": 3,
-          "atSeconds": 6.9,
+          "atSeconds": 7.9,
           "speakerId": "MUZN",
           "lineAr": "إزاي بلد كلها تتفق على كده؟",
           "lineEn": "How does a whole town agree to that?",
@@ -988,7 +988,7 @@
         },
         {
           "beatNumber": 4,
-          "atSeconds": 10.5,
+          "atSeconds": 11.5,
           "speakerId": "RAMI",
           "lineAr": "مابيتفقوش. واحد بيقرر، والباقي بيتفرج عليه وهو بيعملها.",
           "lineEn": "They don't. One man decides, and the rest watch him do it.",
@@ -1000,7 +1000,7 @@
         },
         {
           "beatNumber": 5,
-          "atSeconds": 15.6,
+          "atSeconds": 18.4,
           "speakerId": "ANCHOR",
           "lineAr": "العيادة في الدور التاني. اللي عملوه، عملوه هناك.",
           "lineEn": "Clinic's on the second floor. Whatever they did, they did it there.",
@@ -1012,7 +1012,7 @@
         },
         {
           "beatNumber": 6,
-          "atSeconds": 20.7,
+          "atSeconds": 24.0,
           "speakerId": "MUZN",
           "lineAr": "ولو لسه بيعملوه؟",
           "lineEn": "And if they're still doing it?",
@@ -1024,7 +1024,7 @@
         },
         {
           "beatNumber": 7,
-          "atSeconds": 23.5,
+          "atSeconds": 26.8,
           "speakerId": "RAMI",
           "lineAr": "يبقى نخبط.",
           "lineEn": "Then we knock.",
@@ -1042,7 +1042,7 @@
       "titleEn": "Sarmad",
       "objectiveAr": "",
       "objectiveEn": "Hold the clinic",
-      "durationSeconds": 39.2,
+      "durationSeconds": 42.0,
       "beats": [
         {
           "beatNumber": 1,
@@ -1058,7 +1058,7 @@
         },
         {
           "beatNumber": 2,
-          "atSeconds": 9.1,
+          "atSeconds": 10.1,
           "speakerId": "RAMI",
           "lineAr": "وريني إنت كتبت إيه.",
           "lineEn": "Show me what you wrote.",
@@ -1070,7 +1070,7 @@
         },
         {
           "beatNumber": 3,
-          "atSeconds": 11.5,
+          "atSeconds": 13.2,
           "speakerId": "SARRAF",
           "lineAr": "الحالة بطّلت تتنفس في اليوم الرابع. سيبتها باردة. حداشر يوم، ومقلبتش.",
           "lineEn": "Subject stopped breathing on the fourth day. Kept him cold. Eleven days, and he did not turn.",
@@ -1082,7 +1082,7 @@
         },
         {
           "beatNumber": 4,
-          "atSeconds": 18.5,
+          "atSeconds": 21.0,
           "speakerId": "RAMI",
           "lineAr": "باردة.",
           "lineEn": "Cold.",
@@ -1094,7 +1094,7 @@
         },
         {
           "beatNumber": 5,
-          "atSeconds": 20.5,
+          "atSeconds": 21.9,
           "speakerId": "MUZN",
           "lineAr": "في صفحة بعدها. مفيش غير رقم. تسعة. مكرر.",
           "lineEn": "There's a page after it. It's just a number. Nine. Over and over.",
@@ -1106,7 +1106,7 @@
         },
         {
           "beatNumber": 6,
-          "atSeconds": 26.0,
+          "atSeconds": 27.6,
           "speakerId": "ANCHOR",
           "lineAr": "تسعة دي محطة الطلمبات عند السد. بتشغّل خط التبريد لنص المحافظة.",
           "lineEn": "Nine is the pump station at the dam. It runs the cold line for half the province.",
@@ -1118,7 +1118,7 @@
         },
         {
           "beatNumber": 7,
-          "atSeconds": 33.1,
+          "atSeconds": 35.4,
           "speakerId": "MUZN",
           "lineAr": "يبقى الإجابة كانت في تلاجة.",
           "lineEn": "So the answer was in a freezer.",
@@ -1130,7 +1130,7 @@
         },
         {
           "beatNumber": 8,
-          "atSeconds": 36.3,
+          "atSeconds": 38.6,
           "speakerId": "RAMI",
           "lineAr": "الإجابة دايمًا في مكان غبي.",
           "lineEn": "The answer's always somewhere stupid.",
@@ -1148,7 +1148,7 @@
       "titleEn": "Sarmad",
       "objectiveAr": "",
       "objectiveEn": "Get out before the town wakes",
-      "durationSeconds": 22.9,
+      "durationSeconds": 24.3,
       "beats": [
         {
           "beatNumber": 1,
@@ -1176,7 +1176,7 @@
         },
         {
           "beatNumber": 3,
-          "atSeconds": 5.7,
+          "atSeconds": 5.2,
           "speakerId": "MUZN",
           "lineAr": "مش جايين علينا.",
           "lineEn": "They're not coming at us.",
@@ -1188,7 +1188,7 @@
         },
         {
           "beatNumber": 4,
-          "atSeconds": 8.1,
+          "atSeconds": 7.6,
           "speakerId": "RAMI",
           "lineAr": "عشان إحنا ساكتين. امشي. على مهلك.",
           "lineEn": "Because we're quiet. Walk. Slow.",
@@ -1200,7 +1200,7 @@
         },
         {
           "beatNumber": 5,
-          "atSeconds": 10.5,
+          "atSeconds": 10.7,
           "speakerId": "MUZN",
           "lineAr": "ولو واحد فيهم طلع صوت؟",
           "lineEn": "And if one of them makes a sound?",
@@ -1212,7 +1212,7 @@
         },
         {
           "beatNumber": 6,
-          "atSeconds": 14.1,
+          "atSeconds": 14.3,
           "speakerId": "RAMI",
           "lineAr": "يبقى نجري، ومش نقف نضرب.",
           "lineEn": "Then we run, and we don't stop to shoot.",
@@ -1224,7 +1224,7 @@
         },
         {
           "beatNumber": 7,
-          "atSeconds": 18.1,
+          "atSeconds": 19.6,
           "speakerId": "MUZN",
           "lineAr": "ده أول حاجة قلتها النهاردة وأنا مصدقاها.",
           "lineEn": "That's the first thing you've said today that I believe.",
@@ -1242,7 +1242,7 @@
       "titleEn": "The Dam",
       "objectiveAr": "",
       "objectiveEn": "Reach the pump room",
-      "durationSeconds": 22.5,
+      "durationSeconds": 23.2,
       "beats": [
         {
           "beatNumber": 1,
@@ -1258,7 +1258,7 @@
         },
         {
           "beatNumber": 2,
-          "atSeconds": 5.6,
+          "atSeconds": 6.1,
           "speakerId": "ANCHOR",
           "lineAr": "قيادة الإغاثة. افتح البوابة.",
           "lineEn": "Relief command. Open your gate.",
@@ -1270,7 +1270,7 @@
         },
         {
           "beatNumber": 3,
-          "atSeconds": 8.0,
+          "atSeconds": 8.7,
           "speakerId": "GARRISON",
           "lineAr": "قيادة الإغاثة متأخرة تسع أيام وناقصة أربعين راجل. البوابة تفضل مقفولة.",
           "lineEn": "Relief command is nine days late and forty men short. The gate stays shut.",
@@ -1282,7 +1282,7 @@
         },
         {
           "beatNumber": 4,
-          "atSeconds": 13.9,
+          "atSeconds": 15.2,
           "speakerId": "MUZN",
           "lineAr": "هما فاكرينا هربانين.",
           "lineEn": "They think we're deserters.",
@@ -1294,7 +1294,7 @@
         },
         {
           "beatNumber": 5,
-          "atSeconds": 16.0,
+          "atSeconds": 17.3,
           "speakerId": "RAMI",
           "lineAr": "هما صح.",
           "lineEn": "They're right.",
@@ -1306,7 +1306,7 @@
         },
         {
           "beatNumber": 6,
-          "atSeconds": 18.0,
+          "atSeconds": 18.7,
           "speakerId": "MUZN",
           "lineAr": "ده مش مضحك.",
           "lineEn": "That's not funny.",
@@ -1318,7 +1318,7 @@
         },
         {
           "beatNumber": 7,
-          "atSeconds": 20.0,
+          "atSeconds": 20.3,
           "speakerId": "RAMI",
           "lineAr": "أنا مش بهزر.",
           "lineEn": "I wasn't being funny.",
@@ -1336,7 +1336,7 @@
       "titleEn": "The Dam",
       "objectiveAr": "",
       "objectiveEn": "Hold the pump room",
-      "durationSeconds": 30.7,
+      "durationSeconds": 32.1,
       "beats": [
         {
           "beatNumber": 1,
@@ -1352,7 +1352,7 @@
         },
         {
           "beatNumber": 2,
-          "atSeconds": 2.9,
+          "atSeconds": 3.1,
           "speakerId": "RAMI",
           "lineAr": "أيوه.",
           "lineEn": "Yes.",
@@ -1364,7 +1364,7 @@
         },
         {
           "beatNumber": 3,
-          "atSeconds": 4.9,
+          "atSeconds": 4.0,
           "speakerId": "GARRISON",
           "lineAr": "عارف لو فتحت السد الفرعي بيحصل إيه؟",
           "lineEn": "Do you know what happens if I open the spillway?",
@@ -1376,7 +1376,7 @@
         },
         {
           "beatNumber": 4,
-          "atSeconds": 9.3,
+          "atSeconds": 8.8,
           "speakerId": "RAMI",
           "lineAr": "الوادي بيغرق.",
           "lineEn": "The valley floods.",
@@ -1388,7 +1388,7 @@
         },
         {
           "beatNumber": 5,
-          "atSeconds": 11.3,
+          "atSeconds": 10.8,
           "speakerId": "GARRISON",
           "lineAr": "الوادي مليان منهم. غرقه بيشتري لسفينتك أسبوع.",
           "lineEn": "The valley is full of them. Flooding it buys your ship a week.",
@@ -1400,7 +1400,7 @@
         },
         {
           "beatNumber": 6,
-          "atSeconds": 16.8,
+          "atSeconds": 16.9,
           "speakerId": "MUZN",
           "lineAr": "وخط التبريد بيموت معاه.",
           "lineEn": "And the cold line dies with it.",
@@ -1412,7 +1412,7 @@
         },
         {
           "beatNumber": 7,
-          "atSeconds": 20.0,
+          "atSeconds": 20.1,
           "speakerId": "GARRISON",
           "lineAr": "يبقى اختار، واختار بصوت عالي، عشان أنا عجوز وتعبان وبختار لوحدي من تسع أيام.",
           "lineEn": "So choose, and choose out loud, because I'm old and I'm tired and I've been choosing alone for nine days.",
@@ -1424,7 +1424,7 @@
         },
         {
           "beatNumber": 8,
-          "atSeconds": 28.2,
+          "atSeconds": 29.2,
           "speakerId": "RAMI",
           "lineAr": "يبقى نختار سوا.",
           "lineEn": "Then we choose together.",
@@ -1442,7 +1442,7 @@
       "titleEn": "The Dam",
       "objectiveAr": "",
       "objectiveEn": "Get to the bridge",
-      "durationSeconds": 28.3,
+      "durationSeconds": 28.4,
       "beats": [
         {
           "beatNumber": 1,
@@ -1458,7 +1458,7 @@
         },
         {
           "beatNumber": 2,
-          "atSeconds": 4.8,
+          "atSeconds": 4.9,
           "speakerId": "ANCHOR",
           "lineAr": "الكوبري في أربع دقايق وإلا السفينة تمشي من غير الدكتور.",
           "lineEn": "Bridge in four minutes or the ship sails without the doctor.",
@@ -1470,7 +1470,7 @@
         },
         {
           "beatNumber": 3,
-          "atSeconds": 9.6,
+          "atSeconds": 10.1,
           "speakerId": "RAMI",
           "lineAr": "وعيلتي؟",
           "lineEn": "And my family?",
@@ -1482,7 +1482,7 @@
         },
         {
           "beatNumber": 4,
-          "atSeconds": 11.6,
+          "atSeconds": 12.1,
           "speakerId": "ANCHOR",
           "lineAr": "مكان عيلتك هو الدكتور. قلتاها مرة ومش هقولها تاني.",
           "lineEn": "The family's berth is the doctor. I've said it once and I won't say it again.",
@@ -1494,7 +1494,7 @@
         },
         {
           "beatNumber": 5,
-          "atSeconds": 18.2,
+          "atSeconds": 19.5,
           "speakerId": "MUZN",
           "lineAr": "هو عارف.",
           "lineEn": "He knows.",
@@ -1506,7 +1506,7 @@
         },
         {
           "beatNumber": 6,
-          "atSeconds": 20.2,
+          "atSeconds": 20.7,
           "speakerId": "ANCHOR",
           "lineAr": "كويس. يبقى اجري.",
           "lineEn": "Good. Then run.",
@@ -1518,7 +1518,7 @@
         },
         {
           "beatNumber": 7,
-          "atSeconds": 22.2,
+          "atSeconds": 22.5,
           "speakerId": "MUZN",
           "lineAr": "بتقولها كأنها مش مكلفاها حاجة.",
           "lineEn": "She says it like it costs her nothing.",
@@ -1530,7 +1530,7 @@
         },
         {
           "beatNumber": 8,
-          "atSeconds": 25.8,
+          "atSeconds": 26.1,
           "speakerId": "RAMI",
           "lineAr": "يمكن مكلفاها.",
           "lineEn": "Maybe it does.",
@@ -1548,7 +1548,7 @@
       "titleEn": "The Ship",
       "objectiveAr": "",
       "objectiveEn": "Get below to the cold room",
-      "durationSeconds": 24.5,
+      "durationSeconds": 25.5,
       "beats": [
         {
           "beatNumber": 1,
@@ -1576,7 +1576,7 @@
         },
         {
           "beatNumber": 3,
-          "atSeconds": 4.9,
+          "atSeconds": 4.4,
           "speakerId": "MUZN",
           "lineAr": "رامي. جنبك.",
           "lineEn": "Rami. Your side.",
@@ -1588,7 +1588,7 @@
         },
         {
           "beatNumber": 4,
-          "atSeconds": 6.9,
+          "atSeconds": 6.0,
           "speakerId": "RAMI",
           "lineAr": "أنا عارف اللي في جنبي.",
           "lineEn": "I know what's on my side.",
@@ -1600,7 +1600,7 @@
         },
         {
           "beatNumber": 5,
-          "atSeconds": 9.7,
+          "atSeconds": 9.6,
           "speakerId": "MUZN",
           "lineAr": "يبقى سيبيني أنزّله.",
           "lineEn": "Then let me get him below.",
@@ -1612,7 +1612,7 @@
         },
         {
           "beatNumber": 6,
-          "atSeconds": 12.5,
+          "atSeconds": 12.4,
           "speakerId": "RAMI",
           "lineAr": "مش دلوقتي.",
           "lineEn": "Not yet.",
@@ -1624,7 +1624,7 @@
         },
         {
           "beatNumber": 7,
-          "atSeconds": 14.5,
+          "atSeconds": 13.9,
           "speakerId": "MUZN",
           "lineAr": "ليه لأ؟",
           "lineEn": "Why not?",
@@ -1636,7 +1636,7 @@
         },
         {
           "beatNumber": 8,
-          "atSeconds": 16.5,
+          "atSeconds": 15.1,
           "speakerId": "RAMI",
           "lineAr": "عشان لو دويتهولك دلوقتي، هيسيبوك تعدي وهيبطلوا يبصوا عليّا.",
           "lineEn": "Because if I hand it to you now, they'll let you through and they'll stop looking at me.",
@@ -1654,7 +1654,7 @@
       "titleEn": "The Ship",
       "objectiveAr": "",
       "objectiveEn": "Hold the corridor",
-      "durationSeconds": 33.8,
+      "durationSeconds": 37.4,
       "beats": [
         {
           "beatNumber": 1,
@@ -1670,7 +1670,7 @@
         },
         {
           "beatNumber": 2,
-          "atSeconds": 6.0,
+          "atSeconds": 6.6,
           "speakerId": "RAMI",
           "lineAr": "الأدوار فيها عيلتي.",
           "lineEn": "The decks have my family on them.",
@@ -1682,7 +1682,7 @@
         },
         {
           "beatNumber": 3,
-          "atSeconds": 9.2,
+          "atSeconds": 10.7,
           "speakerId": "ANCHOR",
           "lineAr": "الأدوار فيها ألف ومية واحد، وواحد فيهم متعوّض. إنت.",
           "lineEn": "The decks have eleven hundred people on them, and one of them is bitten. You.",
@@ -1694,7 +1694,7 @@
         },
         {
           "beatNumber": 4,
-          "atSeconds": 15.5,
+          "atSeconds": 17.7,
           "speakerId": "MUZN",
           "lineAr": "ده صح؟",
           "lineEn": "Is that true?",
@@ -1706,7 +1706,7 @@
         },
         {
           "beatNumber": 5,
-          "atSeconds": 17.5,
+          "atSeconds": 19.3,
           "speakerId": "RAMI",
           "lineAr": "دي عضة. وأنا لسه بتكلم.",
           "lineEn": "It's a bite. I'm still talking.",
@@ -1718,7 +1718,7 @@
         },
         {
           "beatNumber": 6,
-          "atSeconds": 20.3,
+          "atSeconds": 22.9,
           "speakerId": "ANCHOR",
           "lineAr": "عندك أربع دقايق قبل ما أضطر أقول للقبطان اللي أنا عارفه.",
           "lineEn": "You have four minutes before I have to tell the captain what I know.",
@@ -1730,7 +1730,7 @@
         },
         {
           "beatNumber": 7,
-          "atSeconds": 26.2,
+          "atSeconds": 29.4,
           "speakerId": "MUZN",
           "lineAr": "يبقى متقولوش.",
           "lineEn": "Then don't tell him.",
@@ -1742,7 +1742,7 @@
         },
         {
           "beatNumber": 8,
-          "atSeconds": 28.2,
+          "atSeconds": 31.5,
           "speakerId": "ANCHOR",
           "lineAr": "أنا مش بسألك. أنا بقولك اللي لازم أعمله.",
           "lineEn": "I'm not asking you. I'm telling you what I have to do.",
@@ -1760,7 +1760,7 @@
       "titleEn": "The Ship",
       "objectiveAr": "",
       "objectiveEn": "Get to the deck",
-      "durationSeconds": 34.6,
+      "durationSeconds": 36.4,
       "beats": [
         {
           "beatNumber": 1,
@@ -1788,7 +1788,7 @@
         },
         {
           "beatNumber": 3,
-          "atSeconds": 6.1,
+          "atSeconds": 5.1,
           "speakerId": "MUZN",
           "lineAr": "إنت طلّعته من البربخ ده. دوري، وإنت عندك عيلة على السطح ده.",
           "lineEn": "You got him out of that culvert. It's my turn, and you've got a family up on that deck.",
@@ -1800,7 +1800,7 @@
         },
         {
           "beatNumber": 4,
-          "atSeconds": 13.9,
+          "atSeconds": 13.1,
           "speakerId": "RAMI",
           "lineAr": "لو الباب مقفول،",
           "lineEn": "If the door's shut, then what?",
@@ -1812,7 +1812,7 @@
         },
         {
           "beatNumber": 5,
-          "atSeconds": 16.7,
+          "atSeconds": 16.8,
           "speakerId": "MUZN",
           "lineAr": "يبقى أكون في الناحية التانية منه. روح.",
           "lineEn": "Then I'll be on the other side of it. Go.",
@@ -1824,7 +1824,7 @@
         },
         {
           "beatNumber": 6,
-          "atSeconds": 21.0,
+          "atSeconds": 21.2,
           "speakerId": "ANCHOR",
           "lineAr": "رامي. مهما يحصل في الدقيقة الجاية، عايزك تسمعني بقول ده. إنت عملت الشغل.",
           "lineEn": "Rami. Whatever happens in the next minute, I want you to hear me say this. You did the work.",
@@ -1836,7 +1836,7 @@
         },
         {
           "beatNumber": 7,
-          "atSeconds": 28.8,
+          "atSeconds": 29.9,
           "speakerId": "RAMI",
           "lineAr": "ده مش اللي طلبته.",
           "lineEn": "That's not what I asked for.",
@@ -1848,7 +1848,7 @@
         },
         {
           "beatNumber": 8,
-          "atSeconds": 31.7,
+          "atSeconds": 33.5,
           "speakerId": "ANCHOR",
           "lineAr": "لأ. ده اللي عندي.",
           "lineEn": "No. It's what I've got.",
@@ -1866,7 +1866,7 @@
       "titleEn": "The Way Out",
       "objectiveAr": "",
       "objectiveEn": "Get to the cordon",
-      "durationSeconds": 22.9,
+      "durationSeconds": 21.1,
       "beats": [
         {
           "beatNumber": 1,
@@ -1882,7 +1882,7 @@
         },
         {
           "beatNumber": 2,
-          "atSeconds": 2.9,
+          "atSeconds": 3.1,
           "speakerId": "MUZN",
           "lineAr": "مش هتبطّل.",
           "lineEn": "She's not going to stop.",
@@ -1894,7 +1894,7 @@
         },
         {
           "beatNumber": 3,
-          "atSeconds": 5.3,
+          "atSeconds": 5.5,
           "speakerId": "RAMI",
           "lineAr": "سيبها تتكلم.",
           "lineEn": "Let her talk.",
@@ -1906,7 +1906,7 @@
         },
         {
           "beatNumber": 4,
-          "atSeconds": 7.3,
+          "atSeconds": 7.5,
           "speakerId": "ANCHOR",
           "lineAr": "السفينة بتمشي الفجر. لو مش على الرصيف، المكان بيروح لحد تاني.",
           "lineEn": "The ship sails at dawn. If you're not on the quay, the berth goes to somebody else.",
@@ -1918,7 +1918,7 @@
         },
         {
           "beatNumber": 5,
-          "atSeconds": 14.4,
+          "atSeconds": 15.3,
           "speakerId": "RAMI",
           "lineAr": "أنكور.",
           "lineEn": "Anchor.",
@@ -1930,7 +1930,7 @@
         },
         {
           "beatNumber": 6,
-          "atSeconds": 16.4,
+          "atSeconds": 16.3,
           "speakerId": "ANCHOR",
           "lineAr": "اتفضل. انتهى.",
           "lineEn": "Go ahead. Over.",
@@ -1942,7 +1942,7 @@
         },
         {
           "beatNumber": 7,
-          "atSeconds": 18.4,
+          "atSeconds": 18.0,
           "speakerId": "RAMI",
           "lineAr": "إحنا مش جايين.",
           "lineEn": "We're not coming.",
@@ -1954,7 +1954,7 @@
         },
         {
           "beatNumber": 8,
-          "atSeconds": 20.4,
+          "atSeconds": 20.0,
           "speakerId": "MUZN",
           "lineAr": "رامي.",
           "lineEn": "Rami.",
@@ -1972,7 +1972,7 @@
       "titleEn": "The Way Out",
       "objectiveAr": "",
       "objectiveEn": "Break the cordon",
-      "durationSeconds": 19.8,
+      "durationSeconds": 18.1,
       "beats": [
         {
           "beatNumber": 1,
@@ -2012,7 +2012,7 @@
         },
         {
           "beatNumber": 4,
-          "atSeconds": 8.1,
+          "atSeconds": 6.9,
           "speakerId": "RAMI",
           "lineAr": "هناك. الأتوبيس.",
           "lineEn": "There. The bus.",
@@ -2024,7 +2024,7 @@
         },
         {
           "beatNumber": 5,
-          "atSeconds": 10.1,
+          "atSeconds": 9.0,
           "speakerId": "MUZN",
           "lineAr": "دي مش فتحة، دي حيطة.",
           "lineEn": "That's not a gap, that's a wall.",
@@ -2036,7 +2036,7 @@
         },
         {
           "beatNumber": 6,
-          "atSeconds": 13.3,
+          "atSeconds": 12.2,
           "speakerId": "RAMI",
           "lineAr": "دي فتحة. اتحركي.",
           "lineEn": "It's a gap. Move.",
@@ -2048,7 +2048,7 @@
         },
         {
           "beatNumber": 7,
-          "atSeconds": 15.3,
+          "atSeconds": 14.7,
           "speakerId": "MUZN",
           "lineAr": "رامي. كام واحد.",
           "lineEn": "Rami. How many.",
@@ -2060,7 +2060,7 @@
         },
         {
           "beatNumber": 8,
-          "atSeconds": 17.3,
+          "atSeconds": 16.3,
           "speakerId": "RAMI",
           "lineAr": "اتناشر. يمكن.",
           "lineEn": "Twelve. Maybe.",
@@ -2078,7 +2078,7 @@
       "titleEn": "The Way Out",
       "objectiveAr": "",
       "objectiveEn": "Get through the gap",
-      "durationSeconds": 21.0,
+      "durationSeconds": 20.7,
       "beats": [
         {
           "beatNumber": 1,
@@ -2094,7 +2094,7 @@
         },
         {
           "beatNumber": 2,
-          "atSeconds": 2.5,
+          "atSeconds": 2.1,
           "speakerId": "RAMI",
           "lineAr": "فوق. على الأتوبيس.",
           "lineEn": "Up. On the bus.",
@@ -2106,7 +2106,7 @@
         },
         {
           "beatNumber": 3,
-          "atSeconds": 4.5,
+          "atSeconds": 4.7,
           "speakerId": "MUZN",
           "lineAr": "رامي. الباب.",
           "lineEn": "Rami. The door.",
@@ -2118,7 +2118,7 @@
         },
         {
           "beatNumber": 4,
-          "atSeconds": 6.5,
+          "atSeconds": 6.3,
           "speakerId": "RAMI",
           "lineAr": "شايفه.",
           "lineEn": "I see it.",
@@ -2130,7 +2130,7 @@
         },
         {
           "beatNumber": 5,
-          "atSeconds": 8.5,
+          "atSeconds": 8.3,
           "speakerId": "MAN",
           "lineAr": "مين بره.",
           "lineEn": "Who's out there.",
@@ -2142,7 +2142,7 @@
         },
         {
           "beatNumber": 6,
-          "atSeconds": 10.5,
+          "atSeconds": 10.0,
           "speakerId": "RAMI",
           "lineAr": "افتح.",
           "lineEn": "Open it.",
@@ -2154,7 +2154,7 @@
         },
         {
           "beatNumber": 7,
-          "atSeconds": 12.5,
+          "atSeconds": 11.5,
           "speakerId": "MAN",
           "lineAr": "إحنا اتنين. أختي مش بتجري.",
           "lineEn": "There's two of us. My sister can't run.",
@@ -2166,7 +2166,7 @@
         },
         {
           "beatNumber": 8,
-          "atSeconds": 16.1,
+          "atSeconds": 15.4,
           "speakerId": "RAMI",
           "lineAr": "يبقى تمشي. افتح.",
           "lineEn": "Then she walks. Open it.",
@@ -2178,7 +2178,7 @@
         },
         {
           "beatNumber": 9,
-          "atSeconds": 18.5,
+          "atSeconds": 18.4,
           "speakerId": "",
           "lineAr": "",
           "lineEn": "",
@@ -2196,7 +2196,7 @@
       "titleEn": "The Culvert",
       "objectiveAr": "",
       "objectiveEn": "Get them down the road",
-      "durationSeconds": 30.3,
+      "durationSeconds": 34.8,
       "beats": [
         {
           "beatNumber": 1,
@@ -2212,7 +2212,7 @@
         },
         {
           "beatNumber": 2,
-          "atSeconds": 5.6,
+          "atSeconds": 5.7,
           "speakerId": "RAMI",
           "lineAr": "هو الطريق اللي دخلنا منه.",
           "lineEn": "It's the way we came in.",
@@ -2224,7 +2224,7 @@
         },
         {
           "beatNumber": 3,
-          "atSeconds": 8.4,
+          "atSeconds": 9.4,
           "speakerId": "MAN",
           "lineAr": "مش هنرجع. مفيش حاجة هناك.",
           "lineEn": "We can't go back. There's nothing back there.",
@@ -2236,7 +2236,7 @@
         },
         {
           "beatNumber": 4,
-          "atSeconds": 12.0,
+          "atSeconds": 13.3,
           "speakerId": "RAMI",
           "lineAr": "ومفيش حاجة قدامنا كمان، بس قدامنا أقرب للماية.",
           "lineEn": "There's nothing forward either, but forward is closer to the water.",
@@ -2248,7 +2248,7 @@
         },
         {
           "beatNumber": 5,
-          "atSeconds": 16.7,
+          "atSeconds": 19.6,
           "speakerId": "MAN",
           "lineAr": "أختي محتاجة تقعد.",
           "lineEn": "My sister needs to sit down.",
@@ -2260,7 +2260,7 @@
         },
         {
           "beatNumber": 6,
-          "atSeconds": 19.5,
+          "atSeconds": 22.6,
           "speakerId": "MUZN",
           "lineAr": "رامي. البربخ. في نور جواه.",
           "lineEn": "Rami. The culvert. There's a light in it.",
@@ -2272,7 +2272,7 @@
         },
         {
           "beatNumber": 7,
-          "atSeconds": 23.1,
+          "atSeconds": 26.2,
           "speakerId": "RAMI",
           "lineAr": "يبقى في حد عايش هناك، وإحنا محتاجين عايش.",
           "lineEn": "Then somebody's alive down there, and alive is what we need.",
@@ -2284,7 +2284,7 @@
         },
         {
           "beatNumber": 8,
-          "atSeconds": 27.8,
+          "atSeconds": 32.5,
           "speakerId": "",
           "lineAr": "",
           "lineEn": "",
@@ -2302,7 +2302,7 @@
       "titleEn": "The Culvert",
       "objectiveAr": "",
       "objectiveEn": "Hold the culvert while it opens",
-      "durationSeconds": 25.0,
+      "durationSeconds": 28.7,
       "beats": [
         {
           "beatNumber": 1,
@@ -2330,7 +2330,7 @@
         },
         {
           "beatNumber": 3,
-          "atSeconds": 7.7,
+          "atSeconds": 9.1,
           "speakerId": "MAN",
           "lineAr": "دكتور؟ أنا. من السوق.",
           "lineEn": "Doctor? It's me. From the market.",
@@ -2342,7 +2342,7 @@
         },
         {
           "beatNumber": 4,
-          "atSeconds": 10.5,
+          "atSeconds": 12.1,
           "speakerId": "SARRAF",
           "lineAr": "امشوا. كلكم، امشوا.",
           "lineEn": "Go away. All of you, go away.",
@@ -2354,7 +2354,7 @@
         },
         {
           "beatNumber": 5,
-          "atSeconds": 13.7,
+          "atSeconds": 15.6,
           "speakerId": "RAMI",
           "lineAr": "دكتور. إحنا مش القافلة.",
           "lineEn": "Doctor. We're not the convoy.",
@@ -2366,7 +2366,7 @@
         },
         {
           "beatNumber": 6,
-          "atSeconds": 16.1,
+          "atSeconds": 18.7,
           "speakerId": "SARRAF",
           "lineAr": "ده نفس اللي القافلة قالته.",
           "lineEn": "That's what the convoy said.",
@@ -2378,7 +2378,7 @@
         },
         {
           "beatNumber": 7,
-          "atSeconds": 18.5,
+          "atSeconds": 21.2,
           "speakerId": "MUZN",
           "lineAr": "رامي. الطريق ورانا.",
           "lineEn": "Rami. The road behind us.",
@@ -2390,7 +2390,7 @@
         },
         {
           "beatNumber": 8,
-          "atSeconds": 20.9,
+          "atSeconds": 23.7,
           "speakerId": "RAMI",
           "lineAr": "افتح، وإلا هيفتحوه هما.",
           "lineEn": "Open it, or they'll open it for you.",
@@ -2408,7 +2408,7 @@
       "titleEn": "The Culvert",
       "objectiveAr": "",
       "objectiveEn": "Get him out, then make the call",
-      "durationSeconds": 48.0,
+      "durationSeconds": 56.0,
       "beats": [
         {
           "beatNumber": 1,
@@ -2424,7 +2424,7 @@
         },
         {
           "beatNumber": 2,
-          "atSeconds": 3.7,
+          "atSeconds": 4.0,
           "speakerId": "RAMI",
           "lineAr": "يبقى تمشي على مهلك.",
           "lineEn": "Then you walk slow.",
@@ -2436,7 +2436,7 @@
         },
         {
           "beatNumber": 3,
-          "atSeconds": 5.7,
+          "atSeconds": 6.5,
           "speakerId": "MUZN",
           "lineAr": "رامي. معاه ولا حاجة. مفيش ماية، مفيش شنطة، ولا حاجة.",
           "lineEn": "Rami. He's got nothing. No water, no bag, nothing.",
@@ -2448,7 +2448,7 @@
         },
         {
           "beatNumber": 4,
-          "atSeconds": 9.7,
+          "atSeconds": 10.5,
           "speakerId": "SARRAF",
           "lineAr": "خدوا كل حاجة. عشان كده أنا عايش.",
           "lineEn": "They took everything. That's why I'm alive.",
@@ -2460,7 +2460,7 @@
         },
         {
           "beatNumber": 5,
-          "atSeconds": 12.9,
+          "atSeconds": 14.0,
           "speakerId": "RAMI",
           "lineAr": "مين خدها؟",
           "lineEn": "Who took it?",
@@ -2472,7 +2472,7 @@
         },
         {
           "beatNumber": 6,
-          "atSeconds": 14.9,
+          "atSeconds": 16.0,
           "speakerId": "SARRAF",
           "lineAr": "القافلة. وهيرجعوا للباقي لما يعرفوا هما سابوا إيه.",
           "lineEn": "The convoy. And they'll come back for the rest when they work out what they left.",
@@ -2484,7 +2484,7 @@
         },
         {
           "beatNumber": 7,
-          "atSeconds": 21.5,
+          "atSeconds": 23.4,
           "speakerId": "MUZN",
           "lineAr": "هنوديه فين.",
           "lineEn": "Where are we taking him.",
@@ -2496,7 +2496,7 @@
         },
         {
           "beatNumber": 8,
-          "atSeconds": 24.0,
+          "atSeconds": 25.8,
           "speakerId": "RAMI",
           "lineAr": "مش عارف.",
           "lineEn": "Nowhere yet.",
@@ -2508,7 +2508,7 @@
         },
         {
           "beatNumber": 9,
-          "atSeconds": 26.0,
+          "atSeconds": 27.3,
           "speakerId": "RAMI",
           "lineAr": "أنكور. أنكور، أنا رامي. تسمعيني؟ انتهى.",
           "lineEn": "Anchor. Anchor, this is Rami. Do you read. Over.",
@@ -2520,7 +2520,7 @@
         },
         {
           "beatNumber": 10,
-          "atSeconds": 29.9,
+          "atSeconds": 32.5,
           "speakerId": "ANCHOR",
           "lineAr": "رامي. سامعك. اتفضل. انتهى.",
           "lineEn": "Rami. I read you. Go ahead. Over.",
@@ -2532,7 +2532,7 @@
         },
         {
           "beatNumber": 11,
-          "atSeconds": 33.1,
+          "atSeconds": 36.0,
           "speakerId": "RAMI",
           "lineAr": "معايا الدكتور طالع من الوادي. اللي ناسكم بيدوروا عليه. عايزينه؟ عيلتي تفضل على السفينة والناس اللي معايا يركبوا معايا. كلهم. انتهى.",
           "lineEn": "I've got the doctor out of the wadi. The one your people have been looking for. You want him, my family stays on the ship and the people with me walk on. All of them. Over.",

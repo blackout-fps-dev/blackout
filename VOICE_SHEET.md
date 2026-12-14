@@ -86,40 +86,40 @@ There are no crowd lines and no lines for anybody outside the six.
 
 | key | speaker | line | direction |
 |---|---|---|---|
-| `31_01_muzn` | MUZN | There's a light down there. In the culvert, under the road. | clipped, quick, alert |
-| `31_02_rami` | RAMI | A light or a fire. | flat, tired, low |
-| `31_03_muzn` | MUZN | It's a light. It's moving. Somebody's holding it. | clipped, quick, alert |
-| `31_04_rami` | RAMI | Then somebody's alive down there, which means they've been down there a while. | flat, tired, low |
-| `31_05_muzn` | MUZN | It's wired shut. From the inside, look at it. Who wires themselves in? | clipped, quick, alert |
-| `31_06_rami` | RAMI | Somebody who doesn't want to be found. Hey. We're not going to hurt you. | flat, tired, low |
-| `31_07_sarraf` | SARRAF | Go away. Please. Just go away. | older man, dry and exhausted |
-| `31_08_rami` | RAMI | We're not the convoy. Open it. | flat, tired, low |
+| `31_01_muzn` | MUZN | There's a light down there, under the road. In the culvert, where the water comes through. | clipped, quick, alert |
+| `31_02_rami` | RAMI | Is it moving. | flat, tired, low |
+| `31_03_muzn` | MUZN | It's moving. Somebody's holding it. Somebody's sat down there holding a light. | clipped, quick, alert |
+| `31_04_rami` | RAMI | Then somebody's alive, and if somebody's alive down there they've been down there long enough to be careful about it. | flat, tired, low |
+| `31_05_muzn` | MUZN | The mouth's wired shut. From the inside. Look at it, he's wired himself in. | clipped, quick, alert |
+| `31_06_rami` | RAMI | Because he doesn't want anything coming in after him. Hey. We're not going to hurt you. | flat, tired, low |
+| `31_07_sarraf` | SARRAF | Go away. Please. Whatever you want, go and want it somewhere else. | older man, dry and exhausted |
+| `31_08_rami` | RAMI | We're not the convoy. Open the wire. | flat, tired, low |
 
 ## Stage 32: Wadi al-Ramad
 
 | key | speaker | line | direction |
 |---|---|---|---|
-| `32_01_muzn` | MUZN | He's not opening it. He's sat back down. | clipped, quick, alert |
-| `32_02_rami` | RAMI | Doctor. Your name's on the door of the clinic in Sarmad, so either you're the doctor or you're a man who stole his door. | flat, tired, low |
+| `32_01_muzn` | MUZN | He's stopped answering. He's sat back down and he's got his hands over his head. | clipped, quick, alert |
+| `32_02_rami` | RAMI | Doctor. Your name's on the door of the clinic in Sarmad, so either you're the doctor or you're the man who stole his door. | flat, tired, low |
 | `32_03_sarraf` | SARRAF | I'm the doctor. And the clinic is empty, and the town is quiet, and you should not have come here. | older man, dry and exhausted |
-| `32_04_muzn` | MUZN | He's shaking. Rami, he's shaking. I don't think he's eaten in days. | clipped, quick, alert |
-| `32_05_rami` | RAMI | How long have you been in there? | flat, tired, low |
-| `32_06_sarraf` | SARRAF | Four days. Five. The convoy came on the Tuesday, they took everything, and they left me the road. | older man, dry and exhausted |
-| `32_07_muzn` | MUZN | What did they take? | clipped, quick, alert |
-| `32_08_sarraf` | SARRAF | Everything that was cold. | older man, dry and exhausted |
+| `32_04_muzn` | MUZN | Rami, he's shaking. Look at his hands. He's shaking and I don't think he's eaten in days. | clipped, quick, alert |
+| `32_05_rami` | RAMI | How long have you been in there. | flat, tired, low |
+| `32_06_sarraf` | SARRAF | Four days. Five. The convoy came on the Tuesday morning, they took everything that was cold, and then they left me the road. | older man, dry and exhausted |
+| `32_07_muzn` | MUZN | What did they take. | clipped, quick, alert |
+| `32_08_sarraf` | SARRAF | Everything that was cold. I've said it twice now, so say something back to me. | older man, dry and exhausted |
 
 ## Stage 33: Wadi al-Ramad
 
 | key | speaker | line | direction |
 |---|---|---|---|
-| `33_01_muzn` | MUZN | Can you walk? | clipped, quick, alert |
-| `33_02_sarraf` | SARRAF | I can walk. I can't walk far. | older man, dry and exhausted |
+| `33_01_muzn` | MUZN | Can you walk. | clipped, quick, alert |
+| `33_02_sarraf` | SARRAF | I can walk. I can't walk far, and I can't walk fast, and I'd rather you knew that before we start. | older man, dry and exhausted |
 | `33_03_rami` | RAMI | Then we walk slow. The path up, that's the only way off this road. | flat, tired, low |
-| `33_04_sarraf` | SARRAF | You're going up to the ridge. There's a gun on the ridge. | older man, dry and exhausted |
+| `33_04_sarraf` | SARRAF | You're going up to the ridge. There's a gun on the ridge, and it's been up there since before the convoy came. | older man, dry and exhausted |
 | `33_05_muzn` | MUZN | We know about the gun. | clipped, quick, alert |
-| `33_06_sarraf` | SARRAF | No, you don't understand. The gun isn't for us. It's for the road. They put it there to close the road behind them. | older man, dry and exhausted |
+| `33_06_sarraf` | SARRAF | No. You don't understand what I'm telling you. The gun isn't for us, it's for the road. They put it there to close the road behind them, and if it's still up there then the men who put it there are still down here. | older man, dry and exhausted |
 | `33_07_rami` | RAMI | Then we go up quiet and we take it from them, or we go up quiet and we don't. | flat, tired, low |
-| `33_08_sarraf` | SARRAF | You're not listening to me. If the gun is still up there, the convoy is still here. | older man, dry and exhausted |
+| `33_08_sarraf` | SARRAF | You're not listening to me. If that gun is still on the ridge, the convoy is still here. | older man, dry and exhausted |
 
 ## Stage 41: Sarmad
 
