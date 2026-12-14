@@ -983,41 +983,35 @@ public static class ShotCapture
         game.CapInput(false, false, 0f, false);
         Debug.Log("SHOTS: walk wrote " + written + " frames at " + FPS + " fps on " + Level.Name);
 
-        // FOUR STILLS, TWO WEAPONS, TWO POSES. The report from the phone is that the weapon is missing and
-        // that it grows when he aims. Both are answered by a picture and by the drawn size in metres at each
-        // pose, from the same build on the same street: pistol hip, pistol aimed, rifle hip, rifle aimed.
-        // The pistol is first because it is the weapon the mission opens with.
-        string[] wname = { "pistol", "rifle" };
-        int[] widx = { 1, 0 };
-        for (int wi = 0; wi < 2; wi++)
+        // FOUR STILLS OF THE RIFLE IN THE STREET, because that is how he wants to see it: the weapon and
+        // the grip inside the map, from the gameplay camera, not against the lab's grey wall. Hip, aimed,
+        // the moment of firing with the kick in it, and the weapon back at centre afterwards.
+        string[] tags = { "rifle hip", "rifle ads", "rifle fire", "rifle return" };
+        float[] adsAt = { 0f, 1f, 1f, 1f };
+        int[] waitFrames = { 40, 40, 3, 24 };
+        bool[] fireAt = { false, false, true, false };
+        for (int pi = 0; pi < tags.Length; pi++)
         {
-            try { game.CapWeapon(widx[wi]); } catch (System.Exception e) { Debug.LogWarning("SHOTS: weapon " + wname[wi] + " failed " + One(e)); }
-            foreach (var f in Frames(24)) yield return null;
-            for (int pi = 0; pi < 2; pi++)
+            game.CapInput(true, false, adsAt[pi], fireAt[pi]);
+            game.CapPose(game.CapPlayerPos, yaw0, -4f, adsAt[pi]);
+            // long enough for the field of view to settle; the firing frame is deliberately short, because
+            // the point of it is the kick and the kick is gone in a third of a second
+            foreach (var f in Frames(waitFrames[pi])) yield return null;
+            MeasureViewmodel(tags[pi], cam);
+            try
             {
-                float ads = pi == 0 ? 0f : 1f;
-                string tag = wname[wi] + (pi == 0 ? " hip" : " ads");
-                game.CapInput(true, false, ads, false);
-                game.CapPose(game.CapPlayerPos, yaw0, -6f, ads);
-                // LONG ENOUGH FOR THE FIELD OF VIEW TO SETTLE. At 18 frames the aim zoom from the previous
-                // still was still lerping: the rifle's hip still read 50.5 deg where the pistol's hip read
-                // 66.8, so the two poses were not the two states they were meant to be.
-                foreach (var f in Frames(40)) yield return null;
-                MeasureViewmodel(tag, cam);
-                try
-                {
-                    cam.targetTexture = rt;
-                    cam.Render();
-                    RenderTexture.active = rt;
-                    tex.ReadPixels(new Rect(0, 0, CW, CH), 0, 0);
-                    tex.Apply();
-                    cam.targetTexture = null;
-                    RenderTexture.active = null;
-                    File.WriteAllBytes("Shots/walk/" + wname[wi] + (pi == 0 ? "_hip" : "_ads") + ".png", tex.EncodeToPNG());
-                    Debug.Log("SHOTS: " + tag + " still written on " + Level.Name);
-                }
-                catch (System.Exception e) { Debug.LogWarning("SHOTS: " + tag + " still failed " + e.Message); }
+                cam.targetTexture = rt;
+                cam.Render();
+                RenderTexture.active = rt;
+                tex.ReadPixels(new Rect(0, 0, CW, CH), 0, 0);
+                tex.Apply();
+                cam.targetTexture = null;
+                RenderTexture.active = null;
+                File.WriteAllBytes("Shots/walk/" + (pi == 0 ? "rifle_hip" : pi == 1 ? "rifle_ads" : pi == 2 ? "rifle_fire" : "rifle_return") + ".png", tex.EncodeToPNG());
+                Debug.Log("SHOTS: " + tags[pi] + " still written on " + Level.Name);
             }
+            catch (System.Exception e) { Debug.LogWarning("SHOTS: " + tags[pi] + " still failed " + e.Message); }
+            if (fireAt[pi]) game.CapInput(true, false, adsAt[pi], false);
         }
         game.CapInput(false, false, 0f, false);
 

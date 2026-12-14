@@ -1873,6 +1873,9 @@ public class HandsRig : MonoBehaviour
     }
 
     // A SHOT, FROM THE GAME. One call, one kick, and the spring above brings it back.
+    // the game sets this when a round leaves the barrel; the rig consumes it in its own tick, so the shot
+    // and the weapon never write the same transform in the same frame
+    public float KickAmount;
     public void Kick(float amount)
     {
         kickV -= Mathf.Abs(amount) * 6f;

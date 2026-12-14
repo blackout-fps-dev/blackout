@@ -7202,6 +7202,9 @@ public partial class FpsGame : MonoBehaviour
             if (handsGripOverride < 0)
                 handsRig.SetGrip(curW == 4 ? HandsRig.Grip.Knife : (curW == 1 ? HandsRig.Grip.Pistol : HandsRig.Grip.Rifle));
             handsRig.SetAim(ae, ViewmodelK());
+            // THE WEAPON'S OWN KICK. The camera already jumps on a shot; this is the weapon in his hands
+            // answering it, and the rig's spring brings it back to centre by itself.
+            if (handsRig.KickAmount > 0f) { handsRig.Kick(handsRig.KickAmount); handsRig.KickAmount = 0f; }
             // the step phase as 0..1 through one stride, so the walk clip is on his feet. The reload goes in
             // as how far through it we are (-1 when not reloading) so the reload clip runs with the real timer.
             handsRig.DrivePose(dt, bobBlend, stridePhase / (Mathf.PI * 2f), rp01, sprintT);
@@ -8237,6 +8240,7 @@ public partial class FpsGame : MonoBehaviour
     {
         var w = wpns[curW];
         fireCd = w.cd; shotIdx++; recoilIdxT = 0.2f; recoilVis += 0.5f * Look.Recoil;
+        if (handsRig != null) handsRig.KickAmount = 1f;   // the weapon answers the shot
         PlayFx(cHit, 1.15f);
         Vector3 origin = cam.position + cam.forward * 0.35f;
         RaycastHit hit;
