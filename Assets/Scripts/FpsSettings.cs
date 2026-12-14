@@ -35,6 +35,10 @@ public static class FpsSettings
     public static bool viewDirty;                        // a preset moved the view distance, the camera applies it
     public static float footsteps = 1f;
     public static int bloom = 1;            // 0 off, 1 low, 2 high
+    // the HDR tier, its own control and not a side effect of the preset: 0 off (LDR, no bloom),
+    // 1 medium (HDR target, ACES, half-res bloom), 2 high (full-res bloom, five iterations).
+    // Medium is the default because he asked for HDR; Off is what he switches to if the frames drop.
+    public static int hdr = 1;
     public static int weaponAnim = 0;       // 0 FAST (shipped movement), 1 IDEAL (the authored pair, when it is in the build)
     public static bool grade = true;        // tonemap + colour grading
     public static int nativeW, nativeH;
@@ -110,6 +114,7 @@ public static class FpsSettings
         hudOffX = PlayerPrefs.GetFloat("hudOffX", 0f); hudOffY = PlayerPrefs.GetFloat("hudOffY", 0f);
         viewDist = PlayerPrefs.GetFloat("viewDist", 120f); footsteps = PlayerPrefs.GetFloat("footsteps", 1f);
         bloom = PlayerPrefs.GetInt("bloom", 1); grade = PlayerPrefs.GetInt("grade", 1) == 1;
+        hdr = Mathf.Clamp(PlayerPrefs.GetInt("hdr", 1), 0, 2);
         DetectDisplay();
     }
 
@@ -138,6 +143,7 @@ public static class FpsSettings
         PlayerPrefs.SetFloat("hudOffX", hudOffX); PlayerPrefs.SetFloat("hudOffY", hudOffY);
         PlayerPrefs.SetFloat("viewDist", viewDist); PlayerPrefs.SetFloat("footsteps", footsteps);
         PlayerPrefs.SetInt("bloom", bloom); PlayerPrefs.SetInt("grade", grade ? 1 : 0);
+        PlayerPrefs.SetInt("hdr", hdr);
         PlayerPrefs.Save();
     }
 
@@ -186,7 +192,7 @@ public static class FpsSettings
         colorblind = 0; subtitles = 1; vibration = 1; language = 0; subtitleLang = 0;
         fontScale = 1f; contrast = 1f; adsSens = 1f; touchSens = 1f; fov = 65f; brightness = 1f;
         invertY = false; showHitDir = true; perfMode = 1; sens = 1f; hud = 1f;
-        hudLayout = 0; hudStyle = 0; motionFeel = 0; hudOffX = 0f; hudOffY = 0f; viewDist = 120f; footsteps = 1f; bloom = 1; grade = true;
+        hudLayout = 0; hudStyle = 0; motionFeel = 0; hudOffX = 0f; hudOffY = 0f; viewDist = 120f; footsteps = 1f; bloom = 1; grade = true; hdr = 1;
         soldierVoice = 0; SoldierVoice.Apply();
         master = 0.9f; fx = 1f; music = 0.5f; voice = 1f; showFps = true; vignette = true;
         ApplyPreset(2); Apply(); Save();

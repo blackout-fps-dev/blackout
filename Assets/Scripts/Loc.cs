@@ -277,7 +277,7 @@ public static class Loc
         {"HUD SIZE","حجم الواجهة"},{"HUD STYLE","شكل الواجهة"},{"SOLDIER VOICE","صوت الجندي"},{"BOY","ولد"},{"GIRL","بنت"},{"KHAT","خط"},{"MINIMAP SIZE","حجم الخريطة"},{"CROSSHAIR","المؤشر"},
         {"COLOUR BLIND MODE","وضع عمى الألوان"},{"FONT SIZE","حجم الخط"},{"INTERFACE CONTRAST","تباين الواجهة"},
         {"SUBTITLES","الترجمة"},{"SUBTITLE LANGUAGE","لغة الترجمة"},{"RESET TO DEFAULTS","إعادة الضبط"},
-        {"RUN 8 SECOND TEST","اختبار ٨ ثوان"},{"BLOOM","توهج الإضاءة"},{"COLOR GRADE","تدريج الألوان"},{"measuring...","بيقس..."},{"avg","متوسط"},{"lowest","أقل"},
+        {"RUN 8 SECOND TEST","اختبار ٨ ثوان"},{"HDR","مدى الإضاءة HDR"},{"BLOOM","توهج الإضاءة"},{"COLOR GRADE","تدريج الألوان"},{"measuring...","بيقس..."},{"avg","متوسط"},{"lowest","أقل"},
         {"FIRE","نار"},{"AIM","تصويب"},{"JUMP","نطة"},{"CROUCH","جلوس"},
         {"RELOAD","تلقيم"},{"SWAP","تبديل"},{"PAUSE","إيقاف"},{"GRENADE","قنبلة"},{"OPEN","افتح"},
         {"MOVEMENT FEEL","إحساس الحركة"},{"CURRENT","الحالي"},{"NEW","الجديد"}

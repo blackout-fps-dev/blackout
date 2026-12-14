@@ -105,7 +105,14 @@ public static class NightFX
         layer.antialiasingMode = !on ? PostProcessLayer.Antialiasing.None
             : Tier >= 2 ? PostProcessLayer.Antialiasing.SubpixelMorphologicalAntialiasing
                         : PostProcessLayer.Antialiasing.FastApproximateAntialiasing;
-        if (bloom != null) bloom.enabled.Override(on);
+        if (bloom != null)
+        {
+            bloom.enabled.Override(on);
+            // the bloom is the expensive part of the stack, so its cost is the tier's. This package
+            // (post processing 3.4) has no resolution or iteration count on Bloom: the cheap path is
+            // its fast mode, which is the half-resolution pyramid, and the full path is the wide one.
+            bloom.fastMode.Override(Tier < 2);
+        }
         if (cg != null) cg.enabled.Override(on);
         if (vig != null) vig.enabled.Override(on);
         if (grain != null) grain.enabled.Override(on && Tier >= 2);

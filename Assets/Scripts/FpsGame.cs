@@ -270,6 +270,8 @@ public partial class FpsGame : MonoBehaviour
     string error;
     float fpsSmooth = 60f;
     bool ptOn; float ptT, ptSum, ptMin; int ptN;
+    int ptPhase, ptSavedHdr; float[] ptAvg = new float[3];   // the performance test measures the three HDR tiers in turn
+    bool warnedHdrOnce;   // the LDR fallback says so once, not every frame
     GUIStyle sBig, sMid, sSmall;
 
     // The boot used to be one synchronous call: from the first frame until the level, the lighting,
@@ -5873,13 +5875,17 @@ public partial class FpsGame : MonoBehaviour
         // the preset picks the tier of the night stack: low gets none of it, medium and high the
         // middle one, ultra the full one. This is the in-game switch that turns the heavy parts off
         // on a phone that cannot hold them, and the A/B button in the pause menu bypasses it.
-        if (NightFX.Active) NightFX.SetTier(FpsSettings.preset == 0 ? 0 : FpsSettings.preset == 1 ? 1 : 2);
+        // the HDR row owns the stack tier now, not the preset: it is the control he asked for and
+        // the only one that turns the wide range colour on and off without a rebuild
+        if (NightFX.Active) NightFX.SetTier(FpsSettings.hdr);
         // the lamp posts the map just built get real light, not only an emissive head
         StreetLights.Attach();
         // one grade, not two: when the stack is drawing, the game's own pass is switched off entirely
         // instead of being layered under it, which would double the bloom and crush the shadows
         post.enabled = !NightFX.EffectiveOn;
-        post.bloom = FpsSettings.bloom;
+        // off is the cheap path, not a dimmer version of the expensive one: no wide range colour and
+        // no bloom at all, so switching to Off actually buys the frames back
+        post.bloom = FpsSettings.hdr > 0 ? FpsSettings.bloom : 0;
         // the night grade is what tints the whole frame crimson; in daylight it is off and the colour
         // is left alone, which is both what he asked for and one full-screen pass cheaper
         post.grade = DayLight ? false : FpsSettings.grade;
@@ -5891,8 +5897,19 @@ public partial class FpsGame : MonoBehaviour
         Look.SetTierFromPreset(FpsSettings.preset);
         Look.Apply(post);
         var c = cam != null ? cam.GetComponent<Camera>() : null;
-        // HDR costs bandwidth; the two lower presets stay in LDR and keep the cheaper path
-        if (c != null) c.allowHDR = FpsSettings.preset >= 2;
+        // HDR costs bandwidth, so it is a setting and not a constant: off is a real 8-bit path, and
+        // medium/high are the wide range target the bloom and the ACES roll-off are authored for.
+        // The device still has the last word: a phone that cannot make an HDR target stays LDR.
+        if (c != null)
+        {
+            bool can = SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.DefaultHDR);
+            c.allowHDR = FpsSettings.hdr > 0 && can;
+            if (FpsSettings.hdr > 0 && !can && !warnedHdrOnce)
+            {
+                warnedHdrOnce = true;
+                Debug.LogWarning("GFX: no HDR render target on this device, the HDR setting falls back to LDR");
+            }
+        }
     }
 
     // draw distance: the fog closes where the camera stops drawing, so nothing pops in
@@ -8128,7 +8145,7 @@ public partial class FpsGame : MonoBehaviour
         if (!emergencyDone && avgFps < Mathf.Min(24f, target * 0.4f))
         {
             emergencyDone = true;
-            FpsSettings.shadows = 0; FpsSettings.msaa = 0; FpsSettings.bloom = 0; FpsSettings.preset = 1;
+            FpsSettings.shadows = 0; FpsSettings.msaa = 0; FpsSettings.bloom = 0; FpsSettings.hdr = 0; FpsSettings.preset = 1;
             FpsSettings.resScale = AdaptFloor;
             FpsSettings.Apply(); FpsSettings.ApplyResolution(); adaptCool = 4f;
             Debug.Log("PERF: EMERGENCY fps=" + Mathf.RoundToInt(avgFps) + " -> shadows off, msaa 0, bloom off, scale " + AdaptFloor);
@@ -11124,6 +11141,9 @@ public partial class FpsGame : MonoBehaviour
             Row(lx, y, Loc.L("BLOOM")); int blm = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { Loc.L("OFF"), Loc.L("LOW"), Loc.L("HIGH") }, FpsSettings.bloom);
             if (blm != FpsSettings.bloom) { FpsSettings.bloom = blm; ApplyPost(); changed = true; } y += rh * 1.14f;
 
+            Row(lx, y, Loc.L("HDR")); int hd = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { Loc.L("LOW"), Loc.L("MEDIUM"), Loc.L("HIGH") }, FpsSettings.hdr);
+            if (hd != FpsSettings.hdr) { FpsSettings.hdr = hd; ApplyPost(); changed = true; } y += rh * 1.14f;
+
             Row(lx, y, Loc.L("COLOR GRADE")); int grd = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { Loc.L("OFF"), Loc.L("ON") }, FpsSettings.grade ? 1 : 0);
             if ((grd == 1) != FpsSettings.grade) { FpsSettings.grade = grd == 1; ApplyPost(); changed = true; } y += rh * 1.14f;
 
@@ -11180,15 +11200,44 @@ public partial class FpsGame : MonoBehaviour
             y += rh * 1.14f;
 
             Row(lx, y, Loc.L("PERFORMANCE TEST"));
-            if (!ptOn && UiBtn(new Rect(cx, y, cw * 0.45f, rh * 0.8f), Loc.L("RUN 8 SECOND TEST"), "play", false)) { ptOn = true; ptT = 8f; ptSum = 0f; ptN = 0; ptMin = 999f; }
+            // One tap measures the three HDR tiers in the same spot, three seconds each, low first so the
+            // other two are quoted against it. The frame rate of a tier he is not using is the only way to
+            // answer "what does HDR cost on this phone" without a device on this side.
+            if (!ptOn && UiBtn(new Rect(cx, y, cw * 0.45f, rh * 0.8f), Loc.L("RUN 8 SECOND TEST"), "play", false))
+            {
+                ptOn = true; ptPhase = 0; ptT = 3f; ptSum = 0f; ptN = 0; ptMin = 999f;
+                ptAvg[0] = ptAvg[1] = ptAvg[2] = 0f;
+                ptSavedHdr = FpsSettings.hdr; FpsSettings.hdr = 0; ApplyPost();
+            }
             if (ptOn)
             {
                 float inst = 1f / Mathf.Max(1e-4f, Time.unscaledDeltaTime);
                 ptSum += inst; ptN++; if (inst < ptMin) ptMin = inst; ptT -= Time.unscaledDeltaTime;
-                if (ptT <= 0f) ptOn = false;
+                if (ptT <= 0f)
+                {
+                    ptAvg[ptPhase] = ptN > 0 ? ptSum / ptN : 0f;
+                    ptPhase++;
+                    if (ptPhase < 3)
+                    {
+                        FpsSettings.hdr = ptPhase; ApplyPost();
+                        ptT = 3f; ptSum = 0f; ptN = 0; ptMin = 999f;
+                    }
+                    else
+                    {
+                        ptOn = false; FpsSettings.hdr = ptSavedHdr; ApplyPost();
+                        float lms = 1000f / Mathf.Max(1f, ptAvg[0]);
+                        Debug.Log("HDRTEST low=" + ptAvg[0].ToString("0.0") + "fps medium=" + ptAvg[1].ToString("0.0")
+                            + "fps high=" + ptAvg[2].ToString("0.0") + "fps  medium_cost="
+                            + (1000f / Mathf.Max(1f, ptAvg[1]) - lms).ToString("0.0") + "ms  high_cost="
+                            + (1000f / Mathf.Max(1f, ptAvg[2]) - lms).ToString("0.0") + "ms  (3 s each, one spot)");
+                    }
+                }
             }
-            if (ptN > 0)
-                Txt(new Rect(cx + cw * 0.47f, y, cw * 0.53f, rh * 0.8f), (ptOn ? Loc.L("measuring...") + " " : "") + Loc.L("avg") + " " + (ptSum / ptN).ToString("0") + "   " + Loc.L("lowest") + " " + ptMin.ToString("0"), sSmall, FS(0.022f), ptOn ? Accent : Ink, TextAnchor.MiddleLeft);
+            if (ptN > 0 || ptPhase >= 3)
+                Txt(new Rect(cx + cw * 0.47f, y, cw * 0.53f, rh * 0.8f),
+                    ptOn ? Loc.L("measuring...") + " " + (ptPhase + 1) + "/3"
+                         : Loc.L("avg") + " " + ptAvg[0].ToString("0") + " / " + ptAvg[1].ToString("0") + " / " + ptAvg[2].ToString("0"),
+                    sSmall, FS(0.022f), ptOn ? Accent : Ink, TextAnchor.MiddleLeft);
             y += rh * 1.14f;
 
             Txt(new Rect(lx, y, pr.width - W * 0.06f, rh * 0.8f), FpsSettings.maxHz + " Hz   |   " + Mathf.RoundToInt(avgFps) + " fps   /   low " + Mathf.RoundToInt(lowFps), sSmall, FS(0.026f), new Color(1, 1, 1, 0.7f), TextAnchor.UpperLeft);

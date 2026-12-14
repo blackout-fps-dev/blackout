@@ -47,6 +47,8 @@ public static class PerfLog
         string line = "PERF map=" + (map ?? "-")
                     + " where=" + (where ?? "-")
                     + " men=" + men
+                    + " hdr=" + FpsSettings.hdr
+                    + " hdrOn=" + (Camera.main != null && Camera.main.allowHDR ? 1 : 0)
                     + " fps=" + (avgMs > 0f ? (1000f / avgMs).ToString("F1") : "-")
                     + " low1=" + (lowMs > 0f ? (1000f / lowMs).ToString("F1") : "-")
                     + " worst=" + Mathf.RoundToInt(worstMs) + "ms"
