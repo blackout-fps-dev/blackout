@@ -1069,10 +1069,20 @@ public class FPArmsRig : MonoBehaviour
 
         // Translate the bent rig as a unit so the wrist keeps the inherited lateral layout.
         // The sight constraint then owns the final x/y alignment and roll.
-        // Use the measured palm-width upper bound from this viewmodel and the ADS camera
-        // projection. 0.149 m at 74 degrees and portrait aspect gives 0.935 m for 23.5%.
+        // Use the measured palm-width upper bound from this viewmodel and the ADS camera projection.
+        //
+        // 0.235 PUT THE WRIST AT 0.935 m AND THE WEAPON AT 0.95 m, which is where every character-arm frame
+        // since 11:22 today has measured - lab-18 and lab-26 agree to a millimetre. At that distance the hand
+        // covers about a twelfth of the frame width, not the quarter the number was chosen for, because 0.149
+        // is an upper bound measured in a 0.12 m blob around the hand bone rather than the hand itself. The
+        // template-arm configuration, which is the one that measured 0.412 m, reached it through the socket
+        // path instead of this one, so the two configurations were never at the same distance.
+        //
+        // 0.55 puts the wrist at 0.400 m and the weapon at about 0.412 m, which is the composition the earlier
+        // frames had: the arm and the weapon in the lower third of the frame instead of a shape in the middle
+        // of the street. 0.149 m at 74 degrees and portrait aspect: 0.149 / (0.678 x 0.55) = 0.400 m.
         const float referencePalmWidth = 0.149f;
-        const float targetPalmFraction = 0.235f;
+        const float targetPalmFraction = 0.55f;
         float frameWidthAtOneMetre = 2f * Mathf.Tan(VmFovAds * 0.5f * Mathf.Deg2Rad) * TargetAspect;
         float aimedWristZ = referencePalmWidth / Mathf.Max(0.01f, frameWidthAtOneMetre * targetPalmFraction);
         Vector3 composition = new Vector3(hipWrist.x, hipWrist.y, Mathf.Lerp(hipWrist.z, aimedWristZ, blend));
