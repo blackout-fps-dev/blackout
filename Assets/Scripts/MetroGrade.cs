@@ -80,9 +80,9 @@ public static class MetroGrade
         // grey boxes, which is exactly what he said about it.
         if (FpsGame.DayLight)
         {
-            RenderSettings.ambientSkyColor = Hex(0x4C6280);
-            RenderSettings.ambientEquatorColor = Hex(0x40444A);
-            RenderSettings.ambientGroundColor = Hex(0x2E2820);
+            RenderSettings.ambientSkyColor = Hex(0x1E2830);
+            RenderSettings.ambientEquatorColor = Hex(0x1A1D20);
+            RenderSettings.ambientGroundColor = Hex(0x14100C);
         }
         else
         {

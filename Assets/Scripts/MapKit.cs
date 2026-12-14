@@ -232,6 +232,10 @@ public static class MapKit
             var mesh = new Mesh();
             mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
             mesh.SetVertices(d.v); mesh.SetNormals(d.n); mesh.SetUVs(0, d.uv); mesh.SetTriangles(d.t, 0);
+            // 14 Dec 2026: the surfaces have normal maps now, and a normal map needs a tangent basis.
+            // Without this the Standard shader has no tangents to work in and the normal map reads as
+            // flat - the wall keeps the texture's colour and loses all of its relief.
+            mesh.RecalculateTangents();
             mesh.RecalculateBounds();
             var g = new GameObject(tagName.Substring(0, 1) + "_" + kv.Key);
             g.transform.SetParent(root, false);

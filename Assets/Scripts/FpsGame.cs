@@ -894,7 +894,7 @@ public partial class FpsGame : MonoBehaviour
                     sky.SetFloat("_AtmosphereThickness", 0.95f);
                     sky.SetColor("_SkyTint", new Color(0.60f, 0.68f, 0.82f));
                     sky.SetColor("_GroundColor", new Color(0.44f, 0.39f, 0.32f));
-                    sky.SetFloat("_Exposure", 0.80f);
+                    sky.SetFloat("_Exposure", 0.70f);
                 }
                 else
                 {
