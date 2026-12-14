@@ -144,7 +144,11 @@ namespace Blackout.Atmosphere
                     p.rain = 0f; p.dust = 0.10f; p.embers = 0f;
                     break;
                 default: // Night - the default look of the game
-                    p.sunColor = new Color(0.40f, 0.56f, 0.82f); p.sunIntensity = 0.35f;
+                    // 14 Dec 2026: the moon came down from 0.35. At 0.35 the moon lit the asphalt as
+                    // hard as a lamp head does (both land within a few percent on these flat surfaces),
+                    // so every lamp pool was invisible and the street read as a dim day. At 0.10 the
+                    // lamps are the light on the road and the moon only picks out the upper walls.
+                    p.sunColor = new Color(0.40f, 0.56f, 0.82f); p.sunIntensity = 0.10f;
                     p.sunEuler = new Vector3(38f, 128f, 0f);
                     p.ambientSky = new Color(0.044f, 0.066f, 0.098f);
                     p.ambientEquator = new Color(0.030f, 0.040f, 0.055f);
