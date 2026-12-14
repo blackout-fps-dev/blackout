@@ -72,8 +72,12 @@ public static class Look
     // point lights on the nearest posts. In daylight that pool was decoration next to the sun. At
     // night it is the street: without it the ground is one black band and the frame reads as daylight
     // with the exposure turned down, which is the thing he did not want. Six lights, no shadows.
-    public static float LampIntensity { get { return !Enabled ? 0f : FpsGame.DayLight ? 1.7f : (Tier >= 2 ? 5.2f : 4.2f); } }
-    public static float LampRange { get { return FpsGame.DayLight ? 11f : (Tier >= 2 ? 16f : 14f); } }
+    // 5.2 on the post itself blew every flat wall to white: these surfaces are one flat colour with no
+    // texture to break the light, so the pool has to be aimed at the road (StreetLights.Inset) and kept
+    // modest. The first night capture without any pool was a black band; this is the middle.
+    public static float LampIntensity { get { return !Enabled ? 0f : FpsGame.DayLight ? 1.7f : (Tier >= 2 ? 2.6f : 2.1f); } }
+    public static float LampRange { get { return FpsGame.DayLight ? 11f : (Tier >= 2 ? 13f : 12f); } }
+    public static float LampInset { get { return FpsGame.DayLight ? 0f : 3.2f; } }
 
     // The pool is driven from the play loop, which a capture camera does not run the same way. This
     // keeps the look's own light on whatever camera is drawing the game, and it is the one place that
@@ -89,6 +93,7 @@ public static class Look
             StreetLights.Attach();
             StreetLights.Intensity = LampIntensity;
             StreetLights.Range = LampRange;
+            StreetLights.Inset = LampInset;
             StreetLights.Tick(Time.unscaledDeltaTime, cam.transform.position);
             // the preset can put the pixel light budget at 4, which drops the pool off the pavement
             if (QualitySettings.pixelLightCount < 6) QualitySettings.pixelLightCount = 6;
