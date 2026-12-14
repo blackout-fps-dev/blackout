@@ -1536,6 +1536,7 @@ public class FPArmsRig : MonoBehaviour
     // rather than on a number typed into a scene.
     public Transform WeaponRoot { get { return weapon; } }
     public Transform ArmsRoot { get { return soldier != null ? soldier.transform : null; } }
+    public float PalmToHandguardMeshForLab(Transform hand, out int verts) { return PalmToHandguardMesh(hand, out verts); }
     public bool HandguardPoint(out Vector3 world, out int verts)
     {
         verts = 0;

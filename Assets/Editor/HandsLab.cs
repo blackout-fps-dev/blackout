@@ -116,7 +116,7 @@ public static class HandsLab
             // has no frame loop.
             {
                 Transform weaponT = fp.WeaponRoot;
-                Vector3 hgWorld; int hgVerts;
+                Vector3 hgWorld = Vector3.zero; int hgVerts = 0;
                 Transform leftUp = null, leftFore = null, leftHand = null;
                 foreach (var t in fp.ArmsRoot.GetComponentsInChildren<Transform>(true))
                 {
@@ -124,6 +124,27 @@ public static class HandsLab
                     if (n.EndsWith("leftarm") || n.EndsWith("leftupperarm") || n == "uparml") leftUp = t;
                     else if (n.EndsWith("leftforearm") || n.EndsWith("leftlowerarm") || n == "forearml") leftFore = t;
                     else if (n.EndsWith("lefthand")) leftHand = t;
+                }
+                // THE FINGER QUESTION, answered with two counts: how many left-hand bones exist, and how many
+                // vertices are skinned to them. Zero on either and no IK or curl can close the hand.
+                {
+                    int bonesL = 0, vertsL = 0;
+                    foreach (var t in fp.ArmsRoot.GetComponentsInChildren<Transform>(true))
+                    {
+                        string n = t.name.ToLowerInvariant();
+                        if (n.Contains("lefthand") && n.Length > "lefthand".Length) bonesL++;
+                    }
+                    var smr = fp.ArmsRoot.GetComponentInChildren<SkinnedMeshRenderer>(true);
+                    if (smr != null && smr.sharedMesh != null && smr.bones != null)
+                    {
+                        var ids = new System.Collections.Generic.HashSet<int>();
+                        for (int i = 0; i < smr.bones.Length; i++)
+                            if (smr.bones[i] != null && smr.bones[i].name.ToLowerInvariant().Contains("lefthand")) ids.Add(i);
+                        var bw = smr.sharedMesh.boneWeights;
+                        if (bw != null) for (int i = 0; i < bw.Length; i++) if (ids.Contains(bw[i].boneIndex0)) vertsL++;
+                    }
+                    Debug.Log("FINGERS: " + bonesL + " left-hand bones beyond the wrist, " + vertsL
+                              + " vertices whose dominant weight is one of them");
                 }
                 if (weaponT == null || !fp.HandguardPoint(out hgWorld, out hgVerts) || leftUp == null || leftFore == null || leftHand == null)
                 {
