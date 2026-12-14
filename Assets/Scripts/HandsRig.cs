@@ -182,6 +182,19 @@ public class HandsRig : MonoBehaviour
     // nothing else is built: no torso chain, no retarget, no procedural pose, no sight solve, no socket hold.
     // Set it to false to get the rebuilt rig back; nothing else reads it.
     public const bool RigTestMode = true;
+    // THE RIFLE IS WELDED AND THE NUMBERS ARE WRITTEN DOWN. Everything above this line is the history of a
+    // rig that was placed by correcting itself every frame - Place against the clips, SetAim against
+    // FovCompensate, the pose table against both - and the capture measured what that produces: a rifle
+    // 0.94 m long whose box is inside the frustum and whose pixels are lying across the frame. So the rifle
+    // is baked out of its skinned pose once, given to one node, and placed by the constants below. One
+    // transform, one owner, no correction. The arms keep their clips underneath it.
+    public const bool SimpleHold = true;
+    const float HoldLength = 0.94f;                 // an AK-74M with the stock out, in metres
+    static readonly Vector3 HoldPos = new Vector3(0.085f, -0.105f, 0.255f);   // hip, camera space
+    static readonly Vector3 HoldEuler = new Vector3(0f, -2.5f, 0f);
+    static readonly Vector3 AdsPos = new Vector3(0f, -0.062f, 0.215f);
+    static readonly Vector3 AdsEuler = Vector3.zero;
+    Transform rifleHold; float holdLen;
     float baseFov = 65f;
     // THE RIG TEST'S MODEL, BROUGHT TO THE SIZE OF A RIFLE. This mode returns before the drawn-size
     // measurement the game path does, so the model was drawn at the author's units: the capture measured a
@@ -740,6 +753,7 @@ public class HandsRig : MonoBehaviour
             if (IsRifleRenderer(r0)) list.Add(r0);
         }
         gunRenderers = list.ToArray();
+        if (SimpleHold) WeldRifle();
 
         // What the model arrived with, logged before anything is replaced. This is the evidence for whether
         // the imported materials and their colour maps survive into the build, and it is read before the
@@ -1376,6 +1390,8 @@ public class HandsRig : MonoBehaviour
         // so the two traded the transform and the surviving number did not track the field of view: at hip
         // the camera read 66.8 deg and at the sights 53.5, a 1.25x zoom, and the rig's scale moved by 2%
         // instead of the 24% the compensation asks for. That is the weapon growing when he aims.
+        // the simple hold reads aim from this field and owns the transform itself
+        if (SimpleHold) { aim = Mathf.Clamp01(a); return; }
         if (RigTestMode) return;
         aim = Mathf.Clamp01(a);
         mtAim = aim;
@@ -1594,6 +1610,7 @@ public class HandsRig : MonoBehaviour
     void LateUpdate()
     {
         if (!ready) return;
+        if (SimpleHold && rifleHold != null) { SimpleHoldTick(Time.deltaTime); return; }
         if (RigTestMode)
         {
             // the scale first, because the sight it aims with is a child of that scale; then the aim pose;
@@ -1825,6 +1842,83 @@ public class HandsRig : MonoBehaviour
         if (c == null) return;
         float k = Mathf.Tan(c.fieldOfView * 0.5f * Mathf.Deg2Rad) / Mathf.Tan(baseFov * 0.5f * Mathf.Deg2Rad);
         transform.localScale = Vector3.one * (Mathf.Clamp(k, 0.2f, 1.3f) * testNorm);
+    }
+
+    // ONE WRITER, ONE SET OF NUMBERS, AND THE FEEL HE ASKED FOR. The rig root carries the scale that makes
+    // the rifle HoldLength long, the pose that puts it in front of the eye, the kick and the sway. Nothing
+    // else in this class writes any of those while this runs.
+    float kick, kickV, swayX, swayY, swayVX, swayVY, aimSm, bobT;
+    void SimpleHoldTick(float dt)
+    {
+        if (dt <= 0f || dt > 0.2f) dt = 0.0166f;
+        // the size, once: the baked rifle is holdLen long in the rig's own units
+        if (holdLen > 0.01f) transform.localScale = Vector3.one * (HoldLength / holdLen);
+        aimSm = Mathf.MoveTowards(aimSm, Mathf.Clamp01(aim), dt * 9f);
+        Vector3 pos = Vector3.Lerp(HoldPos, AdsPos, aimSm);
+        Vector3 eul = Vector3.Lerp(HoldEuler, AdsEuler, aimSm);
+        // THE KICK. A spring back to centre, so a shot reads as weight and the weapon returns by itself.
+        kickV += (-kick * 260f - kickV * 26f) * dt;
+        kick += kickV * dt;
+        // THE SWAY. Springs toward wherever the player is looking, damped harder down the sights.
+        float sx = Mathf.Sin(bobT * 1.7f) * 0.004f + swayX;
+        float sy = Mathf.Cos(bobT * 2.3f) * 0.003f + swayY;
+        float damp = Mathf.Lerp(1f, 0.25f, aimSm);
+        bobT += dt;
+        swayVX += (-swayX * 90f - swayVX * 14f) * dt;
+        swayVY += (-swayY * 90f - swayVY * 14f) * dt;
+        swayX += swayVX * dt; swayY += swayVY * dt;
+        transform.localPosition = pos + new Vector3(sx * damp, sy * damp, -kick * 0.035f);
+        transform.localEulerAngles = eul + new Vector3(-kick * 4.5f, sx * 40f * damp, sx * 90f * damp);
+        if (rigBaseReady) rigBasePos = transform.localPosition;
+    }
+
+    // A SHOT, FROM THE GAME. One call, one kick, and the spring above brings it back.
+    public void Kick(float amount)
+    {
+        kickV -= Mathf.Abs(amount) * 6f;
+        swayVX += (Random.value - 0.5f) * Mathf.Abs(amount) * 2f;
+    }
+
+    // BAKE THE RIFLE OUT OF THE SKINNED POSE AND PUT IT ON ONE NODE. A skinned mesh is drawn through its
+    // bones, so moving its transform moves nothing: that is why every correction that moved the rig moved
+    // the arms and left the rifle where the clip put it. The rifle and its magazine are baked to plain
+    // meshes once, at the pose the model was authored in, and parented to a node whose local transform is
+    // the four constants above. From then on the rifle is where the numbers say it is, and the arms are
+    // decoration that can be wrong without the weapon going with them.
+    void WeldRifle()
+    {
+        if (gunRenderers == null || gunRenderers.Length == 0) { Log("HANDS: nothing to weld, no rifle renderers"); return; }
+        var holdGo = new GameObject("RifleHold");
+        rifleHold = holdGo.transform;
+        rifleHold.SetParent(transform, false);
+        Bounds total = new Bounds(); bool any = false;
+        for (int i = 0; i < gunRenderers.Length; i++)
+        {
+            var smr = gunRenderers[i] as SkinnedMeshRenderer;
+            if (smr == null || smr.sharedMesh == null) continue;
+            var mesh = new Mesh();
+            mesh.name = smr.sharedMesh.name + "_baked";
+            smr.BakeMesh(mesh, true);
+            var go = new GameObject(smr.name + "_baked");
+            var mf = go.AddComponent<MeshFilter>();
+            var mr = go.AddComponent<MeshRenderer>();
+            mf.sharedMesh = mesh;
+            mr.sharedMaterials = smr.sharedMaterials;
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+            // same world placement the skinned renderer had, then parented so the rig moves it
+            go.transform.position = smr.transform.position;
+            go.transform.rotation = smr.transform.rotation;
+            go.transform.localScale = smr.transform.lossyScale;
+            go.transform.SetParent(rifleHold, true);
+            smr.enabled = false;
+            var b = mr.bounds;
+            if (!any) { total = b; any = true; } else total.Encapsulate(b);
+        }
+        if (!any) { Log("HANDS: weld failed, no skinned rifle mesh"); return; }
+        holdLen = Mathf.Max(total.size.x, Mathf.Max(total.size.y, total.size.z));
+        Log("HANDS: rifle welded, " + gunRenderers.Length + " part(s), bounds " + total.size.ToString("F3")
+            + ", longest " + holdLen.ToString("F3") + " m");
     }
 
     // THE MOTION LAYER, ON THE ROOT AND NOWHERE ELSE. The rig test's model, weapon and scale are exactly as

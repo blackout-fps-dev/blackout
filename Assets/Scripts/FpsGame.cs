@@ -7391,6 +7391,14 @@ public partial class FpsGame : MonoBehaviour
 
     void EquipSlot(int s, bool sound)
     {
+        // THE PISTOL SLOT IS OFF. His call: the pistol is not the problem, the rifle is, and a slot that
+        // draws a rig with no scaling of its own is a broken weapon on screen. Until that rig gets its own
+        // job, every slot request lands on the rifle.
+        if (HandsRig.SimpleHold && s != 0)
+        {
+            Debug.Log("WPN: slot " + s + " is disabled while the rifle hold is being rebuilt");
+            s = 0;
+        }
         wslot = Mathf.Clamp(s, 0, 2);
         int w = wslot == 0 ? primaryW : wslot == 1 ? 1 : 4;
         EquipWeapon(w, sound);
