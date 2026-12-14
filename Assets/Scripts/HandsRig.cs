@@ -1178,15 +1178,20 @@ public class HandsRig : MonoBehaviour
             for (int i = 0; i < cp2.Length; i++)
                 if (armMat.HasProperty(cp2[i]))
                 {
-                    armMat.SetColor(cp2[i], Color.Lerp(Color.white, new Color(c.r, c.g, c.b, 1f), 0.35f));
-                    Log("HANDS: arms tinted toward the character colour " + ColorUtility.ToHtmlStringRGB(c) + " through " + cp2[i]);
+                    // NO TINT. The arms were multiplied toward the character colour, which is 0x21291F on this
+                    // character - a dark olive - and an arm that is already a dark brown texture then has to
+                    // show up on a night street. The artist's own colour is written unchanged.
+                    armMat.SetColor(cp2[i], Color.white);
+                    Log("HANDS: arms left at the artist's own colour, no character tint through " + cp2[i]
+                        + " (was lerped toward " + ColorUtility.ToHtmlStringRGB(c) + ")");
                     return;
                 }
             Log("HANDS: imported arm material has no colour property at all, tint skipped");
             return;
         }
-        armMat.color = Color.Lerp(Color.white, new Color(c.r, c.g, c.b, 1f), 0.35f);
-        Log("HANDS: arms tinted toward the character colour " + ColorUtility.ToHtmlStringRGB(c));
+        armMat.color = Color.white;
+        Log("HANDS: arms left at the artist's own colour, no character tint (was lerped toward "
+            + ColorUtility.ToHtmlStringRGB(c) + ")");
     }
 
     public void SetGrip(Grip g)
