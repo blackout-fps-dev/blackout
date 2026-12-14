@@ -173,7 +173,7 @@ public partial class FpsGame
         // The body under the camera is drawn on purpose (layer 9), with its arms and head cut out of the
         // mesh. If that cut did not run, the whole body is set to shadows only. So "his own arms are in the
         // frame" is answered by this one line: cut 1 means the arms were removed from the mesh.
-        lines.Add("BODY off " + (PlayerBody.CutOk ? 1 : 0) + " layer " + PlayerBody.BodyLayer);
+        lines.Add("BODY cut " + (PlayerBody.CutOk ? 1 : 0) + " layer " + PlayerBody.BodyLayer);
         // the root the game's own weapon meshes hang off: when the rig is not the thing drawing, this is, and
         // an object that is off, at zero scale, or on a layer the camera skips draws nothing at all
         {
