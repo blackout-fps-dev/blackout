@@ -75,7 +75,7 @@ jobs:
               ok=0
               for i in 1 2 3; do
                 out=$("$LC" --activate-all --include-personal --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD" 2>&1) || true
-                echo "$out" | tail -3
+                echo "activation attempt $i: no success line"
                 if echo "$out" | grep -qiE "success|activated|entitlement"; then ok=1; break; fi
                 sleep 10
               done
@@ -94,7 +94,7 @@ jobs:
 
               xvfb-run -a -s "-screen 0 1600x900x24" /opt/unity/Editor/Unity -batchmode \
                 -projectPath /project -executeMethod ShotCapture.Run -force-glcore \
-                -logFile /dev/stdout 2>&1 | tee /project/Builds/walk.log | tail -200 || echo "WALK UNITY EXIT $?"
+                -logFile /dev/stdout 2>&1 | python3 ci/tools/redact_log.py - - | tee /project/Builds/walk.log | tail -200 || echo "WALK UNITY EXIT $?"
               echo "===== SHOTS ====="
               grep -aE "^SHOTS|error CS|Scripts have compiler errors" /project/Builds/walk.log | head -40 || true
               if grep -qaE "error CS|Scripts have compiler errors" /project/Builds/walk.log; then echo "COMPILE FAILED"; exit 1; fi
@@ -109,6 +109,12 @@ jobs:
               ls -la Builds Builds/shots || true
             '
 
+      - name: redact the log before it leaves the container
+        if: always()
+        run: |
+          python3 "$GITHUB_WORKSPACE/ci/tools/redact_log.py" Builds/hands.log Builds/hands.redacted.log
+          wc -c Builds/hands.redacted.log || true
+
       - name: upload what was rendered
         if: always()
         uses: actions/upload-artifact@v4
@@ -118,5 +124,5 @@ jobs:
             Builds/walkthrough.mp4
             Builds/shots/*.png
             Builds/walk.log
-            Builds/hands.log
+            Builds/hands.redacted.log
           if-no-files-found: warn

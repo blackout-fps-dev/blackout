@@ -60,7 +60,7 @@ jobs:
               ok=0
               for i in 1 2 3; do
                 out=$("$LC" --activate-all --include-personal --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD" 2>&1) || true
-                echo "$out" | tail -3
+                echo "activation attempt $i: no success line"
                 if echo "$out" | grep -qiE "success|activated|entitlement"; then ok=1; break; fi
                 sleep 10
               done
@@ -76,11 +76,17 @@ jobs:
               if grep -qaE "error CS|Scripts have compiler errors" /project/Builds/compile.log; then echo "COMPILE FAILED"; exit 1; fi
               echo "COMPILE OK"
             '
+      - name: redact the log before it leaves the container
+        if: always()
+        run: |
+          python3 "$GITHUB_WORKSPACE/ci/tools/redact_log.py" /tmp/cc/Builds/compile.log /tmp/cc/Builds/compile.redacted.log
+          wc -c /tmp/cc/Builds/compile.redacted.log || true
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: compile-log
-          path: /tmp/cc/Builds/compile.log
+          path: /tmp/cc/Builds/compile.redacted.log
 
   # THE ASSET GATE, IN CODE RATHER THAN IN A PROMISE. Four builds in one night failed on asset
   # assumptions nobody checked before pushing: a socket the code looks up by name, a texture that did not
@@ -158,7 +164,7 @@ jobs:
               ok=0
               for i in 1 2 3; do
                 out=$("$LC" --activate-all --include-personal --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD" 2>&1) || true
-                echo "$out" | tail -3
+                echo "activation attempt $i: no success line"
                 if echo "$out" | grep -qiE "success|activated|entitlement"; then ok=1; break; fi
                 sleep 10
               done
@@ -169,7 +175,7 @@ jobs:
               echo "===== SMOKE ====="
               grep -aE "^SMOKE|^ARMS:|^TEXTURE:|^PROPORTIONS|^SWAY|^  ! " /project/Builds/smoke.log || true
               echo "===== SMOKE LOG TAIL ====="
-              tail -60 /project/Builds/smoke.log || true
+              python3 ci/tools/redact_log.py /project/Builds/smoke.log - | tail -60 || true
               echo "===== COMPILE ERRORS ====="
               grep -aE "error CS" /project/Builds/smoke.log | sort -u || true
               if grep -qaE "error CS|Scripts have compiler errors" /project/Builds/smoke.log; then echo "COMPILE FAILED"; exit 1; fi
@@ -212,7 +218,7 @@ jobs:
               ok=0
               for i in 1 2 3; do
                 out=$("$LC" --activate-all --include-personal --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD" 2>&1) || true
-                echo "$out" | tail -3
+                echo "activation attempt $i: no success line"
                 if echo "$out" | grep -qiE "success|activated|entitlement"; then ok=1; break; fi
                 sleep 10
               done
@@ -223,7 +229,7 @@ jobs:
               # on. tee means the step output carries the same lines live.
               xvfb-run -a -s "-screen 0 1280x2600x24" /opt/unity/Editor/Unity -batchmode \
                 -projectPath /project -executeMethod FPArmsShots.Run -force-glcore \
-                -logFile /dev/stdout 2>&1 | tee /project/Builds/shots.log | tail -400 || echo "SHOTS UNITY EXIT $?"
+                -logFile /dev/stdout 2>&1 | python3 ci/tools/redact_log.py - - | tee /project/Builds/shots.log | tail -400 || echo "SHOTS UNITY EXIT $?"
               echo "===== SHOTS ====="
               grep -aE "^SHOTS|^  ! |^GfxDevice|Failed to initialize" /project/Builds/shots.log | head -40 || true
               echo "===== SHOTS LOG TAIL ====="
@@ -284,7 +290,7 @@ jobs:
               ok=0
               for i in 1 2 3; do
                 out=$("$LC" --activate-all --include-personal --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD" 2>&1) || true
-                echo "$out" | tail -3
+                echo "activation attempt $i: no success line"
                 if echo "$out" | grep -qiE "success|activated|entitlement"; then ok=1; break; fi
                 sleep 10
               done
