@@ -1,0 +1,131 @@
+# The walkthrough capture: a few seconds of the built scene from the player's own camera, then one still
+# with that camera pointed down at the hands.
+#
+# It runs the game in the editor under software GL, so nothing here is a mock-up: it is the same scene the
+# apk runs, rendered by the same camera the player looks through. No apk is built by this job.
+#
+# It runs on a push to anim-v1 with a path filter, or by hand, because the dispatch API only reaches
+# workflows that exist on the default branch.
+name: walk
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [anim-v1]
+    paths:
+      - '.github/workflows/walk.yml'
+      - 'Assets/Editor/ShotCapture.cs'
+
+concurrency:
+  group: walk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      IMAGE: unityci/editor:ubuntu-6000.3.30f1-android-4
+      UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+      UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: free disk space for the unity image
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/local/.ghcup || true
+          sudo apt-get clean || true
+          df -h /
+
+      - name: pull the unity editor image
+        run: docker pull "$IMAGE"
+
+      - name: restore the Library cache
+        uses: actions/cache@v4
+        with:
+          path: Library
+          key: library-${{ hashFiles('Packages/manifest.json', 'ProjectSettings/ProjectVersion.txt') }}
+          restore-keys: library-
+
+      - name: render the walkthrough
+        env:
+          # the station map: METRO is the only station that exists in code, and it is the map the station
+          # chapter is written around. Raml Station itself is still being built by the graphics team.
+          BLACKOUT_CAPTURE_MAP: METRO
+          BLACKOUT_WALK: "1"
+        run: |
+          docker run --rm --user root \
+            -v "$PWD:/project" -w /project \
+            -e UNITY_EMAIL -e UNITY_PASSWORD -e BLACKOUT_WALK -e BLACKOUT_CAPTURE_MAP \
+            -e LIBGL_ALWAYS_SOFTWARE=1 -e GALLIUM_DRIVER=llvmpipe \
+            "$IMAGE" bash -lc '
+              set -o pipefail
+              git config --global --add safe.directory /project
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get update -qq || true
+              apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 libglu1-mesa mesa-utils \
+                libxi6 libxrender1 libxrandr2 libxcursor1 libxinerama1 ffmpeg > /dev/null 2>&1 || echo "APT INSTALL FAILED"
+
+              python3 ci/tools/fetch_assets.py Assets/BlackoutCity || true
+              python3 ci/tools/prep_block_assets.py Assets/BlackoutCity || true
+
+              LC=$(find /opt/unity -name Unity.Licensing.Client -type f | head -1)
+              ok=0
+              for i in 1 2 3; do
+                out=$("$LC" --activate-all --include-personal --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD" 2>&1) || true
+                echo "activation attempt $i: no success line"
+                if echo "$out" | grep -qiE "success|activated|entitlement"; then ok=1; break; fi
+                sleep 10
+              done
+              if [ "$ok" != "1" ]; then echo "ACTIVATION FAILED - stopping"; exit 1; fi
+
+              mkdir -p Builds
+              # THE HANDS MODEL IS IMPORTED IN ITS OWN LAUNCH FIRST. In the first capture run the viewmodel
+              # came back null four times in a row ("editor model NULL") and the pictures had no arms or
+              # weapon in them at all, because the import of a fresh .glb does not finish inside the same
+              # moment the game asks for it. This launch does nothing but import it and quit, so the capture
+              # launch opens a project where the model is already there.
+              /opt/unity/Editor/Unity -batchmode -nographics -projectPath /project \
+                -executeMethod CinemaCheck.Run -quit -logFile /project/Builds/hands.log || echo "HANDS IMPORT EXIT $?"
+              grep -aE "^HANDS: editor model|^HANDS: clip|^CINEMACHECK" /project/Builds/hands.log | head -40 || true
+              if grep -qa "editor model NULL" /project/Builds/hands.log; then echo "HANDS STILL NULL - the capture will have no viewmodel"; fi
+
+              xvfb-run -a -s "-screen 0 1600x900x24" /opt/unity/Editor/Unity -batchmode \
+                -projectPath /project -executeMethod ShotCapture.Run -force-glcore \
+                -logFile /dev/stdout 2>&1 | python3 ci/tools/redact_log.py - - | tee /project/Builds/walk.log | tail -200 || echo "WALK UNITY EXIT $?"
+              echo "===== SHOTS ====="
+              grep -aE "^SHOTS|error CS|Scripts have compiler errors" /project/Builds/walk.log | head -40 || true
+              if grep -qaE "error CS|Scripts have compiler errors" /project/Builds/walk.log; then echo "COMPILE FAILED"; exit 1; fi
+              ls -la Shots/walk | head -8 || true
+              if [ -f Shots/walk/f0000.png ]; then
+                ffmpeg -y -framerate 30 -i Shots/walk/f%04d.png -c:v libx264 -pix_fmt yuv420p -movflags +faststart Builds/walkthrough.mp4 2>&1 | tail -3
+              fi
+              mkdir -p Builds/shots && cp Shots/walk/hand.png Builds/shots/hand.png 2>/dev/null || true
+              cp Shots/walk/f0000.png Builds/shots/first.png 2>/dev/null || true
+              # the four measured stills: two weapons, hip and aimed, from the same build
+              for f in rifle_hip rifle_ads rifle_fire rifle_return; do cp "Shots/walk/$f.png" "Builds/shots/$f.png" 2>/dev/null || true; done
+              ls -la Builds Builds/shots || true
+            '
+
+      - name: redact the log before it leaves the container
+        if: always()
+        run: |
+          # Builds/ is written by the build container as root, so the scrub writes into a directory
+          # this job creates and owns instead of beside the log it is reading.
+          mkdir -p ci-logs
+          python3 "$GITHUB_WORKSPACE/ci/tools/redact_log.py" Builds/hands.log ci-logs/hands.log || echo "REDACT FAILED - no log uploaded"
+          wc -c ci-logs/hands.log || true
+
+      - name: upload what was rendered
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: walk-${{ github.run_number }}
+          path: |
+            Builds/walkthrough.mp4
+            Builds/shots/*.png
+            Builds/walk.log
+            ci-logs/hands.log
+          if-no-files-found: warn
