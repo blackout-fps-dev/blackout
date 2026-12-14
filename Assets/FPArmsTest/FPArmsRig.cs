@@ -544,7 +544,7 @@ public class FPArmsRig : MonoBehaviour
         // So the field wins, and the log says which value it took and what the arm's reach is at it, because
         // at 0.36 a human forearm reaches 0.36 of 0.6 m and the hand cannot sit further from the eye than that.
         float reach = ForearmReach();
-        Log("FPARMS: scale " + ViewmodelScale.ToString("F2") + " on " + (characterArms ? "the character's own arms" : "the stock arms")
+        Debug.Log("FPARMS: scale " + ViewmodelScale.ToString("F2") + " on " + (characterArms ? "the character's own arms" : "the stock arms")
             + ", shoulder-to-wrist " + (reach > 0f ? (reach * ViewmodelScale).ToString("F3") + " m at this scale" : "not bound yet"));
         if (ViewmodelScale > 0.01f) soldier.transform.localScale *= ViewmodelScale;
         AnchorShoulder();
