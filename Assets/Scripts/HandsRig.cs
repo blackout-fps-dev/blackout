@@ -132,7 +132,10 @@ public class HandsRig : MonoBehaviour
             for (int i = 0; i < gunRenderers.Length; i++)
             {
                 var r = gunRenderers[i];
-                if (r == null || !r.enabled || !r.gameObject.activeInHierarchy) continue;
+                // NOT gated on r.enabled. FpsGame only draws the model's own rifle while InView is true,
+                // and InView returned false when the rifle renderers were off - a loop where each side
+                // waited for the other, so the game's own small AK was drawn instead of this one for ever.
+                if (r == null || !r.gameObject.activeInHierarchy) continue;
                 if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
             }
             if (!any) return false;
@@ -1122,6 +1125,23 @@ public class HandsRig : MonoBehaviour
         rearLocal = rifleBody.InverseTransformPoint(rearW);
         frontLocal = rifleBody.InverseTransformPoint(frontW);
         sightsBound = true;
+        // LEVEL THE RIFLE ONCE, ON A NODE THE CLIPS NEVER WRITE. Place() corrects the roll every frame by
+        // turning the rig root, and the clip then re-rolls the hand that the rifle hangs from, so the two
+        // fought: the log read 154.3, -53.8, -92.3 degrees on consecutive frames. The scale node sits
+        // between the pose node and the model and nothing animates it, so the level correction is applied
+        // there once, about the bore, and the clips then move the hands inside a frame that is already
+        // square to the camera.
+        if (scaleRoot != null && camT != null)
+        {
+            Vector3 upCamNow = camT.InverseTransformDirection(rifleBody.TransformDirection(rifLocalUp));
+            float rollNow = Mathf.Atan2(upCamNow.x, upCamNow.y) * Mathf.Rad2Deg;
+            Vector3 boreInScale = scaleRoot.InverseTransformDirection(rifleBody.TransformDirection(rifLocalFwd));
+            if (boreInScale.sqrMagnitude > 1e-8f)
+            {
+                scaleRoot.localRotation = Quaternion.AngleAxis(-rollNow, boreInScale.normalized) * scaleRoot.localRotation;
+                Log("HANDS: rifle levelled once on the scale node, " + rollNow.ToString("F1") + " deg taken out about the bore");
+            }
+        }
         Log("HANDS: sights bound, unit " + u.ToString("F3") + " (1 = metres), forward " + fwd0.ToString("F2")
             + ", rear " + rearW.ToString("F3") + ", front " + frontW.ToString("F3") + ", rifle bone " + p0.ToString("F3")
             + ", muzzle " + (muzzleT != null ? muzzleT.position.ToString("F3") : "NONE"));
