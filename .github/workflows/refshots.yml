@@ -1,0 +1,100 @@
+# THE APPROVED BUILD'S OWN CAPTURE, AND NOTHING ELSE.
+#
+# The tree on this branch is commit aca506e - the last commit of the test app he called "حلو اوي" - with two
+# CI files added and nothing under Assets touched. This runs that app's own capture entry point,
+# FPArmsShots.Run, which builds its own assets and its own scene and renders at 1080x2400, the frame the rig
+# composes for. No HandsLab, no rig edits, no scale changes: if this frame differs from the lab's, the
+# difference is the tree, not the model.
+name: refshots
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ref/shots]
+
+concurrency:
+  group: refshots-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      IMAGE: unityci/editor:ubuntu-6000.3.30f1-android-4
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: free disk space for the unity image
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/local/.ghcup || true
+          sudo apt-get clean || true
+
+      - name: pull the unity editor image
+        run: docker pull "$IMAGE"
+
+      - name: restore the Library cache
+        uses: actions/cache@v4
+        with:
+          path: Library
+          key: library-${{ hashFiles('Packages/manifest.json', 'ProjectSettings/ProjectVersion.txt') }}
+          restore-keys: library-
+
+      - name: the approved build's own capture
+        run: |
+          docker run --rm --user root \
+            -v "$PWD:/project" -w /project \
+            -e UNITY_EMAIL -e UNITY_PASSWORD \
+            -e LIBGL_ALWAYS_SOFTWARE=1 -e GALLIUM_DRIVER=llvmpipe \
+            "$IMAGE" bash -lc '
+              set -o pipefail
+              git config --global --add safe.directory /project
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get update -qq || true
+              apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 libglu1-mesa mesa-utils \
+                libxi6 libxrender1 libxrandr2 libxcursor1 libxinerama1 > /dev/null 2>&1 || echo "APT INSTALL FAILED"
+
+              LC=$(find /opt/unity -name Unity.Licensing.Client -type f | head -1)
+              ok=0
+              for i in 1 2 3; do
+                out=$("$LC" --activate-all --include-personal --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD" 2>&1) || true
+                echo "activation attempt $i: no success line"
+                if echo "$out" | grep -qiE "success|activated|entitlement"; then ok=1; break; fi
+                sleep 10
+              done
+              if [ "$ok" != "1" ]; then echo "ACTIVATION FAILED - stopping"; exit 1; fi
+
+              mkdir -p Builds
+              xvfb-run -a -s "-screen 0 1600x900x24" /opt/unity/Editor/Unity -batchmode \
+                -projectPath /project -executeMethod FPArmsShots.Run -force-glcore \
+                -logFile /dev/stdout 2>&1 | python3 ci/tools/redact_log.py - - | tee /project/Builds/refshots.log | tail -150 || echo "SHOTS UNITY EXIT $?"
+              echo "===== SHOTS ====="
+              grep -aE "^SHOTS|FPARMS: viewmodel mesh|error CS|Scripts have compiler errors" /project/Builds/refshots.log | head -80 || true
+              if grep -qaE "error CS|Scripts have compiler errors" /project/Builds/refshots.log; then echo "COMPILE FAILED"; exit 1; fi
+              mkdir -p Builds/ref && cp Builds/shots/*.png Builds/ref/ 2>/dev/null || true
+              ls -la Builds/ref || true
+            '
+
+      - name: redact the log before it leaves the container
+        if: always()
+        run: |
+          # Builds/ is written by the build container as root, so the scrub writes into a directory
+          # this job creates and owns instead of beside the log it is reading.
+          mkdir -p ci-logs
+          python3 "$GITHUB_WORKSPACE/ci/tools/redact_log.py" Builds/refshots.log ci-logs/refshots.log || echo "REDACT FAILED - no log uploaded"
+          wc -c ci-logs/refshots.log || true
+
+      - name: the frames have to be there
+        run: ls -la Builds/ref/*.png
+
+      - name: upload the frames
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: refshots-${{ github.run_number }}
+          path: |
+            Builds/ref/*.png
+            ci-logs/refshots.log
+          if-no-files-found: warn
