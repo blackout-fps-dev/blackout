@@ -1535,7 +1535,7 @@ public class FPArmsRig : MonoBehaviour
     // ACCESSORS FOR THE LAB, so the IK test can place its grip on the fore-end this rig already measures
     // rather than on a number typed into a scene.
     public Transform WeaponRoot { get { return weapon; } }
-    public Transform ArmsRoot { get { return soldier; } }
+    public Transform ArmsRoot { get { return soldier != null ? soldier.transform : null; } }
     public bool HandguardPoint(out Vector3 world, out int verts)
     {
         verts = 0;
