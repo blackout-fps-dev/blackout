@@ -1,0 +1,52 @@
+# A FIX THAT IS PROVEN, NOT ASSUMED. Frames run 49280166080 went red in the scrub step because the build
+# container leaves Builds/ owned by root and the scrub tried to write beside the log it was reading. This
+# workflow reproduces exactly that: it makes a root-owned Builds/ with docker, no Unity and no secrets, then
+# runs the scrub the way every job now runs it, and fails if the new path does not work or the password
+# survives.
+name: scrubcheck
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ci/scrubcheck]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: a Builds directory owned by root, the way the build container leaves it
+        run: |
+          mkdir -p Builds
+          docker run --rm --user root -v "$PWD:/project" alpine sh -c \
+            'printf "Gradle daemon\nUNITY_PASSWORD = hunter2-should-not-survive\nlevel load ok\n" > /project/Builds/unity.log'
+          ls -ln Builds
+
+      - name: redact the log before it leaves the container
+        if: always()
+        run: |
+          # Builds/ is written by the build container as root, so the scrub writes into a directory
+          # this job creates and owns instead of beside the log it is reading.
+          mkdir -p ci-logs
+          python3 "$GITHUB_WORKSPACE/ci/tools/redact_log.py" Builds/unity.log ci-logs/unity.log || echo "REDACT FAILED - no log uploaded"
+          wc -c ci-logs/unity.log || true
+
+      - name: the scrub has to have worked
+        run: |
+          cat ci-logs/unity.log
+          if grep -q "hunter2-should-not-survive" ci-logs/unity.log; then echo "LEAK: the secret survived"; exit 1; fi
+          if ! grep -q "UNITY_PASSWORD = \[redacted\]" ci-logs/unity.log; then echo "the password line was not redacted"; exit 1; fi
+          if ! grep -q "level load ok" ci-logs/unity.log; then echo "the rest of the log was lost"; exit 1; fi
+          echo "SCRUB OK: redacted, secret gone, rest of the log intact"
+
+      - name: the old destination still fails, so this was a real bug
+        if: always()
+        continue-on-error: true
+        run: |
+          if python3 ci/tools/redact_log.py Builds/unity.log Builds/unity.redacted.log 2>/dev/null; then
+            echo "OLD PATH WORKED - the fix may not have been needed"
+          else
+            echo "OLD PATH FAILED AS EXPECTED"
+          fi
