@@ -80,9 +80,9 @@ public static class MetroGrade
         // grey boxes, which is exactly what he said about it.
         if (FpsGame.DayLight)
         {
-            RenderSettings.ambientSkyColor = Hex(0x7E96B0);
-            RenderSettings.ambientEquatorColor = Hex(0x6E7076);
-            RenderSettings.ambientGroundColor = Hex(0x4A3E30);
+            RenderSettings.ambientSkyColor = Hex(0x4C6280);
+            RenderSettings.ambientEquatorColor = Hex(0x40444A);
+            RenderSettings.ambientGroundColor = Hex(0x2E2820);
         }
         else
         {
@@ -108,7 +108,7 @@ public static class MetroGrade
         }
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.ExponentialSquared;
-        RenderSettings.fogColor = FpsGame.DayLight ? Hex(0x9DB2C4) : Hex(0x2C4450);
+        RenderSettings.fogColor = FpsGame.DayLight ? Hex(0x7E93A6) : Hex(0x2C4450);
         RenderSettings.fogDensity = indoor ? FogIndoor : (FpsGame.DayLight ? FogStreet * 0.6f : FogStreet);
         // lights per object: the night street needs its lamp pool, the day does not
         QualitySettings.pixelLightCount = FpsGame.DayLight ? 4 : 6;
@@ -130,13 +130,13 @@ public static class MetroGrade
             // the walls, so a textured face has something to catch.
             if (FpsGame.DayLight)
             {
-                l.intensity = 1.35f;
+                l.intensity = 1.00f;
                 l.color = Hex(0xFFEFD2);
                 l.transform.rotation = Quaternion.Euler(44f, 38f, 0f);
             }
             else
             {
-                l.intensity = 0.07f;
+                l.intensity = 0.12f;
                 l.color = Hex(0x6E8FA8);
             }
             l.shadows = LightShadows.Soft;
@@ -371,10 +371,10 @@ public static class MetroGrade
         var mc = FpsGame.DayLight
             ? new AnimationCurve(
                 new Keyframe(0f, 0.020f), new Keyframe(0.12f, 0.110f),
-                new Keyframe(0.50f, 0.520f), new Keyframe(1f, 0.950f))
+                new Keyframe(0.50f, 0.500f), new Keyframe(1f, 0.900f))
             : new AnimationCurve(
-                new Keyframe(0f, 0.000f), new Keyframe(0.10f, 0.040f),
-                new Keyframe(0.45f, 0.300f), new Keyframe(1f, 0.780f));
+                new Keyframe(0f, 0.000f), new Keyframe(0.10f, 0.050f),
+                new Keyframe(0.45f, 0.340f), new Keyframe(1f, 0.820f));
         cg.masterCurve.Override(new Spline(mc, 0f, false, new Vector2(0f, 1f)));
 
         // ---- bloom: the lamps, not the sky
