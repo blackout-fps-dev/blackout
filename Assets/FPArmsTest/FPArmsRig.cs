@@ -89,12 +89,10 @@ public class FPArmsRig : MonoBehaviour
     // than the hand can hold it. At fov 50 the rifle covered 49.6% of the frame width; the same weapon at 66.5
     // degrees covers about 35%, with the arm where the clip puts it. If 66.5 warps the rifle at the edges the
     // answer is to narrow this and accept a little more coverage, not to go back to 50.
-    // 0.01 CLIPPED NOTHING, so the arm mesh's open cut end - ArmMeshSplit cuts by bone weight and does not
-    // cap the boundary - was drawn as a ragged polygon whenever the arms came close, which is exactly what
-    // the aimed frame showed at 0.329 m. The cut ends are the nearest thing in the frame; 0.18 m removes
-    // them the way every first-person view removes a sleeve, and the hip frame is unaffected because its
-    // cut ends already sit outside the frame.
-    public float VmFov = 66.5f, VmNear = 0.18f, VmFar = 10f;
+    // BACK TO 0.01: 0.18 was tried to clip the arm mesh's open cut end and bought nothing, because the arms
+    // sit at 0.33 m in the aimed pose and their cut boundary is around 0.25 m away - a near plane can only
+    // clip what is nearer than itself, and raising it further starts eating the arm.
+    public float VmFov = 66.5f, VmNear = 0.01f, VmFar = 10f;
     public float WeaponFrameFraction = 0.35f;
     public float LastCoverage = -1f;   // the frame-width share the gate measured on the last run, if it was known
     public float CoverageDistanceScale = 1.42f;   // measured: 49.6% of the frame width at the old distance, wanted 35%
@@ -1072,8 +1070,10 @@ public class FPArmsRig : MonoBehaviour
         PoseArm("L", weapon.TransformPoint(leftContact), leftPole);
         leftWrist.rotation = leftRotation;
 
-        // Translate the bent rig as a unit so the wrist keeps the inherited lateral layout.
-        // The sight constraint then owns the final x/y alignment and roll.
+        // THE RIG DOES NOT SLIDE FORWARD TO AIM. Translating the whole model so the wrist lands on the
+        // composition point is what dragged the shoulder - and the arm mesh's open cut boundary at it - into
+        // the aimed frame, while the hip frame stayed clean because it never translates. The wrist reaches
+        // the same point by bending the elbow instead, and the shoulder stays where the hip pose put it.
         // Use the measured palm-width upper bound from this viewmodel and the ADS camera projection.
         //
         // 0.235 PUT THE WRIST AT 0.935 m AND THE WEAPON AT 0.95 m, which is where every character-arm frame
@@ -1091,7 +1091,19 @@ public class FPArmsRig : MonoBehaviour
         float frameWidthAtOneMetre = 2f * Mathf.Tan(VmFovAds * 0.5f * Mathf.Deg2Rad) * TargetAspect;
         float aimedWristZ = referencePalmWidth / Mathf.Max(0.01f, frameWidthAtOneMetre * targetPalmFraction);
         Vector3 composition = new Vector3(hipWrist.x, hipWrist.y, Mathf.Lerp(hipWrist.z, aimedWristZ, blend));
-        soldier.transform.position += eye.TransformPoint(composition) - rightWrist.position;
+        Vector3 composed = eye.TransformPoint(composition);
+        if (PoseArm("R", composed, eye.TransformDirection(elbowPole)))
+        {
+            rightWrist.rotation = wristRotation;
+            PoseArm("L", weapon.TransformPoint(leftContact), leftPole);
+            leftWrist.rotation = leftRotation;
+        }
+        // THE SHOULDER'S DISTANCE FROM THE EYE IS THE NUMBER THAT DECIDES whether the cut can be in frame at
+        // all. Behind the eye and the cut cannot be seen; in front of it and no near plane will save the frame.
+        Vector3 shoulderNow = eye.InverseTransformPoint(aimPoseBones[0].position);
+        Debug.Log("FPARMS: aim shoulder at z " + shoulderNow.z.ToString("F3") + " m from the eye (negative is "
+                  + "behind it), wrist target z " + composition.z.ToString("F3") + " m, shoulder->wrist "
+                  + (composed - aimPoseBones[0].position).magnitude.ToString("F3") + " m");
     }
 
     void ApplyAimOffset()

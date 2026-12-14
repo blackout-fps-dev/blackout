@@ -97,9 +97,15 @@ public static class HandsLab
             fp.BuildNow();
             if (fp.ViewmodelCamera == null) { Debug.Log("LAB FAILED: the viewmodel camera was not built"); EditorApplication.Exit(1); return; }
 
+            // EVERY FRAME SETS ITS OWN POSE, EXPLICITLY, ON THE LINE ABOVE IT. The walk frame used to inherit
+            // whatever the aimed pose left behind, which is how it came to be measured on a rig in a state
+            // nobody asked for - arms at 0.083 m in one run and outside the frustum in the next, from the same
+            // code. A frame now says which pose it is and sets it in the same breath.
             fp.PoseForShot(false);
+            Debug.Log("LAB map_hip pose=hip set explicitly");
             Composite(cam, fp, "map_hip");
             fp.PoseForShot(true);
+            Debug.Log("LAB map_ads pose=aimed set explicitly");
             Composite(cam, fp, "map_ads");
 
             // the same aimed pose from the side: the eye cannot show the receiver's side, the hand on the
@@ -116,11 +122,16 @@ public static class HandsLab
             cam2Go.transform.position = cam.transform.position + cam.transform.right * 0.40f
                                       + cam.transform.up * 0.06f - cam.transform.forward * 0.10f;
             cam2Go.transform.rotation = Quaternion.LookRotation((look - cam2Go.transform.position).normalized, Vector3.up);
+            fp.PoseForShot(true);
+            Debug.Log("LAB map_ads_side pose=aimed set explicitly");
             Composite(cam2, fp, "map_ads_side");
 
             // ---- and one frame with the feet moving, because the bob and the sway are what he called the
             // shake. The pose is still the code's own - the clip set is built but the rig does not play it yet
             // - so this frame is the motion layer's bob at walking speed, and it says so.
+            // THE WALK FRAME IS THE HIP CARRY WITH THE BOB ON IT, so it sets the hip pose itself.
+            fp.PoseForShot(false);
+            Debug.Log("LAB map_walk pose=hip set explicitly, then the sway simulated");
             var sway = fp.GetComponentInChildren<WeaponSway>();
             if (sway != null)
             {
