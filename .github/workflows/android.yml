@@ -71,7 +71,11 @@ jobs:
                       or '/Input/' in path or '/Art/Post Processing/' in path)
               if drop:
                   continue
-              out = os.path.normpath(os.path.join(dest, path[len('Assets/'):]))
+              rel = path[len('Assets/'):]
+              root = 'Infima Games/Low Poly Shooter Pack - Free Sample/'
+              if rel.startswith(root):
+                  rel = rel[len(root):]
+              out = os.path.normpath(os.path.join(dest, rel))
               if not out.startswith(dest + os.sep):
                   continue
               meta = files.get('asset.meta')

@@ -77,7 +77,15 @@ jobs:
               if drop:
                   skipped += 1
                   continue
-              out = os.path.normpath(os.path.join(dest, path[len('Assets/'):]))
+              # THE PACK'S OWN ROOT IS STRIPPED. Unity references everything by GUID, so the folder it sits
+              # in does not matter - and stripping it is what makes the prefab reachable at
+              # Resources/LPSP/Pack/Prefabs/P_LPSP_FP_CH instead of four folders deep under a name with
+              # spaces in it.
+              rel = path[len('Assets/'):]
+              root = 'Infima Games/Low Poly Shooter Pack - Free Sample/'
+              if rel.startswith(root):
+                  rel = rel[len(root):]
+              out = os.path.normpath(os.path.join(dest, rel))
               if not out.startswith(dest + os.sep):
                   skipped += 1
                   continue
