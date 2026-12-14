@@ -1946,8 +1946,28 @@ public class HandsRig : MonoBehaviour
                 Log("HANDS: rifle rolled 180, the magazine was above the bore");
             }
         }
+        // THE CENTRE ON THE NUMBER, NOT THE PIVOT. The baked rifle hangs off its own node's origin, which is
+        // wherever the model put it, so setting the hold to HoldPos put the gun's pivot there and the gun
+        // itself off the bottom of the frame - the lab's next frame showed nothing but the front sight tip.
+        // The hold is moved by the difference between where the rifle's box centre is and where HoldPos says
+        // it should be, so the number is about the rifle and not about an invisible origin.
         rifleHold.localPosition = HoldPos;
         rifleHold.localEulerAngles = HoldEuler;
+        {
+            Bounds wb = new Bounds(); bool any2 = false;
+            foreach (var r2 in rifleInner.GetComponentsInChildren<Renderer>())
+            {
+                if (r2 == null) continue;
+                if (!any2) { wb = r2.bounds; any2 = true; } else wb.Encapsulate(r2.bounds);
+            }
+            if (any2)
+            {
+                Vector3 want = transform.TransformPoint(HoldPos);
+                rifleHold.position += want - wb.center;
+                Log("HANDS: rifle centred, box centre moved " + (want - wb.center).magnitude.ToString("F3")
+                    + " m onto " + HoldPos.ToString("F3"));
+            }
+        }
         Log("HANDS: rifle welded, " + gunRenderers.Length + " part(s), bounds " + total.size.ToString("F3")
             + ", longest " + holdLen.ToString("F3") + " m, placed at " + HoldPos.ToString("F3"));
     }
