@@ -41,6 +41,10 @@ public class Tt33Rig : MonoBehaviour
     // clip, so the weapon was invisible. 0.38 m from the eye is the distance the rifle's own hip pose uses
     // and it keeps the sights readable.
     const float ViewDist = 0.38f;
+    // WHERE THE RIG SITS WHEN THE BOB IS ZERO. The bob used to write transform.localPosition outright,
+    // which threw away the push that takes the pistol out of the lens and put it back on the camera every
+    // frame: the log said the rig had been moved 0.418 m and the slide still measured 0.059 m from the eye.
+    Vector3 baseLocal; bool baseLocalOk;
     Animator anim;
     PlayableGraph graph;
     AnimationMixerPlayable mix;
@@ -150,6 +154,7 @@ public class Tt33Rig : MonoBehaviour
                 float dist0 = Vector3.Dot(b0.center - cam.position, cam.forward);
                 float push = ViewDist - dist0;
                 p.position += cam.forward * push;
+                baseLocal = p.localPosition; baseLocalOk = true;
                 Debug.Log("TT33: viewmodel distance was " + dist0.ToString("F3") + " m, pushed "
                           + push.ToString("F3") + " m to " + ViewDist.ToString("F2") + " m (near clip "
                           + (cam.GetComponent<Camera>() != null ? cam.GetComponent<Camera>().nearClipPlane.ToString("F2") : "?") + ")");
@@ -411,7 +416,8 @@ public class Tt33Rig : MonoBehaviour
         AlignSights(aimT);
         // the walk cycle is carried by the body under the view model, so the rig only takes a small
         // amount of bob here: a view model that sways on its own reads as detached from the player
-        transform.localPosition = new Vector3(Mathf.Sin(stride) * 0.004f * bob, -Mathf.Abs(Mathf.Cos(stride)) * 0.004f * bob, 0f);
+        transform.localPosition = (baseLocalOk ? baseLocal : Vector3.zero)
+            + new Vector3(Mathf.Sin(stride) * 0.004f * bob, -Mathf.Abs(Mathf.Cos(stride)) * 0.004f * bob, 0f);
     }
 
     // The sights the package names are the ones used here: the rear sight is put on the camera axis at

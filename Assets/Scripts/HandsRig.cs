@@ -1343,6 +1343,12 @@ public class HandsRig : MonoBehaviour
     public void SetAim(float a, float viewK)
     {
         if (!ready) return;
+        // IN THE RIG TEST MODE THE SCALE BELONGS TO FovCompensate AND TO NOBODY ELSE. This method wrote
+        // biasScale * vmScale * distK every frame while FovCompensate wrote its own value in LateUpdate,
+        // so the two traded the transform and the surviving number did not track the field of view: at hip
+        // the camera read 66.8 deg and at the sights 53.5, a 1.25x zoom, and the rig's scale moved by 2%
+        // instead of the 24% the compensation asks for. That is the weapon growing when he aims.
+        if (RigTestMode) return;
         aim = Mathf.Clamp01(a);
         mtAim = aim;
         // WHILE HOLDING A WEAPON THIS METHOD WRITES NOTHING ELSE. The weapon is what moves the viewmodel
