@@ -28,6 +28,8 @@ jobs:
       IMAGE: unityci/editor:ubuntu-6000.3.30f1-android-4
       UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
       UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+      # 1 = the stills keep the game's own night light, no capture fill: this is what a before/after needs
+      BLACKOUT_CAPTURE_LIT: '1'
     steps:
       - uses: actions/checkout@v4
 
@@ -58,7 +60,7 @@ jobs:
         run: |
           docker run --rm --user root \
             -v "$PWD:/project" -w /project \
-            -e UNITY_EMAIL -e UNITY_PASSWORD -e BLACKOUT_WALK -e BLACKOUT_CAPTURE_MAP \
+            -e UNITY_EMAIL -e UNITY_PASSWORD -e BLACKOUT_WALK -e BLACKOUT_CAPTURE_MAP -e BLACKOUT_CAPTURE_LIT \
             -e LIBGL_ALWAYS_SOFTWARE=1 -e GALLIUM_DRIVER=llvmpipe \
             "$IMAGE" bash -lc '
               set -o pipefail

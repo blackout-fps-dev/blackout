@@ -930,8 +930,14 @@ public static class ShotCapture
         // for the length of this pass only, then both are put back. None of it is in the game.
         Light fill = null;
         Color ambientWas = RenderSettings.ambientLight;
+        // A look comparison needs the frame the player sees, not the frame that is easiest to read: with
+        // BLACKOUT_CAPTURE_LIT=1 the fill light and the raised ambient are skipped entirely, so a before and
+        // an after are both the game's own night, and a lighting change is the only difference between them.
+        bool keepLight = System.Environment.GetEnvironmentVariable("BLACKOUT_CAPTURE_LIT") == "1";
+        if (keepLight) Debug.Log("SHOTS: capture fill OFF (BLACKOUT_CAPTURE_LIT=1), the frame is the game's own light");
         try
         {
+            if (keepLight) throw new System.OperationCanceledException();
             var fillGo = new GameObject("CaptureFill");
             fillGo.transform.SetParent(cam.transform, false);
             fillGo.transform.localPosition = new Vector3(0.5f, -0.3f, 0.4f);
@@ -946,6 +952,7 @@ public static class ShotCapture
             RenderSettings.ambientLight = new Color(0.17f, 0.18f, 0.22f);
             Debug.Log("SHOTS: capture fill on, ambient raised for the capture only");
         }
+        catch (System.OperationCanceledException) { }
         catch (System.Exception e) { Debug.LogWarning("SHOTS: capture fill failed " + One(e)); }
 
         // four seconds, not six: under software GL every frame costs about a second to render, and the whole
