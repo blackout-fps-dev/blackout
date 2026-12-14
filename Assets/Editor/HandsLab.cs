@@ -143,11 +143,66 @@ public static class HandsLab
 
     // THE FRAME THE PLAYER SEES: the world, then the viewmodel on top of it. The viewmodel camera clears
     // depth only, so the arms and the weapon land in the street instead of on a black rectangle.
+    // WHAT THE RIFLE ITSELF POINTS AT, IN CAMERA SPACE.
+    // The sight line and the bore are measured from sockets, and both of those are transforms inside the
+    // weapon. They can read perfectly while the mesh points somewhere else entirely, because the sight
+    // constants are written in weapon space. This logs the weapon's own forward, up and right in camera
+    // space, the socket direction, and the mesh box's longest axis - so "downrange" and "at the sky" stop
+    // being a reading of a picture.
+    static void LogWeaponAxes(Camera cam, Transform root, string name)
+    {
+        if (cam == null || root == null) return;
+        Transform weapon = null;
+        foreach (var t in root.GetComponentsInChildren<Transform>(true))
+        {
+            if (t == null) continue;
+            if (t.name == "FP_Weapon" || t.name == "gun_rifle_ak47_akm") { weapon = t; break; }
+        }
+        if (weapon == null) { Debug.Log("LAB " + name + " weapon axes: no weapon transform found"); return; }
+
+        Transform grip = null, muzzle = null;
+        foreach (var t in weapon.GetComponentsInChildren<Transform>(true))
+        {
+            if (t == null) continue;
+            if (t.name == "Socket_Grip") grip = t;
+            if (t.name == "Socket_Muzzle") muzzle = t;
+        }
+        Vector3 f = cam.transform.InverseTransformDirection(weapon.forward).normalized;
+        Vector3 u = cam.transform.InverseTransformDirection(weapon.up).normalized;
+        Vector3 r = cam.transform.InverseTransformDirection(weapon.right).normalized;
+        string sockets = "no sockets";
+        if (grip != null && muzzle != null)
+        {
+            Vector3 d = cam.transform.InverseTransformDirection((muzzle.position - grip.position).normalized);
+            sockets = d.ToString("F3") + " off axis " + Vector3.Angle(d, Vector3.forward).ToString("F2") + " deg";
+        }
+        // the mesh's own extent, in camera axes, so the longest one names the axis the geometry runs along
+        var rend = weapon.GetComponentInChildren<Renderer>(true);
+        string box = "no renderer";
+        if (rend != null)
+        {
+            Vector3 size = rend.bounds.size;
+            Vector3 camSize = new Vector3(
+                Mathf.Abs(Vector3.Dot(size, cam.transform.right)),
+                Mathf.Abs(Vector3.Dot(size, cam.transform.up)),
+                Mathf.Abs(Vector3.Dot(size, cam.transform.forward)));
+            string axis = "x";
+            float best = camSize.x;
+            if (camSize.y > best) { axis = "y"; best = camSize.y; }
+            if (camSize.z > best) { axis = "z"; best = camSize.z; }
+            box = camSize.ToString("F3") + " longest " + axis;
+        }
+        Debug.Log("LAB " + name + " weapon axes in camera space: forward " + f.ToString("F3")
+                  + " up " + u.ToString("F3") + " right " + r.ToString("F3")
+                  + " | grip->muzzle " + sockets + " | mesh box " + box);
+    }
+
     static void Composite(Camera world, FPArmsRig fp, string name)
     {
         var vm = fp.ViewmodelCamera;
         LogRig(world, fp, name);
         LogBore(world, fp, name);
+        LogWeaponAxes(world, fp.Root, name);
         try
         {
             var rt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32);
