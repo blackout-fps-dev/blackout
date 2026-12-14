@@ -166,9 +166,12 @@ public partial class FpsGame : MonoBehaviour
     // nothing while this is off. One switch, because a squad that shoots itself is a bug and a squad
     // that does not is a rule, and the difference should not be buried in three separate hit paths.
     public static readonly bool FriendlyFire = false;
-    // He asked for the yard in daylight and for the soldiers to stop talking. Both are one switch so
-    // either can be put back without hunting through the file.
-    public static readonly bool DayLight = true;
+    // NIGHT, and it is his decision: on 14 Dec 2026 he answered "بليل" when asked which way the look
+    // should go. That supersedes the earlier "the yard in daylight" (which is why the comment used to
+    // say the opposite). The day values are kept in Look and NightFX behind this flag, so putting it
+    // back is one word here and not a second day of work. The soldiers-stopped-talking switch is
+    // SquadVoiceOn below and is not part of this.
+    public static readonly bool DayLight = false;
     const bool SquadVoiceOn = true;
     // how many soldiers a side has. This is the single most expensive thing on a phone, so it is
     // what the quality preset scales: 3 a side on the lowest, 6 on ultra. Set from FpsSettings.preset
