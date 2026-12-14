@@ -1,0 +1,169 @@
+# FRAMES ONLY, FROM ANY BRANCH, ON DEMAND. No apk, no keystore, no cache, and no push trigger.
+#
+# The viewmodel workflow is bound to the viewmodel-standalone branch and it ends in an apk. A branch that
+# only needs to be SEEN - the campaign skeleton on story/main - must not run that pipeline: it would build
+# an apk nobody asked for, restore a Library cache full of viewmodel assets, and save that Library back
+# over the cache the viewmodel build depends on. So this is a second, dispatch-only workflow: it checks out
+# whatever ref it is given, runs the game's own capture entry point, and uploads the PNGs.
+#
+# It is dispatched by hand, never by a push, so adding story/* here cannot start a release.
+name: frames
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: branch or sha to render
+        required: true
+        default: story/main
+      pass:
+        description: capture mode - city, trailer or all
+        required: true
+        default: trailer
+      passes:
+        description: BLACKOUT_CAPTURE_PASSES, map:route:secs, comma separated. Empty runs the mode alone.
+        required: false
+        default: ""
+      probe:
+        description: boot the real game and print its own hands diagnostics (FPS_PROBE=1)
+        required: false
+        default: "0"
+      budget:
+        description: hard minute cap on the capture step
+        required: false
+        default: "45"
+
+jobs:
+  frames:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      IMAGE: unityci/editor:ubuntu-6000.3.30f1-android-4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 1
+
+      - name: say what is being rendered
+        run: |
+          echo "ref    ${{ inputs.ref }}"
+          echo "commit $(git rev-parse HEAD)"
+          echo "pass   ${{ inputs.pass }}"
+          git log --oneline -3
+
+      - name: free disk space for the unity image
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/local/.ghcup || true
+          sudo apt-get clean || true
+          df -h /
+
+      - name: pull the unity editor image
+        run: docker pull "$IMAGE"
+
+      # THE GAME'S OWN CAPTURE ROUTE, NOT THE VIEWMODEL ONE. BuildScript.CaptureOnly copies the project to
+      # /tmp/fpscap and starts a second editor under xvfb with Mesa's software GL, because a headless editor
+      # cannot render: the frames only exist if there is a display and a GL driver. Both are installed here
+      # rather than assumed, and the step prints whether they were already there.
+      - name: render the frames
+        timeout-minutes: ${{ fromJSON(inputs.budget) }}
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          BLACKOUT_CAPTURE: ${{ inputs.pass }}
+          BLACKOUT_CAPTURE_PASSES: ${{ inputs.passes }}
+          FPS_PROBE: ${{ inputs.probe }}
+        run: |
+          docker run --rm --user root \
+            -v "$PWD:/project" -w /project \
+            -e UNITY_EMAIL -e UNITY_PASSWORD -e BLACKOUT_CAPTURE -e BLACKOUT_CAPTURE_PASSES -e FPS_PROBE \
+            "$IMAGE" bash -lc '
+              set -o pipefail
+              git config --global --add safe.directory /project
+              if ! command -v xvfb-run >/dev/null 2>&1; then
+                echo "xvfb-run missing, installing the display and the software GL driver"
+                apt-get update -qq && apt-get install -y -qq --no-install-recommends xvfb libgl1-mesa-dri libglu1-mesa >/dev/null 2>&1 || true
+              fi
+              echo "xvfb: $(command -v xvfb-run || echo missing)"
+              if [ -f ci/tools/fetch_assets.py ]; then
+                python3 ci/tools/fetch_assets.py Assets/BlackoutCity || echo "ASSET FETCH INCOMPLETE"
+                python3 ci/tools/prep_block_assets.py Assets/BlackoutCity || echo "BLOCK PREP INCOMPLETE"
+              fi
+              LC=$(find /opt/unity -name Unity.Licensing.Client -type f | head -1)
+              echo "licensing client: $LC"
+              ok=0
+              for i in 1 2 3; do
+                out=$("$LC" --activate-all --include-personal --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD" 2>&1) || true
+                echo "$out" | tail -3
+                if echo "$out" | grep -qiE "success|activated|entitlement"; then ok=1; break; fi
+                sleep 10
+              done
+              if [ "$ok" != "1" ]; then echo "ACTIVATION FAILED - stopping"; exit 1; fi
+              mkdir -p Builds
+              echo "capture mode: $BLACKOUT_CAPTURE"
+              echo "capture passes: ${BLACKOUT_CAPTURE_PASSES:-none}"
+              echo "probe: ${FPS_PROBE:-0}"
+              /opt/unity/Editor/Unity -batchmode -nographics -projectPath /project \
+                -executeMethod BuildScript.CaptureOnly -job-worker-count 1 -quit \
+                -logFile /project/Builds/capture.log || echo "CAPTURE UNITY EXIT $?"
+              echo "===== CAPTURE ====="
+              grep -aE "SHOTS:|error CS|Exception|SHOTB64|SHOT " /project/Builds/capture.log | head -120 || true
+              echo "===== TAIL ====="
+              python3 ci/tools/redact_log.py /project/Builds/capture.log - | tail -40 || true
+              echo "===== FRAMES ====="
+              find /project/Builds -name "*.png" -o -name "*.jpg" | head -40
+              ls -la /project/Builds || true
+            '
+
+      # A NINETY SECOND WALK AT THIRTY FRAMES A SECOND IS 2700 PNGs. Uploading those is gigabytes of
+      # artifact for a picture nobody can watch frame by frame. The clip is encoded to mp4, a spread of
+      # stills is pulled out of it, and the raw sequence stays on the runner.
+      - name: encode the clip and pull stills out of it
+        if: always()
+        run: |
+          set -u
+          mkdir -p out
+          found=$(find Builds -name "f*.png" 2>/dev/null | head -1)
+          if [ -z "$found" ]; then echo "no frames were written"; ls -laR Builds 2>/dev/null | head -40; exit 0; fi
+          dir=$(dirname "$found")
+          echo "frames in $dir: $(ls "$dir"/f*.png | wc -l)"
+          if command -v ffmpeg >/dev/null 2>&1; then
+            ffmpeg -y -loglevel error -framerate 30 -pattern_type glob -i "$dir/f*.png" \
+              -c:v libx264 -pix_fmt yuv420p -crf 26 -vf scale=960:-2 "out/$(basename "$dir").mp4" || echo "mp4 encode failed"
+          else
+            echo "ffmpeg is not on this runner"
+          fi
+          n=$(ls "$dir"/f*.png | wc -l)
+          step=$(( n / 12 )); [ "$step" -lt 1 ] && step=1
+          i=0
+          for f in "$dir"/f*.png; do
+            if [ $(( i % step )) -eq 0 ]; then
+              ffmpeg -y -loglevel error -i "$f" -vf scale=540:-2 "out/still_$(printf '%03d' $((i / step))).png" 2>/dev/null || cp "$f" "out/still_$(printf '%03d' $((i / step))).png"
+              [ $((i / step)) -ge 11 ] && break
+            fi
+            i=$((i + 1))
+          done
+          ls -la out
+
+      - name: redact the log before it leaves the container
+        if: always()
+        run: |
+          # Builds/ is written by the build container as root, so the scrub writes into a directory
+          # this job creates and owns instead of beside the log it is reading.
+          mkdir -p ci-logs
+          python3 "$GITHUB_WORKSPACE/ci/tools/redact_log.py" Builds/capture.log ci-logs/capture.log || echo "REDACT FAILED - no log uploaded"
+          wc -c ci-logs/capture.log || true
+
+      - name: upload the frames
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frames-${{ github.run_number }}
+          path: |
+            out/*.mp4
+            out/still_*.png
+            Builds/**/*.png
+            ci-logs/capture.log
+          if-no-files-found: warn
