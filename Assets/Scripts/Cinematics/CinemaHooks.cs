@@ -39,6 +39,11 @@ namespace Blackout.Cinematics
             // recordings the library already had, which the manifest counted as missing
             { "SFX_GLASS_BREAK",    new[] { "glass_break1" } },
             { "SFX_GUNFIRE_FAR",    new[] { "gun_rifle_far" } },
+            // the frame and the walk sequences: the room tone, the set, the underground
+            { "AMB_ROOM_TONE",      new[] { "amb_room" } },
+            { "AMB_TUNNEL",         new[] { "amb_hum" } },
+            { "SFX_TAPE_CLICK",     new[] { "casing_metal1" } },
+            { "SFX_BOLT_PULL",      new[] { "bolt_pull1", "bolt_pull2" } },
             // the intro track: what the player hears first, so the cutscene opens on the same music.
             // MUS_TENSION is cut from it and is not processed yet, so it points at the same file.
             { "MUS_INTRO",          new[] { "music_war" } },
@@ -61,7 +66,31 @@ namespace Blackout.Cinematics
             CutscenePlayer.MusicChanged += OnMusic;
             CutscenePlayer.Finished -= OnFinished;
             CutscenePlayer.Finished += OnFinished;
+
+            // a walk sequence has no camera, but it says lines and fires cues the same way
+            WalkDirector.LineChanged -= OnSub;
+            WalkDirector.LineChanged += OnSub;
+            WalkDirector.CueFired -= OnCue;
+            WalkDirector.CueFired += OnCue;
+            WalkDirector.Finished -= OnWalkFinished;
+            WalkDirector.Finished += OnWalkFinished;
             Debug.Log("[CINEMA] hooks installed");
+        }
+
+        /// plays one cue id from the same table the cutscenes use
+        public static void PlayCue(string cueId)
+        {
+            if (string.IsNullOrEmpty(cueId)) return;
+            AudioClip clip = ClipFor(cueId.Trim());
+            if (clip != null) Play(clip);
+        }
+
+        static void OnCue(string cueId) { PlayCue(cueId); }
+
+        static void OnWalkFinished(string id)
+        {
+            Ar = null; En = null;
+            Debug.Log("[CINEMA] walk sequence finished " + id);
         }
 
         /// <summary>
