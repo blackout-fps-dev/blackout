@@ -167,6 +167,20 @@ public static class HandsLab
             Debug.Log("LAB " + name + " bore: no sockets found (grip " + (grip != null) + ", muzzle " + (muzzle != null) + ")");
             return;
         }
+        // THE SIGHT LINE, WHICH IS WHAT THE EYE ACTUALLY LOOKS DOWN. The rig aims by putting the rear
+        // notch and the front post on the camera axis, and those two points are constants in the weapon's
+        // own space - not the same axis as the artist's grip and muzzle sockets. So both are measured: the
+        // sight line is the aim, and the socket bore is where the barrel points, and a weapon can have one
+        // on the axis and the other off it.
+        Vector3 rear = weapon != null ? weapon.TransformPoint(new Vector3(0f, 0.107f, -0.029f)) : Vector3.zero;
+        Vector3 front = weapon != null ? weapon.TransformPoint(new Vector3(0f, 0.117f, -0.372f)) : Vector3.zero;
+        if (weapon != null)
+        {
+            Vector3 sight = (front - rear).normalized;
+            Debug.Log("LAB " + name + " sightline rear->post " + sight.ToString("F3")
+                      + " off camera axis " + Vector3.Angle(sight, cam.transform.forward).ToString("F2") + " deg"
+                      + " (camera space " + cam.transform.InverseTransformDirection(sight).ToString("F3") + ")");
+        }
         Vector3 bore = (muzzle.position - grip.position).normalized;
         float off = Vector3.Angle(bore, cam.transform.forward);
         Vector3 local = cam.transform.InverseTransformDirection(bore);
