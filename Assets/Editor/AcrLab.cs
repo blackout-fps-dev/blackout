@@ -69,12 +69,14 @@ public static class AcrLab
             vm.SetAim01(0f);
             vm.ApplyPose();
             vm.SampleAt(0.40f);
+            vm.Recalibrate();
             Measure(cam, vm, "acr_idle");
             Composite(cam, vm, "acr_idle");
 
             vm.SetAim01(1f);
             vm.ApplyPose();
             vm.SampleAt(0.40f);
+            vm.Recalibrate();
             Measure(cam, vm, "acr_ads");
             Composite(cam, vm, "acr_ads");
 

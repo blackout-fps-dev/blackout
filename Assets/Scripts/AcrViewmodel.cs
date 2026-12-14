@@ -273,6 +273,32 @@ public class AcrViewmodel : MonoBehaviour
         Debug.Log("ACRVM: clips assigned " + anim.GetClipCount() + " -> " + ClipList());
     }
 
+    // WHERE A PART SITS RELATIVE TO THE ROOT ONCE THE CLIP HAS POSED IT. The bind-pose measurement is what
+    // orients and scales the pair, but it is not where the geometry ends up after Idle has run - the clip
+    // moves the skeleton, and the first posed run put the whole pair out of frame. This measures the posed
+    // renderer instead, so the two poses are anchored to what is actually drawn.
+    Vector3 PosedOffset(Transform part)
+    {
+        if (part == null) return Vector3.zero;
+        var r = part.GetComponent<Renderer>();
+        if (r == null) return Vector3.zero;
+        Vector3 camSpace = Root.parent != null ? Root.parent.InverseTransformPoint(r.bounds.center) : r.bounds.center;
+        return camSpace - Root.localPosition;
+    }
+
+    public void Recalibrate()
+    {
+        if (!Ready) return;
+        Vector3 cR = PosedOffset(rifle);
+        Vector3 cS = scope != null ? PosedOffset(scope) : cR + Vector3.up * 0.06f;
+        var rr = rifle != null ? rifle.GetComponent<Renderer>() : null;
+        Debug.Log("ACRVM: posed offsets, rifle " + cR.ToString("F3") + ", scope " + cS.ToString("F3")
+                  + ", rifle bounds size " + (rr != null ? rr.bounds.size.ToString("F3") : "-"));
+        hipPos = new Vector3(0.06f, -0.13f, 0.45f) - cR;
+        aimPos = new Vector3(0f, 0f, 0.26f) - cS;
+        ApplyPose();
+    }
+
     public void SetAim01(float a) { aim01 = Mathf.Clamp01(a); }
 
     public void ApplyPose()
