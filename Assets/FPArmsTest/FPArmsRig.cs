@@ -853,8 +853,31 @@ public class FPArmsRig : MonoBehaviour
     void PoseSupportArm()
     {
         if (weapon == null || gunGrip == null || gunMuzzle == null) return;
-        Vector3 l = Vector3.Lerp(gunGrip.position, gunMuzzle.position, 0.45f) + Vector3.down * 0.02f;
-        PoseArm("L", l, Vector3.down + Vector3.left);
+
+        // THE HANDGUARD IS A PLACE ON THE WEAPON, NOT A PLACE IN THE WORLD. The old target was 45% of the way
+        // from the grip to the muzzle, dropped 0.02 m in WORLD down, and it was never checked against the
+        // weapon at all: if the arm could not reach it, or the weapon sat at an angle, the support hand ended
+        // up beside the stock with nothing in the log to say so. Mohammed read that in a thumbnail - the rifle
+        // held by the grip alone - so the target is now taken from the weapon's own box and the palm's distance
+        // to it is logged, which is the number that says whether the hand is on the handguard.
+        Vector3 alongBore = Vector3.Lerp(gunGrip.position, gunMuzzle.position, 0.45f);
+        var weaponRenderer = weapon.GetComponentInChildren<Renderer>(true);
+        Bounds weaponBox = weaponRenderer != null ? weaponRenderer.bounds : new Bounds(alongBore, Vector3.one * 0.04f);
+        Vector3 nearest = weaponBox.ClosestPoint(alongBore);
+        Vector3 outDir = nearest - alongBore;
+        outDir = outDir.sqrMagnitude > 1e-8f ? outDir.normalized : Vector3.down;
+        Vector3 target = nearest + outDir * 0.015f;
+
+        bool posed = PoseArm("L", target, Vector3.down + Vector3.left);
+        Transform leftHand = HandBone(anim, "L");
+        float palmToTarget = leftHand != null ? Vector3.Distance(leftHand.position, target) : -1f;
+        float palmToBox = leftHand != null
+            ? Vector3.Distance(leftHand.position, weaponBox.ClosestPoint(leftHand.position)) : -1f;
+        Debug.Log("FPARMS: support hand " + (posed ? "posed" : "NOT POSED")
+                  + ", left palm to the handguard point " + palmToTarget.ToString("F3")
+                  + " m, to the weapon's own box " + palmToBox.ToString("F3") + " m, handguard point "
+                  + cam.transform.InverseTransformPoint(target).ToString("F3") + " in camera space, weapon box "
+                  + weaponBox.size.ToString("F3"));
     }
 
     // THE THICKNESS OF THE MESH AROUND A BONE, from the posed skin: bake the mesh, keep the vertices whose
