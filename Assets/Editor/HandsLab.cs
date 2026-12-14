@@ -110,6 +110,58 @@ public static class HandsLab
             fp.PoseSupportForPose("aimed");
             Composite(cam, fp, "map_ads");
 
+            // THE IK TEST, on the developer's two scripts, in this small scene rather than in the game. The
+            // grip transform is placed on the fore-end this rig already measures off the weapon mesh, the
+            // solver is given the three left-arm bones, and one solve is driven by hand because a batch scene
+            // has no frame loop.
+            {
+                Transform weaponT = fp.WeaponRoot;
+                Vector3 hgWorld; int hgVerts;
+                Transform leftUp = null, leftFore = null, leftHand = null;
+                foreach (var t in fp.ArmsRoot.GetComponentsInChildren<Transform>(true))
+                {
+                    string n = t.name.ToLowerInvariant().Replace("_", "").Replace(".", "").Replace(":", "");
+                    if (n.EndsWith("leftarm") || n.EndsWith("leftupperarm") || n == "uparml") leftUp = t;
+                    else if (n.EndsWith("leftforearm") || n.EndsWith("leftlowerarm") || n == "forearml") leftFore = t;
+                    else if (n.EndsWith("lefthand")) leftHand = t;
+                }
+                if (weaponT == null || !fp.HandguardPoint(out hgWorld, out hgVerts) || leftUp == null || leftFore == null || leftHand == null)
+                {
+                    Debug.Log("LAB IK TEST SKIPPED: weapon " + (weaponT != null) + " handguard " + (hgVerts > 0)
+                              + " bones " + (leftUp != null) + "/" + (leftFore != null) + "/" + (leftHand != null));
+                }
+                else
+                {
+                    var gripGo = new GameObject("LeftHandGrip");
+                    var grip = gripGo.transform;
+                    grip.SetParent(weaponT, true);
+                    grip.position = hgWorld;
+                    grip.rotation = weaponT.rotation;
+                    var whg = weaponT.gameObject.AddComponent<WeaponHandGrip>();
+                    whg.leftHandGrip = grip;
+                    whg.slideBackRange = 0.04f;
+                    var solver = fp.ArmsRoot.gameObject.AddComponent<LeftHandGripSolver>();
+                    solver.upperArm = leftUp; solver.foreArm = leftFore; solver.hand = leftHand;
+                    solver.weapon = whg; solver.weight = 1f;
+                    fp.PoseForShot(true);
+                    Vector3 before = leftHand.position;
+                    solver.Solve();
+                    int v2; float toMesh = fp.PalmToHandguardMeshForLab(leftHand, out v2);
+                    Debug.Log("IK TEST: grip placed on the fore-end at " + hgVerts + " vertices, left hand moved "
+                              + Vector3.Distance(before, leftHand.position).ToString("F3") + " m, palm to the "
+                              + "fore-end mesh now " + toMesh.ToString("F3") + " m, slide axis "
+                              + whg.SlideAxisWorld.ToString("F3"));
+                    Debug.Log("LAB map_ads_ik pose=aimed with the IK solver, set explicitly");
+                    Composite(cam, fp, "map_ads_ik");
+                }
+            }
+
+            // THE WEAPON ON ITS OWN, close, from the side and from behind, so the rear sight can be found by
+            // looking at it rather than by sampling vertices.
+            fp.PoseForShot(true);
+            WeaponPortrait(fp, "weapon_side", Vector3.right, 0.55f);
+            WeaponPortrait(fp, "weapon_rear", Vector3.forward, 0.45f);
+
             // THE FOV TEST, both directions, same pose and same distance. Narrowing the viewmodel field of view
             // magnifies what is already in front of it, so if the weapon fills the frame at 74 it will fill more
             // at 60; widening it shrinks the weapon without moving it. Both are rendered so the direction is
@@ -236,6 +288,47 @@ public static class HandsLab
         Debug.Log("LAB " + name + " weapon axes in camera space: forward " + f.ToString("F3")
                   + " up " + u.ToString("F3") + " right " + r.ToString("F3")
                   + " | grip->muzzle " + sockets + " | mesh box " + box);
+    }
+
+    // THE WEAPON ALONE, CLOSE. One camera on the viewmodel layer, the arms hidden, framed on the weapon's own
+    // bounds, so the rear sight leaf and the front post can be read off a picture at 1024 square.
+    static void WeaponPortrait(FPArmsRig fp, string name, Vector3 dir, float dist)
+    {
+        Transform w = fp.WeaponRoot;
+        if (w == null) { Debug.Log("LAB " + name + " skipped: no weapon"); return; }
+        var rends = w.GetComponentsInChildren<Renderer>(true);
+        if (rends.Length == 0) { Debug.Log("LAB " + name + " skipped: no weapon renderer"); return; }
+        Bounds b = rends[0].bounds;
+        for (int i = 1; i < rends.Length; i++) b.Encapsulate(rends[i].bounds);
+        var hidden = new System.Collections.Generic.List<Renderer>();
+        foreach (var r in fp.ArmsRoot.GetComponentsInChildren<Renderer>(true))
+            if (r != null && r.enabled) { r.enabled = false; hidden.Add(r); }
+        var go = new GameObject("PortraitCam");
+        var c = go.AddComponent<Camera>();
+        c.clearFlags = CameraClearFlags.SolidColor;
+        c.backgroundColor = new Color(0.10f, 0.12f, 0.15f);
+        c.fieldOfView = 30f;
+        c.nearClipPlane = 0.001f;
+        c.farClipPlane = 20f;
+        c.cullingMask = 1 << FPArmsRig.VMLayer;
+        c.transform.position = b.center + dir.normalized * dist;
+        c.transform.rotation = Quaternion.LookRotation((b.center - c.transform.position).normalized, Vector3.up);
+        var rt = new RenderTexture(1024, 1024, 24, RenderTextureFormat.ARGB32);
+        var tex = new Texture2D(1024, 1024, TextureFormat.RGB24, false);
+        c.targetTexture = rt;
+        c.Render();
+        RenderTexture.active = rt;
+        tex.ReadPixels(new Rect(0, 0, 1024, 1024), 0, 0);
+        tex.Apply();
+        c.targetTexture = null;
+        RenderTexture.active = null;
+        File.WriteAllBytes(OutDir + "/" + name + ".png", tex.EncodeToPNG());
+        Object.DestroyImmediate(tex);
+        rt.Release();
+        Object.DestroyImmediate(go);
+        foreach (var r in hidden) r.enabled = true;
+        Debug.Log("LAB " + name + " written, weapon bounds centre " + b.center.ToString("F4") + " size " + b.size.ToString("F4")
+                  + " camera at " + c.transform.position.ToString("F4"));
     }
 
     static void Composite(Camera world, FPArmsRig fp, string name)

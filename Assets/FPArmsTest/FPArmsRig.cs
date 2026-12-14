@@ -1532,6 +1532,16 @@ public class FPArmsRig : MonoBehaviour
         ApplyAimOffset();
     }
 
+    // ACCESSORS FOR THE LAB, so the IK test can place its grip on the fore-end this rig already measures
+    // rather than on a number typed into a scene.
+    public Transform WeaponRoot { get { return weapon; } }
+    public Transform ArmsRoot { get { return soldier; } }
+    public bool HandguardPoint(out Vector3 world, out int verts)
+    {
+        verts = 0;
+        return HandguardFromMesh(out world, out verts);
+    }
+
     // PUT THE SHOULDER WHERE A SHOULDER ACTUALLY IS, THEN ASK THE SAME TWO QUESTIONS. The aimed pose leaves the
     // right shoulder anchor 0.226 m IN FRONT of the eye, which no shouldered rifle has. This moves the whole rig
     // so that anchor sits at the camera-space offset given, re-poses the right arm to the same wrist point and
