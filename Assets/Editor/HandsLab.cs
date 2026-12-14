@@ -110,6 +110,26 @@ public static class HandsLab
             fp.PoseSupportForPose("aimed");
             Composite(cam, fp, "map_ads");
 
+            // THE FOV TEST, both directions, same pose and same distance. Narrowing the viewmodel field of view
+            // magnifies what is already in front of it, so if the weapon fills the frame at 74 it will fill more
+            // at 60; widening it shrinks the weapon without moving it. Both are rendered so the direction is
+            // measured rather than argued, and each says what fraction of the frame height the weapon takes.
+            foreach (float f in new[] { 60f, 88f })
+            {
+                fp.ViewmodelCamera.fieldOfView = f;
+                float frac = -1f;
+                foreach (var r in fp.Root.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (r == null || r.name != "FP_Weapon") continue;
+                    float d = Vector3.Distance(cam.transform.position, r.bounds.center);
+                    frac = r.bounds.size.y / (2f * Mathf.Max(0.01f, d) * Mathf.Tan(f * 0.5f * Mathf.Deg2Rad));
+                }
+                Debug.Log("LAB map_ads_fov" + Mathf.RoundToInt(f) + " vmFov=" + f.ToString("F0")
+                          + " weapon height takes " + (frac * 100f).ToString("F1") + "% of the frame height");
+                Composite(cam, fp, "map_ads_fov" + Mathf.RoundToInt(f));
+            }
+            fp.ViewmodelCamera.fieldOfView = fp.VmFovAds;
+
             // THE SHOULDER TEST, as its own frame. The aimed pose leaves the right shoulder anchor 0.226 m in
             // front of the eye; this one puts it behind the eye plane where a shouldered rifle has it and asks
             // whether the hand still reaches the fore-end and whether the sight has anything behind it.
