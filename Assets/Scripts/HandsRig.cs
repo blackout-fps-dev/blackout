@@ -917,6 +917,21 @@ public class HandsRig : MonoBehaviour
                 }
                 else Log("HANDS: rig test model not normalised, no rifle mesh to measure");
             }
+            // THE VIEWMODEL LIGHT WAS NEVER MADE IN THIS MODE. It is created further down Build(), after the
+            // block that returns here, so the rig test's arms were lit by the night street alone and a
+            // correctly placed arm was invisible against it. One point light on the camera, brighter than
+            // the game path's 0.12 because this path has nothing else lighting the model.
+            {
+                var vl = new GameObject("ViewmodelLight").AddComponent<Light>();
+                vl.transform.SetParent(camT, false);
+                vl.transform.localPosition = new Vector3(0.25f, 0.20f, 0.35f);
+                vl.type = LightType.Point;
+                vl.range = 3f;
+                vl.intensity = 0.9f;
+                vl.color = new Color(1f, 0.96f, 0.90f);
+                vl.shadows = LightShadows.None;
+                Log("HANDS: rig test viewmodel light on the camera, intensity 0.9, range 3 m");
+            }
             ready = true;
             Log("HANDS: RIGTEST rig ready, the model and its own weapon as in the rig test build, clips "
                 + (ctrl != null ? ctrl.animationClips.Length.ToString() : "0") + ", no retarget, no procedural pose, no sight solve");

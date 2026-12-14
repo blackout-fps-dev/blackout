@@ -1001,6 +1001,31 @@ public static class ShotCapture
                         + " inView=" + GeometryUtility.TestPlanesAABB(planes, b)
                         + " scale=" + r.transform.lossyScale.ToString("F3"));
                 }
+                // WHERE THE ARMS ARE AGAINST THE RIFLE, IN METRES. A rifle with nobody holding it and arms
+                // that are merely somewhere in the frustum look the same in a log line that only gives a
+                // distance, so this names both boxes, the gap between them, and whether the arms sit inside
+                // the rifle's own box - which is what "the hand is on the gun" means geometrically.
+                {
+                    Bounds armB = new Bounds(); bool haveArm = false;
+                    Bounds rifB = new Bounds(); bool haveRif = false;
+                    foreach (var r in hands.GetComponentsInChildren<Renderer>(true))
+                    {
+                        if (r == null) continue;
+                        if (r.name.StartsWith("Object_11")) { armB = r.bounds; haveArm = true; }
+                        else if (r.name.StartsWith("Object_97")) { rifB = r.bounds; haveRif = true; }
+                    }
+                    if (haveArm && haveRif)
+                    {
+                        Vector3 d = armB.center - rifB.center;
+                        Debug.Log("VMPOSE arms " + armB.center.ToString("F3") + " rot " + (haveArm ? "n/a" : "-")
+                            + " | rifle " + rifB.center.ToString("F3")
+                            + " | gap " + d.magnitude.ToString("F3") + " m (" + d.ToString("F3") + ")"
+                            + " | arm centre inside rifle box " + rifB.Contains(armB.center)
+                            + " | boxes overlap " + rifB.Intersects(armB)
+                            + " | arm size " + armB.size.ToString("F3") + " rifle size " + rifB.size.ToString("F3"));
+                    }
+                    else Debug.Log("VMPOSE missing arm box " + haveArm + " or rifle box " + haveRif);
+                }
                 Debug.Log("VMBOX " + seen + " renderer(s) under the rig, rig scale "
                     + hands.lossyScale.ToString("F3") + ", cam fov " + cam.fieldOfView.ToString("F1")
                     + ", near " + cam.nearClipPlane.ToString("F2"));
