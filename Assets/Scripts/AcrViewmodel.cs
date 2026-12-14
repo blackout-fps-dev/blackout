@@ -26,6 +26,9 @@ public class AcrViewmodel : MonoBehaviour
     public Transform Model { get; private set; }
     public Camera VmCamera { get; private set; }
     public float HipFov = 66.5f, AdsFov = 74f;
+    // THE PAIR IS SIZED BY THE FRAME, NOT BY THE FILE. At true scale the rifle is 1.34 m and the phone's
+    // visible height at 0.6 m is about 0.8 m, so the weapon filled the frame and the arm filled the rest.
+    public float PairScale = 0.6f;
 
     // THE CLIPS COME FROM THE ASSET AND HAVE TO BE IN PLACE BEFORE ANYTHING IS MEASURED. The Idle clip
     // animates the armature node's scale as well as the bones, so the model's size at rest is not its size
@@ -134,6 +137,13 @@ public class AcrViewmodel : MonoBehaviour
             Debug.Log("ACRVM: rifle now " + len.ToString("F3") + " m");
         }
 
+        if (PairScale > 0.01f && Mathf.Abs(PairScale - 1f) > 0.01f)
+        {
+            Root.localScale *= PairScale;
+            Debug.Log("ACRVM: pair scaled by " + PairScale.ToString("F2") + " to sit in the lower-right quadrant, rifle now "
+                      + RifleLength().ToString("F3") + " m");
+        }
+
         // ---- THE TWO POSES, BOTH DERIVED FROM THE MEASURED GEOMETRY, IN THE VIEWMODEL CAMERA'S SPACE.
         // A point on the model is brought out with InverseTransformPoint (the root's own frame, unscaled),
         // scaled, and rotated by the root's local rotation - so "put the scope centre at (0,0,d)" is a
@@ -149,7 +159,7 @@ public class AcrViewmodel : MonoBehaviour
         // Hip: the receiver sits low and right of the eye, the barrel down the street. In the phone's tall
         // frame the horizontal half-width at 0.45 m is only about 0.13 m, so a hip carry 0.15 m to the right
         // is off the edge of the screen entirely - which is what the run before this one drew.
-        Vector3 hipTarget = new Vector3(0.11f, -0.19f, 0.66f);
+        Vector3 hipTarget = new Vector3(0.14f, -0.20f, 0.60f);
         hipPos = hipTarget - rifleCentre;
 
         // Aim: THE EYE GOES BEHIND THE EYEPIECE, ON THE OPTIC'S OWN AXIS. Putting the scope's centre on the
@@ -346,7 +356,7 @@ public class AcrViewmodel : MonoBehaviour
         var rr = rifle != null ? rifle.GetComponent<Renderer>() : null;
         Debug.Log("ACRVM: posed offsets, rifle " + cR.ToString("F3") + ", scope " + cS.ToString("F3")
                   + ", rifle bounds size " + (rr != null ? rr.bounds.size.ToString("F3") : "-"));
-        hipPos = new Vector3(0.11f, -0.19f, 0.66f) - cR;
+        hipPos = new Vector3(0.14f, -0.20f, 0.60f) - cR;
         float scLen = 0f;
         if (scope != null)
         {
