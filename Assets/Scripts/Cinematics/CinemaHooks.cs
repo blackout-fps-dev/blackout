@@ -72,6 +72,8 @@ namespace Blackout.Cinematics
             WalkDirector.LineChanged += OnSub;
             WalkDirector.CueFired -= OnCue;
             WalkDirector.CueFired += OnCue;
+            WalkDirector.VoiceFired -= OnVoice;
+            WalkDirector.VoiceFired += OnVoice;
             WalkDirector.Finished -= OnWalkFinished;
             WalkDirector.Finished += OnWalkFinished;
             Debug.Log("[CINEMA] hooks installed");
@@ -86,6 +88,16 @@ namespace Blackout.Cinematics
         }
 
         static void OnCue(string cueId) { PlayCue(cueId); }
+
+        // the same rule the cutscene shots follow: the key is the file name under Story/Voice
+        static void OnVoice(string voKey)
+        {
+            if (string.IsNullOrEmpty(voKey)) return;
+            AudioClip vo = Resources.Load<AudioClip>("Story/Voice/" + voKey);
+            if (vo != null) Play(vo);
+            else if (loggedMissing.Add("vo:" + voKey))
+                Debug.Log("[CINEMA] no voice clip Story/Voice/" + voKey + " (logged once)");
+        }
 
         static void OnWalkFinished(string id)
         {

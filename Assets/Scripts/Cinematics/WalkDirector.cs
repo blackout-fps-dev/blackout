@@ -37,6 +37,9 @@ namespace Blackout.Cinematics
         public static event Action<string, string> LineChanged;
         /// a sound cue for the frame, already resolved against the project's own recordings.
         public static event Action<string> CueFired;
+        /// the voice line for the beat: the key of a clip under Resources/Story/Voice. The walk
+        /// sequence has no camera, but it is not silent: the radio is the whole point of it.
+        public static event Action<string> VoiceFired;
         /// fires with the sequence id when it ends.
         public static event Action<string> Finished;
 
@@ -123,6 +126,7 @@ namespace Blackout.Cinematics
                 if (beat == null) continue;
 
                 if (LineChanged != null) LineChanged(beat.line, beat.lineEn);
+                if (VoiceFired != null && !string.IsNullOrEmpty(beat.voKey)) VoiceFired(beat.voKey);
                 if (CueFired != null)
                 {
                     string[] cues = CutscenePlayer.CueIds(beat);

@@ -195,6 +195,30 @@ public partial class FpsGame : IStoryHost
         storyControlLock = false;
         storySaveT = 5f;
         SaveStory();
+
+        // THE FRAME: a truck cab stopped at night, one radio, ANCHOR on it. Stage 101 is the frame,
+        // so it plays here, before the stage says its own first beat, and the director is paused for
+        // the length of it so no line is said twice. The seen key is written before playback starts,
+        // so a stage re-entered or a boot after a crash cannot fire it a second time.
+        if (stage != null && stage.stageId == 101)
+        {
+            Blackout.Cinematics.CutsceneData frame = Blackout.Cinematics.CutscenePlayer.Load("frame_anchor");
+            bool unseen = frame != null &&
+                (string.IsNullOrEmpty(frame.seenKey) || PlayerPrefs.GetInt(frame.seenKey, 0) == 0);
+            if (unseen)
+            {
+                if (story != null) story.Pause();
+                if (!string.IsNullOrEmpty(frame.seenKey))
+                {
+                    PlayerPrefs.SetInt(frame.seenKey, 1);
+                    PlayerPrefs.Save();
+                }
+                Blackout.Cinematics.CutscenePlayer.Play("frame_anchor", delegate
+                {
+                    if (story != null) story.Resume();
+                });
+            }
+        }
     }
 
     void IStoryHost.OnStageEnd(StoryStage stage)
