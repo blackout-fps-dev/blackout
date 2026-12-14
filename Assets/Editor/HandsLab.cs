@@ -20,7 +20,11 @@ using UnityEngine;
 //     -executeMethod HandsLab.Run -logFile <log>
 public static class HandsLab
 {
-    const int W = 1280, H = 720;
+    // THE FRAME THE PLAYER GETS. The rig composes for the phone's tall aspect - its coverage gate asks for
+    // the weapon to fill a share of a 1080x2400 frame height - so a landscape render answers a different
+    // question than the one he is asking: at 1280x720 the same rig puts a 0.88 m rifle in a frame twice as
+    // wide as it is tall and the weapon reads as a toy. Portrait, the same aspect as his screen.
+    const int W = 720, H = 1600;
     static string OutDir { get { return Path.GetDirectoryName(Application.dataPath) + "/Shots/lab"; } }
 
     public static void Run()
