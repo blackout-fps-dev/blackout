@@ -1602,14 +1602,18 @@ public partial class FpsGame : MonoBehaviour
             if (skyMat != null) { RenderSettings.skybox = skyMat; }
             // The game wears the menu's palette: a near-black night, a cold sky above and a warm red
             // bounce from the ground, so the shadows carry the same crimson the interface does.
-            RenderSettings.ambientSkyColor = new Color(0.12f, 0.105f, 0.13f);
-            RenderSettings.ambientEquatorColor = new Color(0.115f, 0.085f, 0.085f);
-            RenderSettings.ambientGroundColor = new Color(0.085f, 0.05f, 0.048f);
+            // 14 Dec 2026: the ambient and the moon came down together. At 0.12 ambient and 0.46 moon
+            // the street rendered as a dim daylight scene - every flat wall sat at two thirds brightness
+            // before a single lamp was counted - and the lamp pools never showed. Same palette, a
+            // quarter of the light, so the street is lit by its own lamps instead of by the moon.
+            RenderSettings.ambientSkyColor = new Color(0.045f, 0.042f, 0.055f);
+            RenderSettings.ambientEquatorColor = new Color(0.038f, 0.028f, 0.028f);
+            RenderSettings.ambientGroundColor = new Color(0.024f, 0.014f, 0.013f);
             RenderSettings.fogColor = new Color(0.075f, 0.048f, 0.050f);
             RenderSettings.fogStartDistance = 35f;
             RenderSettings.fogEndDistance = 115f;
             sun.color = new Color(0.50f, 0.55f, 0.68f);
-            sun.intensity = 0.46f;
+            sun.intensity = 0.15f;   // 14 Dec 2026: was 0.46, a moon bright enough to light the street alone
             sun.shadowStrength = 0.85f;
             sunGo.transform.rotation = Quaternion.Euler(52f, -35f, 0f);
         }
