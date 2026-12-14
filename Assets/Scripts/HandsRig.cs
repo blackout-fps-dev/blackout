@@ -190,9 +190,12 @@ public class HandsRig : MonoBehaviour
     // transform, one owner, no correction. The arms keep their clips underneath it.
     public const bool SimpleHold = true;
     const float HoldLength = 0.94f;                 // an AK-74M with the stock out, in metres
-    static readonly Vector3 HoldPos = new Vector3(0.085f, -0.105f, 0.255f);   // hip, camera space
+    // THE RIFLE IS 0.94 m LONG, SO ITS CENTRE HAS TO SIT MORE THAN HALF A METRE OUT or its back half is
+    // behind the lens: at 0.255 m the lab frame showed nothing but the front sight tip, because that was
+    // the only part of it in front of the near plane.
+    static readonly Vector3 HoldPos = new Vector3(0.095f, -0.115f, 0.52f);    // hip, camera space
     static readonly Vector3 HoldEuler = new Vector3(0f, -2.5f, 0f);
-    static readonly Vector3 AdsPos = new Vector3(0f, -0.062f, 0.215f);
+    static readonly Vector3 AdsPos = new Vector3(0f, -0.058f, 0.46f);
     static readonly Vector3 AdsEuler = Vector3.zero;
     Transform rifleHold, rifleInner; float holdLen;
     float baseFov = 65f;
