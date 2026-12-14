@@ -217,53 +217,110 @@ def build_block(m, cx, cz, du, dv, ang, levels, key, detail):
 
 
 def enterable(m, cx, cz, sx, sz, floors, key, door, label, anchor_id, anchor_name, furniture):
-    """A building the player can walk into: four walls with one door, a floor, a ceiling, stairs."""
-    h = FLOOR_H * floors
+    """A building the player can walk into and up: a ground floor with the door and the first flight,
+    an apartment on every floor above it, stairs that keep going, and a roof deck he can stand on.
+
+    The inside is real rooms, not mass: each upper floor is a slab, a corridor down the middle, two
+    apartments either side of it with a doorway each, furniture, one light and one enemy spawn. The
+    stair lands on the roof through a hole in the slab, and the roof is walled with a parapet.
+    """
     t = 0.34
     dw, dh = 2.6, 2.9
-    m.slab(cx - sx * 0.5, cx + sx * 0.5, cz - sz * 0.5, cz + sz * 0.5, "Concrete#B0A99A", top=0.10, thick=0.5)
+    y0 = 0.10
     x0, x1 = cx - sx * 0.5, cx + sx * 0.5
     z0, z1 = cz - sz * 0.5, cz + sz * 0.5
+    h = y0 + FLOOR_H * floors                       # top of the walls, roof slab sits here
+    m.slab(x0, x1, z0, z1, "Concrete#B0A99A", top=y0, thick=0.5)
+
+    # ---- ground floor: four walls, one door
     if door == "west":
-        m.B(x0, x0 + t, 0.10, h, z0, cz - dw * 0.5, key)
-        m.B(x0, x0 + t, 0.10, h, cz + dw * 0.5, z1, key)
+        m.B(x0, x0 + t, y0, h, z0, cz - dw * 0.5, key)
+        m.B(x0, x0 + t, y0, h, cz + dw * 0.5, z1, key)
         m.B(x0, x0 + t, dh, h, cz - dw * 0.5, cz + dw * 0.5, key)
-        m.door(x0 + t * 0.5, cz, 90.0, dw, dh, -96.0, 0.10)
-        m.B(x1 - t, x1, 0.10, h, z0, z1, key)
+        m.door(x0 + t * 0.5, cz, 90.0, dw, dh, -96.0, y0)
+        m.B(x1 - t, x1, y0, h, z0, z1, key)
+        m.B(x0, x1, y0, h, z0, z0 + t, key)
+        m.B(x0, x1, y0, h, z1 - t, z1, key)
     elif door == "east":
-        m.B(x1 - t, x1, 0.10, h, z0, cz - dw * 0.5, key)
-        m.B(x1 - t, x1, 0.10, h, cz + dw * 0.5, z1, key)
+        m.B(x1 - t, x1, y0, h, z0, cz - dw * 0.5, key)
+        m.B(x1 - t, x1, y0, h, cz + dw * 0.5, z1, key)
         m.B(x1 - t, x1, dh, h, cz - dw * 0.5, cz + dw * 0.5, key)
-        m.door(x1 - t * 0.5, cz, 90.0, dw, dh, -96.0, 0.10)
-        m.B(x0, x0 + t, 0.10, h, z0, z1, key)
+        m.door(x1 - t * 0.5, cz, 90.0, dw, dh, -96.0, y0)
+        m.B(x0, x0 + t, y0, h, z0, z1, key)
+        m.B(x0, x1, y0, h, z0, z0 + t, key)
+        m.B(x0, x1, y0, h, z1 - t, z1, key)
     else:                                   # south face
-        m.B(x0, cx - dw * 0.5, 0.10, h, z0, z0 + t, key)
-        m.B(cx + dw * 0.5, x1, 0.10, h, z0, z0 + t, key)
+        m.B(x0, cx - dw * 0.5, y0, h, z0, z0 + t, key)
+        m.B(cx + dw * 0.5, x1, y0, h, z0, z0 + t, key)
         m.B(cx - dw * 0.5, cx + dw * 0.5, dh, h, z0, z0 + t, key)
-        m.door(cx, z0 + t * 0.5, 0.0, dw, dh, -96.0, 0.10)
-        m.B(x0, x1, 0.10, h, z1 - t, z1, key)
-    m.B(x0, x1, 0.10, h, z0 if door != "south" else z1, z0 + t if door != "south" else z1, key) if False else None
-    if door != "south":
-        m.B(x0, x1, 0.10, h, z0, z0 + t, key)
-    m.B(cx - sx * 0.5, cx + sx * 0.5, FLOOR_H, FLOOR_H + 0.3, cz - sz * 0.5, cz + sz * 0.5,
-        "Concrete#9E978A")                  # the ceiling of the ground floor
-    # the upper floors are mass with a window band, not rooms
-    if floors > 1:
-        m.B(cx - sx * 0.5 + 0.4, cx + sx * 0.5 - 0.4, FLOOR_H + 0.3, h, cz - sz * 0.5 + 0.4, cz + sz * 0.5 - 0.4, key)
-        for f in range(2, floors + 1):
-            y = f * FLOOR_H + 0.9
-            for v in (cz - sz * 0.5 - 0.05, cz + sz * 0.5 + 0.05):
-                m.B(cx - sx * 0.5 + 1.5, cx + sx * 0.5 - 1.5, y, y + 1.5, v - 0.06, v + 0.06, "Glass#3E4E52", False)
-    # stairs to the first floor, against the east wall
-    m.stairs(cx + sx * 0.5 - 3.4, cx + sx * 0.5 - 2.0, cz - sz * 0.5 + 1.2, cz + sz * 0.5 - 1.2,
-             0.10, FLOOR_H, n=12)
+        m.door(cx, z0 + t * 0.5, 0.0, dw, dh, -96.0, y0)
+        m.B(x0, x1, y0, h, z1 - t, z1, key)
+        m.B(x0, x0 + t, y0, h, z0, z1, key)
+        m.B(x1 - t, x1, y0, h, z0, z1, key)
+
+    # ---- the ground floor is one room: the counter, the furniture the caller passed in, the light
     for f in furniture:
-        m.B(cx + f[0] - f[2] * 0.5, cx + f[0] + f[2] * 0.5, 0.10, f[4], cz + f[1] - f[3] * 0.5,
+        m.B(cx + f[0] - f[2] * 0.5, cx + f[0] + f[2] * 0.5, y0, f[4], cz + f[1] - f[3] * 0.5,
             cz + f[1] + f[3] * 0.5, f[5])
-    m.point(cx, FLOOR_H - 0.4, cz, 9.0, 0.9, (1.0, 0.86, 0.62))
-    m.anchor(anchor_id, anchor_name, cx, 0.10, cz)
-    m.spawn_in(cx, 0.10, cz)
-    m.rect(cx - sx * 0.5, cx + sx * 0.5, cz - sz * 0.5, cz + sz * 0.5, 2, label)
+    m.point(cx, y0 + FLOOR_H - 0.4, cz, 9.0, 0.9, (1.0, 0.86, 0.62))
+    m.anchor(anchor_id, anchor_name, cx, y0, cz)
+    m.spawn_in(cx, y0, cz)
+
+    # ---- the first flight: ground floor to the first apartment
+    m.stairs(cx + sx * 0.5 - 3.4, cx + sx * 0.5 - 2.0, cz - sz * 0.5 + 1.2, cz + sz * 0.5 - 1.2,
+             y0, y0 + FLOOR_H, n=10)
+
+    # ---- every floor above the ground: slab, corridor, two apartments, a light, a man in each
+    for f in range(2, floors + 1):
+        yb = y0 + (f - 1) * FLOOR_H                 # the slab this floor stands on
+        yt = yb + FLOOR_H
+        m.slab(x0 + t, x1 - t, z0 + t, z1 - t, "Concrete#9E978A", top=yb, thick=0.3)
+        # a window band on the two long faces, and the wall above and below it
+        for v in (z0, z1 - t):
+            m.B(x0, x1, yb, yb + 0.9, v, v + t, key)
+            m.B(x0, x1, yb + 2.4, yt, v, v + t, key)
+            m.B(x0, x1, yb + 0.9, yb + 2.4, v + 0.12, v + t - 0.12, "Glass#3E4E52", False)
+        # the corridor down the middle of the building, with a doorway at each end
+        for v in (cz - 0.9, cz + 0.7):
+            m.B(x0 + t, cx - 1.2, yb, yt, v, v + 0.2, key)
+            m.B(cx + 1.2, x1 - t, yb, yt, v, v + 0.2, key)
+        # two apartments either side, one partition in each, one bed and one table in each
+        for side in (-1, 1):
+            za = cz + side * 0.9
+            zb = cz + side * (sz * 0.5 - t)
+            lo, hi = min(za, zb), max(za, zb)
+            mid = cx + (sx * 0.18) * side
+            m.B(mid - 0.1, mid + 0.1, yb, yt, lo + 0.6, hi - 0.6, key)     # partition with a way round it
+            m.B(cx - 2.6, cx - 1.4, yb, yb + 0.55, lo + 1.0, lo + 2.6, "Wood#6B4A2E")   # a bed
+            m.B(cx + 1.2, cx + 2.2, yb, yb + 0.78, hi - 2.2, hi - 1.2, "Wood#7A5636")   # a table
+            # in the room, not in the corner: a corner can sit inside the neighbouring block's mass
+            m.spawn(cx + (1.6 if side > 0 else -1.6), yb + 0.05, (lo + hi) * 0.5)
+        m.point(cx, yt - 0.5, cz, 7.0, 0.75, (1.0, 0.88, 0.68))
+        # the next flight, alternating ends so the shaft is not a chimney
+        if f < floors:
+            if f % 2 == 0:
+                m.stairs(cx + sx * 0.5 - 3.4, cx + sx * 0.5 - 2.0, cz - sz * 0.5 + 1.2, cz + sz * 0.5 - 1.2,
+                         yb, yt, n=10)
+            else:
+                m.stairs(cx - sx * 0.5 + 2.0, cx - sx * 0.5 + 3.4, cz + sz * 0.5 - 1.2, cz - sz * 0.5 + 1.2,
+                         yb, yt, n=10)
+
+    # ---- the roof: a slab with a hole over the stair, a parapet, and a way up to it
+    yr = y0 + FLOOR_H * floors
+    sx0, sx1 = cx + sx * 0.5 - 3.8, cx + sx * 0.5 - 1.6      # the stair shaft, in plan
+    sz0, sz1 = cz - sz * 0.5 + 0.8, cz + sz * 0.5 - 0.8
+    m.B(x0, x1, yr, yr + 0.3, z0, sz0, "Concrete#A8A296")                       # south of the hole
+    m.B(x0, x1, yr, yr + 0.3, sz1, z1, "Concrete#A8A296")                       # north of the hole
+    m.B(x0, sx0, yr, yr + 0.3, sz0, sz1, "Concrete#A8A296")                     # west of it
+    m.B(sx1, x1, yr, yr + 0.3, sz0, sz1, "Concrete#A8A296")                     # east of it
+    for (ax0, ax1, az0, az1) in ((x0, x1, z0, z0 + 0.3), (x0, x1, z1 - 0.3, z1),
+                                 (x0, x0 + 0.3, z0, z1), (x1 - 0.3, x1, z0, z1)):
+        m.B(ax0, ax1, yr + 0.3, yr + 1.15, az0, az1, key)                       # the parapet
+    m.stairs(cx + sx * 0.5 - 3.4, cx + sx * 0.5 - 2.0, cz + sz * 0.5 - 1.2, cz - sz * 0.5 + 1.2,
+             y0 + FLOOR_H * (floors - 1), yr, n=10)
+    m.spawn(cx, yr + 0.35, cz + sz * 0.25)
+    m.point(cx, yr + 1.6, cz, 8.0, 0.55, (0.85, 0.9, 1.0))
+    m.rect(x0, x1, z0, z1, 2, label)
 
 
 def build_station(m):

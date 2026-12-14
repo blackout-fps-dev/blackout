@@ -167,6 +167,38 @@ if (mode === 'video') {
   await page.evaluate((tt) => window.__cine(tt), t);
   await page.screenshot({ path: file });
   console.log('wrote', file, w + 'x' + h, 't=' + t);
+} else if (mode === 'view') {
+  // view <id> <x,y,z> <tx,ty,tz> <w> <h> <file> [fov]: one frame from a camera you place by hand
+  const [px, py, pz] = (process.argv[4] || '').split(',').map(Number);
+  const [tx, ty, tz] = (process.argv[5] || '').split(',').map(Number);
+  const w = Number(process.argv[6] || 1600);
+  const h = Number(process.argv[7] || 900);
+  const file = process.argv[8] || path.join(outDir, 'view.png');
+  const fov = Number(process.argv[9] || 62);
+  await page.setViewport({ width: w, height: h, deviceScaleFactor: 1 });
+  await page.evaluate((a) => window.__view(...a), [px, py, pz, tx, ty, tz, fov]);
+  await new Promise((r) => setTimeout(r, 250));
+  await page.evaluate((a) => window.__view(...a), [px, py, pz, tx, ty, tz, fov]);
+  await page.screenshot({ path: file });
+  console.log('wrote', file, w + 'x' + h, 'from', px, py, pz, 'to', tx, ty, tz);
+} else if (mode === 'cut') {
+  // cut <id> <cx,cz> <radius> <aboveY> <x,y,z> <tx,ty,tz> <w> <h> <file> [fov]: the dollhouse view
+  const [cx, cz] = (process.argv[4] || '').split(',').map(Number);
+  const radius = Number(process.argv[5] || 20);
+  const aboveY = Number(process.argv[6] || 99);
+  const [px, py, pz] = (process.argv[7] || '').split(',').map(Number);
+  const [tx, ty, tz] = (process.argv[8] || '').split(',').map(Number);
+  const w = Number(process.argv[9] || 1600);
+  const h = Number(process.argv[10] || 900);
+  const file = process.argv[11] || path.join(outDir, 'cut.png');
+  const fov = Number(process.argv[12] || 55);
+  await page.setViewport({ width: w, height: h, deviceScaleFactor: 1 });
+  await page.evaluate((a) => window.__cut(...a), [cx, cz, radius, aboveY, true]);
+  await page.evaluate((a) => window.__view(...a), [px, py, pz, tx, ty, tz, fov]);
+  await new Promise((r) => setTimeout(r, 250));
+  await page.evaluate((a) => window.__view(...a), [px, py, pz, tx, ty, tz, fov]);
+  await page.screenshot({ path: file });
+  console.log('wrote', file, w + 'x' + h, 'cut above', aboveY);
 } else if (mode === 'spot') {
   // a few frames spread over the walk, for a quick look before rendering the whole thing
   const n = Number(process.argv[4] || 6);

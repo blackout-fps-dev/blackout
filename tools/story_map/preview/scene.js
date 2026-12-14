@@ -229,6 +229,34 @@ window.__cine = (t) => {
   renderer.render(scene, camera);
 };
 
+// One camera, one frame, anywhere in the map: the interior and roof shots use this, because the
+// cinematic path is a street walk and cannot be pointed at a room.
+window.__view = (px, py, pz, tx, ty, tz, fov) => {
+  camera.fov = fov || 62;
+  camera.updateProjectionMatrix();
+  camera.position.set(px, py, pz);
+  camera.lookAt(new THREE.Vector3(tx, ty, tz));
+  poolLights(new THREE.Vector3(px, py, pz));
+  renderer.render(scene, camera);
+};
+
+// A dollhouse cut: hide every mesh whose centre is above y and near the point, so the floors of a
+// building can be seen stacked instead of from inside one room.
+window.__cut = (cx, cz, radius, aboveY, on) => {
+  const box = new THREE.Box3();
+  for (const m of meshes) {
+    if (!m.geometry) continue;
+    if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+    box.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld);
+    const c = box.getCenter(new THREE.Vector3());
+    const near = Math.abs(c.x - cx) < radius && Math.abs(c.z - cz) < radius;
+    // the tallest box wins: a ground-floor wall runs the whole height of the building, so hiding by
+    // its centre would leave it standing after the floors above it were cut away
+    if (!m.userData.cutHidden && near && box.max.y > aboveY) { m.visible = false; m.userData.cutHidden = true; }
+    else if (on === false && m.userData.cutHidden) { m.visible = true; m.userData.cutHidden = false; }
+  }
+};
+
 window.__levels = () => DATA.floors.map((f) => ({ i: f.i, y: f.y, name: f.name || '' }));
 
 window.__plan = (levelY) => {
