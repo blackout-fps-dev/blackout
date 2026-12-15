@@ -37,6 +37,13 @@ public static class ShotCapture
 
     public static void Run()
     {
+        // THE PLAY LOOP HAS TO KEEP TICKING WHEN THE WINDOW IS NOT THE FOCUSED ONE. The capture launch
+        // runs without -batchmode so the loadout screen has a real backbuffer to read, and that means
+        // the editor has a window. A window that loses focus pauses play mode unless this is on, and a
+        // paused play loop never advances the frames the sequence is waiting for: the pass then sits
+        // there until the job timeout, which is exactly what happened on the first two attempts.
+        Application.runInBackground = true;
+        Debug.Log("SHOTS: runInBackground set, batchmode=" + UnityEngine.Application.isBatchMode);
         if (System.Environment.GetEnvironmentVariable("BLACKOUT_CITY") == "1") { CityRun(); return; }
         ApplyMapEnv();
         try
