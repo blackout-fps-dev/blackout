@@ -33,13 +33,46 @@ public static class LookPalette
     public static Material DressChunk(Material m, string chunkKey)
     {
         if (!Enabled || m == null || m.mainTexture == null) return m;
-        Color c;
-        if (m.mainTexture == LookTextures.PlasterTex) { c = Walls[Key(chunkKey) % Walls.Length]; WallChunks++; }
-        else if (m.mainTexture == LookTextures.ConcreteTex) { c = Kerb; KerbChunks++; }
+        Texture2D src; int idx; Color c;
+        if (m.mainTexture == LookTextures.PlasterTex) { idx = Key(chunkKey) % Walls.Length; c = Walls[idx]; src = LookTextures.PlasterTex; WallChunks++; }
+        else if (m.mainTexture == LookTextures.ConcreteTex) { idx = 100; c = Kerb; src = LookTextures.ConcreteTex; KerbChunks++; }
         else return m;
+        // the colour is baked into the texture as well as set on the material: a material colour is the
+        // cheap path and something in this build was ignoring it, a texture cannot be ignored. One 256px
+        // copy per palette colour, shared by every chunk that uses it, so the cost is a few hundred KB.
         var inst = new Material(m);
-        inst.color = c;
+        inst.color = Color.white;
+        inst.mainTexture = Tinted(src, c, idx);
+        if (WallChunks + KerbChunks == 1)
+            Debug.Log("LOOKPALETTE: first chunk '" + chunkKey + "' -> colour " + c + " (texture " + inst.mainTexture.width + "px)");
         return inst;
+    }
+
+    static readonly System.Collections.Generic.Dictionary<int, Texture2D> tinted =
+        new System.Collections.Generic.Dictionary<int, Texture2D>();
+
+    static Texture2D Tinted(Texture2D src, Color c, int key)
+    {
+        Texture2D t;
+        if (tinted.TryGetValue(key, out t) && t != null) return t;
+        int w = Mathf.Min(256, src.width), h = Mathf.Min(256, src.height);
+        var px = src.GetPixels32();
+        var outp = new Color32[w * h];
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                Color32 s = px[(y * src.height / h) * src.width + (x * src.width / w)];
+                outp[y * w + x] = new Color32((byte)Mathf.Clamp(s.r * c.r, 0f, 255f),
+                                              (byte)Mathf.Clamp(s.g * c.g, 0f, 255f),
+                                              (byte)Mathf.Clamp(s.b * c.b, 0f, 255f), 255);
+            }
+        t = new Texture2D(w, h, TextureFormat.RGBA32, true);
+        t.SetPixels32(outp);
+        t.Apply(true);
+        t.wrapMode = TextureWrapMode.Repeat;
+        t.name = "Palette" + key;
+        tinted[key] = t;
+        return t;
     }
 
     static int Key(string k)

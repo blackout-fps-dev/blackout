@@ -413,9 +413,45 @@ public static class MetroGrade
 
     // THE LUT, handed to the field this package actually reads. Not baked, not imported as a 3D texture, and
     // no editor step: ldrLut is a 2D strip and the delivered file is that strip.
+    // A build machine that imports the strip at half size hands back a 512x16 table, and the post stack
+    // refuses it: the LDR LUT path needs width == height squared. That refusal is silent - the grade just
+    // stops colouring anything - so the strip is checked here and rebuilt slice by slice when it is wrong.
+    // Every slice is a square block laid along the strip, so scaling each block on its own keeps the table
+    // exact and never bleeds one slice into the next.
+    static Texture2D FixLut(Texture2D src)
+    {
+        if (src == null) return null;
+        int h = src.height;
+        if (src.width == h * h) return src;
+        int slices = Mathf.Max(1, src.width / h);
+        int h2 = 32;
+        var px = new Color32[h2 * h2 * slices];
+        var all = src.GetPixels32();
+        for (int s = 0; s < slices; s++)
+            for (int y = 0; y < h2; y++)
+                for (int x = 0; x < h2; x++)
+                {
+                    float u = (x + 0.5f) / h2 * h - 0.5f;
+                    float v = (y + 0.5f) / h2 * h - 0.5f;
+                    int x0 = Mathf.Clamp(Mathf.FloorToInt(u), 0, h - 1), x1 = Mathf.Clamp(x0 + 1, 0, h - 1);
+                    int y0 = Mathf.Clamp(Mathf.FloorToInt(v), 0, h - 1), y1 = Mathf.Clamp(y0 + 1, 0, h - 1);
+                    float fx = Mathf.Clamp01(u - x0), fy = Mathf.Clamp01(v - y0);
+                    Color32 a = all[y0 * src.width + s * h + x0], b = all[y0 * src.width + s * h + x1];
+                    Color32 c = all[y1 * src.width + s * h + x0], d = all[y1 * src.width + s * h + x1];
+                    Color32 m = Color32.Lerp(Color32.Lerp(a, b, fx), Color32.Lerp(c, d, fx), fy);
+                    px[y * h2 * slices + s * h2 + x] = m;
+                }
+        var fixedLut = new Texture2D(h2 * h2, h2, TextureFormat.RGBA32, false, true);
+        fixedLut.SetPixels32(px);
+        fixedLut.Apply(false);
+        Debug.Log("METROGRADE: LUT rebuilt " + src.width + "x" + src.height + " -> " + fixedLut.width + "x" + fixedLut.height
+                  + " (width==height^2 " + (fixedLut.width == fixedLut.height * fixedLut.height) + ")");
+        return fixedLut;
+    }
+
     static void ApplyLut()
     {
-        lut = Resources.Load<Texture2D>("Grade/BLACKOUT_LUT_MetroDarkWarmLean_32");
+        lut = FixLut(Resources.Load<Texture2D>("Grade/BLACKOUT_LUT_MetroDarkWarmLean_32"));
         if (lut == null) { LutNote = "LUT png missing from Resources/Grade"; return; }
         lut.wrapMode = TextureWrapMode.Clamp;
         lut.filterMode = FilterMode.Bilinear;

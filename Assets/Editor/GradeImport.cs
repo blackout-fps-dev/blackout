@@ -44,7 +44,10 @@ public static class GradeImport
         if (ti.wrapMode != TextureWrapMode.Clamp) { ti.wrapMode = TextureWrapMode.Clamp; dirty = true; }
         if (ti.filterMode != FilterMode.Bilinear) { ti.filterMode = FilterMode.Bilinear; dirty = true; }
         if (ti.alphaSource != TextureImporterAlphaSource.None) { ti.alphaSource = TextureImporterAlphaSource.None; dirty = true; }
-        if (ti.maxTextureSize < 1024) { ti.maxTextureSize = 1024; dirty = true; }   // 1024x32: the width must survive
+        // 1024x32: the width has to survive, and the strip has to be readable so a build machine that
+        // still hands back a halved copy can be rebuilt into a valid one at load (MetroGrade.ApplyLut).
+        if (ti.maxTextureSize < 2048) { ti.maxTextureSize = 2048; dirty = true; }
+        if (!ti.isReadable) { ti.isReadable = true; dirty = true; }
         if (dirty) ti.SaveAndReimport();
         Debug.Log("GRADEIMPORT: " + (loud ? "ACTIVE " : "kept ") + path + " type " + ti.textureType + " compression " + ti.textureCompression
             + " mips " + ti.mipmapEnabled + " srgb " + ti.sRGBTexture + " wrap " + ti.wrapMode
