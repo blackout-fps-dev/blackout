@@ -172,7 +172,6 @@ public class AcrViewmodel : MonoBehaviour
         // centre of the frame. The slide is measured, not guessed - it is the one that lands the muzzle just
         // under the centre of the screen at the aim field of view, which is where a phone shooter's weapon sits
         // when it aims. The shoulder anchor and the true scale are the idle frame's, untouched.
-        AimOffset = AimNudge();
         aimRot = hipRot;
         aimPos = hipPos + AimOffset;
         Debug.Log("ACRVM: aim is a nudge from the hip pose, offset " + AimOffset.ToString("F3")
@@ -426,7 +425,6 @@ public class AcrViewmodel : MonoBehaviour
         // centre of the frame. The slide is measured, not guessed - it is the one that lands the muzzle just
         // under the centre of the screen at the aim field of view, which is where a phone shooter's weapon sits
         // when it aims. The shoulder anchor and the true scale are the idle frame's, untouched.
-        AimOffset = AimNudge();
         aimRot = hipRot;
         aimPos = hipPos + AimOffset;
         Debug.Log("ACRVM: aim is a nudge from the hip pose, offset " + AimOffset.ToString("F3")
@@ -434,19 +432,12 @@ public class AcrViewmodel : MonoBehaviour
         ApplyPose();
     }
 
-    // The slide that takes the hip pose to the aimed one: enough to put the muzzle just under the centre of
-    // the screen at the aim field of view, and no more. The pair keeps the hip pose's rotation - there is no
-    // rotation and no new anchor, which is what keeps the player out of his own receiver.
-    public Vector3 AimOffset = Vector3.zero;
-    public float AimMuzzleDrop = 0.08f;   // fraction of the half-frame the muzzle sits below the centre
-
-    Vector3 AimNudge()
-    {
-        Vector3 cMuzzle = ToCameraSpace(silencer != null ? silencer : rifle) + hipPos;
-        float half = Mathf.Tan(AdsFov * 0.5f * Mathf.Deg2Rad) * Mathf.Max(0.1f, cMuzzle.z);
-        Vector3 target = new Vector3(0f, -AimMuzzleDrop * half, cMuzzle.z);
-        return target - cMuzzle;
-    }
+    // THE SLIDE FROM THE HIP POSE TO THE AIMED ONE, AND IT IS SMALL. 3 cm left and 4 cm up: enough to pull the
+    // pair off the right edge and onto the centre line without walking the camera into the receiver. A slide
+    // that puts the muzzle on the centre of the screen is 23 cm up, which puts the eye inside the gun - measured
+    // at 1055% of the frame height for the arm and the whole receiver filling the view. The pair keeps the hip
+    // pose's rotation: no rotation, no new anchor, no eye relief.
+    public Vector3 AimOffset = new Vector3(-0.03f, 0.04f, 0f);
 
     public void SetAim01(float a) { aim01 = Mathf.Clamp01(a); }
 
