@@ -7,6 +7,14 @@
 name: shots-story
 
 on:
+  # THE PUSH TRIGGER IS THE ONLY WAY TO RUN THIS ON A BRANCH. GitHub dispatches a workflow by file name
+  # only if that file exists on the default branch, and this one deliberately does not go there: it is a
+  # render job for a throwaway branch. So a push to this branch with the file changed runs it, and the
+  # inputs default to the Raml Station map and all six routes.
+  push:
+    branches: [render/story-shots]
+    paths:
+      - '.github/workflows/shots-story.yml'
   workflow_dispatch:
     inputs:
       map:
@@ -34,9 +42,9 @@ jobs:
       IMAGE: unityci/editor:ubuntu-6000.3.30f1-android-4
       UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
       UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
-      CAP_MAP: ${{ github.event.inputs.map }}
-      CAP_ROUTES: ${{ github.event.inputs.routes }}
-      CAP_SECS: ${{ github.event.inputs.secs }}
+      CAP_MAP: ${{ github.event.inputs.map || 'ALEX_RAML' }}
+      CAP_ROUTES: ${{ github.event.inputs.routes || 'walk,ground,inside,upper,roof,above' }}
+      CAP_SECS: ${{ github.event.inputs.secs || '6' }}
     steps:
       - uses: actions/checkout@v4
 
