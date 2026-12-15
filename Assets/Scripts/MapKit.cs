@@ -61,6 +61,7 @@ public static class MapKit
     static Dictionary<string, Material> mats;
     static Dictionary<string, Texture2D> texOf;
     static Dictionary<string, float> tile;
+    static Dictionary<string, int> bigGroups = new Dictionary<string, int>();
     static string tagName = "MAP";
 
     // ---------------------------------------------------------------- lifecycle
@@ -70,6 +71,7 @@ public static class MapKit
         md = new Dictionary<string, MD>();
         builtVerts = 0; builtTris = 0; builtGroups = 0; builtCols = 0; builtLights = 0;
         mats = new Dictionary<string, Material>();
+        bigGroups.Clear();
         texOf = new Dictionary<string, Texture2D>();
         tile = new Dictionary<string, float> {
             {"Concrete", 4f}, {"Concrete2", 4f}, {"Asphalt", 5f}, {"Brick", 3f}, {"Metal", 2f},
@@ -252,10 +254,28 @@ public static class MapKit
             var r = g.AddComponent<MeshRenderer>();
             // the palette picks the building's colour here, per chunk, before the mesh is batched
             r.sharedMaterial = LookPalette.DressChunk(d.m, kv.Key);
+            var mm = r.sharedMaterial;
+            string desc = kv.Key.Split('|')[0] + " -> mat '" + (mm != null ? mm.name : "none")
+                        + "' tex '" + (mm != null && mm.mainTexture != null ? mm.mainTexture.name : "none")
+                        + "' colour " + (mm != null ? mm.color.ToString() : "none");
+            bigGroups[desc] = (bigGroups.ContainsKey(desc) ? bigGroups[desc] : 0) + mesh.vertexCount;
             g.isStatic = true;
         }
         md.Clear();
         Debug.Log("LOOKPALETTE: " + LookPalette.Summary);
+        // WHAT THE MAP ACTUALLY BUILT, biggest first: key, material, texture, colour, vertices. The street
+        // stayed grey through four colour passes because nobody could say which key the visible wall is.
+        var sizes = new Dictionary<string, int>();
+        foreach (var kv in bigGroups)
+        {
+            int n;
+            sizes.TryGetValue(kv.Key, out n);
+            sizes[kv.Key] = n + kv.Value;
+        }
+        var sorted = new List<System.Collections.Generic.KeyValuePair<string, int>>(sizes);
+        sorted.Sort((a, b) => b.Value.CompareTo(a.Value));
+        for (int i = 0; i < Mathf.Min(12, sorted.Count); i++)
+            Debug.Log("MAPKEY: " + sorted[i].Value + " verts  " + sorted[i].Key);
     }
 
     // ---------------------------------------------------------------- data
