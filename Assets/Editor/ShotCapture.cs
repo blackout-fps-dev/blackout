@@ -1004,8 +1004,49 @@ public static class ShotCapture
         }
         game.CapInput(false, false, 0f, false);
         Debug.Log("SHOTS: walk wrote " + written + " frames at " + FPS + " fps on " + Level.Name);
+        WhoIsDrawn(cam);
 
-        // FOUR STILLS OF THE RIFLE IN THE STREET, because that is how he wants to see it: the weapon and
+        // WHAT IS ACTUALLY IN FRONT OF THE CAMERA. The walls were being given a colour and a texture that
+    // never reached the frame, so instead of another attempt at colouring, this prints the material, its
+    // texture and its colour for the face at the centre of the shot, and the materials that cover the most
+    // renderers in the scene. One line per fact, in the log, at the moment the frame is taken.
+    static void WhoIsDrawn(Camera cam)
+    {
+        if (cam == null) return;
+        RaycastHit hit;
+        var ray = new Ray(cam.transform.position, cam.transform.forward);
+        if (Physics.Raycast(ray, out hit, 400f))
+        {
+            var r = hit.collider != null ? hit.collider.GetComponent<Renderer>() : null;
+            if (r != null)
+            {
+                var m = r.sharedMaterial;
+                Debug.Log("WHODRAWN: centre hit '" + r.name + "' material '" + (m != null ? m.name : "none")
+                          + "' texture '" + (m != null && m.mainTexture != null ? m.mainTexture.name : "none")
+                          + "' colour " + (m != null ? m.color.ToString() : "none")
+                          + " shader '" + (m != null && m.shader != null ? m.shader.name : "none") + "'");
+            }
+            else Debug.Log("WHODRAWN: centre hit '" + hit.collider.name + "' with no renderer on it");
+        }
+        else Debug.Log("WHODRAWN: nothing under the centre ray");
+
+        var tally = new System.Collections.Generic.Dictionary<string, int>();
+        foreach (var r in UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+        {
+            var m = r.sharedMaterial;
+            if (m == null) continue;
+            string k = "'" + m.name + "' tex '" + (m.mainTexture != null ? m.mainTexture.name : "none") + "'";
+            int n;
+            tally.TryGetValue(k, out n);
+            tally[k] = n + 1;
+        }
+        var list = new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<string, int>>(tally);
+        list.Sort((a, b) => b.Value.CompareTo(a.Value));
+        for (int i = 0; i < Mathf.Min(10, list.Count); i++)
+            Debug.Log("WHODRAWN: " + list[i].Value + " renderers use " + list[i].Key);
+    }
+
+    // FOUR STILLS OF THE RIFLE IN THE STREET, because that is how he wants to see it: the weapon and
         // the grip inside the map, from the gameplay camera, not against the lab's grey wall. Hip, aimed,
         // the moment of firing with the kick in it, and the weapon back at centre afterwards.
         string[] tags = { "rifle hip", "rifle ads", "rifle fire", "rifle return" };
