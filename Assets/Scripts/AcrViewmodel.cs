@@ -451,7 +451,10 @@ public class AcrViewmodel : MonoBehaviour
         var r = scope.GetComponent<Renderer>();
         if (r == null) r = scope.GetComponentInChildren<Renderer>();
         if (r == null) return cS;
-        Bounds b = MeshBounds(r);
+        // THE RENDERER'S WORLD BOUNDS, NOT THE MESH'S. The skinned mesh's own bounds are the rest-pose box,
+        // and the clip animates the armature's scale from 121 m at rest to 1.3 m posed, so the rest box puts
+        // the eyepiece 22 m behind the eye. The renderer's bounds are the posed ones.
+        Bounds b = r.bounds.sqrMagnitude > 1e-8f ? r.bounds : MeshBounds(r);
         float back = float.MaxValue;
         for (int i = 0; i < 8; i++)
         {
@@ -461,7 +464,10 @@ public class AcrViewmodel : MonoBehaviour
             Vector3 o = hipRot * Vector3.Scale(Root.InverseTransformPoint(corner), Root.localScale);
             back = Mathf.Min(back, Vector3.Dot(o, bore));
         }
-        return cS - bore * (Vector3.Dot(cS, bore) - back);
+        float rear = Vector3.Dot(cS, bore) - back;
+        // A scope is a fraction of a metre long; anything longer is a bad box, so keep the rear face sane.
+        rear = Mathf.Max(rear, Vector3.Dot(cS, bore) - 0.18f);
+        return cS - bore * (Vector3.Dot(cS, bore) - rear);
     }
 
     public void SetAim01(float a) { aim01 = Mathf.Clamp01(a); }
