@@ -113,10 +113,17 @@ public static class ShotCapture
         }
         Debug.Log("SHOTS: play mode is running");
         n = 0;
+        // THE BOOT IS WAITED ON BY THE CLOCK, NOT BY A FRAME COUNT. On the story map the boot builds the
+        // whole station before it is ready, and under software GL a "frame" can be a second long: the frame
+        // count expired at 12 frames while the game was still working, and the pass then reported "no
+        // camera". Fifteen minutes of wall clock is the same budget the walk path already uses.
+        double bootStart = EditorApplication.timeSinceStartup;
         while (!FpsGame.Ready)
         {
             n++;
-            if (n > 6000) { Debug.LogWarning("SHOTS: the game never finished booting, frames=" + Time.frameCount); yield break; }
+            if (EditorApplication.timeSinceStartup - bootStart > 900.0)
+            {
+                Debug.LogWarning("SHOTS: the game never finished booting (900 s, frames=" + n + ")");
             yield return null;
         }
         // a domain reload on the way into play mode empties the static above; the game object itself
