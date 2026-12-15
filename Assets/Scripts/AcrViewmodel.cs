@@ -11,6 +11,35 @@ using UnityEngine;
 // NOTHING IN THIS CLASS IS A TYPED CONSTANT TAKEN FROM ANOTHER WEAPON. The forward axis, the up axis and
 // the sight line are measured off this model's own renderers on the frame it is built, and logged, so a
 // wrong number shows up in the log instead of in a picture.
+
+// EVERY NUMBER THE VIEWMODEL'S MOTION USES, IN ONE PLACE. The look is ours; the recoil numbers are the
+// combat team's, so they stay separate: this class only says how far the weapon moves and how fast it
+// comes back, never how hard the weapon hits.
+[System.Serializable]
+public class AcrFeel
+{
+    [Header("shot")]
+    public float KickUp = 0.030f;      // metres the muzzle jumps on one shot
+    public float KickPitch = 2.4f;     // degrees of muzzle rise on one shot
+    public float KickBack = 0.012f;    // metres the weapon is pushed back into the shoulder
+    public float KickReturn = 7.5f;    // how fast it comes back, per second
+    public float CameraFollow = 0.25f; // the share of the kick the camera takes, 20-30% is what reads right
+
+    [Header("breath")]
+    public float BreathAmp = 0.004f;   // metres, only while aiming
+    public float BreathHz = 0.22f;
+    public float BreathRollDeg = 0.35f;
+
+    [Header("movement")]
+    public float WalkBobAmp = 0.013f;  // metres
+    public float WalkBobHz = 1.7f;
+    public float RunBobMul = 1.6f;
+
+    [Header("turn lag")]
+    public float TurnLagDeg = 7f;      // how far the weapon trails a fast turn
+    public float TurnLagDamp = 9f;     // how fast it catches up
+}
+
 public class AcrViewmodel : MonoBehaviour
 {
     public const string ResourcePath = "ViewmodelTest/acr";
@@ -459,7 +488,7 @@ public class AcrViewmodel : MonoBehaviour
 
     // A clip timed to a window the game already owns: the shot to the fire cooldown, the reload to reloadT,
     // so the animation and the weapon state finish together instead of drifting apart.
-    public void PlayShoot(float window) { PlayTimed("Shoot", window); }
+    public void PlayShoot(float window) { PlayTimed("Shoot", window); AddKick(1f); }
     public void PlayReload(float window) { PlayTimed("Reload_Fast", window); }
 
     public void PlayTimed(string contains, float window)
@@ -486,6 +515,11 @@ public class AcrViewmodel : MonoBehaviour
 
     void Update()
     {
+        if (Ready)
+        {
+            FeelTick(Time.deltaTime);
+            ApplyPose();
+        }
         if (timedT <= 0f) return;
         timedT -= Time.deltaTime;
         if (timedT > 0f) return;
@@ -496,6 +530,50 @@ public class AcrViewmodel : MonoBehaviour
     }
 
     public void SetAim01(float a) { aim01 = Mathf.Clamp01(a); }
+
+    // ---- THE MOTION. Nothing here is a clip: the ACR carries no aim-idle, so the breath, the bob, the
+    // kick and the turn lag are all procedural and all read their size from Feel.
+    public AcrFeel Feel = new AcrFeel();
+    public float Move01 { get; private set; }
+    float breathPhase, bobPhase, kick01;
+    Vector3 lagOffset;
+    float lagYaw, lagPitch;
+    Quaternion lastCamRot = Quaternion.identity;
+    bool haveCamRot;
+
+    public void SetMovement(float speed01, bool run)
+    {
+        Move01 = Mathf.Clamp01(speed01) * (run ? Feel.RunBobMul : 1f);
+    }
+
+    // one shot: the weapon jumps now and settles over the next few tenths of a second
+    public void AddKick(float amount) { kick01 = Mathf.Clamp01(kick01 + Mathf.Max(0.2f, amount)); }
+
+    public void FeelTick(float dt)
+    {
+        if (dt <= 0f) return;
+        float aim = aim01;
+        // breath: a slow rise and fall that only exists while the weapon is up at the eye
+        breathPhase += dt * Mathf.PI * 2f * Feel.BreathHz;
+        // walking bob, one cycle per stride, and it never runs while standing still
+        bobPhase += dt * Mathf.PI * 2f * Feel.WalkBobHz * Mathf.Max(0.35f, Move01);
+        // the kick settles back to nothing; a burst keeps re-arming it, which is the point
+        kick01 = Mathf.MoveTowards(kick01, 0f, dt * Feel.KickReturn);
+        // TURN LAG. The weapon trails the camera by an amount taken from how fast the camera turned, not
+        // from where it is pointing: a slow look costs nothing, a flick costs a few centimetres.
+        if (VmCamera != null && VmCamera.transform.parent != null)
+        {
+            var camT = VmCamera.transform.parent;
+            if (!haveCamRot) { lastCamRot = camT.rotation; haveCamRot = true; }
+            float dy = Mathf.DeltaAngle(lastCamRot.eulerAngles.y, camT.eulerAngles.y);
+            float dp = Mathf.DeltaAngle(lastCamRot.eulerAngles.x, camT.eulerAngles.x);
+            lastCamRot = camT.rotation;
+            lagYaw = Mathf.Lerp(lagYaw, Mathf.Clamp(-dy * Feel.TurnLagDeg, -12f, 12f), Mathf.Clamp01(dt * Feel.TurnLagDamp));
+            lagPitch = Mathf.Lerp(lagPitch, Mathf.Clamp(dp * Feel.TurnLagDeg * 0.5f, -8f, 8f), Mathf.Clamp01(dt * Feel.TurnLagDamp));
+            lagOffset = new Vector3(Mathf.Clamp(-dy * 0.05f, -0.03f, 0.03f), 0f, 0f);
+        }
+        _ = aim;
+    }
 
     // WHAT THE BUILD ACTUALLY LOADED, IN ONE LINE. This is the answer to "is the ACR really in the frame":
     // the object, the renderers under it, the clips that came off Resources, and the aim value on the last
@@ -533,8 +611,19 @@ public class AcrViewmodel : MonoBehaviour
         if (!Ready) return;
         if (scopeRenderer == null && scope != null) scopeRenderer = scope.GetComponent<Renderer>();
         if (scopeRenderer != null && HideScopeWhenAiming) scopeRenderer.enabled = aim01 < 0.5f;
-        Root.localPosition = Vector3.Lerp(hipPos, aimPos, aim01);
-        Root.localRotation = Quaternion.Slerp(hipRot, aimRot, aim01);
+        // ---- THE BASE POSE, THEN THE MOTION ON TOP OF IT. Every term is metres or degrees from Feel, so
+        // the whole feel of the weapon is tuned in one block instead of hunted through the pose maths.
+        float breath = Mathf.Sin(breathPhase) * Feel.BreathAmp * aim01;
+        float bob = Mathf.Sin(bobPhase) * Feel.WalkBobAmp * Mathf.Min(1f, Move01);
+        float kickUp = kick01 * Feel.KickUp;
+        float kickBack = kick01 * Feel.KickBack;
+        Vector3 pos = Vector3.Lerp(hipPos, aimPos, aim01);
+        pos += Vector3.up * (breath + kickUp + bob) + Vector3.forward * kickBack;
+        pos += Quaternion.Euler(0f, lagYaw, 0f) * lagOffset;
+        Quaternion rot = Quaternion.Slerp(hipRot, aimRot, aim01);
+        rot *= Quaternion.Euler(-kick01 * Feel.KickPitch - breath * 40f, lagYaw, breath * Feel.BreathRollDeg * aim01 + lagPitch * 0.4f);
+        Root.localPosition = pos;
+        Root.localRotation = rot;
         if (VmCamera != null) VmCamera.fieldOfView = Mathf.Lerp(HipFov, AdsFov, aim01);
         // one line per big change of the aim value, so the log of a capture says what the last frame was
         if (Mathf.Abs(aim01 - aimLogged) > 0.25f)

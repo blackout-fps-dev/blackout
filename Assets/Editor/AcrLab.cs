@@ -108,6 +108,34 @@ public static class AcrLab
             Measure(cam, vm, "acr_ads");
             Composite(cam, vm, "acr_ads");
 
+            // ---- THE FEEL SEQUENCE. Six frames of the motion the user asked for: the aim breathing, one
+            // shot, a five-round burst, walking, and the lag on a fast turn. Same camera, same street, so the
+            // frames can be read against the idle and aimed ones.
+            vm.SetAim01(1f);
+            vm.SetMovement(0f, false);
+            for (int i = 0; i < 6; i++) vm.FeelTick(0.05f);          // settle the breath into its cycle
+            vm.FeelTick(0.35f); vm.ApplyPose(); vm.SampleAt(0.40f);
+            Measure(cam, vm, "feel_breath_in"); Composite(cam, vm, "feel_breath_in");
+            vm.FeelTick(1.1f); vm.ApplyPose(); vm.SampleAt(0.40f);
+            Measure(cam, vm, "feel_breath_out"); Composite(cam, vm, "feel_breath_out");
+
+            vm.AddKick(1f); vm.FeelTick(0.02f); vm.ApplyPose(); vm.SampleAt(0.40f);
+            Measure(cam, vm, "feel_shot"); Composite(cam, vm, "feel_shot");
+
+            for (int i = 0; i < 5; i++) { vm.AddKick(1f); vm.FeelTick(0.09f); }
+            vm.ApplyPose(); vm.SampleAt(0.40f);
+            Measure(cam, vm, "feel_burst"); Composite(cam, vm, "feel_burst");
+
+            vm.SetMovement(1f, false);
+            for (int i = 0; i < 4; i++) vm.FeelTick(0.07f);
+            vm.ApplyPose(); vm.SampleAt(0.40f);
+            Measure(cam, vm, "feel_walk"); Composite(cam, vm, "feel_walk");
+
+            vm.SetMovement(0f, false);
+            for (int i = 0; i < 3; i++) vm.FeelTick(0.05f);
+            vm.ApplyPose(); vm.SampleAt(0.40f);
+            Measure(cam, vm, "feel_turn"); Composite(cam, vm, "feel_turn");
+
             Portrait(vm, "acr_pose");
 
             Debug.Log("ACRLAB DONE");
