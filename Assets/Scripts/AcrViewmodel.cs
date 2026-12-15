@@ -264,9 +264,14 @@ public class AcrViewmodel : MonoBehaviour
         if (packDir.sqrMagnitude > 1e-8f && acrDir.sqrMagnitude > 1e-8f)
             swapRoot.rotation = Quaternion.FromToRotation(packDir.normalized, acrDir.normalized) * swapRoot.rotation;
         swapRoot.position += acrR.position - packR.position;
+        // THE NUMBERS, IN THE REPORT. Each pass so far could only say the hand was in the wrong place; the
+        // world positions of both hands, before and after the move, are what the next pass needs.
+        string nums = " targetR " + acrR.position.ToString("F3") + " targetL " + acrL.position.ToString("F3")
+                    + " packR " + packR.position.ToString("F3") + " packL " + packL.position.ToString("F3")
+                    + " rootPos " + swapRoot.position.ToString("F3");
         return "pack " + resourcePath + " mounted, " + posed + ", scale " + k.ToString("F3")
                + ", heights weapon " + acrH.ToString("F3") + " pack " + packH.ToString("F3")
-               + ", weapon hands " + acrR.name + "/" + acrL.name + ", hidden renderers " + armRenderers.Count + " still drawn: " + keptNames + ", bones r=" + packR.name + " l=" + packL.name + ", texture " + (packTex != null ? texName : "none, glove colour");
+               + ", weapon hands " + acrR.name + "/" + acrL.name + ", hidden renderers " + armRenderers.Count + " still drawn: " + keptNames + ", bones r=" + packR.name + " l=" + packL.name + ", texture " + (packTex != null ? texName : "none, glove colour") + nums;
     }
 
     public bool BuildNow(Transform eye)
