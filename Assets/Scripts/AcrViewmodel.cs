@@ -109,6 +109,12 @@ public class AcrViewmodel : MonoBehaviour
             string n = t.name.ToLowerInvariant();
             int score = n.Contains("hand") ? 3 : n.Contains("wrist") ? 2 : n.Contains("palm") ? 1 : -1;
             if (score < 0) continue;
+            // A CONTROL BONE IS NOT THE HAND. The first pass took handIK.R and hand.R.control as the hand
+            // itself, and those sit wherever the rig's IK solver put them, so the arm was mounted at the
+            // right size and in the wrong place. Anything named ik, control, ctrl, target or effector is
+            // scored below every real bone.
+            if (n.Contains("ik") || n.Contains("control") || n.Contains("ctrl") || n.Contains("target") || n.Contains("effector"))
+                score -= 10;
             bool isLeft = n.Contains("_l") || n.Contains(".l") || n.Contains("left") || n.EndsWith("l");
             bool isRight = n.Contains("_r") || n.Contains(".r") || n.Contains("right") || n.EndsWith("r");
             if (left && !isLeft) continue;
@@ -163,6 +169,28 @@ public class AcrViewmodel : MonoBehaviour
             an2.Play(0, 0, 0f); an2.Update(0f); posed = "animator " + an2.runtimeAnimatorController.name;
         }
 
+        // THE PACK'S OWN TEXTURE, OR A GLOVE COLOUR - NEVER A MISSING MATERIAL. The packs import with their
+        // textures unbound, so every one of them came out white or blank skin, which is the same complaint
+        // the shipped arms earned. The PSX arms ship an albedo and a gloved variant in the project; the
+        // other packs ship none, so they get a plain glove material instead of rendering as nothing.
+        string texName = resourcePath.Contains("Models/Arms/") ? "Models/Arms/arms_gloves_01"
+                       : resourcePath.Contains("ArmsTpl") ? "Models/ArmsTpl/Arms_tex"
+                       : "Models/ArmsCand/oga_tex";
+        var packTex = Resources.Load<Texture2D>(texName);
+        var shader = Shader.Find("Standard");
+        if (shader == null) shader = Shader.Find("Legacy Shaders/Diffuse");
+        if (shader == null) shader = Shader.Find("Sprites/Default");
+        var mat = new Material(shader);
+        if (packTex != null) { mat.SetTexture("_MainTex", packTex); mat.color = Color.white; }
+        else mat.color = new Color(0.24f, 0.23f, 0.22f);
+        if (mat.HasProperty("_Glossiness")) mat.SetFloat("_Glossiness", 0.2f);
+        if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", 0f);
+        foreach (var r in go.GetComponentsInChildren<Renderer>(true))
+        {
+            r.sharedMaterial = mat;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+
         Transform packR = FindHand(swapRoot, false);
         Transform packL = FindHand(swapRoot, true);
         if (packR == null || packL == null)
@@ -187,7 +215,7 @@ public class AcrViewmodel : MonoBehaviour
         swapRoot.position += acrR.position - packR.position;
         return "pack " + resourcePath + " mounted, " + posed + ", scale " + k.ToString("F3")
                + ", heights weapon " + acrH.ToString("F3") + " pack " + packH.ToString("F3")
-               + ", bones r=" + packR.name + " l=" + packL.name;
+               + ", bones r=" + packR.name + " l=" + packL.name + ", texture " + (packTex != null ? texName : "none, glove colour");
     }
 
     public bool BuildNow(Transform eye)
