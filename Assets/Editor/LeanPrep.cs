@@ -50,20 +50,31 @@ public static class LeanPrep
 
         // ---- TEXTURES: ASTC 6x6, 256 max, mipmaps on. 512 to 256 is a quarter of the texels and on a phone
         // screen at arm's length the difference is a soft edge, not a broken one.
-        foreach (var path in Files(Roots, new[] { ".png", ".jpg", ".jpeg", ".tga", ".psd" }))
+        foreach (var path in Files(Roots, new[] { ".png", ".jpg", ".jpeg", ".tga", ".psd", ".exr", ".hdr" }))
         {
             var ti = AssetImporter.GetAtPath(path) as TextureImporter;
             if (ti == null) continue;
             try
             {
                 string low = path.ToLowerInvariant();
-                bool isNormal = low.Contains("_normal") || low.Contains("_bump");
+                bool isNormal = low.Contains("_normal") || low.Contains("_bump") || low.Contains("_nor_") || low.Contains("_nrm");
                 bool isUi = low.Contains("/ui/") || low.Contains("/icons/") || low.Contains("/branding/");
-                int max = isUi ? 256 : 256;
+                // THE STREET KEEPS ITS SIZE. Ground, walls and anything big in frame stay where the release
+                // pass already put them; only the small and the far are dropped, because those are the ones
+                // nobody can tell apart on a phone and they cost the least to lose.
+                bool small = low.Contains("/props/") || low.Contains("trashbag") || low.Contains("chair")
+                          || low.Contains("tyre") || low.Contains("hydrant") || low.Contains("manhole")
+                          || low.Contains("chalkboard") || low.Contains("utility_box") || low.Contains("aircon")
+                          || low.Contains("cables") || low.Contains("pipes") || low.Contains("planter")
+                          || low.Contains("sign") || low.Contains("generator") || low.Contains("seating");
+                int max = isUi ? 256 : (small ? 256 : 512);
                 if (isNormal && ti.textureType != TextureImporterType.NormalMap) ti.textureType = TextureImporterType.NormalMap;
                 ti.textureCompression = TextureImporterCompression.Compressed;
                 ti.maxTextureSize = max;
                 ti.mipmapEnabled = !isUi;
+                // EXR AND HDR ARE THE ONES THE RELEASE PASS NEVER TOUCHED: it only walked png/jpg/tga/psd,
+                // so every normal map that shipped as .exr was imported at full float size.
+                if (low.EndsWith(".exr") || low.EndsWith(".hdr")) ti.sRGBTexture = !isNormal;
                 var a = ti.GetPlatformTextureSettings("Android");
                 a.overridden = true;
                 a.maxTextureSize = max;
