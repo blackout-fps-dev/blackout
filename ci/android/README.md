@@ -7,10 +7,12 @@ the length of a build.
 - Keystore type: PKCS12, RSA 2048, valid until 2054-04-28
 - Alias: `blackout`
 - Secrets: `ANDROID_KEYSTORE_B64` (the keystore, base64), `ANDROID_KEYSTORE_PASS`, `ANDROID_KEY_ALIAS_PASS`
-- Certificate SHA-256: `9A:35:FB:10:95:4F:F7:A0:BA:F4:D0:EF:97:76:5E:C0:BC:0C:78:D2:EE:A8:41:F1:2C:09:5A:24:07:28:51:E6`
-- Created 2026-12-12, after the key made on 2026-12-10 (`52:BE:A9:88...`) was retired. That one did not leak;
-  it was rotated because a still older key did. The phone holds a build signed with `52:BE:A9:88...`, so the
-  first install of a `9A:35:FB:10...` build needs the old app uninstalled once.
+- Certificate SHA-256: `CC:42:61:1E:5B:F6:30:30:8E:FF:8D:FF:6F:77:8F:D3:5F:69:19:1C:45:A2:A5:F6:B7:6E:80:6C:52:2B:04:33`
+- Created 2026-12-15 (PKCS12, RSA 2048, valid until 2056-12-07). It replaces the 2026-12-12 key
+  (`9A:35:FB:10...`), whose recoverable copy could not be decrypted, so the key was regenerated on
+  Mohamed's decision rather than recovered. A phone holding any older build needs the old app
+  uninstalled once before installing a build signed with this one.
+- The password is in the agent's vault as `BLACKOUT release keystore 2026-12-15 (alias blackout, store=key)`.
 
 Android only installs an update over an app signed with the same key, so this key must not be
 replaced casually. Every build before 2026-12-10 (Unity Build Automation, CircleCI, GitLab, the
@@ -22,7 +24,7 @@ the key stays the same and updates install straight over the last build.
 
 `blackout-release.keystore.enc` next to this file is the same key encrypted with AES-256-CBC
 (pbkdf2, 200000 iterations) under the keystore password. The password is kept in the agent's
-credential vault as `BLACKOUT release keystore PASSWORD (alias blackout)`; the plaintext key was
+credential vault as `BLACKOUT release keystore 2026-12-15 (alias blackout, store=key)`; the plaintext key was
 never written to the vault (it does not fit the 512-byte password field), so this file is the only
 recoverable copy.
 
