@@ -42,6 +42,7 @@ public class AcrViewmodel : MonoBehaviour
     Vector3 aimPos;
     Quaternion aimRot;
     float aim01;
+    float aimLogged = -1f;
 
     public static GameObject LoadPrefab()
     {
@@ -496,6 +497,30 @@ public class AcrViewmodel : MonoBehaviour
 
     public void SetAim01(float a) { aim01 = Mathf.Clamp01(a); }
 
+    // WHAT THE BUILD ACTUALLY LOADED, IN ONE LINE. This is the answer to "is the ACR really in the frame":
+    // the object, the renderers under it, the clips that came off Resources, and the aim value on the last
+    // frame the capture took. A rig that fell back to the old weapon reports zero clips, which is the
+    // difference between "the wiring is broken" and "the capture camera could not see it".
+    public int ClipCount { get { return anim != null ? anim.GetClipCount() : -1; } }
+    public float Aim01 { get { return aim01; } }
+    public int RendererCount
+    {
+        get
+        {
+            int n = 0;
+            if (Model != null)
+                foreach (var r in Model.GetComponentsInChildren<Renderer>(true))
+                    if (r != null && r.enabled) n++;
+            return n;
+        }
+    }
+    public string Describe()
+    {
+        return (Model != null ? Model.name : "no model") + ", renderers " + RendererCount
+             + ", clips " + ClipCount + ", aim01 " + aim01.ToString("F2")
+             + ", scale " + PairScale.ToString("F2") + ", shoulder " + ShoulderOffset().ToString("F3");
+    }
+
     // THE OPTIC IS OPAQUE, SO THERE IS NOTHING TO SEE THROUGH. The scope is one mesh with a lens plate and a
     // reticle baked onto it, so however the eye is placed it looks at a back plate. Hiding the scope body
     // while aiming is what a game does in this situation: the world shows, and the reticle is the HUD's own
@@ -511,6 +536,13 @@ public class AcrViewmodel : MonoBehaviour
         Root.localPosition = Vector3.Lerp(hipPos, aimPos, aim01);
         Root.localRotation = Quaternion.Slerp(hipRot, aimRot, aim01);
         if (VmCamera != null) VmCamera.fieldOfView = Mathf.Lerp(HipFov, AdsFov, aim01);
+        // one line per big change of the aim value, so the log of a capture says what the last frame was
+        if (Mathf.Abs(aim01 - aimLogged) > 0.25f)
+        {
+            aimLogged = aim01;
+            Debug.Log("ACRVM: aim01 " + aim01.ToString("F2") + " fov " + VmCamera.fieldOfView.ToString("F1")
+                      + " renderers " + RendererCount + " clips " + ClipCount);
+        }
     }
 
     public bool PlayClip(string contains)

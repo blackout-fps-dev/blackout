@@ -719,6 +719,7 @@ public static class ShotCapture
             cam.targetTexture = rt;
             cam.Render();
             RenderTexture.active = rt;
+            RenderOverlayCameras(cam, rt);
             tex.ReadPixels(new Rect(0, 0, W, H), 0, 0);
             tex.Apply();
             cam.targetTexture = null;
@@ -848,6 +849,7 @@ public static class ShotCapture
         cam.targetTexture = rt;
         cam.Render();
         RenderTexture.active = rt;
+        RenderOverlayCameras(cam, rt);
         tex.ReadPixels(new Rect(0, 0, W, H), 0, 0);
         tex.Apply();
         cam.targetTexture = null;
@@ -971,6 +973,7 @@ public static class ShotCapture
                 cam.targetTexture = rt;
                 cam.Render();
                 RenderTexture.active = rt;
+                RenderOverlayCameras(cam, rt);
                 tex.ReadPixels(new Rect(0, 0, CW, CH), 0, 0);
                 tex.Apply();
                 cam.targetTexture = null;
@@ -1003,6 +1006,7 @@ public static class ShotCapture
                 cam.targetTexture = rt;
                 cam.Render();
                 RenderTexture.active = rt;
+                RenderOverlayCameras(cam, rt);
                 tex.ReadPixels(new Rect(0, 0, CW, CH), 0, 0);
                 tex.Apply();
                 cam.targetTexture = null;
@@ -1095,6 +1099,7 @@ public static class ShotCapture
                 cam.targetTexture = rt;
                 cam.Render();
                 RenderTexture.active = rt;
+                RenderOverlayCameras(cam, rt);
                 tex.ReadPixels(new Rect(0, 0, W, H), 0, 0);
                 tex.Apply();
                 cam.targetTexture = null;
@@ -1125,6 +1130,33 @@ public static class ShotCapture
     // ---------------------------------------------------------------- capture parameters
     // The job runs one editor process per pass, so everything a pass needs arrives in the environment:
     // which map, which route through it, how long, and which folder its frames go to.
+
+    // THE VIEWMODEL HAS ITS OWN CAMERA NOW, AND A RENDERTEXTURE NEVER SEES IT. The ACR draws itself from a
+    // second camera parented to the player camera at depth+1 with clear-flags Depth, which lands on the
+    // screen - but every still here renders the player camera into a RenderTexture, and a RenderTexture
+    // only holds the frames of the camera it is attached to. That is why the stills showed a street with
+    // no weapon in it: not a broken viewmodel, a capture that could not photograph it. Every capture site
+    // now renders the overlay cameras into the same texture, in depth order, before it reads the pixels.
+    static void RenderOverlayCameras(Camera main, RenderTexture rt)
+    {
+        if (main == null || rt == null) return;
+        try
+        {
+            var cams = main.GetComponentsInChildren<Camera>(true);
+            System.Array.Sort(cams, (a, b) => a.depth.CompareTo(b.depth));
+            foreach (var c in cams)
+            {
+                if (c == null || c == main || c.depth <= main.depth) continue;
+                if (!c.enabled || !c.gameObject.activeInHierarchy) continue;
+                var prev = c.targetTexture;
+                c.targetTexture = rt;
+                c.Render();
+                c.targetTexture = prev;
+            }
+        }
+        catch (System.Exception e) { Debug.LogWarning("SHOTS: overlay cameras " + One(e)); }
+    }
+
     static string Env(string k, string dflt)
     {
         string v = System.Environment.GetEnvironmentVariable(k);
@@ -1290,6 +1322,7 @@ public static class ShotCapture
                 cam.targetTexture = rt;
                 cam.Render();
                 RenderTexture.active = rt;
+                RenderOverlayCameras(cam, rt);
                 tex.ReadPixels(new Rect(0, 0, W, H), 0, 0);
                 tex.Apply();
                 cam.targetTexture = null;
@@ -1360,6 +1393,7 @@ public static class ShotCapture
                 cam.targetTexture = rt;
                 cam.Render();
                 RenderTexture.active = rt;
+                RenderOverlayCameras(cam, rt);
                 tex.ReadPixels(new Rect(0, 0, W, H), 0, 0);
                 tex.Apply();
                 cam.targetTexture = null;

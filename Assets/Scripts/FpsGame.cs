@@ -1778,6 +1778,9 @@ public partial class FpsGame : MonoBehaviour
                     acrVm = cam.gameObject.GetComponent<AcrViewmodel>();
                     if (acrVm == null) acrVm = cam.gameObject.AddComponent<AcrViewmodel>();
                     if (!acrVm.BuildNow(cam.transform)) acrVm = null;
+                    // THE LINE THAT SETTLES IT: whether the ACR is the rig in the frame, how many renderers
+                    // it has on, how many clips came off Resources, and where the aim sits.
+                    HLog("HANDS: ACR " + (acrVm != null ? acrVm.Describe() : "BUILD FAILED, falling back"));
                     // the pair is on its own layer and drawn by its own camera, so the world camera must
                     // not draw it a second time through the street geometry
                     var worldCam = cam.GetComponent<Camera>();
