@@ -142,19 +142,15 @@ public class AcrViewmodel : MonoBehaviour
         {
             string meshName = r is SkinnedMeshRenderer sk && sk.sharedMesh != null ? sk.sharedMesh.name.ToLowerInvariant()
                             : r.name.ToLowerInvariant();
-            bool isArm = meshName.Contains("arm") || meshName.Contains("hand") || meshName.Contains("glove")
-                         || meshName.Contains("sleeve");
-            var skinned = r as SkinnedMeshRenderer;
-            if (!isArm && skinned != null && skinned.bones != null)
-            {
-                foreach (var b in skinned.bones)
-                {
-                    if (b == null) continue;
-                    string bn = b.name.ToLowerInvariant();
-                    if (bn.Contains("hand") || bn.Contains("forearm") || bn.Contains("uparm") || bn.Contains("arm_"))
-                    { isArm = true; break; }
-                }
-            }
+            // THE WEAPON AND THE ARMS ARE ONE SKINNED SET ON ONE SKELETON, so the skeleton cannot tell them
+            // apart: every mesh on this model is skinned to bones that include the hands, and hiding by bone
+            // took the rifle with the arms (the whole weapon disappeared from the frame). The mesh name is
+            // the only thing that separates them, so the weapon's own parts are kept by name and everything
+            // else on the model is the arm set.
+            bool isWeaponPart = meshName.Contains("_rifle") || meshName.Contains("rifle_0")
+                                || meshName.Contains("silencer") || meshName.Contains("scope")
+                                || meshName.Contains("mag");
+            bool isArm = !isWeaponPart;
             if (isArm) armRenderers.Add(r);
             else if (keptNames.Length < 200) keptNames.Append(meshName).Append(' ');
         }
