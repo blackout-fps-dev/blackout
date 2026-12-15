@@ -15,6 +15,7 @@ on:
     branches: [render/story-shots]
     paths:
       - '.github/workflows/shots-story.yml'
+      - 'Assets/Editor/ShotCapture.cs'
   workflow_dispatch:
     inputs:
       map:

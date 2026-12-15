@@ -124,6 +124,8 @@ public static class ShotCapture
             if (EditorApplication.timeSinceStartup - bootStart > 900.0)
             {
                 Debug.LogWarning("SHOTS: the game never finished booting (900 s, frames=" + n + ")");
+                yield break;
+            }
             yield return null;
         }
         // a domain reload on the way into play mode empties the static above; the game object itself
