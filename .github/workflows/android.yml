@@ -12,8 +12,6 @@ on:
         description: 'lean apk: ASTC 6x6 at 256, medium meshes, optimal clips, arm64 only'
         type: boolean
         default: false
-  push:
-    branches: [main, anim-v1]
 
 concurrency:
   group: android-${{ github.ref }}
