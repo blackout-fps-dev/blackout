@@ -96,6 +96,28 @@ public class AcrViewmodel : MonoBehaviour
         return best;
     }
 
+    // THE HAND IS FOUND BY NAME AND SIDE, AND THE SIDE IS READ OFF THE SUFFIX. The first attempt matched
+    // only "hand_r"/"hand.r" and the packs name their bones every way there is: Hand.R, hand_R, wrist_r,
+    // palm_l. A pack whose hand was not found was left unmounted and its still showed the shipped arms, so
+    // the search now takes hand, wrist or palm, and accepts _r/.r/right or _l/.l/left as the side.
+    static Transform FindHand(Transform root, bool left)
+    {
+        Transform best = null;
+        int bestScore = -1;
+        foreach (var t in root.GetComponentsInChildren<Transform>(true))
+        {
+            string n = t.name.ToLowerInvariant();
+            int score = n.Contains("hand") ? 3 : n.Contains("wrist") ? 2 : n.Contains("palm") ? 1 : -1;
+            if (score < 0) continue;
+            bool isLeft = n.Contains("_l") || n.Contains(".l") || n.Contains("left") || n.EndsWith("l");
+            bool isRight = n.Contains("_r") || n.Contains(".r") || n.Contains("right") || n.EndsWith("r");
+            if (left && !isLeft) continue;
+            if (!left && !isRight) continue;
+            if (score > bestScore) { best = t; bestScore = score; }
+        }
+        return best;
+    }
+
     // Restores the shipped arms when path is null or empty.
     public string SwapArms(string resourcePath)
     {
@@ -110,7 +132,6 @@ public class AcrViewmodel : MonoBehaviour
         var prefab = Resources.Load<GameObject>(resourcePath);
         if (prefab == null) return "no arm pack at Resources/" + resourcePath;
 
-        // the weapon's own hand bones are the target the pack is lined up against
         Transform acrR = FindNamed(Model, "hand_r", "hand.r");
         Transform acrL = FindNamed(Model, "hand_l", "hand.l");
         if (acrR == null || acrL == null) return "the weapon has no hand bones to line up against";
@@ -122,9 +143,6 @@ public class AcrViewmodel : MonoBehaviour
         foreach (var c in go.GetComponentsInChildren<Collider>(true)) c.enabled = false;
         foreach (var s2 in go.GetComponentsInChildren<SkinnedMeshRenderer>(true)) s2.updateWhenOffscreen = true;
 
-        // A GRIP POSE IF THE PACK SHIPS ONE. The template arms carry AssaultRifle_Idle, the PSX arms carry
-        // finger_gun_idle; playing it puts the hands in a rifle hold before anything is measured. Packs with
-        // no clip stay in their bind pose, which is logged so the still can be read for what it is.
         string posed = "bind pose";
         var an = go.GetComponentInChildren<Animation>();
         if (an != null && an.GetClipCount() > 0)
@@ -145,24 +163,31 @@ public class AcrViewmodel : MonoBehaviour
             an2.Play(0, 0, 0f); an2.Update(0f); posed = "animator " + an2.runtimeAnimatorController.name;
         }
 
-        Transform packR = FindNamed(swapRoot, "hand_r", "hand.r");
-        Transform packL = FindNamed(swapRoot, "hand_l", "hand.l");
-        if (packR == null || packL == null) return "pack " + resourcePath + " has no hand bones, " + posed;
+        Transform packR = FindHand(swapRoot, false);
+        Transform packL = FindHand(swapRoot, true);
+        if (packR == null || packL == null)
+            return "pack " + resourcePath + " has no hand bones (r=" + (packR != null) + " l=" + (packL != null) + "), " + posed;
 
-        // SCALE FROM THE SPAN BETWEEN THE TWO HANDS, then a rigid move that puts the right hand on the
-        // weapon's right hand and turns the left hand toward the weapon's left hand.
-        if (smr != null) smr.enabled = false;
-        float want = Vector3.Distance(acrR.position, acrL.position);
-        float have = Vector3.Distance(packR.position, packL.position);
-        float k = have > 1e-4f ? want / have : 1f;
+        // SCALE FROM THE MESH, NOT FROM THE HANDS. The first attempt divided the weapon's hand span by the
+        // pack's hand span, and a pack authored at a different scale or holding its hands wide came out
+        // tiny or huge. The arms mesh's own height is a length that means the same thing on both sides, so
+        // the pack is scaled to the height of the arms already on the weapon.
+        var packSmr = go.GetComponentInChildren<SkinnedMeshRenderer>();
+        float acrH = smr != null ? smr.bounds.size.y : 0.6f;
+        float packH = packSmr != null ? packSmr.bounds.size.y : 0f;
+        float k = (acrH > 1e-4f && packH > 1e-4f) ? acrH / packH : 1f;
+        k = Mathf.Clamp(k, 0.02f, 50f);
         swapRoot.localScale = swapRoot.localScale * k;
+        if (smr != null) smr.enabled = false;
+
         Vector3 packDir = packL.position - packR.position;
         Vector3 acrDir = acrL.position - acrR.position;
-        Quaternion turn = Quaternion.FromToRotation(packDir.normalized, acrDir.normalized);
-        swapRoot.rotation = turn * swapRoot.rotation;
+        if (packDir.sqrMagnitude > 1e-8f && acrDir.sqrMagnitude > 1e-8f)
+            swapRoot.rotation = Quaternion.FromToRotation(packDir.normalized, acrDir.normalized) * swapRoot.rotation;
         swapRoot.position += acrR.position - packR.position;
-        return "pack " + resourcePath + " mounted, " + posed + ", scale " + k.ToString("F2")
-               + ", hand span weapon " + want.ToString("F3") + " m pack " + have.ToString("F3") + " m";
+        return "pack " + resourcePath + " mounted, " + posed + ", scale " + k.ToString("F3")
+               + ", heights weapon " + acrH.ToString("F3") + " pack " + packH.ToString("F3")
+               + ", bones r=" + packR.name + " l=" + packL.name;
     }
 
     public bool BuildNow(Transform eye)

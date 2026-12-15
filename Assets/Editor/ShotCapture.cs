@@ -958,6 +958,10 @@ public static class ShotCapture
         {
             string res = vm.SwapArms(packs[i]);
             Debug.Log("SHOTS: arm pack " + names[i] + " -> " + res);
+            // THE REPORT GOES IN THE ARTIFACT. The job console shows only SHOTS lines and the log is
+            // buffered, so what the swap actually measured has to travel with the pictures or the next
+            // attempt is another guess.
+            try { File.AppendAllText("Shots/arms/report.txt", names[i] + " -> " + res + "\n"); } catch { }
             for (int a = 0; a < 2; a++)
             {
                 float ads = a == 0 ? 0f : 1f;
