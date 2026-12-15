@@ -389,6 +389,11 @@ public static class MetroGrade
         bloom.anamorphicRatio.Override(0f);
         bloom.color.Override(new Color(1f, 0.953f, 0.886f));   // #FFF3E2
         bloom.dirtIntensity.Override(0f);
+        // THE HDR SETTING IS THE TIER OF THIS STACK, and it is set here because this is the one volume that
+        // draws. 0 = no wide-range colour, no bloom, no grade (the cheap path); 1 = the fast bloom pyramid,
+        // grade and vignette; 2 = the full bloom plus the occlusion pass. Tone mapping is the LDR grade's
+        // own curve above, which is why there is no separate tonemapper to switch.
+        bloom.fastMode.Override(NightFX.Tier < 2);
 
         // ---- vignette and grain, the two that cost nothing
         vig = p.AddSettings<Vignette>();
@@ -397,6 +402,15 @@ public static class MetroGrade
         vig.smoothness.Override(0.42f);
         vig.roundness.Override(1f);
         vig.color.Override(new Color(0.0196f, 0.0275f, 0.0392f));   // #05070A
+
+        // occlusion only on the top tier: the corners where a facade meets the pavement are what makes a
+        // street look built rather than drawn, and it is the one effect that costs more than it looks
+        var ao = p.AddSettings<AmbientOcclusion>();
+        ao.enabled.Override(NightFX.Tier >= 2);
+        ao.mode.Override(AmbientOcclusionMode.MultiScaleVolumetricObscurance);
+        ao.intensity.Override(0.9f);
+        ao.thicknessModifier.Override(1.2f);
+        ao.ambientOnly.Override(false);
 
         grain = p.AddSettings<Grain>();
         grain.enabled.Override(true);
