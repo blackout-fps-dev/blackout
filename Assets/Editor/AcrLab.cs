@@ -58,6 +58,20 @@ public static class AcrLab
                 Debug.Log("ACRLAB clips found in the asset: " + list0.Count);
                 AcrViewmodel.PendingClips = list0.ToArray();
             }
+            // THE RUNTIME PATH IS THE ONE THAT MATTERS. The editor loads the clips off AssetDatabase; the
+            // game loads them off Resources, and if that comes back empty the ACR silently falls back to the
+            // old rig and the build ships without it. This is the same call the game makes, so the count here
+            // is the count the phone gets.
+            {
+                var res = AcrViewmodel.LoadClipsFromResources();
+                Debug.Log("ACRLAB resources clips: " + (res == null ? "NONE" : res.Length.ToString()));
+                if (res == null || res.Length == 0)
+                {
+                    Debug.Log("ACRLAB FAILED: the game's own Resources path finds no clips");
+                    EditorApplication.Exit(1);
+                    return;
+                }
+            }
             var vm = camGo.AddComponent<AcrViewmodel>();
             if (!vm.BuildNow(cam.transform))
             {
