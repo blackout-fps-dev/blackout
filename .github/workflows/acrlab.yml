@@ -11,11 +11,6 @@ name: acrlab
 
 on:
   workflow_dispatch:
-  push:
-    branches: [anim-v1]
-    paths:
-      - '.github/workflows/acrlab.yml'
-      - 'Assets/Editor/AcrLab.cs'
 
 concurrency:
   group: acrlab-${{ github.ref }}
