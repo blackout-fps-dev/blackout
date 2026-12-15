@@ -1,548 +1,1941 @@
 {
-  "lines": [
-    {
-      "id": "VO_CS1_01",
-      "cutscene": "chapter_01",
-      "part": "opening",
-      "shot": "CS1_01",
-      "speaker": "كريم",
-      "line": "إسكندرية كلها طفت في نفس الثانية. وأنا كنت لسه في الشارع."
-    },
-    {
-      "id": "VO_CS1_03",
-      "cutscene": "chapter_01",
-      "part": "opening",
-      "shot": "CS1_03",
-      "speaker": "كريم",
-      "line": "أخويا آدم. واحد وعشرين سنة، بيومية في الميناء، وغايب من تلات شهور."
-    },
-    {
-      "id": "VO_CS1_05",
-      "cutscene": "chapter_01",
-      "part": "opening",
-      "shot": "CS1_05",
-      "speaker": "عمرو",
-      "line": "يا أستا، الحارة مقفولة الليلة. فيه ناس واقفين على أولها."
-    },
-    {
-      "id": "VO_CS1_07",
-      "cutscene": "chapter_01",
-      "part": "opening",
-      "shot": "CS1_07",
-      "speaker": "شوقي",
-      "line": "اقفل الباب وراك. أنا قاعد مستنيك من المغرب."
-    },
-    {
-      "id": "VO_CS1_09",
-      "cutscene": "chapter_01",
-      "part": "opening",
-      "shot": "CS1_09",
-      "speaker": "شوقي",
-      "line": "الكراسة دي فيها كل مركب خرجت من الميناء. الاسم اللي بيتكرر... «الصابرين». والحسّابة ساكنة في محرم بك."
-    },
-    {
-      "id": "VO_CS1_11",
-      "cutscene": "chapter_01",
-      "part": "opening",
-      "shot": "CS1_11",
-      "speaker": "كريم",
-      "line": "ستة شهور بدوّر على اسم واحد. والليلة هدخل بيتهم."
-    },
-    {
-      "id": "VO_CS1_12",
-      "cutscene": "chapter_01",
-      "part": "opening",
-      "shot": "CS1_12",
-      "speaker": "كريم وشوقي",
-      "line": "أنا مش هسيبك هنا. / امشي... خد الورق وامشي."
-    },
-    {
-      "id": "VO_CS1_M1",
-      "cutscene": "chapter_01",
-      "part": "moment",
-      "shot": "CS1_M1",
-      "speaker": "شوقي",
-      "line": "قول لعم صلاح... الكراسة وصلت."
-    },
-    {
-      "id": "VO_CS1E_02",
-      "cutscene": "chapter_01",
-      "part": "ending",
-      "shot": "CS1E_02",
-      "speaker": "كريم",
-      "line": "ورقة واحدة، ومدينة كاملة مطفية."
-    },
-    {
-      "id": "VO_CS1E_06",
-      "cutscene": "chapter_01",
-      "part": "ending",
-      "shot": "CS1E_06",
-      "speaker": "كريم",
-      "line": "ولو الورق ده مش كفاية... مين اللي هيقف معايا؟"
-    },
-    {
-      "id": "VO_CS2_03",
-      "cutscene": "chapter_02",
-      "part": "opening",
-      "shot": "CS2_03",
-      "speaker": "عم صلاح",
-      "line": "الكراسة دي أنا شفتها بعيني. دي كراسة مراكب، ومكتوب فيها اسم مركبي."
-    },
-    {
-      "id": "VO_CS2_05",
-      "cutscene": "chapter_02",
-      "part": "opening",
-      "shot": "CS2_05",
-      "speaker": "كريم",
-      "line": "«الصابرين»... مكتوبة في كل صفحة."
-    },
-    {
-      "id": "VO_CS2_06",
-      "cutscene": "chapter_02",
-      "part": "opening",
-      "shot": "CS2_06",
-      "speaker": "عم صلاح",
-      "line": "مراكب المعلم بتفرّغ في مصنع التلج القديم، وبعدها بترجع فاضية على الورق. ولو دخلت، خلي بالك من اللي بيقفل الأبواب."
-    },
-    {
-      "id": "VO_CS2_08",
-      "cutscene": "chapter_02",
-      "part": "opening",
-      "shot": "CS2_08",
-      "speaker": "فرج أبو سليم (من تليفون على كرتونة)",
-      "line": "الشحنة يوم الجمعة. الحاوية أربعتاشر. ولو حد سأل عن المفتش، اقطعوا السكة."
-    },
-    {
-      "id": "VO_CS2_10",
-      "cutscene": "chapter_02",
-      "part": "opening",
-      "shot": "CS2_10",
-      "speaker": "الغراب",
-      "line": "الباب ده مقفول. وأنا اللي قفلته."
-    },
-    {
-      "id": "VO_CS2_M1",
-      "cutscene": "chapter_02",
-      "part": "moment",
-      "shot": "CS2_M1",
-      "speaker": "سلمى",
-      "line": "كريم، لو اللي في إيدك ده اللي أنا فاكرة... صوّره قبل ما تلمسه."
-    },
-    {
-      "id": "VO_CS2E_04",
-      "cutscene": "chapter_02",
-      "part": "ending",
-      "shot": "CS2E_04",
-      "speaker": "كريم",
-      "line": "صناديق مفتوحة، وورق مظبوط. حاجة زي دي مش بتعدي لوحدها."
-    },
-    {
-      "id": "VO_CS2E_05",
-      "cutscene": "chapter_02",
-      "part": "ending",
-      "shot": "CS2E_05",
-      "speaker": "كريم",
-      "line": "يعني اللي بيفتح البوابات... واحد منهم."
-    },
-    {
-      "id": "VO_CS3_02",
-      "cutscene": "chapter_03",
-      "part": "opening",
-      "shot": "CS3_02",
-      "speaker": "كريم",
-      "line": "أربع أدوار. وكل دور أغمق من اللي قبله."
-    },
-    {
-      "id": "VO_CS3_03",
-      "cutscene": "chapter_03",
-      "part": "opening",
-      "shot": "CS3_03",
-      "speaker": "كريم",
-      "line": "محدش بيتضرب هنا. حتى لو كان في إيده سلاح."
-    },
-    {
-      "id": "VO_CS3_05",
-      "cutscene": "chapter_03",
-      "part": "opening",
-      "shot": "CS3_05",
-      "speaker": "الحسّابة",
-      "line": "مين؟... أنا قافلة الباب. أنا قافلة الباب!"
-    },
-    {
-      "id": "VO_CS3_06",
-      "cutscene": "chapter_03",
-      "part": "opening",
-      "shot": "CS3_06",
-      "speaker": "الحسّابة",
-      "line": "أنا بكتب الأرقام اللي بيقولهالي. أنا مش بتاعتهم."
-    },
-    {
-      "id": "VO_CS3_08",
-      "cutscene": "chapter_03",
-      "part": "opening",
-      "shot": "CS3_08",
-      "speaker": "محمد سامح (تسجيل على موبايل)",
-      "line": "غادة، لو الورق ده خرج من البيت، أنا هفتكرك."
-    },
-    {
-      "id": "VO_CS3_09",
-      "cutscene": "chapter_03",
-      "part": "opening",
-      "shot": "CS3_09",
-      "speaker": "بدر أبو مسك",
-      "line": "إنت مش بتجري يا كريم. إنت بتوصل. وأنا مستنيك في الآخر."
-    },
-    {
-      "id": "VO_CS3_10",
-      "cutscene": "chapter_03",
-      "part": "opening",
-      "shot": "CS3_10",
-      "speaker": "سلمى",
-      "line": "تعالى! تلات متر وخلاص. أنا مش هسيبك تموت هنا."
-    },
-    {
-      "id": "VO_CS3_M1",
-      "cutscene": "chapter_03",
-      "part": "moment",
-      "shot": "CS3_M1",
-      "speaker": "كريم",
-      "line": "دفتر وخرايط... وختم جمرك. أنا عارف الختم ده."
-    },
-    {
-      "id": "VO_CS3E_04",
-      "cutscene": "chapter_03",
-      "part": "ending",
-      "shot": "CS3E_04",
-      "speaker": "كريم",
-      "line": "دفتر، وخرايط، وختم جمرك. الختم ده أنا عارفه."
-    },
-    {
-      "id": "VO_CS3E_05",
-      "cutscene": "chapter_03",
-      "part": "ending",
-      "shot": "CS3E_05",
-      "speaker": "كريم",
-      "line": "ختم جمرك معناه إن حد من جوه لسه بيمضي."
-    },
-    {
-      "id": "VO_CS4_02",
-      "cutscene": "chapter_04",
-      "part": "opening",
-      "shot": "CS4_02",
-      "speaker": "سلمى",
-      "line": "الغراب قافل الشارع من الناحيتين. مفيش غير إننا نمشي لقدام."
-    },
-    {
-      "id": "VO_CS4_04",
-      "cutscene": "chapter_04",
-      "part": "opening",
-      "shot": "CS4_04",
-      "speaker": "سلمى / بدر أبو مسك (بمكبر صوت)",
-      "line": "كمّل! أنا ورايا! / الرصيف مقفول من الناحيتين. انزلوا المية."
-    },
-    {
-      "id": "VO_CS4_05",
-      "cutscene": "chapter_04",
-      "part": "opening",
-      "shot": "CS4_05",
-      "speaker": "سلمى",
-      "line": "الأرشيف كله هنا. لو اللابتوب ده اتكسر، مفيش حاجة تثبت حاجة."
-    },
-    {
-      "id": "VO_CS4_07",
-      "cutscene": "chapter_04",
-      "part": "opening",
-      "shot": "CS4_07",
-      "speaker": "كريم",
-      "line": "طلّعي الداتا. أنا هخليهم يبصّوا فوق."
-    },
-    {
-      "id": "VO_CS4_08",
-      "cutscene": "chapter_04",
-      "part": "opening",
-      "shot": "CS4_08",
-      "speaker": "يوسف",
-      "line": "اركبوا. أنا عارف سكة الورديان، والنور عندي... بس مش كتير."
-    },
-    {
-      "id": "VO_CS4_10",
-      "cutscene": "chapter_04",
-      "part": "opening",
-      "shot": "CS4_10",
-      "speaker": "كريم وسلمى",
-      "line": "إنتي ليه لسه معايا؟ / عشان أنا كمان بدوّر على حد."
-    },
-    {
-      "id": "VO_CS4_M1",
-      "cutscene": "chapter_04",
-      "part": "moment",
-      "shot": "CS4_M1",
-      "speaker": "سلمى",
-      "line": "تلات دقايق. خلّيهم بعيد عني تلات دقايق بس."
-    },
-    {
-      "id": "VO_CS4E_04",
-      "cutscene": "chapter_04",
-      "part": "ending",
-      "shot": "CS4E_04",
-      "speaker": "كريم",
-      "line": "أرشيف كامل، وترام مقطوع، ومدينة بتجري من بعضها."
-    },
-    {
-      "id": "VO_CS4E_05",
-      "cutscene": "chapter_04",
-      "part": "ending",
-      "shot": "CS4E_05",
-      "speaker": "كريم",
-      "line": "لو الغراب عارف كل خطوة... يبقى في حد بيقوله."
-    },
-    {
-      "id": "VO_CS5_02",
-      "cutscene": "chapter_05",
-      "part": "opening",
-      "shot": "CS5_02",
-      "speaker": "يوسف",
-      "line": "خد بالك، الأرض هنا مش مستوية."
-    },
-    {
-      "id": "VO_CS5_03",
-      "cutscene": "chapter_05",
-      "part": "opening",
-      "shot": "CS5_03",
-      "speaker": "يوسف",
-      "line": "دي مش بدروم. دي حاجة رومانية. وأنا اللي وصّلت لها النور وأنا صغير."
-    },
-    {
-      "id": "VO_CS5_05",
-      "cutscene": "chapter_05",
-      "part": "opening",
-      "shot": "CS5_05",
-      "speaker": "آدم (من الراديو)",
-      "line": "لو حد سامعني... الجمعة. الحاوية أربعتاشر."
-    },
-    {
-      "id": "VO_CS5_06",
-      "cutscene": "chapter_05",
-      "part": "opening",
-      "shot": "CS5_06",
-      "speaker": "كريم",
-      "line": "آدم؟ آدم، أنا هنا!"
-    },
-    {
-      "id": "VO_CS5_07",
-      "cutscene": "chapter_05",
-      "part": "opening",
-      "shot": "CS5_07",
-      "speaker": "بدر أبو مسك",
-      "line": "آدم مش هنا. الراديو ده كان عشان يجيبك. والحاوية أربعتاشر... أنا اللي حطّيته فيها."
-    },
-    {
-      "id": "VO_CS5_08",
-      "cutscene": "chapter_05",
-      "part": "opening",
-      "shot": "CS5_08",
-      "speaker": "الغراب",
-      "line": "إنت دخلت بيتي يا مفتش."
-    },
-    {
-      "id": "VO_CS5_09",
-      "cutscene": "chapter_05",
-      "part": "opening",
-      "shot": "CS5_09",
-      "speaker": "الغراب",
-      "line": "وأنا مش بحب الضيوف."
-    },
-    {
-      "id": "VO_CS5_M1",
-      "cutscene": "chapter_05",
-      "part": "moment",
-      "shot": "CS5_M1",
-      "speaker": "العامل",
-      "line": "فيه تلاتة تانيين تحت. متسيبهمش."
-    },
-    {
-      "id": "VO_CS5E_04",
-      "cutscene": "chapter_05",
-      "part": "ending",
-      "shot": "CS5E_04",
-      "speaker": "كريم",
-      "line": "آدم كان بيتكلم على راديو، والراديو ده كان طُعم."
-    },
-    {
-      "id": "VO_CS5E_05",
-      "cutscene": "chapter_05",
-      "part": "ending",
-      "shot": "CS5E_05",
-      "speaker": "كريم",
-      "line": "اللي حط الطُعم كان عارف إني هسمع. مين عنده الورق كله؟"
-    },
-    {
-      "id": "VO_CS6_02",
-      "cutscene": "chapter_06",
-      "part": "opening",
-      "shot": "CS6_02",
-      "speaker": "كريم",
-      "line": "كل حاجة في المكان ده اتبنت على ورق مزوّر."
-    },
-    {
-      "id": "VO_CS6_03",
-      "cutscene": "chapter_06",
-      "part": "opening",
-      "shot": "CS6_03",
-      "speaker": "محمد سامح",
-      "line": "الشحنة بتطلع في وقتها. محدش هيقف في طريقي، لا مفتش ولا غيره."
-    },
-    {
-      "id": "VO_CS6_04",
-      "cutscene": "chapter_06",
-      "part": "opening",
-      "shot": "CS6_04",
-      "speaker": "عصام فهمي",
-      "line": "أنا عملت اللي طلبته. الورق بتاعي مش بتاعك."
-    },
-    {
-      "id": "VO_CS6_05",
-      "cutscene": "chapter_06",
-      "part": "opening",
-      "shot": "CS6_05",
-      "speaker": "فرج أبو سليم",
-      "line": "أنا مش جاي آخد منك حاجة يا كريم. أنا جاي أشتري. الورق ده بكام؟"
-    },
-    {
-      "id": "VO_CS6_06",
-      "cutscene": "chapter_06",
-      "part": "opening",
-      "shot": "CS6_06",
-      "speaker": "آدم (من جوه)",
-      "line": "حد... حد سامعني؟"
-    },
-    {
-      "id": "VO_CS6_08",
-      "cutscene": "chapter_06",
-      "part": "opening",
-      "shot": "CS6_08",
-      "speaker": "الغراب",
-      "line": "المفتاح ده مش هتاخده غير من إيدي."
-    },
-    {
-      "id": "VO_CS6_09",
-      "cutscene": "chapter_06",
-      "part": "opening",
-      "shot": "CS6_09",
-      "speaker": "كريم",
-      "line": "أنا مش جاي أحاسبكم. أنا جاي آخد أخويا."
-    },
-    {
-      "id": "VO_CS6_M1",
-      "cutscene": "chapter_06",
-      "part": "moment",
-      "shot": "CS6_M1",
-      "speaker": "كريم",
-      "line": "أنا مش عايز أقتلك. أنا عايز المفتاح."
-    },
-    {
-      "id": "VO_CS6E_04",
-      "cutscene": "chapter_06",
-      "part": "ending",
-      "shot": "CS6E_04",
-      "speaker": "كريم",
-      "line": "الشحنة اتوقفت، والشمس طلعت."
-    },
-    {
-      "id": "VO_CS6E_05",
-      "cutscene": "chapter_06",
-      "part": "ending",
-      "shot": "CS6E_05",
-      "speaker": "كريم",
-      "line": "بس اللي كان بيمضي لسامح... لسه بيمضي لحد تاني."
-    },
-    {
-      "id": "VO_HM_02",
-      "cutscene": "mode_hay",
-      "part": "opening",
-      "shot": "HM_02",
-      "speaker": "كريم",
-      "line": "الحي ده بيحمي بعضه."
-    },
-    {
-      "id": "VO_HM_04",
-      "cutscene": "mode_hay",
-      "part": "opening",
-      "shot": "HM_04",
-      "speaker": "كريم",
-      "line": "النهاردة الدور عليك."
-    },
-    {
-      "id": "VO_EP_02",
-      "cutscene": "epilogue",
-      "part": "opening",
-      "shot": "EP_02",
-      "speaker": "عم صلاح",
-      "line": "المدينة دي بتقوم كل مرة. عشان كده أنا لسه هنا."
-    },
-    {
-      "id": "VO_EP_03",
-      "cutscene": "epilogue",
-      "part": "opening",
-      "shot": "EP_03",
-      "speaker": "سلمى",
-      "line": "«محمد سامح كان بيشتغل لحد أكبر». الرقم ده مسجل باسم فرج أبو سليم."
-    },
-    {
-      "id": "VO_EP_05",
-      "cutscene": "epilogue",
-      "part": "opening",
-      "shot": "EP_05",
-      "speaker": "كريم",
-      "line": "مش مهم. المهم إنك هنا."
-    },
-    {
-      "id": "VO_EPA_02",
-      "cutscene": "epilogue",
-      "part": "ending A",
-      "shot": "EPA_02",
-      "speaker": "آدم",
-      "line": "كنت عارف إنك جاي."
-    },
-    {
-      "id": "VO_EPA_03",
-      "cutscene": "epilogue",
-      "part": "ending A",
-      "shot": "EPA_03",
-      "speaker": "كريم",
-      "line": "طلّعته بإيديا. الورق... لسه في الدرج."
-    },
-    {
-      "id": "VO_EPB_02",
-      "cutscene": "epilogue",
-      "part": "ending B",
-      "shot": "EPB_02",
-      "speaker": "سلمى",
-      "line": "اتنشر. الكل شافه."
-    },
-    {
-      "id": "VO_EPB_03",
-      "cutscene": "epilogue",
-      "part": "ending B",
-      "shot": "EPB_03",
-      "speaker": "كريم",
-      "line": "نشرته. ودفعت التمن في أخويا."
-    },
-    {
-      "id": "VO_EPC_02",
-      "cutscene": "epilogue",
-      "part": "ending C",
-      "shot": "EPC_02",
-      "speaker": "كريم",
-      "line": "لحقت الاتنين. المرة دي."
-    },
-    {
-      "id": "VO_EPC_03",
-      "cutscene": "epilogue",
-      "part": "ending C",
-      "shot": "EPC_03",
-      "speaker": "آدم",
-      "line": "يلا نروح. البلد دي بترجع تنوّر لوحدها."
-    }
-  ]
+ "note": "Generated from Assets/Resources/Story/stages.json by Tools/story_cutscenes/build_chapters.py's companion. English is what is recorded and spoken; Arabic is the caption under it. The game does not read this file.",
+ "lines": [
+  {
+   "id": "11_01_muzn",
+   "stage": 11,
+   "beat": 1,
+   "speaker": "MUZN",
+   "lineEn": "Stairs. Down, down, go.",
+   "lineAr": "السلم. انزل، انزل، يلا."
+  },
+  {
+   "id": "11_02_rami",
+   "stage": 11,
+   "beat": 2,
+   "speaker": "RAMI",
+   "lineEn": "I'm going, I'm going.",
+   "lineAr": "نازل، نازل."
+  },
+  {
+   "id": "11_03_muzn",
+   "stage": 11,
+   "beat": 3,
+   "speaker": "MUZN",
+   "lineEn": "There's more of them on the landing above us. I can hear them on the metal.",
+   "lineAr": "في كتير منهم على البسطة اللي فوقنا. سامعهم على الحديد."
+  },
+  {
+   "id": "11_04_rami",
+   "stage": 11,
+   "beat": 4,
+   "speaker": "RAMI",
+   "lineEn": "Yeah. I hear it too.",
+   "lineAr": "أيوه. أنا سامعهم كمان."
+  },
+  {
+   "id": "11_05_muzn",
+   "stage": 11,
+   "beat": 5,
+   "speaker": "MUZN",
+   "lineEn": "The barrier's down. The ticket line. It's down and there's nobody at it.",
+   "lineAr": "البوابات واقعة. خط التذاكر. واقعة ومفيش حد عليها."
+  },
+  {
+   "id": "11_06_rami",
+   "stage": 11,
+   "beat": 6,
+   "speaker": "RAMI",
+   "lineEn": "Then somebody left in a hurry, or somebody's still down there. Give me a second, I need to see where the lock is.",
+   "lineAr": "يبقى يا حد مشي مستعجل يا حد لسه تحت. اديني ثانية أشوف القفل فين."
+  },
+  {
+   "id": "11_07_muzn",
+   "stage": 11,
+   "beat": 7,
+   "speaker": "MUZN",
+   "lineEn": "Rami. Rami, they're on the stairs.",
+   "lineAr": "رامي. رامي، هما على السلم."
+  },
+  {
+   "id": "12_01_muzn",
+   "stage": 12,
+   "beat": 1,
+   "speaker": "MUZN",
+   "lineEn": "The platform's clear. I think it's clear. I can't see the far end of it.",
+   "lineAr": "الرصيف فاضي. أظن فاضي. أنا مش شايفة آخره."
+  },
+  {
+   "id": "12_02_rami",
+   "stage": 12,
+   "beat": 2,
+   "speaker": "RAMI",
+   "lineEn": "How many ways in.",
+   "lineAr": "كام مدخل؟"
+  },
+  {
+   "id": "12_03_muzn",
+   "stage": 12,
+   "beat": 3,
+   "speaker": "MUZN",
+   "lineEn": "Two that I can see. Maybe three, if the tunnel's open.",
+   "lineAr": "اتنين شايفاهم. ويمكن تلاتة لو النفق مفتوح."
+  },
+  {
+   "id": "12_04_rami",
+   "stage": 12,
+   "beat": 4,
+   "speaker": "RAMI",
+   "lineEn": "It's open. It's always open, that's the whole problem with these places.",
+   "lineAr": "مفتوح. دايمًا مفتوح، دي مشكلة الأماكن دي كلها."
+  },
+  {
+   "id": "12_05_muzn",
+   "stage": 12,
+   "beat": 5,
+   "speaker": "MUZN",
+   "lineEn": "The water's on the rails. It's still on the rails, Rami. I can see it moving.",
+   "lineAr": "الماية على القضبان. لسه على القضبان يا رامي، أنا شايفة الماية بتتحرك."
+  },
+  {
+   "id": "12_06_rami",
+   "stage": 12,
+   "beat": 6,
+   "speaker": "RAMI",
+   "lineEn": "Then don't touch them. Don't touch the rails and don't stand near them.",
+   "lineAr": "يبقى ماتلمسيهاش. ماتلمسيش القضبان وماتقفيش جنبها."
+  },
+  {
+   "id": "12_07_muzn",
+   "stage": 12,
+   "beat": 7,
+   "speaker": "MUZN",
+   "lineEn": "And if one of them comes up out of the tunnel?",
+   "lineAr": "ولو واحد منهم طلع من النفق؟"
+  },
+  {
+   "id": "13_01_muzn",
+   "stage": 13,
+   "beat": 1,
+   "speaker": "MUZN",
+   "lineEn": "The door's jammed. It's not locked, it's jammed. Something's bent behind it.",
+   "lineAr": "الباب مضروب. مش مقفول، مضروب. في حاجة اتلوت وراه."
+  },
+  {
+   "id": "13_02_rami",
+   "stage": 13,
+   "beat": 2,
+   "speaker": "RAMI",
+   "lineEn": "Move. Move out of the way.",
+   "lineAr": "ابعدي. ابعدي من قدامه."
+  },
+  {
+   "id": "13_03_muzn",
+   "stage": 13,
+   "beat": 3,
+   "speaker": "MUZN",
+   "lineEn": "It's not moving, I've been trying. Rami, wait.",
+   "lineAr": "مش بيتحرك، أنا بحاول. رامي، استنى."
+  },
+  {
+   "id": "13_04_anchor",
+   "stage": 13,
+   "beat": 4,
+   "speaker": "ANCHOR",
+   "lineEn": "Any station. Any station on this net, come back.",
+   "lineAr": "أي محطة. أي محطة على الشبكة دي، ردّوا."
+  },
+  {
+   "id": "13_05_muzn",
+   "stage": 13,
+   "beat": 5,
+   "speaker": "MUZN",
+   "lineEn": "Rami.",
+   "lineAr": "رامي."
+  },
+  {
+   "id": "13_06_rami",
+   "stage": 13,
+   "beat": 6,
+   "speaker": "RAMI",
+   "lineEn": "Anchor. Anchor, this is Rami. Do you read me, over.",
+   "lineAr": "أنكور. أنكور، أنا رامي. تسمعيني؟ انتهى."
+  },
+  {
+   "id": "13_07_anchor",
+   "stage": 13,
+   "beat": 7,
+   "speaker": "ANCHOR",
+   "lineEn": "Rami. I read you. Go ahead, over.",
+   "lineAr": "رامي. سامعك. اتفضل. انتهى."
+  },
+  {
+   "id": "13_08_rami",
+   "stage": 13,
+   "beat": 8,
+   "speaker": "RAMI",
+   "lineEn": "We're in the signal room, under the station. The radio's been dead down here the whole way. I've got one of you on the line and I need to know what's happening up there, over.",
+   "lineAr": "إحنا في أوضة الإشارة، تحت المحطة. اللاسلكي كان ميت هنا طول الطريق. معايا واحد منكم على الخط ومحتاج أعرف إيه اللي بيحصل فوق. انتهى."
+  },
+  {
+   "id": "13_09_anchor",
+   "stage": 13,
+   "beat": 9,
+   "speaker": "ANCHOR",
+   "lineEn": "Your family's aboard. They're aboard and they're all right. The ship sails in nine days, and if you find where this started, they keep the berth. Do you read me, over.",
+   "lineAr": "عيلتك على السفينة. هما على السفينة وهما كويسين. السفينة بتمشي بعد تسع أيام، ولو عرفت الحكاية بدأت منين، هما بيحتفظوا بالمكان. سامعني؟ انتهى."
+  },
+  {
+   "id": "13_10_rami",
+   "stage": 13,
+   "beat": 10,
+   "speaker": "RAMI",
+   "lineEn": "I read you.",
+   "lineAr": "سامعك."
+  },
+  {
+   "id": "21_01_muzn",
+   "stage": 21,
+   "beat": 1,
+   "speaker": "MUZN",
+   "lineEn": "The checkpoint's empty. The barrier's down across the road and there's nobody standing at it.",
+   "lineAr": "نقطة التفتيش فاضية. الحاجز واقع على الطريق ومفيش حد واقف عليه."
+  },
+  {
+   "id": "21_02_rami",
+   "stage": 21,
+   "beat": 2,
+   "speaker": "RAMI",
+   "lineEn": "How long has it been down.",
+   "lineAr": "واقع من إمتى؟"
+  },
+  {
+   "id": "21_03_muzn",
+   "stage": 21,
+   "beat": 3,
+   "speaker": "MUZN",
+   "lineEn": "Long enough for the dust to settle on it. Look at the barrier, it's gone grey.",
+   "lineAr": "من مدة تخلي التراب يستقر عليه. بص على الحاجز، بقى رمادي."
+  },
+  {
+   "id": "21_04_anchor",
+   "stage": 21,
+   "beat": 4,
+   "speaker": "ANCHOR",
+   "lineEn": "The gate opens from the booth. Nine men came through it two nights ago and none of them came back.",
+   "lineAr": "البوابة بتتفتح من الكشك. تسع رجالة عدوا منها قبل ليلتين، ولا واحد فيهم رجع."
+  },
+  {
+   "id": "21_05_muzn",
+   "stage": 21,
+   "beat": 5,
+   "speaker": "MUZN",
+   "lineEn": "Nine men went through a checkpoint and not one came back, and you're telling us this now.",
+   "lineAr": "تسع رجالة عدوا نقطة تفتيش ومحدش رجع، وإنت بتقولنا دلوقتي."
+  },
+  {
+   "id": "21_06_anchor",
+   "stage": 21,
+   "beat": 6,
+   "speaker": "ANCHOR",
+   "lineEn": "I'm telling you now because now is when you're standing in front of it.",
+   "lineAr": "بقولك دلوقتي عشان دلوقتي إنت واقف قصادها."
+  },
+  {
+   "id": "21_07_rami",
+   "stage": 21,
+   "beat": 7,
+   "speaker": "RAMI",
+   "lineEn": "Then nine is what's inside. Stay behind me and don't touch the barrier.",
+   "lineAr": "يبقى جوه تسعة. اقفي ورايا وماتلمسيش الحاجز."
+  },
+  {
+   "id": "22_01_anchor",
+   "stage": 22,
+   "beat": 1,
+   "speaker": "ANCHOR",
+   "lineEn": "The truck's turning. You need to hold that gate for forty seconds.",
+   "lineAr": "العربية بتلف. محتاج تمسك البوابة دي أربعين ثانية."
+  },
+  {
+   "id": "22_02_muzn",
+   "stage": 22,
+   "beat": 2,
+   "speaker": "MUZN",
+   "lineEn": "Forty seconds is a long time to stand in a doorway.",
+   "lineAr": "أربعين ثانية وقت كتير عشان حد يقف في باب."
+  },
+  {
+   "id": "22_03_anchor",
+   "stage": 22,
+   "beat": 3,
+   "speaker": "ANCHOR",
+   "lineEn": "It's the time the truck needs. If the gate closes, it doesn't come back.",
+   "lineAr": "دي المدة اللي العربية محتاجاها. لو البوابة اتقفلت، مش هترجع."
+  },
+  {
+   "id": "22_04_muzn",
+   "stage": 22,
+   "beat": 4,
+   "speaker": "MUZN",
+   "lineEn": "Does she ever answer a question with a plan, or does she only ever answer with a number.",
+   "lineAr": "هي عمرها ردّت على سؤال بخطة، ولا ردّها دايمًا رقم؟"
+  },
+  {
+   "id": "22_05_rami",
+   "stage": 22,
+   "beat": 5,
+   "speaker": "RAMI",
+   "lineEn": "I've got a shotgun.",
+   "lineAr": "معايا شوزن."
+  },
+  {
+   "id": "22_06_muzn",
+   "stage": 22,
+   "beat": 6,
+   "speaker": "MUZN",
+   "lineEn": "You've got a shotgun and half a plan, and I'm standing behind the half.",
+   "lineAr": "معاك شوزن ونص خطة، وأنا واقفة ورا النص."
+  },
+  {
+   "id": "22_07_rami",
+   "stage": 22,
+   "beat": 7,
+   "speaker": "RAMI",
+   "lineEn": "Then keep your head down and make the half count.",
+   "lineAr": "يبقى خلّي راسك واطي وخلّي النص يسوى حاجة."
+  },
+  {
+   "id": "23_01_anchor",
+   "stage": 23,
+   "beat": 1,
+   "speaker": "ANCHOR",
+   "lineEn": "The relay's on the roof. Twelve metres of aerial and a battery that's dying, so whatever you say, say it once.",
+   "lineAr": "الريلاي على السطح. اتناشر متر سلك وبطارية بتموت، فمهما تقول قوله مرة واحدة."
+  },
+  {
+   "id": "23_02_rami",
+   "stage": 23,
+   "beat": 2,
+   "speaker": "RAMI",
+   "lineEn": "How long have I got.",
+   "lineAr": "عندي وقت قد إيه."
+  },
+  {
+   "id": "23_03_anchor",
+   "stage": 23,
+   "beat": 3,
+   "speaker": "ANCHOR",
+   "lineEn": "Long enough to say one thing. Make it the thing that matters.",
+   "lineAr": "قد ما تقول حاجة واحدة. خليها الحاجة اللي تفرق."
+  },
+  {
+   "id": "23_04_muzn",
+   "stage": 23,
+   "beat": 4,
+   "speaker": "MUZN",
+   "lineEn": "And after the relay?",
+   "lineAr": "وبعد الريلاي؟"
+  },
+  {
+   "id": "23_05_anchor",
+   "stage": 23,
+   "beat": 5,
+   "speaker": "ANCHOR",
+   "lineEn": "Then you call me and I bring noise down on that road.",
+   "lineAr": "بعدها تندهلي وأنا أنزّل دوشة على الطريق ده."
+  },
+  {
+   "id": "23_06_muzn",
+   "stage": 23,
+   "beat": 6,
+   "speaker": "MUZN",
+   "lineEn": "Noise brings them. You know that, and you're still offering it.",
+   "lineAr": "الدوشة بتجيبهم. إنت عارفة كده، ولسه بتعرضيها."
+  },
+  {
+   "id": "23_07_anchor",
+   "stage": 23,
+   "beat": 7,
+   "speaker": "ANCHOR",
+   "lineEn": "Yes. That's the price of me. Nobody rides for free.",
+   "lineAr": "أيوه. ده تمني. محدش بيركب ببلاش."
+  },
+  {
+   "id": "31_01_muzn",
+   "stage": 31,
+   "beat": 1,
+   "speaker": "MUZN",
+   "lineEn": "There's a light down there, under the road. In the culvert, where the water comes through.",
+   "lineAr": "في نور تحت، تحت الطريق. في البربخ، من الناحية اللي الماية بتعدي منها."
+  },
+  {
+   "id": "31_02_rami",
+   "stage": 31,
+   "beat": 2,
+   "speaker": "RAMI",
+   "lineEn": "Is it moving.",
+   "lineAr": "بيتحرك؟"
+  },
+  {
+   "id": "31_03_muzn",
+   "stage": 31,
+   "beat": 3,
+   "speaker": "MUZN",
+   "lineEn": "It's moving. Somebody's holding it. Somebody's sat down there holding a light.",
+   "lineAr": "بيتحرك. في حد شايله. في حد قاعد هناك وشايل نور في إيده."
+  },
+  {
+   "id": "31_04_rami",
+   "stage": 31,
+   "beat": 4,
+   "speaker": "RAMI",
+   "lineEn": "Then somebody's alive, and if somebody's alive down there they've been down there long enough to be careful about it.",
+   "lineAr": "يبقى في حد عايش، ولو في حد عايش هناك يبقى قاعد من مدة كفاية إنه يبقى حريص."
+  },
+  {
+   "id": "31_05_muzn",
+   "stage": 31,
+   "beat": 5,
+   "speaker": "MUZN",
+   "lineEn": "The mouth's wired shut. From the inside. Look at it, he's wired himself in.",
+   "lineAr": "فم البربخ متسلّك. من جوه. بص عليه، هو اللي سلسل نفسه."
+  },
+  {
+   "id": "31_06_rami",
+   "stage": 31,
+   "beat": 6,
+   "speaker": "RAMI",
+   "lineEn": "Because he doesn't want anything coming in after him. Hey. We're not going to hurt you.",
+   "lineAr": "عشان مش عايز حاجة تدخل وراه. إنت. إحنا مش جايين نعملك حاجة."
+  },
+  {
+   "id": "31_07_sarraf",
+   "stage": 31,
+   "beat": 7,
+   "speaker": "SARRAF",
+   "lineEn": "Go away. Please. Whatever you want, go and want it somewhere else.",
+   "lineAr": "امشوا. لو سمحت. أي حاجة إنت عايزها، روح عايزها في مكان تاني."
+  },
+  {
+   "id": "31_08_rami",
+   "stage": 31,
+   "beat": 8,
+   "speaker": "RAMI",
+   "lineEn": "We're not the convoy. Open the wire.",
+   "lineAr": "إحنا مش القافلة. افتح السلك."
+  },
+  {
+   "id": "32_01_muzn",
+   "stage": 32,
+   "beat": 1,
+   "speaker": "MUZN",
+   "lineEn": "He's stopped answering. He's sat back down and he's got his hands over his head.",
+   "lineAr": "بطّل يرد. قعد تاني وحاطط إيديه على راسه."
+  },
+  {
+   "id": "32_02_rami",
+   "stage": 32,
+   "beat": 2,
+   "speaker": "RAMI",
+   "lineEn": "Doctor. Your name's on the door of the clinic in Sarmad, so either you're the doctor or you're the man who stole his door.",
+   "lineAr": "دكتور. اسمك على باب العيادة في سرمد، يعني يا إنت الدكتور يا إنت الراجل اللي سرق بابه."
+  },
+  {
+   "id": "32_03_sarraf",
+   "stage": 32,
+   "beat": 3,
+   "speaker": "SARRAF",
+   "lineEn": "I'm the doctor. And the clinic is empty, and the town is quiet, and you should not have come here.",
+   "lineAr": "أنا الدكتور. والعيادة فاضية، والبلد ساكتة، وكان المفروض ماتجوش هنا."
+  },
+  {
+   "id": "32_04_muzn",
+   "stage": 32,
+   "beat": 4,
+   "speaker": "MUZN",
+   "lineEn": "Rami, he's shaking. Look at his hands. He's shaking and I don't think he's eaten in days.",
+   "lineAr": "رامي، بيرتجف. بص على إيديه. بيرتجف وأظن مكلش من أيام."
+  },
+  {
+   "id": "32_05_rami",
+   "stage": 32,
+   "beat": 5,
+   "speaker": "RAMI",
+   "lineEn": "How long have you been in there.",
+   "lineAr": "قاعد جوه من إمتى."
+  },
+  {
+   "id": "32_06_sarraf",
+   "stage": 32,
+   "beat": 6,
+   "speaker": "SARRAF",
+   "lineEn": "Four days. Five. The convoy came on the Tuesday morning, they took everything that was cold, and then they left me the road.",
+   "lineAr": "أربع أيام. خمسة. القافلة جت صباح التلات، خدوا كل حاجة كانت باردة، وبعدين سابولي الطريق."
+  },
+  {
+   "id": "32_07_muzn",
+   "stage": 32,
+   "beat": 7,
+   "speaker": "MUZN",
+   "lineEn": "What did they take.",
+   "lineAr": "خدوا إيه."
+  },
+  {
+   "id": "32_08_sarraf",
+   "stage": 32,
+   "beat": 8,
+   "speaker": "SARRAF",
+   "lineEn": "Everything that was cold. I've said it twice now, so say something back to me.",
+   "lineAr": "كل حاجة كانت باردة. قلتها مرتين، فقولوا لي حاجة إنتوا كمان."
+  },
+  {
+   "id": "33_01_muzn",
+   "stage": 33,
+   "beat": 1,
+   "speaker": "MUZN",
+   "lineEn": "Can you walk.",
+   "lineAr": "تقدر تمشي؟"
+  },
+  {
+   "id": "33_02_sarraf",
+   "stage": 33,
+   "beat": 2,
+   "speaker": "SARRAF",
+   "lineEn": "I can walk. I can't walk far, and I can't walk fast, and I'd rather you knew that before we start.",
+   "lineAr": "أقدر أمشي. مش أقدر أمشي بعيد، ومش أقدر أمشي بسرعة، وأنا أفضل إنكم تعرفوا ده قبل ما نبدأ."
+  },
+  {
+   "id": "33_03_rami",
+   "stage": 33,
+   "beat": 3,
+   "speaker": "RAMI",
+   "lineEn": "Then we walk slow. The path up, that's the only way off this road.",
+   "lineAr": "يبقى نمشي على مهلك. الممشى فوق، ده الطريق الوحيد اللي يطلّع من الطريق ده."
+  },
+  {
+   "id": "33_04_sarraf",
+   "stage": 33,
+   "beat": 4,
+   "speaker": "SARRAF",
+   "lineEn": "You're going up to the ridge. There's a gun on the ridge, and it's been up there since before the convoy came.",
+   "lineAr": "إنتوا طالعين الحرف. في مدفع على الحرف، وهو هناك من قبل ما القافلة تيجي."
+  },
+  {
+   "id": "33_05_muzn",
+   "stage": 33,
+   "beat": 5,
+   "speaker": "MUZN",
+   "lineEn": "We know about the gun.",
+   "lineAr": "عارفين المدفع."
+  },
+  {
+   "id": "33_06_sarraf",
+   "stage": 33,
+   "beat": 6,
+   "speaker": "SARRAF",
+   "lineEn": "No. You don't understand what I'm telling you. The gun isn't for us, it's for the road. They put it there to close the road behind them, and if it's still up there then the men who put it there are still down here.",
+   "lineAr": "لأ. إنت مش فاهم أنا بقولك إيه. المدفع مش علينا، المدفع على الطريق. حطوه هناك عشان يقفلوا الطريق وراهم، ولو لسه فوق يبقى الرجالة اللي حطوه لسه هنا تحت."
+  },
+  {
+   "id": "33_07_rami",
+   "stage": 33,
+   "beat": 7,
+   "speaker": "RAMI",
+   "lineEn": "Then we go up quiet and we take it from them, or we go up quiet and we don't.",
+   "lineAr": "يبقى نطلع ساكتين وناخده منهم، أو نطلع ساكتين ومش ناخده."
+  },
+  {
+   "id": "33_08_sarraf",
+   "stage": 33,
+   "beat": 8,
+   "speaker": "SARRAF",
+   "lineEn": "You're not listening to me. If that gun is still on the ridge, the convoy is still here.",
+   "lineAr": "إنت مش سامعني. لو المدفع ده لسه على الحرف، يبقى القافلة لسه هنا."
+  },
+  {
+   "id": "41_01_muzn",
+   "stage": 41,
+   "beat": 1,
+   "speaker": "MUZN",
+   "lineEn": "No lights. No generator. No glass broken.",
+   "lineAr": "مفيش نور. مفيش مولد. مفيش إزاز مكسور."
+  },
+  {
+   "id": "41_02_rami",
+   "stage": 41,
+   "beat": 2,
+   "speaker": "RAMI",
+   "lineEn": "A town that went quiet on purpose.",
+   "lineAr": "بلد سكتت عن قصد."
+  },
+  {
+   "id": "41_03_muzn",
+   "stage": 41,
+   "beat": 3,
+   "speaker": "MUZN",
+   "lineEn": "How does a whole town agree to that?",
+   "lineAr": "إزاي بلد كلها تتفق على كده؟"
+  },
+  {
+   "id": "41_04_rami",
+   "stage": 41,
+   "beat": 4,
+   "speaker": "RAMI",
+   "lineEn": "They don't. One man decides, and the rest watch him do it.",
+   "lineAr": "مابيتفقوش. واحد بيقرر، والباقي بيتفرج عليه وهو بيعملها."
+  },
+  {
+   "id": "41_05_anchor",
+   "stage": 41,
+   "beat": 5,
+   "speaker": "ANCHOR",
+   "lineEn": "Clinic's on the second floor. Whatever they did, they did it there.",
+   "lineAr": "العيادة في الدور التاني. اللي عملوه، عملوه هناك."
+  },
+  {
+   "id": "41_06_muzn",
+   "stage": 41,
+   "beat": 6,
+   "speaker": "MUZN",
+   "lineEn": "And if they're still doing it?",
+   "lineAr": "ولو لسه بيعملوه؟"
+  },
+  {
+   "id": "41_07_rami",
+   "stage": 41,
+   "beat": 7,
+   "speaker": "RAMI",
+   "lineEn": "Then we knock.",
+   "lineAr": "يبقى نخبط."
+  },
+  {
+   "id": "42_01_sarraf",
+   "stage": 42,
+   "beat": 1,
+   "speaker": "SARRAF",
+   "lineEn": "This is my clinic. I left it in a hurry and I'm not going to apologise for the state of it.",
+   "lineAr": "دي عيادتي. سبتها على عجل، ومش هعتذر عن حالتها."
+  },
+  {
+   "id": "42_02_rami",
+   "stage": 42,
+   "beat": 2,
+   "speaker": "RAMI",
+   "lineEn": "Show me what you wrote.",
+   "lineAr": "وريني إنت كتبت إيه."
+  },
+  {
+   "id": "42_03_sarraf",
+   "stage": 42,
+   "beat": 3,
+   "speaker": "SARRAF",
+   "lineEn": "Subject stopped breathing on the fourth day. Kept him cold. Eleven days, and he did not turn.",
+   "lineAr": "الحالة بطّلت تتنفس في اليوم الرابع. سيبتها باردة. حداشر يوم، ومقلبتش."
+  },
+  {
+   "id": "42_04_rami",
+   "stage": 42,
+   "beat": 4,
+   "speaker": "RAMI",
+   "lineEn": "Cold.",
+   "lineAr": "باردة."
+  },
+  {
+   "id": "42_05_muzn",
+   "stage": 42,
+   "beat": 5,
+   "speaker": "MUZN",
+   "lineEn": "There's a page after it. It's just a number. Nine. Over and over.",
+   "lineAr": "في صفحة بعدها. مفيش غير رقم. تسعة. مكرر."
+  },
+  {
+   "id": "42_06_anchor",
+   "stage": 42,
+   "beat": 6,
+   "speaker": "ANCHOR",
+   "lineEn": "Nine is the pump station at the dam. It runs the cold line for half the province.",
+   "lineAr": "تسعة دي محطة الطلمبات عند السد. بتشغّل خط التبريد لنص المحافظة."
+  },
+  {
+   "id": "42_07_muzn",
+   "stage": 42,
+   "beat": 7,
+   "speaker": "MUZN",
+   "lineEn": "So the answer was in a freezer.",
+   "lineAr": "يبقى الإجابة كانت في تلاجة."
+  },
+  {
+   "id": "42_08_rami",
+   "stage": 42,
+   "beat": 8,
+   "speaker": "RAMI",
+   "lineEn": "The answer's always somewhere stupid.",
+   "lineAr": "الإجابة دايمًا في مكان غبي."
+  },
+  {
+   "id": "43_01_muzn",
+   "stage": 43,
+   "beat": 1,
+   "speaker": "MUZN",
+   "lineEn": "They're in the street. Standing. Not moving.",
+   "lineAr": "هما في الشارع. واقفين. مش بيتحركوا."
+  },
+  {
+   "id": "43_02_rami",
+   "stage": 43,
+   "beat": 2,
+   "speaker": "RAMI",
+   "lineEn": "Don't shoot.",
+   "lineAr": "ماتضربي."
+  },
+  {
+   "id": "43_03_muzn",
+   "stage": 43,
+   "beat": 3,
+   "speaker": "MUZN",
+   "lineEn": "They're not coming at us.",
+   "lineAr": "مش جايين علينا."
+  },
+  {
+   "id": "43_04_rami",
+   "stage": 43,
+   "beat": 4,
+   "speaker": "RAMI",
+   "lineEn": "Because we're quiet. Walk. Slow.",
+   "lineAr": "عشان إحنا ساكتين. امشي. على مهلك."
+  },
+  {
+   "id": "43_05_muzn",
+   "stage": 43,
+   "beat": 5,
+   "speaker": "MUZN",
+   "lineEn": "And if one of them makes a sound?",
+   "lineAr": "ولو واحد فيهم طلع صوت؟"
+  },
+  {
+   "id": "43_06_rami",
+   "stage": 43,
+   "beat": 6,
+   "speaker": "RAMI",
+   "lineEn": "Then we run, and we don't stop to shoot.",
+   "lineAr": "يبقى نجري، ومش نقف نضرب."
+  },
+  {
+   "id": "43_07_muzn",
+   "stage": 43,
+   "beat": 7,
+   "speaker": "MUZN",
+   "lineEn": "That's the first thing you've said today that I believe.",
+   "lineAr": "ده أول حاجة قلتها النهاردة وأنا مصدقاها."
+  },
+  {
+   "id": "51_01_garrison",
+   "stage": 51,
+   "beat": 1,
+   "speaker": "GARRISON",
+   "lineEn": "This is the dam. Whoever's on this frequency, the line is closed.",
+   "lineAr": "ده السد. اللي على التردد ده، الخط مقفول."
+  },
+  {
+   "id": "51_02_anchor",
+   "stage": 51,
+   "beat": 2,
+   "speaker": "ANCHOR",
+   "lineEn": "Relief command. Open your gate.",
+   "lineAr": "قيادة الإغاثة. افتح البوابة."
+  },
+  {
+   "id": "51_03_garrison",
+   "stage": 51,
+   "beat": 3,
+   "speaker": "GARRISON",
+   "lineEn": "Relief command is nine days late and forty men short. The gate stays shut.",
+   "lineAr": "قيادة الإغاثة متأخرة تسع أيام وناقصة أربعين راجل. البوابة تفضل مقفولة."
+  },
+  {
+   "id": "51_04_muzn",
+   "stage": 51,
+   "beat": 4,
+   "speaker": "MUZN",
+   "lineEn": "They think we're deserters.",
+   "lineAr": "هما فاكرينا هربانين."
+  },
+  {
+   "id": "51_05_rami",
+   "stage": 51,
+   "beat": 5,
+   "speaker": "RAMI",
+   "lineEn": "They're right.",
+   "lineAr": "هما صح."
+  },
+  {
+   "id": "51_06_muzn",
+   "stage": 51,
+   "beat": 6,
+   "speaker": "MUZN",
+   "lineEn": "That's not funny.",
+   "lineAr": "ده مش مضحك."
+  },
+  {
+   "id": "51_07_rami",
+   "stage": 51,
+   "beat": 7,
+   "speaker": "RAMI",
+   "lineEn": "I wasn't being funny.",
+   "lineAr": "أنا مش بهزر."
+  },
+  {
+   "id": "52_01_garrison",
+   "stage": 52,
+   "beat": 1,
+   "speaker": "GARRISON",
+   "lineEn": "You're in my pump room.",
+   "lineAr": "إنت في أوضة الطلمبات بتاعتي."
+  },
+  {
+   "id": "52_02_rami",
+   "stage": 52,
+   "beat": 2,
+   "speaker": "RAMI",
+   "lineEn": "Yes.",
+   "lineAr": "أيوه."
+  },
+  {
+   "id": "52_03_garrison",
+   "stage": 52,
+   "beat": 3,
+   "speaker": "GARRISON",
+   "lineEn": "Do you know what happens if I open the spillway?",
+   "lineAr": "عارف لو فتحت السد الفرعي بيحصل إيه؟"
+  },
+  {
+   "id": "52_04_rami",
+   "stage": 52,
+   "beat": 4,
+   "speaker": "RAMI",
+   "lineEn": "The valley floods.",
+   "lineAr": "الوادي بيغرق."
+  },
+  {
+   "id": "52_05_garrison",
+   "stage": 52,
+   "beat": 5,
+   "speaker": "GARRISON",
+   "lineEn": "The valley is full of them. Flooding it buys your ship a week.",
+   "lineAr": "الوادي مليان منهم. غرقه بيشتري لسفينتك أسبوع."
+  },
+  {
+   "id": "52_06_muzn",
+   "stage": 52,
+   "beat": 6,
+   "speaker": "MUZN",
+   "lineEn": "And the cold line dies with it.",
+   "lineAr": "وخط التبريد بيموت معاه."
+  },
+  {
+   "id": "52_07_garrison",
+   "stage": 52,
+   "beat": 7,
+   "speaker": "GARRISON",
+   "lineEn": "So choose, and choose out loud, because I'm old and I'm tired and I've been choosing alone for nine days.",
+   "lineAr": "يبقى اختار، واختار بصوت عالي، عشان أنا عجوز وتعبان وبختار لوحدي من تسع أيام."
+  },
+  {
+   "id": "52_08_rami",
+   "stage": 52,
+   "beat": 8,
+   "speaker": "RAMI",
+   "lineEn": "Then we choose together.",
+   "lineAr": "يبقى نختار سوا."
+  },
+  {
+   "id": "53_01_muzn",
+   "stage": 53,
+   "beat": 1,
+   "speaker": "MUZN",
+   "lineEn": "The doctor's on his feet. He says he can walk.",
+   "lineAr": "الدكتور واقف على رجليه. بيقول يقدر يمشي."
+  },
+  {
+   "id": "53_02_anchor",
+   "stage": 53,
+   "beat": 2,
+   "speaker": "ANCHOR",
+   "lineEn": "Bridge in four minutes or the ship sails without the doctor.",
+   "lineAr": "الكوبري في أربع دقايق وإلا السفينة تمشي من غير الدكتور."
+  },
+  {
+   "id": "53_03_rami",
+   "stage": 53,
+   "beat": 3,
+   "speaker": "RAMI",
+   "lineEn": "And my family?",
+   "lineAr": "وعيلتي؟"
+  },
+  {
+   "id": "53_04_anchor",
+   "stage": 53,
+   "beat": 4,
+   "speaker": "ANCHOR",
+   "lineEn": "The family's berth is the doctor. I've said it once and I won't say it again.",
+   "lineAr": "مكان عيلتك هو الدكتور. قلتاها مرة ومش هقولها تاني."
+  },
+  {
+   "id": "53_05_muzn",
+   "stage": 53,
+   "beat": 5,
+   "speaker": "MUZN",
+   "lineEn": "He knows.",
+   "lineAr": "هو عارف."
+  },
+  {
+   "id": "53_06_anchor",
+   "stage": 53,
+   "beat": 6,
+   "speaker": "ANCHOR",
+   "lineEn": "Good. Then run.",
+   "lineAr": "كويس. يبقى اجري."
+  },
+  {
+   "id": "53_07_muzn",
+   "stage": 53,
+   "beat": 7,
+   "speaker": "MUZN",
+   "lineEn": "She says it like it costs her nothing.",
+   "lineAr": "بتقولها كأنها مش مكلفاها حاجة."
+  },
+  {
+   "id": "53_08_rami",
+   "stage": 53,
+   "beat": 8,
+   "speaker": "RAMI",
+   "lineEn": "Maybe it does.",
+   "lineAr": "يمكن مكلفاها."
+  },
+  {
+   "id": "61_01_muzn",
+   "stage": 61,
+   "beat": 1,
+   "speaker": "MUZN",
+   "lineEn": "They're not letting us below.",
+   "lineAr": "مش سايبينا ننزل تحت."
+  },
+  {
+   "id": "61_02_rami",
+   "stage": 61,
+   "beat": 2,
+   "speaker": "RAMI",
+   "lineEn": "They will.",
+   "lineAr": "هيسيبوا."
+  },
+  {
+   "id": "61_03_muzn",
+   "stage": 61,
+   "beat": 3,
+   "speaker": "MUZN",
+   "lineEn": "Rami. Your side.",
+   "lineAr": "رامي. جنبك."
+  },
+  {
+   "id": "61_04_rami",
+   "stage": 61,
+   "beat": 4,
+   "speaker": "RAMI",
+   "lineEn": "I know what's on my side.",
+   "lineAr": "أنا عارف اللي في جنبي."
+  },
+  {
+   "id": "61_05_muzn",
+   "stage": 61,
+   "beat": 5,
+   "speaker": "MUZN",
+   "lineEn": "Then let me get him below.",
+   "lineAr": "يبقى سيبيني أنزّله."
+  },
+  {
+   "id": "61_06_rami",
+   "stage": 61,
+   "beat": 6,
+   "speaker": "RAMI",
+   "lineEn": "Not yet.",
+   "lineAr": "مش دلوقتي."
+  },
+  {
+   "id": "61_07_muzn",
+   "stage": 61,
+   "beat": 7,
+   "speaker": "MUZN",
+   "lineEn": "Why not?",
+   "lineAr": "ليه لأ؟"
+  },
+  {
+   "id": "61_08_rami",
+   "stage": 61,
+   "beat": 8,
+   "speaker": "RAMI",
+   "lineEn": "Because if I hand it to you now, they'll let you through and they'll stop looking at me.",
+   "lineAr": "عشان لو دويتهولك دلوقتي، هيسيبوك تعدي وهيبطلوا يبصوا عليّا."
+  },
+  {
+   "id": "62_01_anchor",
+   "stage": 62,
+   "beat": 1,
+   "speaker": "ANCHOR",
+   "lineEn": "The captain wants the doctor in the cold room and the decks sealed.",
+   "lineAr": "القبطان عايز الدكتور في الأوضة الباردة والأدوار تتقفل."
+  },
+  {
+   "id": "62_02_rami",
+   "stage": 62,
+   "beat": 2,
+   "speaker": "RAMI",
+   "lineEn": "The decks have my family on them.",
+   "lineAr": "الأدوار فيها عيلتي."
+  },
+  {
+   "id": "62_03_anchor",
+   "stage": 62,
+   "beat": 3,
+   "speaker": "ANCHOR",
+   "lineEn": "The decks have eleven hundred people on them, and one of them is bitten. You.",
+   "lineAr": "الأدوار فيها ألف ومية واحد، وواحد فيهم متعوّض. إنت."
+  },
+  {
+   "id": "62_04_muzn",
+   "stage": 62,
+   "beat": 4,
+   "speaker": "MUZN",
+   "lineEn": "Is that true?",
+   "lineAr": "ده صح؟"
+  },
+  {
+   "id": "62_05_rami",
+   "stage": 62,
+   "beat": 5,
+   "speaker": "RAMI",
+   "lineEn": "It's a bite. I'm still talking.",
+   "lineAr": "دي عضة. وأنا لسه بتكلم."
+  },
+  {
+   "id": "62_06_anchor",
+   "stage": 62,
+   "beat": 6,
+   "speaker": "ANCHOR",
+   "lineEn": "You have four minutes before I have to tell the captain what I know.",
+   "lineAr": "عندك أربع دقايق قبل ما أضطر أقول للقبطان اللي أنا عارفه."
+  },
+  {
+   "id": "62_07_muzn",
+   "stage": 62,
+   "beat": 7,
+   "speaker": "MUZN",
+   "lineEn": "Then don't tell him.",
+   "lineAr": "يبقى متقولوش."
+  },
+  {
+   "id": "62_08_anchor",
+   "stage": 62,
+   "beat": 8,
+   "speaker": "ANCHOR",
+   "lineEn": "I'm not asking you. I'm telling you what I have to do.",
+   "lineAr": "أنا مش بسألك. أنا بقولك اللي لازم أعمله."
+  },
+  {
+   "id": "63_01_muzn",
+   "stage": 63,
+   "beat": 1,
+   "speaker": "MUZN",
+   "lineEn": "Go. I'll get him to the cold room.",
+   "lineAr": "روح. أنا هوصّله الأوضة الباردة."
+  },
+  {
+   "id": "63_02_rami",
+   "stage": 63,
+   "beat": 2,
+   "speaker": "RAMI",
+   "lineEn": "Muzn.",
+   "lineAr": "مزن."
+  },
+  {
+   "id": "63_03_muzn",
+   "stage": 63,
+   "beat": 3,
+   "speaker": "MUZN",
+   "lineEn": "You got him out of that culvert. It's my turn, and you've got a family up on that deck.",
+   "lineAr": "إنت طلّعته من البربخ ده. دوري، وإنت عندك عيلة على السطح ده."
+  },
+  {
+   "id": "63_04_rami",
+   "stage": 63,
+   "beat": 4,
+   "speaker": "RAMI",
+   "lineEn": "If the door's shut, then what?",
+   "lineAr": "لو الباب مقفول،"
+  },
+  {
+   "id": "63_05_muzn",
+   "stage": 63,
+   "beat": 5,
+   "speaker": "MUZN",
+   "lineEn": "Then I'll be on the other side of it. Go.",
+   "lineAr": "يبقى أكون في الناحية التانية منه. روح."
+  },
+  {
+   "id": "63_06_anchor",
+   "stage": 63,
+   "beat": 6,
+   "speaker": "ANCHOR",
+   "lineEn": "Rami. Whatever happens in the next minute, I want you to hear me say this. You did the work.",
+   "lineAr": "رامي. مهما يحصل في الدقيقة الجاية، عايزك تسمعني بقول ده. إنت عملت الشغل."
+  },
+  {
+   "id": "63_07_rami",
+   "stage": 63,
+   "beat": 7,
+   "speaker": "RAMI",
+   "lineEn": "That's not what I asked for.",
+   "lineAr": "ده مش اللي طلبته."
+  },
+  {
+   "id": "63_08_anchor",
+   "stage": 63,
+   "beat": 8,
+   "speaker": "ANCHOR",
+   "lineEn": "No. It's what I've got.",
+   "lineAr": "لأ. ده اللي عندي."
+  },
+  {
+   "id": "71_01_anchor",
+   "stage": 71,
+   "beat": 1,
+   "speaker": "ANCHOR",
+   "lineEn": "Rami. Answer the radio. Over.",
+   "lineAr": "رامي. رد على اللاسلكي. انتهى."
+  },
+  {
+   "id": "71_02_muzn",
+   "stage": 71,
+   "beat": 2,
+   "speaker": "MUZN",
+   "lineEn": "She's not going to stop.",
+   "lineAr": "مش هتبطّل."
+  },
+  {
+   "id": "71_03_rami",
+   "stage": 71,
+   "beat": 3,
+   "speaker": "RAMI",
+   "lineEn": "Let her talk.",
+   "lineAr": "سيبها تتكلم."
+  },
+  {
+   "id": "71_04_anchor",
+   "stage": 71,
+   "beat": 4,
+   "speaker": "ANCHOR",
+   "lineEn": "The ship sails at dawn. If you're not on the quay, the berth goes to somebody else.",
+   "lineAr": "السفينة بتمشي الفجر. لو مش على الرصيف، المكان بيروح لحد تاني."
+  },
+  {
+   "id": "71_05_rami",
+   "stage": 71,
+   "beat": 5,
+   "speaker": "RAMI",
+   "lineEn": "Anchor.",
+   "lineAr": "أنكور."
+  },
+  {
+   "id": "71_06_anchor",
+   "stage": 71,
+   "beat": 6,
+   "speaker": "ANCHOR",
+   "lineEn": "Go ahead. Over.",
+   "lineAr": "اتفضل. انتهى."
+  },
+  {
+   "id": "71_07_rami",
+   "stage": 71,
+   "beat": 7,
+   "speaker": "RAMI",
+   "lineEn": "We're not coming.",
+   "lineAr": "إحنا مش جايين."
+  },
+  {
+   "id": "71_08_muzn",
+   "stage": 71,
+   "beat": 8,
+   "speaker": "MUZN",
+   "lineEn": "Rami.",
+   "lineAr": "رامي."
+  },
+  {
+   "id": "72_01_muzn",
+   "stage": 72,
+   "beat": 1,
+   "speaker": "MUZN",
+   "lineEn": "Cordon's a wall of cars and a wire.",
+   "lineAr": "الحاجز عربيات وسلك."
+  },
+  {
+   "id": "72_02_rami",
+   "stage": 72,
+   "beat": 2,
+   "speaker": "RAMI",
+   "lineEn": "And a gap.",
+   "lineAr": "وفيه فتحة."
+  },
+  {
+   "id": "72_03_muzn",
+   "stage": 72,
+   "beat": 3,
+   "speaker": "MUZN",
+   "lineEn": "Where.",
+   "lineAr": "فين."
+  },
+  {
+   "id": "72_04_rami",
+   "stage": 72,
+   "beat": 4,
+   "speaker": "RAMI",
+   "lineEn": "There. The bus.",
+   "lineAr": "هناك. الأتوبيس."
+  },
+  {
+   "id": "72_05_muzn",
+   "stage": 72,
+   "beat": 5,
+   "speaker": "MUZN",
+   "lineEn": "That's not a gap, that's a wall.",
+   "lineAr": "دي مش فتحة، دي حيطة."
+  },
+  {
+   "id": "72_06_rami",
+   "stage": 72,
+   "beat": 6,
+   "speaker": "RAMI",
+   "lineEn": "It's a gap. Move.",
+   "lineAr": "دي فتحة. اتحركي."
+  },
+  {
+   "id": "72_07_muzn",
+   "stage": 72,
+   "beat": 7,
+   "speaker": "MUZN",
+   "lineEn": "Rami. How many.",
+   "lineAr": "رامي. كام واحد."
+  },
+  {
+   "id": "72_08_rami",
+   "stage": 72,
+   "beat": 8,
+   "speaker": "RAMI",
+   "lineEn": "Twelve. Maybe.",
+   "lineAr": "اتناشر. يمكن."
+  },
+  {
+   "id": "73_01_muzn",
+   "stage": 73,
+   "beat": 1,
+   "speaker": "MUZN",
+   "lineEn": "Through. Go, go.",
+   "lineAr": "عدّينا. روح، روح."
+  },
+  {
+   "id": "73_02_rami",
+   "stage": 73,
+   "beat": 2,
+   "speaker": "RAMI",
+   "lineEn": "Up. On the bus.",
+   "lineAr": "فوق. على الأتوبيس."
+  },
+  {
+   "id": "73_03_muzn",
+   "stage": 73,
+   "beat": 3,
+   "speaker": "MUZN",
+   "lineEn": "Rami. The door.",
+   "lineAr": "رامي. الباب."
+  },
+  {
+   "id": "73_04_rami",
+   "stage": 73,
+   "beat": 4,
+   "speaker": "RAMI",
+   "lineEn": "I see it.",
+   "lineAr": "شايفه."
+  },
+  {
+   "id": "73_05_man",
+   "stage": 73,
+   "beat": 5,
+   "speaker": "MAN",
+   "lineEn": "Who's out there.",
+   "lineAr": "مين بره."
+  },
+  {
+   "id": "73_06_rami",
+   "stage": 73,
+   "beat": 6,
+   "speaker": "RAMI",
+   "lineEn": "Open it.",
+   "lineAr": "افتح."
+  },
+  {
+   "id": "73_07_man",
+   "stage": 73,
+   "beat": 7,
+   "speaker": "MAN",
+   "lineEn": "There's two of us. My sister can't run.",
+   "lineAr": "إحنا اتنين. أختي مش بتجري."
+  },
+  {
+   "id": "73_08_rami",
+   "stage": 73,
+   "beat": 8,
+   "speaker": "RAMI",
+   "lineEn": "Then she walks. Open it.",
+   "lineAr": "يبقى تمشي. افتح."
+  },
+  {
+   "id": "81_01_muzn",
+   "stage": 81,
+   "beat": 1,
+   "speaker": "MUZN",
+   "lineEn": "The road's the only way out and the road's the wrong way.",
+   "lineAr": "الطريق هو المخرج الوحيد والطريق هو الغلط."
+  },
+  {
+   "id": "81_02_rami",
+   "stage": 81,
+   "beat": 2,
+   "speaker": "RAMI",
+   "lineEn": "It's the way we came in.",
+   "lineAr": "هو الطريق اللي دخلنا منه."
+  },
+  {
+   "id": "81_03_man",
+   "stage": 81,
+   "beat": 3,
+   "speaker": "MAN",
+   "lineEn": "We can't go back. There's nothing back there.",
+   "lineAr": "مش هنرجع. مفيش حاجة هناك."
+  },
+  {
+   "id": "81_04_rami",
+   "stage": 81,
+   "beat": 4,
+   "speaker": "RAMI",
+   "lineEn": "There's nothing forward either, but forward is closer to the water.",
+   "lineAr": "ومفيش حاجة قدامنا كمان، بس قدامنا أقرب للماية."
+  },
+  {
+   "id": "81_05_man",
+   "stage": 81,
+   "beat": 5,
+   "speaker": "MAN",
+   "lineEn": "My sister needs to sit down.",
+   "lineAr": "أختي محتاجة تقعد."
+  },
+  {
+   "id": "81_06_muzn",
+   "stage": 81,
+   "beat": 6,
+   "speaker": "MUZN",
+   "lineEn": "Rami. The culvert. There's a light in it.",
+   "lineAr": "رامي. البربخ. في نور جواه."
+  },
+  {
+   "id": "81_07_rami",
+   "stage": 81,
+   "beat": 7,
+   "speaker": "RAMI",
+   "lineEn": "Then somebody's alive down there, and alive is what we need.",
+   "lineAr": "يبقى في حد عايش هناك، وإحنا محتاجين عايش."
+  },
+  {
+   "id": "82_01_muzn",
+   "stage": 82,
+   "beat": 1,
+   "speaker": "MUZN",
+   "lineEn": "It's wired shut. From the inside.",
+   "lineAr": "متسلّك من جوه."
+  },
+  {
+   "id": "82_02_rami",
+   "stage": 82,
+   "beat": 2,
+   "speaker": "RAMI",
+   "lineEn": "Then there's a man in there who did it himself.",
+   "lineAr": "يبقى في راجل جوه عملها بنفسه."
+  },
+  {
+   "id": "82_03_man",
+   "stage": 82,
+   "beat": 3,
+   "speaker": "MAN",
+   "lineEn": "Doctor? It's me. From the market.",
+   "lineAr": "دكتور؟ أنا. من السوق."
+  },
+  {
+   "id": "82_04_sarraf",
+   "stage": 82,
+   "beat": 4,
+   "speaker": "SARRAF",
+   "lineEn": "Go away. All of you, go away.",
+   "lineAr": "امشوا. كلكم، امشوا."
+  },
+  {
+   "id": "82_05_rami",
+   "stage": 82,
+   "beat": 5,
+   "speaker": "RAMI",
+   "lineEn": "Doctor. We're not the convoy.",
+   "lineAr": "دكتور. إحنا مش القافلة."
+  },
+  {
+   "id": "82_06_sarraf",
+   "stage": 82,
+   "beat": 6,
+   "speaker": "SARRAF",
+   "lineEn": "That's what the convoy said.",
+   "lineAr": "ده نفس اللي القافلة قالته."
+  },
+  {
+   "id": "82_07_muzn",
+   "stage": 82,
+   "beat": 7,
+   "speaker": "MUZN",
+   "lineEn": "Rami. The road behind us.",
+   "lineAr": "رامي. الطريق ورانا."
+  },
+  {
+   "id": "82_08_rami",
+   "stage": 82,
+   "beat": 8,
+   "speaker": "RAMI",
+   "lineEn": "Open it, or they'll open it for you.",
+   "lineAr": "افتح، وإلا هيفتحوه هما."
+  },
+  {
+   "id": "83_01_sarraf",
+   "stage": 83,
+   "beat": 1,
+   "speaker": "SARRAF",
+   "lineEn": "I can walk. I can't walk far.",
+   "lineAr": "أقدر أمشي. مش أقدر أمشي كتير."
+  },
+  {
+   "id": "83_02_rami",
+   "stage": 83,
+   "beat": 2,
+   "speaker": "RAMI",
+   "lineEn": "Then you walk slow.",
+   "lineAr": "يبقى تمشي على مهلك."
+  },
+  {
+   "id": "83_03_muzn",
+   "stage": 83,
+   "beat": 3,
+   "speaker": "MUZN",
+   "lineEn": "Rami. He's got nothing. No water, no bag, nothing.",
+   "lineAr": "رامي. معاه ولا حاجة. مفيش ماية، مفيش شنطة، ولا حاجة."
+  },
+  {
+   "id": "83_04_sarraf",
+   "stage": 83,
+   "beat": 4,
+   "speaker": "SARRAF",
+   "lineEn": "They took everything. That's why I'm alive.",
+   "lineAr": "خدوا كل حاجة. عشان كده أنا عايش."
+  },
+  {
+   "id": "83_05_rami",
+   "stage": 83,
+   "beat": 5,
+   "speaker": "RAMI",
+   "lineEn": "Who took it?",
+   "lineAr": "مين خدها؟"
+  },
+  {
+   "id": "83_06_sarraf",
+   "stage": 83,
+   "beat": 6,
+   "speaker": "SARRAF",
+   "lineEn": "The convoy. And they'll come back for the rest when they work out what they left.",
+   "lineAr": "القافلة. وهيرجعوا للباقي لما يعرفوا هما سابوا إيه."
+  },
+  {
+   "id": "83_07_muzn",
+   "stage": 83,
+   "beat": 7,
+   "speaker": "MUZN",
+   "lineEn": "Where are we taking him.",
+   "lineAr": "هنوديه فين."
+  },
+  {
+   "id": "83_08_rami",
+   "stage": 83,
+   "beat": 8,
+   "speaker": "RAMI",
+   "lineEn": "Nowhere yet.",
+   "lineAr": "مش عارف."
+  },
+  {
+   "id": "83_09_rami",
+   "stage": 83,
+   "beat": 9,
+   "speaker": "RAMI",
+   "lineEn": "Anchor. Anchor, this is Rami. Do you read. Over.",
+   "lineAr": "أنكور. أنكور، أنا رامي. تسمعيني؟ انتهى."
+  },
+  {
+   "id": "83_10_anchor",
+   "stage": 83,
+   "beat": 10,
+   "speaker": "ANCHOR",
+   "lineEn": "Rami. I read you. Go ahead. Over.",
+   "lineAr": "رامي. سامعك. اتفضل. انتهى."
+  },
+  {
+   "id": "83_11_rami",
+   "stage": 83,
+   "beat": 11,
+   "speaker": "RAMI",
+   "lineEn": "I've got the doctor out of the wadi. The one your people have been looking for. You want him, my family stays on the ship and the people with me walk on. All of them. Over.",
+   "lineAr": "معايا الدكتور طالع من الوادي. اللي ناسكم بيدوروا عليه. عايزينه؟ عيلتي تفضل على السفينة والناس اللي معايا يركبوا معايا. كلهم. انتهى."
+  },
+  {
+   "id": "101_01_anchor",
+   "stage": 101,
+   "beat": 1,
+   "speaker": "ANCHOR",
+   "lineEn": "They're aboard. Your wife asked me for your name twice.",
+   "lineAr": "إنتوا على السفينة. مراتك سألت عن اسمك مرتين."
+  },
+  {
+   "id": "101_02_rami",
+   "stage": 101,
+   "beat": 2,
+   "speaker": "RAMI",
+   "lineEn": "And?",
+   "lineAr": "وبعدين؟"
+  },
+  {
+   "id": "101_03_anchor",
+   "stage": 101,
+   "beat": 3,
+   "speaker": "ANCHOR",
+   "lineEn": "I gave it to her twice.",
+   "lineAr": "قلتهولها مرتين."
+  },
+  {
+   "id": "101_04_anchor",
+   "stage": 101,
+   "beat": 4,
+   "speaker": "ANCHOR",
+   "lineEn": "Nine days of water. After that the ship is a boat with too many people on it.",
+   "lineAr": "تسع أيام ماية. بعد كده السفينة تبقى مركب فيها ناس أكتر من طاقتها."
+  },
+  {
+   "id": "101_05_rami",
+   "stage": 101,
+   "beat": 5,
+   "speaker": "RAMI",
+   "lineEn": "Then I'd better be quick.",
+   "lineAr": "يبقى الأحسن أستعجل."
+  },
+  {
+   "id": "101_06_anchor",
+   "stage": 101,
+   "beat": 6,
+   "speaker": "ANCHOR",
+   "lineEn": "That's the first thing you've said that I believe.",
+   "lineAr": "ده أول كلام منك أنا مصدقاه."
+  },
+  {
+   "id": "102_01_anchor",
+   "stage": 102,
+   "beat": 1,
+   "speaker": "ANCHOR",
+   "lineEn": "The team is four people and a drone.",
+   "lineAr": "الفريق أربعة ودْرون."
+  },
+  {
+   "id": "102_02_anchor",
+   "stage": 102,
+   "beat": 2,
+   "speaker": "ANCHOR",
+   "lineEn": "When you call, we come, and everything in that valley hears us come.",
+   "lineAr": "لما تنده، إحنا بنيجي، وكل اللي في الوادي ده بيسمعنا بنيجي."
+  },
+  {
+   "id": "102_03_rami",
+   "stage": 102,
+   "beat": 3,
+   "speaker": "RAMI",
+   "lineEn": "Then I'll call once.",
+   "lineAr": "يبقى هنده مرة واحدة."
+  },
+  {
+   "id": "102_04_anchor",
+   "stage": 102,
+   "beat": 4,
+   "speaker": "ANCHOR",
+   "lineEn": "Call twice if you have to. I'd rather lose the valley than lose the man in it.",
+   "lineAr": "نده مرتين لو لازم. أنا أفضل أخسر الوادي من أخسر الراجل اللي جواه."
+  },
+  {
+   "id": "102_05_rami",
+   "stage": 102,
+   "beat": 5,
+   "speaker": "RAMI",
+   "lineEn": "Don't say that to me.",
+   "lineAr": "متقوليش الكلام ده ليّا."
+  },
+  {
+   "id": "102_06_anchor",
+   "stage": 102,
+   "beat": 6,
+   "speaker": "ANCHOR",
+   "lineEn": "I'm saying it so you'll call.",
+   "lineAr": "بقوله عشان تنده."
+  },
+  {
+   "id": "103_01_anchor",
+   "stage": 103,
+   "beat": 1,
+   "speaker": "ANCHOR",
+   "lineEn": "Command asked me for his name.",
+   "lineAr": "القيادة سألتني عن اسمه."
+  },
+  {
+   "id": "103_02_rami",
+   "stage": 103,
+   "beat": 2,
+   "speaker": "RAMI",
+   "lineEn": "What did you tell them?",
+   "lineAr": "قلتيلهم إيه؟"
+  },
+  {
+   "id": "103_03_anchor",
+   "stage": 103,
+   "beat": 3,
+   "speaker": "ANCHOR",
+   "lineEn": "I told them he's a doctor, he's alive, and that's all I know.",
+   "lineAr": "قلت إنه دكتور وإنه عايش، وده كل اللي أنا عارفه."
+  },
+  {
+   "id": "103_04_rami",
+   "stage": 103,
+   "beat": 4,
+   "speaker": "RAMI",
+   "lineEn": "And what did they say?",
+   "lineAr": "وهما قالوا إيه؟"
+  },
+  {
+   "id": "103_05_anchor",
+   "stage": 103,
+   "beat": 5,
+   "speaker": "ANCHOR",
+   "lineEn": "They said bring him in, and don't let him talk to anybody on the way.",
+   "lineAr": "قالوا هاته، وماتسيبيهوش يتكلم مع حد في الطريق."
+  },
+  {
+   "id": "103_06_rami",
+   "stage": 103,
+   "beat": 6,
+   "speaker": "RAMI",
+   "lineEn": "That's not the same as keeping him alive.",
+   "lineAr": "ده مش نفس إنه يفضل عايش."
+  },
+  {
+   "id": "103_07_anchor",
+   "stage": 103,
+   "beat": 7,
+   "speaker": "ANCHOR",
+   "lineEn": "No. It isn't.",
+   "lineAr": "لأ. مش نفس الحاجة."
+  },
+  {
+   "id": "104_01_anchor",
+   "stage": 104,
+   "beat": 1,
+   "speaker": "ANCHOR",
+   "lineEn": "Nine is the pump station under the dam. It runs the cold line for half the province.",
+   "lineAr": "تسعة دي محطة الطلمبات تحت السد. بتشغّل خط التبريد لنص المحافظة."
+  },
+  {
+   "id": "104_02_rami",
+   "stage": 104,
+   "beat": 2,
+   "speaker": "RAMI",
+   "lineEn": "You told me the source was a rumour.",
+   "lineAr": "إنت قلتلي المصدر كلام."
+  },
+  {
+   "id": "104_03_anchor",
+   "stage": 104,
+   "beat": 3,
+   "speaker": "ANCHOR",
+   "lineEn": "I was told it was a rumour. I've been telling you what I was told.",
+   "lineAr": "أنا اتقاللي كلام. وأنا بقولك اللي اتقاللي."
+  },
+  {
+   "id": "104_04_rami",
+   "stage": 104,
+   "beat": 4,
+   "speaker": "RAMI",
+   "lineEn": "Say the next part.",
+   "lineAr": "قول الجزء اللي بعده."
+  },
+  {
+   "id": "104_05_anchor",
+   "stage": 104,
+   "beat": 5,
+   "speaker": "ANCHOR",
+   "lineEn": "The next part is that I've got a dead doctor's handwriting in front of me and a living one in your back seat, and I have to send both to a captain who is going to ask me why.",
+   "lineAr": "الجزء اللي بعده إن قدامي خط دكتور ميت وواحد حي في الكنبة الورا، ولازم أبعت الاتنين لقبطان هيسألني ليه."
+  },
+  {
+   "id": "104_06_rami",
+   "stage": 104,
+   "beat": 6,
+   "speaker": "RAMI",
+   "lineEn": "Then lie to him.",
+   "lineAr": "يبقى اكدب عليه."
+  },
+  {
+   "id": "104_07_anchor",
+   "stage": 104,
+   "beat": 7,
+   "speaker": "ANCHOR",
+   "lineEn": "I've been lying to him since the stairs.",
+   "lineAr": "أنا بكدب عليه من السلم."
+  },
+  {
+   "id": "105_01_anchor",
+   "stage": 105,
+   "beat": 1,
+   "speaker": "ANCHOR",
+   "lineEn": "The garrison's off the air.",
+   "lineAr": "الحامية خرجت من الإرسال."
+  },
+  {
+   "id": "105_02_anchor",
+   "stage": 105,
+   "beat": 2,
+   "speaker": "ANCHOR",
+   "lineEn": "The sergeant's last transmission was your name and a number.",
+   "lineAr": "آخر إرسال من الرقيب كان اسمك ورقم."
+  },
+  {
+   "id": "105_03_rami",
+   "stage": 105,
+   "beat": 3,
+   "speaker": "RAMI",
+   "lineEn": "What number?",
+   "lineAr": "رقم إيه؟"
+  },
+  {
+   "id": "105_04_anchor",
+   "stage": 105,
+   "beat": 4,
+   "speaker": "ANCHOR",
+   "lineEn": "The spillway. He wanted it on the record that somebody else opened it.",
+   "lineAr": "السد الفرعي. كان عايز يفضل مكتوب إن حد تاني اللي فتحه."
+  },
+  {
+   "id": "105_05_rami",
+   "stage": 105,
+   "beat": 5,
+   "speaker": "RAMI",
+   "lineEn": "Somebody else did.",
+   "lineAr": "حد تاني فعلاً فتحه."
+  },
+  {
+   "id": "105_06_anchor",
+   "stage": 105,
+   "beat": 6,
+   "speaker": "ANCHOR",
+   "lineEn": "That's what I'll write.",
+   "lineAr": "ده اللي هكتبه."
+  },
+  {
+   "id": "105_07_rami",
+   "stage": 105,
+   "beat": 7,
+   "speaker": "RAMI",
+   "lineEn": "Write what happened.",
+   "lineAr": "اكتب اللي حصل."
+  },
+  {
+   "id": "105_08_anchor",
+   "stage": 105,
+   "beat": 8,
+   "speaker": "ANCHOR",
+   "lineEn": "I write what gets the doctor on the ship. Those were the same sentence until tonight.",
+   "lineAr": "أنا بكتب اللي يوصّل الدكتور للسفينة. الجملتين كانوا نفس الجملة لحد الليلة."
+  },
+  {
+   "id": "111_01_muzn",
+   "stage": 111,
+   "beat": 1,
+   "speaker": "MUZN",
+   "lineEn": "Rami. The radio.",
+   "lineAr": "رامي. الراديو."
+  },
+  {
+   "id": "112_01_anchor",
+   "stage": 112,
+   "beat": 1,
+   "speaker": "ANCHOR",
+   "lineEn": "Rami. Do you read. Over.",
+   "lineAr": "رامي. تسمعني؟ انتهى."
+  },
+  {
+   "id": "112_02_rami",
+   "stage": 112,
+   "beat": 2,
+   "speaker": "RAMI",
+   "lineEn": "I read you. Over.",
+   "lineAr": "سامعك. انتهى."
+  },
+  {
+   "id": "112_03_anchor",
+   "stage": 112,
+   "beat": 3,
+   "speaker": "ANCHOR",
+   "lineEn": "Say your terms. Once, on the record. Over.",
+   "lineAr": "قول شروطك. مرة واحدة، على التسجيل. انتهى."
+  },
+  {
+   "id": "112_04_rami",
+   "stage": 112,
+   "beat": 4,
+   "speaker": "RAMI",
+   "lineEn": "My family stays on the ship. The two I'm bringing walk on with me. The doctor walks on with me. Then I find your cure. Over.",
+   "lineAr": "عيلتي تفضل على السفينة. الاتنين اللي معايا يركبوا معايا. الست تعيش. وبعدها أدور على الدوا بتاعكم. انتهى."
+  },
+  {
+   "id": "112_05_anchor",
+   "stage": 112,
+   "beat": 5,
+   "speaker": "ANCHOR",
+   "lineEn": "The doctor is not mine to promise. The rest I can do. Over.",
+   "lineAr": "الست مش في إيدي أوعد بيها. الباقي أقدر أعمله. انتهى."
+  },
+  {
+   "id": "112_06_rami",
+   "stage": 112,
+   "beat": 6,
+   "speaker": "RAMI",
+   "lineEn": "Then do the rest. I'll start walking. Over.",
+   "lineAr": "يبقى اعمل الباقي. أنا هبدأ أمشي. انتهى."
+  },
+  {
+   "id": "112_07_anchor",
+   "stage": 112,
+   "beat": 7,
+   "speaker": "ANCHOR",
+   "lineEn": "Done. Rami. Off the record.",
+   "lineAr": "اتعمل. رامي. بره التسجيل."
+  },
+  {
+   "id": "112_08_rami",
+   "stage": 112,
+   "beat": 8,
+   "speaker": "RAMI",
+   "lineEn": "Go ahead.",
+   "lineAr": "اتفضل."
+  },
+  {
+   "id": "112_09_anchor",
+   "stage": 112,
+   "beat": 9,
+   "speaker": "ANCHOR",
+   "lineEn": "You should have taken the berth.",
+   "lineAr": "كان المفروض تاخد المكان."
+  },
+  {
+   "id": "112_10_rami",
+   "stage": 112,
+   "beat": 10,
+   "speaker": "RAMI",
+   "lineEn": "No.",
+   "lineAr": "لأ."
+  },
+  {
+   "id": "106_01_anchor",
+   "stage": 106,
+   "beat": 1,
+   "speaker": "ANCHOR",
+   "lineEn": "The doctor's in the cold room. The captain signed for him himself.",
+   "lineAr": "الدكتور في الأوضة الباردة. القبطان وقّع عليه بنفسه."
+  },
+  {
+   "id": "106_02_rami",
+   "stage": 106,
+   "beat": 2,
+   "speaker": "RAMI",
+   "lineEn": "And my family?",
+   "lineAr": "وعيلتي؟"
+  },
+  {
+   "id": "106_03_anchor",
+   "stage": 106,
+   "beat": 3,
+   "speaker": "ANCHOR",
+   "lineEn": "On the deck. Your wife's been standing at the rail since the lights came on.",
+   "lineAr": "على السطح. مراتك واقفة على السور من ساعة ما النور نور."
+  },
+  {
+   "id": "106_04_rami",
+   "stage": 106,
+   "beat": 4,
+   "speaker": "RAMI",
+   "lineEn": "There's a man at the gangway with a list.",
+   "lineAr": "في راجل على السلم معاه ورقة."
+  },
+  {
+   "id": "106_05_anchor",
+   "stage": 106,
+   "beat": 5,
+   "speaker": "ANCHOR",
+   "lineEn": "There is. You're not on it, and the ramp goes up in a minute.",
+   "lineAr": "أيوه. وإنت مش عليها، والسلم بيتشال بعد دقيقة."
+  },
+  {
+   "id": "106_06_rami",
+   "stage": 106,
+   "beat": 6,
+   "speaker": "RAMI",
+   "lineEn": "You told him about the bite.",
+   "lineAr": "إنت قلتيله على العضة."
+  },
+  {
+   "id": "106_07_anchor",
+   "stage": 106,
+   "beat": 7,
+   "speaker": "ANCHOR",
+   "lineEn": "I told him what I had to. He wants you off this ship and he wants it quiet.",
+   "lineAr": "قلتله اللي كان لازم أقوله. عايزك تنزل من السفينة وعايزها تبقى ساكتة."
+  },
+  {
+   "id": "106_08_rami",
+   "stage": 106,
+   "beat": 8,
+   "speaker": "RAMI",
+   "lineEn": "And the doctor stays.",
+   "lineAr": "والدكتور يفضل."
+  },
+  {
+   "id": "106_09_anchor",
+   "stage": 106,
+   "beat": 9,
+   "speaker": "ANCHOR",
+   "lineEn": "The doctor stays. The doctor was never the problem. Whatever you're going to do, do it now and say it out loud, because I have to write it down.",
+   "lineAr": "الدكتور يفضل. الدكتور عمره ما كان المشكلة. اللي هتعمله اعمله دلوقتي وقوله بصوت عالي، عشان أنا لازم أكتبه."
+  }
+ ]
 }

@@ -1,217 +1,36 @@
-# BLACKOUT — نظام المشاهد السينمائية (Cinematics)
+# Cutscenes
 
-نظام مشاهد بيشتغل جوّه المحرك: كاميرا اللعب نفسها بتتحرك على الماب الموجود، والبيانات في ملفات JSON. مفيش فيديو، مفيش رندر خارجي، ومفيش حاجة تتحمل زيادة.
+Every file here is data. `CutscenePlayer` moves the game camera along a shot list, or `WalkDirector`
+plays a sequence with no camera at all; nothing here is a video and nothing is loaded from outside the
+build.
 
-## ١. الملفات وفين تتحط
+## The rule that matters
+
+**No line is written in these files.** A speaking shot names a stage and a beat in
+`Assets/Resources/Story/stages.json`, and `CinemaScript` reads two things from that beat:
+
+- `lineEn` — what is recorded and spoken (English),
+- `lineAr` — the caption under it (Egyptian Arabic).
+
+So a shot cannot be Arabic-only, cannot be English-only, and cannot drift from the campaign: the story
+data is the single copy of every word. The old files that carried their own Arabic text and a cast from
+a different story are gone.
+
+## What is here
+
+| File | What it is |
+|---|---|
+| `chapter_01` … `chapter_06` | the six chapters: an opening walk sequence, one in-play moment, and the chapter's own ending |
+| `frame_anchor.json` | the frame: a truck cab stopped at night, one radio, ANCHOR on it |
+| `walk_ch1_entry.json` | chapter one's cold open as a walk sequence: radio over the run, no camera |
+| `epilogue.json` | the three endings, A, B and C, chosen by the player in the last scene |
+| `vo_manifest.json` | every line with both languages and its voice key. The game does not read it; it is the recording manifest |
+
+Chapters are generated from the story data, never hand-edited:
 
 ```
-Assets/Resources/Cinematics/chapter_01.json   ← الفصل الأول (حارة العطارين)
-Assets/Resources/Cinematics/chapter_02.json   ← الفصل التاني (مرسى الأنفوشي)
-Assets/Resources/Cinematics/chapter_03.json   ← الفصل التالت (عمارة محرم بك)
-Assets/Resources/Cinematics/chapter_04.json   ← الفصل الرابع (كورنيش النوّة)
-Assets/Resources/Cinematics/chapter_05.json   ← الفصل الخامس (سراديب الورديان)
-Assets/Resources/Cinematics/chapter_06.json   ← الفصل السادس (شحنة الفجر)
-Assets/Resources/Cinematics/mode_hay.json     ← مقدمة طور الحي
-Assets/Resources/Cinematics/epilogue.json     ← الخاتمة (قهوة بحري)
-Assets/Resources/Cinematics/audio_manifest.json ← جدول معرّفات الصوت (مرجع، اللعبة مش بتقراه)
-Assets/Resources/Cinematics/vo_manifest.json  ← كل سطر حوار ومعرّفه (مرجع للتسجيل، اللعبة مش بتقراه)
-Assets/Scripts/Cinematics/ShotData.cs         ← شكل البيانات
-Assets/Scripts/Cinematics/CutscenePlayer.cs   ← التشغيل، الكاميرا، التخطي
-Assets/Scripts/Cinematics/CutsceneBootstrap.cs← التركيب التلقائي + شرايط السينما + زرار التخطي
+python3 Tools/story_cutscenes/build_chapters.py --out Assets/Resources/Cinematics
 ```
 
-مفيش أي تعديل مطلوب على المشاهد (scenes). الـbootstrap بيركّب نفسه أول ما اللعبة تشتغل، وبيلعب الافتتاحية أول ما مشهدها يفتح، مرة واحدة.
-
-## ٢. تلات حاجات بس تتوصل في كود اللعبة
-
-كلها عن طريق أحداث ساكنة في `CutscenePlayer`:
-
-```csharp
-void OnEnable()  { CutscenePlayer.CinematicStateChanged += OnCinema; }
-void OnDisable() { CutscenePlayer.CinematicStateChanged -= OnCinema; }
-
-void OnCinema(bool on)
-{
-    // on = true: اقفل الإدخال، خفي الـHUD، وقف ذكاء الأعداء
-    // on = false: رجّع كل حاجة زي ما كانت
-}
-```
-
-- **الترجمة:** `CutscenePlayer.SubtitleChanged += (ar, en) => ...` — اكتب السطر في نفس شريط الترجمة اللي مستخدم في اللعبة (اللي بيعرض العربي صح). لو الاتنين فاضيين، خفي الشريط.
-- **الصوت:** `CutscenePlayer.ShotStarted += shot => ...` — اللقطة معاها `audioCue` (معرّفات مفصولة بفاصلة) و`audioDesc` (نفس الحاجة بالعربي) و`voKey` (معرّف سطر الحوار، فاضي لو اللقطة من غير كلام). فك المعرّفات بـ`CutscenePlayer.CueIds(shot)`.
-- **الموسيقى:** `CutscenePlayer.MusicChanged += id => ...` — بيتبعت معرّف واحد أول المشهد، وstring فاضي في آخره. اللحظات اللي جوّه اللعب مش بتبعت موسيقى ولا سرير أجواء: بتسيب صوت اللعب زي ما هو.
-- **اللحظات اللي جوّه اللعب:** من مكان الحدث في اللعبة:
-
-```csharp
-CutscenePlayer.PlayMoment("chapter_01", "CS1_M1");   // لحظة موت شوقي، نص الفصل
-```
-
-بقى في كل فصل **لحظة واحدة جوّه اللعب** (`CSx_M1`). اللحظة القديمة اللي كانت في آخر الفصل (`CSx_E1`، ونسخ الفصل السادس التلاتة) اتشالت، لأنها كانت بتعمل شغل مشهد النهاية. مكانها بقى مشهد نهاية الفصل، وبعده في الخاتمة ضربة قفل لكل نهاية.
-
-**مشهد نهاية الفصل** بيتشغّل لما الفصل يقفل:
-
-```csharp
-CutscenePlayer.PlayEnding("chapter_01");   // نهاية الفصل الأول: السطح
-```
-
-**ضربة القفل بتاعة الخاتمة**، واحدة بس حسب نهاية الحملة:
-
-```csharp
-CutscenePlayer.PlayEpilogueEnding("A");    // إنقاذ · B الحقيقة · C الاتنين
-```
-
-كل مشهد نهاية ليه مفتاح «اتشاف» لوحده (`cs_seen_ch1_ending` … `cs_seen_epilogue_end_A`)، فمش بيتعارض مع مفتاح الافتتاحية.
-
-## ٣. اسم المشهد في كل ملف
-
-مفتاح `"scene"` في كل JSON هو الاسم اللي النظام بيدوّر بيه على المشهد وقت التحميل. الأسماء الحالية مقترحة (`MarketScene`, `AnfoushiScene`, `BuildingScene`, `CornicheScene`, `CatacombsScene`, `PortScene`, `HayScene`) — **بدّلها بأسماء المشاهد الحقيقية في الريبو**، أو سيبها فاضية لو هتشغّل المشهد يدويًا بـ`CutscenePlayer.Play("chapter_01")`.
-
-`epilogue.json` مش بيتشغّل تلقائيًا أبدًا: بيتشغّل بعد آخر مشهد في الحملة.
-
-## ٤. الأنكورات في الماب
-
-كل مشهد محتاج نقط فاضية (Empty GameObjects) بأسماء ثابتة: `CS1_A1` … `CS1_A5` للفصل الأول، وهكذا. القايمة كاملة في كل ملف تحت `anchors`، وكل واحدة فيها:
-
-- `where` — الوصف بالعربي، زي ما هو.
-- `space` — `indoor` أو `outdoor`. النظام بيستخدمها عشان يبدّل سرير الأجواء لو الكاميرا جوّه.
-- `side` — مكان الكاميرا بالكود، زي `beside_kiosk_2m`.
-- `faces` — اللي الكاميرا بتبص عليه، زي `kiosk_window`.
-
-الحقول التلاتة الأخيرة للماكينة: تقدر تعمل سكربت إيديتور يقرا الـJSON ويحط الأنكورات في الماب على الأساس ده، بدل ما تتحدد بالإيد.
-
-- الكاميرا بتتحط على `anchor.position + up × height` (افتراضي ١٫٦ متر)، وبتعدّي لـ`anchorTo` لو موجود.
-- **اتجاه النظر:** الأنكور الواحد لازم يبقى وشه ناحية اللي الكاميرا تبص عليه (زاوية Y بتاعة الأنكور هي اتجاه الكاميرا). لو `anchorTo` موجود، الكاميرا بتبص عليه.
-- الأنكور مش موجود؟ النظام بيقرا اللقطة بموقع الكاميرا الحالي ويسجّل تحذير في اللوج (`[CINEMA] anchor not found`)، البيلد مش بيقع.
-- كاميرات اللحظات اللي جوّه اللعب مش مربوطة بأنكور: بتتحط نسبة للاعب (`offset`، افتراضي ٢٫٥ متر ورا و١٫٦ فوق) وبتبص عليه.
-
-## ٥. الصوت: معرّفات ثابتة
-
-`audioCue` في كل لقطة بقى معرّفات مفصولة بفاصلة (`AMB_CITY_NIGHT,SFX_FOOTSTEPS`)، بحد أقصى ٤ لكل لقطة: سرير الأجواء الأول، وبعده المؤثرات. الوصف العربي القديم اتنقل لمفتاح `audioDesc` جنبه، فمفيش حاجة ضاعت. كل مشهد ليه مفتاح `music` واحد.
-
-- المعرّف هو العقد: الكود بيدوّر بيه، والملف اللي وراه يتغير من غير ما يتلمس JSON.
-- نفس المعرّف بيتكرر في كل المشاهد اللي محتاجاه، فملف واحد بيغطي ١٦ لقطة بدل ١٦ نسخة.
-- الأجواء اللي برّه بتتبدّل بـ`AMB_INDOOR_TONE` لو اللقطة جوّه، وده بيحصل وقت التوليد مش وقت التشغيل.
-- `MUS_INTRO` = `music_war.ogg`، أول تراك اللعبة بتشغله، وده موجود في الريبو. `MUS_TENSION` و`MUS_EPILOGUE` بيتقطعوا منه، مش تراكات جديدة.
-- `vo_manifest.json` فيه كل سطر حوار: المعرّف، الفصل، اللقطة، المتكلم، والنص. ده اللي بيتسلّم لميكر الصوت.
-- اللحظات اللي جوّه اللعب `audioCue` بتاعتها فاضية عن قصد: اللعب بيكمّل صوته، والنظام مش بيبدأ سرير جديد في نص اللعب. اللي بيبدأ صوت هو الافتتاحيات ومقدمة الطور والخاتمة.
-
-مستويات المكس: الحوار ٠ ديسيبل، الموسيقى ‎-١٢، والأجواء ‎-١٨.
-
-<!-- AUDIO:START -->
-| المعرّف | إيه ده | المصدر |
-| --- | --- | --- |
-| `AMB_CATACOMBS` | صدى سراديب ونقط مية | لازم تتصدر · tunnel reverb drip |
-| `AMB_CITY_NIGHT` | مدينة ليل مطفية، همس بعيد | الريبو · amb_city |
-| `AMB_FACTORY_HUM` | تكييف وماكينات بيدندن | لازم تتصدر · factory room tone |
-| `AMB_HARBOR` | رصيف مراكب: صفارات بعيدة وحبال | الريبو · amb_wind + SFX_SHIP_HORN |
-| `AMB_INDOOR_TONE` | همس جوّه مبنى | الريبو · amb_wind واطي |
-| `AMB_PORT_YARD` | رافعات وجنازير الساحة | لازم تتصدر · port yard machinery distant |
-| `AMB_RAIN_LIGHT` | مطر خفيف | لازم تتصدر · rain light loop |
-| `AMB_RAIN_ROOF` | مطر على الصاج | لازم تتصدر · rain on metal roof |
-| `AMB_SEA_CALM` | موج هادي | لازم تتصدر · calm sea loop |
-| `AMB_SEA_WAVES` | موج عالي على السور | لازم تتصدر · sea waves stone wall |
-| `AMB_THUNDER_FAR` | رعد بعيد | لازم تتصدر · distant thunder |
-| `AMB_WIND` | هوا | الريبو · amb_wind |
-| `MUS_EPILOGUE` | بيد دافي للخاتمة | من · MUS_INTRO |
-| `MUS_TENSION` | بيد توتر للمطاردة | من · MUS_INTRO |
-| `SFX_BRAKE` | فرامل | لازم تتصدر · brake squeal |
-| `SFX_DOOR_METAL` | باب حديد بيتقفل | لازم تتصدر · metal door slam |
-| `SFX_DOOR_WOOD` | باب خشب بيتقفل | لازم تتصدر · wooden door |
-| `SFX_FOOTSTEPS` | خطوات | الريبو · footsteps |
-| `SFX_FREEZER_FROST` | صقيع وباب تجميد | لازم تتصدر · freezer door frost |
-| `SFX_GENERATOR` | مولّد بيدور | لازم تتصدر · generator loop |
-| `SFX_GLASS_BREAK` | قزاز بيتكسر | لازم تتصدر · glass break |
-| `SFX_GUNFIRE_FAR` | رصاص بعيد | الريبو · weapons (بعيد وواطي) |
-| `SFX_PRAYER_FAR` | أذان فجر بعيد | لازم تتصدر · distant fajr adhan |
-| `SFX_RADIO_STATIC` | راديو مشوّش | لازم تتصدر · radio static |
-| `SFX_SHIP_HORN` | صفارة سفينة | لازم تتصدر · ship horn distant |
-| `SFX_SPARK` | شرر كهربا | لازم تتصدر · electric spark |
-| `SFX_TUKTUK` | موتور توك توك وفرامل | لازم تتصدر · tuk tuk engine |
-| `SFX_WATER_LAP` | مية بتتحرك | لازم تتصدر · water drip echo |
-| `SFX_WOOD_CREAK` | خشب بيطقطق | لازم تتصدر · wood creak |
-<!-- AUDIO:END -->
-
-## ٦. قواعد باتل فيلد ٣ في اللقطات
-
-كل اللقطات اتعادت كتابتها بقواعد باتل فيلد ٣: قطعات قصيرة (٢ إلى ٤ ثواني، ومفيش لقطة تعدّي ٦ غير لقطة تأسيسية واحدة في كل فصل)، كاميرا محمولة، قرب من الوش، لقطات من عين كريم، ونور عملي باين في كل كادر.
-
-حقول جديدة في كل لقطة:
-
-| الحقل | معناه |
-| --- | --- |
-| `name` | اسم قصير للقطة، بيظهر في اللوج والسكربت |
-| `fovFrom` / `fovTo` | زاوية الكاميرا. **مكتوبة كزاوية أفقية** زي ما بتتقال في باتل فيلد |
-| `firstPerson` | اللقطة من عين كريم: الكاميرا بتروح لراس اللاعب وبتتجاهل الأنكورات |
-| `handheld` | ٠ = كاميرا مربوطة، ٠٫٠٢ = إيد عادية. النظام بيحوّلها لاهتزاز وتنفّس |
-| `shake` | صدمات مربوطة بوقت اللقطة: `{"at": 0.2, "amp": 0.05}` يعني صدمة عند ٠٫٢ ثانية بقوة ٥ سم |
-| `light` | النور العملي اللي لازم يبان في الكادر، نص عربي للمشهد والإضاءة |
-
-**الزاوية:** Unity بيقرا `fieldOfView` كزاوية رأسية، والأرقام هنا أفقية. للتحويل عند ١٦:٩: `vFOV = 2 × atan(tan(hFOV ÷ 2) ÷ 1.7778)`. يعني ٧٠ أفقية تبقى حوالي ٤٣ رأسية. لو سبت الرقم زي ما هو، الكادر هيطلع أوسع من المطلوب.
-
-### اللي النظام بيعمله دلوقتي
-
-- كاميرا محمولة على كل لقطة، بقوة من `handheld`، وفيها تنفّس.
-- صدمات مربوطة بوقت اللقطة، بتموت لوحدها.
-- زاوية كاميرا لكل لقطة، و`push` بيزوّم من `fovFrom` لـ`fovTo`.
-- لقطات من عين كريم، من غير أنكور ومن غير أي مسار كاميرا تالت.
-- تصوير بطيء في لحظات اللعب.
-- النور العملي بيتبعت كإشارة (`CutscenePlayer.LightChanged`) للنظام اللي بيشغّل الإضاءة، والنور نفسه لازم يكون موجود في المشهد.
-
-### الصورة النهائية: الريبو Built-in، وفيه PostFX.cs
-
-المشروع على الـBuilt-in render pipeline، من غير URP ولا HDRP ولا Volume. فيه سكربت `PostFX.cs` بيشتغل بـ`OnRenderImage`، وفيه بلوم وتدرج لوني شغالين أصلًا. دي حاجات الكاميرا مش بتعملها، والتكلفة تقديرية لأني مش شايف الشيدر:
-
-| الحاجة | الحالة | التكلفة |
-| --- | --- | --- |
-| بلوم | **موجود** في PostFX | صفر، يتظبط بس |
-| تدرج لوني (مطفي وظلال باردة) | **موجود** في PostFX | ظبط لكل فصل من إشارة `LightChanged` (جدول الليل تحت). صفر شيدر جديد |
-| جراين | محتاج شغل شيدر | صغيرة: نويز بسيط في باس PostFX الحالي |
-| فينييت | محتاج شغل شيدر | صغيرة: سطر في نفس الباس |
-| موشن بلور | محتاج شغل شيدر | متوسطة: محتاج buffer الفريم اللي فات، وتقيلة على الموبايل |
-| عمق الميدان | محتاج شغل شيدر | كبيرة: محتاج depth texture وباس blur، وتقيل على الموبايل |
-| راك فوكس | محتاج عمق الميدان الأول | سكربت صغير فوقه بيحرّك مسافة الفوكس مع وقت اللقطة |
-
-ملاحظة موبايل: أي باس زيادة في `OnRenderImage` بياكل أداء، فالجراين والفينييت يتحطوا في نفس الباس الموجود، والعمق والموشن بلور يتأجلوا لحد ما يتقاس الأداء.
-
-**الزاوية:** كاميرا اللعبة vertical FOV، والأرقام هنا أفقية، فاستخدم معادلة التحويل اللي فوق.
-
-### تدرج النور على مدى الليلة
-
-الليلة كلها ليلة واحدة، فالنور بيتدرّج معاها. حقل `light` في كل لقطة بيقول النور اللي لازم يبان في الكادر ولونه:
-
-| الفصل | الحالة | النور في الكادر |
-| --- | --- | --- |
-| ١ و٢ | ليل عميق | أسود مزرق. كشاف كريم أبيض بارد هو النور اللي بيتحرك، وحواليه لمبات جاز وشمع برتقالي |
-| ٣ و٤ | النور مقطوع | برتقالي شمع وجاز هو اللي فاضل، وكشاف كريم أساس الكادر |
-| ٥ | السراديب | ضلمة كاملة، كشاف كريم هو النور الوحيد |
-| ٦ | الفجر | أول ضوء رمادي من الشرق، والكشاف بيخفت |
-| الخاتمة | صبح | شمس دافية وصفرا، والكشاف مقفول |
-
-الكشاف مش ديكور: من الفصل التالت ورايح هو اللي بيحمّل الكادر. لازم يبقى Spot Light مربوط باللاعب، ومداه وشدته من جدول الليل ده.
-
-### الصوت
-
-الصوت الجوّي (خطوات، مية، حديد، رصاص) هو الأساس، والموسيقى بتبدأ من `music` بس. كل لقطة معاها `audioCue` بمعرّفات جاهزة، والمكس بيغطي الحوار فوق السرير.
-
-## ٧. الاختبار
-
-- في الإيديتور: `Esc` بيخطّي المشهد.
-- على التليفون: زرار التخطي بيظهر بعد ١٫٥ ثانية، ودبل تاب في أي حتة بيخطّي كمان.
-- عشان تشوف المشاهد تاني من غير ما تمسح اللعبة: نادي `CutsceneBootstrap.ForgetAll()` مرة (بيمسح مفاتيح `cs_seen_ch*`).
-- سطر لوج واحد في البداية بيقول كام مشهد اتلقى: `[CINEMA] cutscenes found: 7`.
-
-## ٨. حدود معروفة (اقراها قبل ما تبني)
-
-0. **حالة الترجمة في اللعبة:** مفيش شريط ترجمة عام. الترجمة الوحيدة حاليًا هي ٣ سطور الانترو. مسار العربي موجود فعلًا (Tajawal-Regular على الواجهة، وNotoNaskhArabic، وLoc.cs بيشكّل الحروف عبر ShapeCached/Shape). سطور المشاهد المفروض تتعرض بنفس مسار الانترو (Txt + sSmall + Tajawal، متشكّلة بـLoc.ShapeCached). **لسه مش متأكد منه بصريًا:** محدش شاف عربي مترجم بيتعرض في بيلد، فمتعتبرش إنه شغال لحد ما بيلد يثبت.
-1. **الترجمة العربية مش من شغل النظام ده.** النظام بيبعت السطر، والعرض مسؤولية شريط الترجمة الموجود في اللعبة (Unity legacy Text مبيوصلش الحروف العربية). لو مفيش شريط ترجمة لسه، ده أول حاجة تتعمل.
-2. **زرار التخطي** افتراضيًا بيبان بعلامة `✕` (مفيش خط عربي مضمون في البيلد). غيّر النص في `CutsceneBootstrap.MakeSkipButton` لكلمة «تخطي» بخط اللعبة.
-3. **الصوت:** المعرّفات مربوطة، بس الملفات نفسها لسه. اللي مكتوب جنبه «الريبو» موجود، واللي مكتوب جنبه «لازم تتصدر» محتاج تنزيل CC0 قبل البيلد. النظام مش بيعمل مكس، بيبعت المعرّفات بس.
-4. **التعليق الإنجليزي:** كل لقطة فيها `line` عربي و`lineEn` فاضي. الترجمة الإنجليزية بتملا نفس المفاتيح بعدين، والنظام بيعرضها لو موجودة.
-5. الحركات كلها بكاميرا واحدة، ومن غير أي باكج خارجية (مفيش Cinemachine).
-6. **الصورة النهائية مش من شغل النظام.** الريبو فيه بلوم وتدرج لوني في `PostFX.cs`، والباقي (جراين، فينييت، عمق، موشن بلور) محتاج شغل شيدر.
-7. **النور العملي لازم يكون في المشهد.** النظام بيقول أي نور لازم يبان في اللقطة، بس مش بينشئ إضاءة.
-8. الطول الكلي للمشاهد كلها: ٦ دقايق و٥٦ ثانية (الافتتاحيات ٢:٥٢، نهايات الفصول ٢:٠٦، لحظات اللعب ٠:٣٧، مقدمة الطور ٠:٢١، الخاتمة ٠:١٩، وضربات القفل التلاتة ٠:٤٠).
-
-## ٩. لو الماب مش جاهز
-
-النظام بيشتغل على أي ماب فيه أنكورات. مشهد من غير أنكورات (زي `mode_hay` لو لسه مفيش أنكورات) هيلعب بموقع الكاميرا الحالي — يعني مش هيكسر البيلد، بس الشكل هيكون غلط. الأنكورات تتحط قبل تفعيل المشهد.
+A beat with no text in either language is a pause, and the builder skips it: a shot with an empty
+English field is the one thing this folder must never contain.
