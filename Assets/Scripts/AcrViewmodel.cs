@@ -105,6 +105,39 @@ public class AcrViewmodel : MonoBehaviour
     // only "hand_r"/"hand.r" and the packs name their bones every way there is: Hand.R, hand_R, wrist_r,
     // palm_l. A pack whose hand was not found was left unmounted and its still showed the shipped arms, so
     // the search now takes hand, wrist or palm, and accepts _r/.r/right or _l/.l/left as the side.
+    // WHERE THE HAND IS ACTUALLY DRAWN. A bone's transform and the skin it deforms are not the same thing:
+    // every alignment so far put the pack's hand bone exactly on the weapon's hand bone and the drawn hand
+    // still sat somewhere else. BakeMesh gives the mesh as it is currently skinned, so the vertices that
+    // the hand bone actually holds can be averaged into the point the hand really occupies on screen.
+    static Vector3 HandCentroid(SkinnedMeshRenderer smr, Transform bone, out int count)
+    {
+        count = 0;
+        if (smr == null || smr.sharedMesh == null || smr.bones == null || bone == null) return Vector3.zero;
+        int bi = -1;
+        for (int i = 0; i < smr.bones.Length; i++) if (ReferenceEquals(smr.bones[i], bone)) { bi = i; break; }
+        if (bi < 0) return Vector3.zero;
+        var baked = new Mesh();
+        try { smr.BakeMesh(baked, true); } catch { try { smr.BakeMesh(baked); } catch { return Vector3.zero; } }
+        var verts = baked.vertices;
+        var bw = smr.sharedMesh.boneWeights;
+        Vector3 sum = Vector3.zero;
+        for (int i = 0; i < verts.Length && i < bw.Length; i++)
+        {
+            var w = bw[i];
+            float mine = 0f;
+            if (w.boneIndex0 == bi) mine += w.weight0;
+            if (w.boneIndex1 == bi) mine += w.weight1;
+            if (w.boneIndex2 == bi) mine += w.weight2;
+            if (w.boneIndex3 == bi) mine += w.weight3;
+            if (mine <= 0.3f) continue;
+            sum += verts[i];
+            count++;
+        }
+        Object.DestroyImmediate(baked);
+        if (count == 0) return Vector3.zero;
+        return smr.transform.TransformPoint(sum / count);
+    }
+
     static Transform FindHand(Transform root, bool left)
     {
         Transform best = null;
@@ -265,11 +298,24 @@ public class AcrViewmodel : MonoBehaviour
         swapRoot.localScale = swapRoot.localScale * k;
         foreach (var r in armRenderers) r.enabled = false;
 
+        // LINE UP WHAT IS DRAWN, NOT WHAT IS NAMED. The pack's hand centroid and the weapon's hand centroid
+        // are both averaged from baked, skinned vertices, so the move lands the visible hand on the visible
+        // grip whatever the rig calls its bones or however its bind poses are laid out.
+        int packCount = 0, weaponCount = 0;
+        Vector3 packHandAt = HandCentroid(go.GetComponentInChildren<SkinnedMeshRenderer>(), packR, out packCount);
+        Vector3 weaponHandAt = armRenderers.Count > 0 && armRenderers[0] is SkinnedMeshRenderer wsmr
+            ? HandCentroid(wsmr, acrR, out weaponCount) : acrR.position;
+        if (packCount == 0) packHandAt = packR.position;
+        if (weaponCount == 0) weaponHandAt = acrR.position;
+
         Vector3 packDir = packL.position - packR.position;
         Vector3 acrDir = acrL.position - acrR.position;
         if (packDir.sqrMagnitude > 1e-8f && acrDir.sqrMagnitude > 1e-8f)
             swapRoot.rotation = Quaternion.FromToRotation(packDir.normalized, acrDir.normalized) * swapRoot.rotation;
-        swapRoot.position += acrR.position - packR.position;
+        // recompute after the turn: the centroid moved with the rotation
+        Vector3 packHandNow = HandCentroid(go.GetComponentInChildren<SkinnedMeshRenderer>(), packR, out packCount);
+        if (packCount == 0) packHandNow = packR.position;
+        swapRoot.position += weaponHandAt - packHandNow;
         // ---- THE BONE AUDIT. Whether the bone we moved is the bone the mesh actually deforms with is a
         // question of identity and weights, not of names: a rig can carry a helper with the same name, and a
         // bone with no vertex weight moves nothing however far it travels. This walks the renderer's own
