@@ -84,6 +84,11 @@ public class AcrViewmodel : MonoBehaviour
     // the rifle. This mounts another free arm pack on the same weapon instead of the shipped arms, by
     // lining the pack's two hands up with the weapon's own two hand bones. The weapon itself is untouched.
     Transform swapRoot;
+    // The pack's right-hand bone, exposed for the acceptance test: move it and see whether the drawn hand
+    // follows. If the picture does not change, that bone is not the one deforming the hand and no amount of
+    // aligning it will put the hand on the grip.
+    public Transform SwappedRightHand { get; private set; }
+    public Transform SwappedRoot { get { return swapRoot; } }
 
     static Transform FindNamed(Transform root, string a, string b)
     {
@@ -244,6 +249,7 @@ public class AcrViewmodel : MonoBehaviour
 
         Transform packR = FindHand(swapRoot, false);
         Transform packL = FindHand(swapRoot, true);
+        SwappedRightHand = packR;
         if (packR == null || packL == null)
             return "pack " + resourcePath + " has no hand bones (r=" + (packR != null) + " l=" + (packL != null) + "), " + posed;
 
