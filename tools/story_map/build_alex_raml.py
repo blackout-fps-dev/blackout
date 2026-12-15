@@ -333,8 +333,14 @@ def enterable(m, cx, cz, sx, sz, floors, key, door, label, anchor_id, anchor_nam
             m.B(mid - 0.1, mid + 0.1, yb, yt, lo + 0.6, hi - 0.6, key)     # partition with a way round it
             m.B(cx - 2.6, cx - 1.4, yb, yb + 0.55, lo + 1.0, lo + 2.6, "Wood#6B4A2E")   # a bed
             m.B(cx + 1.2, cx + 2.2, yb, yb + 0.78, hi - 2.2, hi - 1.2, "Wood#7A5636")   # a table
-            # in the room, not in the corner: a corner can sit inside the neighbouring block's mass
-            m.spawn(cx + (1.6 if side > 0 else -1.6), yb + 0.05, (lo + hi) * 0.5)
+            # In the room, not in the corner: a corner can sit inside the neighbouring block's mass.
+            # AN INTERIOR ANCHOR, not a street one. MapKit keeps the inside of a building in its own
+            # list, and the game reads that list to put a man in a flat who waits behind the door
+            # instead of a man standing in the open. A flat anchor left in the street list is worse
+            # than useless: the street pool is filtered by distance from the player (10-25 m for his
+            # own side, 35 m out for the other), and a flat five metres away can never be chosen for
+            # the men it exists for - while a street man who did pick it would stand inside a wall.
+            m.spawn_in(cx + (1.6 if side > 0 else -1.6), yb + 0.05, (lo + hi) * 0.5)
         m.point(cx, yt - 0.5, cz, 7.0, 0.75, (1.0, 0.88, 0.68))
         # the next flight, alternating ends so the shaft is not a chimney
         if f < floors:
