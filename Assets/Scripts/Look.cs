@@ -1,3 +1,6 @@
+#if UNITY_POST_PROCESSING_STACK_V2
+using UnityEngine.Rendering.PostProcessing;
+#endif
 using UnityEngine;
 
 // One place for the look of the frame, and one switch that turns the lot off.
@@ -146,6 +149,16 @@ public static class Look
             new GameObject("LookDriver").AddComponent<Driver>();
         // the walls get their alexandrian colours once the map is up: a colour into the same texture
         LookPalette.Arm();
+        // ONE GRADE, NOT TWO. NightFX re-enables its own volume every time the tier changes, and a second
+        // global volume at the same priority is blended with MetroGrade's: the frame comes out at half of
+        // each grade, which is how a street with warm walls was measuring neutral. This runs after every
+        // path that could switch a volume back on.
+#if UNITY_POST_PROCESSING_STACK_V2
+        var mine = MetroGrade.Volume;
+        if (mine != null)
+            foreach (var v in UnityEngine.Object.FindObjectsByType<PostProcessVolume>(FindObjectsSortMode.None))
+                if (v != null && v != mine && v.enabled) { v.enabled = false; Debug.Log("LOOK: second post volume '" + v.name + "' switched off, one grade only"); }
+#endif
         if (p == null) return;
         p.bloom = Bloom;
         p.grade = Grade;

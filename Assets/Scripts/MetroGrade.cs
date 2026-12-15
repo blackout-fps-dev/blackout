@@ -30,6 +30,8 @@ public static class MetroGrade
 
 #if UNITY_POST_PROCESSING_STACK_V2
     static PostProcessVolume vol;
+    // the one volume the look runs through: anything else that re-enables itself is a second grade
+    public static PostProcessVolume Volume { get { return vol; } }
     static PostProcessProfile profile;
     static ColorGrading cg;
     static Bloom bloom;
@@ -466,7 +468,7 @@ public static class MetroGrade
         // TEST: the LUT off entirely. The walls carry a tinted texture and the frame still measures
         // neutral, and the LUT is the only thing between the lit surfaces and the screen, so this run
         // answers whether the table is what is pulling the colour out.
-        float contrib = 0f;
+        float contrib = FpsGame.DayLight ? 0.85f : 0.85f;
         cg.ldrLutContribution.Override(contrib);
         LutNote = "lut MetroDarkWarmLean " + lut.width + "x" + lut.height + " -> ldrLut, width==height^2 "
                 + (lut.width == lut.height * lut.height) + ", contribution " + contrib;
