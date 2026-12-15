@@ -128,18 +128,31 @@ public class AcrViewmodel : MonoBehaviour
     public string SwapArms(string resourcePath)
     {
         if (swapRoot != null) { Object.DestroyImmediate(swapRoot.gameObject); swapRoot = null; }
-        var acrArms = FindByMeshName(Model.gameObject, "arms_arms");
-        var smr = acrArms != null ? acrArms.GetComponent<SkinnedMeshRenderer>() : null;
+        // EVERY ARM RENDERER ON THE WEAPON IS SWITCHED OFF, NOT ONE BY NAME. The first attempts looked up
+        // "arms_arms" and disabled that single renderer; the pictures came back with the pack's arm floating
+        // in the frame AND the shipped hand still on the grip, which means that lookup found nothing. The
+        // mesh names on this weapon are not the names the earlier model used.
+        var armRenderers = new System.Collections.Generic.List<Renderer>();
+        foreach (var r in Model.GetComponentsInChildren<Renderer>(true))
+        {
+            string meshName = r is SkinnedMeshRenderer sk && sk.sharedMesh != null ? sk.sharedMesh.name.ToLowerInvariant()
+                            : r.name.ToLowerInvariant();
+            if (meshName.Contains("arm")) armRenderers.Add(r);
+        }
+        var smr = armRenderers.Count > 0 ? armRenderers[0] as SkinnedMeshRenderer : null;
         if (string.IsNullOrEmpty(resourcePath))
         {
-            if (smr != null) smr.enabled = true;
-            return "shipped arms restored";
+            foreach (var r in armRenderers) r.enabled = true;
+            return "shipped arms restored (" + armRenderers.Count + " arm renderers)";
         }
         var prefab = Resources.Load<GameObject>(resourcePath);
         if (prefab == null) return "no arm pack at Resources/" + resourcePath;
 
-        Transform acrR = FindNamed(Model, "hand_r", "hand.r");
-        Transform acrL = FindNamed(Model, "hand_l", "hand.l");
+        // THE WEAPON'S OWN HANDS ARE FOUND THE SAME WAY, IK BONES EXCLUDED. A raw "contains hand_r" matched
+        // whatever came first in the hierarchy - on this rig that is an IK helper, not the hand - and the
+        // pack was then mounted at the helper's position, well away from the grip.
+        Transform acrR = FindHand(Model, false);
+        Transform acrL = FindHand(Model, true);
         if (acrR == null || acrL == null) return "the weapon has no hand bones to line up against";
 
         var go = Object.Instantiate(prefab);
@@ -201,12 +214,12 @@ public class AcrViewmodel : MonoBehaviour
         // tiny or huge. The arms mesh's own height is a length that means the same thing on both sides, so
         // the pack is scaled to the height of the arms already on the weapon.
         var packSmr = go.GetComponentInChildren<SkinnedMeshRenderer>();
-        float acrH = smr != null ? smr.bounds.size.y : 0.6f;
+        float acrH = armRenderers.Count > 0 ? armRenderers[0].bounds.size.y : 0.6f;
         float packH = packSmr != null ? packSmr.bounds.size.y : 0f;
         float k = (acrH > 1e-4f && packH > 1e-4f) ? acrH / packH : 1f;
         k = Mathf.Clamp(k, 0.02f, 50f);
         swapRoot.localScale = swapRoot.localScale * k;
-        if (smr != null) smr.enabled = false;
+        foreach (var r in armRenderers) r.enabled = false;
 
         Vector3 packDir = packL.position - packR.position;
         Vector3 acrDir = acrL.position - acrR.position;
@@ -215,7 +228,7 @@ public class AcrViewmodel : MonoBehaviour
         swapRoot.position += acrR.position - packR.position;
         return "pack " + resourcePath + " mounted, " + posed + ", scale " + k.ToString("F3")
                + ", heights weapon " + acrH.ToString("F3") + " pack " + packH.ToString("F3")
-               + ", bones r=" + packR.name + " l=" + packL.name + ", texture " + (packTex != null ? texName : "none, glove colour");
+               + ", weapon hands " + acrR.name + "/" + acrL.name + ", hidden renderers " + armRenderers.Count + ", bones r=" + packR.name + " l=" + packL.name + ", texture " + (packTex != null ? texName : "none, glove colour");
     }
 
     public bool BuildNow(Transform eye)
