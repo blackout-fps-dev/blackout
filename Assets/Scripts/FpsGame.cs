@@ -8891,12 +8891,23 @@ public partial class FpsGame : MonoBehaviour
         // one of five real takes, and its room-tail twin when the player is under a roof
         int gi = UnityEngine.Random.Range(0, 5);
         AudioClip sOut, sIn;
-        if (curW == 3 || curW == 5) { sOut = gunSh[gi]; sIn = gunShIn[gi]; }
+        // THE PLAYER'S RIFLE FIRES THE RECORDED 5.56 TAKES, NOT THE SHORT LIBRARY CLIPS. gun_rifle_near1..4
+        // are the AR-15 / M4 recordings from The Free Firearm Sound Library (CC0): 1.3-1.4 s, with the
+        // room tail inside them, which is what a real shot sounds like. rifle1..5 were 0.5-0.7 s and read
+        // as synthetic next to them. The distant takes, and every other weapon, are untouched.
+        if (curW == 0)
+        {
+            int ri = UnityEngine.Random.Range(0, 4);
+            sOut = gunNear[ri];
+            sIn = gunNear[ri];
+            if (sOut == null) { sOut = gunC[gi]; sIn = gunCIn[gi]; }
+        }
+        else if (curW == 3 || curW == 5) { sOut = gunSh[gi]; sIn = gunShIn[gi]; }
         else if (curW == 6) { sOut = gunC[gi]; sIn = gunCIn[gi]; }
         else
         {
-            var so = curW == 0 ? gunC : curW == 1 ? gunP : gunS;
-            var si = curW == 0 ? gunCIn : curW == 1 ? gunPIn : gunSIn;
+            var so = curW == 1 ? gunP : gunS;
+            var si = curW == 1 ? gunPIn : gunSIn;
             sOut = so[gi]; sIn = si[gi];
         }
         if (sOut == null) sOut = gunC[0];
