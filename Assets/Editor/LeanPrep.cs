@@ -48,8 +48,9 @@ public static class LeanPrep
         }
         catch (System.Exception e) { Debug.LogWarning("LEAN: format list not readable: " + e.Message); }
 
-        // ---- TEXTURES: ASTC 6x6, 256 max, mipmaps on. 512 to 256 is a quarter of the texels and on a phone
-        // screen at arm's length the difference is a soft edge, not a broken one.
+        // ---- TEXTURES: ASTC 6x6 with mipmaps. Size is decided per asset by the rule below, not by one
+        // number for the whole project.
+        int bigCount = 0, smallCount = 0, uiCount = 0;
         foreach (var path in Files(Roots, new[] { ".png", ".jpg", ".jpeg", ".tga", ".psd", ".exr", ".hdr" }))
         {
             var ti = AssetImporter.GetAtPath(path) as TextureImporter;
@@ -67,7 +68,12 @@ public static class LeanPrep
                           || low.Contains("chalkboard") || low.Contains("utility_box") || low.Contains("aircon")
                           || low.Contains("cables") || low.Contains("pipes") || low.Contains("planter")
                           || low.Contains("sign") || low.Contains("generator") || low.Contains("seating");
-                int max = isUi ? 256 : (small ? 256 : 512);
+                // THE RULE, IN THE OWNER'S WORDS: ground, walls and anything big in the frame stay ASTC 6x6
+                // at 1024 as they are; only the small or distant things drop to 512 or 256. So the big
+                // bucket keeps whatever the asset already had, capped at 1024, and only the small bucket
+                // is cut. The earlier pass cut the street to 512 as well, which is not what was asked for.
+                int max = isUi ? 256 : (small ? 256 : Mathf.Min(1024, ti.maxTextureSize > 0 ? ti.maxTextureSize : 1024));
+                if (isUi) uiCount++; else if (small) smallCount++; else bigCount++;
                 if (isNormal && ti.textureType != TextureImporterType.NormalMap) ti.textureType = TextureImporterType.NormalMap;
                 ti.textureCompression = TextureImporterCompression.Compressed;
                 ti.maxTextureSize = max;
@@ -86,7 +92,8 @@ public static class LeanPrep
             }
             catch (System.Exception e) { Debug.LogWarning("LEAN texture " + path + ": " + e.Message); }
         }
-        Debug.Log("LEAN: textures " + textures + " set to ASTC 6x6 at 256, mipmaps on");
+        Debug.Log("LEAN: textures " + textures + " recompressed - big/street " + bigCount +
+            " kept at up to 1024, small/distant " + smallCount + " at 256, ui " + uiCount + " at 256, mipmaps on");
 
         // ---- MESHES AND CLIPS. Medium mesh compression drops vertex precision nobody sees on a phone, and
         // Optimal animation compression keys the clips by error instead of keeping every authored key. Both
