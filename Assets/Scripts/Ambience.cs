@@ -56,6 +56,111 @@ public static class Ambience
         emitters.Clear();
         shoreSet = false;
         built = false;
+        distant.Clear();
+        flashHas = false;
+    }
+
+    // ---- THE BATTLE BEYOND THE STREET HE IS IN.
+    //
+    // The fight has to read as one street inside a bigger one, and that is not more soldiers on the
+    // screen: it is a firefight two blocks over that swells and dies, and the crack of it arriving a
+    // third of a second after the flash because sound is slow and light is not. Three of those run at
+    // once, at 70-140 m, each on its own clock, in bursts of three to nine rounds.
+    //
+    // Nothing new has to be recorded: the clip is the far rifle take the intro already uses.
+    public class Distant
+    {
+        public Vector3 pos;
+        public float next;      // when this fight starts its next burst
+        public int left;        // rounds still to come in the burst
+        public float gap;       // seconds to the next round of the burst
+        public float vol;
+        public int src;
+    }
+
+    static readonly List<Distant> distant = new List<Distant>();
+    static AudioSource[] farSrc;
+    static readonly List<float[]> pend = new List<float[]>();   // x,y,z,when,volume - the sound in flight
+    public static bool flashHas;
+    public static Vector3 flashPos;
+    static AudioClip farClip;
+
+    // The light is not Ambience's to draw - the glow pool lives in the game - so a flash is left here
+    // for whoever is drawing this frame and taken once.
+    public static bool TakeFlash(out Vector3 at)
+    {
+        at = flashPos;
+        if (!flashHas) return false;
+        flashHas = false;
+        return true;
+    }
+
+    static void SeedDistant(Vector3 p)
+    {
+        distant.Clear();
+        for (int i = 0; i < 3; i++)
+            distant.Add(new Distant { next = Random.Range(1.5f, 9f) + i * 2.5f, left = 0, gap = 0f, pos = p });
+    }
+
+    static void DistantTick(float dt, Vector3 p)
+    {
+        if (distant.Count == 0) SeedDistant(p);
+        for (int i = 0; i < distant.Count; i++)
+        {
+            var f = distant[i];
+            if (f.left > 0)
+            {
+                f.gap -= dt;
+                if (f.gap <= 0f)
+                {
+                    f.left--;
+                    f.gap = Random.Range(0.09f, 0.30f);
+                    Fire(f.pos, f.vol);
+                }
+                continue;
+            }
+            f.next -= dt;
+            if (f.next > 0f) continue;
+            // a burst is aimed somewhere off the street he is standing in, never on top of him
+            float ang = Random.Range(0f, 360f) * Mathf.Deg2Rad;
+            float dist = Random.Range(70f, 140f);
+            f.pos = p + new Vector3(Mathf.Cos(ang) * dist, Random.Range(3f, 10f), Mathf.Sin(ang) * dist);
+            f.vol = Random.Range(0.30f, 0.46f);
+            f.left = Random.Range(3, 10);
+            f.gap = 0f;
+            // and then quiet for a while, so it ebbs instead of running like a metronome
+            f.next = Random.value < 0.3f ? Random.Range(11f, 24f) : Random.Range(3.5f, 10f);
+        }
+        // the sound already in the air arrives when it arrives
+        for (int i = pend.Count - 1; i >= 0; i--)
+        {
+            var q = pend[i];
+            q[3] -= dt;
+            if (q[3] > 0f) continue;
+            PlayFar(new Vector3(q[0], q[1], q[2]), q[4]);
+            pend.RemoveAt(i);
+        }
+    }
+
+    static void Fire(Vector3 at, float vol)
+    {
+        // the flash is now; the report is however far away the fight is, at 343 m/s
+        flashHas = true; flashPos = at;
+        float d = Vector3.Distance(at, Camera.main != null ? Camera.main.transform.position : at);
+        pend.Add(new float[] { at.x, at.y, at.z, Mathf.Clamp(d / 343f, 0.05f, 0.6f), vol });
+    }
+
+    static void PlayFar(Vector3 at, float vol)
+    {
+        if (farSrc == null) return;
+        for (int i = 0; i < farSrc.Length; i++)
+        {
+            var s = farSrc[i];
+            if (s == null || s.isPlaying) continue;
+            s.transform.position = at;
+            s.PlayOneShot(farClip, vol);
+            return;
+        }
     }
 
     public static void Build()
@@ -99,6 +204,24 @@ public static class Ambience
                 e.lp.cutoffFrequency = 22000f;
                 e.lp.enabled = false;
             }
+            if (farSrc == null)
+            {
+                farClip = Resources.Load<AudioClip>("Audio/gun_rifle_far");
+                if (farClip != null)
+                {
+                    farSrc = new AudioSource[3];
+                    for (int i = 0; i < farSrc.Length; i++)
+                    {
+                        var go = new GameObject("Far_" + i);
+                        go.transform.SetParent(transform, false);
+                        var s = go.AddComponent<AudioSource>();
+                        s.clip = farClip; s.playOnAwake = false;
+                        s.spatialBlend = 1f; s.rolloffMode = AudioRolloffMode.Linear;
+                        s.minDistance = 40f; s.maxDistance = 260f; s.dopplerLevel = 0f;
+                        farSrc[i] = s;
+                    }
+                }
+            }
             if (shoreSet && shoreSrc == null)
             {
                 var clip = Resources.Load<AudioClip>("Audio/Amb/amb_sea");
@@ -139,6 +262,8 @@ public static class Ambience
                 float k = Mathf.Clamp01(1f - Mathf.Abs(p.z - shoreZ) / shoreSpan);
                 shoreSrc.volume = Mathf.MoveTowards(shoreSrc.volume, k * k * shoreVolume, Time.unscaledDeltaTime * 0.5f);
             }
+
+            DistantTick(Time.unscaledDeltaTime, p);
 
             // the slow tick: half a second, nearest six, nothing else pays for a raycast
             tick -= Time.unscaledDeltaTime;

@@ -193,6 +193,23 @@ public static class WeaponCatalog
             handRRot = new Vector3(14f, 30f, -6f), handL = new Vector3(-0.046f, -0.014f, 0f),
             len = 1.351f, sightRise = 0.085f, sightAhead = 0.26f,
         },
+        // THE ACR. Appended, never inserted: every index above is what the player's slots, the save
+        // file and the enemy loadout already point at. slot 0 is the rifle slot, so it sits alongside
+        // the AK in the arsenal and the player can carry it.
+        new WeaponDef {
+            id = "acr", name = "ACR", slot = 0, modelKey = "", soundClass = "rifle_556x45_ar15_close",
+            // PLAYTEST: all new numbers. 0.0857 s between rounds is 700 a minute, the ACR's cyclic
+            // rate. The kick is 0.42 against the AK's 0.55 and the spread 0.42 against its 0.50,
+            // because a 5.56 carbine is the softer of the two in the hand. The reload is the one guess
+            // here: there is no ACR reload clip in this tree, so 3.0 s is the AK's 3.3 less a tenth.
+            mag = 30, reserveMax = 150, cd = 0.0857f, dmg = 33f, reloadTime = 3.0f, spreadBase = 0.42f, kick = 0.42f, auto = true, startMag = 30, startReserve = 120,
+            drawTime = 0.55f, twoHanded = true,
+            grip = new Vector3(0f, -0.105f, 0.10f), handR = new Vector3(0.056f, -0.030f, 0.020f),
+            handRRot = new Vector3(16f, 32f, -6f), handL = new Vector3(-0.046f, -0.016f, 0f),
+            len = 0.86f, sightRise = 0.085f, sightAhead = 0.26f,
+            // NO MESH IN THIS TREE. There is no ACR model among the pack ids, so modelKey stays empty
+            // and the code-built rifle stands in until one lands; filling it in is one line.
+        },
     };
 
     public static int Count { get { return All.Length; } }

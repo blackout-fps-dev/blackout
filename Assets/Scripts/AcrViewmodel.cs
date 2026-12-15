@@ -22,8 +22,9 @@ public class AcrFeel
     public float KickUp = 0.030f;      // metres the muzzle jumps on one shot
     public float KickPitch = 2.4f;     // degrees of muzzle rise on one shot
     public float KickBack = 0.012f;    // metres the weapon is pushed back into the shoulder
-    public float KickReturn = 7.5f;    // how fast it comes back, per second
-    public float CameraFollow = 0.25f; // the share of the kick the camera takes, 20-30% is what reads right
+    public float KickReturn = 4.0f;    // per second - 4.0 settles in 0.25 s, the settle acr-5 sets
+    public float CameraFollow = 0.25f; // the share of the kick the camera takes, 20-30% reads right
+    public float ReferenceKickDeg = 0.798f; // top of the recoil table: that round is a full kick
 
     [Header("breath")]
     public float BreathAmp = 0.004f;   // metres, only while aiming
@@ -488,7 +489,16 @@ public class AcrViewmodel : MonoBehaviour
 
     // A clip timed to a window the game already owns: the shot to the fire cooldown, the reload to reloadT,
     // so the animation and the weapon state finish together instead of drifting apart.
+    // THE KICK COMES FROM THE WEAPON'S OWN RECOIL, not from a constant here: the game hands over recoilVis
+    // (1.2 x the vertical recoil of that round) and the jump is that against the top of the table, so a light
+    // round barely moves it and the last round of a burst moves it fully. It settles in KickReturn, the same
+    // 0.25 s the burst shape uses - if the two disagree the gun and the camera fight and it reads as a shake.
     public void PlayShoot(float window) { PlayTimed("Shoot", window); AddKick(1f); }
+    public void PlayShoot(float window, float recoilVis)
+    {
+        PlayTimed("Shoot", window);
+        AddKick(Feel.ReferenceKickDeg > 0.001f ? recoilVis / Feel.ReferenceKickDeg : 1f);
+    }
     public void PlayReload(float window) { PlayTimed("Reload_Fast", window); }
 
     public void PlayTimed(string contains, float window)

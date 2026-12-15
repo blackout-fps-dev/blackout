@@ -72,6 +72,10 @@ public partial class FpsGame : MonoBehaviour
         // the commander's order budget, per man: a man who keeps doing the same thing must not keep
         // saying it, and these three carry the two transitions an order is raised on
         public float orderT; public bool wasMove, wasFar;
+        // the wedge hangs off this anchor, and it only moves when the player has gone somewhere
+        public Vector3 followAnchor; public float followYaw;
+        // the last enemy this man called out, so one enemy is called once and not every frame
+        public Enemy contactOn;
         // the street police: an ally with a post. He stands there until a shot is fired close enough
         // to hear, runs at it, and goes back when the street is quiet again.
         public bool police; public Vector3 postPos; public float policeCalm;
@@ -3209,6 +3213,9 @@ public partial class FpsGame : MonoBehaviour
     // PLAYTEST: all new numbers. Knife at 2.2 m, close range 9 m, grenade between 12 and 26 m at two
     // men inside 6 m of each other, never within 9 m of a mate or 8 m of the player.
     const float AllyKnifeRange = 2.2f, AllyCloseRange = 9f;
+    // PLAYTEST: an ally opens fire at 34 m but only lands rounds inside 25 m. Old value: every burst
+    // inside sight range hit, so a man across the street was as dangerous as the one at the wall.
+    const float AllyDmgRange = 25f;
     const float AllyNadeMin = 12f, AllyNadeMax = 26f, AllyNadeCluster = 6f;
     // A SQUAD ROUND WOUNDS. Mohammed's rule: the squad softens a man and the player is the one who
     // finishes him. The floor lives in HitBot, which is the only place hp goes down, so no call site
@@ -3571,6 +3578,54 @@ public partial class FpsGame : MonoBehaviour
         return false;
     }
 
+    // A MAN DOES NOT FIRE THROUGH HIS OWN. A metre either side of the line from the muzzle to the
+    // target, and only when the mate is actually between the two of them: that is the shot that would
+    // go through a back, not the one past a shoulder at forty metres.
+    bool MateInLine(Enemy e, Vector3 tp)
+    {
+        var a = e.t.position; a.y = 0f;
+        var b = tp; b.y = 0f;
+        var ab = b - a; float len = ab.magnitude;
+        if (len < 0.5f) return false;
+        var dir = ab / len;
+        for (int i = 0; i < enemies.Count; i++)
+        {
+            var o = enemies[i];
+            if (o == e || o.hp <= 0f || o.team != e.team || o.t == null) continue;
+            var q = o.t.position; q.y = 0f;
+            float along = Vector3.Dot(q - a, dir);
+            if (along < 0.5f || along > len - 0.5f) continue;
+            if (Vector3.Distance(q, a + dir * along) < 1.0f) return true;
+        }
+        return false;
+    }
+
+    // Is he standing in the lane? A metre of clearance either side of the line from the shooter to
+    // the target, and only counted when he is actually between the two of them.
+    bool PlayerInLine(Vector3 from, Vector3 to, Vector3 p)
+    {
+        if (cc == null) return false;
+        var a = from; a.y = 0f; var b = to; b.y = 0f; var q = p; q.y = 0f;
+        var ab = b - a; float len = ab.magnitude;
+        if (len < 0.5f) return false;
+        var dir = ab / len;
+        float along = Vector3.Dot(q - a, dir);
+        if (along < 0.5f || along > len - 0.5f) return false;
+        var closest = a + dir * along;
+        return Vector3.Distance(q, closest) < 1.2f;
+    }
+
+    // Two men do not share a wall: whoever asked first keeps it, the second finds his own.
+    bool AllyCoverTaken(Vector3 spot, Enemy who)
+    {
+        foreach (var o in enemies)
+        {
+            if (o == who || o.team != TeamPlayer || o.cover == Vector3.zero) continue;
+            if (Vector3.Distance(o.cover, spot) < 1.6f) return true;
+        }
+        return false;
+    }
+
     void Order(CommanderVoice.Line line, Enemy who, float cool)
     {
         if (who == null || who.t == null || cc == null || who.orderT > 0f) return;
@@ -3621,13 +3676,40 @@ public partial class FpsGame : MonoBehaviour
 
         int slot = e.allySlot < 0 ? 0 : (e.allySlot & 3);
         var dirSlot = Quaternion.Euler(0f, AllyAngle[slot], 0f) * fwd;
-        // PLAYTEST: temperament was a speed difference and nothing else (old value: every ally kept the
-        // same 4.5 m ring). An aggressive man works at 3.4 m and a cautious one at 6.1 m, so the pair
-        // reads as two different soldiers from the player's shoulder.
-        float ring = AllyRing * (e.temper == 0 ? 0.75f : 1.35f);
-        var slotPos = e.alert ? pp + dirSlot * ring : e.home;
+        // PLAYTEST: a ring is four men orbiting a point; a squad walks in a wedge behind him. Old value:
+        // every ally on the same 4.5 m circle (temperament 3.4 m or 6.1 m) whatever the player was
+        // doing, so a man he walked past kept station beside him like a moon. Now two men at 3.2 m and
+        // two at 4.6 m behind, 1.7 m and 2.6 m to either side, all of them behind his shoulder.
+        var right = Vector3.Cross(Vector3.up, fwd); right.y = 0f;
+        if (right.sqrMagnitude < 0.01f) right = Vector3.right; else right.Normalize();
+        float back = slot < 2 ? 3.2f : 4.6f;
+        float lat = (slot < 2 ? 1.7f : 2.6f) * ((slot & 1) == 0 ? -1f : 1f);
+        // THE TWO POLICE FALL IN ON THE OUTSIDE. Their slots are 4 and 5, which wrap to 0 and 1, so
+        // without this they stood in the same square metre as the two soldiers.
+        if (e.allySlot >= PerTeam) lat *= 2.4f;
+        // the anchor only moves when he has actually gone somewhere or turned a long way. Recomputed
+        // every frame it slid round the player's feet and the two behind him never settled.
+        if (e.followAnchor == Vector3.zero || Vector3.Distance(pp, e.followAnchor) > 2.5f ||
+            Mathf.Abs(Mathf.DeltaAngle(e.followYaw, cc.transform.eulerAngles.y)) > 70f)
+        {
+            e.followAnchor = pp;
+            e.followYaw = cc.transform.eulerAngles.y;
+        }
+        var slotPos = e.alert ? e.followAnchor - fwd * back + right * lat : e.home;
+        // NEVER IN HIS FACE: a slot that lands inside the cone he is looking down is pushed out to the
+        // side, so a man who stops and turns round does not find a rifle barrel in his chest.
+        var relP = slotPos - pp; relP.y = 0f;
+        if (relP.magnitude < 2.5f && Vector3.Dot(relP.normalized, fwd) > 0.5f)
+            slotPos = pp + right * (lat < 0f ? -2.2f : 2.2f) - fwd * 0.8f;
         RaycastHit gh;
         if (Physics.Raycast(slotPos + Vector3.up * 4f, Vector3.down, out gh, 9f, NavMask)) slotPos = gh.point;
+        // HE STOPS WHEN THE PLAYER STOPS: inside a metre and a half of his slot with the player under
+        // 0.4 m/s he holds what he has, instead of shuffling at the spot for the length of a firefight.
+        if (pSpeed < 0.4f && Vector3.Distance(ep, slotPos) < 1.5f) slotPos = ep;
+        // LOW ON HEALTH, THEY CLOSE UP: two thirds of the usual spacing once he is under a third, so
+        // the squad is a wall around him instead of a wedge behind him. Old value: the same spacing at
+        // 10 hp as at 100.
+        if (health > 0f && health <= 35f && e.alert) slotPos = pp + (slotPos - pp) * 0.65f;
 
         Enemy foe = null; float fd = 1e9f;
         foreach (var o in enemies)
@@ -3637,10 +3719,48 @@ public partial class FpsGame : MonoBehaviour
             if (dd < fd) { fd = dd; foe = o; }
         }
         bool seeFoe = foe != null && fd < AllySight && SeesFree(eye, foe.t.position + Vector3.up * 1.15f, e, AllySight, 80f);
+        // THE FIRST MAN TO PUT EYES ON A NEW ENEMY CALLS HIM. Order() carries the commander's own 6 s
+        // gap and drops a line that would cut into one, so four men seeing him at once still make one
+        // call. Nothing is called over a dead man's radio.
+        if (seeFoe && !dead && foe != e.contactOn)
+        {
+            e.contactOn = foe;
+            Order(CommanderVoice.Line.Contact, e, 4f);
+        }
         AllyWeaponTick(e, dt, foe, fd, seeFoe);
         bool weaponUp = e.awDraw <= 0f && e.awReload <= 0f;
         // a grenade is for the men he cannot see, so it is asked for outside the sight test
         if (weaponUp) AllyNade(e, foe, fd);
+
+        // ---- COVER. In contact and with the player standing still, a man works a wall within nine
+        // metres of him instead of standing in the open beside him. While the player is walking nobody
+        // breaks for cover: a squad does not get left behind for a wall.
+        if (InContact() && pSpeed < 0.8f && foe != null)
+        {
+            e.coverT -= dt;
+            if (e.cover == Vector3.zero || e.coverT <= 0f)
+            {
+                e.coverT = UnityEngine.Random.Range(2.5f, 4f);
+                var spot = FindCover(pp, foe.t.position, 11f);
+                float dp = Vector3.Distance(spot, pp);
+                // 4.5-9 m off him: near enough to be his squad, far enough not to stand in his lap
+                bool ok = dp > 4.5f && dp <= 9f && !AllyCoverTaken(spot, e);
+                e.cover = ok ? spot : Vector3.zero;
+            }
+            if (e.cover != Vector3.zero) slotPos = e.cover;
+        }
+        else e.cover = Vector3.zero;
+
+        // NEVER THROUGH THE PLAYER: if he stands inside the line to the man being shot at, this one
+        // steps out to the side instead of firing past his ear. Old behaviour: allies fired through
+        // him freely, so a player pushing up his own squad's lane ate their tracers.
+        bool lineBlocked = foe != null && seeFoe && PlayerInLine(ep, foe.t.position, pp);
+        if (lineBlocked)
+        {
+            var sideOut = Vector3.Cross(Vector3.up, foe.t.position - ep); sideOut.y = 0f;
+            if (sideOut.sqrMagnitude > 0.01f)
+                slotPos = ep + sideOut.normalized * ((e.allySlot & 1) == 0 ? 2.6f : -2.6f);
+        }
 
         float toSlot = Vector3.Distance(ep, slotPos);
         bool move = toSlot > (e.alert ? 2f : 2.5f) || Vector3.Distance(ep, pp) > AllyLeash;
@@ -3657,6 +3777,19 @@ public partial class FpsGame : MonoBehaviour
                 // commander has a name for, and each one is the man actually doing it
                 if (e.aw == W_KNIFE || (e.temper == 0 && fd > 12f && fd < AllySight)) { slotPos = ep + toFoe * 4f; move = true; Order(CommanderVoice.Line.Flank, e, 10f); }
                 else if (e.temper == 1 && fd < 9f) { slotPos = pp + dirSlot * (AllyRing * 1.5f); move = true; OrderEither(CommanderVoice.Line.HoldA, CommanderVoice.Line.HoldB, e, 10f); }
+            }
+        }
+        // ---- HE GETS HIT. For three seconds the squad answers it: every man within six metres of him
+        // turns on where the round came from and suppresses it, and the closest of them covers the
+        // ground to his shoulder. Old behaviour: nothing.
+        if (!dead && Time.time - squadHitAt < 3f)
+        {
+            if (Vector3.Distance(ep, pp) <= 6f && Vector3.Distance(ep, squadHitFrom) < 45f)
+                OrderEither(CommanderVoice.Line.SuppressA, CommanderVoice.Line.SuppressB, e, 8f);
+            if (Vector3.Distance(ep, pp) <= 3f)
+            {
+                slotPos = pp + right * (lat < 0f ? -1.6f : 1.6f) - fwd * 0.6f;
+                move = true;
             }
         }
         // he starts walking: the order for a squad that moves
@@ -3764,8 +3897,8 @@ public partial class FpsGame : MonoBehaviour
             if (look.sqrMagnitude > 0.04f)
                 e.t.rotation = Quaternion.Slerp(e.t.rotation, Vector3.Dot(look, look) > 0f ? Quaternion.LookRotation(look.normalized) : e.t.rotation, Mathf.Clamp01(dt * 8f));
             e.shootCd -= dt;
-            bool canHit = e.aw != W_KNIFE || fd <= AllyKnifeRange;
-            if (weaponUp && canHit && e.shootCd <= 0f) { AllyFire(e, foe); ShotHeard(e.t.position); }
+            bool canHit = (e.aw != W_KNIFE || fd <= AllyKnifeRange) && !lineBlocked;
+            if (weaponUp && canHit && e.shootCd <= 0f) { AllyFire(e, foe, fd); ShotHeard(e.t.position); }
         }
 
         float sp = (e.t.position - e.lastPos).magnitude / Mathf.Max(dt, 0.0001f);
@@ -3789,7 +3922,7 @@ public partial class FpsGame : MonoBehaviour
     // A warning shot: the muzzle, the tracer and the crack are real, and the round is placed a metre
     // to the side of the man it was aimed at. It reads as a policeman firing over a suspect rather
     // than at him, and it cannot kill because nothing here is ever resolved as a hit.
-    void AllyFire(Enemy e, Enemy foe)
+    void AllyFire(Enemy e, Enemy foe, float fd)
     {
         if (e.h == null || foe == null || e.awMag == null) return;
         int w = e.aw;
@@ -3801,7 +3934,7 @@ public partial class FpsGame : MonoBehaviour
             e.h.Play(Human.A.Shoot);
             HearNoise(e.t.position, 12f, 0.35f);
             e.shootCd = UnityEngine.Random.Range(0.7f, 1.1f);
-            if (UnityEngine.Random.value < 0.8f)
+            if (UnityEngine.Random.value < 0.8f && fd <= AllyDmgRange)
             {
                 var chest = foe.t.position + Vector3.up * 1.15f;
                 HitBot(foe, wpns[w].dmg * AllyDmgShare, chest, (chest - e.t.position).normalized, e);
@@ -3836,7 +3969,8 @@ public partial class FpsGame : MonoBehaviour
         // and the burst can land. The damage goes through HitBot like every other round in the game,
         // so it carries the floor with it: he can be brought to 6 hp and no further.
         float land = w == W_SHOTGUN ? 0.8f : w == W_KNIFE ? 0.8f : w == W_SMG ? 0.5f : 0.6f;
-        if (UnityEngine.Random.value < land)
+        // outside 25 m the burst is still a burst: muzzle, tracer, crack, and no round on the man
+        if (fd <= AllyDmgRange && UnityEngine.Random.value < land)
         {
             var chest = foe.t.position + Vector3.up * 1.15f;
             HitBot(foe, wpns[w].dmg * AllyDmgShare, chest, (chest - e.t.position).normalized, e);
@@ -4017,6 +4151,15 @@ public partial class FpsGame : MonoBehaviour
             if (pPrevOk && dt > 0.0001f)
                 pSpeed = Mathf.Lerp(pSpeed, new Vector3(pnow.x - pPrev.x, 0f, pnow.z - pPrev.z).magnitude / dt, Mathf.Clamp01(dt * 12f));
             pPrev = pnow; pPrevOk = true;
+        }
+        // the nearest live grenade, worked out once for the whole field: the soldier loop below asks
+        // the same question four times a frame, and a grenade in the air is not a per-man fact
+        nadeHot = Vector3.zero; nadeHotFuse = 0f;
+        for (int i = 0; i < grenades.Count; i++)
+        {
+            var g = grenades[i];
+            if (g.t == null || g.fuse <= 0f) continue;
+            if (nadeHotFuse <= 0f || g.fuse < nadeHotFuse) { nadeHotFuse = g.fuse; nadeHot = g.t.position; }
         }
         if (Time.time > aiReportT)
         {
@@ -4327,6 +4470,31 @@ public partial class FpsGame : MonoBehaviour
                 }
                 e.aimT = Mathf.Max(e.aimT, 0.35f);
             }
+            // ---- A LIVE GRENADE OUTRANKS EVERY ORDER HE HAS. Old behaviour: a grenade landed in the
+            // middle of a squad and every man stood in it, because nothing in this loop knew the
+            // grenade existed. He now breaks whatever he was doing and runs nine metres out of the
+            // blast, which is the one piece of this file that reads as fear rather than as a state.
+            if (nadeHotFuse > 0f && Vector3.Distance(ep, nadeHot) < 7f && e.st != AIState.Retreat)
+            {
+                e.st = AIState.Retreat; e.stT = 0f;
+                var away = ep - nadeHot; away.y = 0f;
+                if (away.sqrMagnitude < 0.04f) away = e.t.forward;
+                away.Normalize();
+                var flee = ep + away * 9f;
+                RaycastHit fh;
+                e.cover = Physics.Raycast(flee + Vector3.up * 4f, Vector3.down, out fh, 9f, NavMask) ? fh.point : flee;
+                // one shout for the squad, not four: whoever notices first is the one who says it
+                if (Time.time >= nadeCallAt)
+                {
+                    nadeCallAt = Time.time + 2.5f;
+                    SoldierVoice.Say(SoldierVoice.Line.Grenade);
+                    if (actLogs < 200)
+                    {
+                        actLogs++;
+                        Debug.Log("SOLDIER GRENADE FLEE " + e.t.name + " " + Vector3.Distance(ep, nadeHot).ToString("0.0") + "m from the fuse");
+                    }
+                }
+            }
             Vector3 goal = ep; bool move = false; bool hunting = false;
             bool shootOk = canSee && e.st != AIState.Retreat && e.st != AIState.Grenade && e.st != AIState.Alert;
             switch (e.st)
@@ -4590,7 +4758,10 @@ public partial class FpsGame : MonoBehaviour
                     if (!(canSee && d < 18f) && e.stT > 0.9f && e.st != AIState.Advance && e.st != AIState.Flank && e.st != AIState.Retreat)
                     { e.st = AIState.Flank; e.stT = 0f; e.cover = Vector3.zero; e.peek = Vector3.zero; }
                 }
-                else if (e.shootCd <= 0f && e.react <= 0f && e.aimT <= 0f && (d < 50f || e.cls == 1))
+                // ...and he does not fire through the man in front of him. A squad in a street is a
+                // queue, and a rifleman three metres behind his mate used to put his rounds through
+                // the man's back on the way to the player.
+                else if (e.shootCd <= 0f && e.react <= 0f && e.aimT <= 0f && (d < 50f || e.cls == 1) && !MateInLine(e, tp))
                 {
                     float baseCd = e.cls == 1 ? UnityEngine.Random.Range(1.8f, 2.8f) : e.cls == 2 ? UnityEngine.Random.Range(0.11f, 0.18f) : e.cls == 3 ? UnityEngine.Random.Range(0.32f, 0.55f) : (e.st == AIState.Suppress ? UnityEngine.Random.Range(0.3f, 0.6f) : UnityEngine.Random.Range(0.45f, 1.05f));
                     // PLAYTEST: a man whose mate just dropped fires on his normal interval, now 0.75x
@@ -4821,7 +4992,11 @@ public partial class FpsGame : MonoBehaviour
                         float runSpd = Mathf.Min(e.spd * 1.35f, 4.7f);
                         // PLAYTEST: running to cover was 0.65 x his speed inside eight metres, which is a
                         // stroll across open ground with rounds coming in; it is now the full run
+                        // PLAYTEST: a man retreating fell through to the last case and came out at
+                        // 0.65 x his speed, which is a stroll out of a blast or out of a beaten squad.
+                        // Retreat is a run now.
                         wantSpeed = e.st == AIState.Alert ? e.spd * 0.55f
+                                 : e.st == AIState.Retreat ? runSpd
                                  : (e.st == AIState.Cover && !canSee) ? runSpd
                                  : hunting ? runSpd
                                  : (d > 20f ? runSpd : d > 8f ? e.spd * 1.05f : e.spd * 0.65f);
@@ -4937,6 +5112,8 @@ public partial class FpsGame : MonoBehaviour
         hurtDur = Mathf.Lerp(0.2f, 0.5f, hurtAmt);
         hurtT = hurtDur;
         health -= a; Buzz(30); regenDelay = 5f;
+        // the squad sees him take it. Old behaviour: allies never reacted to the player being hit at all.
+        squadHitAt = Time.time; squadHitFrom = from;
         // nearly out, and she can hear it: once every 75 s, and only while she is in contact
         if (health > 0f && health <= 30f && Time.time >= lastChanceAt && InContact())
         { lastChanceAt = Time.time + 75f; CommanderVoice.SayEither(CommanderVoice.Line.LastA, CommanderVoice.Line.LastB); }
@@ -5243,6 +5420,11 @@ public partial class FpsGame : MonoBehaviour
     public static readonly float[] GunLen = WeaponCatalog.Lens();
     float reloadTotal = 2f; int reloadStage;
     int shotIdx; float recoilIdxT, spreadAdd, spread = 0.5f, hitMarkerT; bool hitKill;
+    // how much of a burst's climb is still owed back to the player, in degrees of pitch
+    float recoilClimb;
+    // PLAYTEST: new - how much of a burst's climb comes back once the trigger is out, by slot
+    // (rifle, pistol, smg, shotgun, knife, sniper, lmg). Nothing came back before.
+    static readonly float[] RecoilBack = { 0.70f, 0.75f, 0.72f, 0.80f, 0f, 0.70f, 0.60f };
     // how much of the world-holding beat on a kill is left to run, on unscaled time
     float hitStopT;
     float suppressT;   // how long the player has been under fire, drives the spread penalty
@@ -5356,6 +5538,8 @@ public partial class FpsGame : MonoBehaviour
     AudioClip[] gunFar40 = new AudioClip[4], gunFar120 = new AudioClip[4], gunFar300 = new AudioClip[4];
     bool roofed; float roofT; AudioClip cMagOut, cMagIn, cCharge, cEmpty, cHit, cUi, cTone, cPad, cMusicTest;
     AudioClip[] stepTile = new AudioClip[6], stepOut = new AudioClip[6]; AudioReverbFilter rev; float revT;
+    // the street's answer to a shot: one source, one echo in flight, and the clip waiting to be played
+    AudioSource echoSrc; AudioClip echoC; float echoV, echoT = -1f;
     Light flashlight; readonly List<Light> flickers = new List<Light>(); readonly List<float> flickBase = new List<float>();
 
     void BuildAudio()
@@ -5590,6 +5774,190 @@ public partial class FpsGame : MonoBehaviour
         sGun.pitch = UnityEngine.Random.Range(0.955f, 1.045f);
         sGun.PlayOneShot(c, Mathf.Clamp01(v));
         gunT = now;
+        // THE STREET ANSWERS. A shot in a street comes back off the buildings a fifth of a second
+        // later, low and quiet. Outdoors the camera reverb is off, so there was nothing after the
+        // bang at all and the street sounded like a room with no walls.
+        // PLAYTEST: new. 0.22 s and 0.22 of the shot's volume outdoors, 0.12 s and 0.30 indoors,
+        // filtered at 1.6 kHz. One echo in flight at a time, so a burst cannot stack into a roar.
+        if (echoT < 0f)
+        {
+            bool in2 = Roofed();
+            echoT = in2 ? 0.12f : 0.22f;
+            echoC = c;
+            echoV = Mathf.Clamp01(v) * (in2 ? 0.30f : 0.22f);
+        }
+    }
+
+    // ---- THE CITY BEYOND THE FIGHT, IN TWO DRAW CALLS.
+    //
+    // Everything far away is one mesh per look: a fixed pool of billboard quads written into a single
+    // vertex buffer with per-vertex colour, so seven hundred live particles cost two draw calls and no
+    // GameObject each. No collider, no light, no per-particle material instance, nothing that casts a
+    // shadow. The LOD rule is the budget: a puff past 110 m updates every third frame, and nothing is
+    // spawned past 170 m at all.
+    class FarFx { public Vector3 p, v; public float t, life, s0, s1, a; public Color c; }
+    readonly List<FarFx> farSmoke = new List<FarFx>(), farSpark = new List<FarFx>();
+    const int FarSmokeMax = 420, FarSparkMax = 260;
+    Mesh farSmokeMesh, farSparkMesh;
+    Transform farSmokeT, farSparkT;
+    readonly List<Vector3> fxV = new List<Vector3>(), fxN = new List<Vector3>();
+    readonly List<Vector2> fxUv = new List<Vector2>();
+    readonly List<Color> fxC = new List<Color>();
+    readonly List<int> fxI = new List<int>();
+    // six smoke columns on the skyline, and when each next breathes
+    static readonly Vector3[] farCol = new Vector3[6];
+    static readonly float[] farColNext = new float[6];
+
+    void FarBuild(Mesh m, List<FarFx> list)
+    {
+        if (m == null) return;
+        fxV.Clear(); fxUv.Clear(); fxC.Clear(); fxI.Clear();
+        var cr = cam != null ? cam.transform.right : Vector3.right;
+        var cu = cam != null ? cam.transform.up : Vector3.up;
+        for (int i = 0; i < list.Count; i++)
+        {
+            var f = list[i];
+            float k = Mathf.Clamp01(f.t / f.life);
+            float size = Mathf.Lerp(f.s0, f.s1, k);
+            // it arrives, it holds, it goes: a quad that only faded in would read as a lamp turning on
+            float alpha = f.a * Mathf.Clamp01(k * 5f) * (1f - k);
+            var col = new Color(f.c.r, f.c.g, f.c.b, alpha);
+            var c0 = f.p - cr * size - cu * size;
+            var c1 = f.p + cr * size - cu * size;
+            var c2 = f.p + cr * size + cu * size;
+            var c3 = f.p - cr * size + cu * size;
+            int b = fxV.Count;
+            fxV.Add(c0); fxV.Add(c1); fxV.Add(c2); fxV.Add(c3);
+            fxUv.Add(new Vector2(0f, 0f)); fxUv.Add(new Vector2(1f, 0f)); fxUv.Add(new Vector2(1f, 1f)); fxUv.Add(new Vector2(0f, 1f));
+            fxC.Add(col); fxC.Add(col); fxC.Add(col); fxC.Add(col);
+            fxI.Add(b); fxI.Add(b + 1); fxI.Add(b + 2);
+            fxI.Add(b); fxI.Add(b + 2); fxI.Add(b + 3);
+        }
+        m.Clear();
+        if (fxV.Count == 0) return;
+        m.SetVertices(fxV); m.SetUVs(0, fxUv); m.SetColors(fxC); m.SetTriangles(fxI, 0);
+        m.RecalculateBounds();
+    }
+
+    void FarEnsure()
+    {
+        if (farSmokeT != null) return;
+        var smokeMat = FxMat("Shaders/Fx", Color.white, false);
+        var sparkMat = FxMat("Shaders/Fx", Color.white, true);
+        // the quads are written in world space, so the object that carries the mesh has to sit at the
+        // origin with no rotation and no scale: parented to the game object, every puff drifted and
+        // stretched with it
+        var a = new GameObject("FarSmoke");
+        farSmokeT = a.transform;
+        farSmokeT.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+        farSmokeT.localScale = Vector3.one;
+        var mf = a.AddComponent<MeshFilter>();
+        farSmokeMesh = new Mesh(); farSmokeMesh.MarkDynamic(); mf.sharedMesh = farSmokeMesh;
+        var mr = a.AddComponent<MeshRenderer>();
+        mr.sharedMaterial = smokeMat; mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        mr.receiveShadows = false;
+        var b = new GameObject("FarSpark");
+        farSparkT = b.transform;
+        farSparkT.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+        farSparkT.localScale = Vector3.one;
+        var mf2 = b.AddComponent<MeshFilter>();
+        farSparkMesh = new Mesh(); farSparkMesh.MarkDynamic(); mf2.sharedMesh = farSparkMesh;
+        var mr2 = b.AddComponent<MeshRenderer>();
+        mr2.sharedMaterial = sparkMat; mr2.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        mr2.receiveShadows = false;
+        for (int i = 0; i < farCol.Length; i++) farCol[i] = Vector3.zero;
+    }
+
+    void FarSpawn(List<FarFx> list, int cap, Vector3 p, Vector3 v, float life, float s0, float s1, Color c, float a)
+    {
+        if (list.Count >= cap) return;
+        list.Add(new FarFx { p = p, v = v, life = life, s0 = s0, s1 = s1, c = c, a = a });
+    }
+
+    void FarTick(float dt)
+    {
+        var pp = cam != null ? cam.transform.position : transform.position;
+        // SMOKE ON THE SKYLINE. Six columns between seventy and a hundred and sixty metres, each
+        // breathing out a puff every half second to a second and a half, drifting with the wind and
+        // growing as it goes. It is the cheapest possible way to say the city is burning somewhere he
+        // is not standing.
+        for (int i = 0; i < farCol.Length; i++)
+        {
+            if (farCol[i] == Vector3.zero || Vector3.Distance(farCol[i], pp) > 200f)
+            {
+                float ang = UnityEngine.Random.Range(0f, 360f) * Mathf.Deg2Rad;
+                float d = UnityEngine.Random.Range(70f, 160f);
+                farCol[i] = pp + new Vector3(Mathf.Cos(ang) * d, UnityEngine.Random.Range(6f, 16f), Mathf.Sin(ang) * d);
+                farColNext[i] = UnityEngine.Random.Range(0.2f, 1.6f);
+            }
+            farColNext[i] -= dt;
+            if (farColNext[i] > 0f) continue;
+            farColNext[i] = UnityEngine.Random.Range(0.5f, 1.5f);
+            float shade = UnityEngine.Random.Range(0.16f, 0.30f);
+            FarSpawn(farSmoke, FarSmokeMax, farCol[i] + new Vector3(UnityEngine.Random.Range(-2f, 2f), 0f, UnityEngine.Random.Range(-2f, 2f)),
+                     new Vector3(0.5f, UnityEngine.Random.Range(0.6f, 1.2f), 0.2f),
+                     UnityEngine.Random.Range(6f, 9f), 2.2f, UnityEngine.Random.Range(8f, 13f),
+                     new Color(shade, shade, shade * 1.06f), UnityEngine.Random.Range(0.06f, 0.13f));
+        }
+        // LOD: past a hundred and ten metres a puff is advanced every third frame, because nothing at
+        // that distance moves enough in one frame for the eye to see the difference
+        float step = dt;
+        for (int i = farSmoke.Count - 1; i >= 0; i--)
+        {
+            var f = farSmoke[i];
+            bool near = Vector3.Distance(f.p, pp) < 110f;
+            if (!near && (Time.frameCount % 3) != 0) continue;
+            f.t += near ? step : step * 3f;
+            if (f.t >= f.life) { farSmoke.RemoveAt(i); continue; }
+            f.p += f.v * (near ? step : step * 3f);
+            f.v.y += 0.05f * (near ? step : step * 3f);
+        }
+        for (int i = farSpark.Count - 1; i >= 0; i--)
+        {
+            var f = farSpark[i];
+            f.t += dt;
+            if (f.t >= f.life) { farSpark.RemoveAt(i); continue; }
+            f.p += f.v * dt;
+            f.v.y -= 9.8f * dt * 0.6f;
+        }
+        FarEnsure();
+        FarBuild(farSmokeMesh, farSmoke);
+        FarBuild(farSparkMesh, farSpark);
+    }
+
+    // A DISTANT BURST HAS DEBRIS. Two sparks thrown off the wall and a puff of dust behind them, in
+    // the same two meshes, so a firefight two blocks over costs nothing per round: no new object, no
+    // new material, no light.
+    // PLAYTEST: new - 2.2 m/s of lateral scatter, 0.35 s of spark, 1.6 s of dust.
+    void FarSparkBurst(Vector3 at)
+    {
+        for (int i = 0; i < 2; i++)
+            FarSpawn(farSpark, FarSparkMax, at,
+                     new Vector3(UnityEngine.Random.Range(-2.2f, 2.2f), UnityEngine.Random.Range(1f, 3.2f), UnityEngine.Random.Range(-2.2f, 2.2f)),
+                     0.35f, 0.35f, 0.05f, new Color(1f, 0.82f, 0.45f), 0.9f);
+        FarSpawn(farSmoke, FarSmokeMax, at, new Vector3(0f, 0.5f, 0f), 1.6f, 0.8f, 2.6f,
+                 new Color(0.42f, 0.40f, 0.37f), 0.16f);
+    }
+
+    // the echo of a shot: one pooled source on the camera, low-passed, played late
+    void EchoTick(float dt)
+    {
+        if (echoT < 0f) return;
+        echoT -= dt;
+        if (echoT > 0f) return;
+        echoT = -1f;
+        if (echoC == null) return;
+        if (echoSrc == null)
+        {
+            var go = new GameObject("ShotEcho");
+            go.transform.SetParent(cam != null ? cam.transform : transform, false);
+            echoSrc = go.AddComponent<AudioSource>();
+            echoSrc.playOnAwake = false; echoSrc.spatialBlend = 0f; echoSrc.dopplerLevel = 0f;
+            var lp = go.AddComponent<AudioLowPassFilter>();
+            lp.cutoffFrequency = 1600f;
+        }
+        echoSrc.pitch = UnityEngine.Random.Range(0.94f, 1.03f);
+        echoSrc.PlayOneShot(echoC, echoV);
     }
     void PlayGunAt(Enemy e, AudioClip c, float vol)
     {
@@ -6522,9 +6890,22 @@ public partial class FpsGame : MonoBehaviour
         new[]{ 0.00f, 0.34f, 0.26f, 0.12f, 0.00f, -0.10f },
         new[]{ 0.00f, 0.03f, 0.06f, 0.08f, 0.09f, 0.09f, 0.07f, 0.05f, 0.02f, -0.02f, -0.05f, -0.07f }
     };
+    int SlotOf(int w) { return (w >= 0 && w < WeaponCatalog.Count) ? WeaponCatalog.All[w].slot : 0; }
+
     static float Pat(int w, int i)
     {
-        if (w < 0 || w >= RecoilPat.Length) return 0f;
+        // PLAYTEST: the pattern table has one row per PLAYER SLOT, but the table of weapons is longer
+        // than that (the pack's 512 px set is appended after the seven slots), so every weapon past
+        // index 6 was reading a flat zero here: nine weapons in the table had no horizontal recoil at
+        // all and nobody noticed, because the pattern's own row is what curves the climb. Old value:
+        // return 0 for any index without a row. Now it falls back to the weapon's slot.
+        if (w < 0) return 0f;
+        if (w >= RecoilPat.Length)
+        {
+            if (w >= WeaponCatalog.Count) return 0f;
+            w = WeaponCatalog.All[w].slot;
+            if (w < 0 || w >= RecoilPat.Length) return 0f;
+        }
         var a = RecoilPat[w];
         return a[((i % a.Length) + a.Length) % a.Length];
     }
@@ -7874,6 +8255,8 @@ public partial class FpsGame : MonoBehaviour
         float hs = new Vector2(hvel.x, hvel.z).magnitude;
         bool moving = cc.isGrounded && hs > 0.3f;
         bobBlend = Mathf.MoveTowards(bobBlend, moving ? 1f : 0f, dt * 6f);
+        // the weapon's own walk sway rides the same stride the camera bob does, so the two never disagree
+        if (acrVm != null && acrVm.Ready) acrVm.SetMovement(bobBlend * Mathf.Clamp01(hs / 7.4f), sprinting);
         // one step per 1.4 m, which is what a man's stride is. At 2.45 m the bob ran at 0.4-0.8 Hz and the
         // footsteps landed once every 1.2 s at walking pace: a slow swim, not a walk. The phase drives the
         // camera bob, the weapon bob and the footstep, so this one number sets all three.
@@ -8050,8 +8433,28 @@ public partial class FpsGame : MonoBehaviour
         }
         HandHold(dt, ae);
         UpdateShells(dt);
-        recoilVis = Mathf.Lerp(recoilVis, 0f, dt * 9f);
+        // PLAYTEST: the weapon itself was back in 0.33 s (9 per second); it is 12 now, which puts it
+        // home in 0.25 s, inside the 0.2-0.3 s he asked for.
+        recoilVis = Mathf.Lerp(recoilVis, 0f, dt * (WeaponCatalog.All[curW].id == "acr" ? 12f : 9f));
         recoil = Mathf.Lerp(recoil, 0f, dt * 12f);
+        // ---- RECOIL THAT COMES BACK. Old behaviour: the muzzle climbed on every round and nothing
+        // ever gave any of it back, so a magazine emptied at the sky left the player aiming a metre
+        // high with no way of knowing by how much. A share of the burst's climb now settles over
+        // about a third of a second once the trigger is out; the rest is the climb he corrects
+        // himself, which is the part that makes sustained fire cost something.
+        // PLAYTEST: 0.05 s of quiet before it starts and 12 per second of settle rate, so the aim is
+        // home inside 0.25 s of the last round; the share that comes back is 0.70 of the climb, up from
+        // 0.45, and the rest is the part the player corrects himself.
+        if (recoilClimb > 0.0001f)
+        {
+            if (Time.time - LastShotAt > 0.05f)
+            {
+                float back = recoilClimb * Mathf.Clamp01(dt * 12f);
+                pitch += back * (WeaponCatalog.All[curW].id == "acr" ? RecoilBack[SlotOf(curW)] : 0f);
+                recoilClimb -= back;
+            }
+        }
+        else recoilClimb = 0f;
 
         // spread
         float targetSpread = w.spreadBase * (1f - 0.6f * ae) + hs * 0.12f * (1f - 0.5f * ae) + (grounded ? 0f : 2.5f) - 0.12f * crouchT;
@@ -8091,7 +8494,7 @@ public partial class FpsGame : MonoBehaviour
                 {
                     Shoot(); PlayArms("shoot", shootLen); if (handsRig != null) handsRig.Shoot();
                     if (fpArms != null) fpArms.PlayShoot();
-                    if (acrVm != null) acrVm.PlayShoot(fireCd > 0.02f ? fireCd : shootLen);
+                    if (acrVm != null) acrVm.PlayShoot(fireCd > 0.02f ? fireCd : shootLen, recoilVis);
                     // One line, once, at the first shot: if the hands are still missing on the phone this
                     // is the line that says which condition failed, without a second build to find out.
                     if (!handsStateLogged)
@@ -8135,6 +8538,15 @@ public partial class FpsGame : MonoBehaviour
         ft = BlackoutDiag.NowMs;
         UpdateGrenades(dt);
         BlackoutDiag.FrameTimer(1, "update_grenades", BlackoutDiag.NowMs - ft);
+        // the light of the fight two blocks over. The sound is Ambience's; the glow pool is here.
+        Vector3 farFlash;
+        if (Ambience.TakeFlash(out farFlash))
+        {
+            SpawnGlow(farFlash, 1.6f, 7f, 0.10f, new Color(1f, 0.86f, 0.55f, 1f), false);
+            FarSparkBurst(farFlash);
+        }
+        EchoTick(dt);
+        FarTick(dt);
         ft = BlackoutDiag.NowMs;
         UpdateDebris(dt);
         BlackoutDiag.FrameTimer(2, "update_debris", BlackoutDiag.NowMs - ft);
@@ -8446,10 +8858,27 @@ public partial class FpsGame : MonoBehaviour
         fireCd = w.cd; ammo--; if (ammo == LowAmmo()) PlayFx(cBeep, 0.55f); shotIdx++; recoilIdxT = 0.28f; shotsFired++;
         ShotHeard(cam.position);
         float ae = 1f - 0.35f * adsT;
-        float vk = w.kick * Mathf.Lerp(0.8f, 1.3f, Mathf.Clamp01(shotIdx / 10f)) * ae;
-        float hk = Pat(curW, shotIdx) * 2.2f * ae + UnityEngine.Random.Range(-0.05f, 0.05f);
+        // ---- THE SHAPE OF A BURST. Rounds one to three are the ones he controls: the same kick each
+        // time, the same small sideways toss. From the fourth the climb grows until the ninth, and
+        // after that the gun is a hose. That increase is what makes a burst feel like a weapon instead
+        // of a laser with a shake on it.
+        // PLAYTEST: old value was w.kick * Lerp(0.8, 1.3, shotIdx/10) - a slow ten-round ramp that
+        // never passed 1.3x, so round thirty cost barely more than round one.
+        // THE GATE. Optional patch, applied last: with it, the new recoil belongs to the ACR alone and
+        // every other weapon in the table keeps the numbers it shipped with, line for line. Without it
+        // the new curve is the rule for the whole arsenal.
+        bool acrFeel = WeaponCatalog.All[curW].id == "acr";
+        float burst = Mathf.Clamp01((shotIdx - 3) / 6f);
+        float vk = acrFeel ? w.kick * Mathf.Lerp(0.90f, 1.90f, burst) * ae
+                           : w.kick * Mathf.Lerp(0.8f, 1.3f, Mathf.Clamp01(shotIdx / 10f)) * ae;
+        // PLAYTEST: the horizontal was a fixed table walked in the same order every magazine, which a
+        // player learns in ten minutes and then beats. It is now a coin toss inside a band that widens
+        // with the burst: +-0.10 deg on the controlled rounds, +-0.34 deg once it is a hose.
+        float hk = acrFeel ? UnityEngine.Random.Range(-1f, 1f) * Mathf.Lerp(0.10f, 0.34f, burst) * ae
+                           : Pat(curW, shotIdx) * 2.2f * ae + UnityEngine.Random.Range(-0.05f, 0.05f);
         idleT = 0f;
         pitch -= vk; yaw += hk; recoilVis += vk * 1.2f; recoil = 1f; spreadAdd += 0.22f;
+        recoilClimb += vk;
         if (handsRig != null) handsRig.Fire();
         MuzzleFlash();
         if (curW != 4)
@@ -8510,9 +8939,15 @@ public partial class FpsGame : MonoBehaviour
         if (ShotTrace(cam.position, aimFwd, out camHit, 120f))
             aimDist = Mathf.Max(camHit.distance, 1f);
         int pellets = curW == 3 ? 8 : 1;
+        // FIRST ROUND, WHERE THE BARREL POINTS. The bloom of a burst is a cost the player pays for
+        // holding the trigger; the round that starts it is not part of that, and a rifle that misses
+        // its first shot from a still stance reads as broken rather than as hard.
+        // PLAYTEST: new - the first round of a burst carried the full standing spread (0.42 deg on the
+        // ACR). It is now capped at 0.05 deg, and the cap still widens by a third under fire.
+        float shotSpread = (acrFeel && shotIdx <= 1) ? Mathf.Min(spread, 0.05f) * (suppressT > 0f ? 1.35f : 1f) : spread;
         for (int pel = 0; pel < pellets; pel++)
         {
-            Vector2 r = UnityEngine.Random.insideUnitCircle * Mathf.Tan((curW == 3 ? 3.4f : spread) * Mathf.Deg2Rad);
+            Vector2 r = UnityEngine.Random.insideUnitCircle * Mathf.Tan((curW == 3 ? 3.4f : shotSpread) * Mathf.Deg2Rad);
             Vector3 dir = (aimFwd + cam.right * r.x + cam.up * r.y).normalized;
             Vector3 aimPoint = cam.position + dir * aimDist;
             Vector3 origin = muzzle != null ? muzzle.position : cam.position;
@@ -8550,6 +8985,19 @@ public partial class FpsGame : MonoBehaviour
                 // shot at seventy metres that stopped killing would read as a broken gun, not as range.
                 float dmg = head ? 100f : w.dmg * DmgMul(curW, hit.distance);
                 e.hp -= dmg; e.flash = 0.08f; e.alert = true; Flinch(e, dir);
+                // THE MAN HE SHOT REACTS LIKE A MAN WHO HAS BEEN SHOT. The player's round is applied
+                // right here and never goes through HitBot, so it skipped every reaction the enemies'
+                // own fire gets: the man did not turn toward the shooter, did not learn where it came
+                // from, never broke for cover from being hit, and said nothing. He does all of it now,
+                // and the flinch above is the half of it that was already there.
+                // PLAYTEST: new - the same fields HitBot sets for a squad round, applied to the player's.
+                e.wantCover = true;
+                e.hitFrom = cam.position;
+                e.shotAtT = Time.time;
+                e.aware = Mathf.Max(e.aware, 0.85f);
+                e.react = Mathf.Max(e.react, 0.12f);
+                e.lookAt = cam.position;
+                if (e.hp > 0) Say(e, voicePain, 0.8f, 1.2f);
                 if (Sfx.I != null) Sfx.I.Hit(head ? 1 : 0, e.hp <= 0);
                 dmgNums.Add(new DmgNum { p = hit.point, v = dmg, t = 0.9f, head = head ? 1f : 0f });
                 if (e.h != null && e.hp > 0) e.h.Play(Human.A.Hit); hitMarkerT = 0.18f; hitKill = false; PlayFx(cHit, 0.9f); BloodBurst(hit.point, dir, e.hp <= 0); BloodDecal(hit.point, hit.normal); shotsHit++;
@@ -9226,6 +9674,11 @@ public partial class FpsGame : MonoBehaviour
     // the squad, so the ally side is PerTeam + PoliceCount and the rival side is still PerTeam
     static int AllyCount { get { return PerTeam + PoliceCount; } }
     float shotT = -99f; Vector3 shotPos;
+    // when the player last took a round, and where it came from: the squad answers it for 3 s
+    float squadHitAt = -99f; Vector3 squadHitFrom;
+    // the nearest live grenade, worked out once a frame for the whole field, and the last time anyone
+    // shouted about one
+    Vector3 nadeHot; float nadeHotFuse; float nadeCallAt;
     void ShotHeard(Vector3 p) { shotT = Time.time; shotPos = p; }
 
     void PoliceTick(float dt)
