@@ -55,10 +55,12 @@ jobs:
           # chapter is written around. Raml Station itself is still being built by the graphics team.
           BLACKOUT_CAPTURE_MAP: METRO
           BLACKOUT_WALK: "1"
+          BLACKOUT_LOADOUT: "1"
         run: |
           docker run --rm --user root \
             -v "$PWD:/project" -w /project \
             -e UNITY_EMAIL -e UNITY_PASSWORD -e BLACKOUT_WALK -e BLACKOUT_CAPTURE_MAP \
+            -e BLACKOUT_LOADOUT \
             -e LIBGL_ALWAYS_SOFTWARE=1 -e GALLIUM_DRIVER=llvmpipe \
             "$IMAGE" bash -lc '
               set -o pipefail

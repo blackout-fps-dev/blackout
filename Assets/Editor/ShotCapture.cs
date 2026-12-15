@@ -1029,6 +1029,36 @@ public static class ShotCapture
         Object.DestroyImmediate(tex);
         rt.Release();
         Debug.Log("SHOTS: walkthrough done");
+
+        // ---- THE LOADOUT SCREEN, FROM THE ENGINE. It is IMGUI, so no camera renders it and a RenderTexture
+        // cannot hold it: this grabs the backbuffer the frame actually drew.
+        if (System.Environment.GetEnvironmentVariable("BLACKOUT_LOADOUT") == "1")
+        {
+            yield return LoadoutStill();
+        }
+    }
+
+
+    // Open the loadout screen on the running game and take one frame of the real backbuffer.
+    static IEnumerator LoadoutStill()
+    {
+        Directory.CreateDirectory("Builds/shots");
+        try
+        {
+            var setState = typeof(FpsGame).GetMethod("SetState",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            var stType = typeof(FpsGame).GetNestedType("St", System.Reflection.BindingFlags.NonPublic);
+            if (setState == null || stType == null) { Debug.LogWarning("SHOTS: loadout - no SetState/St"); yield break; }
+            var loadout = System.Enum.Parse(stType, "Loadout");
+            setState.Invoke(game, new object[] { loadout });
+            Debug.Log("SHOTS: loadout state set");
+        }
+        catch (System.Exception e) { Debug.LogWarning("SHOTS: loadout state failed " + One(e)); yield break; }
+        for (int i = 0; i < 6; i++) yield return null;
+        string path = "Builds/shots/loadout.png";
+        ScreenCapture.CaptureScreenshot(path);
+        for (int i = 0; i < 4; i++) yield return null;
+        Debug.Log("SHOTS: loadout still written " + (File.Exists(path) ? new FileInfo(path).Length + " bytes" : "MISSING"));
     }
 
     static IEnumerator VideoPass(Vector3 st, float yaw0)

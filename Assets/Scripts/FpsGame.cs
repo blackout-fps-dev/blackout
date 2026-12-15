@@ -11390,6 +11390,16 @@ public partial class FpsGame : MonoBehaviour
             sSmall, FS(0.022f), new Color(1, 1, 1, 0.45f), TextAnchor.MiddleLeft);
     }
 
+
+    // The grid's scroll position, whether a finger is on it, where the press landed, which card it
+    // landed on, and which weapon the scroll was last placed for. Static because the screen is redrawn
+    // from a switch every frame and keeps no state of its own.
+    static float loScroll;
+    static bool loDrag;
+    static Vector2 loDownAt;
+    static int loDownCard = -1;
+    static int loSelShown = -1;
+
     void DrawLoadout()
     {
         float W = Screen.width, H = Screen.height;
@@ -11405,67 +11415,94 @@ public partial class FpsGame : MonoBehaviour
         Txt(new Rect(pr.x + W * 0.5f, pr.y + 14, pr.width - W * 0.55f, H * 0.1f), Loc.T("loadout.hint"), sSmall, FS(0.026f), new Color(1, 1, 1, 0.55f), TextAnchor.MiddleRight);
         float lx = pr.x + W * 0.03f, rh = H * 0.082f, y = pr.y + H * 0.15f;
 
-        // The cards: the real weapon, rendered in a small off-screen studio, sitting inside a glass
-        // panel. The gun is drawn on top of the panel and spills past its top edge, so the glass never
-        // tints it; the selected card alone carries the thin red bar and the glow.
+        // ---------------------------------------------------------------- the cards
+        // Seventeen weapons do not fit a row. A three-column grid scrolls in the space on the left, and
+        // the selected weapon's card is held at full size on the right, so the thing he is choosing is
+        // always the biggest thing on the screen.
         // built from Update, not from inside the gui pass: a camera render cannot be issued from here
         int nc = wpns.Length;
         // the campaign shows the mission's weapon as the one in his hands, because that is what the match
         // will hand him; the other modes show the pack and the card he last picked
         int selW = InCampaign ? ModeWeapon() : curW;
         var ev = Event.current;
-        float gap = W * 0.010f;
-        float cw = (pr.width - W * 0.06f - gap * (nc - 1)) / nc;
-        float ch = H * 0.345f;
-        float bth = Mathf.Max(2f, H * 0.0035f);
-        float bl = Mathf.Min(cw, ch) * 0.17f;
-        for (int i = 0; i < nc; i++)
+
+        float bandTop = y;
+        float bandH = H * 0.400f;
+        float bigW = W * 0.240f;
+        var big = new Rect(pr.xMax - W * 0.030f - bigW, bandTop, bigW, bandH);
+        float gridX = lx;
+        float gridW = big.x - W * 0.025f - gridX;
+
+        const int cols = 3;
+        float gapX = W * 0.010f, gapY = H * 0.022f;
+        float cardW = (gridW - gapX * (cols - 1)) / cols;
+        // two rows visible; the height is capped by the width so a tall screen cannot turn the cards
+        // into columns. On landscape the band is the limit and the cap never bites.
+        float cardH = Mathf.Min((bandH - gapY) / 2f, cardW * 0.62f);
+        int rows = (nc + cols - 1) / cols;
+        float contentH = rows * cardH + (rows - 1) * gapY;
+        float maxScroll = Mathf.Max(0f, contentH - bandH);
+        var view = new Rect(gridX, bandTop, gridW, bandH);
+
+        // When the selection changes, or when the screen opens on a weapon that is below the fold, the
+        // grid moves so that card is visible. Nothing else moves it: a scroll he did by hand is his.
+        if (loSelShown != selW)
         {
-            bool sel = i == selW;
-            // The selected card grows five percent and its weapon is drawn big, spilling past the top
-            // edge; the rest keep the weapon inside their picture plate, so seven cards in a row never
-            // overlap each other.
-            float cw2 = sel ? cw * 1.05f : cw;
-            float ch2 = sel ? ch * 1.05f : ch;
-            float cx2 = lx + i * (cw + gap) - (cw2 - cw) * 0.5f;
-            float cy2 = y - (ch2 - ch) * 0.5f;
-            var card = new Rect(cx2, cy2, cw2, ch2);
+            loSelShown = selW;
+            float rowTop = (selW / cols) * (cardH + gapY);
+            if (rowTop < loScroll) loScroll = rowTop;
+            else if (rowTop + cardH > loScroll + bandH) loScroll = rowTop + cardH - bandH;
+        }
+        loScroll = Mathf.Clamp(loScroll, 0f, maxScroll);
 
-            if (sel)
+        // A press on the grid starts a scroll. A press that never moves is a tap on the card under it,
+        // and that is the one thing about this screen that had to change: a grid you can drag cannot
+        // also select on press, or every scroll would also pick a weapon.
+        if (ev.type == EventType.MouseDown && view.Contains(ev.mousePosition))
+        {
+            loDrag = true;
+            loDownAt = ev.mousePosition;
+            float mx = ev.mousePosition.x - view.x, my = ev.mousePosition.y - view.y + loScroll;
+            int col = Mathf.FloorToInt(mx / (cardW + gapX)), row = Mathf.FloorToInt(my / (cardH + gapY));
+            float inX = mx - col * (cardW + gapX), inY = my - row * (cardH + gapY);
+            int idx = row * cols + col;
+            loDownCard = (col >= 0 && col < cols && row >= 0 && idx >= 0 && idx < nc && inX <= cardW && inY <= cardH) ? idx : -1;
+        }
+        if (loDrag && ev.type == EventType.MouseDrag)
+        {
+            loScroll = Mathf.Clamp(loScroll - ev.delta.y, 0f, maxScroll);
+            ev.Use();
+        }
+        if (ev.type == EventType.MouseUp && loDrag)
+        {
+            loDrag = false;
+            bool tap = (ev.mousePosition - loDownAt).sqrMagnitude < 36f;
+            // snap to a row, so a card is never left half-cut at rest
+            float step = cardH + gapY;
+            loScroll = Mathf.Clamp(Mathf.Round(loScroll / step) * step, 0f, maxScroll);
+            if (tap && loDownCard >= 0 && !InCampaign)
             {
-                RBox(new Rect(card.x - 6, card.y - 6, card.width + 12, card.height + 12), new Color(CRedHot.r, CRedHot.g, CRedHot.b, 0.16f), 13);
-                Fill(new Rect(card.x + 12, card.yMax + 7, card.width - 24, Mathf.Max(3f, H * 0.004f)), CRedHot);
-            }
-            RBox(card, new Color(0.015f, 0.017f, 0.022f, 0.42f), 10);
-            if (!sel) RBox(new Rect(card.x + 10, card.y + 10, card.width - 20, card.height * 0.60f), new Color(0.012f, 0.012f, 0.018f, 0.85f), 10);
-
-            var tex = LoadoutCards.Tex(i);
-            if (tex != null)
-            {
-                var keep = GUI.color; GUI.color = Color.white;
-                if (sel) GUI.DrawTexture(new Rect(card.x - card.width * 0.06f, card.y - card.height * 0.20f, card.width * 1.12f, card.height * 0.72f), tex, ScaleMode.ScaleToFit, true);
-                else GUI.DrawTexture(new Rect(card.x + 12, card.y + 14, card.width - 24, card.height * 0.52f), tex, ScaleMode.ScaleToFit, true);
-                GUI.color = keep;
-            }
-
-            var bc = sel ? CRedHot : new Color(CRedHot.r, CRedHot.g, CRedHot.b, 0.40f);
-            Fill(new Rect(card.x, card.y, bl, bth), bc); Fill(new Rect(card.x, card.y, bth, bl), bc);
-            Fill(new Rect(card.xMax - bl, card.y, bl, bth), bc); Fill(new Rect(card.xMax - bth, card.y, bth, bl), bc);
-            Fill(new Rect(card.x, card.yMax - bth, bl, bth), bc); Fill(new Rect(card.x, card.yMax - bl, bth, bl), bc);
-            Fill(new Rect(card.xMax - bl, card.yMax - bth, bl, bth), bc); Fill(new Rect(card.xMax - bth, card.yMax - bl, bth, bl), bc);
-
-            Txt(new Rect(card.x + 12, card.y + card.height * 0.615f, card.width - 24, card.height * 0.15f), wpns[i].name, sMid, FS(0.030f), sel ? CInk : new Color(1f, 1f, 1f, 0.80f), TextAnchor.MiddleLeft);
-            string line = i == 4 ? Loc.L("MELEE") : "DMG " + Mathf.RoundToInt(wpns[i].dmg) + "   MAG " + wpns[i].mag;
-            Txt(new Rect(card.x + 12, card.y + card.height * 0.775f, card.width - 24, card.height * 0.14f), line, sSmall, FS(0.021f), new Color(1f, 1f, 1f, 0.52f), TextAnchor.MiddleLeft);
-            // The pack is only his to choose from outside the campaign, where the mission decides what he
-            // carries: a card that could be tapped there would promise a choice the match does not honour.
-            if (!InCampaign && ev.type == EventType.MouseDown && card.Contains(ev.mousePosition))
-            {
-                if (i != curW) { curW = i; PlayerPrefs.SetInt("bl_weapon", i); }
+                if (loDownCard != curW) { curW = loDownCard; PlayerPrefs.SetInt("bl_weapon", loDownCard); }
                 ev.Use(); PlayUi();
             }
+            loDownCard = -1;
         }
-        y += ch + H * 0.075f;
+
+        // the grid, clipped to its window so a half-scrolled row does not draw over the attachments
+        GUI.BeginGroup(view);
+        for (int i = 0; i < nc; i++)
+        {
+            int col = i % cols, row = i / cols;
+            var card = new Rect(col * (cardW + gapX), row * (cardH + gapY) - loScroll, cardW, cardH);
+            if (card.yMax < 0f || card.y > bandH) continue;
+            LoCard(card, i, i == selW);
+        }
+        GUI.EndGroup();
+
+        // ---------------------------------------------------------------- the selected weapon
+        LoBigCard(big, selW);
+
+        y = bandTop + bandH + H * 0.020f;
         y += rh * 0.3f;
         Txt(new Rect(lx, y, pr.width, rh * 0.6f), Loc.T("loadout.attach"), sMid, FS(0.03f), Accent, TextAnchor.MiddleLeft);
         y += rh * 0.85f;
@@ -11482,6 +11519,76 @@ public partial class FpsGame : MonoBehaviour
             y += rh * 0.8f;
         }
     }
+
+    // One card in the grid. The drawing is the row's own card, unchanged: the same glass panel, the same
+    // render plate, the same corner ticks, the same two lines. Only its box is smaller.
+    void LoCard(Rect card, int i, bool sel)
+    {
+        float H = Screen.height;
+        float bth = Mathf.Max(2f, H * 0.0035f);
+        float bl = Mathf.Min(card.width, card.height) * 0.17f;
+
+        if (sel)
+        {
+            RBox(new Rect(card.x - 5, card.y - 5, card.width + 10, card.height + 10), new Color(CRedHot.r, CRedHot.g, CRedHot.b, 0.16f), 12);
+            Fill(new Rect(card.x + 10, card.yMax + 6, card.width - 20, Mathf.Max(3f, H * 0.004f)), CRedHot);
+        }
+        RBox(card, new Color(0.015f, 0.017f, 0.022f, 0.42f), 10);
+        if (!sel) RBox(new Rect(card.x + 10, card.y + 10, card.width - 20, card.height * 0.60f), new Color(0.012f, 0.012f, 0.018f, 0.85f), 10);
+
+        var tex = LoadoutCards.Tex(i);
+        if (tex != null)
+        {
+            var keep = GUI.color; GUI.color = Color.white;
+            GUI.DrawTexture(new Rect(card.x + 12, card.y + 14, card.width - 24, card.height * 0.52f), tex, ScaleMode.ScaleToFit, true);
+            GUI.color = keep;
+        }
+
+        var bc = sel ? CRedHot : new Color(CRedHot.r, CRedHot.g, CRedHot.b, 0.40f);
+        Fill(new Rect(card.x, card.y, bl, bth), bc); Fill(new Rect(card.x, card.y, bth, bl), bc);
+        Fill(new Rect(card.xMax - bl, card.y, bl, bth), bc); Fill(new Rect(card.xMax - bth, card.y, bth, bl), bc);
+        Fill(new Rect(card.x, card.yMax - bth, bl, bth), bc); Fill(new Rect(card.x, card.yMax - bl, bth, bl), bc);
+        Fill(new Rect(card.xMax - bl, card.yMax - bth, bl, bth), bc); Fill(new Rect(card.xMax - bth, card.yMax - bl, bth, bl), bc);
+
+        Txt(new Rect(card.x + 12, card.y + card.height * 0.615f, card.width - 24, card.height * 0.15f), wpns[i].name, sMid, FS(0.030f), sel ? CInk : new Color(1f, 1f, 1f, 0.80f), TextAnchor.MiddleLeft);
+        Txt(new Rect(card.x + 12, card.y + card.height * 0.775f, card.width - 24, card.height * 0.14f), LoStatLine(i), sSmall, FS(0.021f), new Color(1f, 1f, 1f, 0.52f), TextAnchor.MiddleLeft);
+    }
+
+    // The selected weapon, at the size the row used to give it: the render spills past the card's top
+    // edge so the glass never tints it, and the thin red bar and the glow are the same ones as before.
+    void LoBigCard(Rect card, int i)
+    {
+        float H = Screen.height;
+        float bth = Mathf.Max(2f, H * 0.0035f);
+        float bl = Mathf.Min(card.width, card.height) * 0.17f;
+
+        RBox(new Rect(card.x - 6, card.y - 6, card.width + 12, card.height + 12), new Color(CRedHot.r, CRedHot.g, CRedHot.b, 0.16f), 13);
+        RBox(card, new Color(0.015f, 0.017f, 0.022f, 0.42f), 10);
+
+        var tex = LoadoutCards.Tex(i);
+        if (tex != null)
+        {
+            var keep = GUI.color; GUI.color = Color.white;
+            GUI.DrawTexture(new Rect(card.x - card.width * 0.06f, card.y - card.height * 0.14f, card.width * 1.12f, card.height * 0.62f), tex, ScaleMode.ScaleToFit, true);
+            GUI.color = keep;
+        }
+
+        Fill(new Rect(card.x, card.y, bl, bth), CRedHot); Fill(new Rect(card.x, card.y, bth, bl), CRedHot);
+        Fill(new Rect(card.xMax - bl, card.y, bl, bth), CRedHot); Fill(new Rect(card.xMax - bth, card.y, bth, bl), CRedHot);
+        Fill(new Rect(card.x, card.yMax - bth, bl, bth), CRedHot); Fill(new Rect(card.x, card.yMax - bl, bth, bl), CRedHot);
+        Fill(new Rect(card.xMax - bl, card.yMax - bth, bl, bth), CRedHot); Fill(new Rect(card.xMax - bth, card.yMax - bl, bth, bl), CRedHot);
+        Fill(new Rect(card.x + 12, card.yMax + 7, card.width - 24, Mathf.Max(3f, H * 0.004f)), CRedHot);
+
+        Txt(new Rect(card.x + 14, card.y + card.height * 0.660f, card.width - 28, card.height * 0.12f), wpns[i].name, sMid, FS(0.040f), CInk, TextAnchor.MiddleLeft);
+        Txt(new Rect(card.x + 14, card.y + card.height * 0.790f, card.width - 28, card.height * 0.10f), LoStatLine(i), sSmall, FS(0.026f), new Color(1f, 1f, 1f, 0.58f), TextAnchor.MiddleLeft);
+    }
+
+    // The two numbers the row has always shown, in the same words: the knife has no damage line.
+    string LoStatLine(int i)
+    {
+        return i == 4 ? Loc.L("MELEE") : "DMG " + Mathf.RoundToInt(wpns[i].dmg) + "   MAG " + wpns[i].mag;
+    }
+
 
     void LeaveSettings()
     {
