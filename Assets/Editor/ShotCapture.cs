@@ -1016,6 +1016,30 @@ public static class ShotCapture
         // the map's colliders are separate objects from its renderers, so a raycast lands on 'c' and tells
         // nothing. The nearest renderer whose bounds the centre ray passes through is the face that is
         // actually drawn there.
+        // the face at the centre of the shot is the weapon at ten centimetres, so the picture is sampled on
+        // a grid instead: five points across the frame, each answered with the renderer whose bounds the
+        // ray through that point enters first. That names the wall, the road and the sky line in one pass.
+        float[,] pts = { { 0.20f, 0.35f }, { 0.85f, 0.35f }, { 0.50f, 0.40f }, { 0.50f, 0.80f }, { 0.08f, 0.55f } };
+        for (int i = 0; i < pts.GetLength(0); i++)
+        {
+            var r2 = cam.ViewportPointToRay(new Vector3(pts[i, 0], 1f - pts[i, 1], 0f));
+            Renderer hit2 = null; float hd = float.MaxValue;
+            foreach (var rr in UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+            {
+                if (rr == null || !rr.enabled || rr is ParticleSystemRenderer || rr is SpriteRenderer) continue;
+                if (!rr.bounds.IntersectRay(r2, out float d2) || d2 < 0.4f || d2 > 400f) continue;
+                if (d2 < hd) { hd = d2; hit2 = rr; }
+            }
+            if (hit2 == null) { Debug.Log("WHODRAWN: sample " + i + " (" + pts[i, 0] + "," + pts[i, 1] + ") nothing"); continue; }
+            var mm2 = hit2.sharedMaterial;
+            string ch2 = hit2.name;
+            for (var t = hit2.transform.parent; t != null && ch2.Length < 90; t = t.parent) ch2 = t.name + "/" + ch2;
+            Debug.Log("WHODRAWN: sample " + i + " (" + pts[i, 0] + "," + pts[i, 1] + ") " + hd.ToString("F1") + " m '"
+                      + ch2 + "' material '" + (mm2 != null ? mm2.name : "none") + "' tex '"
+                      + (mm2 != null && mm2.mainTexture != null ? mm2.mainTexture.name : "none") + "' colour "
+                      + (mm2 != null ? mm2.color.ToString() : "none"));
+        }
+
         Ray ray = new Ray(cam.transform.position, cam.transform.forward);
         Renderer best = null; float bestD = float.MaxValue;
         foreach (var r in UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
