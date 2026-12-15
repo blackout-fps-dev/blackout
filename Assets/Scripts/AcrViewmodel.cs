@@ -167,17 +167,19 @@ public class AcrViewmodel : MonoBehaviour
         Debug.Log("ACRVM: right shoulder sits at " + shoulder.ToString("F3") + " from the anchor, put at "
                   + hipTarget.ToString("F3") + " from the eye");
 
-        // AIM IS A ROTATION ABOUT THE SHOULDER, NOT A TRANSLATION. A real aim keeps the butt at the shoulder
-        // and brings the muzzle up until the optic meets the eye line. Moving the whole pair to put the eye at
-        // the eyepiece drags the forearm onto the lens - measured at 0.074 m with full-length arms.
-        Vector3 shoulderOffsetFromAnchor = shoulder;
-        Vector3 shoulderInCam = hipPos + shoulderOffsetFromAnchor;
-        Vector3 scopeFromShoulder = scopeCentre - shoulderOffsetFromAnchor;
-        Vector3 sightPoint = new Vector3(0f, 0f, 0.20f);
-        Quaternion rot = Quaternion.FromToRotation(scopeFromShoulder.normalized, (sightPoint - shoulderInCam).normalized);
+        // AIM IS A PITCH ABOUT THE SHOULDER, THEN THE EYE GOES AT THE EYEPIECE. The pitch rotates the whole
+        // pair about the shoulder joint until the bore points where the camera looks; the pair then slides the
+        // one distance an aim actually has a number for - the eye relief - so the eyepiece meets the eye. The
+        // stock, the butt pad, the shoulder and the rest of the arm end up behind the camera, where they are
+        // simply not drawn, rather than measured around.
+        Vector3 bore = (ToCameraSpace(silencer) - rifleCentre).normalized;
+        Quaternion rot = Quaternion.FromToRotation(bore, Vector3.forward);
+        Vector3 eyepiece = EyepieceOffset(bore);
         aimRot = rot * hipRot;
-        Vector3 scopeAfter = shoulderInCam + rot * scopeFromShoulder;
-        aimPos = hipPos + (sightPoint - scopeAfter);
+        aimPos = rot * -eyepiece + new Vector3(0f, 0f, EyeRelief);
+        Debug.Log("ACRVM: aim by pitch about the shoulder. bore " + bore.ToString("F3") + " -> "
+                  + (rot * bore).ToString("F3") + ", eyepiece " + eyepiece.ToString("F3")
+                  + ", eye relief " + EyeRelief.ToString("F3") + " m");
 
         Root.localPosition = hipPos;
         Root.localRotation = hipRot;
@@ -422,14 +424,44 @@ public class AcrViewmodel : MonoBehaviour
         Debug.Log("ACRVM: posed offsets, rifle " + cR.ToString("F3") + ", scope " + cS.ToString("F3")
                   + ", shoulder " + shoulder.ToString("F3"));
         hipPos = new Vector3(0f, -0.10f, -0.15f) - shoulder;
-        Vector3 shoulderInCam = hipPos + shoulder;
-        Vector3 scopeFromShoulder = cS - shoulder;
-        Vector3 sightPoint = new Vector3(0f, 0f, 0.20f);
-        Quaternion aimRotNow = Quaternion.FromToRotation(scopeFromShoulder.normalized, (sightPoint - shoulderInCam).normalized);
-        aimRot = aimRotNow * hipRot;
-        Vector3 scopeAfter = shoulderInCam + aimRotNow * scopeFromShoulder;
-        aimPos = hipPos + (sightPoint - scopeAfter);
+        Vector3 cBoreRifle = ToCameraSpace(rifle);
+        Vector3 cBoreSil = ToCameraSpace(silencer);
+        Vector3 bore = (cBoreSil - cBoreRifle).normalized;
+        Quaternion rot = Quaternion.FromToRotation(bore, Vector3.forward);
+        Vector3 eyepiece = EyepieceOffset(bore);
+        aimRot = rot * hipRot;
+        aimPos = rot * -eyepiece + new Vector3(0f, 0f, EyeRelief);
+        Debug.Log("ACRVM: aim by pitch about the shoulder. bore " + bore.ToString("F3") + " -> "
+                  + (rot * bore).ToString("F3") + ", eyepiece " + eyepiece.ToString("F3")
+                  + ", eye relief " + EyeRelief.ToString("F3") + " m");
         ApplyPose();
+    }
+
+    // The eye sits this far behind the eyepiece. It is the one number an aim pose has: real eye relief is a
+    // few centimetres, and at 0.20 m the optic filled the frame and pushed the rifle out of the sight line.
+    public float EyeRelief = 0.06f;
+
+    // The scope's rear face along the bore, as an offset from the anchor in the viewmodel camera's space -
+    // the same convention the poses are built from. The scope's own box is projected onto the bore so the
+    // point is the back of the optic rather than its centre.
+    Vector3 EyepieceOffset(Vector3 bore)
+    {
+        Vector3 cS = ToCameraSpace(scope);
+        if (scope == null) return cS;
+        var r = scope.GetComponent<Renderer>();
+        if (r == null) r = scope.GetComponentInChildren<Renderer>();
+        if (r == null) return cS;
+        Bounds b = MeshBounds(r);
+        float back = float.MaxValue;
+        for (int i = 0; i < 8; i++)
+        {
+            Vector3 corner = b.center + new Vector3(((i & 1) == 0 ? -b.extents.x : b.extents.x),
+                                                    ((i & 2) == 0 ? -b.extents.y : b.extents.y),
+                                                    ((i & 4) == 0 ? -b.extents.z : b.extents.z));
+            Vector3 o = hipRot * Vector3.Scale(Root.InverseTransformPoint(corner), Root.localScale);
+            back = Mathf.Min(back, Vector3.Dot(o, bore));
+        }
+        return cS - bore * (Vector3.Dot(cS, bore) - back);
     }
 
     public void SetAim01(float a) { aim01 = Mathf.Clamp01(a); }
