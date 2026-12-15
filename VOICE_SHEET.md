@@ -420,6 +420,7 @@ gangway.
 
 | key | speaker | line | caption (Arabic) | direction |
 |---|---|---|---|---|
+| `121_01_anchor` | ANCHOR | The ramp's up. The ship's moving. | السلم اتشال. السفينة بتمشي. | radio voice: close mic, level, professional, a little warmth |
 | `121_02_rami` | RAMI | Tell her I did the work. Tell her that, and not the rest of it. | قوليلها إني عملت الشغل. قوليلها كده، ومتقوليش الباقي. | flat, tired, low |
 | `121_03_anchor` | ANCHOR | I'll tell her you're on the quay and the ship's moving. She'll work out the rest herself. | هقولها إنك على الرصيف والسفينة بتمشي. هي هتفهم الباقي لوحدها. | radio voice: close mic, level, professional, a little warmth |
 | `121_04_rami` | RAMI | No. I did the work. That was the deal. | لأ. أنا عملت الشغل. ده كان الاتفاق. | flat, tired, low |
@@ -428,6 +429,7 @@ gangway.
 
 | key | speaker | line | caption (Arabic) | direction |
 |---|---|---|---|---|
+| `122_01_anchor` | ANCHOR | You're on the deck. Half of them are looking at you. | إنت على السطح. نصهم بيبصوا عليك. | radio voice: close mic, level, professional, a little warmth |
 | `122_02_rami` | RAMI | Anchor. Put me on the ship's channel. All of it, not just you. | أنكور. وصّلني على قناة السفينة. كلها، مش إنت بس. | flat, tired, low |
 | `122_03_anchor` | ANCHOR | That's eleven hundred people hearing it at the same time. Say it once, then. | ده ألف ومية واحد هيسمعوها في نفس اللحظة. قولها مرة واحدة يبقى. | radio voice: close mic, level, professional, a little warmth |
 | `122_04_rami` | RAMI | I'm bitten. The doctor's in the cold room, and he's the only man aboard who knows what that means. | أنا معضوض. والدكتور في الأوضة الباردة، وهو الوحيد على السفينة اللي عارف ده معناه إيه. | flat, tired, low |
@@ -436,6 +438,7 @@ gangway.
 
 | key | speaker | line | caption (Arabic) | direction |
 |---|---|---|---|---|
+| `123_01_anchor` | ANCHOR | You're on the deck. Your wife's got her arms around you. | إنت على السطح. مراتك حاطة إيديها عليك. | radio voice: close mic, level, professional, a little warmth |
 | `123_02_muzn` | MUZN | Rami. Your hand. | رامي. إيدك. | clipped, quick, alert |
 | `123_03_rami` | RAMI | My hand's fine. Go and stand with them. | إيدي كويسة. روحي وقفي معاهم. | flat, tired, low |
 | `123_04_muzn` | MUZN | I'll stand with them. And I'll be watching you the whole way. | هقف معاهم. وهكون باصة عليك الطريق كله. | clipped, quick, alert |

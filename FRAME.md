@@ -111,7 +111,8 @@ the point.
 
 Three, and the player picks one at the gangway. It is not a sum of how he played: the question is
 asked in the last scene, the stage freezes on it, and the answer is the ending. Each one is its own
-scene, in `Assets/Resources/Cinematics/epilogue.json`, keyed A, B and C.
+scene, in `Assets/Resources/Cinematics/epilogue.json`, keyed A, B and C, four shots and
+four lines each.
 
 1. **A · he gets off the ship** (121). He is not on the list and he does not argue. The family sails,
    the doctor sails, and he is on the quay telling ANCHOR what to say to his wife: that he did the

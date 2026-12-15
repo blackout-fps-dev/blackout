@@ -536,7 +536,7 @@ the last second.
 | C | I'm coming up. Say nothing about the bite. | the truth, told to everyone he loves |
 
 Each ending is its own four-shot scene in `Assets/Resources/Cinematics/epilogue.json`, keyed `A`,
-`B` and `C`, with its own three lines and its own closing image. The words are in `epilogue.json`
+`B` and `C`, with its own four lines and its own closing image. The words are in `epilogue.json`
 under the same voice keys the rest of the campaign uses (121, 122 and 123), so they record the same
 way every other line does.
 
@@ -582,5 +582,5 @@ Anything built on the assumption that the Arabic line is the spoken one is provi
    noise cost and a per-chapter counter.
 5. The frame. `FRAME.md` has it: the cab, the radio, one voice, and eight stages: six on
    path A, 111 and 112 on path B, and one beat of 106 that says different words on each.
-6. The voice for the three endings. Nine lines, keys 121 to 123, in `VOICE_SHEET.md` with the rest.
+6. The voice for the three endings. Twelve lines, keys 121 to 123, in `VOICE_SHEET.md` with the rest.
    The endings' scenes exist and play with subtitles until the lines are recorded.
