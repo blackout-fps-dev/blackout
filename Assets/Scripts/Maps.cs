@@ -719,6 +719,17 @@ public static class Maps
         I("RIGTEST", "the rig test's room: flat floor, six boxes, one sun", RigEnvMap.Build,
           () => RigEnvMap.PlayerStart, () => RigEnvMap.PlayerYaw, () => RigEnvMap.Spawns, () => RigEnvMap.Waypoints,
           () => RigEnvMap.Map, () => RigEnvMap.Flicker, () => RigEnvMap.Walkable, -2f),
+        // the story maps, built from data by StoryMapBuilder. Ostervik and Wadi are held for later
+        // chapters; Raml Station is chapter five and is the one the campaign list points at.
+        I("OSTERVIK", "three levels under the station: hall, flooded platform, signal room", OstervikMap.Build,
+          () => OstervikMap.PlayerStart, () => OstervikMap.PlayerYaw, () => OstervikMap.Spawns, () => OstervikMap.Waypoints,
+          () => OstervikMap.Map, () => OstervikMap.Flicker, () => OstervikMap.Walkable, -26f, true),
+        I("WADI", "the desert road and the gun on the ridge", WadiMap.Build,
+          () => WadiMap.PlayerStart, () => WadiMap.PlayerYaw, () => WadiMap.Spawns, () => WadiMap.Waypoints,
+          () => WadiMap.Map, () => WadiMap.Flicker, () => WadiMap.Walkable, -2f),
+        I("ALEX_RAML", "Raml Station: the tram island, the square, the corniche", AlexRamlMap.Build,
+          () => AlexRamlMap.PlayerStart, () => AlexRamlMap.PlayerYaw, () => AlexRamlMap.Spawns, () => AlexRamlMap.Waypoints,
+          () => AlexRamlMap.Map, () => AlexRamlMap.Flicker, () => AlexRamlMap.Walkable, -2f)
     };
 
     public static int Count { get { return All.Length; } }
@@ -744,6 +755,10 @@ public static class Maps
         true,   // BUILDING the apartment block from inside
         true,   // CORNICHE the sea wall, the walk, the road, the cafe
         true,   // DISTRICT the Egyptian block
+        false,  // RIGTEST  the rig room, never in a build he runs
+        false,  // OSTERVIK the story map, not in the demo picker
+        false,  // WADI     the story map, not in the demo picker
+        false,  // ALEX_RAML Raml Station, opened by the campaign, not the demo picker
     };
 
     // THE CAMPAIGN'S SIX MAPS - his decision, Dec 13: the menu offers the six campaign maps and
@@ -775,10 +790,10 @@ public static class Maps
         C("city.cairo", "map.market",    7),   // 2  Cairo, the souq
         C("city.alex",  "map.corniche", 12),   // 3  Alexandria, the corniche
         C("city.alex",  "map.district", 13),   // 4  Alexandria, the neighbourhood
-        // Raml Station is a real map being built by the graphics team - the station with the tram, the
-        // painted sign and the stone plinth - and it is not in the code yet. It shows, marked not ready,
-        // and it does not open; when the map lands this is one number.
-        C("city.alex",  "map.raml", NoMap, false),   // 5  Alexandria, Raml Station
+        // Raml Station is built: the tram island, the square, the corniche and four enterable
+        // buildings, from Assets/Resources/Story/alex_raml.json. StoryMaps.AlexRaml is its index in
+        // All, and chapter five of Campaign points at the same constant, so the two cannot drift.
+        C("city.alex",  "map.raml", StoryMaps.AlexRaml),   // 5  Alexandria, Raml Station
         C("city.port",  "map.port",      0),   // 6  the port, the evacuation
     };
 
