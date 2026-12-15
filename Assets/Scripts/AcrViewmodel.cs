@@ -316,6 +316,36 @@ public class AcrViewmodel : MonoBehaviour
         Vector3 packHandNow = HandCentroid(go.GetComponentInChildren<SkinnedMeshRenderer>(), packR, out packCount);
         if (packCount == 0) packHandNow = packR.position;
         swapRoot.position += weaponHandAt - packHandNow;
+
+        // THE SECOND HAND. One rigid move can satisfy one hand; the other one then sits wherever the pack's
+        // idle pose left it, which is what made the frame look like an arm floating beside the weapon. The
+        // pack is turned about the hand that is already placed, and the turn that brings the other hand
+        // closest to the weapon's other hand is kept. No rigging, no IK chain, one degree of freedom.
+        Transform packHand2 = packL;
+        Vector3 wantL = acrL.position;
+        int wcount = 0;
+        if (armRenderers.Count > 0 && armRenderers[0] is SkinnedMeshRenderer wsmr2)
+        {
+            var c2 = HandCentroid(wsmr2, acrL, out wcount);
+            if (wcount > 0) wantL = c2;
+        }
+        float bestD = float.MaxValue;
+        Quaternion bestRot = swapRoot.rotation;
+        Vector3 pivot = packHandNow;
+        for (int step = 0; step < 24; step++)
+        {
+            float ang = step * 15f;
+            Quaternion q = Quaternion.AngleAxis(ang, Vector3.up) * swapRoot.rotation;
+            Vector3 other = Quaternion.AngleAxis(ang, Vector3.up) * (packHand2.position - pivot) + pivot;
+            float dd = Vector3.Distance(other, wantL);
+            if (dd < bestD) { bestD = dd; bestRot = q; }
+        }
+        swapRoot.rotation = bestRot;
+        // the pivot hand moved with the turn; put it back on the weapon
+        Vector3 packHandAfter = HandCentroid(go.GetComponentInChildren<SkinnedMeshRenderer>(), packR, out packCount);
+        if (packCount == 0) packHandAfter = packR.position;
+        swapRoot.position += weaponHandAt - packHandAfter;
+        packHandNow = packHandAfter;
         // ---- THE BONE AUDIT. Whether the bone we moved is the bone the mesh actually deforms with is a
         // question of identity and weights, not of names: a rig can carry a helper with the same name, and a
         // bone with no vertex weight moves nothing however far it travels. This walks the renderer's own
@@ -356,7 +386,7 @@ public class AcrViewmodel : MonoBehaviour
                     + " rootPos " + swapRoot.position.ToString("F3");
         return "pack " + resourcePath + " mounted, " + posed + ", scale " + k.ToString("F3")
                + ", heights weapon " + acrH.ToString("F3") + " pack " + packH.ToString("F3")
-               + ", weapon hands " + acrR.name + "/" + acrL.name + ", hidden renderers " + armRenderers.Count + " still drawn: " + keptNames + ", bones r=" + packR.name + " l=" + packL.name + ", texture " + (packTex != null ? texName : "none, glove colour") + nums + " | " + audit;
+               + ", weapon hands " + acrR.name + "/" + acrL.name + ", hidden renderers " + armRenderers.Count + " still drawn: " + keptNames + ", bones r=" + packR.name + " l=" + packL.name + ", texture " + (packTex != null ? texName : "none, glove colour") + nums + ", secondHandGap " + bestD.ToString("F3") + " | " + audit;
     }
 
     public bool BuildNow(Transform eye)
