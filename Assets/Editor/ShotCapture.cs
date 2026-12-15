@@ -947,6 +947,11 @@ public static class ShotCapture
         }
         catch (System.Exception e) { Debug.LogWarning("SHOTS: capture fill failed " + One(e)); }
 
+        // THE PACKS' GRIP TAKES HAVE TO EXIST AS ASSETS FIRST. They live inside the fbx, Resources does not
+        // hand out a model's sub-assets, so without this step every pack is drawn in bind pose.
+        try { BuildScript.ExtractArmsClips(); Debug.Log("SHOTS: arm clips extracted"); }
+        catch (System.Exception e) { Debug.LogWarning("SHOTS: arm clip extraction failed " + One(e)); }
+
         const int CW = 1280, CH = 720;
         Directory.CreateDirectory("Shots/arms");
         var rt = new RenderTexture(CW, CH, 24, RenderTextureFormat.ARGB32);

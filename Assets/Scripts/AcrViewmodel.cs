@@ -162,8 +162,29 @@ public class AcrViewmodel : MonoBehaviour
         foreach (var c in go.GetComponentsInChildren<Collider>(true)) c.enabled = false;
         foreach (var s2 in go.GetComponentsInChildren<SkinnedMeshRenderer>(true)) s2.updateWhenOffscreen = true;
 
+        // THE GRIP CLIP FIRST, FROM RESOURCES. A pack's takes live inside its fbx and are not reachable at
+        // run time, so every pack came up in bind pose with its arms straight out - the arm then points
+        // wherever the bind pose points, no matter where the hand is placed. BuildScript.ExtractArmsClips
+        // copies the takes out to Resources/Models/Arms/clips before this runs; if one of them is a grip or
+        // idle take it is sampled here, so the hands are already on the weapon before anything is measured.
         string posed = "bind pose";
-        var an = go.GetComponentInChildren<Animation>();
+        var gripClips = Resources.LoadAll<AnimationClip>("Models/Arms/clips");
+        AnimationClip grip = null;
+        foreach (var c in gripClips)
+        {
+            string cn = c != null ? c.name.ToLowerInvariant() : "";
+            if (cn.Contains("idle") || cn.Contains("gun") || cn.Contains("hold") || cn.Contains("aim")) { grip = c; break; }
+        }
+        if (grip != null)
+        {
+            var gripAnim = go.GetComponent<Animation>();
+            if (gripAnim == null) gripAnim = go.AddComponent<Animation>();
+            gripAnim.AddClip(grip, grip.name);
+            gripAnim.Play(grip.name);
+            gripAnim.Sample();
+            posed = "clip " + grip.name;
+        }
+        var an = posed == "bind pose" ? go.GetComponentInChildren<Animation>() : null;
         if (an != null && an.GetClipCount() > 0)
         {
             foreach (AnimationState st in an)
