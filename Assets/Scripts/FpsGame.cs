@@ -171,7 +171,7 @@ public partial class FpsGame : MonoBehaviour
     // say the opposite). The day values are kept in Look and NightFX behind this flag, so putting it
     // back is one word here and not a second day of work. The soldiers-stopped-talking switch is
     // SquadVoiceOn below and is not part of this.
-    public static readonly bool DayLight = false;
+    public static readonly bool DayLight = true;   // look-day: the same code, day path selected
     const bool SquadVoiceOn = true;
     // how many soldiers a side has. This is the single most expensive thing on a phone, so it is
     // what the quality preset scales: 3 a side on the lowest, 6 on ultra. Set from FpsSettings.preset
