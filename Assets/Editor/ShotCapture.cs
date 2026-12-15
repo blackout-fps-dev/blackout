@@ -1039,7 +1039,11 @@ public static class ShotCapture
         // cannot disturb them.
         Debug.Log("SHOTS: loadout block reached, BLACKOUT_LOADOUT=" +
             (System.Environment.GetEnvironmentVariable("BLACKOUT_LOADOUT") ?? "<unset>"));
-        yield return LoadoutStill();
+        // THE PASS IS DRIVEN BY HAND, ONE MoveNext PER EDITOR UPDATE. `yield return <IEnumerator>` means
+        // "run this coroutine" to Unity's own scheduler, but nothing here is a Unity coroutine: Tick calls
+        // MoveNext on this enumerator itself, so a nested enumerator handed back that way is never stepped
+        // and the shot silently never happened. The nested sequence has to be walked here, by hand.
+        foreach (var step in LoadoutStill()) yield return step;
     }
 
 
