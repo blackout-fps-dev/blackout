@@ -27,6 +27,28 @@ public static class LookPalette
     };
     static readonly Color Kerb = new Color(0.78f, 0.72f, 0.62f);   // dusty concrete
 
+    // called from MapKit.End for each merged chunk, BEFORE the mesh is made static: a static-batched
+    // renderer keeps the material it was batched with, so a colour set after the map is up never reaches
+    // the frame. This is the same colour, applied at the one moment it is guaranteed to be drawn.
+    public static Material DressChunk(Material m, string chunkKey)
+    {
+        if (!Enabled || m == null || m.mainTexture == null) return m;
+        Color c;
+        if (m.mainTexture == LookTextures.PlasterTex) { c = Walls[Key(chunkKey) % Walls.Length]; WallChunks++; }
+        else if (m.mainTexture == LookTextures.ConcreteTex) { c = Kerb; KerbChunks++; }
+        else return m;
+        var inst = new Material(m);
+        inst.color = c;
+        return inst;
+    }
+
+    static int Key(string k)
+    {
+        int h = 17;
+        for (int i = 0; i < k.Length; i++) h = h * 31 + k[i];
+        return Mathf.Abs(h) % 100003;
+    }
+
     class Hook : MonoBehaviour
     {
         int tries;
@@ -36,11 +58,12 @@ public static class LookPalette
         }
     }
 
-    public static void Arm()
-    {
-        if (!Enabled || done) return;
-        new GameObject("LookPalette").AddComponent<Hook>();
-    }
+    public static int WallChunks, KerbChunks;
+    public static string Summary { get { return WallChunks + " wall chunks in the palette, " + KerbChunks + " concrete faces in dust"; } }
+
+    // nothing to arm: the colour is applied at build time by DressChunk, which is the only place a
+    // static-batched renderer will still show it
+    public static void Arm() { }
 
     // returns true once it has run, false while the map is not up yet
     public static bool Apply()

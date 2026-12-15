@@ -244,10 +244,12 @@ public static class MapKit
             builtTris += (int)(mesh.GetIndexCount(0) / 3);
             builtGroups++;
             var r = g.AddComponent<MeshRenderer>();
-            r.sharedMaterial = d.m;
+            // the palette picks the building's colour here, per chunk, before the mesh is batched
+            r.sharedMaterial = LookPalette.DressChunk(d.m, kv.Key);
             g.isStatic = true;
         }
         md.Clear();
+        Debug.Log("LOOKPALETTE: " + LookPalette.Summary);
     }
 
     // ---------------------------------------------------------------- data
