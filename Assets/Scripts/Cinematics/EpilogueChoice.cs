@@ -91,19 +91,6 @@ namespace Blackout.Cinematics
             PlayerPrefs.Save();
         }
 
-        /// the three options, in the order the player sees them, taken from the epilogue file so the
-        /// game never hardcodes them. Empty when the chooser is off or the file has no endings.
-        public static string[] Options()
-        {
-            if (!ChooserEnabled) return new string[0];
-            CutsceneData data = CutscenePlayer.Load("epilogue");
-            if (data == null || data.endings == null || data.endings.Length == 0) return new string[0];
-            var labels = new string[data.endings.Length];
-            for (int i = 0; i < data.endings.Length; i++)
-                labels[i] = data.endings[i] != null ? data.endings[i].label : "";
-            return labels;
-        }
-
         /// plays the closing beat that belongs to the saved choice. False when nothing was chosen.
         public static bool PlayChosen(Action onDone = null)
         {

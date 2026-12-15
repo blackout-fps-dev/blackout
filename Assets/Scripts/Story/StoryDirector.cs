@@ -30,10 +30,6 @@ namespace Blackout.Story
         public string speakerId = "";          // "KARIM", "ADAM", "POLICE", ...
         public string lineAr = "";
         public string lineEn = "";
-        // the second path's words for the same beat. Empty on a beat that reads the same either way,
-        // which is most of them: the stage, the camera and the timing do not fork, only the words do.
-        public string lineArB = "";
-        public string lineEnB = "";
         public string voiceKey = "";           // clip key, resolved by the host (no AudioClip here)
         public float holdSeconds;              // 0 = use a default derived from the line length
         // A beat that asks the player something. The stage stops on it until the host answers: the
@@ -78,9 +74,6 @@ namespace Blackout.Story
         [Header("Stages")]
         public StoryStage[] stages = new StoryStage[0];
         public bool autoStartFirstStage = false;
-        // set by the host from the saved path: when true a beat that carries lineEnB/lineArB says those
-        // instead, so one frame stage can serve both paths without a second stage or a second camera
-        public bool alternateLines = false;
         [Header("Timing")]
         [Tooltip("Used when a beat leaves holdSeconds at 0. Scaled by words per second.")]
         public float wordsPerSecond = 2.6f;
@@ -289,15 +282,11 @@ namespace Blackout.Story
             holdLeft = hold;
         }
 
-        // The beat's line, in the words of the path being played. A beat with no second-path line is
-        // the same on both, and a beat with an empty speaker and no line is a silence either way.
+        // The beat's line. A beat with an empty speaker and no line is a silence, either way.
         void Lines(StoryBeat b, out string ar, out string en)
         {
             ar = b.lineAr;
             en = b.lineEn;
-            if (!alternateLines) return;
-            if (!string.IsNullOrEmpty(b.lineArB)) ar = b.lineArB;
-            if (!string.IsNullOrEmpty(b.lineEnB)) en = b.lineEnB;
         }
 
         float EstimateHold(string ar, string en)

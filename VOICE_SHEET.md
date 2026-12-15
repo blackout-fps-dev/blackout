@@ -7,8 +7,8 @@ column is the caption the player reads under it.
 `voiceKey` is the file name under `Assets/Resources/Story/Voice/`, without the extension:
 the story director and the cutscene player both load it from there.
 
-Six speakers, one voice each. ANCHOR and GARRISON are always on a radio and never in the
-room. There are no crowd lines and no lines for anybody outside the six.
+Five speakers, one voice each. ANCHOR and GARRISON are always on a radio and never in the
+room. There are no crowd lines and no lines for anybody outside the five.
 
 Stages 121, 122 and 123 are the three endings, keyed A, B and C in `epilogue.json`. The
 player hears exactly one of them, at the end, and which one is their own answer at the
@@ -242,86 +242,6 @@ gangway.
 | `63_07_rami` | RAMI | That's not what I asked for. | ده مش اللي طلبته. | flat, tired, low |
 | `63_08_anchor` | ANCHOR | No. It's what I've got. | لأ. ده اللي عندي. | radio voice: close mic, level, professional, a little warmth |
 
-## Stage 71: The Way Out
-
-| key | speaker | line | caption (Arabic) | direction |
-|---|---|---|---|---|
-| `71_01_anchor` | ANCHOR | Rami. Answer the radio. Over. | رامي. رد على اللاسلكي. انتهى. | radio voice: close mic, level, professional, a little warmth |
-| `71_02_muzn` | MUZN | She's not going to stop. | مش هتبطّل. | clipped, quick, alert |
-| `71_03_rami` | RAMI | Let her talk. | سيبها تتكلم. | flat, tired, low |
-| `71_04_anchor` | ANCHOR | The ship sails at dawn. If you're not on the quay, the berth goes to somebody else. | السفينة بتمشي الفجر. لو مش على الرصيف، المكان بيروح لحد تاني. | radio voice: close mic, level, professional, a little warmth |
-| `71_05_rami` | RAMI | Anchor. | أنكور. | flat, tired, low |
-| `71_06_anchor` | ANCHOR | Go ahead. Over. | اتفضل. انتهى. | radio voice: close mic, level, professional, a little warmth |
-| `71_07_rami` | RAMI | We're not coming. | إحنا مش جايين. | flat, tired, low |
-| `71_08_muzn` | MUZN | Rami. | رامي. | clipped, quick, alert |
-
-## Stage 72: The Way Out
-
-| key | speaker | line | caption (Arabic) | direction |
-|---|---|---|---|---|
-| `72_01_muzn` | MUZN | Cordon's a wall of cars and a wire. | الحاجز عربيات وسلك. | clipped, quick, alert |
-| `72_02_rami` | RAMI | And a gap. | وفيه فتحة. | flat, tired, low |
-| `72_03_muzn` | MUZN | Where. | فين. | clipped, quick, alert |
-| `72_04_rami` | RAMI | There. The bus. | هناك. الأتوبيس. | flat, tired, low |
-| `72_05_muzn` | MUZN | That's not a gap, that's a wall. | دي مش فتحة، دي حيطة. | clipped, quick, alert |
-| `72_06_rami` | RAMI | It's a gap. Move. | دي فتحة. اتحركي. | flat, tired, low |
-| `72_07_muzn` | MUZN | Rami. How many. | رامي. كام واحد. | clipped, quick, alert |
-| `72_08_rami` | RAMI | Twelve. Maybe. | اتناشر. يمكن. | flat, tired, low |
-
-## Stage 73: The Way Out
-
-| key | speaker | line | caption (Arabic) | direction |
-|---|---|---|---|---|
-| `73_01_muzn` | MUZN | Through. Go, go. | عدّينا. روح، روح. | clipped, quick, alert |
-| `73_02_rami` | RAMI | Up. On the bus. | فوق. على الأتوبيس. | flat, tired, low |
-| `73_03_muzn` | MUZN | Rami. The door. | رامي. الباب. | clipped, quick, alert |
-| `73_04_rami` | RAMI | I see it. | شايفه. | flat, tired, low |
-| `73_05_man` | MAN | Who's out there. | مين بره. | civilian, thin, frightened, fast |
-| `73_06_rami` | RAMI | Open it. | افتح. | flat, tired, low |
-| `73_07_man` | MAN | There's two of us. My sister can't run. | إحنا اتنين. أختي مش بتجري. | civilian, thin, frightened, fast |
-| `73_08_rami` | RAMI | Then she walks. Open it. | يبقى تمشي. افتح. | flat, tired, low |
-
-## Stage 81: The Culvert
-
-| key | speaker | line | caption (Arabic) | direction |
-|---|---|---|---|---|
-| `81_01_muzn` | MUZN | The road's the only way out and the road's the wrong way. | الطريق هو المخرج الوحيد والطريق هو الغلط. | clipped, quick, alert |
-| `81_02_rami` | RAMI | It's the way we came in. | هو الطريق اللي دخلنا منه. | flat, tired, low |
-| `81_03_man` | MAN | We can't go back. There's nothing back there. | مش هنرجع. مفيش حاجة هناك. | civilian, thin, frightened, fast |
-| `81_04_rami` | RAMI | There's nothing forward either, but forward is closer to the water. | ومفيش حاجة قدامنا كمان، بس قدامنا أقرب للماية. | flat, tired, low |
-| `81_05_man` | MAN | My sister needs to sit down. | أختي محتاجة تقعد. | civilian, thin, frightened, fast |
-| `81_06_muzn` | MUZN | Rami. The culvert. There's a light in it. | رامي. البربخ. في نور جواه. | clipped, quick, alert |
-| `81_07_rami` | RAMI | Then somebody's alive down there, and alive is what we need. | يبقى في حد عايش هناك، وإحنا محتاجين عايش. | flat, tired, low |
-
-## Stage 82: The Culvert
-
-| key | speaker | line | caption (Arabic) | direction |
-|---|---|---|---|---|
-| `82_01_muzn` | MUZN | It's wired shut. From the inside. | متسلّك من جوه. | clipped, quick, alert |
-| `82_02_rami` | RAMI | Then there's a man in there who did it himself. | يبقى في راجل جوه عملها بنفسه. | flat, tired, low |
-| `82_03_man` | MAN | Doctor? It's me. From the market. | دكتور؟ أنا. من السوق. | civilian, thin, frightened, fast |
-| `82_04_sarraf` | SARRAF | Go away. All of you, go away. | امشوا. كلكم، امشوا. | older man, dry and exhausted |
-| `82_05_rami` | RAMI | Doctor. We're not the convoy. | دكتور. إحنا مش القافلة. | flat, tired, low |
-| `82_06_sarraf` | SARRAF | That's what the convoy said. | ده نفس اللي القافلة قالته. | older man, dry and exhausted |
-| `82_07_muzn` | MUZN | Rami. The road behind us. | رامي. الطريق ورانا. | clipped, quick, alert |
-| `82_08_rami` | RAMI | Open it, or they'll open it for you. | افتح، وإلا هيفتحوه هما. | flat, tired, low |
-
-## Stage 83: The Culvert
-
-| key | speaker | line | caption (Arabic) | direction |
-|---|---|---|---|---|
-| `83_01_sarraf` | SARRAF | I can walk. I can't walk far. | أقدر أمشي. مش أقدر أمشي كتير. | older man, dry and exhausted |
-| `83_02_rami` | RAMI | Then you walk slow. | يبقى تمشي على مهلك. | flat, tired, low |
-| `83_03_muzn` | MUZN | Rami. He's got nothing. No water, no bag, nothing. | رامي. معاه ولا حاجة. مفيش ماية، مفيش شنطة، ولا حاجة. | clipped, quick, alert |
-| `83_04_sarraf` | SARRAF | They took everything. That's why I'm alive. | خدوا كل حاجة. عشان كده أنا عايش. | older man, dry and exhausted |
-| `83_05_rami` | RAMI | Who took it? | مين خدها؟ | flat, tired, low |
-| `83_06_sarraf` | SARRAF | The convoy. And they'll come back for the rest when they work out what they left. | القافلة. وهيرجعوا للباقي لما يعرفوا هما سابوا إيه. | older man, dry and exhausted |
-| `83_07_muzn` | MUZN | Where are we taking him. | هنوديه فين. | clipped, quick, alert |
-| `83_08_rami` | RAMI | Nowhere yet. | مش عارف. | flat, tired, low |
-| `83_09_rami` | RAMI | Anchor. Anchor, this is Rami. Do you read. Over. | أنكور. أنكور، أنا رامي. تسمعيني؟ انتهى. | flat, tired, low |
-| `83_10_anchor` | ANCHOR | Rami. I read you. Go ahead. Over. | رامي. سامعك. اتفضل. انتهى. | radio voice: close mic, level, professional, a little warmth |
-| `83_11_rami` | RAMI | I've got the doctor out of the wadi. The one your people have been looking for. You want him, my family stays on the ship and the people with me walk on. All of them. Over. | معايا الدكتور طالع من الوادي. اللي ناسكم بيدوروا عليه. عايزينه؟ عيلتي تفضل على السفينة والناس اللي معايا يركبوا معايا. كلهم. انتهى. | flat, tired, low |
-
 ## Stage 101: They're aboard
 
 | key | speaker | line | caption (Arabic) | direction |
@@ -394,27 +314,6 @@ gangway.
 | `106_07_anchor` | ANCHOR | I told him what I had to. He wants you off this ship and he wants it quiet. | قلتله اللي كان لازم أقوله. عايزك تنزل من السفينة وعايزها تبقى ساكتة. | radio voice: close mic, level, professional, a little warmth |
 | `106_08_rami` | RAMI | And the doctor stays. | والدكتور يفضل. | flat, tired, low |
 | `106_09_anchor` | ANCHOR | The doctor stays. The doctor was never the problem. Whatever you're going to do, do it now and say it out loud, because I have to write it down. | الدكتور يفضل. الدكتور عمره ما كان المشكلة. اللي هتعمله اعمله دلوقتي وقوله بصوت عالي، عشان أنا لازم أكتبه. | radio voice: close mic, level, professional, a little warmth |
-
-## Stage 111: The radio stays quiet
-
-| key | speaker | line | caption (Arabic) | direction |
-|---|---|---|---|---|
-| `111_01_muzn` | MUZN | Rami. The radio. | رامي. الراديو. | clipped, quick, alert |
-
-## Stage 112: The terms
-
-| key | speaker | line | caption (Arabic) | direction |
-|---|---|---|---|---|
-| `112_01_anchor` | ANCHOR | Rami. Do you read. Over. | رامي. تسمعني؟ انتهى. | radio voice: close mic, level, professional, a little warmth |
-| `112_02_rami` | RAMI | I read you. Over. | سامعك. انتهى. | flat, tired, low |
-| `112_03_anchor` | ANCHOR | Say your terms. Once, on the record. Over. | قول شروطك. مرة واحدة، على التسجيل. انتهى. | radio voice: close mic, level, professional, a little warmth |
-| `112_04_rami` | RAMI | My family stays on the ship. The two I'm bringing walk on with me. The doctor walks on with me. Then I find your cure. Over. | عيلتي تفضل على السفينة. الاتنين اللي معايا يركبوا معايا. الست تعيش. وبعدها أدور على الدوا بتاعكم. انتهى. | flat, tired, low |
-| `112_05_anchor` | ANCHOR | The doctor is not mine to promise. The rest I can do. Over. | الست مش في إيدي أوعد بيها. الباقي أقدر أعمله. انتهى. | radio voice: close mic, level, professional, a little warmth |
-| `112_06_rami` | RAMI | Then do the rest. I'll start walking. Over. | يبقى اعمل الباقي. أنا هبدأ أمشي. انتهى. | flat, tired, low |
-| `112_07_anchor` | ANCHOR | Done. Rami. Off the record. | اتعمل. رامي. بره التسجيل. | radio voice: close mic, level, professional, a little warmth |
-| `112_08_rami` | RAMI | Go ahead. | اتفضل. | flat, tired, low |
-| `112_09_anchor` | ANCHOR | You should have taken the berth. | كان المفروض تاخد المكان. | radio voice: close mic, level, professional, a little warmth |
-| `112_10_rami` | RAMI | No. | لأ. | flat, tired, low |
 
 ## Stage 121: ending A
 

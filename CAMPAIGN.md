@@ -37,22 +37,17 @@ not a second gun the player can spend. She argues, she is usually right about th
 wrong about the people, and she is alive at the end: in chapter six she carries the sample
 up to the cold room while he goes for his family.
 
-## The second path
+## One line, no fork
 
-He can refuse the deal at the end of chapter one. Path B owns two chapters of its own, then
-walks into the shared ones: 1, 7, 8, 4, 5, 6. Same six chapters as path A, and the same events
-from chapter four on.
+There is no second path. He is offered the deal at the end of chapter one, he reads the terms back
+on the radio and never says yes, and the story runs straight on: 1, 2, 3, 4, 5, 6. The chapter-one
+fork and its two chapters (the way out of the city, and the culvert with the two civilians) are gone
+by decision, because the only choice in the game is the ending and it is made in the last scene.
 
-The difference between the paths is who sets the terms. In path A they set them: his family
-keeps a berth and he works for it. In path B he fights his way out of the city with two
-civilians and the doctor out of the culvert, and then he comes back with his own price: my
-family and my people live, and then I find your cure. He walks into chapter four holding the
-leash, not wearing it, and every word ANCHOR says from there lands differently because of it.
-
-The branch is wired: `Campaign.SetPath(true)` saves one flag (`bl_story_path`), every chapter
-carries the id of the chapter after it in `next`, and chapter one is the only one that decides
-from the flag, which is why nothing in its dialogue has to say yes. Chapter eight's `next` is
-chapter four, so the two paths meet there without a scene.
+What that cost the story, so it is on the record: the deal is no longer something he can refuse, so
+the pressure on him comes from the radio and the clock rather than from a refusal. ANCHOR is the
+only voice that can hold a berth over him, and every chapter is now him walking toward the ship
+instead of a man who could have walked away.
 
 ## The radio call
 
@@ -109,27 +104,20 @@ the mechanic are the same asset: one voice, one radio, one audio system.
 | 61 | 6 The Ship | the metro (4) | Extract | rifle |
 | 62 | 6 The Ship | the metro (4) | Defend | SMG |
 | 63 | 6 The Ship | the metro (4) | Extract | pistol |
-| 71 | 7 The Way Out | the street (1) | Extract | rifle |
-| 72 | 7 The Way Out | the street (1) | Assault | rifle |
-| 73 | 7 The Way Out | the street (1) | Extract | rifle |
-| 81 | 8 The Culvert | the desert road (15) | Extract | rifle |
-| 82 | 8 The Culvert | the desert road (15) | Hold | rifle |
-| 83 | 8 The Culvert | the desert road (15) | Extract | rifle |
 
 ## The story data
 
 `Assets/Resources/Story/stages.json` holds the beats, keyed on the stage id. Each beat is a
 second, a speaker, an English line, and optionally an actor, an animator trigger and an object
-to switch on. All six chapters are written to the same depth here: 24 stages and 192 beats, and
+to switch on. All six chapters are written to the same depth here: 24 stages and 184 beats, and
 the six frame stages are in the same file with ids 101 to 106, so the cutscene layer can start
 one by id without asking the campaign where it is.
 Voice, actors and objects are empty strings on purpose: a beat with no actor still says its
 line, which is what lets the missions be walked before the assets exist.
 
 Speakers: `RAMI` (the player), `MUZN` (the companion), `ANCHOR` (the relief team on the
-radio), `SARRAF` (the doctor), `GARRISON` (the sergeant holding the dam, radio only), `MAN` (the
-man behind the door in path B). Nobody else speaks in the
-campaign. The doctor is the only new voice, and everything the player learns from chapter three
+radio), `SARRAF` (the doctor), `GARRISON` (the sergeant holding the dam, radio only). Nobody else
+speaks in the campaign. The doctor is the only new voice, and everything the player learns from chapter three
 comes out of him or out of chasing him.
 
 ## Who starts a stage
@@ -361,80 +349,6 @@ happening. The squad argues and gets things wrong. Rami answers less than he sho
 - **RAMI**: That's not what I asked for.  ·  ده مش اللي طلبته.
 - **ANCHOR**: No. It's what I've got.  ·  لأ. ده اللي عندي.
 
-### Path B, chapter 7: The Way Out
-
-**Stage 71: Get to the cordon** (extract; rifle)
-
-- **ANCHOR**: Rami. Answer the radio. Over.  ·  رامي. رد على اللاسلكي. انتهى.
-- **MUZN**: She's not going to stop.  ·  مش هتبطّل.
-- **RAMI**: Let her talk.  ·  سيبها تتكلم.
-- **ANCHOR**: The ship sails at dawn. If you're not on the quay, the berth goes to somebody else.  ·  السفينة بتمشي الفجر. لو مش على الرصيف، المكان بيروح لحد تاني.
-- **RAMI**: Anchor.  ·  أنكور.
-- **ANCHOR**: Go ahead. Over.  ·  اتفضل. انتهى.
-- **RAMI**: We're not coming.  ·  إحنا مش جايين.
-- **MUZN**: Rami.  ·  رامي.
-
-**Stage 72: Break the cordon** (assault; rifle)
-
-- **MUZN**: Cordon's a wall of cars and a wire.  ·  الحاجز عربيات وسلك.
-- **RAMI**: And a gap.  ·  وفيه فتحة.
-- **MUZN**: Where.  ·  فين.
-- **RAMI**: There. The bus.  ·  هناك. الأتوبيس.
-- **MUZN**: That's not a gap, that's a wall.  ·  دي مش فتحة، دي حيطة.
-- **RAMI**: It's a gap. Move.  ·  دي فتحة. اتحركي.
-- **MUZN**: Rami. How many.  ·  رامي. كام واحد.
-- **RAMI**: Twelve. Maybe.  ·  اتناشر. يمكن.
-
-**Stage 73: Get through the gap** (extract; rifle)
-
-- **MUZN**: Through. Go, go.  ·  عدّينا. روح، روح.
-- **RAMI**: Up. On the bus.  ·  فوق. على الأتوبيس.
-- **MUZN**: Rami. The door.  ·  رامي. الباب.
-- **RAMI**: I see it.  ·  شايفه.
-- **MAN**: Who's out there.  ·  مين بره.
-- **RAMI**: Open it.  ·  افتح.
-- **MAN**: There's two of us. My sister can't run.  ·  إحنا اتنين. أختي مش بتجري.
-- **RAMI**: Then she walks. Open it.  ·  يبقى تمشي. افتح.
-- *(silence, no answer)*
-
-### Path B, chapter 8: The Culvert
-
-**Stage 81: Get them down the road** (extract; rifle)
-
-- **MUZN**: The road's the only way out and the road's the wrong way.  ·  الطريق هو المخرج الوحيد والطريق هو الغلط.
-- **RAMI**: It's the way we came in.  ·  هو الطريق اللي دخلنا منه.
-- **MAN**: We can't go back. There's nothing back there.  ·  مش هنرجع. مفيش حاجة هناك.
-- **RAMI**: There's nothing forward either, but forward is closer to the water.  ·  ومفيش حاجة قدامنا كمان، بس قدامنا أقرب للماية.
-- **MAN**: My sister needs to sit down.  ·  أختي محتاجة تقعد.
-- **MUZN**: Rami. The culvert. There's a light in it.  ·  رامي. البربخ. في نور جواه.
-- **RAMI**: Then somebody's alive down there, and alive is what we need.  ·  يبقى في حد عايش هناك، وإحنا محتاجين عايش.
-- *(silence, no answer)*
-
-**Stage 82: Hold the culvert while it opens** (hold, 45s, 8m; rifle)
-
-- **MUZN**: It's wired shut. From the inside.  ·  متسلّك من جوه.
-- **RAMI**: Then there's a man in there who did it himself.  ·  يبقى في راجل جوه عملها بنفسه.
-- **MAN**: Doctor? It's me. From the market.  ·  دكتور؟ أنا. من السوق.
-- **SARRAF**: Go away. All of you, go away.  ·  امشوا. كلكم، امشوا.
-- **RAMI**: Doctor. We're not the convoy.  ·  دكتور. إحنا مش القافلة.
-- **SARRAF**: That's what the convoy said.  ·  ده نفس اللي القافلة قالته.
-- **MUZN**: Rami. The road behind us.  ·  رامي. الطريق ورانا.
-- **RAMI**: Open it, or they'll open it for you.  ·  افتح، وإلا هيفتحوه هما.
-
-**Stage 83: Get him out, then make the call** (extract; rifle)
-
-- **SARRAF**: I can walk. I can't walk far.  ·  أقدر أمشي. مش أقدر أمشي كتير.
-- **RAMI**: Then you walk slow.  ·  يبقى تمشي على مهلك.
-- **MUZN**: Rami. He's got nothing. No water, no bag, nothing.  ·  رامي. معاه ولا حاجة. مفيش ماية، مفيش شنطة، ولا حاجة.
-- **SARRAF**: They took everything. That's why I'm alive.  ·  خدوا كل حاجة. عشان كده أنا عايش.
-- **RAMI**: Who took it?  ·  مين خدها؟
-- **SARRAF**: The convoy. And they'll come back for the rest when they work out what they left.  ·  القافلة. وهيرجعوا للباقي لما يعرفوا هما سابوا إيه.
-- **MUZN**: Where are we taking him.  ·  هنوديه فين.
-- **RAMI**: Nowhere yet.  ·  مش عارف.
-- **RAMI**: Anchor. Anchor, this is Rami. Do you read. Over.  ·  أنكور. أنكور، أنا رامي. تسمعيني؟ انتهى.
-- **ANCHOR**: Rami. I read you. Go ahead. Over.  ·  رامي. سامعك. اتفضل. انتهى.
-- **RAMI**: I've got the doctor out of the wadi. The one your people have been looking for. You want him, my family stays on the ship and the people with me walk on. All of them. Over.  ·  معايا الدكتور طالع من الوادي. اللي ناسكم بيدوروا عليه. عايزينه؟ عيلتي تفضل على السفينة والناس اللي معايا يركبوا معايا. كلهم. انتهى.
-
 ## The frame: the cab
 
 Six stages, ids 101 to 106, one after each chapter. Same schema as the missions, so the cutscene
@@ -490,30 +404,11 @@ voice is ANCHOR's. `FRAME.md` has the scene description; this is the data it pla
 - **RAMI**: Write what happened.  ·  اكتب اللي حصل.
 - **ANCHOR**: I write what gets the doctor on the ship. Those were the same sentence until tonight.  ·  أنا بكتب اللي يوصّل الدكتور للسفينة. الجملتين كانوا نفس الجملة لحد الليلة.
 
-**Stage 111: The radio stays quiet** (20s)
-
-- **MUZN**: Rami. The radio.  ·  رامي. الراديو.
-- ****:   ·  
-
-**Stage 112: The terms** (40s)
-
-- **ANCHOR**: Rami. Do you read. Over.  ·  رامي. تسمعني؟ انتهى.
-- **RAMI**: I read you. Over.  ·  سامعك. انتهى.
-- **ANCHOR**: Say your terms. Once, on the record. Over.  ·  قول شروطك. مرة واحدة، على التسجيل. انتهى.
-- **RAMI**: My family stays on the ship. The two I'm bringing walk on with me. The doctor walks on with me. Then I find your cure. Over.  ·  عيلتي تفضل على السفينة. الاتنين اللي معايا يركبوا معايا. الست تعيش. وبعدها أدور على الدوا بتاعكم. انتهى.
-- **ANCHOR**: The doctor is not mine to promise. The rest I can do. Over.  ·  الست مش في إيدي أوعد بيها. الباقي أقدر أعمله. انتهى.
-- **RAMI**: Then do the rest. I'll start walking. Over.  ·  يبقى اعمل الباقي. أنا هبدأ أمشي. انتهى.
-- **ANCHOR**: Done. Rami. Off the record.  ·  اتعمل. رامي. بره التسجيل.
-- **RAMI**: Go ahead.  ·  اتفضل.
-- **ANCHOR**: You should have taken the berth.  ·  كان المفروض تاخد المكان.
-- **RAMI**: No.  ·  لأ.
-
 **Stage 106: The gangway** (60s)
 
 - **ANCHOR**: The doctor's in the cold room. The captain signed for him himself.  ·  الدكتور في الأوضة الباردة. القبطان وقّع عليه بنفسه.
 - **RAMI**: And my family?  ·  وعيلتي؟
 - **ANCHOR**: On the deck. Your wife's been standing at the rail since the lights came on.  ·  على السطح. مراتك واقفة على السور من ساعة ما النور نور.
-  - path B: On the deck. Your wife, and the two you brought up with you.  ·  على السطح. مراتك والاتنين اللي طلعت بيهم.
 - **RAMI**: There's a man at the gangway with a list.  ·  في راجل على السلم معاه ورقة.
 - **ANCHOR**: There is. You're not on it, and the ramp goes up in a minute.  ·  أيوه. وإنت مش عليها، والسلم بيتشال بعد دقيقة.
 - **RAMI**: You told him about the bite.  ·  إنت قلتيله على العضة.
@@ -549,7 +444,7 @@ How it is wired, end to end:
 3. The answer goes to `EpilogueChoice.Choose(n)`, which saves `bl_epilogue_choice`, and then to
    `EpilogueChoice.PlayChosen()`, which plays that ending's shots.
 4. `bl_epilogue_choice` is the only thing the ending depends on. No counter, no kill count, no
-   path flag: path A and path B reach the same question.
+   branch flag: there is one line through the campaign and one question at the end of it.
 
 ## The language
 
@@ -580,7 +475,6 @@ Anything built on the assumption that the Arabic line is the spoken one is provi
    lines are recorded. Four voices cover the whole campaign.
 4. The radio call. It is specified above and not built: it needs a call button, a delay, a
    noise cost and a per-chapter counter.
-5. The frame. `FRAME.md` has it: the cab, the radio, one voice, and eight stages: six on
-   path A, 111 and 112 on path B, and one beat of 106 that says different words on each.
+5. The frame. `FRAME.md` has it: the cab, the radio, one voice, and six stages, 101 to 106.
 6. The voice for the three endings. Twelve lines, keys 121 to 123, in `VOICE_SHEET.md` with the rest.
    The endings' scenes exist and play with subtitles until the lines are recorded.

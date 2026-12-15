@@ -24,7 +24,6 @@ DIRECTION = {
     "ANCHOR": "radio voice: close mic, level, professional, a little warmth. No room, no distance, no shouting.",
     "SARRAF": "older man, dry and exhausted. He speaks in facts, not sentences, and he has stopped being polite.",
     "GARRISON": "older sergeant on a radio: slow, stubborn, tired. He is not impressed by anybody.",
-    "MAN": "civilian, thin, frightened, fast. He talks over people and then stops.",
 }
 
 # the three endings are their own scenes, keyed A, B and C; the stage number is theirs for the
@@ -101,8 +100,8 @@ def main():
           "column is the caption the player reads under it.", "",
           "`voiceKey` is the file name under `Assets/Resources/Story/Voice/`, without the extension:",
           "the story director and the cutscene player both load it from there.", "",
-          "Six speakers, one voice each. ANCHOR and GARRISON are always on a radio and never in the",
-          "room. There are no crowd lines and no lines for anybody outside the six.", "",
+          "Five speakers, one voice each. ANCHOR and GARRISON are always on a radio and never in the",
+          "room. There are no crowd lines and no lines for anybody outside the five.", "",
           "Stages 121, 122 and 123 are the three endings, keyed A, B and C in `epilogue.json`. The",
           "player hears exactly one of them, at the end, and which one is their own answer at the",
           "gangway.", ""]

@@ -68,8 +68,9 @@ public static class Campaign
     // already running, and the deal is delivered by the radio mid-run rather than by a scene. He does
     // not see his family until the story is over.
     //
-    // The stage id is derived, not stored: chapter_0c, sub-stage n is stageId c*10 + n, so chapter
-    // one is 11/12/13 and chapter six is 61/62/63. That is the number the story data in
+    // Six chapters, one line, no fork: chapter one runs into chapter two and chapter six ends the
+    // story. The stage id is derived, not stored: chapter_0c, sub-stage n is stageId c*10 + n, so
+    // chapter one is 11/12/13 and chapter six is 61/62/63. That is the number the story data in
     // Resources/Story/stages.json is keyed on, and FpsGame.Story starts the matching stage when the
     // campaign moves into a sub-stage.
     //
@@ -86,13 +87,13 @@ public static class Campaign
         // These three sub-stages sit on the map's own anchors rather than on invented coordinates:
         // A2_TICKET_HALL, A3_PLATFORM, A5_SIGNAL_ROOM. The map runs along Z and an extract stage tests
         // the player's X against a line, so "reach" is a short hold on the anchor here.
-        new Chapter { id = "chapter_01", title = "The Run", map = 14, stages = new[] {
+        new Chapter { id = "chapter_01", title = "The Run", map = 14, next = "chapter_02", stages = new[] {
             S("1", "Get down to the ticket hall",   Scenario.Hold,   0, holdSeconds: 6f, radius: 6f, anchor: "A2_TICKET_HALL"),
             S("2", "Hold the platform",            Scenario.Defend, 0, waves: 2, anchor: "A3_PLATFORM"),
             S("3", "Reach the signal room",         Scenario.Hold,   0, holdSeconds: 10f, radius: 6f, anchor: "A5_SIGNAL_ROOM"),
         }},
         // 2. The road out. The checkpoint nobody came back through, the gate, the relay.
-        new Chapter { id = "chapter_02", title = "The Road to Fajr Base", map = 10, stages = new[] {
+        new Chapter { id = "chapter_02", title = "The Road to Fajr Base", map = 10, next = "chapter_03", stages = new[] {
             S("1", "Open the checkpoint gate",                     Scenario.Extract, 0),
             S("2", "Hold the gate",                         Scenario.Hold,    3, holdSeconds: 40f, radius: 9f),
             S("3", "Get to the relay",                             Scenario.Extract, 0),
@@ -104,19 +105,19 @@ public static class Campaign
         // The culvert is the map's own anchor, A2_CULVERT. The climb out is a plain extract: the map's
         // far waypoint is the ridge lip (A5_OVERWATCH at x 180) and the player starts at x -150, so the
         // far end of the walkable box is the ridge without a coordinate written here.
-        new Chapter { id = "chapter_03", title = "Wadi al-Ramad", map = 15, stages = new[] {
+        new Chapter { id = "chapter_03", title = "Wadi al-Ramad", map = 15, next = "chapter_04", stages = new[] {
             S("1", "Find the culvert",                        Scenario.Hold,    0, holdSeconds: 8f, radius: 6f, anchor: "A2_CULVERT"),
             S("2", "Hold the culvert mouth",                  Scenario.Hold,    0, holdSeconds: 45f, radius: 8f, anchor: "A2_CULVERT"),
             S("3", "Get him to the ridge",                    Scenario.Extract, 0),
         }},
         // 4. The town that went quiet on purpose. Why she did not turn, in a dead doctor's writing.
-        new Chapter { id = "chapter_04", title = "Sarmad", map = 11, stages = new[] {
+        new Chapter { id = "chapter_04", title = "Sarmad", map = 11, next = "chapter_05", stages = new[] {
             S("1", "Get into the clinic",                          Scenario.Extract, 0),
             S("2", "Hold the clinic",                        Scenario.Defend,  3, waves: 2),
             S("3", "Get out before the town wakes",                Scenario.Extract, 0),
         }},
         // 5. The pump station under the dam. The sample, and a garrison nobody relieved.
-        new Chapter { id = "chapter_05", title = "The Dam", map = 8, stages = new[] {
+        new Chapter { id = "chapter_05", title = "The Dam", map = 8, next = "chapter_06", stages = new[] {
             S("1", "Reach the pump room",                          Scenario.Extract, 0),
             S("2", "Hold the pump room",                     Scenario.Hold,    0, holdSeconds: 50f, radius: 9f),
             S("3", "Get to the bridge",                            Scenario.Extract, 0),
@@ -127,26 +128,6 @@ public static class Campaign
             S("2", "Hold the corridor",                      Scenario.Defend,  2, waves: 2),
             S("3", "Get to the deck",                              Scenario.Extract, 1),
         }},
-        // PATH B: he refuses the deal and stays. Two chapters of his own, then back in at chapter four.
-        // They sit after chapter six in the table because the table is not the play order any more: the
-        // play order is the `next` on each chapter, and chapter one decides it from the saved path.
-        //
-        // 7. He refuses and fights his way out of the city. Moving, not sheltering: the cordon, the
-        // gap in it, and the two civilians behind a chained door on the other side.
-        new Chapter { id = "chapter_07", title = "The Way Out", map = 1, next = "chapter_08", stages = new[] {
-            S("1", "Get to the cordon",                            Scenario.Extract, 0),
-            S("2", "Break the cordon",                             Scenario.Assault, 0, kills: 12),
-            S("3", "Get through the gap",                          Scenario.Extract, 0),
-        }},
-        // 8. The people he picks up on the way out, the only locked house on the street, and the call he
-        // makes with his own terms: her life for his family's and his people's.
-        // 8. Path B's version of reaching the doctor: the same wadi map and the same culvert, but he
-        // arrives with two civilians instead of alone, and the chapter ends on the call he makes.
-        new Chapter { id = "chapter_08", title = "The Culvert", map = 15, next = "chapter_04", stages = new[] {
-            S("1", "Get them down the road",                       Scenario.Extract, 0),
-            S("2", "Hold the culvert while it opens",         Scenario.Hold,    0, holdSeconds: 45f, radius: 8f, anchor: "A2_CULVERT"),
-            S("3", "Get him out, then make the call",              Scenario.Extract, 0),
-        }},
     };
 
     // where the campaign has got to. Stored, because a chapter transition reloads the scene onto the
@@ -154,21 +135,9 @@ public static class Campaign
     public const string PrefChapter = "bl_campaign_ch";
     public static int Resume = -1;
 
-    // Which path he took at the end of chapter one. 0, the default, is the deal: his family keeps the
-    // berth and he works for it. 1 is the refusal: he stays, they sail, and the story is about the
-    // people around him instead. One number, saved, read once when chapter one ends.
-    public const string PrefPath = "bl_story_path";
-    public static bool PathB { get { return PlayerPrefs.GetInt(PrefPath, 0) == 1; } }
-
-    // The decision itself. Whatever asks the question calls this once, at the end of chapter one, and
-    // the next chapter is picked from it. Nothing in chapter one's own lines answers it: he reads the
-    // terms back on the radio and never says yes.
-    public static void SetPath(bool refuse)
-    {
-        PlayerPrefs.SetInt(PrefPath, refuse ? 1 : 0);
-        PlayerPrefs.Save();
-        Debug.Log("CAMPAIGN: the deal at the end of chapter one: " + (refuse ? "refused, path B" : "taken, path A"));
-    }
+    // There is one line through the campaign. The chapter-one fork (refuse the deal and take two
+    // chapters of his own) is gone by decision: the only choice in the game is the ending, and it is
+    // made in the last scene. Nothing here remembers a branch, because there is no branch to remember.
 
     public static bool Running { get; private set; }
     public static int Index { get; private set; }        // which chapter
@@ -245,12 +214,11 @@ public static class Campaign
         return next;
     }
 
-    // Which chapter follows the one that just ended. Chapter one is the branch: refusing the deal sends
-    // him into path B's own two chapters instead of the road, and path B comes back in at chapter four.
-    // Every other chapter says it outright in `next`, and an empty one ends the story.
+    // Which chapter follows the one that just ended: the chapter says it in `next`, and an empty one
+    // ends the story. There is no branch left to decide it.
     static int NextIndex()
     {
-        string id = Active.id == "chapter_01" ? (PathB ? "chapter_07" : "chapter_02") : Active.next;
+        string id = Active.next;
         if (string.IsNullOrEmpty(id)) return -1;
         for (int i = 0; i < All.Length; i++) if (All[i].id == id) return i;
         Debug.LogWarning("CAMPAIGN: " + Active.id + " points at " + id + ", which is not a chapter");

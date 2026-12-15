@@ -72,27 +72,10 @@ There is no frame scene before chapter one: the game opens with him already runn
 - RAMI: "Write what happened."  ·  اكتب اللي حصل.
 - ANCHOR: "I write what gets the doctor on the ship. Those were the same sentence until tonight."  ·  أنا بكتب اللي يوصّل الدكتور للسفينة. الجملتين كانوا نفس الجملة لحد الليلة.
 
-**Stage 111: The radio stays quiet, 20s.**
-- MUZN: "Rami. The radio."  ·  رامي. الراديو.
-- *(silence, no answer)*
-
-**Stage 112: The terms, 40s.**
-- ANCHOR: "Rami. Do you read. Over."  ·  رامي. تسمعني؟ انتهى.
-- RAMI: "I read you. Over."  ·  سامعك. انتهى.
-- ANCHOR: "Say your terms. Once, on the record. Over."  ·  قول شروطك. مرة واحدة، على التسجيل. انتهى.
-- RAMI: "My family stays on the ship. The two I'm bringing walk on with me. The doctor walks on with me. Then I find your cure. Over."  ·  عيلتي تفضل على السفينة. الاتنين اللي معايا يركبوا معايا. الست تعيش. وبعدها أدور على الدوا بتاعكم. انتهى.
-- ANCHOR: "The doctor is not mine to promise. The rest I can do. Over."  ·  الست مش في إيدي أوعد بيها. الباقي أقدر أعمله. انتهى.
-- RAMI: "Then do the rest. I'll start walking. Over."  ·  يبقى اعمل الباقي. أنا هبدأ أمشي. انتهى.
-- ANCHOR: "Done. Rami. Off the record."  ·  اتعمل. رامي. بره التسجيل.
-- RAMI: "Go ahead."  ·  اتفضل.
-- ANCHOR: "You should have taken the berth."  ·  كان المفروض تاخد المكان.
-- RAMI: "No."  ·  لأ.
-
 **Stage 106: The gangway, 60s.**
 - ANCHOR: "The doctor's in the cold room. The captain signed for him himself."  ·  الدكتور في الأوضة الباردة. القبطان وقّع عليه بنفسه.
 - RAMI: "And my family?"  ·  وعيلتي؟
 - ANCHOR: "On the deck. Your wife's been standing at the rail since the lights came on."  ·  على السطح. مراتك واقفة على السور من ساعة ما النور نور.
-  - path B: "On the deck. Your wife, and the two you brought up with you."  ·  على السطح. مراتك والاتنين اللي طلعت بيهم.
 - RAMI: "There's a man at the gangway with a list."  ·  في راجل على السلم معاه ورقة.
 - ANCHOR: "There is. You're not on it, and the ramp goes up in a minute."  ·  أيوه. وإنت مش عليها، والسلم بيتشال بعد دقيقة.
 - RAMI: "You told him about the bite."  ·  إنت قلتيله على العضة.
@@ -103,9 +86,6 @@ There is no frame scene before chapter one: the game opens with him already runn
   - "I'll get off the ship. Let them sail."  ·  هنزل من السفينة. خليهم يسافروا.
   - "I'm coming up, and I'll say it on the ship's channel."  ·  أنا طالع، وهقولها على قناة السفينة.
   - "I'm coming up. Say nothing about the bite."  ·  أنا طالع. ومتقوليش حاجة عن العضة.
-
-There is no cab scene after chapter seven on path B. He is moving, not sitting, and the absence is
-the point.
 
 ## The end states
 
@@ -133,7 +113,5 @@ four lines each.
 - Deterministic: absolute seconds on one camera in one place, so the capture pass gets the same
   frames every run.
 
-The stage ids are 101 to 106 for path A and 111, 112 for path B. The shared scenes fork on one beat
-only (106 beat 3, `lineEnB` / `lineArB`), because on path B he comes up the ramp with the two
-civilians he brought out of the city and not alone. The ending is not a fork of the path: whichever
-way he got here, the same three answers are on the screen at the end.
+The stage ids are 101 to 106: one after each of the six chapters. Nothing forks. The ending is the
+only decision in the game, and it is asked in the last of these six scenes.

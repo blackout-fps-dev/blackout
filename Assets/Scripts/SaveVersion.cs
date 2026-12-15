@@ -12,11 +12,12 @@ public static class SaveVersion
     public const string Key = "bl_save_v";
     // 1 = the Alexandria story (six chapters, three stages each). 2 = the military campaign.
     // 3 = the outbreak: a former soldier, his family, one companion, and the radio.
-    public const int Current = 3;
+    // 4 = one line: the chapter-one fork is gone, so a save that remembers a branch starts fresh.
+    public const int Current = 4;
 
     static readonly string[] StoryKeys = {
         Campaign.PrefChapter,                                 // "bl_campaign_ch": the open chapter
-        Campaign.PrefPath,                                    // "bl_story_path": which branch he took
+        "bl_story_path",                                      // the retired branch flag: deleted, never written again
         FpsGame.PrefStoryStage, FpsGame.PrefStoryBeat, FpsGame.PrefStorySec,   // the director's checkpoint
         "bl_intro_seen",                                      // the intro's content changes with the story
         "bl_weapon",                                          // the campaign's starting weapon
