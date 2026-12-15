@@ -463,7 +463,10 @@ public static class MetroGrade
         // came out neutral grey - the surfaces are grey textures and the grade without the LUT adds no
         // colour of its own - so it goes back to nearly full strength and the walls' own palette tints
         // ride on top of it.
-        float contrib = FpsGame.DayLight ? 0.85f : 0.85f;
+        // TEST: the LUT off entirely. The walls carry a tinted texture and the frame still measures
+        // neutral, and the LUT is the only thing between the lit surfaces and the screen, so this run
+        // answers whether the table is what is pulling the colour out.
+        float contrib = 0f;
         cg.ldrLutContribution.Override(contrib);
         LutNote = "lut MetroDarkWarmLean " + lut.width + "x" + lut.height + " -> ldrLut, width==height^2 "
                 + (lut.width == lut.height * lut.height) + ", contribution " + contrib;
