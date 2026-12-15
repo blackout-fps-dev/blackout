@@ -1093,7 +1093,20 @@ public static class ShotCapture
     static IEnumerator VideoPass(Vector3 st, float yaw0)
     {
         const int FPS = 30;
-        const int SECONDS = 60;
+        // HOW LONG THE CONTINUOUS PASS RUNS. Sixty seconds is 1800 frames and, with the editor now
+        // opening a real window under xvfb, that is what pushed the capture past the job timeout.
+        // BLACKOUT_WALK_SECONDS trims it for the passes that do not need motion (the loadout still is
+        // one frame): 0 skips the pass entirely, and the loadout still at the end of the run still
+        // happens. Anything the caller asks for is clamped to 0..60.
+        int SECONDS = 60;
+        var secEnv = System.Environment.GetEnvironmentVariable("BLACKOUT_WALK_SECONDS");
+        if (!string.IsNullOrEmpty(secEnv) && int.TryParse(secEnv, out var secWanted))
+            SECONDS = Mathf.Clamp(secWanted, 0, 60);
+        if (SECONDS == 0)
+        {
+            Debug.Log("SHOTS: video pass skipped, BLACKOUT_WALK_SECONDS=0");
+            yield break;
+        }
         Directory.CreateDirectory("Shots/vid");
         game.CapWeapon(0);
         game.CapPose(st, yaw0, 0f, 0f);

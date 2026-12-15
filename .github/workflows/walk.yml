@@ -15,6 +15,10 @@ on:
         description: 'map to film: a name in Maps.All, e.g. METRO or ALEX_RAML'
         default: METRO
         type: string
+      seconds:
+        description: 'seconds of continuous video; 0 skips the pass entirely (the loadout still runs)'
+        default: '60'
+        type: string
 
 concurrency:
   group: walk-${{ github.ref }}
@@ -54,13 +58,14 @@ jobs:
           # the station map: METRO is the only station that exists in code, and it is the map the station
           # chapter is written around. Raml Station itself is still being built by the graphics team.
           BLACKOUT_CAPTURE_MAP: ${{ inputs.map || 'METRO' }}
+          BLACKOUT_WALK_SECONDS: ${{ inputs.seconds || '60' }}
           BLACKOUT_WALK: "1"
           BLACKOUT_LOADOUT: "1"
         run: |
           docker run --rm --user root \
             -v "$PWD:/project" -w /project \
             -e UNITY_EMAIL -e UNITY_PASSWORD -e BLACKOUT_WALK -e BLACKOUT_CAPTURE_MAP \
-            -e BLACKOUT_LOADOUT \
+            -e BLACKOUT_LOADOUT -e BLACKOUT_WALK_SECONDS \
             -e LIBGL_ALWAYS_SOFTWARE=1 -e GALLIUM_DRIVER=llvmpipe \
             "$IMAGE" bash -lc '
               set -o pipefail
