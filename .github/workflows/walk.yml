@@ -99,7 +99,13 @@ jobs:
               grep -aE "^HANDS: editor model|^HANDS: clip|^CINEMACHECK" /project/Builds/hands.log | head -40 || true
               if grep -qa "editor model NULL" /project/Builds/hands.log; then echo "HANDS STILL NULL - the capture will have no viewmodel"; fi
 
-              xvfb-run -a -s "-screen 0 1600x900x24" /opt/unity/Editor/Unity -batchmode \
+              # NO -batchmode ON THE CAPTURE LAUNCH. The loadout screen is IMGUI, and both screenshot
+              # paths come back empty in a batchmode editor: CaptureScreenshot's deferred write is
+              # dropped and CaptureScreenshotAsTexture hands back nothing, because batchmode has no
+              # backbuffer to read. Under xvfb the editor can open a real window, and then the
+              # backbuffer the loadout grid is drawn into exists. The pass still quits itself through
+              # EditorApplication.Exit, and the import launch above stays in batchmode.
+              xvfb-run -a -s "-screen 0 1600x900x24" /opt/unity/Editor/Unity \
                 -projectPath /project -executeMethod ShotCapture.Run -force-glcore \
                 -logFile /dev/stdout 2>&1 | python3 ci/tools/redact_log.py - - | tee /project/Builds/walk.log | tail -200 || echo "WALK UNITY EXIT $?"
               echo "===== SHOTS ====="
