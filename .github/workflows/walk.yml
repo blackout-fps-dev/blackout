@@ -10,6 +10,11 @@ name: walk
 
 on:
   workflow_dispatch:
+    inputs:
+      map:
+        description: 'map to film: a name in Maps.All, e.g. METRO or ALEX_RAML'
+        default: METRO
+        type: string
   push:
     branches: [anim-v1]
     paths:
@@ -53,7 +58,7 @@ jobs:
         env:
           # the station map: METRO is the only station that exists in code, and it is the map the station
           # chapter is written around. Raml Station itself is still being built by the graphics team.
-          BLACKOUT_CAPTURE_MAP: METRO
+          BLACKOUT_CAPTURE_MAP: ${{ inputs.map || 'METRO' }}
           BLACKOUT_WALK: "1"
           BLACKOUT_LOADOUT: "1"
         run: |
