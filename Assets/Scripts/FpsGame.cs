@@ -1797,6 +1797,14 @@ public partial class FpsGame : MonoBehaviour
                 if (fpArms != null)
                 {
                     fpArms.DriveFromGame = true;
+                    // 15 Dec 2026: THE LAB'S TEST ROOM WAS IN THE GAME. FPArmsRig.TestScene defaults to true,
+                    // and true means BuildNow() builds its own ten by six metre street - two flat walls, a
+                    // road, a car, a doorway - around the player camera, plus two directional lights of its
+                    // own. The real map was behind it, so every frame was the lab: the walls were grey card
+                    // because the lab's walls are grey card, and no texture, colour or sky on the game's map
+                    // could ever show. False builds the arms and the weapon and nothing else, which is what
+                    // this path wants: the game's own map, the game's own lights.
+                    fpArms.TestScene = false;
                     if (armRoot != null) armRoot.gameObject.SetActive(false);
                     if (weapon != null)
                         foreach (var r in weapon.GetComponentsInChildren<Renderer>(true))
