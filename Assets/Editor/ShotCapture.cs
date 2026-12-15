@@ -1005,8 +1005,48 @@ public static class ShotCapture
         game.CapInput(false, false, 0f, false);
         Debug.Log("SHOTS: walk wrote " + written + " frames at " + FPS + " fps on " + Level.Name);
         WhoIsDrawn(cam);
+        ChromaReport(cam);
 
-        // WHAT IS ACTUALLY IN FRONT OF THE CAMERA. The walls were being given a colour and a texture that
+        // THE COLOUR, MEASURED IN THE ENGINE SO THE RUN REPORTS IT ITSELF. A run costs CI minutes, and a
+    // number read from the frame afterwards costs another turn; this reads the frame it just drew and
+    // prints how much colour is in it, which is the one thing every colour change so far had to be
+    // judged on from outside.
+    static void ChromaReport(Camera cam)
+    {
+        if (cam == null) return;
+        int w = 640, h = 360;
+        var rt = RenderTexture.GetTemporary(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        var was = cam.targetTexture;
+        cam.targetTexture = rt;
+        cam.Render();
+        cam.targetTexture = was;
+        var prev = RenderTexture.active;
+        RenderTexture.active = rt;
+        var tex = new Texture2D(w, h, TextureFormat.RGB24, false, false);
+        tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+        tex.Apply();
+        RenderTexture.active = prev;
+        RenderTexture.ReleaseTemporary(rt);
+
+        var px = tex.GetPixels();
+        double sum = 0, chroma = 0, lum = 0; int n = px.Length;
+        double bandSum = 0; int bandN = 0;
+        for (int i = 0; i < n; i++)
+        {
+            Color c = px[i];
+            float mx = Mathf.Max(c.r, Mathf.Max(c.g, c.b)), mn = Mathf.Min(c.r, Mathf.Min(c.g, c.b));
+            float l = (c.r + c.g + c.b) / 3f;
+            sum += mx - mn; lum += l;
+            if (l > 0.35f && l < 0.75f) { bandSum += mx - mn; bandN++; }
+        }
+        chroma = sum / n * 255.0; lum = lum / n * 255.0;
+        double band = bandN > 0 ? bandSum / bandN * 255.0 : -1;
+        Debug.Log("CHROMA: mean " + chroma.ToString("F1") + " of 255, luminance " + lum.ToString("F1")
+                  + ", mid-band chroma " + band.ToString("F1") + " (" + bandN + " px of " + n + ")");
+        UnityEngine.Object.DestroyImmediate(tex);
+    }
+
+    // WHAT IS ACTUALLY IN FRONT OF THE CAMERA. The walls were being given a colour and a texture that
     // never reached the frame, so instead of another attempt at colouring, this prints the material, its
     // texture and its colour for the face at the centre of the shot, and the materials that cover the most
     // renderers in the scene. One line per fact, in the log, at the moment the frame is taken.
