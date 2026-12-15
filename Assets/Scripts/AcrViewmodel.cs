@@ -132,12 +132,31 @@ public class AcrViewmodel : MonoBehaviour
         // "arms_arms" and disabled that single renderer; the pictures came back with the pack's arm floating
         // in the frame AND the shipped hand still on the grip, which means that lookup found nothing. The
         // mesh names on this weapon are not the names the earlier model used.
+        // BY BONES, NOT BY NAME. The hand that Mohamed still sees as a white lump at the grip belongs to a
+        // renderer whose mesh is not called anything with "arm" in it, so a name match kept missing it. A
+        // renderer is the weapon's own arm if its mesh name says so OR if the skeleton it is skinned to has
+        // a hand, forearm, upper arm or wrist bone in it.
         var armRenderers = new System.Collections.Generic.List<Renderer>();
+        var keptNames = new System.Text.StringBuilder();
         foreach (var r in Model.GetComponentsInChildren<Renderer>(true))
         {
             string meshName = r is SkinnedMeshRenderer sk && sk.sharedMesh != null ? sk.sharedMesh.name.ToLowerInvariant()
                             : r.name.ToLowerInvariant();
-            if (meshName.Contains("arm")) armRenderers.Add(r);
+            bool isArm = meshName.Contains("arm") || meshName.Contains("hand") || meshName.Contains("glove")
+                         || meshName.Contains("sleeve");
+            var skinned = r as SkinnedMeshRenderer;
+            if (!isArm && skinned != null && skinned.bones != null)
+            {
+                foreach (var b in skinned.bones)
+                {
+                    if (b == null) continue;
+                    string bn = b.name.ToLowerInvariant();
+                    if (bn.Contains("hand") || bn.Contains("forearm") || bn.Contains("uparm") || bn.Contains("arm_"))
+                    { isArm = true; break; }
+                }
+            }
+            if (isArm) armRenderers.Add(r);
+            else if (keptNames.Length < 200) keptNames.Append(meshName).Append(' ');
         }
         var smr = armRenderers.Count > 0 ? armRenderers[0] as SkinnedMeshRenderer : null;
         if (string.IsNullOrEmpty(resourcePath))
@@ -173,7 +192,9 @@ public class AcrViewmodel : MonoBehaviour
         foreach (var c in gripClips)
         {
             string cn = c != null ? c.name.ToLowerInvariant() : "";
-            if (cn.Contains("idle") || cn.Contains("gun") || cn.Contains("hold") || cn.Contains("aim")) { grip = c; break; }
+            if (cn.Contains("broken") || cn.Contains("fire") || cn.Contains("reload") || cn.Contains("run") || cn.Contains("walk")) continue;
+            if (cn.Contains("idle") || cn.Contains("hold") || cn.Contains("aim")) { grip = c; break; }
+            if (grip == null && cn.Contains("gun")) grip = c;
         }
         if (grip != null)
         {
@@ -249,7 +270,7 @@ public class AcrViewmodel : MonoBehaviour
         swapRoot.position += acrR.position - packR.position;
         return "pack " + resourcePath + " mounted, " + posed + ", scale " + k.ToString("F3")
                + ", heights weapon " + acrH.ToString("F3") + " pack " + packH.ToString("F3")
-               + ", weapon hands " + acrR.name + "/" + acrL.name + ", hidden renderers " + armRenderers.Count + ", bones r=" + packR.name + " l=" + packL.name + ", texture " + (packTex != null ? texName : "none, glove colour");
+               + ", weapon hands " + acrR.name + "/" + acrL.name + ", hidden renderers " + armRenderers.Count + " still drawn: " + keptNames + ", bones r=" + packR.name + " l=" + packL.name + ", texture " + (packTex != null ? texName : "none, glove colour");
     }
 
     public bool BuildNow(Transform eye)
