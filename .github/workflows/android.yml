@@ -7,8 +7,6 @@ name: android
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main, anim-v1]
 
 concurrency:
   group: android-${{ github.ref }}
