@@ -4,8 +4,6 @@
 name: viewmodel-standalone
 
 on:
-  push:
-    branches: [viewmodel-standalone]
   workflow_dispatch:
 
 jobs:
