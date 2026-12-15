@@ -7,6 +7,11 @@ name: android
 
 on:
   workflow_dispatch:
+    inputs:
+      lean:
+        description: 'lean apk: ASTC 6x6 at 256, medium meshes, optimal clips, arm64 only'
+        type: boolean
+        default: false
   push:
     branches: [main, anim-v1]
 
@@ -28,6 +33,7 @@ jobs:
       ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
       ANDROID_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
       ANDROID_KEY_ALIAS_PASS: ${{ secrets.ANDROID_KEY_ALIAS_PASS }}
+      LEAN_BUILD: ${{ github.event.inputs.lean == 'true' && '1' || '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -129,6 +135,7 @@ jobs:
             -e CI_PIPELINE_IID -e CI_COMMIT_SHORT_SHA \
             -e UNITY_EMAIL -e UNITY_PASSWORD \
             -e ANDROID_KEYSTORE_B64 -e ANDROID_KEYSTORE_PASS -e ANDROID_KEY_ALIAS_PASS \
+            -e LEAN_BUILD \
             "$IMAGE" bash -lc '
               set -o pipefail
               git config --global --add safe.directory /project
@@ -172,7 +179,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: blackout-apk-${{ github.run_number }}
+          name: blackout-apk-${{ github.run_number }}${{ github.event.inputs.lean == 'true' && '-lean' || '' }}
           path: |
             Builds/FpsPrototype.apk
             Builds/unity.log

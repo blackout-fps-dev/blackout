@@ -831,6 +831,9 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
     public static void BuildAndroid()
     {
         Prepare();
+        // THE LEAN PASS, WHEN ASKED FOR. Same commit, same gameplay, tighter import settings only; the
+        // normal apk does not run it, so nothing that shipped changes shape because of this.
+        if (LeanPrep.Enabled) { try { LeanPrep.Run(); } catch (System.Exception e) { Debug.LogError("LEAN failed: " + e); EditorApplication.Exit(1); } }
         BuildStreetBlock();
         Directory.CreateDirectory("Builds");
         var options = new BuildPlayerOptions
