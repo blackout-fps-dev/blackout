@@ -8788,7 +8788,14 @@ public partial class FpsGame : MonoBehaviour
     void ChapterOver()
     {
         int next = Campaign.Finish();
-        if (next < 0) { Win(); return; }
+        if (next < 0)
+        {
+            // THE ENDING: the player's own choice, made in the last scene, is the last thing played.
+            // With no choice recorded (the chooser is off until he says otherwise) this is a no-op.
+            if (Blackout.Cinematics.EpilogueChoice.PlayChosen(Win)) return;
+            Win();
+            return;
+        }
         Level.Index = Campaign.MapOf(next);
         // the spawn split is cached in statics and the map is built at boot, so a chapter transition
         // reloads the scene the same way the map picker does
