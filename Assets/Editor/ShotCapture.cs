@@ -1034,10 +1034,19 @@ public static class ShotCapture
             var mm2 = hit2.sharedMaterial;
             string ch2 = hit2.name;
             for (var t = hit2.transform.parent; t != null && ch2.Length < 90; t = t.parent) ch2 = t.name + "/" + ch2;
+            string texInfo = "none";
+            var t2 = mm2 != null ? mm2.mainTexture as Texture2D : null;
+            if (t2 != null)
+            {
+                texInfo = t2.name + " " + t2.width + "x" + t2.height + " " + t2.format + " readable=" + t2.isReadable;
+                try { var px2 = t2.GetPixel(t2.width / 2, t2.height / 2); texInfo += " centrePx " + px2.ToString(); }
+                catch (System.Exception e2) { texInfo += " centrePx unreadable (" + e2.GetType().Name + ")"; }
+            }
             Debug.Log("WHODRAWN: sample " + i + " (" + pts[i, 0] + "," + pts[i, 1] + ") " + hd.ToString("F1") + " m '"
-                      + ch2 + "' material '" + (mm2 != null ? mm2.name : "none") + "' tex '"
-                      + (mm2 != null && mm2.mainTexture != null ? mm2.mainTexture.name : "none") + "' colour "
-                      + (mm2 != null ? mm2.color.ToString() : "none"));
+                      + ch2 + "' material '" + (mm2 != null ? mm2.name : "none") + "' shader '"
+                      + (mm2 != null && mm2.shader != null ? mm2.shader.name : "none") + "' tex [" + texInfo + "] colour "
+                      + (mm2 != null ? mm2.color.ToString() : "none")
+                      + " keywords " + (mm2 != null ? string.Join(",", mm2.shaderKeywords) : "none"));
         }
 
         Ray ray = new Ray(cam.transform.position, cam.transform.forward);
