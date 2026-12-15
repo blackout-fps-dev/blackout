@@ -123,7 +123,11 @@ public static class MapKit
                 // Standard shader with a flat colour and no texture. At the authored colour under the
                 // sun those faces clipped to white; a step darker and matte keeps a lit face reading as
                 // wood or cloth instead of a light box.
-                m.color = new Color(tc.r * 0.80f, tc.g * 0.80f, tc.b * 0.80f, 1f);
+                // the map's own tint, multiplied by the street's palette colour: an ochre wall and a brick
+                // wall instead of two greys. The palette is the only colour the frame gets, because the
+                // textures are neutral and the grade adds none of its own.
+                Color pal = LookPalette.ColourFor(key);
+                m.color = new Color(tc.r * 0.80f * pal.r, tc.g * 0.80f * pal.g, tc.b * 0.80f * pal.b, 1f);
                 if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.12f);
                 if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
                 if (key.StartsWith("Lamp") && m.HasProperty("_EmissionColor")) m.SetColor("_EmissionColor", tc * 2.0f);
@@ -138,7 +142,9 @@ public static class MapKit
             // "Concrete") used to land on mid grey, which the sun and the bloom blew to white. A dark
             // warm grey reads as a prop in shadow instead of a light box.
             var sh = Shader.Find("Standard"); if (sh == null) sh = Shader.Find("Sprites/Default");
-            m = new Material(sh); m.color = new Color(0.30f, 0.27f, 0.24f, 1f);
+            Color pc = LookPalette.ColourFor(key);
+            m = new Material(sh);
+            m.color = new Color(0.30f * pc.r, 0.27f * pc.g, 0.24f * pc.b, 1f);
             if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.10f);
             if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
         }

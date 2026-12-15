@@ -30,6 +30,30 @@ public static class LookPalette
     // called from MapKit.End for each merged chunk, BEFORE the mesh is made static: a static-batched
     // renderer keeps the material it was batched with, so a colour set after the map is up never reaches
     // the frame. This is the same colour, applied at the one moment it is guaranteed to be drawn.
+    // THE COLOUR THAT GOES ON THE MATERIAL THE MAP ITSELF CACHES. Colouring the chunk after the mesh was
+    // made did nothing to the frame - the log showed eight plaster chunks wearing the tinted texture and
+    // the wall stayed grey - so the colour goes on the material MapKit.M returns, which is the one every
+    // chunk of that key shares. Two wall keys in this map (plaster and brick) means two wall colours, and
+    // a street that is ochre and brick red instead of grey.
+    public static Color ColourFor(string key)
+    {
+        if (!Enabled || string.IsNullOrEmpty(key)) return Color.white;
+        int hh = key.IndexOf('#');
+        string b = hh > 0 ? key.Substring(0, hh) : key;
+        switch (b)
+        {
+            case "Plaster": return new Color(0.92f, 0.74f, 0.46f);   // ochre over the plaster texture
+            case "Brick": return new Color(0.80f, 0.46f, 0.36f);     // brick red
+            case "Concrete": return new Color(0.86f, 0.80f, 0.70f);  // dusty concrete
+            case "Concrete2": return new Color(0.82f, 0.76f, 0.66f);
+            case "Glass": return new Color(0.30f, 0.52f, 0.50f);     // painted teal shutters
+            case "Wood": return new Color(0.52f, 0.26f, 0.18f);      // painted wood
+            case "Metal": return new Color(0.60f, 0.58f, 0.54f);
+            case "Roof": return new Color(0.72f, 0.64f, 0.54f);
+            default: return Color.white;
+        }
+    }
+
     public static Material DressChunk(Material m, string chunkKey)
     {
         if (!Enabled || m == null || m.mainTexture == null) return m;
