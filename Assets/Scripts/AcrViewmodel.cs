@@ -25,7 +25,7 @@ public class AcrViewmodel : MonoBehaviour
     public Transform Root { get; private set; }
     public Transform Model { get; private set; }
     public Camera VmCamera { get; private set; }
-    public float HipFov = 66.5f, AdsFov = 74f;
+    public float HipFov = 66.5f, AdsFov = 50f;
     // THE PAIR IS SIZED BY THE FRAME, NOT BY THE FILE. At true scale the rifle is 1.34 m and the phone's
     // visible height at 0.6 m is about 0.8 m, so the weapon filled the frame and the arm filled the rest.
     public float PairScale = 1.0f;   // true scale: anchored by the shoulder, not shrunk to fit
@@ -167,19 +167,16 @@ public class AcrViewmodel : MonoBehaviour
         Debug.Log("ACRVM: right shoulder sits at " + shoulder.ToString("F3") + " from the anchor, put at "
                   + hipTarget.ToString("F3") + " from the eye");
 
-        // AIM IS A PITCH ABOUT THE SHOULDER, THEN THE EYE GOES AT THE EYEPIECE. The pitch rotates the whole
-        // pair about the shoulder joint until the bore points where the camera looks; the pair then slides the
-        // one distance an aim actually has a number for - the eye relief - so the eyepiece meets the eye. The
-        // stock, the butt pad, the shoulder and the rest of the arm end up behind the camera, where they are
-        // simply not drawn, rather than measured around.
-        Vector3 bore = (ToCameraSpace(silencer) - rifleCentre).normalized;
-        Quaternion rot = Quaternion.FromToRotation(bore, Vector3.forward);
-        Vector3 eyepiece = EyepieceOffset(bore);
-        aimRot = rot * hipRot;
-        aimPos = rot * -eyepiece + new Vector3(0f, 0f, EyeRelief);
-        Debug.Log("ACRVM: aim by pitch about the shoulder. bore " + bore.ToString("F3") + " -> "
-                  + (rot * bore).ToString("F3") + ", eyepiece " + eyepiece.ToString("F3")
-                  + ", eye relief " + EyeRelief.ToString("F3") + " m");
+        // AIMING IS A NUDGE, NOT A MOVE INTO THE OPTIC. Aiming does not put the camera at the eyepiece: the
+        // view stays the first-person view it was, the field of view narrows, and the pair slides toward the
+        // centre of the frame. The slide is measured, not guessed - it is the one that lands the muzzle just
+        // under the centre of the screen at the aim field of view, which is where a phone shooter's weapon sits
+        // when it aims. The shoulder anchor and the true scale are the idle frame's, untouched.
+        AimOffset = AimNudge();
+        aimRot = hipRot;
+        aimPos = hipPos + AimOffset;
+        Debug.Log("ACRVM: aim is a nudge from the hip pose, offset " + AimOffset.ToString("F3")
+                  + ", fov " + HipFov.ToString("F1") + " -> " + AdsFov.ToString("F1"));
 
         Root.localPosition = hipPos;
         Root.localRotation = hipRot;
@@ -424,51 +421,31 @@ public class AcrViewmodel : MonoBehaviour
         Debug.Log("ACRVM: posed offsets, rifle " + cR.ToString("F3") + ", scope " + cS.ToString("F3")
                   + ", shoulder " + shoulder.ToString("F3"));
         hipPos = new Vector3(0f, -0.10f, -0.15f) - shoulder;
-        Vector3 cBoreRifle = ToCameraSpace(rifle);
-        Vector3 cBoreSil = ToCameraSpace(silencer);
-        Vector3 bore = (cBoreSil - cBoreRifle).normalized;
-        Quaternion rot = Quaternion.FromToRotation(bore, Vector3.forward);
-        Vector3 eyepiece = EyepieceOffset(bore);
-        aimRot = rot * hipRot;
-        aimPos = rot * -eyepiece + new Vector3(0f, 0f, EyeRelief);
-        Debug.Log("ACRVM: aim by pitch about the shoulder. bore " + bore.ToString("F3") + " -> "
-                  + (rot * bore).ToString("F3") + ", eyepiece " + eyepiece.ToString("F3")
-                  + ", eye relief " + EyeRelief.ToString("F3") + " m");
+        // AIMING IS A NUDGE, NOT A MOVE INTO THE OPTIC. Aiming does not put the camera at the eyepiece: the
+        // view stays the first-person view it was, the field of view narrows, and the pair slides toward the
+        // centre of the frame. The slide is measured, not guessed - it is the one that lands the muzzle just
+        // under the centre of the screen at the aim field of view, which is where a phone shooter's weapon sits
+        // when it aims. The shoulder anchor and the true scale are the idle frame's, untouched.
+        AimOffset = AimNudge();
+        aimRot = hipRot;
+        aimPos = hipPos + AimOffset;
+        Debug.Log("ACRVM: aim is a nudge from the hip pose, offset " + AimOffset.ToString("F3")
+                  + ", fov " + HipFov.ToString("F1") + " -> " + AdsFov.ToString("F1"));
         ApplyPose();
     }
 
-    // The eye sits this far behind the eyepiece. Real eye relief is 6-8 cm, but at that distance the receiver
-    // and rail behind the hidden optic fill 60% of the frame and the street is gone; 0.20 m is where the bore
-    // runs straight away from the camera with the street reading above the rail.
-    public float EyeRelief = 0.20f;
+    // The slide that takes the hip pose to the aimed one: enough to put the muzzle just under the centre of
+    // the screen at the aim field of view, and no more. The pair keeps the hip pose's rotation - there is no
+    // rotation and no new anchor, which is what keeps the player out of his own receiver.
+    public Vector3 AimOffset = Vector3.zero;
+    public float AimMuzzleDrop = 0.08f;   // fraction of the half-frame the muzzle sits below the centre
 
-    // The scope's rear face along the bore, as an offset from the anchor in the viewmodel camera's space -
-    // the same convention the poses are built from. The scope's own box is projected onto the bore so the
-    // point is the back of the optic rather than its centre.
-    Vector3 EyepieceOffset(Vector3 bore)
+    Vector3 AimNudge()
     {
-        Vector3 cS = ToCameraSpace(scope);
-        if (scope == null) return cS;
-        var r = scope.GetComponent<Renderer>();
-        if (r == null) r = scope.GetComponentInChildren<Renderer>();
-        if (r == null) return cS;
-        // THE RENDERER'S WORLD BOUNDS, NOT THE MESH'S. The skinned mesh's own bounds are the rest-pose box,
-        // and the clip animates the armature's scale from 121 m at rest to 1.3 m posed, so the rest box puts
-        // the eyepiece 22 m behind the eye. The renderer's bounds are the posed ones.
-        Bounds b = r.bounds.size.sqrMagnitude > 1e-8f ? r.bounds : MeshBounds(r);
-        float back = float.MaxValue;
-        for (int i = 0; i < 8; i++)
-        {
-            Vector3 corner = b.center + new Vector3(((i & 1) == 0 ? -b.extents.x : b.extents.x),
-                                                    ((i & 2) == 0 ? -b.extents.y : b.extents.y),
-                                                    ((i & 4) == 0 ? -b.extents.z : b.extents.z));
-            Vector3 o = hipRot * Vector3.Scale(Root.InverseTransformPoint(corner), Root.localScale);
-            back = Mathf.Min(back, Vector3.Dot(o, bore));
-        }
-        float rear = Vector3.Dot(cS, bore) - back;
-        // A scope is a fraction of a metre long; anything longer is a bad box, so keep the rear face sane.
-        rear = Mathf.Max(rear, Vector3.Dot(cS, bore) - 0.18f);
-        return cS - bore * (Vector3.Dot(cS, bore) - rear);
+        Vector3 cMuzzle = ToCameraSpace(silencer != null ? silencer : rifle) + hipPos;
+        float half = Mathf.Tan(AdsFov * 0.5f * Mathf.Deg2Rad) * Mathf.Max(0.1f, cMuzzle.z);
+        Vector3 target = new Vector3(0f, -AimMuzzleDrop * half, cMuzzle.z);
+        return target - cMuzzle;
     }
 
     public void SetAim01(float a) { aim01 = Mathf.Clamp01(a); }
