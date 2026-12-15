@@ -318,14 +318,26 @@ public class AcrViewmodel : MonoBehaviour
         var mesh = smr.sharedMesh;
         var bones = smr.bones;
         if (bones == null || bones.Length == 0) { Debug.Log("ACRVM: arm cut skipped, no bones"); return; }
+        // WHICH ARM SURVIVES. The first version dropped every bone whose name began with "arm_", which took
+        // the forearm with the upper arm and left a bare hand floating at the bottom of the frame - the exact
+        // thing that reads as "the weapon is hanging in the air". What is dropped now is only the part that
+        // would reach into the camera (clavicle, upper arm, root, the capture helpers) and the whole left
+        // arm, because the left hand is not wanted on this weapon. Everything from the elbow forward - forearm,
+        // sleeve and hand - is kept.
         bool[] keepBone = new bool[bones.Length];
+        var dropped = new System.Text.StringBuilder();
         for (int i = 0; i < bones.Length; i++)
         {
             string n = bones[i] != null ? bones[i].name.ToLowerInvariant() : "";
-            bool upper = n.StartsWith("arm_") || n.StartsWith("uparm") || n.Contains("root")
-                         || n.Contains("head_cam") || n.Contains("ik_");
-            keepBone[i] = !upper;
+            bool upper = n.Contains("uparm") || n.Contains("upperarm") || n.Contains("clavicle")
+                         || n.Contains("shoulder") || n.Contains("root") || n.Contains("head_cam")
+                         || n.Contains("ik_");
+            bool left = n.EndsWith("_l") || n.Contains("_left") || n.StartsWith("left_") || n.Contains(".l")
+                        || n.Contains("_l_");
+            keepBone[i] = !upper && !left;
+            if (!keepBone[i] && dropped.Length < 400) dropped.Append(n).Append(' ');
         }
+        Debug.Log("ACRVM: arm bones dropped: " + dropped);
         var bw = mesh.boneWeights;
         var tris = mesh.triangles;
         if (bw == null || bw.Length == 0) { Debug.Log("ACRVM: arm cut skipped, no weights"); return; }
