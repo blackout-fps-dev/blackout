@@ -97,11 +97,12 @@ jobs:
               /opt/unity/Editor/Unity -batchmode -nographics -projectPath /project \
                 -executeMethod CinemaCheck.Run -quit -logFile /project/Builds/hands.log || echo "HANDS IMPORT EXIT $?"
               grep -aE "^HANDS: editor model|^HANDS: clip|^CINEMACHECK" /project/Builds/hands.log | head -40 || true
-              if grep -qa "editor model NULL" /project/Builds/hands.log; then echo "HANDS STILL NULL - the capture will have no viewmodel"; fi
+              # the import launch retries, so a NULL on an early attempt is normal: only warn when no attempt found a model
+              if ! grep -qa "editor model ok" /project/Builds/hands.log; then echo "HANDS STILL NULL - the capture will have no viewmodel"; fi
 
               # NO -batchmode ON THE CAPTURE LAUNCH. The loadout screen is IMGUI, and both screenshot
-              # paths come back empty in a batchmode editor: CaptureScreenshot's deferred write is
-              # dropped and CaptureScreenshotAsTexture hands back nothing, because batchmode has no
+              # paths come back empty in a batchmode editor: the deferred write from
+              # CaptureScreenshot is dropped and CaptureScreenshotAsTexture hands back nothing, because batchmode has no
               # backbuffer to read. Under xvfb the editor can open a real window, and then the
               # backbuffer the loadout grid is drawn into exists. The pass still quits itself through
               # EditorApplication.Exit, and the import launch above stays in batchmode.
