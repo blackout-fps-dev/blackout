@@ -281,9 +281,12 @@ public partial class FpsGame
         if (FpsSettings.vignette) { if (vigTex == null) vigTex = MakeVignette(); var o = GUI.color; GUI.color = new Color(1, 1, 1, 0.55f); GUI.DrawTexture(ScreenRect(), vigTex); GUI.color = o; }
         // crosshair reacts to spread
         float cx = W / 2, cy = H / 2, gap = H * 0.008f + spread * H * 0.011f, len = H * 0.018f, th = Mathf.Max(2, H * 0.003f);
-        // with a scope on, the crosshair goes away and the scope takes over
-        float scopeK = attScope ? Mathf.Clamp01((adsT - 0.5f) * 2f) : 0f;
-        float ca = (1f - 0.5f * adsT) * (1f - scopeK); Color ch = new Color(1, 1, 1, 0.9f * ca);
+        // with a scope on, the crosshair goes away and the scope takes over - except on the ACR, whose optic
+        // is hidden while aiming, so there the crosshair IS the sight: it stays lit and the gap the spread
+        // sets is the aim, tightening with the aim value.
+        bool acrSight = acrVm != null && acrVm.Ready;
+        float scopeK = (attScope && !acrSight) ? Mathf.Clamp01((adsT - 0.5f) * 2f) : 0f;
+        float ca = acrSight ? 1f : (1f - 0.5f * adsT) * (1f - scopeK); Color ch = new Color(1, 1, 1, 0.9f * ca);
         Fill(new Rect(cx - gap - len, cy - th / 2, len, th), ch); Fill(new Rect(cx + gap, cy - th / 2, len, th), ch);
         Fill(new Rect(cx - th / 2, cy - gap - len, th, len), ch); Fill(new Rect(cx - th / 2, cy + gap, th, len), ch);
         Fill(new Rect(cx - th / 2, cy - th / 2, th, th), ch);

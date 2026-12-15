@@ -39,7 +39,7 @@ public partial class FpsGame : MonoBehaviour
         while (t.parent != null) { t = t.parent; s2 = t.name + "/" + s2; }
         return s2;
     }
-    HandsRig handsRig; FPArmsRig fpArms; PackViewmodel packVm; int handsGripOverride = -1; bool rigInUse, handsStateLogged; int rigLogSig = -1;
+    HandsRig handsRig; FPArmsRig fpArms; PackViewmodel packVm; AcrViewmodel acrVm; int handsGripOverride = -1; bool rigInUse, handsStateLogged; int rigLogSig = -1;
     Renderer[] wpnRend; bool modelRifleOn;
     float yaw, pitch, velY, recoil, recoilVis, flashT, fireCd, reloadT;
     // the jump arc lives in one place: how high the jump goes, and how hard gravity pulls.
@@ -1768,14 +1768,38 @@ public partial class FpsGame : MonoBehaviour
                 // its weapon are one authored hierarchy with its own animators, so there is no grip to solve
                 // and no pose to invent - the clips carry both. A build without the pack in Resources takes
                 // the branch below and nothing changes.
-                var packPrefab = PackViewmodel.LoadPrefab();
+                // THE ACR IS THE VIEWMODEL. It is tried first and the other two are only fallbacks, so a
+                // build without the model in Resources behaves exactly as it did before.
+                var acrPrefab = AcrViewmodel.LoadPrefab();
+                var acrClips = acrPrefab != null ? AcrViewmodel.LoadClipsFromResources() : null;
+                if (acrPrefab != null && acrClips != null && acrClips.Length > 0)
+                {
+                    AcrViewmodel.PendingClips = acrClips;
+                    acrVm = cam.gameObject.GetComponent<AcrViewmodel>();
+                    if (acrVm == null) acrVm = cam.gameObject.AddComponent<AcrViewmodel>();
+                    if (!acrVm.BuildNow(cam.transform)) acrVm = null;
+                    // the pair is on its own layer and drawn by its own camera, so the world camera must
+                    // not draw it a second time through the street geometry
+                    var worldCam = cam.GetComponent<Camera>();
+                    if (acrVm != null && worldCam != null) worldCam.cullingMask &= ~(1 << AcrViewmodel.VMLayer);
+                }
+                var packPrefab = acrVm != null ? null : PackViewmodel.LoadPrefab();
                 if (packPrefab != null)
                 {
                     packVm = cam.gameObject.GetComponent<PackViewmodel>();
                     if (packVm == null) packVm = cam.gameObject.AddComponent<PackViewmodel>();
                     if (!packVm.BuildNow(cam.transform)) packVm = null;
                 }
-                if (packVm != null)
+                if (acrVm != null)
+                {
+                    if (armRoot != null) armRoot.gameObject.SetActive(false);
+                    if (weapon != null)
+                        foreach (var r in weapon.GetComponentsInChildren<Renderer>(true))
+                            if (r != null) r.enabled = false;
+                    gameWeaponHidden = true;
+                    if (cc != null) PlayerBody.CollapseArmsNow(cc.transform, acrVm.transform);
+                }
+                else if (packVm != null)
                 {
                     if (armRoot != null) armRoot.gameObject.SetActive(false);
                     if (weapon != null)
@@ -1802,7 +1826,8 @@ public partial class FpsGame : MonoBehaviour
             }
         }
         catch (Exception e) { BlackoutDiag.Record("FPArmsRig", e); fpArms = null; }
-        HLog("HANDS: viewmodel " + (packVm != null ? "the pack's own pair, P_LPSP_FP_CH, body arms collapsed"
+        HLog("HANDS: viewmodel " + (acrVm != null ? "the ACR pair, ACR VM Cam, body arms collapsed"
+            : packVm != null ? "the pack's own pair, P_LPSP_FP_CH, body arms collapsed"
             : fpArms != null ? "FPArmsRig attached, body arms collapsed" : "FAILED to attach a viewmodel"));
         // the viewmodel arms wear the chosen character's colour: the body under the camera is him, and
         // hands in somebody else's sleeve read as two people in one frame
@@ -7154,6 +7179,7 @@ public partial class FpsGame : MonoBehaviour
         // HandHold belongs to the old HandsRig - the socket hold, the support solve, the pose table - and it
         // is all guarded by useRig, which is false now that the old rig is not built. The aim and the shot's
         // kick still have to reach the viewmodel, so they are handed over before that block runs.
+        if (acrVm != null && acrVm.Ready) acrVm.SetAim01(ae);
         if (packVm != null && packVm.Ready) packVm.SetAim01(ae);
         if (fpArms != null)
         {
@@ -8062,6 +8088,7 @@ public partial class FpsGame : MonoBehaviour
                 {
                     Shoot(); PlayArms("shoot", shootLen); if (handsRig != null) handsRig.Shoot();
                     if (fpArms != null) fpArms.PlayShoot();
+                    if (acrVm != null) acrVm.PlayShoot(fireCd > 0.02f ? fireCd : shootLen);
                     // One line, once, at the first shot: if the hands are still missing on the phone this
                     // is the line that says which condition failed, without a second build to find out.
                     if (!handsStateLogged)
@@ -8214,6 +8241,7 @@ public partial class FpsGame : MonoBehaviour
         PlayArms("reload", reloadLen);
         if (handsRig != null) handsRig.Reload();
         if (fpArms != null) fpArms.PlayReload();
+        if (acrVm != null) acrVm.PlayReload(reloadTotal);
     }
 
     // Three named states and no transitions, so the code decides when each one starts: a transition
@@ -10856,6 +10884,7 @@ public partial class FpsGame : MonoBehaviour
         // middle of the block: the block runs past the bottom of a phone screen, and an attribution
         // that has to be scrolled to find is not an attribution.
         string t = "Used under licence, credit required:\n"
+                   + "  ACR viewmodel: FP Arms by bumstrum, ACR rifle by doomsentinel, rig and animations by Cransh (CC BY)\n"
                    + "  \"Commando Team\" by Gregoire Lourme, OpenGameArt, CC BY-SA 3.0 (music_waves)\n"
                    + "  \"Bullet_Flyby_2.wav\" by kMoon, freesound.org/s/90782/, CC BY 3.0\n"
                    + "  \"Berretta 9mm Quick Reload & Single Cock.wav\" by Paul368, freesound.org/s/169194/, CC BY 4.0\n\n"

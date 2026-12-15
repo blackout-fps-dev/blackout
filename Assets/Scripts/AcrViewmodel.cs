@@ -437,6 +437,63 @@ public class AcrViewmodel : MonoBehaviour
     // pose's rotation: no rotation, no new anchor, no eye relief.
     public Vector3 AimOffset = new Vector3(-0.03f, 0.04f, 0f);
 
+    // ---- THE GAME'S SIDE OF THE VIEWMODEL, THE SAME THREE CALLS THE OLD RIG TAKES: SetAim01 every frame,
+    // PlayShoot on a shot, PlayReload on a reload. Nothing else in the game has to know this rig exists.
+
+    // The eight clips are sub-assets of the .glb. In the editor they come off AssetDatabase; at runtime they
+    // are loaded off the same Resources path, which is why the model lives under Resources at all.
+    public static AnimationClip[] LoadClipsFromResources()
+    {
+        var clips = Resources.LoadAll<AnimationClip>(ResourcePath);
+        if (clips == null || clips.Length == 0)
+        {
+            Debug.LogWarning("ACRVM: no clips under Resources/" + ResourcePath);
+            return null;
+        }
+        return clips;
+    }
+
+    string timedName;
+    float timedT;
+
+    // A clip timed to a window the game already owns: the shot to the fire cooldown, the reload to reloadT,
+    // so the animation and the weapon state finish together instead of drifting apart.
+    public void PlayShoot(float window) { PlayTimed("Shoot", window); }
+    public void PlayReload(float window) { PlayTimed("Reload_Fast", window); }
+
+    public void PlayTimed(string contains, float window)
+    {
+        if (!Ready || anim == null) return;
+        string want = contains.ToLowerInvariant();
+        foreach (AnimationState st in anim)
+        {
+            if (st == null || st.clip == null) continue;
+            if (!st.clip.name.ToLowerInvariant().Contains(want)) continue;
+            anim.Stop();
+            st.weight = 1f;
+            st.enabled = true;
+            st.time = 0f;
+            // the clip is stretched to the window, not the window to the clip: a 1.65 s reload clip shown
+            // over a 2.2 s reload reads as a man who finished and stood there
+            st.speed = (window > 0.01f && st.clip.length > 0.01f) ? st.clip.length / window : 1f;
+            anim.Play(st.clip.name);
+            timedName = st.clip.name;
+            timedT = window;
+            return;
+        }
+    }
+
+    void Update()
+    {
+        if (timedT <= 0f) return;
+        timedT -= Time.deltaTime;
+        if (timedT > 0f) return;
+        timedT = 0f;
+        if (anim == null) return;
+        foreach (AnimationState st in anim) if (st != null) st.speed = 1f;
+        PlayClip("Idle");
+    }
+
     public void SetAim01(float a) { aim01 = Mathf.Clamp01(a); }
 
     // THE OPTIC IS OPAQUE, SO THERE IS NOTHING TO SEE THROUGH. The scope is one mesh with a lens plate and a
