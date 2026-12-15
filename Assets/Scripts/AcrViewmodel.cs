@@ -437,9 +437,10 @@ public class AcrViewmodel : MonoBehaviour
         ApplyPose();
     }
 
-    // The eye sits this far behind the eyepiece. It is the one number an aim pose has: real eye relief is a
-    // few centimetres, and at 0.20 m the optic filled the frame and pushed the rifle out of the sight line.
-    public float EyeRelief = 0.06f;
+    // The eye sits this far behind the eyepiece. Real eye relief is 6-8 cm, but at that distance the receiver
+    // and rail behind the hidden optic fill 60% of the frame and the street is gone; 0.20 m is where the bore
+    // runs straight away from the camera with the street reading above the rail.
+    public float EyeRelief = 0.20f;
 
     // The scope's rear face along the bore, as an offset from the anchor in the viewmodel camera's space -
     // the same convention the poses are built from. The scope's own box is projected onto the bore so the
