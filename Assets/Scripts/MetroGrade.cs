@@ -334,7 +334,7 @@ public static class MetroGrade
             // colour, keeps its contrast and lets the top of the frame be bright.
             cg.contrast.Override(14f);
             cg.colorFilter.Override(new Color(1.03f, 1.00f, 0.96f));
-            cg.saturation.Override(2f);
+            cg.saturation.Override(8f);
             cg.temperature.Override(8f);
             cg.tint.Override(2f);
         }
@@ -342,7 +342,7 @@ public static class MetroGrade
         {
             cg.contrast.Override(24f);
             cg.colorFilter.Override(new Color(1.00f, 0.98f, 0.95f));
-            cg.saturation.Override(-6f);
+            cg.saturation.Override(2f);
             cg.temperature.Override(4f);
             cg.tint.Override(2f);
         }
@@ -423,7 +423,11 @@ public static class MetroGrade
         // the LUT is a whole-frame colour map: at full strength it decides the picture and the curve
         // above cannot be felt. 1.0 by day; at night it is a warm lean at 0.45 and the night curve sets
         // the picture.
-        float contrib = FpsGame.DayLight ? 0.35f : 0.45f;
+        // 15 Dec 2026: the LUT is where the colour in this frame comes from. At 0.35 the whole capture
+        // came out neutral grey - the surfaces are grey textures and the grade without the LUT adds no
+        // colour of its own - so it goes back to nearly full strength and the walls' own palette tints
+        // ride on top of it.
+        float contrib = FpsGame.DayLight ? 0.85f : 0.85f;
         cg.ldrLutContribution.Override(contrib);
         LutNote = "lut MetroDarkWarmLean " + lut.width + "x" + lut.height + " -> ldrLut, width==height^2 "
                 + (lut.width == lut.height * lut.height) + ", contribution " + contrib;
