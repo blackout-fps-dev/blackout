@@ -70,7 +70,13 @@ def main(argv):
     src, dst = argv[1], argv[2]
 
     if src == "-":
-        raw = sys.stdin.read()
+        # LINE BY LINE, AND FLUSHED. Reading all of stdin first meant the console showed nothing until the
+        # editor exited, so a capture that was working looked exactly like a capture that had hung - and the
+        # run was judged on that silence. Each line is redacted and pushed out as it arrives instead.
+        for line in sys.stdin:
+            sys.stdout.write(redact(line))
+            sys.stdout.flush()
+        return 0
     elif os.path.exists(src):
         with open(src, "rb") as handle:
             raw = handle.read().decode("utf-8", "replace")
