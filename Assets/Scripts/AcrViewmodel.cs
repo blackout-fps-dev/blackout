@@ -168,10 +168,9 @@ public class AcrViewmodel : MonoBehaviour
                   + hipTarget.ToString("F3") + " from the eye");
 
         // AIMING IS A NUDGE, NOT A MOVE INTO THE OPTIC. Aiming does not put the camera at the eyepiece: the
-        // view stays the first-person view it was, the field of view narrows, and the pair slides toward the
-        // centre of the frame. The slide is measured, not guessed - it is the one that lands the muzzle just
-        // under the centre of the screen at the aim field of view, which is where a phone shooter's weapon sits
-        // when it aims. The shoulder anchor and the true scale are the idle frame's, untouched.
+        // view stays the first-person view it was, the field of view narrows to AdsFov, and the pair slides by
+        // AimOffset toward the centre of the frame. The shoulder anchor and the true scale are the idle frame's,
+        // untouched, and nothing is rotated, so the player never ends up inside his own receiver.
         aimRot = hipRot;
         aimPos = hipPos + AimOffset;
         Debug.Log("ACRVM: aim is a nudge from the hip pose, offset " + AimOffset.ToString("F3")
@@ -421,10 +420,9 @@ public class AcrViewmodel : MonoBehaviour
                   + ", shoulder " + shoulder.ToString("F3"));
         hipPos = new Vector3(0f, -0.10f, -0.15f) - shoulder;
         // AIMING IS A NUDGE, NOT A MOVE INTO THE OPTIC. Aiming does not put the camera at the eyepiece: the
-        // view stays the first-person view it was, the field of view narrows, and the pair slides toward the
-        // centre of the frame. The slide is measured, not guessed - it is the one that lands the muzzle just
-        // under the centre of the screen at the aim field of view, which is where a phone shooter's weapon sits
-        // when it aims. The shoulder anchor and the true scale are the idle frame's, untouched.
+        // view stays the first-person view it was, the field of view narrows to AdsFov, and the pair slides by
+        // AimOffset toward the centre of the frame. The shoulder anchor and the true scale are the idle frame's,
+        // untouched, and nothing is rotated, so the player never ends up inside his own receiver.
         aimRot = hipRot;
         aimPos = hipPos + AimOffset;
         Debug.Log("ACRVM: aim is a nudge from the hip pose, offset " + AimOffset.ToString("F3")
