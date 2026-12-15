@@ -1043,7 +1043,8 @@ public static class ShotCapture
         // "run this coroutine" to Unity's own scheduler, but nothing here is a Unity coroutine: Tick calls
         // MoveNext on this enumerator itself, so a nested enumerator handed back that way is never stepped
         // and the shot silently never happened. The nested sequence has to be walked here, by hand.
-        foreach (var step in LoadoutStill()) yield return step;
+        var loadoutSteps = LoadoutStill();
+        while (loadoutSteps.MoveNext()) yield return loadoutSteps.Current;
     }
 
 
