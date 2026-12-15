@@ -454,7 +454,7 @@ public class AcrViewmodel : MonoBehaviour
         // THE RENDERER'S WORLD BOUNDS, NOT THE MESH'S. The skinned mesh's own bounds are the rest-pose box,
         // and the clip animates the armature's scale from 121 m at rest to 1.3 m posed, so the rest box puts
         // the eyepiece 22 m behind the eye. The renderer's bounds are the posed ones.
-        Bounds b = r.bounds.sqrMagnitude > 1e-8f ? r.bounds : MeshBounds(r);
+        Bounds b = r.bounds.size.sqrMagnitude > 1e-8f ? r.bounds : MeshBounds(r);
         float back = float.MaxValue;
         for (int i = 0; i < 8; i++)
         {
