@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using Blackout.Story;
+using Blackout.Cinematics;
 
 // ============================================================ STORY
 // The stage director is machinery: one ordered cursor fires the beats and every side effect comes back
@@ -36,6 +37,8 @@ public partial class FpsGame : IStoryHost
         // without this file changing, and an empty set is said out loud by the loader
         story.LoadStagesFrom("Story/stages");
         story.autoStartFirstStage = false;
+        // the last scene asks one question, and the answer is the ending
+        story.onChoice = StoryChoiceAnswered;
         // a restored stage wins over the campaign position: the sync below starts a stage when the
         // campaign MOVES, and at boot it has not moved yet
         if (StoryRestore())
@@ -288,6 +291,19 @@ public partial class FpsGame : IStoryHost
         }
     }
 
+    // The last scene asks, and the answer IS the ending: nothing about how he played reaches this.
+    // One question, three endings, and the first answer stands.
+    void StoryChoiceAnswered(int index)
+    {
+        if (!EpilogueChoice.Choose(index + 1))
+        {
+            Debug.LogWarning("STORY: the answer " + index + " was refused, no ending was started");
+            return;
+        }
+        if (!EpilogueChoice.PlayChosen())
+            Debug.LogWarning("STORY: chosen " + EpilogueChoice.Key + ", but no ending scene could start");
+    }
+
     // ------------------------------------------------------------------ the screen
     void DrawStorySub()
     {
@@ -309,23 +325,61 @@ public partial class FpsGame : IStoryHost
         if (FpsSettings.subtitles == 0) return;
         if (storyLineAr.Length + storyLineEn.Length == 0) return;
 
-        // 0 = same as the game, 1 = English, 2 = Arabic: the same preference the cutscene subtitles read
-        bool wantArabic = FpsSettings.subtitleLang == 2 || (FpsSettings.subtitleLang == 0 && Loc.Arabic);
-        string s = wantArabic ? storyLineAr : storyLineEn;
-        if (string.IsNullOrEmpty(s)) { s = wantArabic ? storyLineEn : storyLineAr; wantArabic = false; }
-        if (string.IsNullOrEmpty(s)) return;
+        // The campaign is spoken in English and captioned in Egyptian Arabic underneath it: the voice
+        // is the English line, so English leads and the Arabic sits under it on the same bar. The
+        // setting still overrides both ways: 1 = English only, 2 = Arabic only.
+        bool arOnly = FpsSettings.subtitleLang == 2;
+        bool enOnly = FpsSettings.subtitleLang == 1;
+        string en = storyLineEn;
+        string ar = storyLineAr;
+        if (string.IsNullOrEmpty(en) && !arOnly) { en = ar; ar = ""; }   // a line that exists in one language only
+        if (enOnly) ar = "";
+        if (string.IsNullOrEmpty(en) && string.IsNullOrEmpty(ar)) return;
+
+        var band = new Rect(W * 0.06f, H * 0.74f, W * 0.88f, H * 0.19f);
+        Fill(band, new Color(0f, 0f, 0f, 0.42f));
+        var inner = new Rect(band.x + W * 0.02f, band.y + H * 0.012f, band.width - W * 0.04f, band.height - H * 0.024f);
+        float y = inner.y;
+        if (!string.IsNullOrEmpty(storySpk))
+        {
+            Txt(new Rect(inner.x, y, inner.width, H * 0.026f), storySpk, sSmall, FS(0.020f),
+                new Color(1f, 1f, 1f, 0.55f), TextAnchor.UpperLeft);
+            y += H * 0.028f;
+        }
+        if (!string.IsNullOrEmpty(en))
+        {
+            Txt(new Rect(inner.x, y, inner.width, H * 0.05f), en, sSmall, FS(0.030f),
+                new Color(1f, 1f, 1f, 0.95f), TextAnchor.UpperLeft);
+            y += H * 0.048f;
+        }
         // the data carries plain Arabic letters: without the game's own shaper they come out
         // disconnected and in the wrong order
-        if (wantArabic) s = Loc.ShapeCached(s);
+        if (!string.IsNullOrEmpty(ar))
+            Txt(new Rect(inner.x, y, inner.width, H * 0.05f), Loc.ShapeCached(ar), sSmall, FS(0.027f),
+                new Color(1f, 1f, 1f, 0.78f), TextAnchor.UpperRight);
+    }
 
-        var band = new Rect(W * 0.06f, H * 0.78f, W * 0.88f, H * 0.14f);
-        Fill(band, new Color(0f, 0f, 0f, 0.42f));
-        var inner = new Rect(band.x + W * 0.02f, band.y + H * 0.015f, band.width - W * 0.04f, band.height - H * 0.03f);
-        if (!string.IsNullOrEmpty(storySpk))
-            Txt(new Rect(inner.x, inner.y, inner.width, H * 0.026f), storySpk, sSmall, FS(0.020f),
-                new Color(1f, 1f, 1f, 0.55f), wantArabic ? TextAnchor.UpperRight : TextAnchor.UpperLeft);
-        Txt(new Rect(inner.x, inner.y + H * 0.028f, inner.width, inner.height - H * 0.028f), s, sSmall, FS(0.030f),
-            new Color(1f, 1f, 1f, 0.95f), wantArabic ? TextAnchor.UpperRight : TextAnchor.UpperLeft);
+    // The question at the end of the campaign. The stage is frozen on it, so the only way forward is an
+    // answer: the English label is the one that matches the voice, the Arabic caption sits under it.
+    void DrawStoryChoice()
+    {
+        if (story == null || !story.AwaitingChoice) return;
+        string[] en = story.ChoiceEn, ar = story.ChoiceAr;
+        int n = en != null && en.Length > 0 ? en.Length : (ar != null ? ar.Length : 0);
+        if (n <= 0) return;
+        float W = Screen.width, H = Screen.height;
+        float bh = H * 0.062f, step = H * 0.105f;
+        float top = H * 0.50f - (n * step) * 0.5f;
+        for (int i = 0; i < n; i++)
+        {
+            string le = en != null && i < en.Length ? en[i] : "";
+            string la = ar != null && i < ar.Length ? ar[i] : "";
+            var r = new Rect(W * 0.10f, top + i * step, W * 0.80f, bh);
+            if (ParaBtn(r, le, false, false)) story.AnswerChoice(i);
+            if (!string.IsNullOrEmpty(la))
+                Txt(new Rect(r.x, r.yMax + H * 0.002f, r.width, H * 0.030f), Loc.ShapeCached(la), sSmall,
+                    FS(0.024f), new Color(1f, 1f, 1f, 0.75f), TextAnchor.UpperCenter);
+        }
     }
 
     // ------------------------------------------------------------------ bits

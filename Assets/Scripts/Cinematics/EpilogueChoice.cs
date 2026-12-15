@@ -6,13 +6,15 @@ namespace Blackout.Cinematics
     /// <summary>
     /// The campaign's ending: three closing beats, and one decision the player makes.
     ///
-    /// The decision is meant to be explicit — one moment, on the deck, at the end of the last
-    /// chapter, when the choice is actually a choice — and not a hidden flag built out of things he
-    /// did hours earlier. Which moment it is, and what the three endings say, is Mohamed's call; this
-    /// file only holds the answer and plays the beat that belongs to it.
+    /// The decision is explicit: one moment, at the end of the last scene, when the choice is actually
+    /// a choice and not a hidden flag built out of things he did hours earlier. Mohamed settled both
+    /// halves of it on 15 December: the player picks the ending in the last scene, and each ending is a
+    /// different scene. The question is asked by a beat in the last frame stage (see the campaign's
+    /// ending section), the three labels are the campaign's words, and this file only holds the answer
+    /// and plays the ending that belongs to it.
     ///
-    /// NOT SHIPPABLE AS IS: the chooser is behind a flag that is off by default, so no build can
-    /// present the decision until he has said how he wants it made.
+    /// The chooser is on by default now that the decision has been made. The switch stays so a build
+    /// that must not ask can turn it off without editing this file.
     /// </summary>
     public static class EpilogueChoice
     {
@@ -23,7 +25,8 @@ namespace Blackout.Cinematics
 
         public static bool ChooserEnabled
         {
-            get { return PlayerPrefs.GetInt(PrefEnabled, 0) == 1; }
+            // on unless a build turns it off: the ending is the player's to choose, by decision
+            get { return PlayerPrefs.GetInt(PrefEnabled, 1) == 1; }
         }
 
         public static int Choice

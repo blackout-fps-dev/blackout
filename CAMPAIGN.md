@@ -508,17 +508,68 @@ voice is ANCHOR's. `FRAME.md` has the scene description; this is the data it pla
 - **ANCHOR**: You should have taken the berth.  ·  كان المفروض تاخد المكان.
 - **RAMI**: No.  ·  لأ.
 
-**Stage 106: The doctor in the cold room** (50s)
+**Stage 106: The gangway** (60s)
 
 - **ANCHOR**: The doctor's in the cold room. The captain signed for him himself.  ·  الدكتور في الأوضة الباردة. القبطان وقّع عليه بنفسه.
 - **RAMI**: And my family?  ·  وعيلتي؟
-- **ANCHOR**: On the deck, waiting for you to come up.  ·  على السطح، مستنياك تطلع.
-- **RAMI**: Why?  ·  ليه؟
-- **ANCHOR**: Because you did the work. Because I signed a berth and I don't take signatures back. Pick whichever one lets you sleep.  ·  عشان إنت عملت الشغل. وعشان أنا وقّعت على مكان ومش برجع في توقيع. خد اللي يخليك تنام.
-  - path B: Because you wrote the terms and I signed them. I don't take signatures back. Pick whichever one lets you sleep.  ·  عشان إنت كتبت الشروط وأنا وقّعتها. أنا مش برجع في توقيع. خد اللي يخليك تنام.
-- **RAMI**: I'll take the first one.  ·  هاخد الأول.
-  - path B: I'll take the second one.  ·  هاخد التاني.
-- **ANCHOR**: Good. So would I.  ·  كويس. وأنا كمان.
+- **ANCHOR**: On the deck. Your wife's been standing at the rail since the lights came on.  ·  على السطح. مراتك واقفة على السور من ساعة ما النور نور.
+  - path B: On the deck. Your wife, and the two you brought up with you.  ·  على السطح. مراتك والاتنين اللي طلعت بيهم.
+- **RAMI**: There's a man at the gangway with a list.  ·  في راجل على السلم معاه ورقة.
+- **ANCHOR**: There is. You're not on it, and the ramp goes up in a minute.  ·  أيوه. وإنت مش عليها، والسلم بيتشال بعد دقيقة.
+- **RAMI**: You told him about the bite.  ·  إنت قلتيله على العضة.
+- **ANCHOR**: I told him what I had to. He wants you off this ship and he wants it quiet.  ·  قلتله اللي كان لازم أقوله. عايزك تنزل من السفينة وعايزها تبقى ساكتة.
+- **RAMI**: And the doctor stays.  ·  والدكتور يفضل.
+- **ANCHOR**: The doctor stays. The doctor was never the problem. Whatever you're going to do, do it now and say it out loud, because I have to write it down.  ·  الدكتور يفضل. الدكتور عمره ما كان المشكلة. اللي هتعمله اعمله دلوقتي وقوله بصوت عالي، عشان أنا لازم أكتبه.
+- **the question.** The stage stops here and the player answers. The three answers are the three endings.
+
+## The ending: the player chooses it
+
+The ending is not a sum of how he played. It is one question, asked in the last scene, at the
+gangway, and the player answers it there. Three answers, three different scenes, and the first
+answer stands: `EpilogueChoice.Choose` refuses a second one, so the ending cannot be re-rolled at
+the last second.
+
+| # | The answer | What it costs him |
+|---|---|---|
+| A | I'll get off the ship. Let them sail. | the berth. He keeps the deal and loses the place on it |
+| B | I'm coming up, and I'll say it on the ship's channel. | the hiding. Eleven hundred people hear what he is |
+| C | I'm coming up. Say nothing about the bite. | the truth, told to everyone he loves |
+
+Each ending is its own four-shot scene in `Assets/Resources/Cinematics/epilogue.json`, keyed `A`,
+`B` and `C`, with its own three lines and its own closing image. The words are in `epilogue.json`
+under the same voice keys the rest of the campaign uses (121, 122 and 123), so they record the same
+way every other line does.
+
+How it is wired, end to end:
+
+1. Stage 106's last beat carries `choiceId: "epilogue"` and the three labels, English and Arabic.
+   The director fires it, sets `AwaitingChoice`, and stops: no clock, no queued line, no next beat.
+2. The host draws the three labels (English on the button, Arabic under it) and nothing else can
+   move the scene forward, so the question cannot be walked past.
+3. The answer goes to `EpilogueChoice.Choose(n)`, which saves `bl_epilogue_choice`, and then to
+   `EpilogueChoice.PlayChosen()`, which plays that ending's shots.
+4. `bl_epilogue_choice` is the only thing the ending depends on. No counter, no kill count, no
+   path flag: path A and path B reach the same question.
+
+## The language
+
+The game is spoken in **English** and captioned in **Egyptian Arabic underneath it**. Every line in
+`stages.json` and in `epilogue.json` carries both: `lineEn` is what the voice records, `lineAr` is
+the caption that sits under it on the same bar. A player who wants one language alone can still
+have it in settings (English only, or Arabic only), but the default presentation is the two
+together, English first.
+
+Anything built on the assumption that the Arabic line is the spoken one is provisional:
+
+- **The hold time.** The director's fallback hold used to count words in the Arabic line. It now
+  counts the English line, and every beat carries its own measured `holdSeconds` on top of that.
+  Anything timed off an Arabic word count before that change was provisional.
+- **The cutscene package** (`chapter_01.json` to `chapter_06.json` and `vo_manifest.json`). It is
+  written in Arabic only, with `lineEn` empty on every shot, and it is written for a different cast
+  (Karim, Adam, Amr, Shawky) than the campaign has. It is provisional until it is rewritten for
+  Rami, Muzn, ANCHOR and Sarraf with English lines and Arabic captions.
+- **The three endings.** They were Arabic only, with no English line and the same older cast. They
+  are rewritten: English lines, Egyptian captions, current cast.
 
 ## What is missing
 
@@ -530,4 +581,6 @@ voice is ANCHOR's. `FRAME.md` has the scene description; this is the data it pla
 4. The radio call. It is specified above and not built: it needs a call button, a delay, a
    noise cost and a per-chapter counter.
 5. The frame. `FRAME.md` has it: the cab, the radio, one voice, and eight stages: six on
-   path A, 111 and 112 on path B, and two beats of 106 that say different words on each.
+   path A, 111 and 112 on path B, and one beat of 106 that says different words on each.
+6. The voice for the three endings. Nine lines, keys 121 to 123, in `VOICE_SHEET.md` with the rest.
+   The endings' scenes exist and play with subtitles until the lines are recorded.

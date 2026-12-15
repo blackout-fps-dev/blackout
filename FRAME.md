@@ -88,30 +88,40 @@ There is no frame scene before chapter one: the game opens with him already runn
 - ANCHOR: "You should have taken the berth."  ·  كان المفروض تاخد المكان.
 - RAMI: "No."  ·  لأ.
 
-**Stage 106: The doctor in the cold room, 50s.**
+**Stage 106: The gangway, 60s.**
 - ANCHOR: "The doctor's in the cold room. The captain signed for him himself."  ·  الدكتور في الأوضة الباردة. القبطان وقّع عليه بنفسه.
 - RAMI: "And my family?"  ·  وعيلتي؟
-- ANCHOR: "On the deck, waiting for you to come up."  ·  على السطح، مستنياك تطلع.
-- RAMI: "Why?"  ·  ليه؟
-- ANCHOR: "Because you did the work. Because I signed a berth and I don't take signatures back. Pick whichever one lets you sleep."  ·  عشان إنت عملت الشغل. وعشان أنا وقّعت على مكان ومش برجع في توقيع. خد اللي يخليك تنام.
-  - path B: "Because you wrote the terms and I signed them. I don't take signatures back. Pick whichever one lets you sleep."  ·  عشان إنت كتبت الشروط وأنا وقّعتها. أنا مش برجع في توقيع. خد اللي يخليك تنام.
-- RAMI: "I'll take the first one."  ·  هاخد الأول.
-  - path B: "I'll take the second one."  ·  هاخد التاني.
-- ANCHOR: "Good. So would I."  ·  كويس. وأنا كمان.
+- ANCHOR: "On the deck. Your wife's been standing at the rail since the lights came on."  ·  على السطح. مراتك واقفة على السور من ساعة ما النور نور.
+  - path B: "On the deck. Your wife, and the two you brought up with you."  ·  على السطح. مراتك والاتنين اللي طلعت بيهم.
+- RAMI: "There's a man at the gangway with a list."  ·  في راجل على السلم معاه ورقة.
+- ANCHOR: "There is. You're not on it, and the ramp goes up in a minute."  ·  أيوه. وإنت مش عليها، والسلم بيتشال بعد دقيقة.
+- RAMI: "You told him about the bite."  ·  إنت قلتيله على العضة.
+- ANCHOR: "I told him what I had to. He wants you off this ship and he wants it quiet."  ·  قلتله اللي كان لازم أقوله. عايزك تنزل من السفينة وعايزها تبقى ساكتة.
+- RAMI: "And the doctor stays."  ·  والدكتور يفضل.
+- ANCHOR: "The doctor stays. The doctor was never the problem. Whatever you're going to do, do it now and say it out loud, because I have to write it down."  ·  الدكتور يفضل. الدكتور عمره ما كان المشكلة. اللي هتعمله اعمله دلوقتي وقوله بصوت عالي، عشان أنا لازم أكتبه.
+- **the question.** The stage stops and the player answers. Three answers, three endings:
+  - "I'll get off the ship. Let them sail."  ·  هنزل من السفينة. خليهم يسافروا.
+  - "I'm coming up, and I'll say it on the ship's channel."  ·  أنا طالع، وهقولها على قناة السفينة.
+  - "I'm coming up. Say nothing about the bite."  ·  أنا طالع. ومتقوليش حاجة عن العضة.
 
 There is no cab scene after chapter seven on path B. He is moving, not sitting, and the absence is
 the point.
 
 ## The end states
 
-Three, and all three are one flag plus the text over the black:
+Three, and the player picks one at the gangway. It is not a sum of how he played: the question is
+asked in the last scene, the stage freezes on it, and the answer is the ending. Each one is its own
+scene, in `Assets/Resources/Cinematics/epilogue.json`, keyed A, B and C.
 
-1. **The doctor and the family.** Muzn gets him to the cold room and the player goes up to the
-   deck. Berth kept, the doctor aboard, the vaccine still possible.
-2. **The doctor only.** He stayed with him. The doctor is aboard and the family is not, and the
-   ship sails with the only man who can make it.
-3. **The family only.** He went up. The family is aboard and the doctor is not, and whatever the
-   ship does next it does without an answer.
+1. **A · he gets off the ship** (121). He is not on the list and he does not argue. The family sails,
+   the doctor sails, and he is on the quay telling ANCHOR what to say to his wife: that he did the
+   work, and nothing else. He keeps the deal and loses the berth.
+2. **B · he says it** (122). He comes up and puts himself on the ship's channel: he is bitten, the
+   doctor is aboard, and eleven hundred people hear it at once. The ending is the exposure: the ship
+   cannot quietly sail over it, and he cannot stay hidden on it.
+3. **C · he says nothing** (123). He comes up and stands with his family with the bite under his
+   sleeve. Muzn sees his hand and he tells her it is fine. Everyone he loves is safe because he lied
+   to all of them, and Muzn is watching him for the rest of the crossing.
 
 ## Why it is cheap
 
@@ -122,6 +132,7 @@ Three, and all three are one flag plus the text over the black:
 - Deterministic: absolute seconds on one camera in one place, so the capture pass gets the same
   frames every run.
 
-The stage ids are 101 to 106 for path A and 111, 112 for path B. The shared scenes fork on two
-beats only (106 beats 5 and 6, `lineEnB` / `lineArB`), because on path B the berth is his own term
-and not a favour.
+The stage ids are 101 to 106 for path A and 111, 112 for path B. The shared scenes fork on one beat
+only (106 beat 3, `lineEnB` / `lineArB`), because on path B he comes up the ramp with the two
+civilians he brought out of the city and not alone. The ending is not a fork of the path: whichever
+way he got here, the same three answers are on the screen at the end.

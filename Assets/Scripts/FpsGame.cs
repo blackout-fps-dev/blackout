@@ -9539,6 +9539,7 @@ public partial class FpsGame : MonoBehaviour
         }
         if (Blackout.Cinematics.CinemaHooks.Active) DrawCineSub();
         DrawStorySub();
+        DrawStoryChoice();
         // A start that failed is drawn here, not only on the probe: a press that threw must not look
         // like a press that did nothing, and the probe can be off. The step, the exception and the first
         // lines of the message stay on the screen until the next attempt.

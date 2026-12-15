@@ -47,18 +47,29 @@ public partial class FpsGame
         string ar = CinemaHooks.Ar, en = CinemaHooks.En;
         if (string.IsNullOrEmpty(ar) && string.IsNullOrEmpty(en)) return;
 
-        // 0 = same as the game, 1 = English, 2 = Arabic
-        bool wantArabic = FpsSettings.subtitleLang == 2 || (FpsSettings.subtitleLang == 0 && Loc.Arabic);
-        string s = wantArabic ? ar : en;
-        if (string.IsNullOrEmpty(s)) { s = wantArabic ? en : ar; wantArabic = false; }
-        if (string.IsNullOrEmpty(s)) return;
+        // The campaign is spoken in English and captioned in Egyptian Arabic underneath it: the voice
+        // is the English line, so English leads and the Arabic sits under it on the same bar. The
+        // setting still overrides both ways: 1 = English only, 2 = Arabic only.
+        bool arOnly = FpsSettings.subtitleLang == 2;
+        bool enOnly = FpsSettings.subtitleLang == 1;
+        if (string.IsNullOrEmpty(en) && !arOnly) { en = ar; ar = ""; }
+        if (enOnly) ar = "";
+        if (string.IsNullOrEmpty(en) && string.IsNullOrEmpty(ar)) return;
+
+        var band = new Rect(W * 0.06f, H * 0.74f, W * 0.88f, H * 0.18f);
+        Fill(band, new Color(0f, 0f, 0f, 0.42f));
+        var inner = new Rect(band.x + W * 0.02f, band.y + H * 0.012f, band.width - W * 0.04f, band.height - H * 0.024f);
+        float y = inner.y;
+        if (!string.IsNullOrEmpty(en))
+        {
+            Txt(new Rect(inner.x, y, inner.width, H * 0.05f), en, sSmall, FS(0.030f),
+                new Color(1f, 1f, 1f, 0.95f), TextAnchor.UpperLeft);
+            y += H * 0.048f;
+        }
         // the JSON carries plain Arabic letters: without the game's own shaper they come out
         // disconnected and in the wrong order, which is how Arabic subtitles usually break
-        if (wantArabic) s = Loc.ShapeCached(s);
-
-        var band = new Rect(W * 0.06f, H * 0.78f, W * 0.88f, H * 0.14f);
-        Fill(band, new Color(0f, 0f, 0f, 0.42f));
-        var inner = new Rect(band.x + W * 0.02f, band.y + H * 0.015f, band.width - W * 0.04f, band.height - H * 0.03f);
-        Txt(inner, s, sSmall, FS(0.030f), new Color(1f, 1f, 1f, 0.95f), wantArabic ? TextAnchor.UpperRight : TextAnchor.UpperLeft);
+        if (!string.IsNullOrEmpty(ar))
+            Txt(new Rect(inner.x, y, inner.width, H * 0.05f), Loc.ShapeCached(ar), sSmall, FS(0.027f),
+                new Color(1f, 1f, 1f, 0.78f), TextAnchor.UpperRight);
     }
 }
