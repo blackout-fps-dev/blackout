@@ -33,9 +33,15 @@ public static class LookPalette
     public static Material DressChunk(Material m, string chunkKey)
     {
         if (!Enabled || m == null || m.mainTexture == null) return m;
+        // the chunk key starts with the material key the map asked for, so the map's own word decides
+        // what the face is: a wall gets a wall colour whether it was built as Plaster or as Brick, and
+        // only the kerbs and the overpass get dust. Reading the texture alone was wrong - Brick shares
+        // the concrete texture, so half the street was being dressed as pavement.
         Texture2D src; int idx; Color c;
-        if (m.mainTexture == LookTextures.PlasterTex) { idx = Key(chunkKey) % Walls.Length; c = Walls[idx]; src = LookTextures.PlasterTex; WallChunks++; }
-        else if (m.mainTexture == LookTextures.ConcreteTex) { idx = 100; c = Kerb; src = LookTextures.ConcreteTex; KerbChunks++; }
+        bool wall = chunkKey.StartsWith("Plaster") || chunkKey.StartsWith("Brick");
+        bool kerb = chunkKey.StartsWith("Concrete");
+        if (wall) { idx = Key(chunkKey) % Walls.Length; c = Walls[idx]; src = LookTextures.PlasterTex; WallChunks++; }
+        else if (kerb) { idx = 100; c = Kerb; src = LookTextures.ConcreteTex; KerbChunks++; }
         else return m;
         // the colour is baked into the texture as well as set on the material: a material colour is the
         // cheap path and something in this build was ignoring it, a texture cannot be ignored. One 256px
