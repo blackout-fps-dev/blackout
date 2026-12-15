@@ -167,16 +167,17 @@ public class AcrViewmodel : MonoBehaviour
         Debug.Log("ACRVM: right shoulder sits at " + shoulder.ToString("F3") + " from the anchor, put at "
                   + hipTarget.ToString("F3") + " from the eye");
 
-        // Aim: the eye goes at the eyepiece and the line of sight runs down the bore. Everything behind the
-        // eyepiece - stock, butt, shoulder - is behind the camera and is hidden rather than measured around.
-        float scopeLength = 0f;
-        if (scope != null)
-        {
-            var sr = scope.GetComponent<Renderer>();
-            if (sr != null) scopeLength = Mathf.Abs(Vector3.Dot(sr.bounds.size, Vector3.forward));
-        }
-        Vector3 scopeRear = scopeCentre - Vector3.forward * (scopeLength * 0.5f);
-        aimPos = new Vector3(0f, 0.010f, 0.07f) - scopeRear;
+        // AIM IS A ROTATION ABOUT THE SHOULDER, NOT A TRANSLATION. A real aim keeps the butt at the shoulder
+        // and brings the muzzle up until the optic meets the eye line. Moving the whole pair to put the eye at
+        // the eyepiece drags the forearm onto the lens - measured at 0.074 m with full-length arms.
+        Vector3 shoulderOffsetFromAnchor = shoulder;
+        Vector3 shoulderInCam = hipPos + shoulderOffsetFromAnchor;
+        Vector3 scopeFromShoulder = scopeCentre - shoulderOffsetFromAnchor;
+        Vector3 sightPoint = new Vector3(0f, 0f, 0.20f);
+        Quaternion rot = Quaternion.FromToRotation(scopeFromShoulder.normalized, (sightPoint - shoulderInCam).normalized);
+        aimRot = rot * hipRot;
+        Vector3 scopeAfter = shoulderInCam + rot * scopeFromShoulder;
+        aimPos = hipPos + (sightPoint - scopeAfter);
 
         Root.localPosition = hipPos;
         Root.localRotation = hipRot;
@@ -421,13 +422,13 @@ public class AcrViewmodel : MonoBehaviour
         Debug.Log("ACRVM: posed offsets, rifle " + cR.ToString("F3") + ", scope " + cS.ToString("F3")
                   + ", shoulder " + shoulder.ToString("F3"));
         hipPos = new Vector3(0f, -0.10f, -0.15f) - shoulder;
-        float scLen = 0f;
-        if (scope != null)
-        {
-            var sr2 = scope.GetComponent<Renderer>();
-            if (sr2 != null) scLen = Mathf.Abs(Vector3.Dot(sr2.bounds.size, Vector3.forward));
-        }
-        aimPos = new Vector3(0f, 0.010f, 0.07f) - (cS - Vector3.forward * (scLen * 0.5f));
+        Vector3 shoulderInCam = hipPos + shoulder;
+        Vector3 scopeFromShoulder = cS - shoulder;
+        Vector3 sightPoint = new Vector3(0f, 0f, 0.20f);
+        Quaternion aimRotNow = Quaternion.FromToRotation(scopeFromShoulder.normalized, (sightPoint - shoulderInCam).normalized);
+        aimRot = aimRotNow * hipRot;
+        Vector3 scopeAfter = shoulderInCam + aimRotNow * scopeFromShoulder;
+        aimPos = hipPos + (sightPoint - scopeAfter);
         ApplyPose();
     }
 
