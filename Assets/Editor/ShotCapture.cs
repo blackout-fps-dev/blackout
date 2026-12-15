@@ -1063,10 +1063,30 @@ public static class ShotCapture
             Debug.Log("SHOTS: loadout state set");
         }
         catch (System.Exception e) { Debug.LogWarning("SHOTS: loadout state failed " + One(e)); yield break; }
-        for (int i = 0; i < 6; i++) yield return null;
+        for (int i = 0; i < 8; i++) yield return null;
+        // THE SCREENSHOT HAS TO BE TAKEN TWO WAYS. ScreenCapture.CaptureScreenshot is an asynchronous
+        // "write this at the end of the frame" request, and in a batchmode editor that request is dropped:
+        // the last run logged "loadout state set" and then "MISSING". CaptureScreenshotAsTexture reads the
+        // backbuffer there and then and hands back the pixels, which is the part that survives batchmode.
         string path = "Builds/shots/loadout.png";
-        ScreenCapture.CaptureScreenshot(path);
-        for (int i = 0; i < 4; i++) yield return null;
+        bool wrote = false;
+        try
+        {
+            var shot = ScreenCapture.CaptureScreenshotAsTexture();
+            if (shot != null)
+            {
+                var png = shot.EncodeToPNG();
+                if (png != null && png.Length > 0) { File.WriteAllBytes(path, png); wrote = true; }
+                Object.DestroyImmediate(shot);
+            }
+        }
+        catch (System.Exception e) { Debug.LogWarning("SHOTS: loadout texture read failed " + One(e)); }
+        Debug.Log("SHOTS: loadout texture path " + (wrote ? "wrote " + new FileInfo(path).Length + " bytes" : "wrote nothing"));
+        if (!wrote)
+        {
+            ScreenCapture.CaptureScreenshot(path);
+            for (int i = 0; i < 6; i++) yield return null;
+        }
         Debug.Log("SHOTS: loadout still written " + (File.Exists(path) ? new FileInfo(path).Length + " bytes" : "MISSING"));
     }
 
