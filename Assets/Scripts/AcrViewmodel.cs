@@ -264,6 +264,39 @@ public class AcrViewmodel : MonoBehaviour
         if (packDir.sqrMagnitude > 1e-8f && acrDir.sqrMagnitude > 1e-8f)
             swapRoot.rotation = Quaternion.FromToRotation(packDir.normalized, acrDir.normalized) * swapRoot.rotation;
         swapRoot.position += acrR.position - packR.position;
+        // ---- THE BONE AUDIT. Whether the bone we moved is the bone the mesh actually deforms with is a
+        // question of identity and weights, not of names: a rig can carry a helper with the same name, and a
+        // bone with no vertex weight moves nothing however far it travels. This walks the renderer's own
+        // bone array, reports every hand/wrist/forearm bone with its instance id, says whether it is the one
+        // we moved (by reference), and counts the vertices it actually holds.
+        var audit = new System.Text.StringBuilder();
+        var packRenderer = go.GetComponentInChildren<SkinnedMeshRenderer>();
+        if (packRenderer != null && packRenderer.sharedMesh != null && packRenderer.bones != null)
+        {
+            var bw = packRenderer.sharedMesh.boneWeights;
+            for (int bi = 0; bi < packRenderer.bones.Length; bi++)
+            {
+                var b = packRenderer.bones[bi];
+                if (b == null) continue;
+                string bn = b.name.ToLowerInvariant();
+                if (!(bn.Contains("hand") || bn.Contains("wrist") || bn.Contains("forearm"))) continue;
+                int held = 0;
+                if (bw != null)
+                    for (int vi = 0; vi < bw.Length; vi++)
+                    {
+                        var w = bw[vi];
+                        if ((w.boneIndex0 == bi && w.weight0 > 0.1f) || (w.boneIndex1 == bi && w.weight1 > 0.1f)
+                            || (w.boneIndex2 == bi && w.weight2 > 0.1f) || (w.boneIndex3 == bi && w.weight3 > 0.1f)) held++;
+                    }
+                bool isMoved = ReferenceEquals(b, packR);
+                audit.Append(b.name).Append("#").Append(b.GetInstanceID()).Append(isMoved ? "(moved)" : "")
+                     .Append(":verts").Append(held).Append(' ');
+            }
+            audit.Append("| bonesInMesh ").Append(packRenderer.bones.Length)
+                 .Append(" rootBone ").Append(packRenderer.rootBone != null ? packRenderer.rootBone.name : "none")
+                 .Append(" animator ").Append(go.GetComponentInChildren<Animator>() != null);
+        }
+
         // THE NUMBERS, IN THE REPORT. Each pass so far could only say the hand was in the wrong place; the
         // world positions of both hands, before and after the move, are what the next pass needs.
         string nums = " targetR " + acrR.position.ToString("F3") + " targetL " + acrL.position.ToString("F3")
@@ -271,7 +304,7 @@ public class AcrViewmodel : MonoBehaviour
                     + " rootPos " + swapRoot.position.ToString("F3");
         return "pack " + resourcePath + " mounted, " + posed + ", scale " + k.ToString("F3")
                + ", heights weapon " + acrH.ToString("F3") + " pack " + packH.ToString("F3")
-               + ", weapon hands " + acrR.name + "/" + acrL.name + ", hidden renderers " + armRenderers.Count + " still drawn: " + keptNames + ", bones r=" + packR.name + " l=" + packL.name + ", texture " + (packTex != null ? texName : "none, glove colour") + nums;
+               + ", weapon hands " + acrR.name + "/" + acrL.name + ", hidden renderers " + armRenderers.Count + " still drawn: " + keptNames + ", bones r=" + packR.name + " l=" + packL.name + ", texture " + (packTex != null ? texName : "none, glove colour") + nums + " | " + audit;
     }
 
     public bool BuildNow(Transform eye)
