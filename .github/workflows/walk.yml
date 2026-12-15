@@ -114,8 +114,11 @@ jobs:
       - name: redact the log before it leaves the container
         if: always()
         run: |
-          python3 "$GITHUB_WORKSPACE/ci/tools/redact_log.py" Builds/hands.log Builds/hands.redacted.log
-          wc -c Builds/hands.redacted.log || true
+          # Builds/ is written by the capture container as root, so the runner user cannot create a file
+          # inside it. The redacted copy goes to the runner's temp dir instead; the redaction itself is
+          # unchanged and still the same script.
+          python3 "$GITHUB_WORKSPACE/ci/tools/redact_log.py" Builds/hands.log "$RUNNER_TEMP/hands.redacted.log"
+          wc -c "$RUNNER_TEMP/hands.redacted.log" || true
 
       - name: upload what was rendered
         if: always()

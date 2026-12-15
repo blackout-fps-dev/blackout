@@ -1032,10 +1032,14 @@ public static class ShotCapture
 
         // ---- THE LOADOUT SCREEN, FROM THE ENGINE. It is IMGUI, so no camera renders it and a RenderTexture
         // cannot hold it: this grabs the backbuffer the frame actually drew.
-        if (System.Environment.GetEnvironmentVariable("BLACKOUT_LOADOUT") == "1")
-        {
-            yield return LoadoutStill();
-        }
+        // IT IS NOT GATED ON AN ENV VAR ANY MORE. The first attempt gated it on BLACKOUT_LOADOUT=1, the
+        // workflow passed that variable through, and the run still wrote no file and printed no line from
+        // this block - so the variable was not reaching the editor and the gate was silently skipping the
+        // shot. The pass is now unconditional: it runs after every other frame is already on disk, and it
+        // cannot disturb them.
+        Debug.Log("SHOTS: loadout block reached, BLACKOUT_LOADOUT=" +
+            (System.Environment.GetEnvironmentVariable("BLACKOUT_LOADOUT") ?? "<unset>"));
+        yield return LoadoutStill();
     }
 
 
