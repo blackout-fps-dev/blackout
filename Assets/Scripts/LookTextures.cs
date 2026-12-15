@@ -23,6 +23,9 @@ public static class LookTextures
     struct Surf { public Texture2D albedo, normal, gloss; public float bump; }
     static Dictionary<string, Surf> map;
 
+    // the palette pass needs to know which faces are plaster and which are concrete
+    public static Texture2D PlasterTex, ConcreteTex, AsphaltTex;
+
     static Texture2D Load(string n)
     {
         var t = Resources.Load<Texture2D>("LookTex/" + n);
@@ -64,6 +67,9 @@ public static class LookTextures
         var a = Load(tex + "_diff");
         if (a == null) return;
         map[key] = new Surf { albedo = a, normal = Load(tex + "_nor"), gloss = Gloss(Load(tex + "_rough")), bump = bump };
+        if (tex == "plaster") PlasterTex = a;
+        else if (tex == "concrete") ConcreteTex = a;
+        else if (tex == "asphalt") AsphaltTex = a;
     }
 
     // called from MapKit.M for a material it has just built. A tinted key ("Plaster#6E6A63") keeps its

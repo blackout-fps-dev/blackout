@@ -144,6 +144,8 @@ public static class Look
         TrimSmallShadowCasters();
         if (!FpsGame.DayLight && Enabled && GameObject.Find("LookDriver") == null)
             new GameObject("LookDriver").AddComponent<Driver>();
+        // the walls get their alexandrian colours once the map is up: a colour into the same texture
+        LookPalette.Arm();
         if (p == null) return;
         p.bloom = Bloom;
         p.grade = Grade;

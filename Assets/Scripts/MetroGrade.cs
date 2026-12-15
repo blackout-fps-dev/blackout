@@ -130,7 +130,7 @@ public static class MetroGrade
             // the walls, so a textured face has something to catch.
             if (FpsGame.DayLight)
             {
-                l.intensity = 0.55f;   // 14 Dec 2026: 1.0 clipped every sunlit face to white on flat albedo
+                l.intensity = 0.42f;   // 14 Dec 2026: 1.0 clipped every sunlit face to white; 0.42 with shadows
                 l.color = Hex(0xFFEFD2);
                 l.transform.rotation = Quaternion.Euler(44f, 38f, 0f);
             }
