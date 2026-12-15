@@ -1013,22 +1013,29 @@ public static class ShotCapture
     static void WhoIsDrawn(Camera cam)
     {
         if (cam == null) return;
-        RaycastHit hit;
-        var ray = new Ray(cam.transform.position, cam.transform.forward);
-        if (Physics.Raycast(ray, out hit, 400f))
+        // the map's colliders are separate objects from its renderers, so a raycast lands on 'c' and tells
+        // nothing. The nearest renderer whose bounds the centre ray passes through is the face that is
+        // actually drawn there.
+        Ray ray = new Ray(cam.transform.position, cam.transform.forward);
+        Renderer best = null; float bestD = float.MaxValue;
+        foreach (var r in UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
         {
-            var r = hit.collider != null ? hit.collider.GetComponent<Renderer>() : null;
-            if (r != null)
-            {
-                var m = r.sharedMaterial;
-                Debug.Log("WHODRAWN: centre hit '" + r.name + "' material '" + (m != null ? m.name : "none")
-                          + "' texture '" + (m != null && m.mainTexture != null ? m.mainTexture.name : "none")
-                          + "' colour " + (m != null ? m.color.ToString() : "none")
-                          + " shader '" + (m != null && m.shader != null ? m.shader.name : "none") + "'");
-            }
-            else Debug.Log("WHODRAWN: centre hit '" + hit.collider.name + "' with no renderer on it");
+            if (r == null || !r.enabled || r is ParticleSystemRenderer || r is SpriteRenderer) continue;
+            if (!r.bounds.IntersectRay(ray, out float d) || d < 0.05f || d > 400f) continue;
+            if (d < bestD) { bestD = d; best = r; }
         }
-        else Debug.Log("WHODRAWN: nothing under the centre ray");
+        if (best != null)
+        {
+            var m = best.sharedMaterial;
+            string chain = best.name;
+            for (var t = best.transform.parent; t != null && chain.Length < 120; t = t.parent) chain = t.name + "/" + chain;
+            Debug.Log("WHODRAWN: centre face '" + chain + "' at " + bestD.ToString("F1") + " m material '"
+                      + (m != null ? m.name : "none") + "' texture '" + (m != null && m.mainTexture != null ? m.mainTexture.name : "none")
+                      + "' colour " + (m != null ? m.color.ToString() : "none")
+                      + " shader '" + (m != null && m.shader != null ? m.shader.name : "none")
+                      + "' instanceID " + (m != null ? m.GetInstanceID().ToString() : "-"));
+        }
+        else Debug.Log("WHODRAWN: no renderer under the centre ray");
 
         var tally = new System.Collections.Generic.Dictionary<string, int>();
         foreach (var r in UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
