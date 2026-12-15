@@ -30,6 +30,9 @@ jobs:
       UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
       # 1 = the stills keep the game's own night light, no capture fill: this is what a before/after needs
       BLACKOUT_CAPTURE_LIT: '1'
+      # the cheapest shadow level that still casts: hard shadows, one cascade, 20 m. The adaptation is
+      # switched off for a still, so this is the level the picture is taken at.
+      BLACKOUT_CAPTURE_SHADOWS: '1'
     steps:
       - uses: actions/checkout@v4
 
@@ -61,6 +64,7 @@ jobs:
           docker run --rm --user root \
             -v "$PWD:/project" -w /project \
             -e UNITY_EMAIL -e UNITY_PASSWORD -e BLACKOUT_WALK -e BLACKOUT_CAPTURE_MAP -e BLACKOUT_CAPTURE_LIT \
+            -e BLACKOUT_CAPTURE_SHADOWS \
             -e LIBGL_ALWAYS_SOFTWARE=1 -e GALLIUM_DRIVER=llvmpipe \
             "$IMAGE" bash -lc '
               set -o pipefail

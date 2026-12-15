@@ -935,6 +935,21 @@ public static class ShotCapture
         // an after are both the game's own night, and a lighting change is the only difference between them.
         bool keepLight = System.Environment.GetEnvironmentVariable("BLACKOUT_CAPTURE_LIT") == "1";
         if (keepLight) Debug.Log("SHOTS: capture fill OFF (BLACKOUT_CAPTURE_LIT=1), the frame is the game's own light");
+        // A still has to show the look the player gets, so the quality adaptation stands down for the
+        // capture (its emergency path was switching the shadows off in CI, where the renderer is software
+        // GL and always slow) and the shadow level is fixed at BLACKOUT_CAPTURE_SHADOWS, the cheapest one
+        // that still casts. Neither is in the game.
+        FpsGame.AdaptOff = true;
+        string shEnv = System.Environment.GetEnvironmentVariable("BLACKOUT_CAPTURE_SHADOWS");
+        int shLevel;
+        if (int.TryParse(shEnv, out shLevel))
+        {
+            FpsSettings.shadows = Mathf.Clamp(shLevel, 0, 3);
+            FpsSettings.Apply();
+            Debug.Log("SHOTS: adaptation off, shadows fixed at " + FpsSettings.shadows
+                      + " (" + QualitySettings.shadows + ", " + QualitySettings.shadowCascades + " cascade, "
+                      + QualitySettings.shadowDistance.ToString("F0") + " m)");
+        }
         try
         {
             if (keepLight) throw new System.OperationCanceledException();

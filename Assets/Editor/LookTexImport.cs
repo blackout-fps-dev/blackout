@@ -14,7 +14,7 @@ public class LookTexImport : AssetPostprocessor
         bool normal = assetPath.Contains("_nor");
         t.textureType = normal ? TextureImporterType.NormalMap : TextureImporterType.Default;
         t.sRGBTexture = !normal && !assetPath.Contains("_rough");
-        t.maxTextureSize = 512;
+        t.maxTextureSize = 1024;
         t.isReadable = true;              // the roughness map is read once at load to build smoothness
         t.mipmapEnabled = true;
         t.wrapMode = TextureWrapMode.Repeat;

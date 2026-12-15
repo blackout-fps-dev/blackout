@@ -8151,6 +8151,12 @@ public partial class FpsGame : MonoBehaviour
     float adaptT, adaptCool, perfLogT;
     const float AdaptFloor = 0.50f;
     bool emergencyDone;
+    // A capture is a still, not a play session: the frame rate it measures is the CI's software renderer,
+    // so the emergency step-down below used to strip the shadows and the HDR out of every screenshot and
+    // leave a frame that said nothing about the look. A capture sets this and the adaptation stands down;
+    // nothing in a match ever sets it.
+    public static bool AdaptOff = false;
+
     void Adapt(float dt)
     {
         perfLogT += dt;
@@ -8162,6 +8168,8 @@ public partial class FpsGame : MonoBehaviour
                       " shadowDistance=" + QualitySettings.shadowDistance + " msaa=" + FpsSettings.msaa +
                       " draw=" + DrawCalls + " setpass=" + SetPasses + " view=" + FpsSettings.viewDist);
         }
+        // the numbers above are still logged for a capture; only the stepping down is stood down
+        if (AdaptOff) return;
         adaptT += dt; adaptCool -= dt;
         if (adaptT < 1.5f || adaptCool > 0f || avgFps < 2f) return;
         adaptT = 0f;

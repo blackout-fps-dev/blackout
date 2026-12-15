@@ -8,7 +8,7 @@ using UnityEngine;
 // That is why a lit wall was a white rectangle with nothing in it to catch the light, and why the
 // grade had to be pushed so far to make a night out of it.
 //
-// Everything here is CC0 from Poly Haven, downloaded once and cut to 512 so it costs a phone almost
+// Everything here is CC0 from Poly Haven, downloaded once and cut to 1024 so the walls and the road read at the distance he sees them from and still cost a phone little
 // nothing: worn_asphalt (road), clay_plaster (walls), concrete_wall_001 (kerbs, pavements, the
 // overpass). Each one brings colour, a normal map and a roughness map. The roughness map is turned
 // into the metallic-gloss map the Standard shader actually reads (smoothness lives in its alpha), so
@@ -56,7 +56,7 @@ public static class LookTextures
         Add("Concrete2", "concrete", 1.2f);
         Add("Plaster", "plaster", 1.1f);
         Add("Brick", "concrete", 1.3f);
-        Debug.Log("LOOKTEX: " + map.Count + " surfaces textured, CC0 Poly Haven, 512px");
+        Debug.Log("LOOKTEX: " + map.Count + " surfaces textured, CC0 Poly Haven, 1024px");
     }
 
     static void Add(string key, string tex, float bump)
