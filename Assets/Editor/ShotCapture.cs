@@ -993,29 +993,27 @@ public static class ShotCapture
         // side. If the drawn hand moves with it, that bone is what deforms the hand and the remaining error
         // is a placement/bind problem. If the picture is identical, the bone is not driving the mesh at all
         // and no alignment of it can work.
-        try
+        // NO yield INSIDE A try/catch: an iterator cannot yield from inside a try that has a catch clause
+        // (CS1626), and that one rule cost a whole run. The yields are outside, the guarded work is not.
+        try { vm.SwapArms("Models/Arms/arms_rig"); } catch (System.Exception e) { Debug.LogWarning("SHOTS: bone test swap failed " + One(e)); }
+        var rh = vm.SwappedRightHand;
+        if (rh != null)
         {
-            vm.SwapArms("Models/Arms/arms_rig");
-            var rh = vm.SwappedRightHand;
-            if (rh != null)
+            game.CapInput(true, false, 0f, false);
+            game.CapPose(game.CapPlayerPos, yaw0, -4f, 0f);
+            foreach (var f in Frames(30)) yield return null;
+            rh.position += new Vector3(0.25f, 0f, 0f);
+            foreach (var f in Frames(4)) yield return null;
+            try
             {
-                game.CapInput(true, false, 0f, false);
-                game.CapPose(game.CapPlayerPos, yaw0, -4f, 0f);
-                foreach (var f in Frames(30)) yield return null;
-                rh.position += new Vector3(0.25f, 0f, 0f);
-                foreach (var f in Frames(4)) yield return null;
-                try
-                {
-                    cam.targetTexture = rt; cam.Render(); RenderTexture.active = rt; RenderOverlayCameras(cam, rt);
-                    tex.ReadPixels(new Rect(0, 0, CW, CH), 0, 0); tex.Apply();
-                    cam.targetTexture = null; RenderTexture.active = null;
-                    File.WriteAllBytes("Shots/arms/arm_bonetest_hip.png", tex.EncodeToPNG());
-                    Debug.Log("SHOTS: bone test still written");
-                }
-                catch (System.Exception e) { Debug.LogWarning("SHOTS: bone test still failed " + e.Message); }
+                cam.targetTexture = rt; cam.Render(); RenderTexture.active = rt; RenderOverlayCameras(cam, rt);
+                tex.ReadPixels(new Rect(0, 0, CW, CH), 0, 0); tex.Apply();
+                cam.targetTexture = null; RenderTexture.active = null;
+                File.WriteAllBytes("Shots/arms/arm_bonetest_hip.png", tex.EncodeToPNG());
+                Debug.Log("SHOTS: bone test still written");
             }
+            catch (System.Exception e) { Debug.LogWarning("SHOTS: bone test still failed " + e.Message); }
         }
-        catch (System.Exception e) { Debug.LogWarning("SHOTS: bone test failed " + One(e)); }
 
         game.CapInput(false, false, 0f, false);
         try { if (fill != null) Object.DestroyImmediate(fill.gameObject); RenderSettings.ambientLight = ambientWas; } catch { }
