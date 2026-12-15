@@ -29,22 +29,24 @@ public static class LeanPrep
         }
         Debug.Log("LEAN: architectures " + PlayerSettings.Android.targetArchitectures);
 
-        // ---- ASTC IS THE ONLY FORMAT THE BUILD IS ALLOWED TO FALL BACK TO. If the platform list does not
-        // carry it, Unity re-compresses every ASTC texture to something wider and the whole prep is wasted.
+        // ---- WHAT FORMATS THE PLATFORM WILL ACCEPT. Read through reflection rather than by naming the enum
+        // member: this editor's TextureCompressionFormat has no Astc member, and naming it failed the compile
+        // on the first lean run. The list only needs to be reported - if ASTC is missing from it the per-texture
+        // settings below are re-compressed at build time and the log has to say so.
         try
         {
-            var fmts = PlayerSettings.Android.textureCompressionFormats;
-            var want = new List<TextureCompressionFormat> { TextureCompressionFormat.Astc };
-            bool has = false;
-            foreach (var f in fmts) if (f == TextureCompressionFormat.Astc) has = true;
-            if (!has)
+            var prop = typeof(PlayerSettings.Android).GetProperty("textureCompressionFormats",
+                System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
+            if (prop == null) Debug.Log("LEAN: this editor has no android texture format list");
+            else
             {
-                PlayerSettings.Android.textureCompressionFormats = want.ToArray();
-                Debug.Log("LEAN: android texture formats did not include ASTC, set to ASTC only");
+                var arr = prop.GetValue(null) as System.Array;
+                var names = new List<string>();
+                if (arr != null) foreach (var v in arr) names.Add(v == null ? "null" : v.ToString());
+                Debug.Log("LEAN: android texture formats allowed: " + string.Join(",", names.ToArray()));
             }
-            else Debug.Log("LEAN: android texture formats already carry ASTC");
         }
-        catch (System.Exception e) { Debug.LogWarning("LEAN: texture format list not settable here: " + e.Message); }
+        catch (System.Exception e) { Debug.LogWarning("LEAN: format list not readable: " + e.Message); }
 
         // ---- TEXTURES: ASTC 6x6, 256 max, mipmaps on. 512 to 256 is a quarter of the texels and on a phone
         // screen at arm's length the difference is a soft edge, not a broken one.
