@@ -79,6 +79,92 @@ public class AcrViewmodel : MonoBehaviour
         return Resources.Load<GameObject>(ResourcePath);
     }
 
+    // ---- SWAPPING THE ARMS ONTO THE SAME WEAPON. The pair ships with its own arms, and those arms are not
+    // the weapon's own: they are a separate first-person arm set, so the sleeve and the scale do not match
+    // the rifle. This mounts another free arm pack on the same weapon instead of the shipped arms, by
+    // lining the pack's two hands up with the weapon's own two hand bones. The weapon itself is untouched.
+    Transform swapRoot;
+
+    static Transform FindNamed(Transform root, string a, string b)
+    {
+        Transform best = null;
+        foreach (var t in root.GetComponentsInChildren<Transform>(true))
+        {
+            string n = t.name.ToLowerInvariant();
+            if (n.Contains(a) || n.Contains(b)) { best = t; break; }
+        }
+        return best;
+    }
+
+    // Restores the shipped arms when path is null or empty.
+    public string SwapArms(string resourcePath)
+    {
+        if (swapRoot != null) { Object.DestroyImmediate(swapRoot.gameObject); swapRoot = null; }
+        var acrArms = FindByMeshName(Model.gameObject, "arms_arms");
+        var smr = acrArms != null ? acrArms.GetComponent<SkinnedMeshRenderer>() : null;
+        if (string.IsNullOrEmpty(resourcePath))
+        {
+            if (smr != null) smr.enabled = true;
+            return "shipped arms restored";
+        }
+        var prefab = Resources.Load<GameObject>(resourcePath);
+        if (prefab == null) return "no arm pack at Resources/" + resourcePath;
+
+        // the weapon's own hand bones are the target the pack is lined up against
+        Transform acrR = FindNamed(Model, "hand_r", "hand.r");
+        Transform acrL = FindNamed(Model, "hand_l", "hand.l");
+        if (acrR == null || acrL == null) return "the weapon has no hand bones to line up against";
+
+        var go = Object.Instantiate(prefab);
+        go.name = "ArmSwap";
+        swapRoot = go.transform;
+        SetLayer(go, VMLayer);
+        foreach (var c in go.GetComponentsInChildren<Collider>(true)) c.enabled = false;
+        foreach (var s2 in go.GetComponentsInChildren<SkinnedMeshRenderer>(true)) s2.updateWhenOffscreen = true;
+
+        // A GRIP POSE IF THE PACK SHIPS ONE. The template arms carry AssaultRifle_Idle, the PSX arms carry
+        // finger_gun_idle; playing it puts the hands in a rifle hold before anything is measured. Packs with
+        // no clip stay in their bind pose, which is logged so the still can be read for what it is.
+        string posed = "bind pose";
+        var an = go.GetComponentInChildren<Animation>();
+        if (an != null && an.GetClipCount() > 0)
+        {
+            foreach (AnimationState st in an)
+            {
+                string n = st.name.ToLowerInvariant();
+                if (n.Contains("rifle") && (n.Contains("idle") || n.Contains("hold") || n.Contains("gun")))
+                {
+                    an.Play(st.name); st.time = 0f; an.Sample(); posed = "clip " + st.name;
+                    break;
+                }
+            }
+        }
+        var an2 = go.GetComponentInChildren<Animator>();
+        if (an2 != null && an2.runtimeAnimatorController != null && posed == "bind pose")
+        {
+            an2.Play(0, 0, 0f); an2.Update(0f); posed = "animator " + an2.runtimeAnimatorController.name;
+        }
+
+        Transform packR = FindNamed(swapRoot, "hand_r", "hand.r");
+        Transform packL = FindNamed(swapRoot, "hand_l", "hand.l");
+        if (packR == null || packL == null) return "pack " + resourcePath + " has no hand bones, " + posed;
+
+        // SCALE FROM THE SPAN BETWEEN THE TWO HANDS, then a rigid move that puts the right hand on the
+        // weapon's right hand and turns the left hand toward the weapon's left hand.
+        if (smr != null) smr.enabled = false;
+        float want = Vector3.Distance(acrR.position, acrL.position);
+        float have = Vector3.Distance(packR.position, packL.position);
+        float k = have > 1e-4f ? want / have : 1f;
+        swapRoot.localScale = swapRoot.localScale * k;
+        Vector3 packDir = packL.position - packR.position;
+        Vector3 acrDir = acrL.position - acrR.position;
+        Quaternion turn = Quaternion.FromToRotation(packDir.normalized, acrDir.normalized);
+        swapRoot.rotation = turn * swapRoot.rotation;
+        swapRoot.position += acrR.position - packR.position;
+        return "pack " + resourcePath + " mounted, " + posed + ", scale " + k.ToString("F2")
+               + ", hand span weapon " + want.ToString("F3") + " m pack " + have.ToString("F3") + " m";
+    }
+
     public bool BuildNow(Transform eye)
     {
         if (Ready) return true;
