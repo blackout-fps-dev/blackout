@@ -112,6 +112,8 @@ public class AcrViewmodel : MonoBehaviour
     // 28 joints, complete left and right chains. Our own weapon is switched off and this takes its place.
     Transform akmRoot;
     float akmBaseLongest;   // longest side of the rig measured once at scale 1
+    Vector3 akmHipPoint = new Vector3(0.06f, -0.18f, 0.55f);
+    Vector3 akmAimPoint = new Vector3(0.00f, -0.10f, 0.42f);
     public static AnimationClip[] PendingAkmClips;
     public string AkmReport = "no akm";
     Transform wradBicepR, wradForearmR, wradBicepL, wradForearmL;
@@ -124,9 +126,7 @@ public class AcrViewmodel : MonoBehaviour
     void PinAkm()
     {
         if (akmRoot == null || VmCamera == null) return;
-        Vector3 hipPoint = new Vector3(0.06f, -0.18f, 0.55f);
-        Vector3 aimPoint = new Vector3(0.00f, -0.10f, 0.42f);
-        Vector3 want = VmCamera.transform.TransformPoint(Vector3.Lerp(hipPoint, aimPoint, aim01));
+        Vector3 want = VmCamera.transform.TransformPoint(Vector3.Lerp(akmHipPoint, akmAimPoint, aim01));
         akmRoot.rotation = VmCamera.transform.rotation * Quaternion.Euler(0f, 90f, 0f);
         var rs = akmRoot.GetComponentsInChildren<Renderer>(true);
         if (rs.Length == 0) return;
@@ -495,6 +495,13 @@ public class AcrViewmodel : MonoBehaviour
         AkmReport = "akm: " + off + " old renderers off [" + killed.ToString().Trim() + "], " + clips + " clips, meshes "
                   + go.GetComponentsInChildren<Renderer>(true).Length + ", idle " + (an.isPlaying ? an.clip.name : "none");
         return AkmReport;
+    }
+
+    // Where the rig sits in the lens's own space, in metres: x right, y up, z forward.
+    public void SetAkmPlacement(Vector3 hipPoint, Vector3 aimPoint)
+    {
+        akmHipPoint = hipPoint;
+        akmAimPoint = aimPoint;
     }
 
     public void SetAkmYaw(float deg)

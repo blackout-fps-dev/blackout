@@ -997,46 +997,50 @@ public static class ShotCapture
         }
         catch (System.Exception e) { Debug.LogWarning("SHOTS: vmlayer list failed " + One(e)); }
 
-        string[] rigPaths = { "Hands/AkmRig/akm" };
-        string[] rigAssets = { "Assets/Resources/Hands/AkmRig/akm.glb" };
-        string[] rigTags = { "akm" };
-        // A PISTOL IS NOT A RIFLE. Scaling the whole rig to one length made the Glock's arms fill the frame,
-        // because on that pack the arms are the longest thing in it; each pack gets its own targets.
-        float[][] sizes = { new float[] { 0.72f } };
-        for (int pk = 0; pk < rigPaths.Length; pk++)
+        // THE MOUNT. Clips first - they are sub-assets of the glb, which Resources will not hand out.
+        try
         {
-            try
+            var subAssets = AssetDatabase.LoadAllAssetsAtPath("Assets/Resources/Hands/AkmRig/akm.glb");
+            var list = new System.Collections.Generic.List<AnimationClip>();
+            if (subAssets != null)
+                foreach (var o in subAssets) { var c = o as AnimationClip; if (c != null) list.Add(c); }
+            AcrViewmodel.PendingAkmClips = list.ToArray();
+            string ar = vm.UseAkmViewmodel("Hands/AkmRig/akm");
+            Debug.Log("SHOTS: akm rig -> " + ar);
+            try { File.AppendAllText("Shots/arms/report.txt", "akm -> " + ar + "\n"); } catch { }
+        }
+        catch (System.Exception e) { Debug.LogWarning("SHOTS: akm rig failed " + One(e)); }
+        // THREE DISTANCES, SIX FRAMES, ONE RUN. The note on the last frames was that the weapon reads far
+        // away and the arm reads stretched out in front, so the rig is pinned closer to the lens at three
+        // spacings and a little larger each time, hip and aiming, and the number is picked from the pictures
+        // instead of another twelve minute guess.
+        float[][] presets =
+        {
+            new float[] { 0.06f, -0.18f, 0.45f,  0.00f, -0.10f, 0.35f, 0.78f },
+            new float[] { 0.06f, -0.17f, 0.38f,  0.00f, -0.09f, 0.30f, 0.82f },
+            new float[] { 0.06f, -0.16f, 0.31f,  0.00f, -0.08f, 0.26f, 0.86f },
+        };
+        for (int pi = 0; pi < presets.Length; pi++)
+        {
+            float[] pp = presets[pi];
+            vm.SetAkmPlacement(new Vector3(pp[0], pp[1], pp[2]), new Vector3(pp[3], pp[4], pp[5]));
+            for (int a3 = 0; a3 < 2; a3++)
             {
-                var subAssets = AssetDatabase.LoadAllAssetsAtPath(rigAssets[pk]);
-                var list = new System.Collections.Generic.List<AnimationClip>();
-                if (subAssets != null)
-                    foreach (var o in subAssets) { var c = o as AnimationClip; if (c != null) list.Add(c); }
-                AcrViewmodel.PendingAkmClips = list.ToArray();
-                string ar = vm.UseAkmViewmodel(rigPaths[pk]);
-                Debug.Log("SHOTS: rig " + rigTags[pk] + " -> " + ar);
-                try { File.AppendAllText("Shots/arms/report.txt", rigTags[pk] + " -> " + ar + "\n"); } catch { }
-            }
-            catch (System.Exception e) { Debug.LogWarning("SHOTS: rig " + rigTags[pk] + " failed " + One(e)); }
-            for (int sz = 0; sz < sizes[pk].Length; sz++)
-            {
-                for (int a2 = 0; a2 < 2; a2++)
+                float ads3 = a3 == 0 ? 0f : 1f;
+                game.CapInput(true, false, ads3, false);
+                game.CapPose(game.CapPlayerPos, yaw0, -4f, ads3);
+                foreach (var f5 in Frames(20)) yield return null;
+                try { File.AppendAllText("Shots/arms/report.txt", "akm p" + (pi + 1) + (ads3 > 0.5f ? " ads " : " hip ") + vm.AkmFit(pp[6]) + "\n"); } catch { }
+                foreach (var f6 in Frames(10)) yield return null;
+                try
                 {
-                    float ads2 = a2 == 0 ? 0f : 1f;
-                    game.CapInput(true, false, ads2, false);
-                    game.CapPose(game.CapPlayerPos, yaw0, -4f, ads2);
-                    foreach (var f3 in Frames(20)) yield return null;
-                    try { File.AppendAllText("Shots/arms/report.txt", rigTags[pk] + " s" + sizes[pk][sz].ToString("F2") + (ads2 > 0.5f ? " ads " : " hip ") + vm.AkmFit(sizes[pk][sz]) + "\n"); } catch { }
-                    foreach (var f4 in Frames(10)) yield return null;
-                    try
-                    {
-                        cam.targetTexture = rt; cam.Render(); RenderTexture.active = rt; RenderOverlayCameras(cam, rt);
-                        tex.ReadPixels(new Rect(0, 0, CW, CH), 0, 0); tex.Apply();
-                        cam.targetTexture = null; RenderTexture.active = null;
-                        File.WriteAllBytes("Shots/arms/arm_" + rigTags[pk] + "_s" + (sz + 1) + (ads2 > 0.5f ? "_ads" : "_hip") + ".png", tex.EncodeToPNG());
-                        Debug.Log("SHOTS: " + rigTags[pk] + " s" + (sz + 1) + (ads2 > 0.5f ? " ads" : " hip") + " still written");
-                    }
-                    catch (System.Exception e) { Debug.LogWarning("SHOTS: " + rigTags[pk] + " still failed " + e.Message); }
+                    cam.targetTexture = rt; cam.Render(); RenderTexture.active = rt; RenderOverlayCameras(cam, rt);
+                    tex.ReadPixels(new Rect(0, 0, CW, CH), 0, 0); tex.Apply();
+                    cam.targetTexture = null; RenderTexture.active = null;
+                    File.WriteAllBytes("Shots/arms/arm_akm_p" + (pi + 1) + (ads3 > 0.5f ? "_ads" : "_hip") + ".png", tex.EncodeToPNG());
+                    Debug.Log("SHOTS: akm p" + (pi + 1) + (ads3 > 0.5f ? " ads" : " hip") + " written");
                 }
+                catch (System.Exception e) { Debug.LogWarning("SHOTS: akm p" + (pi + 1) + " failed " + e.Message); }
             }
         }
 
