@@ -933,6 +933,20 @@ public static class ShotCapture
         var vm = game.CapCam.GetComponent<AcrViewmodel>();
         if (vm == null) { Debug.LogWarning("SHOTS: no ACR viewmodel on the capture camera"); yield break; }
 
+        // SHADOW ACNE OFF. The frames came back with thin dark stripes running across the whole ground plane,
+        // which is the directional light's shadow map fighting itself at a grazing angle, not geometry. The
+        // bias is raised for the capture; the same fix belongs in the build.
+        try
+        {
+            foreach (var l in Object.FindObjectsByType<Light>(FindObjectsSortMode.None))
+            {
+                if (l.type != LightType.Directional) continue;
+                l.shadowBias = 0.06f;
+                l.shadowNormalBias = 0.6f;
+            }
+        }
+        catch (System.Exception e) { Debug.LogWarning("SHOTS: shadow bias " + One(e)); }
+
         Light fill = null;
         Color ambientWas = RenderSettings.ambientLight;
         try

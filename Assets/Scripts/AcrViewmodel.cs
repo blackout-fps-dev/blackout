@@ -117,8 +117,27 @@ public class AcrViewmodel : MonoBehaviour
     Transform wradBicepR, wradForearmR, wradBicepL, wradForearmL;
     public string WradReport = "no wrad";
 
+    // THE RIG IS PINNED TO THE LENS, NOT TO THE POSE. Hung off Root it inherited the weapon pose, so in
+    // aiming the pack sat off centre and canted. Every frame it is turned to face the view and its middle is
+    // put on a fixed point in the lens's own space, hip and aiming points apart, which is what a viewmodel
+    // needs: the weapon does not follow the world weapon's pose, it is the picture.
+    void PinAkm()
+    {
+        if (akmRoot == null || VmCamera == null) return;
+        Vector3 hipPoint = new Vector3(0.06f, -0.18f, 0.55f);
+        Vector3 aimPoint = new Vector3(0.00f, -0.10f, 0.42f);
+        Vector3 want = VmCamera.transform.TransformPoint(Vector3.Lerp(hipPoint, aimPoint, aim01));
+        akmRoot.rotation = VmCamera.transform.rotation * Quaternion.Euler(0f, 90f, 0f);
+        var rs = akmRoot.GetComponentsInChildren<Renderer>(true);
+        if (rs.Length == 0) return;
+        Bounds b = rs[0].bounds;
+        foreach (var r in rs) b.Encapsulate(r.bounds);
+        akmRoot.position += want - b.center;
+    }
+
     void LateUpdate()
     {
+        PinAkm();
         AlignWrad();
         // AFTER the Animator has written its pose, or it simply overwrites this every frame.
         if (ikUpperL == null || ikMidL == null || ikEndL == null || ikTargetL == null) return;
