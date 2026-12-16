@@ -155,10 +155,11 @@ public class AcrViewmodel : MonoBehaviour
         if (akmRoot == null) return "rig status: not mounted";
         float fovNow = VmCamera != null ? VmCamera.fieldOfView : 0f;
         float distScale = Mathf.Tan(65f * 0.5f * Mathf.Deg2Rad) / Mathf.Tan(Mathf.Clamp(fovNow, 20f, 110f) * 0.5f * Mathf.Deg2Rad);
-        Vector3 p = Vector3.Lerp(akmHipPoint, akmAimPoint, aim01) * distScale;
+        float eyeToRig = Vector3.Distance(VmCamera.transform.position, akmRoot.position);
+        float eyeToSight = SightAnchor != null ? Vector3.Distance(VmCamera.transform.position, SightAnchor.position) : 0f;
         return "rig status: gun fov " + fovNow.ToString("F1") + " world " + FpsSettings.fov.ToString("F0")
              + " aim " + aim01.ToString("F2") + " sight " + (SightAnchor != null ? "yes" : "NO")
-             + " pinZ " + p.z.ToString("F3") + " scale " + akmScaleK.ToString("F5")
+             + " rig " + eyeToRig.ToString("F3") + " eyeToSight " + eyeToSight.ToString("F3") + " scale " + akmScaleK.ToString("F5")
              + " near " + (VmCamera != null ? VmCamera.nearClipPlane.ToString("F3") : "?");
     }
 
@@ -174,6 +175,9 @@ public class AcrViewmodel : MonoBehaviour
         // divided by tan(fov/2), the exact amount that keeps its size on screen the same at every setting:
         // wider view, closer rig. The near plane is small enough that closer never clips it.
         HipFov = Mathf.Clamp(FpsSettings.fov - 15f, 40f, 100f);
+        // the aimed weapon field of view follows the same slider, so moving it mid-game keeps the pair
+        // fifteen degrees under the world at the hip and twenty five under it aimed
+        AdsFov = Mathf.Clamp(FpsSettings.fov - 25f, 30f, 70f);
         float fovNow = Mathf.Clamp(VmCamera.fieldOfView, 20f, 110f);
         float distScale = Mathf.Tan(65f * 0.5f * Mathf.Deg2Rad) / Mathf.Tan(fovNow * 0.5f * Mathf.Deg2Rad);
         var rs = akmRoot.GetComponentsInChildren<Renderer>(true);
