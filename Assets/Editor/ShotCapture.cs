@@ -45,6 +45,13 @@ public static class ShotCapture
         Application.runInBackground = true;
         Debug.Log("SHOTS: runInBackground set, batchmode=" + UnityEngine.Application.isBatchMode);
         if (System.Environment.GetEnvironmentVariable("BLACKOUT_CITY") == "1") { CityRun(); return; }
+        // THE LEAN IMPORT SETTINGS, WHEN THE PASS IS ASKED FOR THEM. They have to land before play mode, or
+        // the scene is built from the full-size textures and the frame proves nothing about the lean build.
+        if (LeanPrep.Enabled)
+        {
+            try { LeanPrep.Run(); Debug.Log("SHOTS: lean import settings applied"); }
+            catch (System.Exception e) { Debug.LogWarning("SHOTS: lean prep failed " + One(e)); }
+        }
         ApplyMapEnv();
         try
         {
