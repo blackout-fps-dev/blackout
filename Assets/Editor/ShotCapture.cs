@@ -1389,7 +1389,6 @@ public static class ShotCapture
         Vector3 target = new Vector3(v[3], v[4], v[5]);
         FpsSettings.fov = v[6];
 
-        try { if (!FpsGame.NightFxOn) FpsGame.ToggleNightFx(); } catch (System.Exception e) { Debug.LogWarning("SHOTS: night " + One(e)); }
         try { game.CapPlay(); } catch (System.Exception e) { Debug.LogWarning("SHOTS: play " + One(e)); }
         foreach (var f in Frames(90)) yield return null;
 
@@ -1406,6 +1405,27 @@ public static class ShotCapture
         // the field of view is applied by the game's own camera step, so it needs frames to land
         foreach (var f in Frames(45)) yield return null;
 
+        // THE HEIGHT HAS TO BE THE ONE THAT WAS ASKED FOR. The body puts the eye a head above the floor,
+        // so a pose dropped at y=1.7 came out at 3.32: the frame was shot from above a wall. The offset is
+        // measured and taken back out of the body, twice, because the correction moves the floor under it.
+        for (int hi = 0; hi < 3; hi++)
+        {
+            float dy = pos.y - cam.transform.position.y;
+            if (Mathf.Abs(dy) < 0.02f) break;
+            game.CapPose(new Vector3(pos.x, pos.y + dy, pos.z), yawDeg, pitchDeg, 0f);
+            foreach (var fh in Frames(20)) yield return null;
+            Debug.Log("SHOTS: env height pass " + hi + " wanted " + pos.y.ToString("F2") + " got " + cam.transform.position.y.ToString("F2"));
+        }
+
+        // NIGHT OFF AFTER PLAY, NOT BEFORE: the game sets its own night when it starts, so the toggle has to
+        // happen once the world is running or it is simply overwritten.
+        for (int ni = 0; ni < 3 && FpsGame.NightFxOn; ni++)
+        {
+            try { FpsGame.ToggleNightFx(); } catch (System.Exception e) { Debug.LogWarning("SHOTS: night toggle " + One(e)); }
+            foreach (var fn in Frames(20)) yield return null;
+        }
+        Debug.Log("SHOTS: env night after toggles " + FpsGame.NightFxOn);
+
         // A MAP FRAME IS THE MAP. Anything closer than a metre and a half to the lens is the player's own
         // body or the weapon in his hands, and either one covers the street the map team wants to compare.
         // Whatever gets hidden is named in the log, so the frame cannot quietly lose something that matters.
@@ -1416,7 +1436,8 @@ public static class ShotCapture
             foreach (var r0 in Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
             {
                 if (r0 == null || !r0.enabled) continue;
-                if (Vector3.Distance(r0.bounds.center, cam.transform.position) > 1.5f) continue;
+                // five metres, not one and a half: the rifle sits 1.7 m from the lens and stayed in frame
+                if (Vector3.Distance(r0.bounds.center, cam.transform.position) > 5f) continue;
                 hidden.Add(r0); hiddenNames.Add(r0.name);
                 r0.enabled = false;
             }
