@@ -1099,6 +1099,37 @@ public static class ShotCapture
             catch (System.Exception e) { Debug.LogWarning("SHOTS: akm " + labels[si] + " failed " + e.Message); }
         }
 
+        // ---- BEFORE AND AFTER THE MATERIAL, SAME FRAME. The rifle read as a toy because the pack ships flat
+        // colours with no texture at all; the pair of stills is the only honest way to show what the new
+        // materials do, so the same camera, the same distance and the same pose are used for both.
+        vm.HipFov = 65f; vm.AdsFov = 50f;
+        vm.SetAkmPlacement(new Vector3(0.06f, -0.17f, 0.28f), new Vector3(0.00f, -0.09f, 0.31f));
+        game.CapInput(true, false, 0f, false);
+        game.CapPose(game.CapPlayerPos, yaw0, -4f, 0f);
+        foreach (var f9 in Frames(20)) yield return null;
+        try { File.AppendAllText("Shots/arms/report.txt", "mat before " + vm.AkmFit(0.86f) + "\n"); } catch { }
+        foreach (var f10 in Frames(6)) yield return null;
+        try
+        {
+            cam.targetTexture = rt; cam.Render(); RenderTexture.active = rt; RenderOverlayCameras(cam, rt);
+            tex.ReadPixels(new Rect(0, 0, CW, CH), 0, 0); tex.Apply();
+            cam.targetTexture = null; RenderTexture.active = null;
+            File.WriteAllBytes("Shots/arms/arm_mat_before.png", tex.EncodeToPNG());
+            Debug.Log("SHOTS: mat before written");
+        }
+        catch (System.Exception e) { Debug.LogWarning("SHOTS: mat before failed " + e.Message); }
+        try { File.AppendAllText("Shots/arms/report.txt", "mat after " + vm.ApplyRigMaterials() + "\n"); } catch { }
+        foreach (var f11 in Frames(8)) yield return null;
+        try
+        {
+            cam.targetTexture = rt; cam.Render(); RenderTexture.active = rt; RenderOverlayCameras(cam, rt);
+            tex.ReadPixels(new Rect(0, 0, CW, CH), 0, 0); tex.Apply();
+            cam.targetTexture = null; RenderTexture.active = null;
+            File.WriteAllBytes("Shots/arms/arm_mat_after.png", tex.EncodeToPNG());
+            Debug.Log("SHOTS: mat after written");
+        }
+        catch (System.Exception e) { Debug.LogWarning("SHOTS: mat after failed " + e.Message); }
+
         // THE NEW MODEL FIRST. The weapon's own arms could not be made to show a left hand, so the free CC0
         // arm rig is mounted on the same weapon and shot before anything touches the shipped arms.
         // NO yield INSIDE A try WITH A catch. That is CS1626, and it killed the whole capture last time.

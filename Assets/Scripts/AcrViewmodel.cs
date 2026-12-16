@@ -523,6 +523,162 @@ public class AcrViewmodel : MonoBehaviour
         akmAimPoint = aimPoint;
     }
 
+    // ---- THE MATERIALS. The pack ships twelve flat colours and nothing else: no texture, no normal map,
+    // metallic 0.4 on every one of them including the skin and the shirt, and roughness 0.23 on the wood and
+    // the metal alike. That is why the rifle reads as a toy. Everything below is generated in code from noise,
+    // so it costs nothing and needs no download: a brushed-steel normal for the metal, a grain normal and an
+    // albedo for the wood, a cloth normal for the sleeve and the glove, and a reflection cube so the metal
+    // has something to reflect instead of going black.
+    static Texture2D MakeNormal(int n, System.Func<float, float, Vector3> f)
+    {
+        var t = new Texture2D(n, n, TextureFormat.RGBA32, true);
+        var px = new Color32[n * n];
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                Vector3 v = f((float)x / n, (float)y / n);
+                px[y * n + x] = new Color32(
+                    (byte)(Mathf.Clamp01(v.x * 0.5f + 0.5f) * 255f),
+                    (byte)(Mathf.Clamp01(v.y * 0.5f + 0.5f) * 255f),
+                    (byte)(Mathf.Clamp01(v.z * 0.5f + 0.5f) * 255f), 255);
+            }
+        t.SetPixels32(px); t.Apply(true);
+        t.wrapMode = TextureWrapMode.Repeat;
+        return t;
+    }
+
+    static Texture2D MakeWoodAlbedo(int n)
+    {
+        var t = new Texture2D(n, n, TextureFormat.RGBA32, true);
+        var px = new Color[n * n];
+        Color dark = new Color(0.16f, 0.075f, 0.040f), light = new Color(0.36f, 0.20f, 0.10f);
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                float u = (float)x / n, v = (float)y / n;
+                // rings along the grain plus a fine fibre, both from noise so it does not tile visibly
+                float rings = Mathf.PerlinNoise(u * 3.2f, v * 26f);
+                float fibre = Mathf.PerlinNoise(u * 60f, v * 220f);
+                float k = Mathf.Clamp01(rings * 0.75f + fibre * 0.25f);
+                px[y * n + x] = Color.Lerp(dark, light, k);
+            }
+        t.SetPixels(px); t.Apply(true);
+        t.wrapMode = TextureWrapMode.Repeat;
+        return t;
+    }
+
+    static Material Pbr(Color c, float metallic, float smoothness, Texture2D albedo, Texture2D normal, float bumpScale)
+    {
+        var sh = Shader.Find("Standard");
+        if (sh == null) sh = Shader.Find("Legacy Shaders/Diffuse");
+        var m = new Material(sh);
+        m.color = c;
+        if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", metallic);
+        if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", smoothness);
+        if (albedo != null) m.SetTexture("_MainTex", albedo);
+        if (normal != null)
+        {
+            m.SetTexture("_BumpMap", normal);
+            m.EnableKeyword("_NORMALMAP");
+            if (m.HasProperty("_BumpScale")) m.SetFloat("_BumpScale", bumpScale);
+        }
+        return m;
+    }
+
+    // Without a reflection source a metallic surface has nothing to mirror and renders as a flat dark shape.
+    // The scene has no skybox in the capture, so a small gradient cube is made and set as the reflection.
+    public static void EnsureReflection()
+    {
+        if (RenderSettings.customReflection != null) return;
+        const int s = 32;
+        var cb = new Cubemap(s, TextureFormat.RGBA32, true);
+        Color top = new Color(0.035f, 0.045f, 0.070f), mid = new Color(0.16f, 0.16f, 0.17f), bot = new Color(0.32f, 0.31f, 0.29f);
+        for (int f = 0; f < 6; f++)
+        {
+            var px = new Color[s * s];
+            for (int y = 0; y < s; y++)
+            {
+                float t = (float)y / (s - 1);
+                Color row = t < 0.5f ? Color.Lerp(bot, mid, t * 2f) : Color.Lerp(mid, top, (t - 0.5f) * 2f);
+                for (int x = 0; x < s; x++) px[y * s + x] = row;
+            }
+            cb.SetPixels(px, (CubemapFace)f);
+        }
+        cb.Apply(true);
+        RenderSettings.customReflection = cb;
+        RenderSettings.defaultReflectionMode = UnityEngine.Rendering.DefaultReflectionMode.Custom;
+        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+        RenderSettings.ambientSkyColor = new Color(0.10f, 0.11f, 0.14f);
+        RenderSettings.ambientEquatorColor = new Color(0.13f, 0.13f, 0.14f);
+        RenderSettings.ambientGroundColor = new Color(0.07f, 0.07f, 0.07f);
+    }
+
+    public string ApplyRigMaterials()
+    {
+        if (akmRoot == null) return "rig materials: not mounted";
+        EnsureReflection();
+        var steelN = MakeNormal(256, (u, v) =>
+        {
+            float s = Mathf.Sin(v * Mathf.PI * 2f * 90f) * 0.10f + (Mathf.PerlinNoise(u * 30f, v * 500f) - 0.5f) * 0.16f;
+            return new Vector3(0f, s, 1f);
+        });
+        var grainN = MakeNormal(256, (u, v) =>
+        {
+            float s = (Mathf.PerlinNoise(u * 8f, v * 120f) - 0.5f) * 0.5f;
+            float s2 = (Mathf.PerlinNoise(u * 80f, v * 400f) - 0.5f) * 0.2f;
+            return new Vector3(s * 0.35f, s + s2, 1f);
+        });
+        var clothN = MakeNormal(256, (u, v) =>
+        {
+            float s = (Mathf.PerlinNoise(u * 220f, v * 220f) - 0.5f) * 0.5f;
+            return new Vector3(s, s, 1f);
+        });
+        var woodA = MakeWoodAlbedo(256);
+
+        int changed = 0;
+        var made = new System.Collections.Generic.Dictionary<string, Material>();
+        foreach (var r in akmRoot.GetComponentsInChildren<Renderer>(true))
+        {
+            var mats = r.sharedMaterials;
+            var next = new Material[mats.Length];
+            for (int i = 0; i < mats.Length; i++)
+            {
+                var src = mats[i];
+                string n = src != null ? src.name.ToLowerInvariant() : "unnamed";
+                Material m;
+                if (made.TryGetValue(n, out m)) { next[i] = m; continue; }
+                if (n.Contains("wood"))
+                    m = Pbr(new Color(0.30f, 0.155f, 0.075f), 0f, 0.32f, woodA, grainN, 0.6f);
+                else if (n.Contains("bakelite") || n.Contains("bullet2"))
+                    m = Pbr(new Color(0.42f, 0.16f, 0.06f), 0.15f, 0.38f, null, grainN, 0.35f);
+                else if (n.Contains("bullet1"))
+                    m = Pbr(new Color(0.55f, 0.40f, 0.13f), 0.85f, 0.62f, null, steelN, 0.25f);
+                else if (n.Contains("metal3") || n.Contains("black"))
+                    m = Pbr(new Color(0.085f, 0.088f, 0.095f), 0.92f, 0.78f, null, steelN, 0.30f);
+                else if (n.Contains("metal2"))
+                    m = Pbr(new Color(0.135f, 0.140f, 0.150f), 0.90f, 0.62f, null, steelN, 0.40f);
+                else if (n.Contains("metal1"))
+                    m = Pbr(new Color(0.120f, 0.125f, 0.132f), 0.88f, 0.55f, null, steelN, 0.45f);
+                else if (n.Contains("plastic"))
+                    m = Pbr(new Color(0.055f, 0.056f, 0.060f), 0.05f, 0.30f, null, clothN, 0.35f);
+                else if (n.Contains("glove"))
+                    m = Pbr(new Color(0.035f, 0.033f, 0.030f), 0.02f, 0.22f, null, clothN, 0.8f);
+                else if (n.Contains("shirt"))
+                    m = Pbr(new Color(0.105f, 0.135f, 0.080f), 0f, 0.14f, null, clothN, 0.9f);
+                else if (n.Contains("skin"))
+                    m = Pbr(new Color(0.58f, 0.41f, 0.29f), 0f, 0.34f, null, clothN, 0.25f);
+                else
+                    m = Pbr(src != null ? src.color : Color.grey, 0.4f, 0.4f, null, null, 0f);
+                m.name = "PBR_" + n;
+                made[n] = m;
+                next[i] = m;
+                changed++;
+            }
+            r.sharedMaterials = next;
+        }
+        return "rig materials: " + changed + " slots rebuilt from " + made.Count + " materials (steel/wood/cloth, generated maps)";
+    }
+
     public void SetAkmYaw(float deg)
     {
         if (akmRoot != null) akmRoot.localRotation = Quaternion.Euler(0f, deg, 0f);
