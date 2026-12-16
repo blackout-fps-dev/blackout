@@ -59,7 +59,11 @@ public static class ShotCapture
             bool trailer = System.Environment.GetEnvironmentVariable("BLACKOUT_TRAILER") == "1";
             bool walk = System.Environment.GetEnvironmentVariable("BLACKOUT_WALK") == "1";
             bool arms = System.Environment.GetEnvironmentVariable("BLACKOUT_ARMSWAP") == "1";
-            seq = arms ? ArmSwapPass() : walk ? WalkPass() : (trailer ? ShotsThenTrailer() : (probe ? ProbePass() : Sequence()));
+            bool envshot = !string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("BLACKOUT_ENVSHOT"));
+            // THE ONE FRAME THE MAP TEAM ASKS FOR COMES FIRST. It is a camera given as six numbers and a field
+            // of view, shot in the real map, and they compare it to their own render pixel by pixel, so
+            // nothing else in the pass may move that camera.
+            seq = envshot ? EnvPass() : arms ? ArmSwapPass() : walk ? WalkPass() : (trailer ? ShotsThenTrailer() : (probe ? ProbePass() : Sequence()));
             t0 = EditorApplication.timeSinceStartup;
             EditorApplication.update += Tick;
             Debug.Log("SHOTS: entering play mode");
@@ -1267,6 +1271,85 @@ public static class ShotCapture
         Object.DestroyImmediate(tex);
         rt.Release();
         Debug.Log("SHOTS: arm swap done");
+    }
+
+    // ONE FRAME FROM A CAMERA GIVEN AS NUMBERS. Position, look-at target and field of view, on the real
+    // gameplay camera in the real map, written as a PNG with no HUD so it can be compared against another
+    // renderer's frame pixel by pixel. The format is px,py,pz,tx,ty,tz,fov in BLACKOUT_ENVSHOT.
+    static IEnumerator EnvPass()
+    {
+        int n = 0;
+        while (!Application.isPlaying)
+        {
+            n++;
+            if (n > 1200) { Debug.LogWarning("SHOTS: play mode never started"); yield break; }
+            yield return null;
+        }
+        double bootStart = EditorApplication.timeSinceStartup;
+        while (!FpsGame.Ready)
+        {
+            n++;
+            if (EditorApplication.timeSinceStartup - bootStart > 900.0)
+            { Debug.LogWarning("SHOTS: the game never finished booting (900 s)"); yield break; }
+            yield return null;
+        }
+        if (game == null) game = Object.FindFirstObjectByType<FpsGame>();
+        if (game == null) { Debug.LogWarning("SHOTS: no game"); yield break; }
+
+        string spec = Env("BLACKOUT_ENVSHOT", "");
+        var parts = spec.Split(',');
+        if (parts.Length < 7) { Debug.LogWarning("SHOTS: BLACKOUT_ENVSHOT needs px,py,pz,tx,ty,tz,fov, got '" + spec + "'"); yield break; }
+        float[] v = new float[7];
+        for (int i = 0; i < 7; i++)
+        {
+            if (!float.TryParse(parts[i].Trim(), System.Globalization.NumberStyles.Float,
+                                System.Globalization.CultureInfo.InvariantCulture, out v[i]))
+            { Debug.LogWarning("SHOTS: BLACKOUT_ENVSHOT field " + i + " is not a number: '" + parts[i] + "'"); yield break; }
+        }
+        Vector3 pos = new Vector3(v[0], v[1], v[2]);
+        Vector3 target = new Vector3(v[3], v[4], v[5]);
+        FpsSettings.fov = v[6];
+
+        try { game.CapPlay(); } catch (System.Exception e) { Debug.LogWarning("SHOTS: play " + One(e)); }
+        foreach (var f in Frames(90)) yield return null;
+
+        var cam = game.CapCam != null ? game.CapCam.GetComponent<Camera>() : null;
+        if (cam == null) { Debug.LogWarning("SHOTS: no capture camera"); yield break; }
+
+        Vector3 d = target - pos;
+        float flat = new Vector2(d.x, d.z).magnitude;
+        float yawDeg = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
+        float pitchDeg = -Mathf.Atan2(d.y, Mathf.Max(0.0001f, flat)) * Mathf.Rad2Deg;
+
+        game.CapInput(false, false, 0f, false);
+        game.CapPose(pos, yawDeg, pitchDeg, 0f);
+        // the field of view is applied by the game's own camera step, so it needs frames to land
+        foreach (var f in Frames(45)) yield return null;
+
+        Vector3 real = game.CapPlayerPos;
+        Debug.Log("SHOTS: env frame map " + Level.Name + " asked " + pos.ToString("F2") + " -> " + target.ToString("F2")
+                  + " fov " + FpsSettings.fov.ToString("F0") + " | real " + real.ToString("F2")
+                  + " camfov " + (cam != null ? cam.fieldOfView.ToString("F1") : "?")
+                  + " yaw " + yawDeg.ToString("F2") + " pitch " + pitchDeg.ToString("F2"));
+
+        const int CW = 1280, CH = 720;
+        Directory.CreateDirectory("Shots/arms");
+        var rt = new RenderTexture(CW, CH, 24, RenderTextureFormat.ARGB32);
+        var tex = new Texture2D(CW, CH, TextureFormat.RGB24, false);
+        string name = "env_" + (Level.Name ?? "map").ToLowerInvariant().Replace(" ", "_");
+        try
+        {
+            cam.targetTexture = rt; cam.Render(); RenderTexture.active = rt; RenderOverlayCameras(cam, rt);
+            tex.ReadPixels(new Rect(0, 0, CW, CH), 0, 0); tex.Apply();
+            cam.targetTexture = null; RenderTexture.active = null;
+            File.WriteAllBytes("Shots/arms/" + name + ".png", tex.EncodeToPNG());
+            Debug.Log("SHOTS: env frame written " + name + ".png");
+        }
+        catch (System.Exception e) { Debug.LogWarning("SHOTS: env frame failed " + e.Message); }
+        Object.DestroyImmediate(tex);
+        rt.Release();
+        game.CapInput(false, false, 0f, false);
+        Debug.Log("SHOTS: env pass done");
     }
 
     static IEnumerator WalkPass()
