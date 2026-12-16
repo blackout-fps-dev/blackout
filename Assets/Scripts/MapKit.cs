@@ -178,9 +178,17 @@ public static class MapKit
         // THE A/B SWITCH. A frame that is one flat colour cannot say whether the sheet, the rectangle or the
         // tint is wrong, but the same camera with the old per-key material can: if that frame shows a street
         // and the atlas frame does not, the fault is in the atlas path and nowhere else. Off unless asked.
-        if (System.Environment.GetEnvironmentVariable("BLACKOUT_NOATLAS") == "1")
+        // Either the environment variable or a line in Resources/Story/capture_flags, because the CI
+        // workflow has no input for a new switch and a one-line text file needs no workflow edit at all.
+        bool noAtlas = System.Environment.GetEnvironmentVariable("BLACKOUT_NOATLAS") == "1";
+        if (!noAtlas)
         {
-            Debug.Log("ATLAS: off for this run (BLACKOUT_NOATLAS=1), the per-key materials stand");
+            var flags = Resources.Load<TextAsset>("Story/capture_flags");
+            if (flags != null && flags.text != null && flags.text.ToLowerInvariant().Contains("noatlas")) noAtlas = true;
+        }
+        if (noAtlas)
+        {
+            Debug.Log("ATLAS: off for this run (capture_flags), the per-key materials stand");
             return;
         }
         atlasRect = new Dictionary<string, Vector4>();
