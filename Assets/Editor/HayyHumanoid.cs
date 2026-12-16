@@ -75,9 +75,12 @@ public static class HayyHumanoid
         // came in on the library avatar and how many of those are actually humanoid afterwards.
         foreach (var r in Rifle)
         {
-            // named avClip: an `av` here would clash with the one declared further down this method
-            var avClip = AvatarOf(r);
-            if (avClip != null && avClip.isValid && avClip.isHuman) human++;
+            // READ THE IMPORTER, NOT THE FBX'S OWN AVATAR. A clip imported CopyFromOther has no avatar
+            // sub-asset of its own, so asking the asset reported 0 of 13 for a set that was imported fine.
+            var mi2 = AssetImporter.GetAtPath(r) as ModelImporter;
+            if (mi2 == null) continue;
+            if (mi2.animationType == ModelImporterAnimationType.Human
+                && mi2.sourceAvatar != null && mi2.sourceAvatar.isValid && mi2.sourceAvatar.isHuman) human++;
         }
         Debug.Log("HAYYHUMAN SUMMARY humanoid " + human + " of " + Rifle.Length + " (imported " + rifle + ")");
         Debug.Log("HAYYHUMAN rifle clips imported humanoid: " + rifle + " of " + Rifle.Length);
