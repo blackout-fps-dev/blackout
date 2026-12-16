@@ -603,7 +603,11 @@ public class AcrViewmodel : MonoBehaviour
         silencer = FindByMeshName(go, "_silencer_0");
         scope = FindByMeshName(go, "_scope_0");
         var arms = FindByMeshName(go, "arms_arms");
-        CutArmsAtElbow(arms);
+        // THE CUT IS OFF. It drops every triangle whose dominant bone starts with arm_ or uparm, which takes
+        // the LEFT forearm and hand out of the mesh along with the upper arms - so no IK could ever make a
+        // left hand appear, because there was no left arm mesh left to move. The left arm is needed for the
+        // grip, so the mesh stays whole.
+        // CutArmsAtElbow(arms);
         Debug.Log("ACRVM: parts rifle " + (rifle != null) + " silencer " + (silencer != null)
                   + " scope " + (scope != null) + " arms " + (arms != null));
         Debug.Log("ACRVM: parts rifle " + (rifle != null) + " silencer " + (silencer != null) + " scope " + (scope != null));
