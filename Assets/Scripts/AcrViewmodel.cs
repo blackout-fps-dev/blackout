@@ -125,7 +125,7 @@ public class AcrViewmodel : MonoBehaviour
     // sway: the pair lags the camera instead of being welded to it
     public float SwayAmount = 0.6f, SwaySmooth = 10f, AdsSwayScale = 0.2f;
     Vector2 sway;
-    Quaternion lastCamRot;
+    Quaternion swayCamRot;
     bool swayReady;
     Vector3 akmHipPoint = new Vector3(0.06f, -0.18f, 0.55f);
     Vector3 akmAimPoint = new Vector3(0.00f, -0.10f, 0.42f);
@@ -211,9 +211,9 @@ public class AcrViewmodel : MonoBehaviour
         // ---- SWAY, AROUND THE EYE. The pair lags the camera by a few degrees instead of being welded to
         // it, and the lag shrinks to a fifth when aiming so the sight does not swim off the target.
         Quaternion camRotNow = VmCamera.transform.rotation;
-        if (!swayReady) { lastCamRot = camRotNow; swayReady = true; }
-        Vector3 d = (Quaternion.Inverse(lastCamRot) * camRotNow).eulerAngles;
-        lastCamRot = camRotNow;
+        if (!swayReady) { swayCamRot = camRotNow; swayReady = true; }
+        Vector3 d = (Quaternion.Inverse(swayCamRot) * camRotNow).eulerAngles;
+        swayCamRot = camRotNow;
         Vector2 swayTarget = new Vector2(Mathf.Clamp(Mathf.DeltaAngle(0f, d.y), -5f, 5f),
                                          Mathf.Clamp(Mathf.DeltaAngle(0f, d.x), -5f, 5f)) * SwayAmount;
         sway = Vector2.Lerp(sway, swayTarget, 1f - Mathf.Exp(-SwaySmooth * Time.deltaTime));
@@ -848,7 +848,7 @@ public class AcrViewmodel : MonoBehaviour
 
             var newSubs = new System.Collections.Generic.List<int[]>();
             int t0 = 0;
-            var mats2 = mesh.sharedMaterials;
+            var mats2 = r.sharedMaterials;
             for (int sm = 0; sm < mesh.subMeshCount; sm++)
             {
                 int[] tri = mesh.GetTriangles(sm);
