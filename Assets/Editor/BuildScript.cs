@@ -737,6 +737,11 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
             try
             {
                 string low = path.ToLowerInvariant();
+                // THE ATLAS IS THE WHOLE CITY'S SURFACE. This pass caps every texture under Resources at
+                // 512 to keep the apk small, and it ran after AtlasImport had already put the sheet at
+                // 2048 - which is why the same sheet logged "landed 2048" and then "landed 512" forty
+                // seconds later, and why the map rendered one flat colour.
+                if (low.Contains("mapatlas")) continue;
                 bool isNormal = low.Contains("_normal") || low.Contains("_bump");
                 bool isUi = low.Contains("/ui/") || low.Contains("/icons/") || low.Contains("/branding/");
                 int max = isUi ? 256 : 512;
