@@ -73,7 +73,7 @@ public static class ShotCapture
             // nothing else in the pass may move that camera.
             // ONE RUN CAN DO BOTH, so a lean build's frame and the hands' stills come out of the same pass
             // instead of two jobs competing for the same runner.
-            seq = soundtest ? SoundPass() : envshot && arms ? EnvThenArms() : envshot ? EnvPass() : arms ? ArmSwapPass() : walk ? WalkPass() : (trailer ? ShotsThenTrailer() : (probe ? ProbePass() : Sequence()));
+            seq = soundtest && arms ? SoundThenArms() : soundtest ? SoundPass() : envshot && arms ? EnvThenArms() : envshot ? EnvPass() : arms ? ArmSwapPass() : walk ? WalkPass() : (trailer ? ShotsThenTrailer() : (probe ? ProbePass() : Sequence()));
             t0 = EditorApplication.timeSinceStartup;
             EditorApplication.update += Tick;
             Debug.Log("SHOTS: entering play mode");
@@ -1289,6 +1289,14 @@ public static class ShotCapture
     // THREE SHOTS ON VIDEO, so the mix can be heard instead of described. Five seconds at 30 fps with the
     // rifle fired at 0.2, 1.8 and 3.6 s: the same spacing a player would produce, and far enough apart that
     // the tail of one shot is audible under the next.
+    static IEnumerator SoundThenArms()
+    {
+        var a = SoundPass();
+        while (a.MoveNext()) yield return a.Current;
+        var b = ArmSwapPass();
+        while (b.MoveNext()) yield return b.Current;
+    }
+
     static IEnumerator SoundPass()
     {
         int n = 0;
