@@ -1512,6 +1512,46 @@ public static class ShotCapture
                           + " drawcalls " + DrawCallsNow + " shadow " + QualitySettings.shadowDistance.ToString("F0"));
             }
             catch (System.Exception e) { Debug.LogWarning("SHOTS: env census " + One(e)); }
+            // THE CLOSEST SURFACE BY ITS OWN BOUNDS, not by the centre of a 32 m batch group: a wall a metre
+            // away can belong to a group whose centre is fifteen metres off, which is why the near list came
+            // back empty on a frame that was clearly looking at a wall.
+            try
+            {
+                var best = new List<string>();
+                var scored = new List<KeyValuePair<float, Renderer>>();
+                foreach (var r3 in Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+                {
+                    if (r3 == null || !r3.enabled) continue;
+                    scored.Add(new KeyValuePair<float, Renderer>(Vector3.Distance(r3.bounds.ClosestPoint(cam.transform.position), cam.transform.position), r3));
+                }
+                scored.Sort((a, b) => a.Key.CompareTo(b.Key));
+                for (int i = 0; i < scored.Count && i < 5; i++)
+                {
+                    var r4 = scored[i].Value;
+                    var m4 = r4.sharedMaterial;
+                    string uv2 = "no uv2";
+                    var mf4 = r4.GetComponent<MeshFilter>();
+                    if (mf4 != null && mf4.sharedMesh != null && mf4.sharedMesh.uv2 != null && mf4.sharedMesh.uv2.Length > 0) uv2 = "uv2 " + mf4.sharedMesh.uv2.Length;
+                    best.Add(r4.name + "@" + scored[i].Key.ToString("F1") + "[" + (m4 != null ? m4.shader.name : "no mat") + " " + uv2 + "]");
+                }
+                Debug.Log("SHOTS: env closest " + string.Join(", ", best.ToArray()));
+                // WHAT THE SHADER WILL ACTUALLY SAMPLE. A uniform colour over a whole street is either the
+                // wrong rectangle in UV2 or no rectangle at all, and this says which.
+                for (int i5 = 0; i5 < scored.Count && i5 < 1; i5++)
+                {
+                    var mf5 = scored[i5].Value.GetComponent<MeshFilter>();
+                    if (mf5 == null || mf5.sharedMesh == null) continue;
+                    var me5 = mf5.sharedMesh;
+                    string uv25 = (me5.uv2 != null && me5.uv2.Length > 0) ? me5.uv2[0].ToString() : "none";
+                    string col5 = (me5.colors != null && me5.colors.Length > 0) ? me5.colors[0].ToString() : "none";
+                    string uv5 = (me5.uv != null && me5.uv.Length > 0) ? me5.uv[0].ToString() : "none";
+                    Debug.Log("SHOTS: env mesh verts " + me5.vertexCount + " uv " + uv5 + " uv2 " + uv25
+                              + " color " + col5 + " submeshes " + me5.subMeshCount);
+                }
+                Debug.Log("SHOTS: env atlas active " + MapKit.AtlasActive + " groups " + MapKit.AtlasGroups);
+                Debug.Log("SHOTS: env " + MapKit.AtlasReport());
+            }
+            catch (System.Exception e) { Debug.LogWarning("SHOTS: env closest probe " + One(e)); }
             Debug.Log("SHOTS: env sky " + (RenderSettings.skybox != null ? RenderSettings.skybox.name : "NONE")
                       + " clear " + cam.clearFlags.ToString() + " fog " + RenderSettings.fog
                       + " enhance " + FpsGame.EnhanceOn);
@@ -1524,11 +1564,12 @@ public static class ShotCapture
                 if (rr != null && rr.sharedMaterial != null)
                 {
                     var mm = rr.sharedMaterial;
-                    string tex = "none";
-                    if (mm.HasProperty("_MainTex") && mm.mainTexture != null) tex = mm.mainTexture.name + " " + mm.mainTexture.width + "x" + mm.mainTexture.height;
-                    if (mm.HasProperty("_BaseMap") && mm.GetTexture("_BaseMap") != null) tex = mm.GetTexture("_BaseMap").name;
+                    // named texName: `tex` is the capture's own texture, declared further down
+                    string texName = "none";
+                    if (mm.HasProperty("_MainTex") && mm.mainTexture != null) texName = mm.mainTexture.name + " " + mm.mainTexture.width + "x" + mm.mainTexture.height;
+                    if (mm.HasProperty("_BaseMap") && mm.GetTexture("_BaseMap") != null) texName = mm.GetTexture("_BaseMap").name;
                     Debug.Log("SHOTS: env wall " + rr.name + " mat " + mm.name + " shader " + mm.shader.name
-                              + " tex " + tex + " color " + (mm.HasProperty("_Color") ? mm.color.ToString() : "?"));
+                              + " tex " + texName + " color " + (mm.HasProperty("_Color") ? mm.color.ToString() : "?"));
                 }
             }
         }

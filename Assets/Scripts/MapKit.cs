@@ -78,6 +78,7 @@ public static class MapKit
         md = new Dictionary<string, MD>();
         builtVerts = 0; builtTris = 0; builtGroups = 0; builtCols = 0; builtLights = 0;
         mats = new Dictionary<string, Material>();
+        AtlasGroups = 0;
         texOf = new Dictionary<string, Texture2D>();
         tile = new Dictionary<string, float> {
             {"Concrete", 4f}, {"Concrete2", 4f}, {"Asphalt", 5f}, {"Brick", 3f}, {"Metal", 2f},
@@ -131,6 +132,42 @@ public static class MapKit
     [System.Serializable] public class AtlasFile { public int size; public AtlasRect[] entries; }
 
     static Material atlasMat;
+    // what the capture can read: whether the atlas path was taken at all, and how many groups rode it
+    public static bool AtlasActive { get { return atlasMat != null; } }
+    // what the atlas actually loaded, for the capture log: the sheet it is sampling, its size, and one
+    // rectangle as the shader receives it. A uniform colour over a whole street is a texture that did not
+    // load or a rectangle that did not arrive, and these three numbers tell the two apart.
+
+    // the sheet's own colour in the middle of a rectangle: white here means the sheet is a placeholder and
+    // the map's colour can only come from the tint, which is a different bug from a rectangle that is wrong
+    static string PixelProbe(Texture2D t, Vector4 r)
+    {
+        if (t == null) return "no sheet";
+        try
+        {
+            int px = Mathf.Clamp((int)((r.x + r.z * 0.5f) * t.width), 0, t.width - 1);
+            int py = Mathf.Clamp((int)((r.y + r.w * 0.5f) * t.height), 0, t.height - 1);
+            var c = t.GetPixel(px, py);
+            return px + "," + py + " " + c.ToString("F2");
+        }
+        catch (System.Exception e) { return "unreadable (" + e.GetType().Name + ")"; }
+    }
+    public static string AtlasReport()
+    {
+        if (atlasMat == null) return "atlas: no material";
+        var ct = atlasMat.mainTexture;
+        string bump = "none";
+        if (atlasMat.HasProperty("_BumpMap") && atlasMat.GetTexture("_BumpMap") != null) bump = atlasMat.GetTexture("_BumpMap").name;
+        string rect = "none";
+        Vector4 r;
+        if (atlasRect != null && atlasRect.TryGetValue("Concrete", out r)) rect = r.ToString();
+        return "atlas: sheet " + (ct != null ? ct.name + " " + ct.width + "x" + ct.height : "NONE")
+             + " bump " + bump + " useNormal " + (atlasMat.HasProperty("_UseNormalMap") ? atlasMat.GetFloat("_UseNormalMap").ToString("F1") : "?")
+             + " tint " + (atlasMat.HasProperty("_TintStrength") ? atlasMat.GetFloat("_TintStrength").ToString("F2") : "?")
+             + " concreteRect " + rect + " rects " + (atlasRect != null ? atlasRect.Count : 0)
+             + " pixelAtConcrete " + PixelProbe(ct, r);
+    }
+    public static int AtlasGroups;
     static Dictionary<string, Vector4> atlasRect;      // family -> (x, y, w, h), normalised
     static bool atlasLoaded;
 
@@ -273,6 +310,7 @@ public static class MapKit
         var mat = atlas > 0 ? atlasMat : M(key);
         int cx = Mathf.FloorToInt(c.x / Chunk), cz = Mathf.FloorToInt(c.z / Chunk);
         string k = (atlas > 0 ? "atlas" : key) + "|" + cx + "|" + cz;
+        if (atlas > 0) AtlasGroups++;
         MD d;
         if (!md.TryGetValue(k, out d)) { d = new MD { m = mat }; md[k] = d; }
         float tl = Tile(key);
