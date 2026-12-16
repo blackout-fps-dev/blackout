@@ -5568,6 +5568,10 @@ public partial class FpsGame : MonoBehaviour
     public void StopRotationMusic() { if (sMusic != null) { sMusic.Stop(); sMusic.volume = 0f; } } float gunT; AudioClip[] gunC = new AudioClip[5], gunP = new AudioClip[5], gunS = new AudioClip[5], gunSh = new AudioClip[5];
     AudioClip[] gunCIn = new AudioClip[5], gunPIn = new AudioClip[5], gunSIn = new AudioClip[5], gunShIn = new AudioClip[5];
     AudioClip[] gunNear = new AudioClip[16];
+    // THE AKM'S OWN SHOT, CHOSEN BY THE PLAYER FROM FOUR TAKES. Two clips from one session: the dry one he
+    // picked as the shot, and the same shot with its tail, which is what the open street and the far end of
+    // the map get instead of a dry click in a field.
+    AudioClip akmFire, akmFireFar;
     AudioClip[] gunFar40 = new AudioClip[4], gunFar120 = new AudioClip[4], gunFar300 = new AudioClip[4];
     bool roofed; float roofT; AudioClip cMagOut, cMagIn, cCharge, cEmpty, cHit, cUi, cTone, cPad, cMusicTest;
     AudioClip[] stepTile = new AudioClip[6], stepOut = new AudioClip[6]; AudioReverbFilter rev; float revT;
@@ -5629,6 +5633,11 @@ public partial class FpsGame : MonoBehaviour
             if (gunSIn[i] == null) gunSIn[i] = gunS[i];
             if (gunShIn[i] == null) gunShIn[i] = gunSh[i];
         }
+        // the two takes the player chose, loaded once
+        akmFire = Resources.Load<AudioClip>("Audio/akm_fire");
+        akmFireFar = Resources.Load<AudioClip>("Audio/akm_fire_far");
+        HLog("AUDIO akm: fire " + (akmFire != null ? akmFire.name + " " + akmFire.length.ToString("F2") + "s" : "MISSING")
+             + ", far " + (akmFireFar != null ? akmFireFar.name + " " + akmFireFar.length.ToString("F2") + "s" : "MISSING"));
         var lc = Resources.Load<AudioClip>("Audio/magout"); if (lc != null) cMagOut = lc;
         lc = Resources.Load<AudioClip>("Audio/magin"); if (lc != null) cMagIn = lc;
         lc = Resources.Load<AudioClip>("Audio/charge"); if (lc != null) cCharge = lc;
@@ -8948,6 +8957,8 @@ public partial class FpsGame : MonoBehaviour
             sOut = gunNear[ri];
             sIn = gunNear[ri];
             if (sOut == null) { sOut = gunC[gi]; sIn = gunCIn[gi]; }
+            // the take the player picked for this rifle wins over the library clips
+            if (akmFire != null) { sOut = akmFire; sIn = akmFire; }
         }
         else if (curW == 3 || curW == 5) { sOut = gunSh[gi]; sIn = gunShIn[gi]; }
         else if (curW == 6) { sOut = gunC[gi]; sIn = gunCIn[gi]; }
@@ -8969,6 +8980,10 @@ public partial class FpsGame : MonoBehaviour
         else if (curW == 5) PlayGun(sOut, gv * 1.15f);
         else if (curW == 6) PlayGun(sOut, gv * 0.95f);
         else PlayGun(sOut, gv);
+        // THE ROOM TAIL. Under a roof the dry take is the whole shot; out in the open the same shot with its
+        // tail comes in underneath it at a third of the volume, which is what makes the street sound like a
+        // street without the tail ever sitting on top of the footsteps.
+        if (curW == 0 && akmFireFar != null && !Roofed() && akmFire != null) PlayGun(akmFireFar, gv * 0.32f);
         // smoke leaves the muzzle after the flash: a small puff that grows, fades and comes from the
         // pool, so a burst leaves a haze over the barrel instead of a new object per bullet
         if (muzzle != null) SpawnGlow(muzzle.position + cam.forward * 0.18f, 0.04f, 0.15f, 0.70f, new Color(0.72f, 0.73f, 0.76f, 0.15f), true);

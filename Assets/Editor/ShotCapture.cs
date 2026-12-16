@@ -67,12 +67,13 @@ public static class ShotCapture
             bool walk = System.Environment.GetEnvironmentVariable("BLACKOUT_WALK") == "1";
             bool arms = System.Environment.GetEnvironmentVariable("BLACKOUT_ARMSWAP") == "1";
             bool envshot = !string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("BLACKOUT_ENVSHOT"));
+            bool soundtest = System.Environment.GetEnvironmentVariable("BLACKOUT_SOUNDTEST") == "1";
             // THE ONE FRAME THE MAP TEAM ASKS FOR COMES FIRST. It is a camera given as six numbers and a field
             // of view, shot in the real map, and they compare it to their own render pixel by pixel, so
             // nothing else in the pass may move that camera.
             // ONE RUN CAN DO BOTH, so a lean build's frame and the hands' stills come out of the same pass
             // instead of two jobs competing for the same runner.
-            seq = envshot && arms ? EnvThenArms() : envshot ? EnvPass() : arms ? ArmSwapPass() : walk ? WalkPass() : (trailer ? ShotsThenTrailer() : (probe ? ProbePass() : Sequence()));
+            seq = soundtest ? SoundPass() : envshot && arms ? EnvThenArms() : envshot ? EnvPass() : arms ? ArmSwapPass() : walk ? WalkPass() : (trailer ? ShotsThenTrailer() : (probe ? ProbePass() : Sequence()));
             t0 = EditorApplication.timeSinceStartup;
             EditorApplication.update += Tick;
             Debug.Log("SHOTS: entering play mode");
@@ -1285,6 +1286,67 @@ public static class ShotCapture
     // ONE FRAME FROM A CAMERA GIVEN AS NUMBERS. Position, look-at target and field of view, on the real
     // gameplay camera in the real map, written as a PNG with no HUD so it can be compared against another
     // renderer's frame pixel by pixel. The format is px,py,pz,tx,ty,tz,fov in BLACKOUT_ENVSHOT.
+    // THREE SHOTS ON VIDEO, so the mix can be heard instead of described. Five seconds at 30 fps with the
+    // rifle fired at 0.2, 1.8 and 3.6 s: the same spacing a player would produce, and far enough apart that
+    // the tail of one shot is audible under the next.
+    static IEnumerator SoundPass()
+    {
+        int n = 0;
+        while (!Application.isPlaying)
+        {
+            n++;
+            if (n > 1200) { Debug.LogWarning("SHOTS: play mode never started"); yield break; }
+            yield return null;
+        }
+        double bootStart = EditorApplication.timeSinceStartup;
+        while (!FpsGame.Ready)
+        {
+            n++;
+            if (EditorApplication.timeSinceStartup - bootStart > 900.0)
+            { Debug.LogWarning("SHOTS: the game never finished booting (900 s)"); yield break; }
+            yield return null;
+        }
+        if (game == null) game = Object.FindFirstObjectByType<FpsGame>();
+        if (game == null) { Debug.LogWarning("SHOTS: no game"); yield break; }
+        try { game.CapPlay(); } catch (System.Exception e) { Debug.LogWarning("SHOTS: play " + One(e)); }
+        foreach (var f in Frames(90)) yield return null;
+
+        var cam = game.CapCam != null ? game.CapCam.GetComponent<Camera>() : null;
+        if (cam == null) { Debug.LogWarning("SHOTS: no capture camera"); yield break; }
+
+        const int FPS = 30, CW = 1280, CH = 720;
+        const float SECONDS = 5f;
+        int frames = (int)(FPS * SECONDS);
+        int[] fireAt = { 6, 54, 108 };
+        Directory.CreateDirectory("Shots/walk");
+        int saved = Time.captureFramerate;
+        Time.captureFramerate = FPS;
+        var rt = new RenderTexture(CW, CH, 24, RenderTextureFormat.ARGB32);
+        var tex = new Texture2D(CW, CH, TextureFormat.RGB24, false);
+        game.CapPose(game.CapPlayerPos, game.CapYaw, -2f, 0f);
+        Debug.Log("SHOTS: sound test, shots at frames " + fireAt[0] + "," + fireAt[1] + "," + fireAt[2]
+                  + " of " + frames + " at " + FPS + " fps on " + Level.Name);
+        for (int i = 0; i < frames; i++)
+        {
+            bool fire = System.Array.IndexOf(fireAt, i) >= 0;
+            game.CapInput(true, false, 0f, fire);
+            yield return null;
+            try
+            {
+                cam.targetTexture = rt; cam.Render(); RenderTexture.active = rt; RenderOverlayCameras(cam, rt);
+                tex.ReadPixels(new Rect(0, 0, CW, CH), 0, 0); tex.Apply();
+                cam.targetTexture = null; RenderTexture.active = null;
+                File.WriteAllBytes("Shots/walk/f" + i.ToString("D4") + ".png", tex.EncodeToPNG());
+            }
+            catch (System.Exception e) { Debug.LogWarning("SHOTS: sound frame failed " + e.Message); }
+        }
+        game.CapInput(false, false, 0f, false);
+        Time.captureFramerate = saved;
+        Object.DestroyImmediate(tex);
+        rt.Release();
+        Debug.Log("SHOTS: sound test done, " + frames + " frames");
+    }
+
     static IEnumerator EnvThenArms()
     {
         var a = EnvPass();
