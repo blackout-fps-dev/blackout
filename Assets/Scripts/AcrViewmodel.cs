@@ -226,8 +226,8 @@ public class AcrViewmodel : MonoBehaviour
         if (shader == null) shader = Shader.Find("Legacy Shaders/Diffuse");
         var mat = new Material(shader);
         var gloveTex = Resources.Load<Texture2D>("Models/Arms/arms_gloves_01");
-        if (gloveTex != null) { mat.SetTexture("_MainTex", gloveTex); mat.color = Color.white; }
-        else mat.color = new Color(0.22f, 0.21f, 0.20f);
+        if (gloveTex != null) { mat.SetTexture("_MainTex", gloveTex); mat.color = new Color(0.45f, 0.42f, 0.40f); }
+        else mat.color = new Color(0.13f, 0.12f, 0.11f);
         if (mat.HasProperty("_Glossiness")) mat.SetFloat("_Glossiness", 0.15f);
         foreach (var r in arms) r.sharedMaterial = mat;
 
@@ -240,8 +240,41 @@ public class AcrViewmodel : MonoBehaviour
         WeaponSocket.localRotation = Quaternion.identity;
         // the weapon keeps the pose it was authored in, and from now on it travels with the hand
         Model.SetParent(WeaponSocket, true);
+
+        // THE LEFT HAND ONTO THE HANDGUARD. The weapon's own left arm exists in the mesh but points wherever
+        // its idle pose leaves it, which is out of frame, so the rifle looks held one-handed. The left arm's
+        // own shoulder, elbow and hand are solved onto a point on the handguard, after the Animator has
+        // written its pose, and the right arm is left exactly as it is.
+        var handL = FindHand(Model, true);
+        ikMidL = null;
+        foreach (var t3 in Model.GetComponentsInChildren<Transform>(true))
+        {
+            string n3 = t3.name.ToLowerInvariant();
+            if (n3.Contains("forearm") && (n3.Contains("_l") || n3.Contains(".l"))) { ikMidL = t3; break; }
+        }
+        if (ikMidL != null && handL != null)
+        {
+            var p3 = ikMidL.parent;
+            while (p3 != null && p3 != Model)
+            {
+                string pn3 = p3.name.ToLowerInvariant();
+                if (pn3.Contains("uparm") || pn3.Contains("upperarm")) { ikUpperL = p3; break; }
+                p3 = p3.parent;
+            }
+            if (ikUpperL != null)
+            {
+                // a point on the handguard: forward along the barrel from the rifle's own centre
+                Vector3 guard = rifle != null ? rifle.position + rifle.forward * (RifleLength() * 0.22f) : handL.position;
+                var tgt = new GameObject("LeftHandGripTarget");
+                ikTargetL = tgt.transform;
+                ikTargetL.SetParent(Root, true);
+                ikTargetL.position = guard;
+                ikEndL = handL;
+            }
+        }
         return "shipped grip: " + arms.Count + " arm renderers kept, material " + (gloveTex != null ? "gloves" : "plain glove colour")
-               + ", socket on " + handR.name;
+               + ", socket on " + handR.name + ", left ik " + (ikTargetL != null ? "wired" : "not wired")
+               + ", left gap " + (ikTargetL != null && ikEndL != null ? Vector3.Distance(ikEndL.position, ikTargetL.position).ToString("F3") : "n/a");
     }
 
     // Restores the shipped arms when path is null or empty.
