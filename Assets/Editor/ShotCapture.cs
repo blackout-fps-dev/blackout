@@ -1425,6 +1425,14 @@ public static class ShotCapture
         FpsSettings.fov = v[6];
 
         try { game.CapPlay(); } catch (System.Exception e) { Debug.LogWarning("SHOTS: play " + One(e)); }
+        // THE MAP'S DETAIL LIVES IN ONE SHEET, AND THE QUALITY PRESET CAN HALVE IT. The low preset drops a
+        // texture mip level (FpsSettings.texLimit), which turns a 2048 atlas into 1024 before a single wall
+        // samples it - the frame then shows a quarter of the detail the sheet holds. A frame being judged
+        // for its material is shot at the sheet's own size, and the change is logged so it cannot be silent.
+        int mipBefore = QualitySettings.globalTextureMipmapLimit;
+        QualitySettings.globalTextureMipmapLimit = 0;
+        Debug.Log("SHOTS: env texture mip limit " + mipBefore + " -> 0");
+
         // THE GRAPHICS THE PLAYER ACTUALLY GETS. The enhance path is what builds the sky, the fog and the
         // post stack; with it off the frame is a black sky over flat lit walls, which is exactly what the
         // last two looked like.

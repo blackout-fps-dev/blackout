@@ -58,6 +58,9 @@ public static class LeanPrep
             try
             {
                 string low = path.ToLowerInvariant();
+                // THE ATLAS IS THE WHOLE MAP'S SURFACE. Every wall, road and kerb samples this one sheet,
+                // so a lean pass that halves it halves the detail of the entire city. It is left alone.
+                if (low.Contains("mapatlas")) continue;
                 bool isNormal = low.Contains("_normal") || low.Contains("_bump") || low.Contains("_nor_") || low.Contains("_nrm");
                 bool isUi = low.Contains("/ui/") || low.Contains("/icons/") || low.Contains("/branding/");
                 // THE STREET KEEPS ITS SIZE. Ground, walls and anything big in frame stay where the release

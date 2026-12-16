@@ -33,7 +33,16 @@ public static class AtlasImport
         if (ti.filterMode != FilterMode.Bilinear) { ti.filterMode = FilterMode.Bilinear; dirty = true; }
         if (ti.wrapMode != TextureWrapMode.Clamp) { ti.wrapMode = TextureWrapMode.Clamp; dirty = true; }
         if (ti.maxTextureSize < 2048) { ti.maxTextureSize = 2048; dirty = true; }
+        // THE SHEET HAS TO BE READABLE OR NOTHING CAN CHECK IT. The probe samples one pixel inside a
+        // rectangle to tell a blank sheet from a wrong rectangle, and an unreadable texture turns that
+        // check into "unreadable (UnityException)" - which is how two hours went by guessing.
+        if (!ti.isReadable) { ti.isReadable = true; dirty = true; }
         if (dirty) ti.SaveAndReimport();
+        // THE SIZE THAT ACTUALLY LANDED, not the one that was asked for: the atlas is loaded by the
+        // shader at whatever the importer produced, so this line is the only honest number.
+        var landed = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        Debug.Log("ATLAS IMPORT " + path + " max " + ti.maxTextureSize + " readable " + ti.isReadable
+                  + " landed " + (landed != null ? landed.width + "x" + landed.height : "MISSING"));
         return 1;
     }
 }
