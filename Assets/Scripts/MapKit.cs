@@ -175,6 +175,14 @@ public static class MapKit
     {
         if (atlasLoaded) return;
         atlasLoaded = true;
+        // THE A/B SWITCH. A frame that is one flat colour cannot say whether the sheet, the rectangle or the
+        // tint is wrong, but the same camera with the old per-key material can: if that frame shows a street
+        // and the atlas frame does not, the fault is in the atlas path and nowhere else. Off unless asked.
+        if (System.Environment.GetEnvironmentVariable("BLACKOUT_NOATLAS") == "1")
+        {
+            Debug.Log("ATLAS: off for this run (BLACKOUT_NOATLAS=1), the per-key materials stand");
+            return;
+        }
         atlasRect = new Dictionary<string, Vector4>();
         var ta = Resources.Load<TextAsset>("Story/map_atlas");
         if (ta != null)
