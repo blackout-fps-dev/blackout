@@ -37,6 +37,20 @@ public static class HayyHumanoid
         "Assets/Resources/Models/Anim/AbuSelim/abu_aim_idle.fbx",
         "Assets/Resources/Models/Anim/AbuSelim/abu_shoot_rifle.fbx",
         "Assets/Resources/Models/Anim/AbuSelim/abu_reload.fbx",
+        // THE ENEMY TEAM'S MATCHER READS THESE BY EXACT NAME, so the files keep the names it wrote. They
+        // sit in this folder and not in Mixamo because the build's model pass pins every fbx under /Anim/
+        // to a generic rig, and a generic clip does not retarget onto the humanoid body: it plays nothing
+        // and says nothing. This folder is the one the pass puts back on the library avatar.
+        "Assets/Resources/Models/Anim/AbuSelim/grenade_throw.fbx",
+        "Assets/Resources/Models/Anim/AbuSelim/crouch_idle.fbx",
+        "Assets/Resources/Models/Anim/AbuSelim/crouch_aim_idle.fbx",
+        "Assets/Resources/Models/Anim/AbuSelim/firing_rifle.fbx",
+        "Assets/Resources/Models/Anim/AbuSelim/rifle_reload.fbx",
+        "Assets/Resources/Models/Anim/AbuSelim/hit_front.fbx",
+        "Assets/Resources/Models/Anim/AbuSelim/hit_back.fbx",
+        "Assets/Resources/Models/Anim/AbuSelim/death_front.fbx",
+        "Assets/Resources/Models/Anim/AbuSelim/death_back.fbx",
+        "Assets/Resources/Models/Anim/AbuSelim/death_right.fbx",
     };
 
     static readonly string[] Want =
@@ -151,7 +165,8 @@ public static class HayyHumanoid
             clips[i].lockRootRotation = true;
             clips[i].lockRootHeightY = true;
             clips[i].lockRootPositionXZ = true;
-            clips[i].loopTime = path.Contains("aim_idle");
+            // the two standing-crouch poses are held, the rest are one-shots
+            clips[i].loopTime = path.Contains("aim_idle") || path.Contains("crouch_idle");
         }
         if (clips.Length > 0) { mi.clipAnimations = clips; dirty = true; }
         if (dirty) mi.SaveAndReimport();
