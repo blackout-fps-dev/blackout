@@ -959,6 +959,25 @@ public static class ShotCapture
         float yaw0 = game.CapYaw;
         string[] packs = { "", "Models/Arms/arms_rig", "Models/ArmsCand/oga_arms", "Models/ArmsTpl/Arms" };
         string[] names = { "shipped", "psx_drillimpact", "oga_rigged", "unity_template" };
+        // the shipped grip comes first: it is the one that has to look right
+        try { Debug.Log("SHOTS: arm pack shipped_grip -> " + vm.UseShippedGrip()); }
+        catch (System.Exception e) { Debug.LogWarning("SHOTS: shipped grip failed " + One(e)); }
+        for (int a0 = 0; a0 < 2; a0++)
+        {
+            float ads0 = a0 == 0 ? 0f : 1f;
+            game.CapInput(true, false, ads0, false);
+            game.CapPose(game.CapPlayerPos, yaw0, -4f, ads0);
+            foreach (var f in Frames(40)) yield return null;
+            try
+            {
+                cam.targetTexture = rt; cam.Render(); RenderTexture.active = rt; RenderOverlayCameras(cam, rt);
+                tex.ReadPixels(new Rect(0, 0, CW, CH), 0, 0); tex.Apply();
+                cam.targetTexture = null; RenderTexture.active = null;
+                File.WriteAllBytes("Shots/arms/arm_shippedgrip" + (a0 == 0 ? "_hip" : "_ads") + ".png", tex.EncodeToPNG());
+                Debug.Log("SHOTS: shipped grip still written");
+            }
+            catch (System.Exception e) { Debug.LogWarning("SHOTS: shipped grip still failed " + e.Message); }
+        }
         for (int i = 0; i < packs.Length; i++)
         {
             string res = vm.SwapArms(packs[i]);

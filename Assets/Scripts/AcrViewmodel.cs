@@ -198,6 +198,52 @@ public class AcrViewmodel : MonoBehaviour
         return best;
     }
 
+    // ---- THE SHIPPED GRIP. The weapon's own arms were modelled holding this rifle, so the grip is already
+    // correct in the mesh; the only things wrong with them were that they rendered with no material and
+    // that nothing tied the weapon to the hand. This keeps those arms, gives them a glove material instead
+    // of a white one, and hangs the weapon on a socket under the right hand bone, so the animation moves the
+    // arm and the arm carries the weapon.
+    public Transform WeaponSocket { get; private set; }
+
+    public string UseShippedGrip()
+    {
+        if (swapRoot != null) { Object.DestroyImmediate(swapRoot.gameObject); swapRoot = null; }
+        ikUpperL = ikMidL = ikEndL = ikTargetL = null;
+
+        var arms = new System.Collections.Generic.List<Renderer>();
+        foreach (var r in Model.GetComponentsInChildren<Renderer>(true))
+        {
+            string meshName = r is SkinnedMeshRenderer sk && sk.sharedMesh != null ? sk.sharedMesh.name.ToLowerInvariant()
+                            : r.name.ToLowerInvariant();
+            bool weaponPart = meshName.Contains("_rifle") || meshName.Contains("rifle_0")
+                              || meshName.Contains("silencer") || meshName.Contains("scope") || meshName.Contains("mag");
+            if (!weaponPart) arms.Add(r);
+            r.enabled = true;
+        }
+
+        // a glove, not a blank surface
+        var shader = Shader.Find("Standard");
+        if (shader == null) shader = Shader.Find("Legacy Shaders/Diffuse");
+        var mat = new Material(shader);
+        var gloveTex = Resources.Load<Texture2D>("Models/Arms/arms_gloves_01");
+        if (gloveTex != null) { mat.SetTexture("_MainTex", gloveTex); mat.color = Color.white; }
+        else mat.color = new Color(0.22f, 0.21f, 0.20f);
+        if (mat.HasProperty("_Glossiness")) mat.SetFloat("_Glossiness", 0.15f);
+        foreach (var r in arms) r.sharedMaterial = mat;
+
+        var handR = FindHand(Model, false);
+        if (handR == null) return "shipped grip: no right hand bone";
+        var socketGo = new GameObject("WeaponSocket");
+        WeaponSocket = socketGo.transform;
+        WeaponSocket.SetParent(handR, false);
+        WeaponSocket.localPosition = Vector3.zero;
+        WeaponSocket.localRotation = Quaternion.identity;
+        // the weapon keeps the pose it was authored in, and from now on it travels with the hand
+        Model.SetParent(WeaponSocket, true);
+        return "shipped grip: " + arms.Count + " arm renderers kept, material " + (gloveTex != null ? "gloves" : "plain glove colour")
+               + ", socket on " + handR.name;
+    }
+
     // Restores the shipped arms when path is null or empty.
     public string SwapArms(string resourcePath)
     {
