@@ -70,7 +70,9 @@ public static class ShotCapture
             // THE ONE FRAME THE MAP TEAM ASKS FOR COMES FIRST. It is a camera given as six numbers and a field
             // of view, shot in the real map, and they compare it to their own render pixel by pixel, so
             // nothing else in the pass may move that camera.
-            seq = envshot ? EnvPass() : arms ? ArmSwapPass() : walk ? WalkPass() : (trailer ? ShotsThenTrailer() : (probe ? ProbePass() : Sequence()));
+            // ONE RUN CAN DO BOTH, so a lean build's frame and the hands' stills come out of the same pass
+            // instead of two jobs competing for the same runner.
+            seq = envshot && arms ? EnvThenArms() : envshot ? EnvPass() : arms ? ArmSwapPass() : walk ? WalkPass() : (trailer ? ShotsThenTrailer() : (probe ? ProbePass() : Sequence()));
             t0 = EditorApplication.timeSinceStartup;
             EditorApplication.update += Tick;
             Debug.Log("SHOTS: entering play mode");
@@ -1283,6 +1285,14 @@ public static class ShotCapture
     // ONE FRAME FROM A CAMERA GIVEN AS NUMBERS. Position, look-at target and field of view, on the real
     // gameplay camera in the real map, written as a PNG with no HUD so it can be compared against another
     // renderer's frame pixel by pixel. The format is px,py,pz,tx,ty,tz,fov in BLACKOUT_ENVSHOT.
+    static IEnumerator EnvThenArms()
+    {
+        var a = EnvPass();
+        while (a.MoveNext()) yield return a.Current;
+        var b = ArmSwapPass();
+        while (b.MoveNext()) yield return b.Current;
+    }
+
     static IEnumerator EnvPass()
     {
         int n = 0;
