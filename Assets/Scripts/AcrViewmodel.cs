@@ -88,6 +88,42 @@ public class AcrViewmodel : MonoBehaviour
     // follows. If the picture does not change, that bone is not the one deforming the hand and no amount of
     // aligning it will put the hand on the grip.
     public Transform SwappedRightHand { get; private set; }
+    // THE LEFT ARM, SOLVED BY TWO-BONE IK. Turning the whole pack as one rigid body can never put both hands
+    // on the weapon: the left hand needs its own shoulder and elbow. The chain below is the pack's own left
+    // arm, and the target is the weapon's own left-hand bone, so the hand is solved onto the weapon instead
+    // of being dragged there by the wrist alone.
+    Transform ikUpperL, ikMidL, ikEndL, ikTargetL;
+    public string IkReport = "no ik";
+
+    void LateUpdate()
+    {
+        // AFTER the Animator has written its pose, or it simply overwrites this every frame.
+        if (ikUpperL == null || ikMidL == null || ikEndL == null || ikTargetL == null) return;
+        Vector3 a = ikUpperL.position, b = ikMidL.position, c = ikEndL.position, t = ikTargetL.position;
+        float lab = Vector3.Distance(a, b), lcb = Vector3.Distance(b, c);
+        if (lab < 1e-4f || lcb < 1e-4f) return;
+        float lat = Mathf.Clamp(Vector3.Distance(a, t), Mathf.Abs(lab - lcb) + 1e-3f, lab + lcb - 1e-3f);
+        // aim the whole chain at the target
+        Vector3 ac = (c - a).normalized;
+        Vector3 at = (t - a).normalized;
+        if (ac.sqrMagnitude > 1e-6f && at.sqrMagnitude > 1e-6f)
+            ikUpperL.rotation = Quaternion.FromToRotation(ac, at) * ikUpperL.rotation;
+        // then open or close the elbow so the hand reaches the distance
+        b = ikMidL.position; c = ikEndL.position;
+        float cur = Vector3.Distance(a, c);
+        float want = lat;
+        if (cur > 1e-4f)
+        {
+            Vector3 axis = Vector3.Cross(c - a, b - a);
+            if (axis.sqrMagnitude > 1e-8f)
+            {
+                float ang = Mathf.Acos(Mathf.Clamp((lab * lab + cur * cur - lcb * lcb) / (2f * lab * cur), -1f, 1f))
+                          - Mathf.Acos(Mathf.Clamp((lab * lab + want * want - lcb * lcb) / (2f * lab * want), -1f, 1f));
+                ikUpperL.rotation = Quaternion.AngleAxis(ang * Mathf.Rad2Deg, axis.normalized) * ikUpperL.rotation;
+            }
+        }
+        IkReport = "left hand gap " + Vector3.Distance(ikEndL.position, t).ToString("F3");
+    }
     public Transform SwappedRoot { get { return swapRoot; } }
 
     static Transform FindNamed(Transform root, string a, string b)
@@ -381,12 +417,34 @@ public class AcrViewmodel : MonoBehaviour
 
         // THE NUMBERS, IN THE REPORT. Each pass so far could only say the hand was in the wrong place; the
         // world positions of both hands, before and after the move, are what the next pass needs.
+        // wire the left arm: upper arm, forearm, hand of the pack, aimed at the weapon's own left hand
+        Transform upL = null;
+        foreach (var t2 in swapRoot.GetComponentsInChildren<Transform>(true))
+        {
+            string n2 = t2.name.ToLowerInvariant();
+            if (n2.Contains("forearm") && (n2.Contains("_l") || n2.Contains(".l") || n2.EndsWith("l"))) { ikMidL = t2; break; }
+        }
+        if (ikMidL != null)
+        {
+            Transform p2 = ikMidL.parent;
+            while (p2 != null && p2 != swapRoot)
+            {
+                string pn = p2.name.ToLowerInvariant();
+                if (pn.Contains("uparm") || pn.Contains("upperarm") || pn.Contains("arm")) { upL = p2; break; }
+                p2 = p2.parent;
+            }
+            ikUpperL = upL;
+            ikEndL = packL;
+            ikTargetL = acrL;
+        }
+        IkReport = ikUpperL != null ? "left ik wired" : "left ik not wired";
+
         string nums = " targetR " + acrR.position.ToString("F3") + " targetL " + acrL.position.ToString("F3")
                     + " packR " + packR.position.ToString("F3") + " packL " + packL.position.ToString("F3")
                     + " rootPos " + swapRoot.position.ToString("F3");
         return "pack " + resourcePath + " mounted, " + posed + ", scale " + k.ToString("F3")
                + ", heights weapon " + acrH.ToString("F3") + " pack " + packH.ToString("F3")
-               + ", weapon hands " + acrR.name + "/" + acrL.name + ", hidden renderers " + armRenderers.Count + " still drawn: " + keptNames + ", bones r=" + packR.name + " l=" + packL.name + ", texture " + (packTex != null ? texName : "none, glove colour") + nums + ", secondHandGap " + bestD.ToString("F3") + " | " + audit;
+               + ", weapon hands " + acrR.name + "/" + acrL.name + ", hidden renderers " + armRenderers.Count + " still drawn: " + keptNames + ", bones r=" + packR.name + " l=" + packL.name + ", texture " + (packTex != null ? texName : "none, glove colour") + nums + ", secondHandGap " + bestD.ToString("F3") + ", " + IkReport + " | " + audit;
     }
 
     public bool BuildNow(Transform eye)
