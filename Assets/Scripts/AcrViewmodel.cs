@@ -701,7 +701,71 @@ public class AcrViewmodel : MonoBehaviour
             }
             r.sharedMaterials = next;
         }
-        return "rig materials: " + changed + " slots rebuilt from " + made.Count + " materials (steel/wood/cloth, generated maps)";
+        return "rig materials: " + changed + " slots rebuilt from " + made.Count + " materials (steel/wood/cloth, generated maps) | " + SmoothHands();
+    }
+
+    // THE HANDS ARE LOW POLY, AND SMOOTH SHADING IS THE ONE THING THAT FIXES IT WITHOUT TOUCHING THE RIFLE.
+    // The pack ships the arms as a faceted mesh whose vertices are split at every face, so a low triangle
+    // count reads as flat plates under any light. This welds vertices that sit on the same point, averages
+    // their normals and writes them back, so the same triangles shade as a round hand. The rifle is left
+    // alone on purpose: hard edges are correct on a receiver and wrong on a glove.
+    public string SmoothHands()
+    {
+        if (akmRoot == null) return "hands: not mounted";
+        int meshes = 0, welded = 0;
+        foreach (var r in akmRoot.GetComponentsInChildren<Renderer>(true))
+        {
+            bool hand = false;
+            foreach (var m in r.sharedMaterials)
+            {
+                if (m == null) continue;
+                string mn = m.name.ToLowerInvariant();
+                if (mn.Contains("glove") || mn.Contains("skin") || mn.Contains("shirt")) hand = true;
+            }
+            if (!hand) continue;
+            var sk = r as SkinnedMeshRenderer;
+            Mesh src = sk != null ? sk.sharedMesh : null;
+            if (src == null)
+            {
+                var mf = r.GetComponent<MeshFilter>();
+                if (mf != null) src = mf.sharedMesh;
+            }
+            if (src == null) continue;
+            Mesh mesh = Object.Instantiate(src);
+            mesh.name = src.name + "_smooth";
+            Vector3[] vs = mesh.vertices;
+            Vector3[] ns = mesh.normals;
+            if (vs.Length == 0 || ns.Length != vs.Length) { Object.Destroy(mesh); continue; }
+            var groups = new System.Collections.Generic.Dictionary<long, System.Collections.Generic.List<int>>();
+            for (int i = 0; i < vs.Length; i++)
+            {
+                long qx = (long)System.Math.Round(vs[i].x * 10000f);
+                long qy = (long)System.Math.Round(vs[i].y * 10000f);
+                long qz = (long)System.Math.Round(vs[i].z * 10000f);
+                long k = (qx * 73856093L) ^ (qy * 19349663L) ^ (qz * 83492791L);
+                System.Collections.Generic.List<int> list;
+                if (!groups.TryGetValue(k, out list)) { list = new System.Collections.Generic.List<int>(); groups[k] = list; }
+                list.Add(i);
+            }
+            var outN = new Vector3[ns.Length];
+            int changedHere = 0;
+            foreach (var kv in groups)
+            {
+                var list = kv.Value;
+                if (list.Count < 2) { outN[list[0]] = ns[list[0]]; continue; }
+                Vector3 sum = Vector3.zero;
+                for (int j = 0; j < list.Count; j++) sum += ns[list[j]];
+                if (sum.sqrMagnitude < 1e-10f) { for (int j = 0; j < list.Count; j++) outN[list[j]] = ns[list[j]]; continue; }
+                sum.Normalize();
+                for (int j = 0; j < list.Count; j++) { outN[list[j]] = sum; changedHere++; }
+            }
+            mesh.normals = outN;
+            mesh.RecalculateTangents();
+            if (sk != null) sk.sharedMesh = mesh;
+            else r.GetComponent<MeshFilter>().sharedMesh = mesh;
+            meshes++; welded += changedHere;
+        }
+        return "hands: smooth normals on " + meshes + " mesh(es), " + welded + " verts welded";
     }
 
     public void SetAkmYaw(float deg)

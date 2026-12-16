@@ -1096,6 +1096,23 @@ public static class ShotCapture
                 Debug.Log("SHOTS: game fov " + fovs[fi].ToString("F0") + " written");
             }
             catch (System.Exception e) { Debug.LogWarning("SHOTS: fov still failed " + e.Message); }
+
+            // THE SAME FIELD OF VIEW, AIMING. The sight has to keep its own distance from the walk frame at
+            // every value, so each one is captured twice: once hip, once down the sights.
+            game.CapInput(true, false, 1f, false);
+            foreach (var fv3 in Frames(24)) yield return null;
+            try { File.AppendAllText("Shots/arms/report.txt", "fov " + fovs[fi].ToString("F0") + " ads 1 gamepath " + (vm.RigMounted ? "True" : "False") + " " + vm.AkmStatus() + "\n"); } catch { }
+            try
+            {
+                cam.targetTexture = rt; cam.Render(); RenderTexture.active = rt; RenderOverlayCameras(cam, rt);
+                tex.ReadPixels(new Rect(0, 0, CW, CH), 0, 0); tex.Apply();
+                cam.targetTexture = null; RenderTexture.active = null;
+                File.WriteAllBytes("Shots/arms/arm_game_fov" + fovs[fi].ToString("F0") + "_ads.png", tex.EncodeToPNG());
+                Debug.Log("SHOTS: game fov " + fovs[fi].ToString("F0") + " ads written");
+            }
+            catch (System.Exception e) { Debug.LogWarning("SHOTS: fov ads still failed " + e.Message); }
+            game.CapInput(true, false, 0f, false);
+            foreach (var fv4 in Frames(8)) yield return null;
         }
 
         // ---- BEFORE AND AFTER THE MATERIAL, SAME FRAME. The rifle read as a toy because the pack ships flat
