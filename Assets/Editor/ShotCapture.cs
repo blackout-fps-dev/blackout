@@ -1398,6 +1398,10 @@ public static class ShotCapture
         FpsSettings.fov = v[6];
 
         try { game.CapPlay(); } catch (System.Exception e) { Debug.LogWarning("SHOTS: play " + One(e)); }
+        // THE GRAPHICS THE PLAYER ACTUALLY GETS. The enhance path is what builds the sky, the fog and the
+        // post stack; with it off the frame is a black sky over flat lit walls, which is exactly what the
+        // last two looked like.
+        try { game.CapEnhance(true); } catch (System.Exception e) { Debug.LogWarning("SHOTS: enhance " + One(e)); }
         foreach (var f in Frames(90)) yield return null;
 
         var cam = game.CapCam != null ? game.CapCam.GetComponent<Camera>() : null;
@@ -1480,6 +1484,25 @@ public static class ShotCapture
             Debug.Log("SHOTS: env light sun " + (sun != null ? sun.intensity.ToString("F2") + " shadow " + sun.shadows.ToString() : "none")
                       + " ambient " + RenderSettings.ambientLight.ToString() + " night " + FpsGame.NightFxOn
                       + " camY " + cam.transform.position.y.ToString("F2"));
+            Debug.Log("SHOTS: env sky " + (RenderSettings.skybox != null ? RenderSettings.skybox.name : "NONE")
+                      + " clear " + cam.clearFlags.ToString() + " fog " + RenderSettings.fog
+                      + " enhance " + FpsGame.EnhanceOn);
+            // WHAT THE WALL IS ACTUALLY MADE OF. A flat white wall is either a placeholder material or a
+            // texture that never loaded, and the two need different fixes.
+            RaycastHit hitM;
+            if (Physics.Raycast(new Ray(cam.transform.position, cam.transform.forward), out hitM, 200f))
+            {
+                var rr = hitM.collider.GetComponent<Renderer>();
+                if (rr != null && rr.sharedMaterial != null)
+                {
+                    var mm = rr.sharedMaterial;
+                    string tex = "none";
+                    if (mm.HasProperty("_MainTex") && mm.mainTexture != null) tex = mm.mainTexture.name + " " + mm.mainTexture.width + "x" + mm.mainTexture.height;
+                    if (mm.HasProperty("_BaseMap") && mm.GetTexture("_BaseMap") != null) tex = mm.GetTexture("_BaseMap").name;
+                    Debug.Log("SHOTS: env wall " + rr.name + " mat " + mm.name + " shader " + mm.shader.name
+                              + " tex " + tex + " color " + (mm.HasProperty("_Color") ? mm.color.ToString() : "?"));
+                }
+            }
         }
         catch (System.Exception e) { Debug.LogWarning("SHOTS: env probe failed " + One(e)); }
         Debug.Log("SHOTS: env frame map " + Level.Name + " asked " + pos.ToString("F2") + " -> " + target.ToString("F2")
