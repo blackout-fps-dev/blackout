@@ -132,6 +132,9 @@ public class AcrViewmodel : MonoBehaviour
     public string AkmReport = "no akm";
     Transform wradBicepR, wradForearmR, wradBicepL, wradForearmL;
     public string WradReport = "no wrad";
+    // True when a rig is mounted. The capture pass reads it BEFORE it mounts anything itself, which is the
+    // only way to tell whether the game's own code put the rig in the frame or the capture did.
+    public bool RigMounted { get { return akmRoot != null; } }
 
     // THE RIG IS PINNED TO THE LENS, NOT TO THE POSE. Hung off Root it inherited the weapon pose, so in
     // aiming the pack sat off centre and canted. Every frame it is turned to face the view and its middle is

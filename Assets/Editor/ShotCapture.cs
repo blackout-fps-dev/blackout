@@ -1046,6 +1046,14 @@ public static class ShotCapture
         };
         dumpNear("before");
 
+        try
+        {
+            string gp = "GAMEPATH rig mounted before the capture touched it: " + (vm.RigMounted ? "True" : "False");
+            Debug.Log("SHOTS: " + gp);
+            try { File.AppendAllText("Shots/arms/report.txt", gp + "\n"); } catch { }
+        }
+        catch (System.Exception e) { Debug.LogWarning("SHOTS: gamepath check failed " + One(e)); }
+
         // THE MOUNT. Clips first - they are sub-assets of the glb, which Resources will not hand out.
         try
         {
