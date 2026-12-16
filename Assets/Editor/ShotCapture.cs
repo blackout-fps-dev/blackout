@@ -980,12 +980,29 @@ public static class ShotCapture
         // FOUR YAWS, ONE RUN. Which way a file faces when it lands in Unity cannot be known from the file,
         // and each guess costs a twelve minute run, so every pack is shot from all four and the right one is
         // picked from the pictures.
-        string[] rigPaths = { "Hands/AkmRig/akm", "Hands/GlockRig/glock" };
-        string[] rigAssets = { "Assets/Resources/Hands/AkmRig/akm.glb", "Assets/Resources/Hands/GlockRig/glock.glb" };
-        string[] rigTags = { "akm", "glock" };
+        // WHAT ELSE IS DRAWN IN THE FRAME. The glove that survived the switch-off was never named in any
+        // report, so every renderer the capture camera can see is listed with its layer and its state before
+        // the stills are taken. That list is what names the thing to remove, instead of guessing again.
+        try
+        {
+            var sb = new System.Text.StringBuilder();
+            foreach (var rr in Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+            {
+                if (rr == null) continue;
+                if (rr.gameObject.layer != AcrViewmodel.VMLayer) continue;
+                sb.Append(rr.name).Append("(on=").Append(rr.enabled ? 1 : 0).Append(") ");
+            }
+            Debug.Log("SHOTS: viewmodel layer renderers " + sb.ToString());
+            try { File.AppendAllText("Shots/arms/report.txt", "VMLAYER " + sb.ToString() + "\n"); } catch { }
+        }
+        catch (System.Exception e) { Debug.LogWarning("SHOTS: vmlayer list failed " + One(e)); }
+
+        string[] rigPaths = { "Hands/AkmRig/akm" };
+        string[] rigAssets = { "Assets/Resources/Hands/AkmRig/akm.glb" };
+        string[] rigTags = { "akm" };
         // A PISTOL IS NOT A RIFLE. Scaling the whole rig to one length made the Glock's arms fill the frame,
         // because on that pack the arms are the longest thing in it; each pack gets its own targets.
-        float[][] sizes = { new float[] { 0.85f, 0.72f }, new float[] { 0.45f, 0.34f } };
+        float[][] sizes = { new float[] { 0.72f } };
         for (int pk = 0; pk < rigPaths.Length; pk++)
         {
             try

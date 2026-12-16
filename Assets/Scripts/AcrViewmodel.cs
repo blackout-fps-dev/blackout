@@ -450,6 +450,26 @@ public class AcrViewmodel : MonoBehaviour
         if (Model != null)
             foreach (var r in Model.GetComponentsInChildren<Renderer>(true)) { r.enabled = false; off++; }
 
+        // AND SO IS EVERY OTHER PAIR OF HANDS IN THE SCENE. Turning off our weapon's own renderers was not
+        // enough: a dark glove stayed in the middle of the frame, because something else in the scene draws
+        // hands - the player body's arms, the old arms rig, or a leftover from another viewmodel path. The
+        // frame must contain one pair of arms, so anything on the viewmodel layer, or anything named like a
+        // hand or an arm, is switched off unless it belongs to the rig just mounted. What was switched off is
+        // named in the report, so this cannot hide a mistake.
+        var killed = new System.Text.StringBuilder();
+        foreach (var r in Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+        {
+            if (r == null || r.transform.IsChildOf(go.transform)) continue;
+            string rn = r.name.ToLowerInvariant();
+            bool named = rn.Contains("hand") || rn.Contains("arm") || rn.Contains("glove") || rn.Contains("sleeve");
+            bool onVm = r.gameObject.layer == VMLayer;
+            if (!named && !onVm) continue;
+            if (!r.enabled) continue;
+            r.enabled = false;
+            off++;
+            if (killed.Length < 400) killed.Append(r.name).Append(' ');
+        }
+
         // the clips are sub-assets of the glb, so they come from the caller, which can reach the AssetDatabase
         var an = go.GetComponentInChildren<Animation>();
         if (an == null) an = go.AddComponent<Animation>();
@@ -472,7 +492,7 @@ public class AcrViewmodel : MonoBehaviour
                 break;
             }
         }
-        AkmReport = "akm: " + off + " old weapon renderers off, " + clips + " clips, meshes "
+        AkmReport = "akm: " + off + " old renderers off [" + killed.ToString().Trim() + "], " + clips + " clips, meshes "
                   + go.GetComponentsInChildren<Renderer>(true).Length + ", idle " + (an.isPlaying ? an.clip.name : "none");
         return AkmReport;
     }
