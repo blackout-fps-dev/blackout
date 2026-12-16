@@ -102,6 +102,10 @@ public class AcrViewmodel : MonoBehaviour
     // weapon's own right and left hand bones, which is where the weapon was modelled to be held, so both
     // hands are on the weapon by construction instead of by a solver.
     Transform wradRoot, wradWristR, wradWristL, wradHandR, wradHandL;
+    // The swap path pins the grip to a fixed spot in front of the lens instead of trusting the pose the
+    // weapon was authored in, which put the hands out of frame and out of the arms' reach. ApplyPose adds
+    // this on top of the hip/aim pose.
+    public Vector3 PoseOffset = Vector3.zero;
     Transform wradBicepR, wradForearmR, wradBicepL, wradForearmL;
     public string WradReport = "no wrad";
 
@@ -277,7 +281,18 @@ public class AcrViewmodel : MonoBehaviour
     // behind the lens, and every frame each wrist is solved onto the weapon's own hand bone by two-bone IK.
     void AlignWrad()
     {
-        if (wradRoot == null) return;
+        if (wradRoot == null || wradHandR == null) return;
+        // THE GRIP GOES WHERE A GRIP BELONGS. Left where the file authored it, the weapon sat low and close
+        // enough that both hands fell below the bottom edge and the arms could not reach them. The grip is
+        // pinned to a fixed point in the lens's own space instead, hip and aiming points apart, so whatever
+        // the pose maths does the hands stay in frame and within the arms' reach.
+        if (VmCamera != null && Root != null && Root.parent != null)
+        {
+            Vector3 hipPoint = new Vector3(0.09f, -0.20f, 0.36f);
+            Vector3 aimPoint = new Vector3(0.02f, -0.13f, 0.30f);
+            Vector3 want = VmCamera.transform.TransformPoint(Vector3.Lerp(hipPoint, aimPoint, aim01));
+            PoseOffset += Root.parent.InverseTransformVector(want - wradHandR.position);
+        }
         Vector3 up = VmCamera != null ? VmCamera.transform.up : Vector3.up;
         Vector3 right = VmCamera != null ? VmCamera.transform.right : Vector3.right;
         if (wradHandR != null)
@@ -317,7 +332,7 @@ public class AcrViewmodel : MonoBehaviour
 
         wradRoot = go.transform;
         wradRoot.SetParent(Root, false);
-        wradRoot.localPosition = new Vector3(0f, -0.30f, 0.02f);
+        wradRoot.localPosition = new Vector3(0f, -0.22f, -0.15f);
         wradRoot.localRotation = Quaternion.identity;
         wradRoot.localScale = Vector3.one;
         foreach (var t in go.GetComponentsInChildren<Transform>(true))
@@ -347,6 +362,17 @@ public class AcrViewmodel : MonoBehaviour
         float k = rawUpper > 1e-4f ? Mathf.Clamp(0.30f / rawUpper, 0.02f, 1f) : 1f;
         wradRoot.localScale = Vector3.one * k;
 
+        // THE BARREL POINTS WHERE THE PLAYER IS LOOKING. Authored, the weapon crossed the frame at about
+        // forty degrees; the rifle's own long axis is measured, so it can be turned onto the lens's forward
+        // once and left there.
+        if (rifle != null && VmCamera != null)
+        {
+            Vector3 barrel = rifle.forward;
+            Vector3 look = VmCamera.transform.forward;
+            if (barrel.sqrMagnitude > 1e-6f && Vector3.Dot(barrel, look) < 0.999f)
+                Model.rotation = Quaternion.FromToRotation(barrel, look) * Model.rotation;
+        }
+        PoseOffset = Vector3.zero;
         AlignWrad();
         float foreR = wradBicepR != null && wradForearmR != null ? Vector3.Distance(wradBicepR.position, wradForearmR.position) : 0f;
         float foreL = wradBicepL != null && wradForearmL != null ? Vector3.Distance(wradBicepL.position, wradForearmL.position) : 0f;
@@ -359,6 +385,20 @@ public class AcrViewmodel : MonoBehaviour
                    + ", upper arm R " + foreR.ToString("F3") + " L " + foreL.ToString("F3") + " m"
                    + ", scale " + wradRoot.localScale.x.ToString("F3");
         return WradReport;
+    }
+
+    // The mount-time report cannot say where the hands ended up after the pose and the IK have run for a
+    // few frames, and that is the state the picture is taken in. This is read at capture time.
+    public string WradStatus()
+    {
+        if (wradRoot == null || wradHandR == null || wradHandL == null || wradWristR == null || wradWristL == null)
+            return "wrad status: not mounted";
+        Vector3 rCam = VmCamera != null ? VmCamera.transform.InverseTransformPoint(wradWristR.position) : Vector3.zero;
+        Vector3 lCam = VmCamera != null ? VmCamera.transform.InverseTransformPoint(wradWristL.position) : Vector3.zero;
+        return "wrad status: gapR " + Vector3.Distance(wradWristR.position, wradHandR.position).ToString("F3")
+             + " gapL " + Vector3.Distance(wradWristL.position, wradHandL.position).ToString("F3")
+             + " wristCamR " + rCam.ToString("F2") + " wristCamL " + lCam.ToString("F2")
+             + " offset " + PoseOffset.ToString("F3");
     }
 
     public string UseShippedGrip()
@@ -1261,7 +1301,7 @@ public class AcrViewmodel : MonoBehaviour
         pos += Quaternion.Euler(0f, lagYaw, 0f) * lagOffset;
         Quaternion rot = Quaternion.Slerp(hipRot, aimRot, aim01);
         rot *= Quaternion.Euler(-kick01 * Feel.KickPitch - breath * 40f, lagYaw, breath * Feel.BreathRollDeg * aim01 + lagPitch * 0.4f);
-        Root.localPosition = pos;
+        Root.localPosition = pos + PoseOffset;
         Root.localRotation = rot;
         if (VmCamera != null) VmCamera.fieldOfView = Mathf.Lerp(HipFov, AdsFov, aim01);
         // one line per big change of the aim value, so the log of a capture says what the last frame was

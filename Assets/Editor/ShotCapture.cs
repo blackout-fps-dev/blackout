@@ -977,6 +977,7 @@ public static class ShotCapture
             game.CapInput(true, false, ads1, false);
             game.CapPose(game.CapPlayerPos, yaw0, -4f, ads1);
             foreach (var f1 in Frames(40)) yield return null;
+            try { File.AppendAllText("Shots/arms/report.txt", "wrad " + (ads1 > 0.5f ? "ads" : "hip") + " " + vm.WradStatus() + "\n"); } catch { }
             try
             {
                 cam.targetTexture = rt; cam.Render(); RenderTexture.active = rt; RenderOverlayCameras(cam, rt);
