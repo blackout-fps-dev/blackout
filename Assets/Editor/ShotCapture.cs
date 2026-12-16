@@ -1070,15 +1070,11 @@ public static class ShotCapture
         //   ads, hipFov, adsFov, hipZ, adsZ, label
         float[][] shots =
         {
-            new float[] { 0f, 66.5f, 50f, 0.26f, 0.31f, 0f },   // 0 -> label below
-            new float[] { 0f, 66.5f, 50f, 0.28f, 0.31f, 0f },
-            new float[] { 0f, 65f,   50f, 0.28f, 0.31f, 0f },
-            new float[] { 0f, 55f,   50f, 0.28f, 0.31f, 0f },
-            new float[] { 1f, 66.5f, 50f, 0.28f, 0.31f, 0f },
-            new float[] { 1f, 66.5f, 55f, 0.28f, 0.31f, 0f },
-            new float[] { 1f, 66.5f, 45f, 0.28f, 0.31f, 0f },
+            new float[] { 0f, 75f, 50f, 0.28f, 0.31f, 0f },
+            new float[] { 0f, 65f, 50f, 0.28f, 0.31f, 0f },
+            new float[] { 0f, 55f, 50f, 0.28f, 0.31f, 0f },
         };
-        string[] labels = { "hip_z26", "hip_z28", "hip_fov65", "hip_fov55", "ads_fov50", "ads_fov55", "ads_fov45" };
+        string[] labels = { "hip_fov75", "hip_fov65", "hip_fov55" };
         for (int si = 0; si < shots.Length; si++)
         {
             float[] sh = shots[si];
