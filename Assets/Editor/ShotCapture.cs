@@ -1365,6 +1365,22 @@ public static class ShotCapture
         while (b.MoveNext()) yield return b.Current;
     }
 
+    // the engine's own frame counter, read through the overlay the HUD uses
+    static int DrawCallsNow
+    {
+        get
+        {
+            try
+            {
+                var t = typeof(PerfOverlay);
+                var p = t.GetProperty("DrawCalls", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
+                if (p != null) return System.Convert.ToInt32(p.GetValue(null));
+            }
+            catch { }
+            return -1;
+        }
+    }
+
     static IEnumerator EnvPass()
     {
         int n = 0;
@@ -1486,6 +1502,18 @@ public static class ShotCapture
             Debug.Log("SHOTS: env light sun " + (sun != null ? sun.intensity.ToString("F2") + " shadow " + sun.shadows.ToString() : "none")
                       + " ambient " + RenderSettings.ambientLight.ToString() + " night " + FpsGame.NightFxOn
                       + " camY " + cam.transform.position.y.ToString("F2"));
+            // THE DRAW CALLS THE ENGINE ACTUALLY ISSUED for this camera, which is the number the atlas has
+            // to move: the preview renderer's count is not evidence about the game.
+            try
+            {
+                cam.targetTexture = rt; cam.Render();
+                int total = 0;
+                foreach (var rr2 in Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None)) if (rr2 != null && rr2.enabled) total++;
+                Debug.Log("SHOTS: env draw census renderers " + total + " tris " + PerfOverlay.Triangles
+                          + " drawcalls " + DrawCallsNow + " shadow " + QualitySettings.shadowDistance.ToString("F0"));
+                cam.targetTexture = null;
+            }
+            catch (System.Exception e) { Debug.LogWarning("SHOTS: env census " + One(e)); }
             Debug.Log("SHOTS: env sky " + (RenderSettings.skybox != null ? RenderSettings.skybox.name : "NONE")
                       + " clear " + cam.clearFlags.ToString() + " fog " + RenderSettings.fog
                       + " enhance " + FpsGame.EnhanceOn);
