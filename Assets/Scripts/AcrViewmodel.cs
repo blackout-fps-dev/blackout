@@ -701,7 +701,137 @@ public class AcrViewmodel : MonoBehaviour
             }
             r.sharedMaterials = next;
         }
-        return "rig materials: " + changed + " slots rebuilt from " + made.Count + " materials (steel/wood/cloth, generated maps) | " + SmoothHands();
+        return "rig materials: " + changed + " slots rebuilt from " + made.Count + " materials (steel/wood/cloth, generated maps) | " + SubdivideHands() + " | " + SmoothHands();
+    }
+
+    // THE SILHOUETTE, NOT JUST THE SHADING. Smooth normals fix how a hand catches light but not its outline,
+    // and the outline is what reads as "low poly". The hands cannot be replaced: they are skinned to the same
+    // skeleton as the rifle and Mohamed froze the rifle's shape. So each hand triangle is split into four,
+    // with the new points carrying interpolated position, uv, normal and skin weights. Same skeleton, same
+    // animation, same rifle, four times the hand detail. The rifle's own triangles are not touched.
+    static bool IsHandMaterial(Material m)
+    {
+        if (m == null) return false;
+        string n = m.name.ToLowerInvariant();
+        return n.Contains("glove") || n.Contains("skin") || n.Contains("shirt");
+    }
+
+    public string SubdivideHands()
+    {
+        if (akmRoot == null) return "hands subdiv: not mounted";
+        int meshes = 0, trisBefore = 0, trisAfter = 0;
+        foreach (var r in akmRoot.GetComponentsInChildren<Renderer>(true))
+        {
+            bool hand = false;
+            foreach (var m in r.sharedMaterials) if (IsHandMaterial(m)) hand = true;
+            if (!hand) continue;
+            var sk = r as SkinnedMeshRenderer;
+            Mesh src = sk != null ? sk.sharedMesh : null;
+            if (src == null)
+            {
+                var mf = r.GetComponent<MeshFilter>();
+                if (mf != null) src = mf.sharedMesh;
+            }
+            if (src == null || src.vertexCount == 0 || src.vertexCount > 20000) continue;
+            Mesh mesh = Object.Instantiate(src);
+            mesh.name = src.name + "_hi";
+
+            Vector3[] vs = mesh.vertices;
+            Vector3[] ns = mesh.normals;
+            Vector2[] uvs = mesh.uv;
+            BoneWeight[] bw = mesh.boneWeights;
+            var vList = new System.Collections.Generic.List<Vector3>(vs);
+            var nList = new System.Collections.Generic.List<Vector3>(ns);
+            var uvList = new System.Collections.Generic.List<Vector2>(uvs);
+            var bwList = new System.Collections.Generic.List<BoneWeight>(bw);
+            var mids = new System.Collections.Generic.Dictionary<long, int>();
+
+            System.Func<int, int, int> mid = (a, b) =>
+            {
+                int lo = a < b ? a : b, hi = a < b ? b : a;
+                long key = ((long)lo << 32) | (uint)hi;
+                int idx;
+                if (mids.TryGetValue(key, out idx)) return idx;
+                idx = vList.Count;
+                vList.Add((vList[lo] + vList[hi]) * 0.5f);
+                Vector3 n = nList.Count > lo && nList.Count > hi ? (nList[lo] + nList[hi]) : Vector3.up;
+                nList.Add(n.sqrMagnitude > 1e-10f ? n.normalized : Vector3.up);
+                uvList.Add(uvList.Count > lo && uvList.Count > hi ? (uvList[lo] + uvList[hi]) * 0.5f : Vector2.zero);
+                if (bwList.Count > lo && bwList.Count > hi)
+                {
+                    BoneWeight x = bwList[lo], y = bwList[hi];
+                    var acc = new System.Collections.Generic.Dictionary<int, float>();
+                    System.Action<int, float> add = (bone, w) =>
+                    {
+                        if (w <= 0f) return;
+                        float cur;
+                        acc.TryGetValue(bone, out cur);
+                        acc[bone] = cur + w;
+                    };
+                    add(x.boneIndex0, x.weight0); add(x.boneIndex1, x.weight1);
+                    add(x.boneIndex2, x.weight2); add(x.boneIndex3, x.weight3);
+                    add(y.boneIndex0, y.weight0); add(y.boneIndex1, y.weight1);
+                    add(y.boneIndex2, y.weight2); add(y.boneIndex3, y.weight3);
+                    var bones = new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<int, float>>(acc);
+                    bones.Sort((p1, p2) => p2.Value.CompareTo(p1.Value));
+                    float total = 0f;
+                    for (int i2 = 0; i2 < bones.Count && i2 < 4; i2++) total += bones[i2].Value;
+                    var outW = new BoneWeight();
+                    if (total > 0f)
+                    {
+                        int c0 = 0;
+                        for (int i2 = 0; i2 < bones.Count && i2 < 4; i2++)
+                        {
+                            float w = bones[i2].Value / total;
+                            if (c0 == 0) { outW.boneIndex0 = bones[i2].Key; outW.weight0 = w; }
+                            else if (c0 == 1) { outW.boneIndex1 = bones[i2].Key; outW.weight1 = w; }
+                            else if (c0 == 2) { outW.boneIndex2 = bones[i2].Key; outW.weight2 = w; }
+                            else { outW.boneIndex3 = bones[i2].Key; outW.weight3 = w; }
+                            c0++;
+                        }
+                    }
+                    else { outW.boneIndex0 = x.boneIndex0; outW.weight0 = 1f; }
+                    bwList.Add(outW);
+                }
+                mids[key] = idx;
+                return idx;
+            };
+
+            var newSubs = new System.Collections.Generic.List<int[]>();
+            int t0 = 0;
+            var mats2 = mesh.sharedMaterials;
+            for (int sm = 0; sm < mesh.subMeshCount; sm++)
+            {
+                int[] tri = mesh.GetTriangles(sm);
+                // only the hand's own submeshes: the rifle shares this mesh and its shape is frozen
+                if (sm < mats2.Length && !IsHandMaterial(mats2[sm])) { newSubs.Add(tri); continue; }
+                t0 += tri.Length / 3;
+                var outTri = new System.Collections.Generic.List<int>(tri.Length * 4);
+                for (int i = 0; i + 2 < tri.Length; i += 3)
+                {
+                    int a = tri[i], b = tri[i + 1], c = tri[i + 2];
+                    int ab = mid(a, b), bc = mid(b, c), ca = mid(c, a);
+                    outTri.Add(a); outTri.Add(ab); outTri.Add(ca);
+                    outTri.Add(ab); outTri.Add(b); outTri.Add(bc);
+                    outTri.Add(ca); outTri.Add(bc); outTri.Add(c);
+                    outTri.Add(ab); outTri.Add(bc); outTri.Add(ca);
+                }
+                newSubs.Add(outTri.ToArray());
+            }
+
+            mesh.SetVertices(vList);
+            if (nList.Count == vList.Count) mesh.SetNormals(nList);
+            if (uvList.Count == vList.Count) mesh.SetUVs(0, uvList);
+            if (bwList.Count == vList.Count) mesh.boneWeights = bwList.ToArray();
+            for (int sm = 0; sm < newSubs.Count && sm < mesh.subMeshCount; sm++) mesh.SetTriangles(newSubs[sm], sm, false);
+            mesh.RecalculateBounds();
+            mesh.RecalculateTangents();
+
+            if (sk != null) sk.sharedMesh = mesh;
+            else r.GetComponent<MeshFilter>().sharedMesh = mesh;
+            meshes++; trisBefore += t0; trisAfter += mesh.triangles.Length / 3;
+        }
+        return "hands subdiv: " + meshes + " mesh(es) " + trisBefore + " -> " + trisAfter + " tris";
     }
 
     // THE HANDS ARE LOW POLY, AND SMOOTH SHADING IS THE ONE THING THAT FIXES IT WITHOUT TOUCHING THE RIFLE.

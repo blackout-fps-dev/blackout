@@ -433,10 +433,14 @@ public partial class FpsGame
         // fps overlay
         if (FpsSettings.showFps)
         {
-            int cap = FpsSettings.fpsCap; bool ok = avgFps >= cap * 0.92f;
-            // the counter the player turned on in settings: it was gated behind the dev overlay, so
-            // SHOW FPS COUNTER could be ON and nothing was ever drawn
-            Txt(new Rect(W * 0.35f, H * 0.950f, W * 0.30f, H * 0.035f), Mathf.RoundToInt(avgFps) + " FPS  |  cap " + cap + "  |  low " + Mathf.RoundToInt(lowFps) + "  |  dc " + DrawCalls, hSmall, FS(0.022f), ok ? new Color(0.5f, 1f, 0.55f) : new Color(1f, 0.75f, 0.3f), TextAnchor.MiddleCenter);
+            int cap = FpsSettings.fpsCap; bool ok = fps1s >= cap * 0.92f;
+            // ONE SMALL NUMBER IN THE CORNER, which is what he asked for: the last second's average, nothing
+            // else. It sits top right because the minimap owns the bottom left, the ammo the bottom right and
+            // the sticks the bottom corners; the long line with the cap and the low percentile stays behind
+            // the dev overlay where it is useful to me and noise to him.
+            Txt(new Rect(W * 0.780f, H * 0.028f, W * 0.200f, H * 0.032f), Mathf.RoundToInt(fps1s) + " FPS", hSmall, FS(0.024f), ok ? new Color(0.55f, 1f, 0.6f) : new Color(1f, 0.78f, 0.35f), TextAnchor.MiddleRight);
+            if (DevHud)
+                Txt(new Rect(W * 0.35f, H * 0.950f, W * 0.30f, H * 0.035f), Mathf.RoundToInt(avgFps) + " FPS  |  cap " + cap + "  |  low " + Mathf.RoundToInt(lowFps) + "  |  dc " + DrawCalls, hSmall, FS(0.022f), ok ? new Color(0.5f, 1f, 0.55f) : new Color(1f, 0.75f, 0.3f), TextAnchor.MiddleCenter);
             if (DevHud && holdWarn.Length > 0) Txt(new Rect(W * 0.2f, H * 0.115f, W * 0.6f, H * 0.04f), holdWarn, hSmall, FS(0.024f), new Color(1f, 0.75f, 0.3f), TextAnchor.MiddleCenter);
         }
         if (DevHud) Txt(new Rect(W * 0.012f, H * 0.008f, W * 0.6f, H * 0.03f), Version, hSmall, FS(0.02f), new Color(1, 1, 1, 0.35f), TextAnchor.MiddleLeft);

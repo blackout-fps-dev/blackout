@@ -5501,6 +5501,10 @@ public partial class FpsGame : MonoBehaviour
 
     // frame stats
     readonly float[] ft = new float[180]; int ftI; float statT, avgFps = 60f, lowFps = 60f, holdT; string holdWarn = "";
+    // THE NUMBER ON SCREEN IS A ONE SECOND AVERAGE. The stat block above smooths over 180 frames, which is
+    // three seconds of history at sixty; that is right for the automatic quality step and wrong for a player
+    // reading the corner while he walks, so the readout keeps its own one second window.
+    float fps1s = 60f, fpsAccT, fpsAccFrames;
     // The render counters the phone itself reports: without them "it feels slow" is the only
     // measurement we have, and nobody can tell a draw-call problem from a shading one.
     Unity.Profiling.ProfilerRecorder drawCalls, setPasses;
@@ -7915,6 +7919,8 @@ public partial class FpsGame : MonoBehaviour
     // ================================================================ loop
     void FrameStats(float raw)
     {
+        fpsAccT += raw; fpsAccFrames += 1f;
+        if (fpsAccT >= 1f) { fps1s = fpsAccFrames / fpsAccT; fpsAccT = 0f; fpsAccFrames = 0f; }
         ft[ftI] = raw; ftI = (ftI + 1) % ft.Length;
         statT += raw;
         if (statT >= 0.5f)
