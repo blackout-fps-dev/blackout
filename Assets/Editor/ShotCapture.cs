@@ -1549,6 +1549,7 @@ public static class ShotCapture
                               + " color " + col5 + " submeshes " + me5.subMeshCount);
                 }
                 Debug.Log("SHOTS: env atlas active " + MapKit.AtlasActive + " groups " + MapKit.AtlasGroups);
+                Debug.Log("SHOTS: env " + MapKit.AtlasReport());
             }
             catch (System.Exception e) { Debug.LogWarning("SHOTS: env closest probe " + One(e)); }
             Debug.Log("SHOTS: env sky " + (RenderSettings.skybox != null ? RenderSettings.skybox.name : "NONE")

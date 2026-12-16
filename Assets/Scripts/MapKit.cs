@@ -134,6 +134,23 @@ public static class MapKit
     static Material atlasMat;
     // what the capture can read: whether the atlas path was taken at all, and how many groups rode it
     public static bool AtlasActive { get { return atlasMat != null; } }
+    // what the atlas actually loaded, for the capture log: the sheet it is sampling, its size, and one
+    // rectangle as the shader receives it. A uniform colour over a whole street is a texture that did not
+    // load or a rectangle that did not arrive, and these three numbers tell the two apart.
+    public static string AtlasReport()
+    {
+        if (atlasMat == null) return "atlas: no material";
+        var ct = atlasMat.mainTexture;
+        string bump = "none";
+        if (atlasMat.HasProperty("_BumpMap") && atlasMat.GetTexture("_BumpMap") != null) bump = atlasMat.GetTexture("_BumpMap").name;
+        string rect = "none";
+        Vector4 r;
+        if (atlasRect != null && atlasRect.TryGetValue("Concrete", out r)) rect = r.ToString();
+        return "atlas: sheet " + (ct != null ? ct.name + " " + ct.width + "x" + ct.height : "NONE")
+             + " bump " + bump + " useNormal " + (atlasMat.HasProperty("_UseNormalMap") ? atlasMat.GetFloat("_UseNormalMap").ToString("F1") : "?")
+             + " tint " + (atlasMat.HasProperty("_TintStrength") ? atlasMat.GetFloat("_TintStrength").ToString("F2") : "?")
+             + " concreteRect " + rect + " rects " + (atlasRect != null ? atlasRect.Count : 0);
+    }
     public static int AtlasGroups;
     static Dictionary<string, Vector4> atlasRect;      // family -> (x, y, w, h), normalised
     static bool atlasLoaded;
