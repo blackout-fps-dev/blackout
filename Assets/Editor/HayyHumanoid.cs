@@ -75,8 +75,9 @@ public static class HayyHumanoid
         // came in on the library avatar and how many of those are actually humanoid afterwards.
         foreach (var r in Rifle)
         {
-            var av = AvatarOf(r);
-            if (av != null && av.isValid && av.isHuman) human++;
+            // named avClip: an `av` here would clash with the one declared further down this method
+            var avClip = AvatarOf(r);
+            if (avClip != null && avClip.isValid && avClip.isHuman) human++;
         }
         Debug.Log("HAYYHUMAN SUMMARY humanoid " + human + " of " + Rifle.Length + " (imported " + rifle + ")");
         Debug.Log("HAYYHUMAN rifle clips imported humanoid: " + rifle + " of " + Rifle.Length);
