@@ -1,0 +1,7 @@
+FPS RIG AKM - AKM with rigged and animated arms
+Author: J-Toastie (https://poly.pizza/m/U6l6wjxFhC)
+License: Creative Commons Attribution (CC-BY). Attribution required; credited here and in the game's credits screen.
+Files: akm.glb - one asset carrying both arms, both hands, the AKM, and three clips (Idle, Reload, Shoot).
+7,679 triangles, 28-joint skin, full left and right arm chains (UpperArm/LowerArm/Hand/fingers),
+weapon bones for Magazine, Trigger and Bolt.
+Used as: the first-person viewmodel - arms, hands and weapon in a single rigged asset.

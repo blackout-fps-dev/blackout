@@ -959,6 +959,43 @@ public static class ShotCapture
         float yaw0 = game.CapYaw;
         string[] packs = { "", "Models/Arms/arms_rig", "Models/ArmsCand/oga_arms", "Models/ArmsTpl/Arms" };
         string[] names = { "shipped", "psx_drillimpact", "oga_rigged", "unity_template" };
+        // ---- THE WHOLE VIEWMODEL FROM ONE ASSET, FIRST. Both arms, both hands and the AKM are already in
+        // this one rigged file, so nothing has to be fitted onto our rifle. The clips are sub-assets of the
+        // glb and Resources does not hand out a model's sub-assets, so they are read from the AssetDatabase
+        // here and passed in.
+        try
+        {
+            var akmClips = AssetDatabase.LoadAllAssetsAtPath("Assets/Resources/Hands/AkmRig/akm.glb");
+            var list = new System.Collections.Generic.List<AnimationClip>();
+            if (akmClips != null)
+                foreach (var o in akmClips) { var c = o as AnimationClip; if (c != null) list.Add(c); }
+            AcrViewmodel.PendingAkmClips = list.ToArray();
+            string ar = vm.UseAkmViewmodel();
+            Debug.Log("SHOTS: akm viewmodel -> " + ar);
+            try { File.AppendAllText("Shots/arms/report.txt", "akm -> " + ar + "\n"); } catch { }
+        }
+        catch (System.Exception e) { Debug.LogWarning("SHOTS: akm viewmodel failed " + One(e)); }
+        // FOUR YAWS, ONE RUN. Which way the file faces when it lands in Unity cannot be known from the file,
+        // and each guess costs a twelve minute run, so all four are shot and the right one is picked from the
+        // pictures.
+        float[] yaws = { 0f, 90f, 180f, 270f };
+        for (int y = 0; y < yaws.Length; y++)
+        {
+            vm.SetAkmYaw(yaws[y]);
+            foreach (var fy in Frames(12)) yield return null;
+            try { File.AppendAllText("Shots/arms/report.txt", "akm yaw" + yaws[y].ToString("F0") + " " + vm.AkmFit() + "\n"); } catch { }
+            foreach (var fy2 in Frames(10)) yield return null;
+            try
+            {
+                cam.targetTexture = rt; cam.Render(); RenderTexture.active = rt; RenderOverlayCameras(cam, rt);
+                tex.ReadPixels(new Rect(0, 0, CW, CH), 0, 0); tex.Apply();
+                cam.targetTexture = null; RenderTexture.active = null;
+                File.WriteAllBytes("Shots/arms/arm_akm_yaw" + yaws[y].ToString("F0") + ".png", tex.EncodeToPNG());
+                Debug.Log("SHOTS: akm yaw " + yaws[y].ToString("F0") + " still written");
+            }
+            catch (System.Exception e) { Debug.LogWarning("SHOTS: akm still failed " + e.Message); }
+        }
+
         // THE NEW MODEL FIRST. The weapon's own arms could not be made to show a left hand, so the free CC0
         // arm rig is mounted on the same weapon and shot before anything touches the shipped arms.
         // NO yield INSIDE A try WITH A catch. That is CS1626, and it killed the whole capture last time.

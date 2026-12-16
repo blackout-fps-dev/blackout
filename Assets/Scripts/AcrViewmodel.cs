@@ -106,6 +106,13 @@ public class AcrViewmodel : MonoBehaviour
     // weapon was authored in, which put the hands out of frame and out of the arms' reach. ApplyPose adds
     // this on top of the hip/aim pose.
     public Vector3 PoseOffset = Vector3.zero;
+
+    // ---- THE WHOLE VIEWMODEL FROM ONE ASSET. Not arms glued onto our rifle: a single free rigged asset that
+    // already carries both arms, both hands and the AKM, with Idle, Reload and Shoot clips. 7,679 triangles,
+    // 28 joints, complete left and right chains. Our own weapon is switched off and this takes its place.
+    Transform akmRoot;
+    public static AnimationClip[] PendingAkmClips;
+    public string AkmReport = "no akm";
     Transform wradBicepR, wradForearmR, wradBicepL, wradForearmL;
     public string WradReport = "no wrad";
 
@@ -399,6 +406,91 @@ public class AcrViewmodel : MonoBehaviour
              + " gapL " + Vector3.Distance(wradWristL.position, wradHandL.position).ToString("F3")
              + " wristCamR " + rCam.ToString("F2") + " wristCamL " + lCam.ToString("F2")
              + " offset " + PoseOffset.ToString("F3");
+    }
+
+    public string UseAkmViewmodel()
+    {
+        if (akmRoot != null) { Object.DestroyImmediate(akmRoot.gameObject); akmRoot = null; }
+        var prefab = Resources.Load<GameObject>("Hands/AkmRig/akm");
+        if (prefab == null) { AkmReport = "akm: prefab not found"; return AkmReport; }
+        var go = Object.Instantiate(prefab);
+        go.name = "AkmRig";
+        SetLayer(go, VMLayer);
+        akmRoot = go.transform;
+        akmRoot.SetParent(Root, false);
+        akmRoot.localPosition = Vector3.zero;
+        akmRoot.localRotation = Quaternion.identity;
+        akmRoot.localScale = Vector3.one;
+
+        // THE WEAPON WE HAD IS OFF. The asset carries its own AKM, so leaving ours on would draw two rifles.
+        int off = 0;
+        if (Model != null)
+            foreach (var r in Model.GetComponentsInChildren<Renderer>(true)) { r.enabled = false; off++; }
+
+        // the clips are sub-assets of the glb, so they come from the caller, which can reach the AssetDatabase
+        var an = go.GetComponentInChildren<Animation>();
+        if (an == null) an = go.AddComponent<Animation>();
+        an.playAutomatically = false;
+        int clips = 0;
+        if (PendingAkmClips != null && PendingAkmClips.Length > 0)
+        {
+            foreach (var c in PendingAkmClips)
+            {
+                if (c == null) continue;
+                an.AddClip(c, c.name);
+                clips++;
+            }
+            foreach (AnimationState st in an)
+            {
+                if (st == null || st.clip == null) continue;
+                if (!st.clip.name.ToLowerInvariant().Contains("idle")) continue;
+                st.weight = 1f; st.enabled = true; st.time = 0.2f;
+                an.Play(st.clip.name);
+                break;
+            }
+        }
+        AkmReport = "akm: " + off + " old weapon renderers off, " + clips + " clips, meshes "
+                  + go.GetComponentsInChildren<Renderer>(true).Length + ", idle " + (an.isPlaying ? an.clip.name : "none");
+        return AkmReport;
+    }
+
+    public void SetAkmYaw(float deg)
+    {
+        if (akmRoot != null) akmRoot.localRotation = Quaternion.Euler(0f, deg, 0f);
+    }
+
+    // SIZE AND PLACE IT FROM WHAT IT MEASURES. The file carries its own node scales (a 336x armature and a
+    // 100x mesh node), so nothing about its imported size can be assumed; the rifle is the longest thing in
+    // it, a real AKM is 0.88 m, and the whole rig is scaled by that one number. Then the rig is moved so its
+    // middle sits at a fixed point in front of the lens.
+    public string AkmFit()
+    {
+        if (akmRoot == null) return "akm fit: not mounted";
+        var rs = akmRoot.GetComponentsInChildren<Renderer>(true);
+        if (rs.Length == 0) return "akm fit: no renderers";
+        Bounds b = rs[0].bounds;
+        foreach (var r in rs) b.Encapsulate(r.bounds);
+        float longest = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
+        if (longest < 1e-5f) return "akm fit: empty bounds";
+        // the rifle's own length dominates: scale so the longest side of the whole rig is 0.95 m
+        float k = Mathf.Clamp(0.95f / longest, 1e-6f, 1e6f);
+        akmRoot.localScale = akmRoot.localScale * k;
+        // re-measure after the scale and put the middle where a viewmodel belongs
+        b = rs[0].bounds;
+        foreach (var r in rs) b.Encapsulate(r.bounds);
+        if (VmCamera != null)
+        {
+            Vector3 camTarget = VmCamera.transform.TransformPoint(new Vector3(0.06f, -0.10f, 0.45f));
+            Vector3 wantLocal = Root.InverseTransformPoint(camTarget);
+            Vector3 haveLocal = Root.InverseTransformPoint(b.center);
+            akmRoot.localPosition += wantLocal - haveLocal;
+        }
+        b = rs[0].bounds;
+        foreach (var r in rs) b.Encapsulate(r.bounds);
+        Vector3 c = VmCamera != null ? VmCamera.transform.InverseTransformPoint(b.center) : Vector3.zero;
+        AkmReport = "akm fit: scaled x" + k.ToString("F4") + ", size " + b.size.ToString("F2")
+                  + ", centreCam " + c.ToString("F2") + ", yaw " + akmRoot.localEulerAngles.y.ToString("F0");
+        return AkmReport;
     }
 
     public string UseShippedGrip()
