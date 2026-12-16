@@ -1506,12 +1506,10 @@ public static class ShotCapture
             // to move: the preview renderer's count is not evidence about the game.
             try
             {
-                cam.targetTexture = rt; cam.Render();
                 int total = 0;
                 foreach (var rr2 in Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None)) if (rr2 != null && rr2.enabled) total++;
                 Debug.Log("SHOTS: env draw census renderers " + total + " tris " + PerfOverlay.Triangles
                           + " drawcalls " + DrawCallsNow + " shadow " + QualitySettings.shadowDistance.ToString("F0"));
-                cam.targetTexture = null;
             }
             catch (System.Exception e) { Debug.LogWarning("SHOTS: env census " + One(e)); }
             Debug.Log("SHOTS: env sky " + (RenderSettings.skybox != null ? RenderSettings.skybox.name : "NONE")
