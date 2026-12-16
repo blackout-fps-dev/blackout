@@ -1,0 +1,6 @@
+FPS RIG (Glock 19 with rigged and animated arms)
+Author: J-Toastie (https://poly.pizza/m/uxko5LkGia, part of the FPS pack https://poly.pizza/bundle/FPS-pack-QKgLgzmIZ2)
+License: Creative Commons Attribution (CC-BY). Attribution required; credited here and in the game's credits screen.
+Files: glock.glb - one asset carrying both arms, both hands, the Glock 19, and four clips (Grip, Idle, Reload, Shoot).
+6,837 triangles, 41-joint skin.
+Used as: a candidate first-person viewmodel - arms, hands and weapon in a single rigged asset.

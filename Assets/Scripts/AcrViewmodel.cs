@@ -408,10 +408,10 @@ public class AcrViewmodel : MonoBehaviour
              + " offset " + PoseOffset.ToString("F3");
     }
 
-    public string UseAkmViewmodel()
+    public string UseAkmViewmodel(string resourcePath)
     {
         if (akmRoot != null) { Object.DestroyImmediate(akmRoot.gameObject); akmRoot = null; }
-        var prefab = Resources.Load<GameObject>("Hands/AkmRig/akm");
+        var prefab = Resources.Load<GameObject>(resourcePath);
         if (prefab == null) { AkmReport = "akm: prefab not found"; return AkmReport; }
         var go = Object.Instantiate(prefab);
         go.name = "AkmRig";

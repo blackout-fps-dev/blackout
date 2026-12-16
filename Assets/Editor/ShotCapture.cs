@@ -963,37 +963,43 @@ public static class ShotCapture
         // this one rigged file, so nothing has to be fitted onto our rifle. The clips are sub-assets of the
         // glb and Resources does not hand out a model's sub-assets, so they are read from the AssetDatabase
         // here and passed in.
-        try
-        {
-            var akmClips = AssetDatabase.LoadAllAssetsAtPath("Assets/Resources/Hands/AkmRig/akm.glb");
-            var list = new System.Collections.Generic.List<AnimationClip>();
-            if (akmClips != null)
-                foreach (var o in akmClips) { var c = o as AnimationClip; if (c != null) list.Add(c); }
-            AcrViewmodel.PendingAkmClips = list.ToArray();
-            string ar = vm.UseAkmViewmodel();
-            Debug.Log("SHOTS: akm viewmodel -> " + ar);
-            try { File.AppendAllText("Shots/arms/report.txt", "akm -> " + ar + "\n"); } catch { }
-        }
-        catch (System.Exception e) { Debug.LogWarning("SHOTS: akm viewmodel failed " + One(e)); }
-        // FOUR YAWS, ONE RUN. Which way the file faces when it lands in Unity cannot be known from the file,
-        // and each guess costs a twelve minute run, so all four are shot and the right one is picked from the
-        // pictures.
+        // FOUR YAWS, ONE RUN. Which way a file faces when it lands in Unity cannot be known from the file,
+        // and each guess costs a twelve minute run, so every pack is shot from all four and the right one is
+        // picked from the pictures.
+        string[] rigPaths = { "Hands/AkmRig/akm", "Hands/GlockRig/glock" };
+        string[] rigAssets = { "Assets/Resources/Hands/AkmRig/akm.glb", "Assets/Resources/Hands/GlockRig/glock.glb" };
+        string[] rigTags = { "akm", "glock" };
         float[] yaws = { 0f, 90f, 180f, 270f };
-        for (int y = 0; y < yaws.Length; y++)
+        for (int pk = 0; pk < rigPaths.Length; pk++)
         {
-            vm.SetAkmYaw(yaws[y]);
-            foreach (var fy in Frames(12)) yield return null;
-            try { File.AppendAllText("Shots/arms/report.txt", "akm yaw" + yaws[y].ToString("F0") + " " + vm.AkmFit() + "\n"); } catch { }
-            foreach (var fy2 in Frames(10)) yield return null;
             try
             {
-                cam.targetTexture = rt; cam.Render(); RenderTexture.active = rt; RenderOverlayCameras(cam, rt);
-                tex.ReadPixels(new Rect(0, 0, CW, CH), 0, 0); tex.Apply();
-                cam.targetTexture = null; RenderTexture.active = null;
-                File.WriteAllBytes("Shots/arms/arm_akm_yaw" + yaws[y].ToString("F0") + ".png", tex.EncodeToPNG());
-                Debug.Log("SHOTS: akm yaw " + yaws[y].ToString("F0") + " still written");
+                var subAssets = AssetDatabase.LoadAllAssetsAtPath(rigAssets[pk]);
+                var list = new System.Collections.Generic.List<AnimationClip>();
+                if (subAssets != null)
+                    foreach (var o in subAssets) { var c = o as AnimationClip; if (c != null) list.Add(c); }
+                AcrViewmodel.PendingAkmClips = list.ToArray();
+                string ar = vm.UseAkmViewmodel(rigPaths[pk]);
+                Debug.Log("SHOTS: rig " + rigTags[pk] + " -> " + ar);
+                try { File.AppendAllText("Shots/arms/report.txt", rigTags[pk] + " -> " + ar + "\n"); } catch { }
             }
-            catch (System.Exception e) { Debug.LogWarning("SHOTS: akm still failed " + e.Message); }
+            catch (System.Exception e) { Debug.LogWarning("SHOTS: rig " + rigTags[pk] + " failed " + One(e)); }
+            for (int y = 0; y < yaws.Length; y++)
+            {
+                vm.SetAkmYaw(yaws[y]);
+                foreach (var fy in Frames(12)) yield return null;
+                try { File.AppendAllText("Shots/arms/report.txt", rigTags[pk] + " yaw" + yaws[y].ToString("F0") + " " + vm.AkmFit() + "\n"); } catch { }
+                foreach (var fy2 in Frames(10)) yield return null;
+                try
+                {
+                    cam.targetTexture = rt; cam.Render(); RenderTexture.active = rt; RenderOverlayCameras(cam, rt);
+                    tex.ReadPixels(new Rect(0, 0, CW, CH), 0, 0); tex.Apply();
+                    cam.targetTexture = null; RenderTexture.active = null;
+                    File.WriteAllBytes("Shots/arms/arm_" + rigTags[pk] + "_yaw" + yaws[y].ToString("F0") + ".png", tex.EncodeToPNG());
+                    Debug.Log("SHOTS: " + rigTags[pk] + " yaw " + yaws[y].ToString("F0") + " still written");
+                }
+                catch (System.Exception e) { Debug.LogWarning("SHOTS: " + rigTags[pk] + " still failed " + e.Message); }
+            }
         }
 
         // THE NEW MODEL FIRST. The weapon's own arms could not be made to show a left hand, so the free CC0
