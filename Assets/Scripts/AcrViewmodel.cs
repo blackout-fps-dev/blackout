@@ -106,6 +106,10 @@ public class AcrViewmodel : MonoBehaviour
     // weapon was authored in, which put the hands out of frame and out of the arms' reach. ApplyPose adds
     // this on top of the hip/aim pose.
     public Vector3 PoseOffset = Vector3.zero;
+    // The pose code re-enables the old scope renderer every frame (HideScopeWhenAiming), which is why one
+    // renderer of the old weapon kept coming back on in the aiming frames even after the rig switched it off.
+    // While another viewmodel owns the frame, the old one is not touched at all.
+    public bool SuppressOldViewmodel;
 
     // ---- THE WHOLE VIEWMODEL FROM ONE ASSET. Not arms glued onto our rifle: a single free rigged asset that
     // already carries both arms, both hands and the AKM, with Idle, Reload and Shoot clips. 7,679 triangles,
@@ -456,12 +460,17 @@ public class AcrViewmodel : MonoBehaviour
         // frame must contain one pair of arms, so anything on the viewmodel layer, or anything named like a
         // hand or an arm, is switched off unless it belongs to the rig just mounted. What was switched off is
         // named in the report, so this cannot hide a mistake.
+        SuppressOldViewmodel = true;
         var killed = new System.Text.StringBuilder();
         foreach (var r in Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
         {
             if (r == null || r.transform.IsChildOf(go.transform)) continue;
             string rn = r.name.ToLowerInvariant();
-            bool named = rn.Contains("hand") || rn.Contains("arm") || rn.Contains("glove") || rn.Contains("sleeve");
+            // THE PLAYER'S OWN BODY IS IN THE FRAME. The near-camera list named it: Soldier_body and
+            // Soldier_head sit within two metres of the lens and were the dark shape clipped by the bottom
+            // edge. A first person viewmodel has no body in it.
+            bool body = rn.Contains("soldier_body") || rn.Contains("soldier_head");
+            bool named = rn.Contains("hand") || rn.Contains("arm") || rn.Contains("glove") || rn.Contains("sleeve") || body;
             bool onVm = r.gameObject.layer == VMLayer;
             if (!named && !onVm) continue;
             if (!r.enabled) continue;
@@ -1435,7 +1444,7 @@ public class AcrViewmodel : MonoBehaviour
     {
         if (!Ready) return;
         if (scopeRenderer == null && scope != null) scopeRenderer = scope.GetComponent<Renderer>();
-        if (scopeRenderer != null && HideScopeWhenAiming) scopeRenderer.enabled = aim01 < 0.5f;
+        if (scopeRenderer != null && HideScopeWhenAiming && !SuppressOldViewmodel) scopeRenderer.enabled = aim01 < 0.5f;
         // ---- THE BASE POSE, THEN THE MOTION ON TOP OF IT. Every term is metres or degrees from Feel, so
         // the whole feel of the weapon is tuned in one block instead of hunted through the pose maths.
         float breath = Mathf.Sin(breathPhase) * Feel.BreathAmp * aim01;
