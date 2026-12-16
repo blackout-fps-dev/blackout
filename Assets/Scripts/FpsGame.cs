@@ -1782,6 +1782,16 @@ public partial class FpsGame : MonoBehaviour
                     acrVm = cam.gameObject.GetComponent<AcrViewmodel>();
                     if (acrVm == null) acrVm = cam.gameObject.AddComponent<AcrViewmodel>();
                     if (!acrVm.BuildNow(cam.transform)) acrVm = null;
+                    // THE APPROVED VIEWMODEL IS THE AKM RIG. One free CC-BY asset carries both arms, both
+                    // hands and the AKM with its Idle, Reload and Shoot clips, so there is no grip to solve.
+                    // The frames Mohamed approved came from this exact path; without this line the apk would
+                    // still show the old rig that took a week to get wrong.
+                    if (acrVm != null && AcrViewmodel.RigAvailable("Hands/AkmRig/akm"))
+                    {
+                        AcrViewmodel.PendingAkmClips = AcrViewmodel.LoadRigClips("Hands/AkmRig");
+                        string rigNote = acrVm.UseAkmViewmodel("Hands/AkmRig/akm");
+                        HLog("HANDS: rig " + rigNote);
+                    }
                     // THE LINE THAT SETTLES IT: whether the ACR is the rig in the frame, how many renderers
                     // it has on, how many clips came off Resources, and where the aim sits.
                     HLog("HANDS: ACR " + (acrVm != null ? acrVm.Describe() : "BUILD FAILED, falling back"));

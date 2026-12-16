@@ -119,6 +119,16 @@ public class AcrViewmodel : MonoBehaviour
     Vector3 akmHipPoint = new Vector3(0.06f, -0.18f, 0.55f);
     Vector3 akmAimPoint = new Vector3(0.00f, -0.10f, 0.42f);
     public static AnimationClip[] PendingAkmClips;
+    // The rig's clips are sub-assets of the glb. In the editor the AssetDatabase hands them out; in a player
+    // build Resources does not, so this tries Resources and the rig simply stands in its authored pose if
+    // nothing comes back - the pose the approved frames were taken in.
+    public static AnimationClip[] LoadRigClips(string dir)
+    {
+        var clips = Resources.LoadAll<AnimationClip>(dir);
+        return clips != null && clips.Length > 0 ? clips : null;
+    }
+
+    public static bool RigAvailable(string path) { return Resources.Load<GameObject>(path) != null; }
     public string AkmReport = "no akm";
     Transform wradBicepR, wradForearmR, wradBicepL, wradForearmL;
     public string WradReport = "no wrad";
