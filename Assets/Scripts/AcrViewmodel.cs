@@ -102,6 +102,7 @@ public class AcrViewmodel : MonoBehaviour
     // weapon's own right and left hand bones, which is where the weapon was modelled to be held, so both
     // hands are on the weapon by construction instead of by a solver.
     Transform wradRoot, wradWristR, wradWristL, wradHandR, wradHandL;
+    Transform wradBicepR, wradForearmR, wradBicepL, wradForearmL;
     public string WradReport = "no wrad";
 
     void LateUpdate()
@@ -233,23 +234,58 @@ public class AcrViewmodel : MonoBehaviour
     }
 
 
+    // TWO-BONE IK, ONCE, FOR ANY CHAIN. Aim the upper bone at the target, bend the elbow until the end
+    // reaches it, then roll the whole chain about the shoulder-to-target line so the elbow points at the
+    // pole hint instead of wherever the rest pose left it.
+    static void SolveTwoBone(Transform up, Transform mid, Transform end, Vector3 target, Vector3 pole)
+    {
+        if (up == null || mid == null || end == null) return;
+        Vector3 a = up.position, b = mid.position, c = end.position;
+        float lab = Vector3.Distance(a, b), lcb = Vector3.Distance(b, c);
+        if (lab < 1e-4f || lcb < 1e-4f) return;
+        float reach = Mathf.Clamp(Vector3.Distance(a, target), Mathf.Abs(lab - lcb) + 1e-3f, lab + lcb - 1e-3f);
+        Vector3 ac = (c - a).normalized, at = (target - a).normalized;
+        if (ac.sqrMagnitude > 1e-6f && at.sqrMagnitude > 1e-6f)
+            up.rotation = Quaternion.FromToRotation(ac, at) * up.rotation;
+        b = mid.position; c = end.position;
+        float cur = Vector3.Distance(a, c);
+        if (cur > 1e-4f)
+        {
+            Vector3 axis = Vector3.Cross(c - a, b - a);
+            if (axis.sqrMagnitude > 1e-8f)
+            {
+                float ang = Mathf.Acos(Mathf.Clamp((lab * lab + cur * cur - lcb * lcb) / (2f * lab * cur), -1f, 1f))
+                          - Mathf.Acos(Mathf.Clamp((lab * lab + reach * reach - lcb * lcb) / (2f * lab * reach), -1f, 1f));
+                up.rotation = Quaternion.AngleAxis(ang * Mathf.Rad2Deg, axis.normalized) * up.rotation;
+            }
+        }
+        Vector3 line = target - a;
+        if (line.sqrMagnitude > 1e-6f)
+        {
+            line.Normalize();
+            Vector3 e1 = Vector3.ProjectOnPlane(mid.position - a, line);
+            Vector3 e2 = Vector3.ProjectOnPlane(pole - a, line);
+            if (e1.sqrMagnitude > 1e-8f && e2.sqrMagnitude > 1e-8f)
+                up.rotation = Quaternion.AngleAxis(Vector3.SignedAngle(e1, e2, line), line) * up.rotation;
+        }
+    }
+
+    // THE HANDS ARE SOLVED, NOT FITTED. A rigid fit cannot hold a rifle: the two hands on a weapon sit
+    // closer together than the pack's rest pose, and the first attempt proved it - the right wrist landed
+    // exactly on the weapon's own right hand bone and the left was still 1.49 m away, because the whole
+    // pack was being turned as one body. So the pack is mounted once at body scale with its shoulders
+    // behind the lens, and every frame each wrist is solved onto the weapon's own hand bone by two-bone IK.
     void AlignWrad()
     {
-        if (wradRoot == null || wradWristR == null || wradWristL == null || wradHandR == null || wradHandL == null) return;
-        Vector3 tR = wradHandR.position, tL = wradHandL.position;
-        float span = Vector3.Distance(wradWristR.position, wradWristL.position);
-        float want = Vector3.Distance(tR, tL);
-        if (span < 1e-5f || want < 1e-5f) return;
-        // scale first, so the pack's hand span matches the weapon's; the ratio is read live, so it settles in
-        // one frame and does not drift
-        wradRoot.localScale = wradRoot.localScale * Mathf.Clamp(want / span, 0.2f, 5f);
-        Vector3 sR = wradWristR.position, sL = wradWristL.position;
-        Vector3 from = sL - sR, to = tL - tR;
-        if (from.sqrMagnitude < 1e-10f) return;
-        // then turn the pack about its right wrist so the two wrists point the way the two hands do
-        wradRoot.rotation = Quaternion.FromToRotation(from, to) * wradRoot.rotation;
-        // then slide it so the right wrist sits exactly on the weapon's right hand
-        wradRoot.position += tR - wradWristR.position;
+        if (wradRoot == null) return;
+        Vector3 up = VmCamera != null ? VmCamera.transform.up : Vector3.up;
+        Vector3 right = VmCamera != null ? VmCamera.transform.right : Vector3.right;
+        if (wradHandR != null)
+            SolveTwoBone(wradBicepR, wradForearmR, wradWristR, wradHandR.position,
+                         wradHandR.position - up * 0.35f + right * 0.25f);
+        if (wradHandL != null)
+            SolveTwoBone(wradBicepL, wradForearmL, wradWristL, wradHandL.position,
+                         wradHandL.position - up * 0.35f - right * 0.25f);
     }
 
     public string UseWradArms()
@@ -258,6 +294,7 @@ public class AcrViewmodel : MonoBehaviour
         ikUpperL = ikMidL = ikEndL = ikTargetL = null;
         if (wradRoot != null) { Object.DestroyImmediate(wradRoot.gameObject); wradRoot = null; }
         wradWristR = wradWristL = wradHandR = wradHandL = null;
+        wradBicepR = wradForearmR = wradBicepL = wradForearmL = null;
 
         var prefab = Resources.Load<GameObject>("Hands/WradArms/arms");
         if (prefab == null) { WradReport = "wrad: prefab not found"; return WradReport; }
@@ -279,12 +316,21 @@ public class AcrViewmodel : MonoBehaviour
         }
 
         wradRoot = go.transform;
-        wradRoot.SetParent(Root, true);
+        wradRoot.SetParent(Root, false);
+        wradRoot.localPosition = new Vector3(0f, -0.30f, 0.02f);
+        wradRoot.localRotation = Quaternion.identity;
+        wradRoot.localScale = Vector3.one;
         foreach (var t in go.GetComponentsInChildren<Transform>(true))
         {
-            string n = t.name.ToLowerInvariant();
-            if (n == "wrist.r") wradWristR = t;
-            else if (n == "wrist.l") wradWristL = t;
+            switch (t.name.ToLowerInvariant())
+            {
+                case "wrist.r": wradWristR = t; break;
+                case "wrist.l": wradWristL = t; break;
+                case "forearm.r": wradForearmR = t; break;
+                case "forearm.l": wradForearmL = t; break;
+                case "bicep.r": wradBicepR = t; break;
+                case "bicep.l": wradBicepL = t; break;
+            }
         }
         wradHandR = FindHand(Model, false);
         wradHandL = FindHand(Model, true);
@@ -292,12 +338,15 @@ public class AcrViewmodel : MonoBehaviour
         if (wradHandR == null || wradHandL == null) { WradReport = "wrad: no hand bones on the weapon"; return WradReport; }
 
         AlignWrad();
+        float foreR = wradBicepR != null && wradForearmR != null ? Vector3.Distance(wradBicepR.position, wradForearmR.position) : 0f;
+        float foreL = wradBicepL != null && wradForearmL != null ? Vector3.Distance(wradBicepL.position, wradForearmL.position) : 0f;
         Vector3 rCam = VmCamera != null ? VmCamera.transform.InverseTransformPoint(wradWristR.position) : Vector3.zero;
         Vector3 lCam = VmCamera != null ? VmCamera.transform.InverseTransformPoint(wradWristL.position) : Vector3.zero;
-        WradReport = "wrad: " + kept + " weapon renderers kept, " + hidden + " arm renderers hidden, "
-                   + "right wrist on " + wradHandR.name + " gap " + Vector3.Distance(wradWristR.position, wradHandR.position).ToString("F3")
+        WradReport = "wrad: " + kept + " weapon renderers kept, " + hidden + " arm renderers hidden"
+                   + ", right wrist on " + wradHandR.name + " gap " + Vector3.Distance(wradWristR.position, wradHandR.position).ToString("F3")
                    + ", left wrist on " + wradHandL.name + " gap " + Vector3.Distance(wradWristL.position, wradHandL.position).ToString("F3")
                    + ", wristCamR " + rCam.ToString("F2") + " wristCamL " + lCam.ToString("F2")
+                   + ", upper arm R " + foreR.ToString("F3") + " L " + foreL.ToString("F3") + " m"
                    + ", scale " + wradRoot.localScale.x.ToString("F3");
         return WradReport;
     }
