@@ -337,6 +337,16 @@ public class AcrViewmodel : MonoBehaviour
         if (wradWristR == null || wradWristL == null) { WradReport = "wrad: no wrist bones in the pack"; return WradReport; }
         if (wradHandR == null || wradHandL == null) { WradReport = "wrad: no hand bones on the weapon"; return WradReport; }
 
+        // THE PACK IS NOT IN METRES. At scale 1 its upper arm measured 2.685 m, so the file was authored
+        // about five and a half times life size; mounted as-is the wrists sat 3.5 m off the weapon and no
+        // solver could close that. The scale is therefore calibrated from anatomy once, against a 0.30 m
+        // upper arm, instead of being inferred from the distance between the two wrists - that ratio is
+        // about the rest pose, not about the person.
+        float rawUpper = wradBicepR != null && wradForearmR != null
+            ? Vector3.Distance(wradBicepR.position, wradForearmR.position) : 0f;
+        float k = rawUpper > 1e-4f ? Mathf.Clamp(0.30f / rawUpper, 0.02f, 1f) : 1f;
+        wradRoot.localScale = Vector3.one * k;
+
         AlignWrad();
         float foreR = wradBicepR != null && wradForearmR != null ? Vector3.Distance(wradBicepR.position, wradForearmR.position) : 0f;
         float foreL = wradBicepL != null && wradForearmL != null ? Vector3.Distance(wradBicepL.position, wradForearmL.position) : 0f;
