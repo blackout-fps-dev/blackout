@@ -207,8 +207,15 @@ public static class MapKit
         var sh = Shader.Find("Blackout/MapAtlas");
         if (sh == null || atlasRect.Count == 0) return;    // no sheet or no shader: the old path stands
         atlasMat = new Material(sh);
+        // THE SHEET IS LOADED AT ITS OWN SIZE, NOT THE PRESET'S. The quality preset drops texture mip levels
+        // (FpsSettings.texLimit), and a texture loaded under that limit arrives at half or a quarter of what
+        // the importer produced: the log showed the same sheet landing 2048 on one import and 512 on the
+        // next. One texture in the whole game carries the entire city's surface, so it is loaded full size.
+        int mipBefore = QualitySettings.globalTextureMipmapLimit;
+        QualitySettings.globalTextureMipmapLimit = 0;
         var ct = Resources.Load<Texture2D>("Tex/MapAtlasColor");
         var nt = Resources.Load<Texture2D>("Tex/MapAtlasNormal");
+        QualitySettings.globalTextureMipmapLimit = mipBefore;
         if (ct != null) atlasMat.mainTexture = ct;
         if (nt != null && atlasMat.HasProperty("_BumpMap")) atlasMat.SetTexture("_BumpMap", nt);
         if (atlasMat.HasProperty("_Glossiness")) atlasMat.SetFloat("_Glossiness", 0.12f);
