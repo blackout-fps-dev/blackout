@@ -969,7 +969,7 @@ public static class ShotCapture
         string[] rigPaths = { "Hands/AkmRig/akm", "Hands/GlockRig/glock" };
         string[] rigAssets = { "Assets/Resources/Hands/AkmRig/akm.glb", "Assets/Resources/Hands/GlockRig/glock.glb" };
         string[] rigTags = { "akm", "glock" };
-        float[] yaws = { 0f, 90f, 180f, 270f };
+        float[] sizes = { 0.85f, 0.65f };
         for (int pk = 0; pk < rigPaths.Length; pk++)
         {
             try
@@ -984,21 +984,26 @@ public static class ShotCapture
                 try { File.AppendAllText("Shots/arms/report.txt", rigTags[pk] + " -> " + ar + "\n"); } catch { }
             }
             catch (System.Exception e) { Debug.LogWarning("SHOTS: rig " + rigTags[pk] + " failed " + One(e)); }
-            for (int y = 0; y < yaws.Length; y++)
+            for (int sz = 0; sz < sizes.Length; sz++)
             {
-                vm.SetAkmYaw(yaws[y]);
-                foreach (var fy in Frames(12)) yield return null;
-                try { File.AppendAllText("Shots/arms/report.txt", rigTags[pk] + " yaw" + yaws[y].ToString("F0") + " " + vm.AkmFit() + "\n"); } catch { }
-                foreach (var fy2 in Frames(10)) yield return null;
-                try
+                for (int a2 = 0; a2 < 2; a2++)
                 {
-                    cam.targetTexture = rt; cam.Render(); RenderTexture.active = rt; RenderOverlayCameras(cam, rt);
-                    tex.ReadPixels(new Rect(0, 0, CW, CH), 0, 0); tex.Apply();
-                    cam.targetTexture = null; RenderTexture.active = null;
-                    File.WriteAllBytes("Shots/arms/arm_" + rigTags[pk] + "_yaw" + yaws[y].ToString("F0") + ".png", tex.EncodeToPNG());
-                    Debug.Log("SHOTS: " + rigTags[pk] + " yaw " + yaws[y].ToString("F0") + " still written");
+                    float ads2 = a2 == 0 ? 0f : 1f;
+                    game.CapInput(true, false, ads2, false);
+                    game.CapPose(game.CapPlayerPos, yaw0, -4f, ads2);
+                    foreach (var f3 in Frames(20)) yield return null;
+                    try { File.AppendAllText("Shots/arms/report.txt", rigTags[pk] + " s" + sizes[sz].ToString("F2") + (ads2 > 0.5f ? " ads " : " hip ") + vm.AkmFit(sizes[sz]) + "\n"); } catch { }
+                    foreach (var f4 in Frames(10)) yield return null;
+                    try
+                    {
+                        cam.targetTexture = rt; cam.Render(); RenderTexture.active = rt; RenderOverlayCameras(cam, rt);
+                        tex.ReadPixels(new Rect(0, 0, CW, CH), 0, 0); tex.Apply();
+                        cam.targetTexture = null; RenderTexture.active = null;
+                        File.WriteAllBytes("Shots/arms/arm_" + rigTags[pk] + "_s" + (sz + 1) + (ads2 > 0.5f ? "_ads" : "_hip") + ".png", tex.EncodeToPNG());
+                        Debug.Log("SHOTS: " + rigTags[pk] + " s" + (sz + 1) + (ads2 > 0.5f ? " ads" : " hip") + " still written");
+                    }
+                    catch (System.Exception e) { Debug.LogWarning("SHOTS: " + rigTags[pk] + " still failed " + e.Message); }
                 }
-                catch (System.Exception e) { Debug.LogWarning("SHOTS: " + rigTags[pk] + " still failed " + e.Message); }
             }
         }
 

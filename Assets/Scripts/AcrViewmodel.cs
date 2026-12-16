@@ -111,6 +111,7 @@ public class AcrViewmodel : MonoBehaviour
     // already carries both arms, both hands and the AKM, with Idle, Reload and Shoot clips. 7,679 triangles,
     // 28 joints, complete left and right chains. Our own weapon is switched off and this takes its place.
     Transform akmRoot;
+    float akmScaleK;
     public static AnimationClip[] PendingAkmClips;
     public string AkmReport = "no akm";
     Transform wradBicepR, wradForearmR, wradBicepL, wradForearmL;
@@ -419,8 +420,11 @@ public class AcrViewmodel : MonoBehaviour
         akmRoot = go.transform;
         akmRoot.SetParent(Root, false);
         akmRoot.localPosition = Vector3.zero;
-        akmRoot.localRotation = Quaternion.identity;
+        // THE FILE FACES SIDEWAYS AT ZERO. Shot from all four yaws, zero showed the rifle broadside across
+        // the frame and ninety showed it pointing away down the street, which is the one a viewmodel wants.
+        akmRoot.localRotation = Quaternion.Euler(0f, 90f, 0f);
         akmRoot.localScale = Vector3.one;
+        akmScaleK = 0f;
 
         // THE WEAPON WE HAD IS OFF. The asset carries its own AKM, so leaving ours on would draw two rifles.
         int off = 0;
@@ -463,24 +467,28 @@ public class AcrViewmodel : MonoBehaviour
     // 100x mesh node), so nothing about its imported size can be assumed; the rifle is the longest thing in
     // it, a real AKM is 0.88 m, and the whole rig is scaled by that one number. Then the rig is moved so its
     // middle sits at a fixed point in front of the lens.
-    public string AkmFit()
+    public string AkmFit(float targetLength)
     {
         if (akmRoot == null) return "akm fit: not mounted";
         var rs = akmRoot.GetComponentsInChildren<Renderer>(true);
         if (rs.Length == 0) return "akm fit: no renderers";
         Bounds b = rs[0].bounds;
         foreach (var r in rs) b.Encapsulate(r.bounds);
-        float longest = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
-        if (longest < 1e-5f) return "akm fit: empty bounds";
-        // the rifle's own length dominates: scale so the longest side of the whole rig is 0.95 m
-        float k = Mathf.Clamp(0.95f / longest, 1e-6f, 1e6f);
-        akmRoot.localScale = akmRoot.localScale * k;
-        // re-measure after the scale and put the middle where a viewmodel belongs
+        // THE SCALE IS SET, NOT MULTIPLIED. The first version multiplied a fresh ratio every call, so the
+        // four yaws each rescaled the rig and the size drifted; the calibration is taken once at scale one
+        // and the rig is then set to it absolutely.
+        if (akmScaleK <= 0f)
+        {
+            float longestRaw = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
+            if (longestRaw < 1e-6f) return "akm fit: empty bounds";
+            akmScaleK = targetLength / longestRaw;
+        }
+        akmRoot.localScale = Vector3.one * akmScaleK;
         b = rs[0].bounds;
         foreach (var r in rs) b.Encapsulate(r.bounds);
         if (VmCamera != null)
         {
-            Vector3 camTarget = VmCamera.transform.TransformPoint(new Vector3(0.06f, -0.10f, 0.45f));
+            Vector3 camTarget = VmCamera.transform.TransformPoint(new Vector3(0.05f, -0.18f, 0.55f));
             Vector3 wantLocal = Root.InverseTransformPoint(camTarget);
             Vector3 haveLocal = Root.InverseTransformPoint(b.center);
             akmRoot.localPosition += wantLocal - haveLocal;
@@ -488,8 +496,8 @@ public class AcrViewmodel : MonoBehaviour
         b = rs[0].bounds;
         foreach (var r in rs) b.Encapsulate(r.bounds);
         Vector3 c = VmCamera != null ? VmCamera.transform.InverseTransformPoint(b.center) : Vector3.zero;
-        AkmReport = "akm fit: scaled x" + k.ToString("F4") + ", size " + b.size.ToString("F2")
-                  + ", centreCam " + c.ToString("F2") + ", yaw " + akmRoot.localEulerAngles.y.ToString("F0");
+        AkmReport = "akm fit: target " + targetLength.ToString("F2") + " scale " + akmScaleK.ToString("F5")
+                  + " size " + b.size.ToString("F2") + " centreCam " + c.ToString("F2");
         return AkmReport;
     }
 
