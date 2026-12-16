@@ -25,6 +25,7 @@ Shader "Blackout/MapAtlas"
         _Metallic ("Metallic", Range(0,1)) = 0.0
         _TintStrength ("Tint strength", Range(0,1)) = 1.0
         _UseNormalMap ("Use normal sheet", Range(0,1)) = 1.0
+        [HideInInspector] _RegionTex ("Region (unused)", 2D) = "white" {}
     }
     SubShader
     {
@@ -37,6 +38,11 @@ Shader "Blackout/MapAtlas"
 
         sampler2D _MainTex;
         sampler2D _BumpMap;
+        // NEVER SAMPLED. It exists only so the rectangle below can be declared as uv2_RegionTex: Unity's
+        // surface compiler binds a second UV channel to a field named uv2_<sampler>, and ignores a bare
+        // uv2_<name>. Without this the rectangle arrived as (0,0,0,0), every wall sampled one texel in the
+        // corner of the sheet, and the whole city came out a single flat colour.
+        sampler2D _RegionTex;
         half _Glossiness;
         half _Metallic;
         half _TintStrength;
@@ -45,7 +51,7 @@ Shader "Blackout/MapAtlas"
         struct Input
         {
             float2 uv_MainTex;      // TEXCOORD0: world tiling
-            float4 uv2_Region;      // TEXCOORD1: rectangle (x, y, w, h)
+            float4 uv2_RegionTex;   // TEXCOORD1: rectangle (x, y, w, h)
             float4 color : COLOR;   // the key's tint
         };
 
@@ -55,9 +61,9 @@ Shader "Blackout/MapAtlas"
             // would ask for the top mip and sample the average of the sheet - which is mostly the empty
             // space between regions, i.e. black. The derivatives of the unfolded tiling are the ones
             // that describe how fast the surface is actually being seen, so mip selection uses those.
-            float2 cont = IN.uv_MainTex * IN.uv2_Region.zw;
+            float2 cont = IN.uv_MainTex * IN.uv2_RegionTex.zw;
             float2 dx = ddx(cont), dy = ddy(cont);
-            float2 uv = frac(IN.uv_MainTex) * IN.uv2_Region.zw + IN.uv2_Region.xy;
+            float2 uv = frac(IN.uv_MainTex) * IN.uv2_RegionTex.zw + IN.uv2_RegionTex.xy;
             fixed3 tint = lerp(fixed3(1,1,1), IN.color.rgb, _TintStrength);
             o.Albedo = tex2Dgrad(_MainTex, uv, dx, dy).rgb * tint;
             o.Normal = (_UseNormalMap > 0.5) ? UnpackNormal(tex2Dgrad(_BumpMap, uv, dx, dy)) : fixed3(0,0,1);
