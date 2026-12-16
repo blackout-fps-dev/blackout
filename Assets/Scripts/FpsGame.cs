@@ -1822,6 +1822,12 @@ public partial class FpsGame : MonoBehaviour
                 if (fpArms != null)
                 {
                     fpArms.DriveFromGame = true;
+                    // THE LAB ROOM IS NOT PART OF THE GAME. This rig builds a wall, a floor, a car, a door and
+                    // two directional lights around itself when TestScene is on, and it is on by default: the
+                    // lab was the burnt-out white surface on the right of the capture frames and it draws a
+                    // pair of hands of its own, which is the glove that kept showing up in the middle of the
+                    // picture. The game builds the world; the rig only builds the arms.
+                    fpArms.TestScene = false;
                     if (armRoot != null) armRoot.gameObject.SetActive(false);
                     if (weapon != null)
                         foreach (var r in weapon.GetComponentsInChildren<Renderer>(true))
