@@ -204,6 +204,24 @@ public class AcrViewmodel : MonoBehaviour
     // of a white one, and hangs the weapon on a socket under the right hand bone, so the animation moves the
     // arm and the arm carries the weapon.
     public Transform WeaponSocket { get; private set; }
+    // Every bone the arms mesh is skinned to, in order, so the question "is there a complete left arm chain
+    // in this model at all" can be answered from the artifact instead of guessed at.
+    public string ArmBoneNames()
+    {
+        var sb = new System.Text.StringBuilder();
+        foreach (var r in Model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+        {
+            string mn = r.sharedMesh != null ? r.sharedMesh.name.ToLowerInvariant() : "";
+            bool weaponPart = mn.Contains("_rifle") || mn.Contains("rifle_0") || mn.Contains("silencer")
+                              || mn.Contains("scope") || mn.Contains("mag");
+            if (weaponPart || r.bones == null) continue;
+            sb.Append("[").Append(r.sharedMesh != null ? r.sharedMesh.name : r.name).Append(" bones=").Append(r.bones.Length).Append("] ");
+            foreach (var b in r.bones) if (b != null) sb.Append(b.name).Append(' ');
+            break;
+        }
+        return sb.ToString();
+    }
+
 
     public string UseShippedGrip()
     {

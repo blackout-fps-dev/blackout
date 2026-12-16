@@ -960,7 +960,13 @@ public static class ShotCapture
         string[] packs = { "", "Models/Arms/arms_rig", "Models/ArmsCand/oga_arms", "Models/ArmsTpl/Arms" };
         string[] names = { "shipped", "psx_drillimpact", "oga_rigged", "unity_template" };
         // the shipped grip comes first: it is the one that has to look right
-        try { Debug.Log("SHOTS: arm pack shipped_grip -> " + vm.UseShippedGrip()); }
+        try
+        {
+            string sg = vm.UseShippedGrip();
+            string bones = vm.ArmBoneNames();
+            Debug.Log("SHOTS: arm pack shipped_grip -> " + sg);
+            try { File.AppendAllText("Shots/arms/report.txt", "shipped_grip -> " + sg + "\nBONES " + bones + "\n"); } catch { }
+        }
         catch (System.Exception e) { Debug.LogWarning("SHOTS: shipped grip failed " + One(e)); }
         for (int a0 = 0; a0 < 2; a0++)
         {
