@@ -1022,6 +1022,30 @@ public static class ShotCapture
         }
         catch (System.Exception e) { Debug.LogWarning("SHOTS: lab check failed " + One(e)); }
 
+        // EVERYTHING NEAR THE LENS, BY NAME. The question that keeps coming back is "what is that hand in the
+        // frame", and the only honest answer is a list of the enabled renderers close enough to the camera to
+        // be in it, with the mesh each one draws. Anything in a still has to be on this list.
+        System.Action<string> dumpNear = (tag) =>
+        {
+            try
+            {
+                var sb = new System.Text.StringBuilder();
+                Vector3 cp = cam.transform.position;
+                foreach (var rr in Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+                {
+                    if (rr == null || !rr.enabled) continue;
+                    if (Vector3.Distance(rr.bounds.center, cp) > 2.0f) continue;
+                    string mesh = rr is SkinnedMeshRenderer sk && sk.sharedMesh != null ? sk.sharedMesh.name : rr.name;
+                    sb.Append(rr.name).Append('/').Append(mesh).Append("(L").Append(rr.gameObject.layer).Append(") ");
+                }
+                string line = sb.Length == 0 ? "nothing within 2 m" : sb.ToString().Trim();
+                Debug.Log("SHOTS: near " + tag + " " + line);
+                try { File.AppendAllText("Shots/arms/report.txt", "NEAR " + tag + " " + line + "\n"); } catch { }
+            }
+            catch (System.Exception e) { Debug.LogWarning("SHOTS: near dump failed " + One(e)); }
+        };
+        dumpNear("before");
+
         // THE MOUNT. Clips first - they are sub-assets of the glb, which Resources will not hand out.
         try
         {
@@ -1056,6 +1080,7 @@ public static class ShotCapture
                 game.CapPose(game.CapPlayerPos, yaw0, -4f, ads3);
                 foreach (var f5 in Frames(20)) yield return null;
                 try { File.AppendAllText("Shots/arms/report.txt", "akm p" + (pi + 1) + (ads3 > 0.5f ? " ads " : " hip ") + vm.AkmFit(pp[6]) + "\n"); } catch { }
+                dumpNear("p" + (pi + 1) + (ads3 > 0.5f ? "_ads" : "_hip"));
                 foreach (var f6 in Frames(10)) yield return null;
                 try
                 {
