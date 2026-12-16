@@ -1425,6 +1425,34 @@ public static class ShotCapture
 
         Vector3 real = game.CapPlayerPos;
         Debug.Log("SHOTS: env hid " + hidden.Count + " near renderer(s): " + string.Join(",", hiddenNames.ToArray()));
+
+        // WHAT IS ACTUALLY IN FRONT OF THE LENS. Two frames in a row came back with a black mass across the
+        // middle and no way to say what it was, so the pass now names the first thing the ray hits and the
+        // nearest geometry, and prints the light the frame is being lit by.
+        try
+        {
+            RaycastHit hit;
+            if (Physics.Raycast(new Ray(cam.transform.position, cam.transform.forward), out hit, 200f))
+                Debug.Log("SHOTS: env ray hit " + hit.collider.name + " at " + hit.distance.ToString("F2") + " m");
+            else Debug.Log("SHOTS: env ray hit nothing in 200 m");
+            var near = new List<string>();
+            foreach (var r0 in Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+            {
+                if (r0 == null || !r0.enabled) continue;
+                float d0 = Vector3.Distance(r0.bounds.center, cam.transform.position);
+                if (d0 > 8f) continue;
+                near.Add(r0.name + "@" + d0.ToString("F1"));
+            }
+            near.Sort();
+            Debug.Log("SHOTS: env near " + near.Count + ": " + string.Join(",", near.ToArray()));
+            Light sun = null;
+            foreach (var l0 in Object.FindObjectsByType<Light>(FindObjectsSortMode.None))
+                if (l0.type == LightType.Directional) { sun = l0; break; }
+            Debug.Log("SHOTS: env light sun " + (sun != null ? sun.intensity.ToString("F2") + " shadow " + sun.shadows.ToString() : "none")
+                      + " ambient " + RenderSettings.ambientLight.ToString() + " night " + FpsGame.NightFxOn
+                      + " camY " + cam.transform.position.y.ToString("F2"));
+        }
+        catch (System.Exception e) { Debug.LogWarning("SHOTS: env probe failed " + One(e)); }
         Debug.Log("SHOTS: env frame map " + Level.Name + " asked " + pos.ToString("F2") + " -> " + target.ToString("F2")
                   + " fov " + FpsSettings.fov.ToString("F0") + " | real " + real.ToString("F2")
                   + " camfov " + (cam != null ? cam.fieldOfView.ToString("F1") : "?")
