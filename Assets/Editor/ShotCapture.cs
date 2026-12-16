@@ -959,7 +959,33 @@ public static class ShotCapture
         float yaw0 = game.CapYaw;
         string[] packs = { "", "Models/Arms/arms_rig", "Models/ArmsCand/oga_arms", "Models/ArmsTpl/Arms" };
         string[] names = { "shipped", "psx_drillimpact", "oga_rigged", "unity_template" };
-        // the shipped grip comes first: it is the one that has to look right
+        // THE NEW MODEL FIRST. The weapon's own arms could not be made to show a left hand, so the free CC0
+        // arm rig is mounted on the same weapon and shot before anything touches the shipped arms.
+        try
+        {
+            string wr = vm.UseWradArms();
+            Debug.Log("SHOTS: arm pack wrad -> " + wr);
+            try { File.AppendAllText("Shots/arms/report.txt", "wrad -> " + wr + "\n"); } catch { }
+            for (int a1 = 0; a1 < 2; a1++)
+            {
+                float ads1 = a1 == 0 ? 0f : 1f;
+                game.CapInput(true, false, ads1, false);
+                game.CapPose(game.CapPlayerPos, yaw0, -4f, ads1);
+                foreach (var f1 in Frames(40)) yield return null;
+                try
+                {
+                    cam.targetTexture = rt; cam.Render(); RenderTexture.active = rt; RenderOverlayCameras(cam, rt);
+                    tex.ReadPixels(new Rect(0, 0, CW, CH), 0, 0); tex.Apply();
+                    cam.targetTexture = null; RenderTexture.active = null;
+                    File.WriteAllBytes("Shots/arms/arm_wrad" + (a1 == 0 ? "_hip" : "_ads") + ".png", tex.EncodeToPNG());
+                    Debug.Log("SHOTS: wrad still written");
+                }
+                catch (System.Exception e) { Debug.LogWarning("SHOTS: wrad still failed " + e.Message); }
+            }
+        }
+        catch (System.Exception e) { Debug.LogWarning("SHOTS: wrad arms failed " + One(e)); }
+
+        // the shipped grip comes next: it is the one that has to look right
         try
         {
             string sg = vm.UseShippedGrip();

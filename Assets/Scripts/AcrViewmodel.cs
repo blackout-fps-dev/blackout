@@ -95,8 +95,18 @@ public class AcrViewmodel : MonoBehaviour
     Transform ikUpperL, ikMidL, ikEndL, ikTargetL;
     public string IkReport = "no ik";
 
+    // ---- THE MODEL SWAP. The weapon's own arm set would not show a left hand, so the arms are replaced by a
+    // free CC0 first-person arm rig (WRAD ARMS, 1200 tris, IK armature, no attribution required) mounted on
+    // the same weapon. The weapon's own arm mesh is switched off and the rifle is left exactly as it is. The
+    // pack is fitted by a two-point similarity: its right and left wrist bones are made to land on the
+    // weapon's own right and left hand bones, which is where the weapon was modelled to be held, so both
+    // hands are on the weapon by construction instead of by a solver.
+    Transform wradRoot, wradWristR, wradWristL, wradHandR, wradHandL;
+    public string WradReport = "no wrad";
+
     void LateUpdate()
     {
+        AlignWrad();
         // AFTER the Animator has written its pose, or it simply overwrites this every frame.
         if (ikUpperL == null || ikMidL == null || ikEndL == null || ikTargetL == null) return;
         Vector3 a = ikUpperL.position, b = ikMidL.position, c = ikEndL.position, t = ikTargetL.position;
@@ -222,6 +232,75 @@ public class AcrViewmodel : MonoBehaviour
         return sb.ToString();
     }
 
+
+    void AlignWrad()
+    {
+        if (wradRoot == null || wradWristR == null || wradWristL == null || wradHandR == null || wradHandL == null) return;
+        Vector3 tR = wradHandR.position, tL = wradHandL.position;
+        float span = Vector3.Distance(wradWristR.position, wradWristL.position);
+        float want = Vector3.Distance(tR, tL);
+        if (span < 1e-5f || want < 1e-5f) return;
+        // scale first, so the pack's hand span matches the weapon's; the ratio is read live, so it settles in
+        // one frame and does not drift
+        wradRoot.localScale = wradRoot.localScale * Mathf.Clamp(want / span, 0.2f, 5f);
+        Vector3 sR = wradWristR.position, sL = wradWristL.position;
+        Vector3 from = sL - sR, to = tL - tR;
+        if (from.sqrMagnitude < 1e-10f) return;
+        // then turn the pack about its right wrist so the two wrists point the way the two hands do
+        wradRoot.rotation = Quaternion.FromToRotation(from, to) * wradRoot.rotation;
+        // then slide it so the right wrist sits exactly on the weapon's right hand
+        wradRoot.position += tR - wradWristR.position;
+    }
+
+    public string UseWradArms()
+    {
+        if (swapRoot != null) { Object.DestroyImmediate(swapRoot.gameObject); swapRoot = null; }
+        ikUpperL = ikMidL = ikEndL = ikTargetL = null;
+        if (wradRoot != null) { Object.DestroyImmediate(wradRoot.gameObject); wradRoot = null; }
+        wradWristR = wradWristL = wradHandR = wradHandL = null;
+
+        var prefab = Resources.Load<GameObject>("Hands/WradArms/arms");
+        if (prefab == null) { WradReport = "wrad: prefab not found"; return WradReport; }
+        var go = Object.Instantiate(prefab);
+        go.name = "WradArms";
+        SetLayer(go, VMLayer);
+
+        // THE WEAPON'S OWN ARMS GO OFF, THE RIFLE STAYS. They are separate meshes on the same skeleton, so
+        // the switch is per renderer and by mesh name: anything whose mesh is the arm set is hidden, the
+        // rifle, silencer, scope and magazine are left on.
+        int kept = 0, hidden = 0;
+        foreach (var r in Model.GetComponentsInChildren<Renderer>(true))
+        {
+            string mn = r is SkinnedMeshRenderer sk && sk.sharedMesh != null ? sk.sharedMesh.name.ToLowerInvariant()
+                                                                           : r.name.ToLowerInvariant();
+            bool armPart = mn.Contains("arms") || mn.Contains("arm_");
+            r.enabled = !armPart;
+            if (armPart) hidden++; else kept++;
+        }
+
+        wradRoot = go.transform;
+        wradRoot.SetParent(Root, true);
+        foreach (var t in go.GetComponentsInChildren<Transform>(true))
+        {
+            string n = t.name.ToLowerInvariant();
+            if (n == "wrist.r") wradWristR = t;
+            else if (n == "wrist.l") wradWristL = t;
+        }
+        wradHandR = FindHand(Model, false);
+        wradHandL = FindHand(Model, true);
+        if (wradWristR == null || wradWristL == null) { WradReport = "wrad: no wrist bones in the pack"; return WradReport; }
+        if (wradHandR == null || wradHandL == null) { WradReport = "wrad: no hand bones on the weapon"; return WradReport; }
+
+        AlignWrad();
+        Vector3 rCam = VmCamera != null ? VmCamera.transform.InverseTransformPoint(wradWristR.position) : Vector3.zero;
+        Vector3 lCam = VmCamera != null ? VmCamera.transform.InverseTransformPoint(wradWristL.position) : Vector3.zero;
+        WradReport = "wrad: " + kept + " weapon renderers kept, " + hidden + " arm renderers hidden, "
+                   + "right wrist on " + wradHandR.name + " gap " + Vector3.Distance(wradWristR.position, wradHandR.position).ToString("F3")
+                   + ", left wrist on " + wradHandL.name + " gap " + Vector3.Distance(wradWristL.position, wradHandL.position).ToString("F3")
+                   + ", wristCamR " + rCam.ToString("F2") + " wristCamL " + lCam.ToString("F2")
+                   + ", scale " + wradRoot.localScale.x.ToString("F3");
+        return WradReport;
+    }
 
     public string UseShippedGrip()
     {
