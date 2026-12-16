@@ -997,6 +997,31 @@ public static class ShotCapture
         }
         catch (System.Exception e) { Debug.LogWarning("SHOTS: vmlayer list failed " + One(e)); }
 
+        // NOTHING FROM THE ARMS LAB. The FPArmsRig component builds a lab room and its own pair of hands
+        // unless TestScene is off, and it was the burnt white surface and the stray glove in the frames. This
+        // walks up from every enabled renderer and names any that still belong to that rig, so the report
+        // says whether the lab is gone instead of it being assumed.
+        try
+        {
+            var lab = new System.Text.StringBuilder();
+            foreach (var rr in Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+            {
+                if (rr == null || !rr.enabled) continue;
+                Transform tt = rr.transform;
+                bool hit = false;
+                for (int lvl = 0; lvl < 8 && tt != null; lvl++)
+                {
+                    if (tt.name.ToLowerInvariant().Contains("fparms")) { hit = true; break; }
+                    tt = tt.parent;
+                }
+                if (hit) lab.Append(rr.name).Append(' ');
+            }
+            string line = lab.Length == 0 ? "none enabled" : lab.ToString().Trim();
+            Debug.Log("SHOTS: arms-lab renderers " + line);
+            try { File.AppendAllText("Shots/arms/report.txt", "LAB " + line + "\n"); } catch { }
+        }
+        catch (System.Exception e) { Debug.LogWarning("SHOTS: lab check failed " + One(e)); }
+
         // THE MOUNT. Clips first - they are sub-assets of the glb, which Resources will not hand out.
         try
         {
