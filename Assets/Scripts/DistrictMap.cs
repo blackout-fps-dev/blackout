@@ -82,11 +82,15 @@ public static class DistrictMap
     static void Ground()
     {
         float minX = DistrictPlan.MinX, maxX = DistrictPlan.MaxX;
-        // the desert floor under everything, one slab, so there is nowhere to fall through
-        MapKit.Slab(minX - 44f, maxX + 44f, -72f, 72f, Sand, 0f, 0.6f);
+        // THE SAND GOES UNDER THE ROAD, NOT LEVEL WITH IT. The slab's top sat at 0 and the road's at 0.05, and
+        // five centimetres is nothing to a depth buffer a few tens of metres away: the road and the sand
+        // fought for the same pixels and the ground came back as wide alternating bands across the street.
+        // The slab is dropped a quarter of a metre so the road always wins, and the step at the kerb is
+        // hidden under the pavement.
+        MapKit.Slab(minX - 44f, maxX + 44f, -72f, 72f, Sand, -0.25f, 0.6f);
         // two carriageways, 6.8 m each, two lanes
-        MapKit.B(minX, maxX, 0f, 0.05f, -DistrictPlan.CarriageEdge, -DistrictPlan.MedianHalf, Road);
-        MapKit.B(minX, maxX, 0f, 0.05f, DistrictPlan.MedianHalf, DistrictPlan.CarriageEdge, Road);
+        MapKit.B(minX, maxX, -0.05f, 0.06f, -DistrictPlan.CarriageEdge, -DistrictPlan.MedianHalf, Road);
+        MapKit.B(minX, maxX, -0.05f, 0.06f, DistrictPlan.MedianHalf, DistrictPlan.CarriageEdge, Road);
         // sidewalks, cut by the side street
         Sidewalk(minX, DistrictPlan.CrossX0 - 2.6f, -1f);
         Sidewalk(minX, DistrictPlan.CrossX0 - 2.6f, 1f);
@@ -104,7 +108,7 @@ public static class DistrictMap
     static void CrossStreet()
     {
         float x0 = DistrictPlan.CrossX0, x1 = DistrictPlan.CrossX1;
-        MapKit.B(x0, x1, 0f, 0.05f, -30f, 30f, Road);
+        MapKit.B(x0, x1, -0.05f, 0.06f, -30f, 30f, Road);
         foreach (float side in new[] { -1f, 1f })
         {
             MapKit.B(x0, x0 + 2.6f, 0f, 0.16f, side * DistrictPlan.WalkEdge, side * 30f, Pavement);
