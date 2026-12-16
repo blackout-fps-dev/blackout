@@ -1063,35 +1063,44 @@ public static class ShotCapture
         // away and the arm reads stretched out in front, so the rig is pinned closer to the lens at three
         // spacings and a little larger each time, hip and aiming, and the number is picked from the pictures
         // instead of another twelve minute guess.
-        float[][] presets =
+        // FOV AND DISTANCE, ONE FRAME EACH. The note was that the camera reads far away and that the hip
+        // frame is the one that reads worst, not the aiming one. Each row is one still: aiming or hip, the
+        // viewmodel camera's field of view, and how far in front of the lens the grip is pinned. The wide
+        // field of view is what makes everything look distant, so it is the thing being moved.
+        //   ads, hipFov, adsFov, hipZ, adsZ, label
+        float[][] shots =
         {
-            new float[] { 0.06f, -0.18f, 0.45f,  0.00f, -0.10f, 0.35f, 0.78f },
-            new float[] { 0.06f, -0.17f, 0.38f,  0.00f, -0.09f, 0.30f, 0.82f },
-            new float[] { 0.06f, -0.16f, 0.31f,  0.00f, -0.08f, 0.26f, 0.86f },
+            new float[] { 0f, 66.5f, 50f, 0.26f, 0.31f, 0f },   // 0 -> label below
+            new float[] { 0f, 66.5f, 50f, 0.28f, 0.31f, 0f },
+            new float[] { 0f, 65f,   50f, 0.28f, 0.31f, 0f },
+            new float[] { 0f, 55f,   50f, 0.28f, 0.31f, 0f },
+            new float[] { 1f, 66.5f, 50f, 0.28f, 0.31f, 0f },
+            new float[] { 1f, 66.5f, 55f, 0.28f, 0.31f, 0f },
+            new float[] { 1f, 66.5f, 45f, 0.28f, 0.31f, 0f },
         };
-        for (int pi = 0; pi < presets.Length; pi++)
+        string[] labels = { "hip_z26", "hip_z28", "hip_fov65", "hip_fov55", "ads_fov50", "ads_fov55", "ads_fov45" };
+        for (int si = 0; si < shots.Length; si++)
         {
-            float[] pp = presets[pi];
-            vm.SetAkmPlacement(new Vector3(pp[0], pp[1], pp[2]), new Vector3(pp[3], pp[4], pp[5]));
-            for (int a3 = 0; a3 < 2; a3++)
+            float[] sh = shots[si];
+            float ads4 = sh[0];
+            vm.HipFov = sh[1];
+            vm.AdsFov = sh[2];
+            vm.SetAkmPlacement(new Vector3(0.06f, -0.17f, sh[3]), new Vector3(0.00f, -0.09f, sh[4]));
+            game.CapInput(true, false, ads4, false);
+            game.CapPose(game.CapPlayerPos, yaw0, -4f, ads4);
+            foreach (var f7 in Frames(20)) yield return null;
+            try { File.AppendAllText("Shots/arms/report.txt", "akm " + labels[si] + " fov " + sh[1].ToString("F1") + "/" + sh[2].ToString("F1") + " " + vm.AkmFit(0.86f) + "\n"); } catch { }
+            dumpNear(labels[si]);
+            foreach (var f8 in Frames(10)) yield return null;
+            try
             {
-                float ads3 = a3 == 0 ? 0f : 1f;
-                game.CapInput(true, false, ads3, false);
-                game.CapPose(game.CapPlayerPos, yaw0, -4f, ads3);
-                foreach (var f5 in Frames(20)) yield return null;
-                try { File.AppendAllText("Shots/arms/report.txt", "akm p" + (pi + 1) + (ads3 > 0.5f ? " ads " : " hip ") + vm.AkmFit(pp[6]) + "\n"); } catch { }
-                dumpNear("p" + (pi + 1) + (ads3 > 0.5f ? "_ads" : "_hip"));
-                foreach (var f6 in Frames(10)) yield return null;
-                try
-                {
-                    cam.targetTexture = rt; cam.Render(); RenderTexture.active = rt; RenderOverlayCameras(cam, rt);
-                    tex.ReadPixels(new Rect(0, 0, CW, CH), 0, 0); tex.Apply();
-                    cam.targetTexture = null; RenderTexture.active = null;
-                    File.WriteAllBytes("Shots/arms/arm_akm_p" + (pi + 1) + (ads3 > 0.5f ? "_ads" : "_hip") + ".png", tex.EncodeToPNG());
-                    Debug.Log("SHOTS: akm p" + (pi + 1) + (ads3 > 0.5f ? " ads" : " hip") + " written");
-                }
-                catch (System.Exception e) { Debug.LogWarning("SHOTS: akm p" + (pi + 1) + " failed " + e.Message); }
+                cam.targetTexture = rt; cam.Render(); RenderTexture.active = rt; RenderOverlayCameras(cam, rt);
+                tex.ReadPixels(new Rect(0, 0, CW, CH), 0, 0); tex.Apply();
+                cam.targetTexture = null; RenderTexture.active = null;
+                File.WriteAllBytes("Shots/arms/arm_akm_" + labels[si] + ".png", tex.EncodeToPNG());
+                Debug.Log("SHOTS: akm " + labels[si] + " written");
             }
+            catch (System.Exception e) { Debug.LogWarning("SHOTS: akm " + labels[si] + " failed " + e.Message); }
         }
 
         // THE NEW MODEL FIRST. The weapon's own arms could not be made to show a left hand, so the free CC0
