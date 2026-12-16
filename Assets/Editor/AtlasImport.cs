@@ -41,7 +41,10 @@ public static class AtlasImport
         // THE SIZE THAT ACTUALLY LANDED, not the one that was asked for: the atlas is loaded by the
         // shader at whatever the importer produced, so this line is the only honest number.
         var landed = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
-        Debug.Log("ATLAS IMPORT " + path + " max " + ti.maxTextureSize + " readable " + ti.isReadable
+        // Prefixed SHOTS so it streams to the job console: the full editor log is redacted down to nothing
+        // and a line that does not start with SHOTS never reaches anyone.
+        Debug.Log("SHOTS: atlas import " + System.IO.Path.GetFileName(path) + " max " + ti.maxTextureSize
+                  + " readable " + ti.isReadable
                   + " landed " + (landed != null ? landed.width + "x" + landed.height : "MISSING"));
         return 1;
     }
