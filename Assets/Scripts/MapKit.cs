@@ -137,6 +137,21 @@ public static class MapKit
     // what the atlas actually loaded, for the capture log: the sheet it is sampling, its size, and one
     // rectangle as the shader receives it. A uniform colour over a whole street is a texture that did not
     // load or a rectangle that did not arrive, and these three numbers tell the two apart.
+
+    // the sheet's own colour in the middle of a rectangle: white here means the sheet is a placeholder and
+    // the map's colour can only come from the tint, which is a different bug from a rectangle that is wrong
+    static string PixelProbe(Texture2D t, Vector4 r)
+    {
+        if (t == null) return "no sheet";
+        try
+        {
+            int px = Mathf.Clamp((int)((r.x + r.z * 0.5f) * t.width), 0, t.width - 1);
+            int py = Mathf.Clamp((int)((r.y + r.w * 0.5f) * t.height), 0, t.height - 1);
+            var c = t.GetPixel(px, py);
+            return px + "," + py + " " + c.ToString("F2");
+        }
+        catch (System.Exception e) { return "unreadable (" + e.GetType().Name + ")"; }
+    }
     public static string AtlasReport()
     {
         if (atlasMat == null) return "atlas: no material";
@@ -149,7 +164,8 @@ public static class MapKit
         return "atlas: sheet " + (ct != null ? ct.name + " " + ct.width + "x" + ct.height : "NONE")
              + " bump " + bump + " useNormal " + (atlasMat.HasProperty("_UseNormalMap") ? atlasMat.GetFloat("_UseNormalMap").ToString("F1") : "?")
              + " tint " + (atlasMat.HasProperty("_TintStrength") ? atlasMat.GetFloat("_TintStrength").ToString("F2") : "?")
-             + " concreteRect " + rect + " rects " + (atlasRect != null ? atlasRect.Count : 0);
+             + " concreteRect " + rect + " rects " + (atlasRect != null ? atlasRect.Count : 0)
+             + " pixelAtConcrete " + PixelProbe(ct, r);
     }
     public static int AtlasGroups;
     static Dictionary<string, Vector4> atlasRect;      // family -> (x, y, w, h), normalised
