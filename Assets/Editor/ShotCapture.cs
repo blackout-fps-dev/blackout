@@ -47,6 +47,8 @@ public static class ShotCapture
         if (System.Environment.GetEnvironmentVariable("BLACKOUT_CITY") == "1") { CityRun(); return; }
         // THE LEAN IMPORT SETTINGS, WHEN THE PASS IS ASKED FOR THEM. They have to land before play mode, or
         // the scene is built from the full-size textures and the frame proves nothing about the lean build.
+        // the map sheets have to be imported as a normal map and an sRGB texture before the scene builds
+        try { AtlasImport.Run(); } catch (System.Exception e) { Debug.LogWarning("SHOTS: atlas import " + One(e)); }
         if (LeanPrep.Enabled)
         {
             try { LeanPrep.Run(); Debug.Log("SHOTS: lean import settings applied"); }

@@ -44,6 +44,19 @@ function colourOf(key) {
 
 const emissive = (key) => key.startsWith('Lamp');
 
+// ---------------------------------------------------------------- the map atlas (Blackout/MapAtlas)
+// The preview has to show what the game will show, so it applies the same rule: a family that has a
+// rectangle in the sheet samples the sheet, tiling inside that rectangle; Lamp# heads stay flat.
+let ATLAS = null;
+try {
+  const table = JSON.parse(fs.readFileSync(path.join(repo, 'Assets', 'Resources', 'Story', 'map_atlas.json'), 'utf8'));
+  const png = fs.readFileSync(path.join(repo, 'Assets', 'Resources', 'Tex', 'MapAtlasColor.png'));
+  ATLAS = { entries: table.entries || [], image: 'data:image/png;base64,' + png.toString('base64') };
+} catch (e) {
+  ATLAS = null;
+}
+if (process.env.ATLAS === '0') ATLAS = null;          // ATLAS=0 renders the flat-colour map, for a before frame
+
 // ---------------------------------------------------------------- scene source
 const sceneSrc = fs.readFileSync(path.join(here, 'scene.js'), 'utf8');
 const html = `<!doctype html><html><head><meta charset="utf-8">
@@ -55,6 +68,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 const DATA = ${JSON.stringify(data)};
 const COLOUR = ${colourOf.toString()};
 const EMISSIVE = ${emissive.toString()};
+const ATLAS = ${JSON.stringify(ATLAS)};
 ${sceneSrc}
 </script></body></html>`;
 

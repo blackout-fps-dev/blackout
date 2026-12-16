@@ -63,16 +63,90 @@ const levelOf = (yc) => {
   return idx;
 };
 
+// ---------------------------------------------------------------- the map atlas
+// MapKit's rule, mirrored: a box whose family has a rectangle in the sheet rides the atlas material
+// and tiles inside that rectangle; Lamp# heads and anything without a family stay flat.
+const TILE = { Concrete: 4, Concrete2: 4, Asphalt: 5, Brick: 3, Metal: 2, Wood: 2, Dark: 4, Lamp: 4,
+  Glass: 4, Plaster: 4, Roof: 4, TileFloor: 4, TileWall: 4 };
+const rectOf = (name) => {
+  if (!ATLAS) return null;
+  for (const e of ATLAS.entries) if (e.name === name) return e;
+  return null;
+};
+let atlasTex = null;
+if (ATLAS) {
+  atlasTex = new THREE.TextureLoader().load(ATLAS.image);
+  atlasTex.colorSpace = THREE.SRGBColorSpace;
+  atlasTex.wrapS = atlasTex.wrapT = THREE.ClampToEdgeWrapping;
+  atlasTex.anisotropy = 4;
+  atlasTex.minFilter = THREE.LinearFilter;
+  atlasTex.magFilter = THREE.LinearFilter;
+  atlasTex.generateMipmaps = false;
+}
+
+// world-space UVs per face, so a wall tiles by the metre the way MapKit.Tile does: BoxGeometry gives
+// every face 0..1, and the face's world size over the family's tile size is what it should span
+function tileUV(g, w, h, d, tile) {
+  const uv = g.attributes.uv;
+  const dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+  for (let f = 0; f < 6; f++) {
+    const su = dims[f][0] / tile, sv = dims[f][1] / tile;
+    for (let i = 0; i < 4; i++) {
+      const idx = f * 4 + i;
+      uv.setXY(idx, uv.getX(idx) * su, uv.getY(idx) * sv);
+    }
+  }
+  uv.needsUpdate = true;
+}
+
+function atlasMaterial(rect, tint) {
+  const m = new THREE.MeshLambertMaterial({ map: atlasTex, color: tint });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uRect = { value: new THREE.Vector4(rect.x, rect.y, rect.w, rect.h) };
+    sh.fragmentShader = 'uniform vec4 uRect;\n' + sh.fragmentShader.replace(
+      '#include <map_fragment>',
+      '#ifdef USE_MAP\n' +
+      '  vec2 atlasUv = fract(vMapUv) * uRect.zw + uRect.xy;\n' +
+      '  diffuseColor *= texture2D(map, atlasUv);\n' +
+      '#endif');
+  };
+  m.customProgramCacheKey = () => 'atlas';
+  return m;
+}
+
 for (const box of DATA.boxes) {
   if (!box.r) continue;
   const [x0, x1, y0, y1, z0, z1] = box.b;
-  const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0);
+  const w = x1 - x0, h = y1 - y0, d = z1 - z0;
+  const g = new THREE.BoxGeometry(w, h, d);
   if (box.yaw) g.rotateY(box.yaw * Math.PI / 180);
   g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
-  const col = COLOUR(box.k);
+  const parts = box.k.split('#');
+  const family = parts[0];
   const emissive = EMISSIVE(box.k);
-  const key = col + (emissive ? 'e' : '');
-  if (!groups.has(key)) groups.set(key, { geoms: [], emissive, level: new Set() });
+  const sheet = ATLAS && !emissive ? rectOf(family) : null;
+  const flat = ATLAS && !emissive && !sheet && parts[1] ? rectOf('Flat') : null;
+  const rect = sheet || flat;
+  let key, mat;
+  if (rect) {
+    let tint;
+    if (sheet) {
+      tint = parts[1] ? parseInt(parts[1], 16) : 0xffffff;
+    } else {
+      // the flat path darkens by 0.80 in MapKit to stop the sun clipping a pure colour to white
+      const c = parseInt(parts[1], 16);
+      const ch = (v) => Math.round(v * 0.8);
+      tint = (ch((c >> 16) & 255) << 16) | (ch((c >> 8) & 255) << 8) | ch(c & 255);
+    }
+    tileUV(g, w, h, d, TILE[family] || 3);
+    key = 'a:' + rect.name + ':' + tint.toString(16);
+    mat = atlasMaterial(rect, tint);
+  } else {
+    const col = COLOUR(box.k);
+    key = 'f:' + col + (emissive ? 'e' : '');
+    mat = null;
+  }
+  if (!groups.has(key)) groups.set(key, { geoms: [], mat, flat: !rect, col: COLOUR(box.k), emissive, level: new Set() });
   const grp = groups.get(key);
   grp.geoms.push(g);
   grp.level.add(levelOf((y0 + y1) / 2));
@@ -81,10 +155,9 @@ for (const box of DATA.boxes) {
 const meshes = [];
 for (const [key, grp] of groups) {
   const merged = mergeGeometries(grp.geoms, false);
-  const col = Number(key.replace('e', ''));
-  const mat = new THREE.MeshLambertMaterial({
-    color: col,
-    emissive: grp.emissive ? col : 0x000000,
+  const mat = grp.mat || new THREE.MeshLambertMaterial({
+    color: grp.col,
+    emissive: grp.emissive ? grp.col : 0x000000,
     emissiveIntensity: grp.emissive ? 1.6 : 0,
   });
   const mesh = new THREE.Mesh(merged, mat);

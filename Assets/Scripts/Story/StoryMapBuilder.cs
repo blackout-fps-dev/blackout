@@ -85,33 +85,6 @@ public static class StoryMapBuilder
         return d;
     }
 
-    // THE STORY MAPS ARE NOT GREYBOXES. Every box in the data carries a material key with a tint, and
-    // without a texture that key is a flat Standard colour: at the map team's own coordinates the walls came
-    // out as pure white panels and the street as a black hole, which is not the city. The textures are the
-    // same library the hand-built maps dress from, hung on the keys the story data actually uses, so the
-    // tint still decides the colour of each face and the texture decides what the surface is made of.
-    static void Dress()
-    {
-        Hang("Concrete", "Tex/Concrete034.color");
-        Hang("Concrete2", "Tex/Concrete031.color");
-        Hang("Plaster", "Tex/Plaster003.color");
-        Hang("Asphalt", "Tex/Asphalt031.color");
-        Hang("Brick", "Tex/Bricks105.color");
-        Hang("Tile", "Tex/Tiles074.color");
-        Hang("Metal", "Tex/DiamondPlate009.color");
-        // glass and wood keep their flat colour: the library has no wood, and a texture on a window pane
-        // reads as dirt rather than as glass
-    }
-
-    static void Hang(string key, string res)
-    {
-        var t = Resources.Load<Texture2D>(res);
-        if (t == null) { Debug.LogWarning("STORYMAP: no texture at Resources/" + res + " for key " + key); return; }
-        t.wrapMode = TextureWrapMode.Repeat;
-        t.filterMode = FilterMode.Bilinear;
-        MapKit.SetTexture(key, t);
-    }
-
     public static GameObject Build(string resPath)
     {
         Route.Clear(); Anchors.Clear(); AnchorNames.Clear();
@@ -119,7 +92,6 @@ public static class StoryMapBuilder
         if (d == null) return new GameObject("StoryMapMissing");
 
         MapKit.Begin(string.IsNullOrEmpty(d.name) ? d.id.ToUpperInvariant() : d.name);
-        Dress();
         DistrictDoor.Clear();               // the registry is static; the last map is gone with its root
 
         for (int i = 0; i < d.floors.Length; i++) MapKit.OnFloor(d.floors[i].i, d.floors[i].y, d.floors[i].name);

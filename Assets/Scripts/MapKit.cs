@@ -5,7 +5,7 @@ using UnityEngine;
 //
 // The yard and the metro each carry their own private copy of the batching code. This is the same
 // idea in one place, so eleven maps do not mean eleven copies: boxes are batched into one mesh per
-// material per 16 m cell, colliders are separate static GameObjects, and the whole map lands in a
+// material per 32 m cell, colliders are separate static GameObjects, and the whole map lands in a
 // couple of dozen draw calls.
 //
 // Everything a map needs to hand back to Level lives on this class while the map is being built:
@@ -54,7 +54,7 @@ public static class MapKit
         return best;
     }
 
-    class MD { public List<Vector3> v = new List<Vector3>(), n = new List<Vector3>(); public List<Vector2> uv = new List<Vector2>(); public List<int> t = new List<int>(); public Material m; }
+    class MD { public List<Vector3> v = new List<Vector3>(), n = new List<Vector3>(); public List<Vector2> uv = new List<Vector2>(); public List<Vector4> reg = new List<Vector4>(); public List<Color> col = new List<Color>(); public List<int> t = new List<int>(); public Material m; }
     static Dictionary<string, MD> md;
     static int builtVerts, builtTris, builtGroups, builtCols, builtLights;
     static Transform root;
@@ -62,6 +62,14 @@ public static class MapKit
     static Dictionary<string, Texture2D> texOf;
     static Dictionary<string, float> tile;
     static string tagName = "MAP";
+
+    // ---- the batching cell, in metres: one mesh per (material, cell). This is the draw-call lever,
+    // because a group costs a draw call whenever its cell is in the frustum, so the cell size sets the
+    // floor a map can reach. Raml Station (293,204 m2, 668 cells at 16 m) measured 365 draw calls in
+    // view at the median and 553 at p90 with 16 m; at 32 m the same capture route measures 87 and 125
+    // (tools/story_map/budget.py, same data, same geometry - only the batching changed). The cost is
+    // coarser culling: a cell appears as a whole, which a 12 m street does not show.
+    public const float Chunk = 32f;
 
     // ---------------------------------------------------------------- lifecycle
     public static void Begin(string name)
@@ -90,7 +98,7 @@ public static class MapKit
         Flush();
         var go = root.gameObject;
         // the numbers the build log needs to answer "did the district cost us the frame budget":
-        // one draw group per material per 16 m cell, one collider object per solid box
+        // one draw group per material per 32 m cell, one collider object per solid box
         Debug.Log("LEVEL " + tagName + ": spawns=" + Spawns.Count + " indoor=" + InteriorSpawns.Count + " waypoints=" + Waypoints.Count
                   + " rects=" + Map.Count + " drawgroups=" + builtGroups + " verts=" + builtVerts
                   + " tris=" + builtTris + " colliders=" + builtCols + " lights=" + builtLights);
@@ -106,6 +114,81 @@ public static class MapKit
     {
         if (texOf == null) texOf = new Dictionary<string, Texture2D>();
         if (t != null) texOf[key] = t;
+    }
+
+    // ---------------------------------------------------------------- the map atlas
+    // A story map is dressed by tinted keys: Concrete#B5AE9E, Plaster#8E8367, Metal#4C4A46. Every one
+    // of those used to be its own material, and a material is a draw group, so a cell of a street
+    // carried five or six and a city map reached 1,676 groups over 668 cells. Now every box rides one
+    // material, one colour sheet and one normal sheet: the box carries its family's rectangle in UV2
+    // and UV3 and its tint in the vertex colour, and Blackout/MapAtlas tiles the surface inside that
+    // rectangle (tools/story_map/build_atlas.py builds the sheets and the table).
+    //
+    // The old path still stands for anything this atlas must not touch: Lamp# heads (emissive), and
+    // any key whose family already has a texture registered through SetTexture - BuildingMap dresses
+    // itself as Wall#B9AE95 over a real Wall texture, and that map keeps exactly what it had.
+    [System.Serializable] public class AtlasRect { public string name; public float x, y, w, h; }
+    [System.Serializable] public class AtlasFile { public int size; public AtlasRect[] entries; }
+
+    static Material atlasMat;
+    static Dictionary<string, Vector4> atlasRect;      // family -> (x, y, w, h), normalised
+    static bool atlasLoaded;
+
+    static void LoadAtlas()
+    {
+        if (atlasLoaded) return;
+        atlasLoaded = true;
+        atlasRect = new Dictionary<string, Vector4>();
+        var ta = Resources.Load<TextAsset>("Story/map_atlas");
+        if (ta != null)
+        {
+            var f = JsonUtility.FromJson<AtlasFile>(ta.text);
+            if (f != null && f.entries != null)
+                for (int i = 0; i < f.entries.Length; i++)
+                {
+                    var e = f.entries[i];
+                    if (e != null && !string.IsNullOrEmpty(e.name))
+                        atlasRect[e.name] = new Vector4(e.x, e.y, e.w, e.h);
+                }
+        }
+        var sh = Shader.Find("Blackout/MapAtlas");
+        if (sh == null || atlasRect.Count == 0) return;    // no sheet or no shader: the old path stands
+        atlasMat = new Material(sh);
+        var ct = Resources.Load<Texture2D>("Tex/MapAtlasColor");
+        var nt = Resources.Load<Texture2D>("Tex/MapAtlasNormal");
+        if (ct != null) atlasMat.mainTexture = ct;
+        if (nt != null && atlasMat.HasProperty("_BumpMap")) atlasMat.SetTexture("_BumpMap", nt);
+        if (atlasMat.HasProperty("_Glossiness")) atlasMat.SetFloat("_Glossiness", 0.12f);
+        if (atlasMat.HasProperty("_Metallic")) atlasMat.SetFloat("_Metallic", 0f);
+    }
+
+    // -1: build the material the old way. 1: this box rides the atlas, with this rectangle and tint.
+    static int AtlasBox(string key, out Vector4 rect, out Color tint)
+    {
+        rect = Vector4.zero; tint = Color.white;
+        if (key == null) return -1;
+        LoadAtlas();
+        if (atlasMat == null) return -1;
+        if (key.StartsWith("Lamp")) return -1;
+        int hh = key.IndexOf('#');
+        string family = hh > 0 ? key.Substring(0, hh) : key;
+        if (texOf != null && (texOf.ContainsKey(key) || texOf.ContainsKey(family))) return -1;
+        Color tc = Color.white;
+        bool tinted = false;
+        if (hh > 0 && ColorUtility.TryParseHtmlString(key.Substring(hh), out tc)) tinted = true;
+        if (atlasRect.TryGetValue(family, out rect))
+        {
+            // a sheet is already mid grey, so the tint lands as written; the old flat path darkened by
+            // 0.80 to stop the sun clipping a pure colour to white, and that only applies without a sheet
+            tint = tinted ? tc : Color.white;
+            return 1;
+        }
+        if (tinted && atlasRect.TryGetValue("Flat", out rect))
+        {
+            tint = new Color(tc.r * 0.80f, tc.g * 0.80f, tc.b * 0.80f, 1f);
+            return 1;
+        }
+        return -1;
     }
 
     static Material M(string key)
@@ -157,12 +240,18 @@ public static class MapKit
     static float Tile(string key) { int hh = key.IndexOf('#'); if (hh > 0) key = key.Substring(0, hh); float t; return tile.TryGetValue(key, out t) ? t : 3f; }
 
     // ---------------------------------------------------------------- batching
+    // what the box being built contributes to every vertex of its six quads
+    static Vector4 curRect;                 // (x, y, w, h) of the family's rectangle, normalised
+    static Color curTint = Color.white;
+
     static void Quad(MD d, Vector3 a, Vector3 b, Vector3 c, Vector3 e, Vector3 nrm, Vector2 ua, Vector2 ub, Vector2 uc, Vector2 ue)
     {
         int i = d.v.Count;
         d.v.Add(a); d.v.Add(b); d.v.Add(c); d.v.Add(e);
         d.n.Add(nrm); d.n.Add(nrm); d.n.Add(nrm); d.n.Add(nrm);
         d.uv.Add(ua); d.uv.Add(ub); d.uv.Add(uc); d.uv.Add(ue);
+        d.reg.Add(curRect); d.reg.Add(curRect); d.reg.Add(curRect); d.reg.Add(curRect);
+        d.col.Add(curTint); d.col.Add(curTint); d.col.Add(curTint); d.col.Add(curTint);
         d.t.Add(i); d.t.Add(i + 1); d.t.Add(i + 2); d.t.Add(i); d.t.Add(i + 2); d.t.Add(i + 3);
     }
 
@@ -179,12 +268,16 @@ public static class MapKit
             g.isStatic = true;
         }
         if (!render) return;
-        var mat = M(key);
-        int cx = Mathf.FloorToInt(c.x / 16f), cz = Mathf.FloorToInt(c.z / 16f);
-        string k = key + "|" + cx + "|" + cz;
+        Vector4 rect; Color tint;
+        int atlas = AtlasBox(key, out rect, out tint);
+        var mat = atlas > 0 ? atlasMat : M(key);
+        int cx = Mathf.FloorToInt(c.x / Chunk), cz = Mathf.FloorToInt(c.z / Chunk);
+        string k = (atlas > 0 ? "atlas" : key) + "|" + cx + "|" + cz;
         MD d;
         if (!md.TryGetValue(k, out d)) { d = new MD { m = mat }; md[k] = d; }
         float tl = Tile(key);
+        curRect = rect;
+        curTint = tint;
         Vector3 h = s * 0.5f;
         System.Func<float, float, float, Vector3> P = (x, y, z) => c + q * new Vector3(x * h.x, y * h.y, z * h.z);
         System.Func<float, float, Vector2> U = (a, b) => new Vector2(a / tl, b / tl);
@@ -229,6 +322,14 @@ public static class MapKit
             var mesh = new Mesh();
             mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
             mesh.SetVertices(d.v); mesh.SetNormals(d.n); mesh.SetUVs(0, d.uv); mesh.SetTriangles(d.t, 0);
+            if (d.col.Count > 0)
+            {
+                // the atlas rectangle rides in UV2/UV3 and the tint in the colours; the normal sheet
+                // needs tangents, and hand-built geometry has none
+                mesh.SetUVs(1, d.reg);
+                mesh.SetColors(d.col);
+                mesh.RecalculateTangents();
+            }
             mesh.RecalculateBounds();
             var g = new GameObject(tagName.Substring(0, 1) + "_" + kv.Key);
             g.transform.SetParent(root, false);

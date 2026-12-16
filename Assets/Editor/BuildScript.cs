@@ -16,6 +16,7 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         ApplySettings();
         // humanoid clips on the humanoid soldier, retargeted by Unity at play time; must follow the model pass in ApplySettings
         try { HayyHumanoid.Run(); } catch (System.Exception e) { Debug.LogWarning("HAYYHUMAN: " + e.Message); }
+        try { AtlasImport.Run(); } catch (System.Exception e) { Debug.LogWarning("ATLAS IMPORT: " + e.Message); }
         // the two CC0 character packages: humanoid against their own mapping table, and the player's
         // body readable so the arm and head cut can run on it. After the model pass and after the
         // humanoid pass, because both rewrite import settings for the folders they own.
@@ -131,6 +132,7 @@ public class BuildScript : UnityEditor.Build.IPreprocessBuildWithReport
         if (!File.Exists("Assets/Scenes/Fps.unity") || !File.Exists("Assets/Resources/FpsMats/Fx.mat") || !File.Exists("Assets/Resources/FpsMats/Concrete.mat") || !File.Exists("Assets/Resources/FpsMats/Sky.mat")) MakeAssets();
         ApplySettings();
         try { HayyHumanoid.Run(); } catch (System.Exception e) { Debug.LogWarning("HAYYHUMAN: " + e.Message); }
+        try { AtlasImport.Run(); } catch (System.Exception e) { Debug.LogWarning("ATLAS IMPORT: " + e.Message); }
         // the two CC0 character packages: humanoid against their own mapping table, and the player's
         // body readable so the arm and head cut can run on it. After the model pass and after the
         // humanoid pass, because both rewrite import settings for the folders they own.
