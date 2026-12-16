@@ -75,7 +75,8 @@ public static class ShotCapture
             // nothing else in the pass may move that camera.
             // ONE RUN CAN DO BOTH, so a lean build's frame and the hands' stills come out of the same pass
             // instead of two jobs competing for the same runner.
-            seq = soundtest && arms ? SoundThenArms() : soundtest ? SoundPass() : envshot && arms ? EnvThenArms() : envshot ? EnvPass() : arms ? ArmSwapPass() : walk ? WalkPass() : (trailer ? ShotsThenTrailer() : (probe ? ProbePass() : Sequence()));
+            seq = soundtest && arms ? SoundThenArms() : soundtest ? SoundPass()
+                : envshot && arms ? EnvThenArms() : envshot && walk ? EnvThenWalk() : envshot ? EnvPass() : arms ? ArmSwapPass() : walk ? WalkPass() : (trailer ? ShotsThenTrailer() : (probe ? ProbePass() : Sequence()));
             t0 = EditorApplication.timeSinceStartup;
             EditorApplication.update += Tick;
             Debug.Log("SHOTS: entering play mode");
@@ -1355,6 +1356,14 @@ public static class ShotCapture
         Object.DestroyImmediate(tex);
         rt.Release();
         Debug.Log("SHOTS: sound test done, " + frames + " frames");
+    }
+
+    static IEnumerator EnvThenWalk()
+    {
+        var a = EnvPass();
+        while (a.MoveNext()) yield return a.Current;
+        var b = WalkPass();
+        while (b.MoveNext()) yield return b.Current;
     }
 
     static IEnumerator EnvThenArms()
