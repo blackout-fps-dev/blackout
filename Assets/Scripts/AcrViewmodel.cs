@@ -111,7 +111,7 @@ public class AcrViewmodel : MonoBehaviour
     // already carries both arms, both hands and the AKM, with Idle, Reload and Shoot clips. 7,679 triangles,
     // 28 joints, complete left and right chains. Our own weapon is switched off and this takes its place.
     Transform akmRoot;
-    float akmScaleK;
+    float akmBaseLongest;   // longest side of the rig measured once at scale 1
     public static AnimationClip[] PendingAkmClips;
     public string AkmReport = "no akm";
     Transform wradBicepR, wradForearmR, wradBicepL, wradForearmL;
@@ -424,7 +424,7 @@ public class AcrViewmodel : MonoBehaviour
         // the frame and ninety showed it pointing away down the street, which is the one a viewmodel wants.
         akmRoot.localRotation = Quaternion.Euler(0f, 90f, 0f);
         akmRoot.localScale = Vector3.one;
-        akmScaleK = 0f;
+        akmBaseLongest = 0f;
 
         // THE WEAPON WE HAD IS OFF. The asset carries its own AKM, so leaving ours on would draw two rifles.
         int off = 0;
@@ -477,13 +477,13 @@ public class AcrViewmodel : MonoBehaviour
         // THE SCALE IS SET, NOT MULTIPLIED. The first version multiplied a fresh ratio every call, so the
         // four yaws each rescaled the rig and the size drifted; the calibration is taken once at scale one
         // and the rig is then set to it absolutely.
-        if (akmScaleK <= 0f)
+        if (akmBaseLongest <= 0f)
         {
-            float longestRaw = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
-            if (longestRaw < 1e-6f) return "akm fit: empty bounds";
-            akmScaleK = targetLength / longestRaw;
+            akmBaseLongest = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
+            if (akmBaseLongest < 1e-6f) return "akm fit: empty bounds";
         }
-        akmRoot.localScale = Vector3.one * akmScaleK;
+        float k = targetLength / akmBaseLongest;
+        akmRoot.localScale = Vector3.one * k;
         b = rs[0].bounds;
         foreach (var r in rs) b.Encapsulate(r.bounds);
         if (VmCamera != null)
@@ -496,7 +496,7 @@ public class AcrViewmodel : MonoBehaviour
         b = rs[0].bounds;
         foreach (var r in rs) b.Encapsulate(r.bounds);
         Vector3 c = VmCamera != null ? VmCamera.transform.InverseTransformPoint(b.center) : Vector3.zero;
-        AkmReport = "akm fit: target " + targetLength.ToString("F2") + " scale " + akmScaleK.ToString("F5")
+        AkmReport = "akm fit: target " + targetLength.ToString("F2") + " scale " + k.ToString("F5")
                   + " size " + b.size.ToString("F2") + " centreCam " + c.ToString("F2");
         return AkmReport;
     }

@@ -969,7 +969,9 @@ public static class ShotCapture
         string[] rigPaths = { "Hands/AkmRig/akm", "Hands/GlockRig/glock" };
         string[] rigAssets = { "Assets/Resources/Hands/AkmRig/akm.glb", "Assets/Resources/Hands/GlockRig/glock.glb" };
         string[] rigTags = { "akm", "glock" };
-        float[] sizes = { 0.85f, 0.65f };
+        // A PISTOL IS NOT A RIFLE. Scaling the whole rig to one length made the Glock's arms fill the frame,
+        // because on that pack the arms are the longest thing in it; each pack gets its own targets.
+        float[][] sizes = { new float[] { 0.85f, 0.72f }, new float[] { 0.45f, 0.34f } };
         for (int pk = 0; pk < rigPaths.Length; pk++)
         {
             try
@@ -984,7 +986,7 @@ public static class ShotCapture
                 try { File.AppendAllText("Shots/arms/report.txt", rigTags[pk] + " -> " + ar + "\n"); } catch { }
             }
             catch (System.Exception e) { Debug.LogWarning("SHOTS: rig " + rigTags[pk] + " failed " + One(e)); }
-            for (int sz = 0; sz < sizes.Length; sz++)
+            for (int sz = 0; sz < sizes[pk].Length; sz++)
             {
                 for (int a2 = 0; a2 < 2; a2++)
                 {
@@ -992,7 +994,7 @@ public static class ShotCapture
                     game.CapInput(true, false, ads2, false);
                     game.CapPose(game.CapPlayerPos, yaw0, -4f, ads2);
                     foreach (var f3 in Frames(20)) yield return null;
-                    try { File.AppendAllText("Shots/arms/report.txt", rigTags[pk] + " s" + sizes[sz].ToString("F2") + (ads2 > 0.5f ? " ads " : " hip ") + vm.AkmFit(sizes[sz]) + "\n"); } catch { }
+                    try { File.AppendAllText("Shots/arms/report.txt", rigTags[pk] + " s" + sizes[pk][sz].ToString("F2") + (ads2 > 0.5f ? " ads " : " hip ") + vm.AkmFit(sizes[pk][sz]) + "\n"); } catch { }
                     foreach (var f4 in Frames(10)) yield return null;
                     try
                     {
