@@ -69,8 +69,16 @@ public static class HayyHumanoid
 
         Import(Src, true);
         var libAvatar = AvatarOf(Src);
-        int rifle = 0;
+        int rifle = 0, human = 0;
         foreach (var r in Rifle) if (ImportRifle(r, libAvatar)) rifle++;
+        // A COUNT THAT CAN BE READ ON A PUBLIC CONSOLE: no paths, no clip names, just how many of the set
+        // came in on the library avatar and how many of those are actually humanoid afterwards.
+        foreach (var r in Rifle)
+        {
+            var av = AvatarOf(r);
+            if (av != null && av.isValid && av.isHuman) human++;
+        }
+        Debug.Log("HAYYHUMAN SUMMARY humanoid " + human + " of " + Rifle.Length + " (imported " + rifle + ")");
         Debug.Log("HAYYHUMAN rifle clips imported humanoid: " + rifle + " of " + Rifle.Length);
         if (!File.Exists(Copy))
         {
