@@ -155,11 +155,11 @@ public static class MapKit
     public static string AtlasReport()
     {
         if (atlasMat == null) return "atlas: no material";
-        var ct = atlasMat.mainTexture;
+        var ct = atlasMat.mainTexture as Texture2D;
         string bump = "none";
         if (atlasMat.HasProperty("_BumpMap") && atlasMat.GetTexture("_BumpMap") != null) bump = atlasMat.GetTexture("_BumpMap").name;
         string rect = "none";
-        Vector4 r;
+        Vector4 r = Vector4.zero;
         if (atlasRect != null && atlasRect.TryGetValue("Concrete", out r)) rect = r.ToString();
         return "atlas: sheet " + (ct != null ? ct.name + " " + ct.width + "x" + ct.height : "NONE")
              + " bump " + bump + " useNormal " + (atlasMat.HasProperty("_UseNormalMap") ? atlasMat.GetFloat("_UseNormalMap").ToString("F1") : "?")
