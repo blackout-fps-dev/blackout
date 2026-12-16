@@ -1389,6 +1389,7 @@ public static class ShotCapture
         Vector3 target = new Vector3(v[3], v[4], v[5]);
         FpsSettings.fov = v[6];
 
+        try { if (!FpsGame.NightFxOn) FpsGame.ToggleNightFx(); } catch (System.Exception e) { Debug.LogWarning("SHOTS: night " + One(e)); }
         try { game.CapPlay(); } catch (System.Exception e) { Debug.LogWarning("SHOTS: play " + One(e)); }
         foreach (var f in Frames(90)) yield return null;
 
@@ -1405,7 +1406,25 @@ public static class ShotCapture
         // the field of view is applied by the game's own camera step, so it needs frames to land
         foreach (var f in Frames(45)) yield return null;
 
+        // A MAP FRAME IS THE MAP. Anything closer than a metre and a half to the lens is the player's own
+        // body or the weapon in his hands, and either one covers the street the map team wants to compare.
+        // Whatever gets hidden is named in the log, so the frame cannot quietly lose something that matters.
+        var hidden = new List<Renderer>();
+        var hiddenNames = new List<string>();
+        try
+        {
+            foreach (var r0 in Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+            {
+                if (r0 == null || !r0.enabled) continue;
+                if (Vector3.Distance(r0.bounds.center, cam.transform.position) > 1.5f) continue;
+                hidden.Add(r0); hiddenNames.Add(r0.name);
+                r0.enabled = false;
+            }
+        }
+        catch (System.Exception e) { Debug.LogWarning("SHOTS: env hide failed " + One(e)); }
+
         Vector3 real = game.CapPlayerPos;
+        Debug.Log("SHOTS: env hid " + hidden.Count + " near renderer(s): " + string.Join(",", hiddenNames.ToArray()));
         Debug.Log("SHOTS: env frame map " + Level.Name + " asked " + pos.ToString("F2") + " -> " + target.ToString("F2")
                   + " fov " + FpsSettings.fov.ToString("F0") + " | real " + real.ToString("F2")
                   + " camfov " + (cam != null ? cam.fieldOfView.ToString("F1") : "?")
@@ -1416,15 +1435,48 @@ public static class ShotCapture
         var rt = new RenderTexture(CW, CH, 24, RenderTextureFormat.ARGB32);
         var tex = new Texture2D(CW, CH, TextureFormat.RGB24, false);
         string name = "env_" + (Level.Name ?? "map").ToLowerInvariant().Replace(" ", "_");
+        // TWICE, DAY FIRST. The map team compares against their own renderer and I do not know which lighting
+        // theirs uses, so both come out of the same camera in the same run. The day frame is the engine's own
+        // and nothing is added to it, because that is the frame whose colours can be compared; the night frame
+        // gets the same fill light the arm pass uses, or it is a black rectangle.
+        if (FpsGame.NightFxOn) { try { FpsGame.ToggleNightFx(); } catch (System.Exception e) { Debug.LogWarning("SHOTS: night toggle " + One(e)); } }
+        foreach (var f0 in Frames(30)) yield return null;
         try
         {
             cam.targetTexture = rt; cam.Render(); RenderTexture.active = rt; RenderOverlayCameras(cam, rt);
             tex.ReadPixels(new Rect(0, 0, CW, CH), 0, 0); tex.Apply();
             cam.targetTexture = null; RenderTexture.active = null;
-            File.WriteAllBytes("Shots/arms/" + name + ".png", tex.EncodeToPNG());
-            Debug.Log("SHOTS: env frame written " + name + ".png");
+            File.WriteAllBytes("Shots/arms/" + name + "_day.png", tex.EncodeToPNG());
+            Debug.Log("SHOTS: env frame written " + name + "_day.png");
         }
         catch (System.Exception e) { Debug.LogWarning("SHOTS: env frame failed " + e.Message); }
+
+        Light fill2 = null;
+        Color amb2 = RenderSettings.ambientLight;
+        try
+        {
+            FpsGame.ToggleNightFx();
+            var fillGo2 = new GameObject("EnvFill");
+            fillGo2.transform.SetParent(cam.transform, false);
+            fillGo2.transform.localPosition = new Vector3(0.5f, -0.3f, 0.4f);
+            fill2 = fillGo2.AddComponent<Light>();
+            fill2.type = LightType.Point; fill2.range = 45f; fill2.intensity = 0.55f;
+            fill2.color = new Color(0.86f, 0.89f, 1f); fill2.shadows = LightShadows.None;
+            RenderSettings.ambientLight = new Color(0.17f, 0.18f, 0.22f);
+        }
+        catch (System.Exception e) { Debug.LogWarning("SHOTS: env fill " + One(e)); }
+        foreach (var f1 in Frames(30)) yield return null;
+        try
+        {
+            cam.targetTexture = rt; cam.Render(); RenderTexture.active = rt; RenderOverlayCameras(cam, rt);
+            tex.ReadPixels(new Rect(0, 0, CW, CH), 0, 0); tex.Apply();
+            cam.targetTexture = null; RenderTexture.active = null;
+            File.WriteAllBytes("Shots/arms/" + name + "_night.png", tex.EncodeToPNG());
+            Debug.Log("SHOTS: env frame written " + name + "_night.png");
+        }
+        catch (System.Exception e) { Debug.LogWarning("SHOTS: env night frame failed " + e.Message); }
+        try { if (fill2 != null) Object.DestroyImmediate(fill2.gameObject); RenderSettings.ambientLight = amb2; } catch { }
+        foreach (var r1 in hidden) if (r1 != null) r1.enabled = true;
         Object.DestroyImmediate(tex);
         rt.Release();
         game.CapInput(false, false, 0f, false);
