@@ -162,6 +162,21 @@ public static class Campaign
 
     public static int MapOf(int chapter) { return All[Mathf.Clamp(chapter, 0, All.Length - 1)].map; }
 
+    // The first chapter this build can open. A chapter whose map is not in this build is skipped, so a
+    // fresh install starts the story on a map that exists instead of loading an index that does not.
+    public static int FirstPlayable
+    {
+        get
+        {
+            for (int i = 0; i < All.Length; i++)
+            {
+                int m = All[i].map;
+                if (m >= 0 && m < Maps.All.Length) return i;
+            }
+            return 0;
+        }
+    }
+
     // the chapter the story stopped on, or -1 on a fresh install
     public static int StoredChapter()
     {
