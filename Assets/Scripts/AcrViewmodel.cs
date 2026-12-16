@@ -272,7 +272,17 @@ public class AcrViewmodel : MonoBehaviour
                 ikEndL = handL;
             }
         }
-        return "shipped grip: " + arms.Count + " arm renderers kept, material " + (gloveTex != null ? "gloves" : "plain glove colour")
+        // WHERE THE LEFT HAND ACTUALLY IS, IN THE CAMERA'S OWN SPACE. A gap in metres says nothing about
+        // whether the hand is in front of the lens at all; the viewmodel camera's local space does. z has to
+        // be positive and inside the frame, or the arm is behind the camera however well the IK solves.
+        string camNote = "no vm camera";
+        if (VmCamera != null && handL != null)
+        {
+            Vector3 lc = VmCamera.transform.InverseTransformPoint(handL.position);
+            Vector3 tc = ikTargetL != null ? VmCamera.transform.InverseTransformPoint(ikTargetL.position) : Vector3.zero;
+            camNote = "leftHandCam " + lc.ToString("F2") + " targetCam " + tc.ToString("F2");
+        }
+        return "shipped grip: " + arms.Count + " arm renderers kept, " + camNote + ", material " + (gloveTex != null ? "gloves" : "plain glove colour")
                + ", socket on " + handR.name + ", left ik " + (ikTargetL != null ? "wired" : "not wired")
                + ", left gap " + (ikTargetL != null && ikEndL != null ? Vector3.Distance(ikEndL.position, ikTargetL.position).ToString("F3") : "n/a");
     }
