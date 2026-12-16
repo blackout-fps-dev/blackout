@@ -1443,7 +1443,9 @@ public static class ShotCapture
         foreach (var f0 in Frames(30)) yield return null;
         try
         {
-            cam.targetTexture = rt; cam.Render(); RenderTexture.active = rt; RenderOverlayCameras(cam, rt);
+            // THE WORLD CAMERA ONLY. RenderOverlayCameras draws the viewmodel camera on top, and that is
+            // the black mass that sat across the middle of the last two frames: the rifle and the hands.
+            cam.targetTexture = rt; cam.Render(); RenderTexture.active = rt;
             tex.ReadPixels(new Rect(0, 0, CW, CH), 0, 0); tex.Apply();
             cam.targetTexture = null; RenderTexture.active = null;
             File.WriteAllBytes("Shots/arms/" + name + "_day.png", tex.EncodeToPNG());
@@ -1468,7 +1470,7 @@ public static class ShotCapture
         foreach (var f1 in Frames(30)) yield return null;
         try
         {
-            cam.targetTexture = rt; cam.Render(); RenderTexture.active = rt; RenderOverlayCameras(cam, rt);
+            cam.targetTexture = rt; cam.Render(); RenderTexture.active = rt;
             tex.ReadPixels(new Rect(0, 0, CW, CH), 0, 0); tex.Apply();
             cam.targetTexture = null; RenderTexture.active = null;
             File.WriteAllBytes("Shots/arms/" + name + "_night.png", tex.EncodeToPNG());
