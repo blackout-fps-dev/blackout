@@ -1112,6 +1112,11 @@ public static class ShotCapture
         // materials do, so the same camera, the same distance and the same pose are used for both.
         vm.HipFov = 65f; vm.AdsFov = 50f;
         vm.SetAkmPlacement(new Vector3(0.06f, -0.17f, 0.28f), new Vector3(0.00f, -0.09f, 0.31f));
+        // THE REFLECTION AND THE AMBIENT BELONG TO BOTH FRAMES. The material step sets the reflection cube and
+        // a three colour ambient, so calling it after the before-still made the before/after pair two
+        // different lighting setups as well as two different materials. It is set first now, so the only
+        // difference between the two stills is the materials themselves.
+        AcrViewmodel.EnsureReflection();
         game.CapInput(true, false, 0f, false);
         game.CapPose(game.CapPlayerPos, yaw0, -4f, 0f);
         foreach (var f9 in Frames(20)) yield return null;
