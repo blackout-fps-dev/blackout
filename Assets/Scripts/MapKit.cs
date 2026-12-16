@@ -78,6 +78,7 @@ public static class MapKit
         md = new Dictionary<string, MD>();
         builtVerts = 0; builtTris = 0; builtGroups = 0; builtCols = 0; builtLights = 0;
         mats = new Dictionary<string, Material>();
+        AtlasGroups = 0;
         texOf = new Dictionary<string, Texture2D>();
         tile = new Dictionary<string, float> {
             {"Concrete", 4f}, {"Concrete2", 4f}, {"Asphalt", 5f}, {"Brick", 3f}, {"Metal", 2f},
@@ -131,6 +132,9 @@ public static class MapKit
     [System.Serializable] public class AtlasFile { public int size; public AtlasRect[] entries; }
 
     static Material atlasMat;
+    // what the capture can read: whether the atlas path was taken at all, and how many groups rode it
+    public static bool AtlasActive { get { return atlasMat != null; } }
+    public static int AtlasGroups;
     static Dictionary<string, Vector4> atlasRect;      // family -> (x, y, w, h), normalised
     static bool atlasLoaded;
 
@@ -273,6 +277,7 @@ public static class MapKit
         var mat = atlas > 0 ? atlasMat : M(key);
         int cx = Mathf.FloorToInt(c.x / Chunk), cz = Mathf.FloorToInt(c.z / Chunk);
         string k = (atlas > 0 ? "atlas" : key) + "|" + cx + "|" + cz;
+        if (atlas > 0) AtlasGroups++;
         MD d;
         if (!md.TryGetValue(k, out d)) { d = new MD { m = mat }; md[k] = d; }
         float tl = Tile(key);
