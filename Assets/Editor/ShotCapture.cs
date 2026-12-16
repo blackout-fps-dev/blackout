@@ -1524,11 +1524,12 @@ public static class ShotCapture
                 if (rr != null && rr.sharedMaterial != null)
                 {
                     var mm = rr.sharedMaterial;
-                    string tex = "none";
-                    if (mm.HasProperty("_MainTex") && mm.mainTexture != null) tex = mm.mainTexture.name + " " + mm.mainTexture.width + "x" + mm.mainTexture.height;
-                    if (mm.HasProperty("_BaseMap") && mm.GetTexture("_BaseMap") != null) tex = mm.GetTexture("_BaseMap").name;
+                    // named texName: `tex` is the capture's own texture, declared further down
+                    string texName = "none";
+                    if (mm.HasProperty("_MainTex") && mm.mainTexture != null) texName = mm.mainTexture.name + " " + mm.mainTexture.width + "x" + mm.mainTexture.height;
+                    if (mm.HasProperty("_BaseMap") && mm.GetTexture("_BaseMap") != null) texName = mm.GetTexture("_BaseMap").name;
                     Debug.Log("SHOTS: env wall " + rr.name + " mat " + mm.name + " shader " + mm.shader.name
-                              + " tex " + tex + " color " + (mm.HasProperty("_Color") ? mm.color.ToString() : "?"));
+                              + " tex " + texName + " color " + (mm.HasProperty("_Color") ? mm.color.ToString() : "?"));
                 }
             }
         }
