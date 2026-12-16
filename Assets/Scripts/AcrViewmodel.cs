@@ -117,6 +117,16 @@ public class AcrViewmodel : MonoBehaviour
     Transform akmRoot;
     float akmBaseLongest;   // longest side of the rig measured once at scale 1
     float akmScaleK;        // the scale the rig is currently drawn at
+    // THE SIGHT ANCHOR IS THE AIM. An empty at the rear sight, with +Z down the barrel and +Y up: aiming
+    // puts that point on the lens axis instead of sliding the rig to a number I typed, so it holds for any
+    // weapon that carries the anchor.
+    public Transform SightAnchor;
+    public float SightDistance = 0.18f;   // eye to rear sight, metres
+    // sway: the pair lags the camera instead of being welded to it
+    public float SwayAmount = 0.6f, SwaySmooth = 10f, AdsSwayScale = 0.2f;
+    Vector2 sway;
+    Quaternion lastCamRot;
+    bool swayReady;
     Vector3 akmHipPoint = new Vector3(0.06f, -0.18f, 0.55f);
     Vector3 akmAimPoint = new Vector3(0.00f, -0.10f, 0.42f);
     public static AnimationClip[] PendingAkmClips;
@@ -146,7 +156,8 @@ public class AcrViewmodel : MonoBehaviour
         float fovNow = VmCamera != null ? VmCamera.fieldOfView : 0f;
         float distScale = Mathf.Tan(65f * 0.5f * Mathf.Deg2Rad) / Mathf.Tan(Mathf.Clamp(fovNow, 20f, 110f) * 0.5f * Mathf.Deg2Rad);
         Vector3 p = Vector3.Lerp(akmHipPoint, akmAimPoint, aim01) * distScale;
-        return "rig status: fov " + fovNow.ToString("F1") + " setting " + FpsSettings.fov.ToString("F0")
+        return "rig status: gun fov " + fovNow.ToString("F1") + " world " + FpsSettings.fov.ToString("F0")
+             + " aim " + aim01.ToString("F2") + " sight " + (SightAnchor != null ? "yes" : "NO")
              + " pinZ " + p.z.ToString("F3") + " scale " + akmScaleK.ToString("F5")
              + " near " + (VmCamera != null ? VmCamera.nearClipPlane.ToString("F3") : "?");
     }
@@ -162,16 +173,54 @@ public class AcrViewmodel : MonoBehaviour
         // view widens, which reads as the weapon walking away from the player. The distance is therefore
         // divided by tan(fov/2), the exact amount that keeps its size on screen the same at every setting:
         // wider view, closer rig. The near plane is small enough that closer never clips it.
-        HipFov = Mathf.Clamp(FpsSettings.fov, 40f, 100f);
+        HipFov = Mathf.Clamp(FpsSettings.fov - 15f, 40f, 100f);
         float fovNow = Mathf.Clamp(VmCamera.fieldOfView, 20f, 110f);
         float distScale = Mathf.Tan(65f * 0.5f * Mathf.Deg2Rad) / Mathf.Tan(fovNow * 0.5f * Mathf.Deg2Rad);
-        Vector3 want = VmCamera.transform.TransformPoint(Vector3.Lerp(akmHipPoint, akmAimPoint, aim01) * distScale);
-        akmRoot.rotation = VmCamera.transform.rotation * Quaternion.Euler(0f, 90f, 0f);
         var rs = akmRoot.GetComponentsInChildren<Renderer>(true);
         if (rs.Length == 0) return;
+
+        // ---- THE HIP POSE, AS BEFORE: turned to face the lens with its middle on the hip point.
+        Vector3 want = VmCamera.transform.TransformPoint(akmHipPoint * distScale);
+        akmRoot.rotation = VmCamera.transform.rotation * Quaternion.Euler(0f, 90f, 0f);
         Bounds b = rs[0].bounds;
         foreach (var r in rs) b.Encapsulate(r.bounds);
         akmRoot.position += want - b.center;
+        Vector3 hipP = akmRoot.position; Quaternion hipR = akmRoot.rotation;
+
+        // ---- THE AIMED POSE, FROM THE ANCHOR AND NOT FROM A NUMBER. Rotate the rig until the anchor's
+        // forward matches the lens, then slide it until the anchor sits SightDistance in front of the eye on
+        // the lens axis. That is the whole aiming model, and it is why it holds for any weapon: move the
+        // anchor and the aim follows.
+        Vector3 adsP = hipP; Quaternion adsR = hipR;
+        if (SightAnchor != null)
+        {
+            var camT = VmCamera.transform;
+            Quaternion q = camT.rotation * Quaternion.Inverse(SightAnchor.rotation);
+            Vector3 target = camT.position + camT.forward * SightDistance;
+            Vector3 anchorNow = hipP + q * (SightAnchor.position - hipP);
+            adsR = q * hipR;
+            adsP = hipP + (target - anchorNow);
+            // the same screen-size correction the hip pose gets, applied about the eye so the sight stays
+            // exactly on the axis while the pair comes closer at a wide field of view
+            adsP = camT.position + (adsP - camT.position) * distScale;
+        }
+
+        akmRoot.rotation = Quaternion.Slerp(hipR, adsR, aim01);
+        akmRoot.position = Vector3.Lerp(hipP, adsP, aim01);
+
+        // ---- SWAY, AROUND THE EYE. The pair lags the camera by a few degrees instead of being welded to
+        // it, and the lag shrinks to a fifth when aiming so the sight does not swim off the target.
+        Quaternion camRotNow = VmCamera.transform.rotation;
+        if (!swayReady) { lastCamRot = camRotNow; swayReady = true; }
+        Vector3 d = (Quaternion.Inverse(lastCamRot) * camRotNow).eulerAngles;
+        lastCamRot = camRotNow;
+        Vector2 swayTarget = new Vector2(Mathf.Clamp(Mathf.DeltaAngle(0f, d.y), -5f, 5f),
+                                         Mathf.Clamp(Mathf.DeltaAngle(0f, d.x), -5f, 5f)) * SwayAmount;
+        sway = Vector2.Lerp(sway, swayTarget, 1f - Mathf.Exp(-SwaySmooth * Time.deltaTime));
+        float sScale = Mathf.Lerp(1f, AdsSwayScale, aim01);
+        Quaternion swayRot = Quaternion.Euler(-sway.y * sScale, -sway.x * sScale, 0f);
+        akmRoot.position = VmCamera.transform.position + swayRot * (akmRoot.position - VmCamera.transform.position);
+        akmRoot.rotation = swayRot * akmRoot.rotation;
     }
 
     void LateUpdate()
@@ -898,6 +947,60 @@ public class AcrViewmodel : MonoBehaviour
         return "hands: smooth normals on " + meshes + " mesh(es), " + welded + " verts welded";
     }
 
+    // THE REAR SIGHT, MEASURED OFF THE RIFLE ITSELF. The bounds of the weapon meshes (the hands are left
+    // out, or the top of the frame would be a knuckle) give the barrel axis and the top of the receiver.
+    // The anchor sits a sixth of the way back from the muzzle end and just under the top surface, with +Z
+    // down the barrel and +Y up, which is the convention the aim maths expects.
+    public string BuildSightAnchor()
+    {
+        if (akmRoot == null) return "sight anchor: no rig";
+        var rs = akmRoot.GetComponentsInChildren<Renderer>(true);
+        var rifleRs = new System.Collections.Generic.List<Renderer>();
+        foreach (var r in rs)
+        {
+            bool hand = false;
+            foreach (var m in r.sharedMaterials) if (IsHandMaterial(m)) hand = true;
+            if (!hand) rifleRs.Add(r);
+        }
+        if (rifleRs.Count == 0) return "sight anchor: no rifle meshes";
+        Bounds wb = rifleRs[0].bounds;
+        for (int i = 1; i < rifleRs.Count; i++) wb.Encapsulate(rifleRs[i].bounds);
+        Vector3 mn = new Vector3(float.MaxValue, float.MaxValue, float.MaxValue);
+        Vector3 mx = new Vector3(float.MinValue, float.MinValue, float.MinValue);
+        for (int c = 0; c < 8; c++)
+        {
+            Vector3 corner = new Vector3((c & 1) == 0 ? wb.min.x : wb.max.x,
+                                         (c & 2) == 0 ? wb.min.y : wb.max.y,
+                                         (c & 4) == 0 ? wb.min.z : wb.max.z);
+            Vector3 l = akmRoot.InverseTransformPoint(corner);
+            mn = Vector3.Min(mn, l); mx = Vector3.Max(mx, l);
+        }
+        Vector3 ext = mx - mn;
+        Vector3 pos; Quaternion rot;
+        if (ext.x >= ext.z)
+        {
+            // the barrel runs along -X in the rig's own space
+            pos = new Vector3(mx.x - ext.x * 0.16f, mx.y - ext.y * 0.04f, (mn.z + mx.z) * 0.5f);
+            rot = Quaternion.Euler(0f, -90f, 0f);
+        }
+        else
+        {
+            pos = new Vector3((mn.x + mx.x) * 0.5f, mx.y - ext.y * 0.04f, mx.z - ext.z * 0.16f);
+            rot = Quaternion.identity;
+        }
+        if (SightAnchor == null)
+        {
+            var go = new GameObject("SightAnchor");
+            go.transform.SetParent(akmRoot, false);
+            SetLayer(go, VMLayer);
+            SightAnchor = go.transform;
+        }
+        SightAnchor.localPosition = pos;
+        SightAnchor.localRotation = rot;
+        return "sight anchor: local " + pos.ToString("F3") + " rot " + rot.eulerAngles.ToString("F0")
+             + " rifle " + ext.ToString("F3");
+    }
+
     public void SetAkmYaw(float deg)
     {
         if (akmRoot != null) akmRoot.localRotation = Quaternion.Euler(0f, deg, 0f);
@@ -937,6 +1040,7 @@ public class AcrViewmodel : MonoBehaviour
         b = rs[0].bounds;
         foreach (var r in rs) b.Encapsulate(r.bounds);
         Vector3 c = VmCamera != null ? VmCamera.transform.InverseTransformPoint(b.center) : Vector3.zero;
+        BuildSightAnchor();
         AkmReport = "akm fit: target " + targetLength.ToString("F2") + " scale " + k.ToString("F5")
                   + " size " + b.size.ToString("F2") + " centreCam " + c.ToString("F2");
         return AkmReport;

@@ -1794,17 +1794,24 @@ public partial class FpsGame : MonoBehaviour
                         // these, so the game wears them: generated steel, wood and cloth with a reflection
                         // cube, no download and no licence.
                         string matNote = acrVm.ApplyRigMaterials();
-                        acrVm.HipFov = FpsSettings.fov;
-                        acrVm.AdsFov = Mathf.Clamp(FpsSettings.fov - 16f, 35f, 60f);
-                        HLog("HANDS: rig " + rigNote + " | " + matNote + " | fov " + FpsSettings.fov);
+                        // THE WEAPON IS ALWAYS NARROWER THAN THE WORLD, by fifteen degrees at the hip and
+                        // twenty five aimed. At the 70 the reference uses that is 55 and 45; the player's
+                        // slider moves both together, so the pair never drifts apart.
+                        acrVm.HipFov = Mathf.Clamp(FpsSettings.fov - 15f, 40f, 100f);
+                        acrVm.AdsFov = Mathf.Clamp(FpsSettings.fov - 25f, 30f, 70f);
+                        HLog("HANDS: rig " + rigNote + " | " + matNote + " | fov world " + FpsSettings.fov
+                             + " gun " + acrVm.HipFov.ToString("F0") + "/" + acrVm.AdsFov.ToString("F0"));
                     }
                     // THE LINE THAT SETTLES IT: whether the ACR is the rig in the frame, how many renderers
                     // it has on, how many clips came off Resources, and where the aim sits.
                     HLog("HANDS: ACR " + (acrVm != null ? acrVm.Describe() : "BUILD FAILED, falling back"));
                     // the pair is on its own layer and drawn by its own camera, so the world camera must
                     // not draw it a second time through the street geometry
+                    // THE LAYER STAYS ON THE WORLD CAMERA. The reference keeps it there, and the viewmodel
+                    // camera clears depth and draws last, so the pair is drawn twice and the near copy is the
+                    // one the player sees. If that ever shows through, this is the line to bring back.
                     var worldCam = cam.GetComponent<Camera>();
-                    if (acrVm != null && worldCam != null) worldCam.cullingMask &= ~(1 << AcrViewmodel.VMLayer);
+                    if (acrVm != null && worldCam != null && worldCam.cullingMask == 0) worldCam.cullingMask = ~0;
                 }
                 var packPrefab = acrVm != null ? null : PackViewmodel.LoadPrefab();
                 if (packPrefab != null)
@@ -6476,7 +6483,16 @@ public partial class FpsGame : MonoBehaviour
     void ApplyLook(Vector2 d)
     {
         float dpi = Screen.dpi > 0 ? Mathf.Clamp(420f / Screen.dpi, 0.5f, 2f) : 1f;
-        float k = FeelConfig.TouchSens * FpsSettings.sens * FpsSettings.touchSens * dpi * (1f - (1f - 0.55f * FpsSettings.adsSens) * adsT);
+        // THE LOOK SPEED FOLLOWS THE ZOOM. A narrower field of view sweeps more of the screen for the same
+        // finger movement, so the input is scaled by tan(fov/2) over tan(hip/2): the same swipe moves the
+        // view the same distance on screen at any setting, aimed or not. The player's ADS slider still
+        // multiplies on top of it.
+        float hipFovS = Mathf.Max(20f, FpsSettings.fov + FeelConfig.FovAdd);
+        float camFovS = camComp != null ? camComp.fieldOfView : hipFovS;
+        float sensScale = Mathf.Tan(Mathf.Clamp(camFovS, 5f, 120f) * 0.5f * Mathf.Deg2Rad)
+                        / Mathf.Tan(hipFovS * 0.5f * Mathf.Deg2Rad);
+        float k = FeelConfig.TouchSens * FpsSettings.sens * FpsSettings.touchSens * dpi
+                * (1f - (1f - FpsSettings.adsSens) * adsT) * sensScale;
         // PLAYTEST: the view used to move at the same speed whether a man was under the crosshair
         // or empty sky was. Old: yaw += d.x * k; pitch += d.y * k;
         float slow = AimSlow();
@@ -8329,7 +8345,9 @@ public partial class FpsGame : MonoBehaviour
         }
 
         // ads and fov
-        adsT = Mathf.MoveTowards(adsT, adsTarget, dt * FeelConfig.AdsSpeed);
+        // 0.22 s to come up, 0.18 s to come down: the reference's numbers, and asymmetric because the way
+        // out of the sights is the one that has to feel quick.
+        adsT = Mathf.MoveTowards(adsT, adsTarget, dt / (adsTarget > adsT ? 0.22f : 0.18f));
         // THROUGH THE GLASS. A scope is an optic model in front of the camera and the scope overlay is drawn
         // behind it, so aiming with one showed the outside of his own rifle and its tube rather than the
         // glass. Once the scope is up, the weapon and the rig leave the frame: what is left is the glass and
@@ -8349,7 +8367,8 @@ public partial class FpsGame : MonoBehaviour
         float fovBase = FpsSettings.fov + FeelConfig.FovAdd;
         // one knob for the aim zoom: the aimed field of view is the hip one over FeelConfig.AdsZoom, so
         // 72 hip reads as 51 aimed and the ratio does not drift with the player's FOV setting
-        float fovAds = attScope ? FeelConfig.ScopeFov * (fovBase / 65f) : fovBase / FeelConfig.AdsZoom;
+        // the aimed world view is fifteen degrees narrower than the hip one, the reference's 70 -> 55
+        float fovAds = attScope ? FeelConfig.ScopeFov * (fovBase / 65f) : fovBase - 15f;
         float fovT = Mathf.Lerp(fovBase + (sprinting ? FeelConfig.SprintFovAdd : 0f), fovAds, Mathf.SmoothStep(0, 1, adsT));
         if (camComp == null && cam != null) camComp = cam.GetComponent<Camera>();
         if (camComp != null) camComp.fieldOfView = Mathf.Lerp(camComp.fieldOfView, fovT, Mathf.Clamp01(dt * FeelConfig.FovLerp));
