@@ -116,6 +116,7 @@ public class AcrViewmodel : MonoBehaviour
     // 28 joints, complete left and right chains. Our own weapon is switched off and this takes its place.
     Transform akmRoot;
     float akmBaseLongest;   // longest side of the rig measured once at scale 1
+    float akmScaleK;        // the scale the rig is currently drawn at
     Vector3 akmHipPoint = new Vector3(0.06f, -0.18f, 0.55f);
     Vector3 akmAimPoint = new Vector3(0.00f, -0.10f, 0.42f);
     public static AnimationClip[] PendingAkmClips;
@@ -136,6 +137,20 @@ public class AcrViewmodel : MonoBehaviour
     // only way to tell whether the game's own code put the rig in the frame or the capture did.
     public bool RigMounted { get { return akmRoot != null; } }
 
+    // What the rig is doing right now, for the capture report: the field of view the game asked for, the
+    // distance the pin resolved to, and where the hands are in the lens's own space. A frame without these
+    // numbers is a picture with no evidence attached to it.
+    public string AkmStatus()
+    {
+        if (akmRoot == null) return "rig status: not mounted";
+        float fovNow = VmCamera != null ? VmCamera.fieldOfView : 0f;
+        float distScale = Mathf.Tan(65f * 0.5f * Mathf.Deg2Rad) / Mathf.Tan(Mathf.Clamp(fovNow, 20f, 110f) * 0.5f * Mathf.Deg2Rad);
+        Vector3 p = Vector3.Lerp(akmHipPoint, akmAimPoint, aim01) * distScale;
+        return "rig status: fov " + fovNow.ToString("F1") + " setting " + FpsSettings.fov.ToString("F0")
+             + " pinZ " + p.z.ToString("F3") + " scale " + akmScaleK.ToString("F5")
+             + " near " + (VmCamera != null ? VmCamera.nearClipPlane.ToString("F3") : "?");
+    }
+
     // THE RIG IS PINNED TO THE LENS, NOT TO THE POSE. Hung off Root it inherited the weapon pose, so in
     // aiming the pack sat off centre and canted. Every frame it is turned to face the view and its middle is
     // put on a fixed point in the lens's own space, hip and aiming points apart, which is what a viewmodel
@@ -143,7 +158,14 @@ public class AcrViewmodel : MonoBehaviour
     void PinAkm()
     {
         if (akmRoot == null || VmCamera == null) return;
-        Vector3 want = VmCamera.transform.TransformPoint(Vector3.Lerp(akmHipPoint, akmAimPoint, aim01));
+        // THE PLAYER'S FIELD OF VIEW DRIVES THE RIG. A viewmodel pinned at a fixed distance shrinks as the
+        // view widens, which reads as the weapon walking away from the player. The distance is therefore
+        // divided by tan(fov/2), the exact amount that keeps its size on screen the same at every setting:
+        // wider view, closer rig. The near plane is small enough that closer never clips it.
+        HipFov = Mathf.Clamp(FpsSettings.fov, 40f, 100f);
+        float fovNow = Mathf.Clamp(VmCamera.fieldOfView, 20f, 110f);
+        float distScale = Mathf.Tan(65f * 0.5f * Mathf.Deg2Rad) / Mathf.Tan(fovNow * 0.5f * Mathf.Deg2Rad);
+        Vector3 want = VmCamera.transform.TransformPoint(Vector3.Lerp(akmHipPoint, akmAimPoint, aim01) * distScale);
         akmRoot.rotation = VmCamera.transform.rotation * Quaternion.Euler(0f, 90f, 0f);
         var rs = akmRoot.GetComponentsInChildren<Renderer>(true);
         if (rs.Length == 0) return;
@@ -707,6 +729,7 @@ public class AcrViewmodel : MonoBehaviour
             if (akmBaseLongest < 1e-6f) return "akm fit: empty bounds";
         }
         float k = targetLength / akmBaseLongest;
+        akmScaleK = k;
         akmRoot.localScale = Vector3.one * k;
         b = rs[0].bounds;
         foreach (var r in rs) b.Encapsulate(r.bounds);
@@ -1073,6 +1096,7 @@ public class AcrViewmodel : MonoBehaviour
         var vmGo = new GameObject("ACR VM Cam");
         vmGo.transform.SetParent(eye, false);
         VmCamera = vmGo.AddComponent<Camera>();
+
         VmCamera.clearFlags = CameraClearFlags.Depth;
         VmCamera.cullingMask = 1 << VMLayer;
         VmCamera.fieldOfView = HipFov;

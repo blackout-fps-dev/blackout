@@ -1054,7 +1054,10 @@ public static class ShotCapture
         }
         catch (System.Exception e) { Debug.LogWarning("SHOTS: gamepath check failed " + One(e)); }
 
-        // THE MOUNT. Clips first - they are sub-assets of the glb, which Resources will not hand out.
+        // THE MOUNT IS THE GAME'S JOB WHEN THE GAME HAS ALREADY DONE IT. The frames Mohamed judges have to come
+        // from the game's own path, not from a mount the capture did, so if the game already put the rig in
+        // the frame this block is skipped and the stills show exactly what a player sees.
+        if (!vm.RigMounted)
         try
         {
             var subAssets = AssetDatabase.LoadAllAssetsAtPath("Assets/Resources/Hands/AkmRig/akm.glb");
@@ -1071,40 +1074,28 @@ public static class ShotCapture
         // away and the arm reads stretched out in front, so the rig is pinned closer to the lens at three
         // spacings and a little larger each time, hip and aiming, and the number is picked from the pictures
         // instead of another twelve minute guess.
-        // FOV AND DISTANCE, ONE FRAME EACH. The note was that the camera reads far away and that the hip
-        // frame is the one that reads worst, not the aiming one. Each row is one still: aiming or hip, the
-        // viewmodel camera's field of view, and how far in front of the lens the grip is pinned. The wide
-        // field of view is what makes everything look distant, so it is the thing being moved.
-        //   ads, hipFov, adsFov, hipZ, adsZ, label
-        float[][] shots =
+        // THE THREE SETTINGS, THROUGH THE GAME. The slider goes from 55 to 75 with 65 as the default, so the
+        // three stills are those three values, each set through the game's own settings object and drawn by
+        // the game's own viewmodel code. Nothing here places the rig; that is the point of the frames.
+        float[] fovs = { 55f, 65f, 75f };
+        for (int fi = 0; fi < fovs.Length; fi++)
         {
-            new float[] { 0f, 75f, 50f, 0.28f, 0.31f, 0f },
-            new float[] { 0f, 65f, 50f, 0.28f, 0.31f, 0f },
-            new float[] { 0f, 55f, 50f, 0.28f, 0.31f, 0f },
-        };
-        string[] labels = { "hip_fov75", "hip_fov65", "hip_fov55" };
-        for (int si = 0; si < shots.Length; si++)
-        {
-            float[] sh = shots[si];
-            float ads4 = sh[0];
-            vm.HipFov = sh[1];
-            vm.AdsFov = sh[2];
-            vm.SetAkmPlacement(new Vector3(0.06f, -0.17f, sh[3]), new Vector3(0.00f, -0.09f, sh[4]));
-            game.CapInput(true, false, ads4, false);
-            game.CapPose(game.CapPlayerPos, yaw0, -4f, ads4);
-            foreach (var f7 in Frames(20)) yield return null;
-            try { File.AppendAllText("Shots/arms/report.txt", "akm " + labels[si] + " fov " + sh[1].ToString("F1") + "/" + sh[2].ToString("F1") + " " + vm.AkmFit(0.86f) + "\n"); } catch { }
-            dumpNear(labels[si]);
-            foreach (var f8 in Frames(10)) yield return null;
+            FpsSettings.fov = fovs[fi];
+            game.CapInput(true, false, 0f, false);
+            game.CapPose(game.CapPlayerPos, yaw0, -4f, 0f);
+            foreach (var fv1 in Frames(24)) yield return null;
+            try { File.AppendAllText("Shots/arms/report.txt", "fov " + fovs[fi].ToString("F0") + " gamepath " + (vm.RigMounted ? "True" : "False") + " " + vm.AkmStatus() + "\n"); } catch { }
+            dumpNear("fov" + fovs[fi].ToString("F0"));
+            foreach (var fv2 in Frames(8)) yield return null;
             try
             {
                 cam.targetTexture = rt; cam.Render(); RenderTexture.active = rt; RenderOverlayCameras(cam, rt);
                 tex.ReadPixels(new Rect(0, 0, CW, CH), 0, 0); tex.Apply();
                 cam.targetTexture = null; RenderTexture.active = null;
-                File.WriteAllBytes("Shots/arms/arm_akm_" + labels[si] + ".png", tex.EncodeToPNG());
-                Debug.Log("SHOTS: akm " + labels[si] + " written");
+                File.WriteAllBytes("Shots/arms/arm_game_fov" + fovs[fi].ToString("F0") + ".png", tex.EncodeToPNG());
+                Debug.Log("SHOTS: game fov " + fovs[fi].ToString("F0") + " written");
             }
-            catch (System.Exception e) { Debug.LogWarning("SHOTS: akm " + labels[si] + " failed " + e.Message); }
+            catch (System.Exception e) { Debug.LogWarning("SHOTS: fov still failed " + e.Message); }
         }
 
         // ---- BEFORE AND AFTER THE MATERIAL, SAME FRAME. The rifle read as a toy because the pack ships flat

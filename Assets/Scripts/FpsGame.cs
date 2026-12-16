@@ -1790,7 +1790,13 @@ public partial class FpsGame : MonoBehaviour
                     {
                         AcrViewmodel.PendingAkmClips = AcrViewmodel.LoadRigClips("Hands/AkmRig");
                         string rigNote = acrVm.UseAkmViewmodel("Hands/AkmRig/akm");
-                        HLog("HANDS: rig " + rigNote);
+                        // THE MATERIAL HE PICKED. He was shown the pack's flat colours beside these and chose
+                        // these, so the game wears them: generated steel, wood and cloth with a reflection
+                        // cube, no download and no licence.
+                        string matNote = acrVm.ApplyRigMaterials();
+                        acrVm.HipFov = FpsSettings.fov;
+                        acrVm.AdsFov = Mathf.Clamp(FpsSettings.fov - 16f, 35f, 60f);
+                        HLog("HANDS: rig " + rigNote + " | " + matNote + " | fov " + FpsSettings.fov);
                     }
                     // THE LINE THAT SETTLES IT: whether the ACR is the rig in the frame, how many renderers
                     // it has on, how many clips came off Resources, and where the aim sits.
@@ -11688,7 +11694,7 @@ public partial class FpsGame : MonoBehaviour
 
         float lx = pr.x + W * 0.03f, cx = pr.x + W * 0.31f, cw = pr.width - W * 0.35f;
         float y0 = pr.y + H * 0.15f, yEnd = pr.yMax - H * 0.125f;
-        int need = tab == 0 ? 13 : tab == 1 ? (FpsSettings.WeaponAnimIdeal ? 17 : 16) : tab == 2 ? 6 : tab == 3 ? 9 : tab == 4 ? 6 : 3;
+        int need = tab == 0 ? 13 : tab == 1 ? (FpsSettings.WeaponAnimIdeal ? 18 : 17) : tab == 2 ? 6 : tab == 3 ? 9 : tab == 4 ? 6 : 3;
         float rh = Mathf.Min(H * 0.082f, (yEnd - y0) / (need * (Loc.Arabic ? 1.26f : 1.14f)));
         uiRowH = rh;
         float y = y0;
@@ -11764,6 +11770,10 @@ public partial class FpsGame : MonoBehaviour
             Row(lx, y, Loc.L("BRIGHTNESS")); float br = FpsSettings.brightness;
             if (Slider(new Rect(cx, y, cw, rh * 0.8f), ref br, 0.7f, 1.5f, 43, Mathf.RoundToInt(br * 100) + "%")) { changed = true; ApplyPost(); }
             FpsSettings.brightness = br; y += rh * 1.14f;
+
+            Row(lx, y, Loc.L("FIELD OF VIEW")); float fv = FpsSettings.fov;
+            if (Slider(new Rect(cx, y, cw, rh * 0.8f), ref fv, 55f, 75f, 71, Mathf.RoundToInt(fv) + "\u00B0")) { FpsSettings.fov = Mathf.Round(fv); changed = true; }
+            y += rh * 1.14f;
 
             Row(lx, y, Loc.L("BLOOM")); int blm = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { Loc.L("OFF"), Loc.L("LOW"), Loc.L("HIGH") }, FpsSettings.bloom);
             if (blm != FpsSettings.bloom) { FpsSettings.bloom = blm; ApplyPost(); changed = true; } y += rh * 1.14f;
