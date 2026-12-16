@@ -39,18 +39,11 @@ namespace Blackout.Cinematics
             // recordings the library already had, which the manifest counted as missing
             { "SFX_GLASS_BREAK",    new[] { "glass_break1" } },
             { "SFX_GUNFIRE_FAR",    new[] { "gun_rifle_far" } },
-            // the Northern Frontier opening: the strait at night. No diesel recording exists yet, so
-            // the boat's engine cue plays the sea bed and is logged as standing in until one arrives.
-            { "AMB_SEA",            new[] { "amb_sea" } },
-            { "SFX_BOLT_PULL",      new[] { "bolt_pull1", "bolt_pull2" } },
-            { "SFX_BOAT_ENGINE",    new[] { "amb_sea" } },
-            { "SFX_GUNSHOT_CRACK",  new[] { "gun_rifle_far" } },
-            { "MUS_NF_OPEN",        new[] { "Music/music_night" } },
-            { "MUS_NF_TENSE",       new[] { "Music/music_combat" } },
-            // the briefing tape: the room tone and the machine, no music under it
+            // the frame and the walk sequences: the room tone, the set, the underground
             { "AMB_ROOM_TONE",      new[] { "amb_room" } },
-            { "SFX_TAPE_HISS",      new[] { "amb_room" } },
+            { "AMB_TUNNEL",         new[] { "amb_hum" } },
             { "SFX_TAPE_CLICK",     new[] { "casing_metal1" } },
+            { "SFX_BOLT_PULL",      new[] { "bolt_pull1", "bolt_pull2" } },
             // the intro track: what the player hears first, so the cutscene opens on the same music.
             // MUS_TENSION is cut from it and is not processed yet, so it points at the same file.
             { "MUS_INTRO",          new[] { "music_war" } },
@@ -74,19 +67,19 @@ namespace Blackout.Cinematics
             CutscenePlayer.Finished -= OnFinished;
             CutscenePlayer.Finished += OnFinished;
 
-            // a walk sequence has no camera, but it says lines and fires cues the same way, so they
-            // come through the same two tables without the game wiring anything extra
+            // a walk sequence has no camera, but it says lines and fires cues the same way
             WalkDirector.LineChanged -= OnSub;
             WalkDirector.LineChanged += OnSub;
             WalkDirector.CueFired -= OnCue;
             WalkDirector.CueFired += OnCue;
+            WalkDirector.VoiceFired -= OnVoice;
+            WalkDirector.VoiceFired += OnVoice;
             WalkDirector.Finished -= OnWalkFinished;
             WalkDirector.Finished += OnWalkFinished;
-
             Debug.Log("[CINEMA] hooks installed");
         }
 
-        /// plays one cue id from the same table the cutscenes use, for anything that wants a cue
+        /// plays one cue id from the same table the cutscenes use
         public static void PlayCue(string cueId)
         {
             if (string.IsNullOrEmpty(cueId)) return;
@@ -95,6 +88,16 @@ namespace Blackout.Cinematics
         }
 
         static void OnCue(string cueId) { PlayCue(cueId); }
+
+        // the same rule the cutscene shots follow: the key is the file name under Story/Voice
+        static void OnVoice(string voKey)
+        {
+            if (string.IsNullOrEmpty(voKey)) return;
+            AudioClip vo = Resources.Load<AudioClip>("Story/Voice/" + voKey);
+            if (vo != null) Play(vo);
+            else if (loggedMissing.Add("vo:" + voKey))
+                Debug.Log("[CINEMA] no voice clip Story/Voice/" + voKey + " (logged once)");
+        }
 
         static void OnWalkFinished(string id)
         {
@@ -173,7 +176,18 @@ namespace Blackout.Cinematics
 
         static void OnShot(ShotData shot)
         {
-            if (shot == null || string.IsNullOrEmpty(shot.audioCue)) return;
+            if (shot == null) return;
+            // the shot's own voice line, if it has one. The key is the file name under
+            // Resources/Story/Voice, which is where the story director already looks for its lines, so a
+            // line recorded once serves both the frame and the mission it came from.
+            if (!string.IsNullOrEmpty(shot.voKey))
+            {
+                AudioClip vo = Resources.Load<AudioClip>("Story/Voice/" + shot.voKey);
+                if (vo != null) Play(vo);
+                else if (loggedMissing.Add("vo:" + shot.voKey))
+                    Debug.Log("[CINEMA] no voice clip Story/Voice/" + shot.voKey + " (logged once)");
+            }
+            if (string.IsNullOrEmpty(shot.audioCue)) return;
             string[] ids = shot.audioCue.Split(new[] { ',', '،' }, System.StringSplitOptions.RemoveEmptyEntries);
             var used = new HashSet<string>();
             foreach (string raw in ids)

@@ -32,6 +32,12 @@ namespace Blackout.Story
         public string lineEn = "";
         public string voiceKey = "";           // clip key, resolved by the host (no AudioClip here)
         public float holdSeconds;              // 0 = use a default derived from the line length
+        // A beat that asks the player something. The stage stops on it until the host answers: the
+        // director carries the question and the three labels, and the host decides what an answer
+        // means. That is how the ending is a decision he makes, not a flag built out of how he played.
+        public string choiceId = "";
+        public string[] choiceEn = new string[0];
+        public string[] choiceAr = new string[0];
         public string actorId = "";            // who performs the animation
         public string animTrigger = "";        // "" = no animation
         public string activateId = "";         // object / effect / explosion to switch on
@@ -81,9 +87,21 @@ namespace Blackout.Story
         bool paused;
         float holdLeft;
 
+        // a question on screen, and the labels it carries
+        bool awaitingChoice;
+        string choiceId = "";
+        string[] choiceEn = new string[0], choiceAr = new string[0];
+        // set by the host: the index of the label the player picked, 0-based. The director does not
+        // know or care what the answer means.
+        public System.Action<int> onChoice;
+
         readonly Queue<StoryBeat> lineQueue = new Queue<StoryBeat>();
 
         public bool IsRunning { get { return running; } }
+        public bool AwaitingChoice { get { return awaitingChoice; } }
+        public string ChoiceId { get { return choiceId; } }
+        public string[] ChoiceEn { get { return choiceEn; } }
+        public string[] ChoiceAr { get { return choiceAr; } }
         public int CurrentStageId { get { return current != null ? current.stageId : 0; } }
         public float StageClock { get { return clock; } }
 
@@ -143,6 +161,7 @@ namespace Blackout.Story
             if (running) StopInternal();
             lineQueue.Clear();
             holdLeft = 0f;
+            awaitingChoice = false;
             current = s;
             cursor = 0;
             clock = 0f;
@@ -169,6 +188,7 @@ namespace Blackout.Story
         {
             if (!running || current == null) return;
             cursor = current.beats != null ? current.beats.Length : 0;
+            awaitingChoice = false;
             lineQueue.Clear();
             holdLeft = 0f;
             host.HideLine();
@@ -177,7 +197,8 @@ namespace Blackout.Story
 
         void Update()
         {
-            if (!running || paused || current == null) return;
+            // a question stops the stage: no clock, no queued line, no next beat until it is answered
+            if (!running || paused || awaitingChoice || current == null) return;
 
             clock += Time.unscaledDeltaTime;   // the pause menu sets timeScale 0; the director keeps its own clock
 
@@ -190,6 +211,8 @@ namespace Blackout.Story
                     if (next.atSeconds > clock) break;
                     Fire(next);
                     cursor++;
+                    // a beat that asks something stops the cursor: nothing after the question fires
+                    if (awaitingChoice) break;
                 }
             }
 
@@ -216,25 +239,62 @@ namespace Blackout.Story
                 host.Activate(b.activateId, true);
             if (!string.IsNullOrEmpty(b.voiceKey))
                 host.PlayVoice(b.voiceKey);
+            if (!string.IsNullOrEmpty(b.choiceId)) AskChoice(b);
 
-            bool hasLine = !string.IsNullOrEmpty(b.lineAr) || !string.IsNullOrEmpty(b.lineEn);
+            string ar, en;
+            Lines(b, out ar, out en);
+            bool hasLine = !string.IsNullOrEmpty(ar) || !string.IsNullOrEmpty(en);
             if (!hasLine) return;
             lineQueue.Enqueue(b);          // queued, never overwritten: two beats close together both get read
             if (holdLeft <= 0f && lineQueue.Count == 1) ShowNext();
+        }
+
+        // The stage freezes here and the host draws the labels. AnswerChoice is the only way out, so a
+        // scene that asks cannot be walked past by waiting.
+        void AskChoice(StoryBeat b)
+        {
+            awaitingChoice = true;
+            choiceId = b.choiceId;
+            choiceEn = b.choiceEn != null ? b.choiceEn : new string[0];
+            choiceAr = b.choiceAr != null ? b.choiceAr : new string[0];
+            Debug.Log("STORY: waiting on a choice: " + choiceId + ", " + choiceEn.Length + " answers");
+        }
+
+        public void AnswerChoice(int index)
+        {
+            if (!awaitingChoice) return;
+            awaitingChoice = false;
+            string id = choiceId;
+            choiceId = ""; choiceEn = new string[0]; choiceAr = new string[0];
+            var cb = onChoice;
+            Debug.Log("STORY: choice " + id + " answered with " + index);
+            if (cb != null) cb(index);
         }
 
         void ShowNext()
         {
             if (lineQueue.Count == 0) return;
             StoryBeat b = lineQueue.Dequeue();
-            float hold = b.holdSeconds > 0f ? b.holdSeconds : EstimateHold(b.lineAr, b.lineEn);
-            host.ShowLine(b.speakerId, b.lineAr, b.lineEn, hold);
+            string ar, en;
+            Lines(b, out ar, out en);
+            float hold = b.holdSeconds > 0f ? b.holdSeconds : EstimateHold(ar, en);
+            host.ShowLine(b.speakerId, ar, en, hold);
             holdLeft = hold;
+        }
+
+        // The beat's line. A beat with an empty speaker and no line is a silence, either way.
+        void Lines(StoryBeat b, out string ar, out string en)
+        {
+            ar = b.lineAr;
+            en = b.lineEn;
         }
 
         float EstimateHold(string ar, string en)
         {
-            string s = !string.IsNullOrEmpty(ar) ? ar : en;
+            // The voice is recorded from the English line, so the hold follows the English line. The
+            // Arabic is the caption underneath and its word count says nothing about how long the man
+            // takes to say it. Anything timed off the Arabic line is provisional.
+            string s = !string.IsNullOrEmpty(en) ? en : ar;
             if (string.IsNullOrEmpty(s)) return minHoldSeconds;
             int words = 1;
             for (int i = 0; i < s.Length; i++) if (s[i] == ' ') words++;
@@ -259,6 +319,8 @@ namespace Blackout.Story
             current = null;
             cursor = 0;
             clock = 0f;
+            awaitingChoice = false;
+            choiceId = ""; choiceEn = new string[0]; choiceAr = new string[0];
             host.HideLine();
         }
 

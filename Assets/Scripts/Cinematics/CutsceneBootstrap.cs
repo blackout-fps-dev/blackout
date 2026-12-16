@@ -80,27 +80,20 @@ namespace Blackout.Cinematics
             if (scanned) return;
             scanned = true;
 
-            // ONE BAD FILE USED TO EMPTY THE WHOLE LIST. FromJson threw out of this loop, the exception went
-            // up through PlayForScene and the scene load, and because "scanned" was already set the scan never
-            // ran again: the log showed a parse error and nothing else, no cutscene ever played, and the count
-            // line never printed at all. A file that is not a cutscene is now skipped with one line naming it,
-            // and the scan always finishes and always says what it loaded.
+            // Every TextAsset in this folder is not a cutscene: the folder also holds the docs and the
+            // audio and voice manifests. One file that does not parse must not take the rest of the
+            // list with it, and the alphabetical order of the load is why a thrown exception here used
+            // to drop everything after the first bad file. Each file is isolated and named.
             TextAsset[] assets = Resources.LoadAll<TextAsset>("Cinematics");
-            int bad = 0, notCutscene = 0;
-            var ids = new List<string>();
+            int skipped = 0;
             for (int i = 0; i < assets.Length; i++)
             {
                 TextAsset asset = assets[i];
                 if (asset == null) continue;
+
                 string text = asset.text;
-                if (string.IsNullOrEmpty(text) || text.TrimStart().Length == 0 || text.TrimStart()[0] != '{')
-                {
-                    // the folder also holds the audio and voice manifests and the docs, and they are not
-                    // cutscenes: an empty or non-object file is not an error, it is simply not one of these
-                    notCutscene++;
-                    Debug.Log("[CINEMA] skipped " + asset.name + ": not a cutscene object");
-                    continue;
-                }
+                if (string.IsNullOrEmpty(text) || text.TrimStart()[0] != '{') { skipped++; continue; }
+
                 CutsceneData data = null;
                 try
                 {
@@ -108,23 +101,17 @@ namespace Blackout.Cinematics
                 }
                 catch (System.Exception e)
                 {
-                    bad++;
-                    Debug.LogWarning("[CINEMA] " + asset.name + " does not match CutsceneData: " + e.Message
-                                     + " (first 80 characters: " + (text.Length > 80 ? text.Substring(0, 80) : text) + ")");
+                    Debug.LogWarning("[CINEMA] skipped " + asset.name + ": " + e.GetType().Name + ": " + e.Message);
+                    skipped++;
                     continue;
                 }
-                if (data == null || string.IsNullOrEmpty(data.scene) || string.IsNullOrEmpty(data.id))
-                {
-                    notCutscene++;
-                    Debug.Log("[CINEMA] skipped " + asset.name + ": no scene or no id");
-                    continue;
-                }
+
+                if (data == null) { Debug.LogWarning("[CINEMA] skipped " + asset.name + ": parsed to nothing"); skipped++; continue; }
+                if (string.IsNullOrEmpty(data.scene)) continue;          // played by id, not by scene
+                if (string.IsNullOrEmpty(data.id)) { Debug.LogWarning("[CINEMA] " + asset.name + " has a scene and no id"); skipped++; continue; }
                 if (!sceneToCutscene.ContainsKey(data.scene)) sceneToCutscene.Add(data.scene, data.id);
-                ids.Add(data.id);
             }
-            Debug.Log("[CINEMA] cutscenes found: " + sceneToCutscene.Count + " (" + string.Join(",", ids.ToArray()) + ")"
-                      + (bad > 0 ? " - " + bad + " file(s) did not match the class, named above" : "")
-                      + (notCutscene > 0 ? ", " + notCutscene + " not a cutscene" : ""));
+            Debug.Log("[CINEMA] cutscenes found: " + sceneToCutscene.Count + (skipped > 0 ? (", skipped " + skipped) : ""));
         }
     }
 }

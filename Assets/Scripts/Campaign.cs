@@ -22,13 +22,14 @@ public static class Campaign
     // for a map that was built in code.
     public struct Stage
     {
-        public string id;         // م١ / م٢ / م٣
+        public string id;         // "1".."3", the sub-stage within its chapter
         public string objective;  // the line the story document gives, Arabic, shown on the HUD
         public Scenario kind;
         public int kills;         // assault: men to put down in this sub-stage
         public int waves;         // defend: waves to survive
         public float holdSeconds, radius;
         public Vector3 point;     // hold: where, zero = the middle of the map
+        public string anchor;     // a story map's own anchor by name; wins over point when set
         public float exitX;       // extract: the far line, zero = the far end of the map
         public int weapon;        // the gun the story puts in his hands for this sub-stage
         public string moment;     // the in-play cutscene moment this sub-stage opens with, "" for none
@@ -37,61 +38,95 @@ public static class Campaign
     public struct Chapter
     {
         public string id;         // chapter_01: the cutscene in Resources/Cinematics
-        public string title;      // القاهرة — الشارع
-        public int map;           // index into Maps.All, or NoMap while the map is still being built
+        public string title;      // The Run
+        public int map;           // index into Maps.All the chapter is played on
         public Stage[] stages;    // exactly three
+        public string next;       // the chapter that follows, by id; "" ends the story
     }
 
     // weapon indices are FpsGame's pack: 0 rifle, 1 pistol, 2 SMG, 3 shotgun, 4 knife, 5 sniper, 6 grease gun
     static Stage S(string id, string objective, Scenario kind, int weapon, int kills = 0, int waves = 0,
-                   float holdSeconds = 0f, float radius = 0f, float exitX = 0f, string moment = "")
+                   float holdSeconds = 0f, float radius = 0f, float exitX = 0f, string moment = "",
+                   string anchor = "")
     {
         return new Stage { id = id, objective = objective, kind = kind, kills = kills, waves = waves,
                            holdSeconds = holdSeconds, radius = radius, exitX = exitX,
-                           weapon = weapon, moment = moment };
+                           weapon = weapon, moment = moment, anchor = anchor };
     }
 
-    // The six chapters, in the order the story tells them. His decision, Dec 13: the map list and this
-    // list are the same six in the same order, the names are the places, and the old names
-    // (حارة العطارين, مرسى الأنفوشي and the rest) are gone.
+    // The six chapters, in the order the story tells them.
     //
-    // Chapter five plays on Raml Station, which the graphics team is building and which is not in this
-    // build yet. A chapter with no map is NoMap: the menu shows it marked not ready and does not open,
-    // the story stops before it with a line in the log instead of dropping him on the wrong map, and
-    // when the map lands it is one number here.
-    public const int NoMap = Maps.NoMap;
-
-    public static readonly Chapter[] All =
+    // map is which map the chapter is played on TODAY. None of the six chapters has a map of its own
+    // yet, so each plays on the closest thing that exists: the street, the depot (container rows and a
+    // gate), the district, the building, the garage, and the metro - the only map under the ground,
+    // standing in for the ship's lower decks. When the real maps are built, the number changes and
+    // nothing else in this file does.
+    // BLACKOUT: six chapters, in the order the player lives them.
+    //
+    // A former soldier, a family held aboard the last ship, exactly one companion, and a relief team
+    // on the radio he can call in at a price. Chapter one is a cold open: the game starts with him
+    // already running, and the deal is delivered by the radio mid-run rather than by a scene. He does
+    // not see his family until the story is over.
+    //
+    // Six chapters, one line, no fork: chapter one runs into chapter two and chapter six ends the
+    // story. The stage id is derived, not stored: chapter_0c, sub-stage n is stageId c*10 + n, so
+    // chapter one is 11/12/13 and chapter six is 61/62/63. That is the number the story data in
+    // Resources/Story/stages.json is keyed on, and FpsGame.Story starts the matching stage when the
+    // campaign moves into a sub-stage.
+    //
+    // map is a PLACEHOLDER until the story maps land. The campaign plays on the closest map that
+    // exists today, so the structure can be walked end to end before its own maps arrive; the story
+    // map branch changes this number and nothing else in this file.
+    public static readonly Chapter[] All = new Chapter[]
     {
-        new Chapter { id = "chapter_01", title = "القاهرة — الشارع", map = 1, stages = new[] {
-            S("م١", "توصل لبيت شوقي من غير ما الحراس يشوفوك", Scenario.Extract, 1),
-            S("م٢", "تحمي شوقي وهو بيدوّر في الكراسة", Scenario.Defend, 2, waves: 2, moment: "CS1_M1"),
-            S("م٣", "تخرج من الحارة والغراب قافلها", Scenario.Assault, 0, kills: 12),
+        // 1. The cold open, on the real Ostervik underground (map 14). The station entrance, the ticket
+        // hall, the platform, the signal room. No prologue and no title card: he is already running.
+        // The radio does not work underground, so the deal is only said out loud when he reaches the
+        // signal room at the end of the chapter, which is the one place ANCHOR gets through.
+        //
+        // These three sub-stages sit on the map's own anchors rather than on invented coordinates:
+        // A2_TICKET_HALL, A3_PLATFORM, A5_SIGNAL_ROOM. The map runs along Z and an extract stage tests
+        // the player's X against a line, so "reach" is a short hold on the anchor here.
+        new Chapter { id = "chapter_01", title = "The Run", map = 14, next = "chapter_02", stages = new[] {
+            S("1", "Get down to the ticket hall",   Scenario.Hold,   0, holdSeconds: 6f, radius: 6f, anchor: "A2_TICKET_HALL"),
+            S("2", "Hold the platform",            Scenario.Defend, 0, waves: 2, anchor: "A3_PLATFORM"),
+            S("3", "Reach the signal room",         Scenario.Hold,   0, holdSeconds: 10f, radius: 6f, anchor: "A5_SIGNAL_ROOM"),
         }},
-        new Chapter { id = "chapter_02", title = "القاهرة — السوق", map = 7, stages = new[] {
-            S("م١", "توصل لعم صلاح على المرسى", Scenario.Extract, 1),
-            S("م٢", "تفتح مصنع التلج القديم", Scenario.Assault, 3, kills: 12, moment: "CS2_M1"),
-            S("م٣", "تعرف إن الشحنة رايحة لفرج أبو سليم", Scenario.Extract, 0),
+        // 2. The road out. The checkpoint nobody came back through, the gate, the relay.
+        new Chapter { id = "chapter_02", title = "The Road to Fajr Base", map = 10, next = "chapter_03", stages = new[] {
+            S("1", "Open the checkpoint gate",                     Scenario.Extract, 0),
+            S("2", "Hold the gate",                         Scenario.Hold,    3, holdSeconds: 40f, radius: 9f),
+            S("3", "Get to the relay",                             Scenario.Extract, 0),
         }},
-        new Chapter { id = "chapter_03", title = "إسكندرية — الكورنيش", map = 12, stages = new[] {
-            S("م١", "تطلع العمارة وتلاقي غادة", Scenario.Extract, 1),
-            S("م٢", "تاخد الدفاتر وتحميها من بدر", Scenario.Defend, 2, waves: 2, moment: "CS3_M1"),
-            S("م٣", "تهرب من العمارة مع سلمى", Scenario.Extract, 1),
+        // 3. The valley the army wrote off, on its own map (15): the road, the culvert under it, and the
+        // wadi cut up to the ridge. She is sealed in the culvert, which is the one closed space on the
+        // map, and the only way out with her is the path up to the ridge.
+        //
+        // The culvert is the map's own anchor, A2_CULVERT. The climb out is a plain extract: the map's
+        // far waypoint is the ridge lip (A5_OVERWATCH at x 180) and the player starts at x -150, so the
+        // far end of the walkable box is the ridge without a coordinate written here.
+        new Chapter { id = "chapter_03", title = "Wadi al-Ramad", map = 15, next = "chapter_04", stages = new[] {
+            S("1", "Find the culvert",                        Scenario.Hold,    0, holdSeconds: 8f, radius: 6f, anchor: "A2_CULVERT"),
+            S("2", "Hold the culvert mouth",                  Scenario.Hold,    0, holdSeconds: 45f, radius: 8f, anchor: "A2_CULVERT"),
+            S("3", "Get him to the ridge",                    Scenario.Extract, 0),
         }},
-        new Chapter { id = "chapter_04", title = "إسكندرية — الحي", map = 13, stages = new[] {
-            S("م١", "تشق طريقك والغراب قافل الشارع من الناحيتين", Scenario.Assault, 0, kills: 14),
-            S("م٢", "تفضل ورا يوسف لحد السراديب", Scenario.Extract, 0, moment: "CS4_M1"),
-            S("م٣", "تحمي لابتوب الأرشيف", Scenario.Defend, 2, waves: 2),
+        // 4. The town that went quiet on purpose. Why she did not turn, in a dead doctor's writing.
+        new Chapter { id = "chapter_04", title = "Sarmad", map = 11, next = "chapter_05", stages = new[] {
+            S("1", "Get into the clinic",                          Scenario.Extract, 0),
+            S("2", "Hold the clinic",                        Scenario.Defend,  3, waves: 2),
+            S("3", "Get out before the town wakes",                Scenario.Extract, 0),
         }},
-        new Chapter { id = "chapter_05", title = "إسكندرية — محطة الرمل", map = NoMap, stages = new[] {
-            S("م١", "تنزل السراديب من غير نور", Scenario.Extract, 1),
-            S("م٢", "تسمع راديو آدم وتلاقي الحاوية", Scenario.Assault, 2, kills: 12, moment: "CS5_M1"),
-            S("م٣", "تواجه الغراب على المفتاح", Scenario.Hold, 6, holdSeconds: 45f, radius: 8f),
+        // 5. The pump station under the dam. The sample, and a garrison nobody relieved.
+        new Chapter { id = "chapter_05", title = "The Dam", map = 8, next = "chapter_06", stages = new[] {
+            S("1", "Reach the pump room",                          Scenario.Extract, 0),
+            S("2", "Hold the pump room",                     Scenario.Hold,    0, holdSeconds: 50f, radius: 9f),
+            S("3", "Get to the bridge",                            Scenario.Extract, 0),
         }},
-        new Chapter { id = "chapter_06", title = "الميناء — الإخلاء", map = 0, stages = new[] {
-            S("م١", "تدخل الميناء", Scenario.Extract, 0),
-            S("م٢", "توصل للحاوية ١٤", Scenario.Assault, 3, kills: 14, moment: "CS6_M1"),
-            S("م٣", "القرار الأخير", Scenario.Hold, 0, holdSeconds: 60f, radius: 8f),
+        // 6. The last ship. A box for everybody else, and a berth for his family.
+        new Chapter { id = "chapter_06", title = "The Ship", map = 4, next = "", stages = new[] {
+            S("1", "Get below to the cold room",                   Scenario.Extract, 0),
+            S("2", "Hold the corridor",                      Scenario.Defend,  2, waves: 2),
+            S("3", "Get to the deck",                              Scenario.Extract, 1),
         }},
     };
 
@@ -99,6 +134,10 @@ public static class Campaign
     // next chapter's map and the boot that follows has to know where the story was.
     public const string PrefChapter = "bl_campaign_ch";
     public static int Resume = -1;
+
+    // There is one line through the campaign. The chapter-one fork (refuse the deal and take two
+    // chapters of his own) is gone by decision: the only choice in the game is the ending, and it is
+    // made in the last scene. Nothing here remembers a branch, because there is no branch to remember.
 
     public static bool Running { get; private set; }
     public static int Index { get; private set; }        // which chapter
@@ -123,30 +162,11 @@ public static class Campaign
 
     public static int MapOf(int chapter) { return All[Mathf.Clamp(chapter, 0, All.Length - 1)].map; }
 
-    // the chapter the story stopped on, or -1 on a fresh install. A chapter whose map is not in this
-    // build counts as no chapter: the story cannot open on a map that does not exist.
+    // the chapter the story stopped on, or -1 on a fresh install
     public static int StoredChapter()
     {
         int ch = PlayerPrefs.GetInt(PrefChapter, -1);
-        if (ch < 0 || ch >= All.Length) return -1;
-        if (All[ch].map == NoMap) return -1;
-        return ch;
-    }
-
-    // the first chapter that has a map in this build
-    public static int FirstPlayable
-    {
-        get
-        {
-            for (int i = 0; i < All.Length; i++) if (All[i].map != NoMap) return i;
-            return 0;
-        }
-    }
-
-    public static bool HasMap(int chapter)
-    {
-        if (chapter < 0 || chapter >= All.Length) return false;
-        return All[chapter].map != NoMap;
+        return (ch >= 0 && ch < All.Length) ? ch : -1;
     }
 
     // Start the campaign on the map the match is being played on. The stored chapter wins when its map
@@ -180,19 +200,8 @@ public static class Campaign
     // stored and the caller reloads onto its map; the boot after that reload reads Resume.
     public static int Finish()
     {
-        int next = Index + 1;
-        // the next chapter's map is still being built: stop the story here and say so, rather than
-        // dropping him onto a map that is not the one the chapter is written for
-        if (next < All.Length && All[next].map == NoMap)
-        {
-            string note = "CAMPAIGN: chapter " + (next + 1) + " " + All[next].title
-                        + " has no map in this build, so the story stops at the end of chapter " + (Index + 1);
-            Debug.Log(note);
-            try { BlackoutDiag.FileNote(note); } catch (System.Exception) { }
-            Stop();
-            return -1;
-        }
-        if (next >= All.Length)
+        int next = NextIndex();
+        if (next < 0)
         {
             PlayerPrefs.SetInt(PrefChapter, 0); PlayerPrefs.Save(); Stop();
             Debug.Log("CAMPAIGN: the story is finished, progress back to chapter 1");
@@ -200,9 +209,20 @@ public static class Campaign
         }
         PlayerPrefs.SetInt(PrefChapter, next); PlayerPrefs.Save();
         Resume = next;
-        Debug.Log("CAMPAIGN: chapter " + (Index + 1) + " done, next is " + (next + 1) + " " + All[next].title
+        Debug.Log("CAMPAIGN: " + Active.id + " done, next is " + All[next].id + " " + All[next].title
                   + " on " + Maps.Name(All[next].map));
         return next;
+    }
+
+    // Which chapter follows the one that just ended: the chapter says it in `next`, and an empty one
+    // ends the story. There is no branch left to decide it.
+    static int NextIndex()
+    {
+        string id = Active.next;
+        if (string.IsNullOrEmpty(id)) return -1;
+        for (int i = 0; i < All.Length; i++) if (All[i].id == id) return i;
+        Debug.LogWarning("CAMPAIGN: " + Active.id + " points at " + id + ", which is not a chapter");
+        return -1;
     }
 
     // The active sub-stage as the flat shape the rest of the game already reads: Mission.Cur, the HUD
@@ -214,6 +234,14 @@ public static class Campaign
             if (!Running) return Mission.Cur;
             if (cachedCh == Index && cachedSt == StageIndex) return cached;
             var s = Current;
+            bool anchorMissing = false;
+            Vector3 pt = s.point != Vector3.zero ? s.point : MapCentre();
+            if (s.point == Vector3.zero && !string.IsNullOrEmpty(s.anchor))
+            {
+                Vector3 a;
+                if (TryAnchor(s.anchor, out a)) pt = a;
+                else anchorMissing = true;
+            }
             cached = new Mission.Def
             {
                 name = s.id + " " + s.objective,
@@ -223,13 +251,35 @@ public static class Campaign
                 waves = s.waves,
                 holdSeconds = s.holdSeconds,
                 radius = s.radius > 0f ? s.radius : 8f,
-                point = s.point == Vector3.zero ? MapCentre() : s.point,
+                point = pt,
                 exitX = s.exitX != 0f ? s.exitX : MapFarEnd(),
                 weapon = s.weapon,
             };
             cachedCh = Index; cachedSt = StageIndex;
+            // the map had not published its anchors yet, so this answer is the fallback: do not keep it
+            if (anchorMissing) cachedCh = -1;
             return cached;
         }
+    }
+
+    // A story map publishes its anchors by name, so a sub-stage can say where it happens instead of
+    // carrying a coordinate for a map that is built from data. A name that is not on the current map
+    // is a warning, not a crash: the sub-stage falls back to the middle of the map.
+    static bool TryAnchor(string name, out Vector3 p)
+    {
+        p = Vector3.zero;
+        // the anchors of whichever story map was built last: Ostervik, the wadi, and the next one
+        var names = StoryMapBuilder.AnchorNames;
+        var pts = StoryMapBuilder.Anchors;
+        if (names == null || pts == null) return false;
+        for (int i = 0; i < names.Count && i < pts.Count; i++)
+        {
+            if (names[i] != name) continue;
+            p = new Vector3(pts[i].x, pts[i].y + 0.1f, pts[i].z);
+            return true;
+        }
+        Debug.LogWarning("CAMPAIGN: anchor " + name + " is not on " + Level.Name + ", using the map centre");
+        return false;
     }
 
     // The map's own numbers, so a sub-stage never carries a coordinate for a map built in code. Both
