@@ -892,8 +892,8 @@ public class AcrViewmodel : MonoBehaviour
         {
             string nm = Norm(r.name);
             var sm = r as SkinnedMeshRenderer;
-            string mn = sm != null && sm.sharedMesh != null ? Norm(sm.sharedMesh.name) : "";
-            if (sm != null && (nm.Contains("arm") || mn.Contains("arms"))) akmArmsSmr = sm;
+            string meshNm = sm != null && sm.sharedMesh != null ? Norm(sm.sharedMesh.name) : "";
+            if (sm != null && (nm.Contains("arm") || meshNm.Contains("arms"))) akmArmsSmr = sm;
         }
         Debug.Log("SHOTS: akm rig bones [" + seen.ToString().Trim() + "]"
                   + " controls L=" + (akmCtrlL != null) + " R=" + (akmCtrlR != null)
