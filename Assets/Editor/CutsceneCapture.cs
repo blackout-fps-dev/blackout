@@ -314,6 +314,7 @@ public static class CutsceneCapture
             Time.captureFramerate = savedFramerate;
             yield break;
         }
+        routeIdx = 0;
         Debug.Log("CUTCAP: opening restarted for the film");
 
         // WHY IS HE NOT MOVING? The walk asks for 1.50 m/s and the body does not leave its spawn. A body
@@ -394,8 +395,11 @@ public static class CutsceneCapture
                     DarkProbe(cam, written);
                     if (written == 600) { EffectProbe(cam); GradeProbe(cam); }
                 }
+                if (written == 30) CacheNearRenderers(cam);
+                if (WalkDirector.IsPlaying) SteerRoute(game, written);
                 if (written % 30 == 0)
                 {
+                    LogLens(cam, written);
                     Color c = tex.GetPixel(W / 2, H / 2);
                     Color e = tex.GetPixel(W / 2, H / 4);
                     Debug.Log("CUTCAP: frame " + written + " centre " + c.r.ToString("F2") + "," + c.g.ToString("F2")
@@ -684,5 +688,100 @@ public static class CutsceneCapture
         if (f == null) return false;
         f.SetValue(o, v);
         return true;
+    }
+
+    static Renderer[] nearOnes;
+
+    // THE WORLD IS THERE IN THE FIRST FRAME AND GONE BY TWO AND A HALF SECONDS. That is a different
+    // fault from a dark route: something comes between the lens and the street. This remembers the
+    // renderers that are within a few metres of the camera at the first second - the hands, the weapon,
+    // the player's own body - and then every second prints how far each one is, so the frame the picture
+    // dies has a name against it.
+    static void CacheNearRenderers(Camera cam)
+    {
+        try
+        {
+            var all = UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None);
+            var best = new System.Collections.Generic.List<Renderer>();
+            var dist = new System.Collections.Generic.List<float>();
+            for (int i = 0; i < all.Length; i++)
+            {
+                var r = all[i];
+                if (r == null || !r.enabled || !r.gameObject.activeInHierarchy) continue;
+                float d = Vector3.Distance(r.bounds.center, cam.transform.position);
+                if (d > 4f) continue;
+                best.Add(r); dist.Add(d);
+            }
+            // keep the twelve nearest, by simple insertion
+            for (int i = 0; i < best.Count; i++)
+                for (int j = i + 1; j < best.Count; j++)
+                    if (dist[j] < dist[i]) { var tr = best[i]; best[i] = best[j]; best[j] = tr; var td = dist[i]; dist[i] = dist[j]; dist[j] = td; }
+            int n = Mathf.Min(12, best.Count);
+            nearOnes = new Renderer[n];
+            string names = "";
+            for (int i = 0; i < n; i++) { nearOnes[i] = best[i]; names += (i > 0 ? ", " : "") + best[i].name + " " + dist[i].ToString("F2"); }
+            Debug.Log("CUTCAP: lens: " + n + " renderer(s) within 4 m of the camera at frame 30: " + names);
+        }
+        catch (Exception e) { Debug.LogWarning("CUTCAP: lens cache failed " + One(e)); }
+    }
+
+    static void LogLens(Camera cam, int frame)
+    {
+        try
+        {
+            RaycastHit h;
+            bool hit = Physics.Raycast(cam.transform.position, cam.transform.forward, out h, 6f, ~0, QueryTriggerInteraction.Ignore);
+            string near = "-";
+            float nd = 1e9f;
+            string nearName = "-";
+            if (nearOnes != null)
+                for (int i = 0; i < nearOnes.Length; i++)
+                {
+                    var r = nearOnes[i];
+                    if (r == null) continue;
+                    float d = Vector3.Distance(r.bounds.center, cam.transform.position);
+                    if (d < nd) { nd = d; nearName = r.name; }
+                }
+            if (nearOnes != null && nd < 1e8f) near = nearName + " " + nd.ToString("F2") + " m";
+            Debug.Log("CUTCAP: lens " + frame + " cam " + cam.transform.position.ToString("F2")
+                + " fwd " + cam.transform.forward.ToString("F2")
+                + " | 6 m ray " + (hit ? (h.distance.ToString("F2") + " m " + h.collider.name) : "nothing")
+                + " | nearest of the near set " + near);
+        }
+        catch (Exception e) { Debug.LogWarning("CUTCAP: lens log failed " + One(e)); }
+    }
+
+    static int routeIdx;
+
+    // THE MAP HAS A ROUTE AND THE FILM WAS NOT WALKING IT. Ostervik is a station, not a street: the
+    // pavilion at z = 88, the stairs down at z = 47, the ticket hall, the platform, the service level.
+    // StoryMapBuilder.CaptureRoute() is that path, written by the map itself, and a body walking
+    // straight down -Z from the spawn hits the stairwell and stops there - which is the seven second
+    // stall and the teleport to x = -47 the last take shows. So the capture steers: each frame the body
+    // is turned to face the next route point, the game walks him forward at the pace the sequence asks
+    // for, and the camera keeps his eyes. FpsGame.CapLook is the game's own capture-only look setter.
+    static void SteerRoute(FpsGame game, int frame)
+    {
+        try
+        {
+            var route = StoryMapBuilder.CaptureRoute();
+            if (route == null || route.Count == 0) return;
+            Vector3 p = game.CapPlayerPos;
+            while (routeIdx < route.Count - 1)
+            {
+                Vector3 a = route[routeIdx];
+                float flat = Mathf.Sqrt((a.x - p.x) * (a.x - p.x) + (a.z - p.z) * (a.z - p.z));
+                if (flat > 2.5f) break;
+                routeIdx++;
+            }
+            Vector3 t = route[Mathf.Min(routeIdx, route.Count - 1)];
+            float dx = t.x - p.x, dz = t.z - p.z;
+            if (Mathf.Abs(dx) + Mathf.Abs(dz) > 0.05f)
+                game.CapLook(Mathf.Atan2(dx, dz) * Mathf.Rad2Deg, 0f);
+            if (frame % 60 == 0)
+                Debug.Log("CUTCAP: route " + routeIdx + " of " + route.Count + " target " + t.ToString("F1")
+                    + " body " + p.ToString("F1") + " yaw " + game.CapYaw.ToString("F0"));
+        }
+        catch (Exception e) { Debug.LogWarning("CUTCAP: steer failed " + One(e)); }
     }
 }
