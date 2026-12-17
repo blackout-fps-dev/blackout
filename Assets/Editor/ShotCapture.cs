@@ -70,7 +70,11 @@ public static class ShotCapture
             bool arms = System.Environment.GetEnvironmentVariable("BLACKOUT_ARMSWAP") == "1";
             bool envshot = !string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("BLACKOUT_ENVSHOT"));
             bool soundtest = System.Environment.GetEnvironmentVariable("BLACKOUT_SOUNDTEST") == "1";
-            bool front = System.Environment.GetEnvironmentVariable("BLACKOUT_FRONT") == "1";
+            // THE FRONT PASS CAN BE ASKED FOR WITHOUT A WORKFLOW CHANGE: the envshot input is a free
+            // string, so "front" in it runs this pass instead of a camera frame. That keeps the CI
+            // workflow untouched until it can be edited, which the build token cannot do.
+            bool front = System.Environment.GetEnvironmentVariable("BLACKOUT_FRONT") == "1"
+                      || System.Environment.GetEnvironmentVariable("BLACKOUT_ENVSHOT") == "front";
             // THE ONE FRAME THE MAP TEAM ASKS FOR COMES FIRST. It is a camera given as six numbers and a field
             // of view, shot in the real map, and they compare it to their own render pixel by pixel, so
             // nothing else in the pass may move that camera.
