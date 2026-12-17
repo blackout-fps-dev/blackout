@@ -1047,6 +1047,22 @@ public class AcrViewmodel : MonoBehaviour
         }
         b = rs[0].bounds;
         foreach (var r in rs) b.Encapsulate(r.bounds);
+        // THE CLOSED LOOP. AkmFit trusts the bounds it measures at scale one, and the capture proved those
+        // bounds lie: the fit asked for a 0.88 m rifle and produced an AKM_model on layer 30 with a lossy
+        // scale of 53.70 and world bounds 33.76 m, which is the black mass filling every frame. Whatever the
+        // first measurement got wrong, the rifle's length is measurable AFTER the scale is applied, so it is
+        // measured again here and corrected once if the answer is not a rifle.
+        float after = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
+        if (after > 0.001f && (after > 1.4f || after < 0.45f))
+        {
+            float k2 = targetLength / after;
+            akmRoot.localScale *= k2;
+            b = rs[0].bounds;
+            foreach (var r in rs) b.Encapsulate(r.bounds);
+            Debug.Log("SHOTS: akm rescale was " + after.ToString("F2") + " m, corrected by " + k2.ToString("F4")
+                      + " to " + Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z)).ToString("F2") + " m, scale now "
+                      + akmRoot.localScale.x.ToString("F3"));
+        }
         Vector3 c = VmCamera != null ? VmCamera.transform.InverseTransformPoint(b.center) : Vector3.zero;
         BuildSightAnchor();
         AkmReport = "akm fit: target " + targetLength.ToString("F2") + " scale " + k.ToString("F5")
