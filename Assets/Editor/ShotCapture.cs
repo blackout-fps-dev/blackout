@@ -1044,6 +1044,9 @@ public static class ShotCapture
             foreach (var f in Frames(6)) yield return null;
             Debug.Log("SHOTS: time of day " + (hours[i] ? "NIGHT" : "DAY") + " from " + pos.ToString("F1")
                       + " yaw " + yaw.ToString("F0") + " pitch " + pitch.ToString("F0") + ", map " + Level.Name);
+            // what is under the crosshair in each hour, with its material and its texture: the frame that
+            // looked like a white wedge has to be answered with the face that is drawn there, not a guess
+            WhoIsDrawn(cam);
             ChromaReport(cam);
             try
             {
