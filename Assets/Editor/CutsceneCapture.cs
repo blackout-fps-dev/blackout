@@ -140,19 +140,28 @@ public static class CutsceneCapture
     static IEnumerator Sequence()
     {
         int n = 0;
+        double playFrom = EditorApplication.timeSinceStartup;
         while (!Application.isPlaying)
         {
             n++;
-            if (n > 1500) { Debug.LogWarning("CUTCAP: play mode never started"); yield break; }
+            if (EditorApplication.timeSinceStartup - playFrom > 180.0) { Debug.LogWarning("CUTCAP: play mode never started"); yield break; }
             yield return null;
         }
         Debug.Log("CUTCAP: play mode is running");
 
+        // A COUNT OF EDITOR TICKS IS NOT A COUNT OF FRAMES: under software GL the editor can tick
+        // thousands of times between two rendered frames, so a frame budget expires while the game is
+        // still booting. This waits on the clock instead.
         n = 0;
+        double bootFrom = EditorApplication.timeSinceStartup;
         while (!FpsGame.Ready)
         {
             n++;
-            if (n > 9000) { Debug.LogWarning("CUTCAP: the game never finished booting, frames=" + Time.frameCount); yield break; }
+            if (EditorApplication.timeSinceStartup - bootFrom > 480.0)
+            {
+                Debug.LogWarning("CUTCAP: the game never finished booting after 8 min, frames=" + Time.frameCount);
+                yield break;
+            }
             yield return null;
         }
         // a domain reload empties the field above; the game object itself is still in the scene
