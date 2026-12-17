@@ -14,6 +14,7 @@ public partial class FpsGame
     static Texture2D mmAbove, mmUnder;
     static float mmX0, mmZ0, mmX1, mmZ1;
     static int mmBakedFor = -1;
+    static int mmBakedStyle = -1;
 
     // interiors: one picture per floor, each with its own bounds
     const int MMFloors = 4;
@@ -23,21 +24,24 @@ public partial class FpsGame
     static int mmFloorCount = 1;
     static readonly List<MapRect> mmScratch = new List<MapRect>();
 
-    // the palette the whole HUD uses for the map, so the minimap and the full map agree
-    static readonly Color32 MMC_Ground = new Color32(24, 23, 20, 255);      // dusty dark
-    static readonly Color32 MMC_Street = new Color32(86, 81, 70, 255);      // paved alley
-    static readonly Color32 MMC_Block = new Color32(104, 96, 80, 255);      // building mass
-    static readonly Color32 MMC_Hall = new Color32(86, 80, 66, 255);        // covered hall / room
-    static readonly Color32 MMC_Pass = new Color32(120, 112, 92, 255);      // passage, stairs
-    static readonly Color32 MMC_Track = new Color32(58, 52, 44, 255);       // tracks
-    static readonly Color32 MMC_Plaza = new Color32(63, 59, 50, 255);       // open plaza
-    static readonly Color32 MMC_Shop = new Color32(196, 176, 120, 255);     // a shop you can walk into
-    static readonly Color32 MMC_Roof = new Color32(146, 126, 96, 255);      // the roof, in the sun
-    static readonly Color32 MMC_Edge = new Color32(20, 19, 16, 255);        // the line round a room
-    static readonly Color32 MMC_Water = new Color32(33, 69, 90, 255);       // the sea
+    // The map palette, read from the HUD style. Each entry keeps the brightness it had in the old earth
+    // palette and takes its colour from the style's ink, so the picture keeps its structure and still
+    // belongs to the style the player picked. Properties, not fields, because they are read at bake time
+    // and the style can change between one match and the next.
+    static Color32 MMC_Ground { get { return HudPalette.MapTone(0.09f); } }   // dusty dark
+    static Color32 MMC_Street { get { return HudPalette.MapTone(0.32f); } }   // paved alley
+    static Color32 MMC_Block { get { return HudPalette.MapTone(0.38f); } }    // building mass
+    static Color32 MMC_Hall { get { return HudPalette.MapTone(0.31f); } }     // covered hall / room
+    static Color32 MMC_Pass { get { return HudPalette.MapTone(0.44f); } }     // passage, stairs
+    static Color32 MMC_Track { get { return HudPalette.MapTone(0.20f); } }    // tracks
+    static Color32 MMC_Plaza { get { return HudPalette.MapTone(0.23f); } }    // open plaza
+    static Color32 MMC_Shop { get { return HudPalette.MapTone(0.71f); } }     // a shop you can walk into
+    static Color32 MMC_Roof { get { return HudPalette.MapTone(0.51f); } }     // the roof, in the sun
+    static Color32 MMC_Edge { get { return HudPalette.MapTone(0.075f); } }    // the line round a room
+    static Color32 MMC_Water { get { return HudPalette.MapWater; } }          // the sea
     // one quiet tone for the stalls. Six saturated colours picked per pixel by a hash painted the whole
     // map as coloured stripes and buried the streets and the blocks under them.
-    static readonly Color32 MMC_Stall = new Color32(112, 98, 78, 255);   // a kiosk, a step above the street
+    static Color32 MMC_Stall { get { return HudPalette.MapTone(0.40f); } }    // a kiosk, a step above the street
 
     // Bake the map into a texture once. Called when a level is built; also called lazily from the
     // draw path, so a map added later without wiring anything still gets a minimap.
@@ -82,10 +86,10 @@ public partial class FpsGame
                 mmFloorTex[f] = BakeOne(mmScratch, false, fw, fh, a, c, b, d, MMC_Ground, true);
             }
             mmAbove = mmFloorTex[0];
-            if (mmAbove != null) { mmBakedFor = Level.Index; return; }
+            if (mmAbove != null) { mmBakedFor = Level.Index; mmBakedStyle = FpsSettings.hudStyle; return; }
         }
         mmAbove = BakeOne(rects, false, w, h, mmX0, mmZ0, mmX1, mmZ1, MMC_Ground);
-        mmBakedFor = Level.Index;
+        mmBakedFor = Level.Index; mmBakedStyle = FpsSettings.hudStyle;
     }
 
     static Texture2D BakeOne(List<MapRect> rects, bool wantUnder, int w, int h,
@@ -176,7 +180,7 @@ public partial class FpsGame
 
     void EnsureMiniMap()
     {
-        if (mmAbove != null && mmBakedFor == Level.Index) return;
+        if (mmAbove != null && mmBakedFor == Level.Index && mmBakedStyle == FpsSettings.hudStyle) return;
         BakeMiniMap();
         // The minimap slot drew an empty themed frame for a whole build and nothing in the log said why.
         // One line per bake names what came out of it.
@@ -227,25 +231,25 @@ public partial class FpsGame
     // names the floor and points north, so a missing map is visible as a missing map.
     void NoMap(Rect r)
     {
-        RBox(r, new Color(0.05f, 0.05f, 0.06f, 0.92f), 8);
+        RBox(r, HudPalette.Alpha(HudPalette.MapPanel, 0.92f), 8);
         // THE LINES AND THE ARROW DO NOT SHARE A ROW ANY MORE. The arrow disc sat at 70% of the height and
         // covered the name and NORTH under it, which is the purple circle over the labels in his frame.
-        Txt(new Rect(r.x + 4, r.y + r.height * 0.16f, r.width - 8, FS(0.03f)), "NO MAP", sSmall, FS(0.017f), new Color(1f, 0.45f, 0.35f, 1f), TextAnchor.MiddleCenter);
+        Txt(new Rect(r.x + 4, r.y + r.height * 0.16f, r.width - 8, FS(0.03f)), "NO MAP", sSmall, FS(0.017f), HudPalette.Danger, TextAnchor.MiddleCenter);
         string fl = mmFloorCount > 1
             ? MapKit.FloorAt(cc.transform.position.y).ToString()
             : (Level.Name != null ? Level.Name : "-");
-        Txt(new Rect(r.x + 4, r.y + r.height * 0.34f, r.width - 8, FS(0.03f)), fl, sSmall, FS(0.016f), new Color(0.88f, 0.88f, 0.84f, 0.95f), TextAnchor.MiddleCenter);
-        Txt(new Rect(r.x + 4, r.y + r.height * 0.50f, r.width - 8, FS(0.03f)), "NORTH", sSmall, FS(0.014f), new Color(0.62f, 0.80f, 1f, 0.9f), TextAnchor.MiddleCenter);
+        Txt(new Rect(r.x + 4, r.y + r.height * 0.34f, r.width - 8, FS(0.03f)), fl, sSmall, FS(0.016f), HudPalette.Alpha(HudPalette.Ink, 0.95f), TextAnchor.MiddleCenter);
+        Txt(new Rect(r.x + 4, r.y + r.height * 0.50f, r.width - 8, FS(0.03f)), "NORTH", sSmall, FS(0.014f), HudPalette.Alpha(HudPalette.Ink, 0.7f), TextAnchor.MiddleCenter);
         // the arrow last and lowest, smaller than the text block is wide, so it cannot reach the lines above
         float a = Mathf.Min(r.width, r.height) * 0.055f;
-        Icon(new Rect(r.x + r.width * 0.5f - a, r.y + r.height * 0.80f - a, a * 2f, a * 2f), "arrow", new Color(0.62f, 0.80f, 1f, 0.95f));
+        Icon(new Rect(r.x + r.width * 0.5f - a, r.y + r.height * 0.80f - a, a * 2f, a * 2f), "arrow", HudPalette.Alpha(HudPalette.MapSelf, 0.95f));
     }
 
     // The doors and the room names of the floor he is standing on.
     void FloorMarks(int fl, Rect dst, float bx0, float bz0, float mw, float mh)
     {
         var was = GUI.color;
-        GUI.color = new Color(0.98f, 0.86f, 0.42f, 0.95f);
+        GUI.color = HudPalette.Alpha(HudPalette.MapObjective, 0.95f);
         foreach (var d in MapKit.Doors)
         {
             if ((int)d.y != fl) continue;
@@ -254,7 +258,7 @@ public partial class FpsGame
             GUI.DrawTexture(new Rect(px - 1.5f, py - 1.5f, 3f, 3f), Texture2D.whiteTexture);
         }
         GUI.color = was;
-        var ink = new Color(1f, 1f, 1f, 0.82f);
+        var ink = HudPalette.Alpha(HudPalette.Ink, 0.82f);
         foreach (var m in Level.Map)
         {
             if (m.floor != fl || m.label == null || m.kind == 0) continue;
@@ -271,10 +275,10 @@ public partial class FpsGame
     // The old HUD's slot: same picture, plain panel.
     void DrawMiniMap(Rect r)
     {
-        RBox(r, new Color(0.02f, 0.03f, 0.05f, 0.72f), 10);
-        DrawMiniMapCore(r, new Color(0.47f, 0.86f, 0.55f));
+        RBox(r, HudPalette.MapPanel, 10);
+        DrawMiniMapCore(r, HudPalette.MapFriend);
         MiniMapBlips(r);
-        Txt(new Rect(r.x + 6, r.y + 2, r.width - 12, FS(0.03f)), Level.Name, sSmall, FS(0.020f), new Color(1, 1, 1, 0.55f), TextAnchor.MiddleLeft);
+        Txt(new Rect(r.x + 6, r.y + 2, r.width - 12, FS(0.03f)), Level.Name, sSmall, FS(0.020f), HudPalette.Alpha(HudPalette.Ink, 0.55f), TextAnchor.MiddleLeft);
         MiniMapFloorName(r);
     }
 
@@ -283,10 +287,10 @@ public partial class FpsGame
     {
         HStyles(); var HT = HudTheme.Cur;
         HPanel(r, HT.mapBg, 10f);
-        DrawMiniMapCore(r, new Color(0.47f, 0.86f, 0.55f));
+        DrawMiniMapCore(r, HudPalette.MapFriend);
         MiniMapBlips(r);
         HFrame(r, 10f);
-        Txt(new Rect(r.x + 6, r.y + 2, r.width - 12, FS(0.03f)), Level.Name, hSmall, FS(0.020f), new Color(1, 1, 1, 0.55f), TextAnchor.MiddleLeft);
+        Txt(new Rect(r.x + 6, r.y + 2, r.width - 12, FS(0.03f)), Level.Name, hSmall, FS(0.020f), HudPalette.Alpha(HudPalette.Ink, 0.55f), TextAnchor.MiddleLeft);
         MiniMapFloorName(r);
     }
 
@@ -296,6 +300,6 @@ public partial class FpsGame
         if (mmFloorCount < 2) return;
         int fl = Mathf.Clamp(MapKit.FloorAt(cc.transform.position.y), 0, mmFloorCount - 1);
         if (fl >= MapKit.FloorName.Count || string.IsNullOrEmpty(MapKit.FloorName[fl])) return;
-        Txt(new Rect(r.x + 6, r.y + 2, r.width - 12, FS(0.03f)), MapKit.FloorName[fl], sSmall, FS(0.014f), new Color(0.85f, 0.85f, 0.8f, 0.6f), TextAnchor.MiddleRight);
+        Txt(new Rect(r.x + 6, r.y + 2, r.width - 12, FS(0.03f)), MapKit.FloorName[fl], sSmall, FS(0.014f), HudPalette.Alpha(HudPalette.Ink, 0.6f), TextAnchor.MiddleRight);
     }
 }

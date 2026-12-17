@@ -38,7 +38,7 @@ public partial class FpsGame
     {
         var st = new GUIStyle(GUI.skin.label) { fontStyle = fs, alignment = TextAnchor.MiddleLeft, wordWrap = false, clipping = TextClipping.Clip, richText = false };
         if (f != null) st.font = f;
-        st.normal.textColor = Color.white;
+        st.normal.textColor = HudPalette.Ink;
         return st;
     }
 
@@ -121,10 +121,11 @@ public partial class FpsGame
     Texture2D scanTex;
     void HScanlines()
     {
+        if (!HudPalette.Scanlines) return;      // the other three styles do not pay for an overlay they never show
         if (scanTex == null)
         {
             scanTex = new Texture2D(1, 4, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Point };
-            scanTex.SetPixels(new[] { new Color(0, 0, 0, 0.22f), new Color(0, 0, 0, 0f), new Color(0, 0, 0, 0f), new Color(0, 0, 0, 0f) });
+            scanTex.SetPixels(new[] { HudPalette.Scanline, new Color(0, 0, 0, 0f), new Color(0, 0, 0, 0f), new Color(0, 0, 0, 0f) });
             scanTex.Apply();
         }
         GUI.DrawTextureWithTexCoords(ScreenRect(), scanTex, new Rect(0, 0, 1f, Screen.height / 4f));
@@ -137,8 +138,8 @@ public partial class FpsGame
     {
         float pw = W * 0.46f, ph = H * 0.225f;
         float x = W * 0.012f, y = H * 0.012f;
-        Fill(new Rect(x, y, pw, ph), new Color(0.06f, 0.06f, 0.07f, 0.78f));
-        Color amber = new Color(1f, 0.72f, 0.25f);
+        Fill(new Rect(x, y, pw, ph), HudPalette.Alpha(HudPalette.PerfPanel, 0.78f));
+        Color amber = HudPalette.PerfText;
         float lh = ph / 8f;
         int fs = FS(0.020f);
         Txt(new Rect(x + W * 0.012f, y + lh * 0.2f, pw, lh), Mathf.RoundToInt(PerfOverlay.Fps) + " FPS", hSmall, fs, amber, TextAnchor.MiddleLeft);
@@ -146,9 +147,9 @@ public partial class FpsGame
         Txt(new Rect(x + W * 0.012f, y + lh * 2.2f, pw, lh), "mem " + PerfOverlay.MemMb + " MB", hSmall, fs, amber, TextAnchor.MiddleLeft);
         Txt(new Rect(x + W * 0.012f, y + lh * 3.2f, pw, lh), "heap " + PerfOverlay.HeapMb + " MB", hSmall, fs, amber, TextAnchor.MiddleLeft);
         Txt(new Rect(x + W * 0.012f, y + lh * 4.2f, pw, lh), "dc " + DrawCalls + "  tri " + PerfOverlay.Triangles, hSmall, fs, amber, TextAnchor.MiddleLeft);
-        Txt(new Rect(x + W * 0.012f, y + lh * 5.2f, pw, lh), PerfOverlay.LoadName, hSmall, fs, new Color(0.75f, 1f, 0.8f), TextAnchor.MiddleLeft);
+        Txt(new Rect(x + W * 0.012f, y + lh * 5.2f, pw, lh), PerfOverlay.LoadName, hSmall, fs, HudPalette.Ink, TextAnchor.MiddleLeft);
         Txt(new Rect(x + W * 0.012f, y + lh * 6.2f, pw, lh), handsRig != null ? handsRig.PerfLine : "hands: none", hSmall, fs, amber, TextAnchor.MiddleLeft);
-        Txt(new Rect(x + W * 0.012f, y + lh * 7.2f, pw * 1.6f, lh), PerfOverlay.Extra, hSmall, fs, new Color(0.7f, 0.9f, 1f), TextAnchor.MiddleLeft);
+        Txt(new Rect(x + W * 0.012f, y + lh * 7.2f, pw * 1.6f, lh), PerfOverlay.Extra, hSmall, fs, HudPalette.Alpha(HudPalette.Ink, 0.75f), TextAnchor.MiddleLeft);
     }
 
     // The viewmodel readout, under the perf box: the rig state, the material the arms and the rifle really
@@ -218,11 +219,11 @@ public partial class FpsGame
         float pw = W * 0.94f;
         float x = W * 0.012f;
         float y = H * 0.012f + H * 0.20f + H * 0.010f;
-        Fill(new Rect(x, y, pw, lh * lines.Count + H * 0.008f), new Color(0.06f, 0.06f, 0.07f, 0.80f));
+        Fill(new Rect(x, y, pw, lh * lines.Count + H * 0.008f), HudPalette.Alpha(HudPalette.PerfPanel, 0.80f));
         int fs = FS(0.0145f);
         for (int i = 0; i < lines.Count; i++)
         {
-            Color c = i <= 2 ? new Color(1f, 0.72f, 0.25f) : new Color(0.75f, 1f, 0.8f);
+            Color c = i <= 2 ? HudPalette.PerfText : HudPalette.Ink;
             Txt(new Rect(x + W * 0.010f, y + H * 0.004f + lh * i, pw, lh), lines[i], hSmall, fs, c, TextAnchor.MiddleLeft);
         }
     }
@@ -293,7 +294,7 @@ public partial class FpsGame
         if (scopeK > 0.01f) DrawScope(W, H, scopeK);
         if (hitMarkerT > 0)
         {
-            Color hm = hitKill ? new Color(1, 0.2f, 0.2f, 1) : Color.white; float a = hitMarkerT / 0.18f; hm.a = a;
+            Color hm = hitKill ? HudPalette.Danger : Color.white; float a = hitMarkerT / 0.18f; hm.a = a;
             var m = GUI.matrix; GUIUtility.RotateAroundPivot(45f, new Vector2(cx, cy));
             float g = H * 0.022f, l = H * 0.018f;
             Fill(new Rect(cx - g - l, cy - th / 2, l, th), hm); Fill(new Rect(cx + g, cy - th / 2, l, th), hm);
@@ -320,7 +321,7 @@ public partial class FpsGame
         {
             if (vigTex == null) vigTex = MakeVignette();
             float fhA = Mathf.Clamp01(hurtT / 0.35f) * (FpsSettings.vignette ? 0.45f : 0.22f);
-            var fhO = GUI.color; GUI.color = new Color(1f, 0.10f, 0.08f, fhA);
+            var fhO = GUI.color; GUI.color = HudPalette.Alpha(HudPalette.DamageStrong, fhA);
             GUI.DrawTexture(ScreenRect(), vigTex); GUI.color = fhO;
         }
 
@@ -331,7 +332,7 @@ public partial class FpsGame
             float pl = 0.55f + 0.45f * Mathf.Sin(Time.time * (2.2f + lowv * 3.5f));
             float al = lowv * (0.28f + 0.32f * pl);
             if (vigTex == null) vigTex = MakeVignette();
-            var o3 = GUI.color; GUI.color = new Color(1f, 0.14f, 0.12f, al);
+            var o3 = GUI.color; GUI.color = HudPalette.Alpha(HudPalette.DamageLight, al);
             GUI.DrawTexture(ScreenRect(), vigTex); GUI.color = o3;
         }
 
@@ -350,14 +351,14 @@ public partial class FpsGame
         // bottom-right block: ammo and health together, sitting in the strip under the action
         // buttons so the thumb never covers them, which is where BF4 puts the pair
         float ax2 = W * 0.895f;
-        Txt(new Rect(W * 0.55f, H * 0.843f, W * 0.30f, H * 0.030f), wpns[curW].name, hSmall, FS(0.024f), new Color(1, 1, 1, 0.7f), TextAnchor.MiddleRight);
+        Txt(new Rect(W * 0.55f, H * 0.843f, W * 0.30f, H * 0.030f), wpns[curW].name, hSmall, FS(0.024f), HudPalette.Alpha(HudPalette.Ink, 0.7f), TextAnchor.MiddleRight);
         if (curW == 4) Txt(new Rect(W * 0.55f, H * 0.905f, ax2 - W * 0.55f, H * 0.070f), Loc.T("hud.knife"), hBig, FS(0.048f), HT.ink, TextAnchor.MiddleRight);
         else if (reloadT > 0) Txt(new Rect(W * 0.55f, H * 0.905f, ax2 - W * 0.55f, H * 0.070f), Loc.T("hud.reloading"), hBig, FS(0.048f), HT.hot, TextAnchor.MiddleRight);
         else
         {
             // the loaded rounds read as one number, the reserve as a thin red line beside it
             float apulse = 0.62f + 0.38f * Mathf.Sin(Time.time * 9f);
-            Color acol = ammo <= LowAmmo() ? new Color(1f, 0.32f, 0.24f, apulse) : HT.ink;
+            Color acol = ammo <= LowAmmo() ? HudPalette.Alpha(HudPalette.LowAmmo, apulse) : HT.ink;
             Txt(new Rect(W * 0.735f, H * 0.898f, W * 0.160f, H * 0.078f), ammo.ToString(), hBig, FS(0.068f), acol, TextAnchor.MiddleRight);
             Txt(new Rect(W * 0.900f, H * 0.905f, W * 0.09f, H * 0.050f), "| " + reserve, hMid, FS(0.028f), new Color(HT.hot.r, HT.hot.g, HT.hot.b, 0.9f), TextAnchor.MiddleLeft);
         }
@@ -365,15 +366,15 @@ public partial class FpsGame
         // was. The weapon's own name and the amount, no sentence, so it reads in either language.
         if (pickupT > 0f)
             Txt(new Rect(W * 0.40f, H * 0.792f, W * 0.55f, H * 0.034f), pickupMsg, hSmall, FS(0.024f),
-                new Color(1f, 0.90f, 0.66f, Mathf.Clamp01(pickupT)), TextAnchor.MiddleRight);
+                HudPalette.Alpha(HudPalette.Pickup, Mathf.Clamp01(pickupT)), TextAnchor.MiddleRight);
         // health meter on the ammo's left, its number in the label above the bar
         float hbw = W * 0.115f, hbh = H * 0.013f, hbx = W * 0.615f;
-        Txt(new Rect(hbx, H * 0.862f, hbw, H * 0.026f), Loc.F("hud.health", Mathf.CeilToInt(health)), hSmall, FS(0.018f), new Color(1, 1, 1, 0.6f), TextAnchor.MiddleLeft);
+        Txt(new Rect(hbx, H * 0.862f, hbw, H * 0.026f), Loc.F("hud.health", Mathf.CeilToInt(health)), hSmall, FS(0.018f), HudPalette.Alpha(HudPalette.Ink, 0.6f), TextAnchor.MiddleLeft);
         RBox(new Rect(hbx, H * 0.892f, hbw, hbh), new Color(0, 0, 0, 0.55f), HT.round ? hbh / 2 : 0f);
         HFrame(new Rect(hbx - 2, H * 0.892f - 2, hbw + 4, hbh + 4), 0f);
-        RBox(new Rect(hbx, H * 0.892f, Mathf.Max(hbh, hbw * Mathf.Clamp01(health / 100f)), hbh), health > 35 ? HT.accent : new Color(1f, 0.36f, 0.28f), HT.round ? hbh / 2 : 0f);
-        Icon(new Rect(W * 0.520f, H * 0.882f, H * 0.030f, H * 0.030f), "grenade", grenCount > 0 ? new Color(0.85f, 0.92f, 0.75f) : new Color(1, 1, 1, 0.25f));
-        Txt(new Rect(W * 0.556f, H * 0.877f, W * 0.07f, H * 0.036f), "x" + grenCount, hSmall, FS(0.024f), grenCount > 0 ? Color.white : new Color(1, 1, 1, 0.35f), TextAnchor.MiddleLeft);
+        RBox(new Rect(hbx, H * 0.892f, Mathf.Max(hbh, hbw * Mathf.Clamp01(health / 100f)), hbh), health > 35 ? HT.accent : HudPalette.Bad, HT.round ? hbh / 2 : 0f);
+        Icon(new Rect(W * 0.520f, H * 0.882f, H * 0.030f, H * 0.030f), "grenade", grenCount > 0 ? HudPalette.Ink : HudPalette.Alpha(HudPalette.Ink, 0.25f));
+        Txt(new Rect(W * 0.556f, H * 0.877f, W * 0.07f, H * 0.036f), "x" + grenCount, hSmall, FS(0.024f), grenCount > 0 ? HudPalette.Ink : HudPalette.Alpha(HudPalette.Ink, 0.35f), TextAnchor.MiddleLeft);
 
         // squad score
         int a0 = Alive(TeamPlayer), a1 = Alive(TeamRival);
@@ -382,9 +383,9 @@ public partial class FpsGame
         Fill(new Rect(tx0 + 10, ty0 + th0 - Mathf.Max(2f, H * 0.0035f), tw * 0.5f - hgap - 20, Mathf.Max(2f, H * 0.0035f)), HT.hot);
         HPanel(new Rect(tx0 + tw * 0.5f + hgap, ty0, tw * 0.5f - hgap, th0), HT.panel, th0 * 0.16f);
         Txt(new Rect(tx0, ty0, tw * 0.5f - hgap, th0 * 0.62f), Loc.F("hud.metro", teamKills[TeamPlayer]), hBig, FS(0.040f), Color.white, TextAnchor.MiddleCenter);
-        Txt(new Rect(tx0, ty0 + th0 * 0.58f, tw * 0.5f - hgap, th0 * 0.40f), a0 + " / " + AllyCount + " ALIVE", hSmall, FS(0.019f), new Color(1, 1, 1, 0.75f), TextAnchor.MiddleCenter);
+        Txt(new Rect(tx0, ty0 + th0 * 0.58f, tw * 0.5f - hgap, th0 * 0.40f), a0 + " / " + AllyCount + " ALIVE", hSmall, FS(0.019f), HudPalette.Alpha(HudPalette.Ink, 0.75f), TextAnchor.MiddleCenter);
         Txt(new Rect(tx0 + tw * 0.5f + hgap, ty0, tw * 0.5f - hgap, th0 * 0.62f), Loc.F("hud.street", teamKills[TeamRival]), hBig, FS(0.040f), Color.white, TextAnchor.MiddleCenter);
-        Txt(new Rect(tx0 + tw * 0.5f + hgap, ty0 + th0 * 0.58f, tw * 0.5f - hgap, th0 * 0.40f), a1 + " / " + PerTeam + " ALIVE", hSmall, FS(0.019f), new Color(1, 1, 1, 0.75f), TextAnchor.MiddleCenter);
+        Txt(new Rect(tx0 + tw * 0.5f + hgap, ty0 + th0 * 0.58f, tw * 0.5f - hgap, th0 * 0.40f), a1 + " / " + PerTeam + " ALIVE", hSmall, FS(0.019f), HudPalette.Alpha(HudPalette.Ink, 0.75f), TextAnchor.MiddleCenter);
 
         HFrame(new Rect(tx0, ty0, tw * 0.5f - hgap, th0), th0 * 0.16f); HFrame(new Rect(tx0 + tw * 0.5f + hgap, ty0, tw * 0.5f - hgap, th0), th0 * 0.16f);
 
@@ -392,18 +393,18 @@ public partial class FpsGame
         DrawKillFeed(W, H);
 
         // stamina, low centre: the left column belongs to the stick and the minimap block
-        if (stamina < 0.999f) { float sw = W * 0.13f; Fill(new Rect(W * 0.30f, H * 0.955f, sw, H * 0.008f), new Color(1, 1, 1, 0.15f)); Fill(new Rect(W * 0.30f, H * 0.955f, sw * stamina, H * 0.008f), staminaLock ? new Color(1, 0.4f, 0.3f) : HT.accent); }
+        if (stamina < 0.999f) { float sw = W * 0.13f; Fill(new Rect(W * 0.30f, H * 0.955f, sw, H * 0.008f), HudPalette.Alpha(HudPalette.Ink, 0.15f)); Fill(new Rect(W * 0.30f, H * 0.955f, sw * stamina, H * 0.008f), staminaLock ? HudPalette.Bad : HT.accent); }
 
         // minimap block, bottom left: the objective, the compass and the map, which is how BF4
         // keeps them, and it leaves the top left free for the match text
         float mmS = H * 0.22f, mmX = W * 0.025f, mmY = H * 0.985f - mmS;
         Txt(new Rect(mmX, mmY - H * 0.112f, mmS * 2.6f, H * 0.026f), Loc.T("hud.objective"), hSmall, FS(0.019f), HT.hot, TextAnchor.MiddleLeft);
-        Txt(new Rect(mmX, mmY - H * 0.088f, mmS * 2.6f, H * 0.026f), HudObjectiveLine(), hSmall, FS(0.019f), new Color(1, 1, 1, 0.6f), TextAnchor.MiddleLeft);
+        Txt(new Rect(mmX, mmY - H * 0.088f, mmS * 2.6f, H * 0.026f), HudObjectiveLine(), hSmall, FS(0.019f), HudPalette.Alpha(HudPalette.Ink, 0.6f), TextAnchor.MiddleLeft);
         // the district's second number: the building is the thing that can be lost, so it is on the
         // hud next to the wave count rather than hidden in a menu
         if (matchMode == Mode.District)
             Txt(new Rect(mmX, mmY - H * 0.114f, mmS * 2.6f, H * 0.026f), "العمارة " + Mathf.RoundToInt(buildingHp) + "%  |  موجة " + Mathf.Min(objWaves + 1, DistrictWaves) + "/" + DistrictWaves + (decisionTag.Length > 0 ? "  |  " + decisionTag : ""), hSmall, FS(0.019f),
-                buildingHp > 40f ? new Color(0.6f, 1f, 0.6f, 0.7f) : new Color(1f, 0.55f, 0.4f, 0.9f), TextAnchor.MiddleLeft);
+                buildingHp > 40f ? HudPalette.Alpha(HudPalette.Good, 0.7f) : HudPalette.Alpha(HudPalette.Bad, 0.9f), TextAnchor.MiddleLeft);
         CompassThemed(new Rect(mmX, mmY - H * 0.040f, mmS, H * 0.028f));
         DrawMiniMapThemed(new Rect(mmX, mmY, mmS, mmS));
 
@@ -443,7 +444,7 @@ public partial class FpsGame
                 Txt(new Rect(W * 0.35f, H * 0.950f, W * 0.30f, H * 0.035f), Mathf.RoundToInt(avgFps) + " FPS  |  cap " + cap + "  |  low " + Mathf.RoundToInt(lowFps) + "  |  dc " + DrawCalls, hSmall, FS(0.022f), ok ? new Color(0.5f, 1f, 0.55f) : new Color(1f, 0.75f, 0.3f), TextAnchor.MiddleCenter);
             if (DevHud && holdWarn.Length > 0) Txt(new Rect(W * 0.2f, H * 0.115f, W * 0.6f, H * 0.04f), holdWarn, hSmall, FS(0.024f), new Color(1f, 0.75f, 0.3f), TextAnchor.MiddleCenter);
         }
-        if (DevHud) Txt(new Rect(W * 0.012f, H * 0.008f, W * 0.6f, H * 0.03f), Version, hSmall, FS(0.02f), new Color(1, 1, 1, 0.35f), TextAnchor.MiddleLeft);
+        if (DevHud) Txt(new Rect(W * 0.012f, H * 0.008f, W * 0.6f, H * 0.03f), Version, hSmall, FS(0.02f), HudPalette.Alpha(HudPalette.Ink, 0.35f), TextAnchor.MiddleLeft);
 
         DrawTouchControlsThemed();
         PerfOverlay.Sample(Time.unscaledDeltaTime);
@@ -455,7 +456,7 @@ public partial class FpsGame
         if (dead)
         {
             Dim(0.6f);
-            Txt(new Rect(0, H * 0.4f, W, H * 0.2f), Loc.T("hud.died"), hBig, FS(0.12f), new Color(1, 0.35f, 0.3f), TextAnchor.MiddleCenter);
+            Txt(new Rect(0, H * 0.4f, W, H * 0.2f), Loc.T("hud.died"), hBig, FS(0.12f), HudPalette.Danger, TextAnchor.MiddleCenter);
         }
     }
 
@@ -472,8 +473,8 @@ public partial class FpsGame
             if (Mathf.Abs(dd) > span * 0.5f) continue;
             float x = r.x + r.width * 0.5f + (dd / span) * r.width;
             bool card = deg % 90 == 0;
-            Fill(new Rect(x, r.yMax - r.height * (card ? 0.34f : 0.20f), Mathf.Max(1f, r.width * 0.004f), r.height * (card ? 0.32f : 0.18f)), new Color(1, 1, 1, card ? 0.55f : 0.3f));
-            if (card) Txt(new Rect(x - r.width * 0.09f, r.y, r.width * 0.18f, r.height * 0.72f), names[deg / 90], hSmall, FS(0.019f), new Color(1, 1, 1, 0.9f), TextAnchor.MiddleCenter);
+            Fill(new Rect(x, r.yMax - r.height * (card ? 0.34f : 0.20f), Mathf.Max(1f, r.width * 0.004f), r.height * (card ? 0.32f : 0.18f)), HudPalette.Alpha(HudPalette.Ink, card ? 0.55f : 0.3f));
+            if (card) Txt(new Rect(x - r.width * 0.09f, r.y, r.width * 0.18f, r.height * 0.72f), names[deg / 90], hSmall, FS(0.019f), HudPalette.Alpha(HudPalette.Ink, 0.9f), TextAnchor.MiddleCenter);
         }
         Fill(new Rect(r.x + r.width * 0.5f - Mathf.Max(1f, r.width * 0.003f), r.y, Mathf.Max(2f, r.width * 0.006f), r.height), HT.accent);
     }
