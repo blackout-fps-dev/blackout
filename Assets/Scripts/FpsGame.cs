@@ -802,7 +802,9 @@ public partial class FpsGame : MonoBehaviour
         {
             var c = cam != null ? cam.GetComponent<Camera>() : null;
             if (c == null) { Debug.Log("SHOTS: draw dump has no camera"); return; }
-            var all = Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None);
+            // UnityEngine.Object, not Object: this file imports System, so a bare Object is ambiguous
+            // between UnityEngine.Object and object - the exact error that failed run 49985848585.
+            var all = UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None);
             var hits = new List<Renderer>();
             foreach (var r in all)
             {
