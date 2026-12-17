@@ -266,7 +266,10 @@ public static class CutsceneCapture
                     }
                     else stalled = 0;
                     lastPos = p;
-                    Debug.Log("CUTCAP: frame " + written + " position " + p.ToString("F1") + " stalled " + stalled + " s");
+                    Debug.Log("CUTCAP: frame " + written + " position " + p.ToString("F1") + " stalled " + stalled
+                        + " s, walk pace " + WalkDirector.SpeedTarget.ToString("F2")
+                        + " m/s, control return " + WalkDirector.ControlReturn.ToString("F2")
+                        + ", walk running " + WalkDirector.IsPlaying);
                 }
                 if (written % 30 == 0)
                 {
