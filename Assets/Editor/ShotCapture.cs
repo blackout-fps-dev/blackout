@@ -2060,7 +2060,8 @@ public static class ShotCapture
             Debug.Log("SHOTS: skvm build " + built + " :: " + vm.Report);
         }
         catch (System.Exception e) { Debug.LogWarning("SHOTS: skvm build failed " + One(e)); }
-        foreach (var f in Frames(40)) yield return null;
+        // enough ticks for his weight blend to reach one before the still is taken
+        foreach (var f in Frames(120)) yield return null;
 
         if (vm != null)
         {

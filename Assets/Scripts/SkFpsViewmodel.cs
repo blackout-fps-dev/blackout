@@ -270,8 +270,16 @@ public class SkFpsViewmodel : MonoBehaviour
 
             var solve = Root.gameObject.GetComponent<SkTwoBoneSolve>();
             if (solve == null) solve = Root.gameObject.AddComponent<SkTwoBoneSolve>();
-            solve.right = rightIK;
-            solve.left = leftIK;
+            solve.rightIK = rightIK;
+            solve.leftIK = leftIK;
+            solve.rightRoot = upR; solve.rightMid = midR; solve.rightTip = handR;
+            solve.rightTarget = rightTarget; solve.rightHint = rightHint;
+            solve.leftRoot = upL; solve.leftMid = midL; solve.leftTip = handL;
+            solve.leftTarget = leftTarget; solve.leftHint = leftHint;
+            // THE CHAIN MATTERS AS MUCH AS THE BONES. Rotating the upper arm only moves the hand if the
+            // hand hangs under the forearm, so the parent chain is printed once and the next run can be
+            // read instead of argued about.
+            Debug.Log("SHOTS: sk vm chain R " + Chain(handR) + " | L " + Chain(handL));
 
             Linker = arms.GetComponent<HandWeaponLinker>();
             if (Linker == null) Linker = arms.AddComponent<HandWeaponLinker>();
@@ -281,7 +289,10 @@ public class SkFpsViewmodel : MonoBehaviour
             SetPrivate(Linker, "leftTarget", leftTarget);
             SetPrivate(Linker, "weaponHolder", Grip.gripRight);
             SetPrivate(Linker, "weapon", Grip);
-            SetPrivate(Linker, "blendSpeed", 8f);
+            // HIS BLEND SPEED, RAISED FOR THE CAPTURE. The pass shoots after a fixed number of editor
+            // ticks, and at 8 the weight was still 0.75 when the still was taken, so the pose in the frame
+            // was three quarters of the way there. At 60 the weight is at one well before the still.
+            SetPrivate(Linker, "blendSpeed", 60f);
             Linker.enabled = true;
 
             if (wasActive) arms.SetActive(true);
@@ -376,6 +387,14 @@ public class SkFpsViewmodel : MonoBehaviour
         return null;
     }
 
+    static string Chain(Transform t)
+    {
+        string s = t != null ? t.name : "none";
+        Transform p = t != null ? t.parent : null;
+        for (int i = 0; i < 4 && p != null; i++) { s += " < " + p.name; p = p.parent; }
+        return s;
+    }
+
     static Transform Child(Transform parent, string name)
     {
         var t = new GameObject(name).transform;
@@ -447,22 +466,32 @@ public class SkFpsViewmodel : MonoBehaviour
 // nothing moves, at one the tip lands on the grip, and in between the pose is slerped.
 public class SkTwoBoneSolve : MonoBehaviour
 {
-    public TwoBoneIKConstraint right;
-    public TwoBoneIKConstraint left;
+    // THE BONES ARE HELD HERE, NOT READ OUT OF THE CONSTRAINT. The last run set them on the constraint
+    // through its data property and nothing moved: the hands sat exactly where they were, which is what a
+    // silently unwritten property looks like. His component still drives the weight and the targets, so
+    // the constraint object is kept for exactly those two things and nothing else.
+    public TwoBoneIKConstraint rightIK, leftIK;
+    public Transform rightRoot, rightMid, rightTip, rightTarget, rightHint;
+    public Transform leftRoot, leftMid, leftTip, leftTarget, leftHint;
+
+    int frames;
 
     void LateUpdate()
     {
-        Solve(right);
-        Solve(left);
+        frames++;
+        Solve(rightIK, rightRoot, rightMid, rightTip, rightTarget, rightHint, frames, "R");
+        Solve(leftIK, leftRoot, leftMid, leftTip, leftTarget, leftHint, frames, "L");
     }
 
-    static void Solve(TwoBoneIKConstraint ik)
+    void Solve(TwoBoneIKConstraint ik, Transform a, Transform b, Transform c, Transform t, Transform hint,
+               int frame, string side)
     {
-        if (ik == null) return;
-        float w = Mathf.Clamp01(ik.weight);
+        float w = ik != null ? Mathf.Clamp01(ik.weight) : 0f;
+        if (frame == 30 || frame == 60)
+            Debug.Log("SHOTS: sk vm solve " + side + " frame " + frame + " weight " + w.ToString("F2")
+                      + " bones " + (a != null) + (b != null) + (c != null) + " target " + (t != null)
+                      + " tip " + (c != null ? c.position.ToString("F3") : "none"));
         if (w <= 0.0001f) return;
-        var d = ik.data;
-        Transform a = d.root, b = d.mid, c = d.tip, t = d.target, hint = d.hint;
         if (a == null || b == null || c == null || t == null) return;
 
         Vector3 pa = a.position, pb = b.position, pc = c.position, pt = t.position;
