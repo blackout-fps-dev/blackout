@@ -152,7 +152,7 @@ public class AcrViewmodel : MonoBehaviour
     // across the screen. This measures the vector between two mesh centres that cannot be argued with - the
     // silencer minus the body - in world space, against the camera's forward, and projects the same pair onto
     // the screen so the number is pixels of frame width.
-    Transform akmBodyPart, akmSilPart;
+    Renderer akmRifleR;
     bool akmPartsFound;
     float akmDiagAt = -999f;
     // THE HANDS ARE BONES IN THE SAME RIG, SO THEY CAN BE MOVED. The pair is one skinned mesh on one
@@ -346,21 +346,35 @@ public class AcrViewmodel : MonoBehaviour
         }
     }
 
+    static string Norm(string n)
+    {
+        var sb = new System.Text.StringBuilder();
+        foreach (char c in n.ToLowerInvariant())
+            if (char.IsLetterOrDigit(c)) sb.Append(c);
+        return sb.ToString();
+    }
+
+    // THE RIFLE IS ONE DRAWN MESH. The rig has two renderers, AKM_model and ArmModel, so there is no separate
+    // silencer object to read a centre from: the parts are submeshes of one mesh. What can be measured on the
+    // thing that is actually drawn is the mesh's own long axis and its two ends, in world space, which is the
+    // same vector the silencer minus the body would give.
     void FindAkmParts()
     {
         akmPartsFound = false;
         if (akmRoot == null) return;
-        foreach (var mf in akmRoot.GetComponentsInChildren<MeshFilter>(true))
+        foreach (var r in akmRoot.GetComponentsInChildren<Renderer>(true))
         {
-            string n = (mf.sharedMesh != null ? mf.sharedMesh.name : mf.name).ToLowerInvariant();
-            if (mf.GetComponent<Renderer>() == null) continue;
-            if (akmSilPart == null && n.Contains("silenc")) akmSilPart = mf.transform;
-            bool isBody = n.Contains("rifle") && !n.Contains("silenc") && !n.Contains("scope") && !n.Contains("pmag");
-            if (akmBodyPart == null && isBody) akmBodyPart = mf.transform;
+            string nm = Norm(r.name);
+            var smr = r as SkinnedMeshRenderer;
+            string meshName = smr != null && smr.sharedMesh != null ? Norm(smr.sharedMesh.name) : "";
+            var mf = r.GetComponent<MeshFilter>();
+            if (mf != null && mf.sharedMesh != null) meshName = Norm(mf.sharedMesh.name);
+            bool arms = nm.Contains("arm") || meshName.Contains("arms");
+            if (!arms && (nm.Contains("akm") || nm.Contains("rifle") || meshName.Contains("rifle")))
+                akmRifleR = r;
         }
-        akmPartsFound = akmSilPart != null && akmBodyPart != null;
-        if (!akmPartsFound)
-            Debug.Log("SHOTS: akm barrel diag parts missing body=" + (akmBodyPart != null) + " silencer=" + (akmSilPart != null));
+        akmPartsFound = akmRifleR != null;
+        if (!akmPartsFound) Debug.Log("SHOTS: akm barrel diag: no rifle renderer under the rig");
     }
 
     // Ask for one report on the next frame, from a pose that has just been set.
@@ -369,25 +383,57 @@ public class AcrViewmodel : MonoBehaviour
     public string AkmBarrelReport()
     {
         if (!akmPartsFound) FindAkmParts();
-        if (!akmPartsFound || VmCamera == null) return "barrel diag: parts missing";
-        var br = akmBodyPart.GetComponent<Renderer>();
-        var sr = akmSilPart.GetComponent<Renderer>();
-        if (br == null || sr == null) return "barrel diag: no renderer";
-        Vector3 bc = br.bounds.center, sc = sr.bounds.center;
-        Vector3 vec = sc - bc;
-        float len = vec.magnitude;
-        Vector3 dir = len > 1e-6f ? vec / len : Vector3.forward;
+        if (!akmPartsFound || VmCamera == null) return "barrel diag: no rifle mesh";
+        Bounds wb = akmRifleR.bounds;
+        Vector3 size = wb.size;
+        // the long axis, in the renderer's own space, so a rifle held at an angle is measured along itself
+        var smr = akmRifleR as SkinnedMeshRenderer;
+        Vector3 axisLocal = Vector3.up;
+        float meshLen = 0f;
+        if (smr != null && smr.sharedMesh != null)
+        {
+            Vector3 ms = smr.sharedMesh.bounds.size;
+            int ax = ms.x >= ms.y && ms.x >= ms.z ? 0 : (ms.y >= ms.z ? 1 : 2);
+            axisLocal = ax == 0 ? Vector3.right : (ax == 1 ? Vector3.up : Vector3.forward);
+            meshLen = ms[ax];
+        }
+        else
+        {
+            int ax = size.x >= size.y && size.x >= size.z ? 0 : (size.y >= size.z ? 1 : 2);
+            axisLocal = ax == 0 ? Vector3.right : (ax == 1 ? Vector3.up : Vector3.forward);
+            meshLen = size[ax];
+        }
+        Vector3 axisW = akmRifleR.transform.TransformDirection(axisLocal).normalized;
+        float len = meshLen * Mathf.Abs(Vector3.Dot(akmRifleR.transform.lossyScale, axisLocal));
+        if (len < 1e-4f) len = Mathf.Max(size.x, Mathf.Max(size.y, size.z));
+        Vector3 centre = wb.center;
+        // WHICH END IS THE MUZZLE. The trigger hand holds the back of a rifle, so the muzzle is the end farther
+        // from the right hand; with no hand bone found the mesh's own +axis is used and the line says which.
+        float sign = 1f;
+        string signBy = "axis";
+        if (akmHandR != null)
+        {
+            float dPlus = Vector3.Distance(centre + axisW * (len * 0.5f), akmHandR.position);
+            float dMinus = Vector3.Distance(centre - axisW * (len * 0.5f), akmHandR.position);
+            sign = dPlus >= dMinus ? 1f : -1f;
+            signBy = "right hand";
+        }
+        Vector3 muzzle = centre + axisW * (len * 0.5f) * sign;
+        Vector3 stock = centre - axisW * (len * 0.5f) * sign;
+        Vector3 vec = muzzle - stock;
+        Vector3 dir = vec.normalized;
         var cam = VmCamera.transform;
         float ang = Vector3.Angle(dir, cam.forward);
         float sx = Vector3.Dot(dir, cam.right), sy = Vector3.Dot(dir, cam.up);
         float signed = Mathf.Atan2(sx, sy) * Mathf.Rad2Deg;
-        Vector3 pb = VmCamera.WorldToScreenPoint(bc), ps = VmCamera.WorldToScreenPoint(sc);
-        float px = Vector2.Distance(new Vector2(pb.x, pb.y), new Vector2(ps.x, ps.y));
-        float w = Mathf.Max(1f, VmCamera.pixelWidth), h = Mathf.Max(1f, VmCamera.pixelHeight);
-        Debug.Log("SHOTS: akm barrel diag vec " + vec.ToString("F3") + " len " + len.ToString("F2")
+        Vector3 pm = VmCamera.WorldToScreenPoint(muzzle), pst = VmCamera.WorldToScreenPoint(stock);
+        float px = Vector2.Distance(new Vector2(pm.x, pm.y), new Vector2(pst.x, pst.y));
+        float w = Mathf.Max(1f, VmCamera.pixelWidth);
+        Debug.Log("SHOTS: akm barrel diag muzzle " + muzzle.ToString("F2") + " stock " + stock.ToString("F2")
+                  + " vec " + vec.ToString("F3") + " len " + len.ToString("F2") + " by " + signBy
                   + " camFwd " + cam.forward.ToString("F3")
                   + " angle " + ang.ToString("F1") + " signed " + signed.ToString("F1")
-                  + " screen " + px.ToString("F0") + "px of " + w.ToString("F0") + "x" + h.ToString("F0")
+                  + " screen " + px.ToString("F0") + "px of " + w.ToString("F0")
                   + " = " + (px / w * 100f).ToString("F0") + "% width");
         return "barrel angle " + ang.ToString("F1") + " screen " + px.ToString("F0");
     }
@@ -749,15 +795,28 @@ public class AcrViewmodel : MonoBehaviour
         akmHandsReady = false;
         if (akmRoot == null) { AkmHandsReport = "akm hands: no rig"; return; }
         Transform upL = null, midL = null, handL = null, upR = null, midR = null, handR = null;
+        var seen = new System.Text.StringBuilder();
         foreach (var t in akmRoot.GetComponentsInChildren<Transform>(true))
         {
-            string n = t.name.ToLowerInvariant();
-            bool left = n.Contains("_l") || n.Contains(".l");
-            bool right = n.Contains("_r") || n.Contains(".r");
+            string n = Norm(t.name);
+            // the rig's own skeleton names are UpArm_L_03, Forearm_L_04, Hand_L_016, so the side is the single
+            // l or r that follows the bone's name once the separators are gone
+            bool left = n.Contains("uparml") || n.Contains("forearml") || n.EndsWith("handl") || n.Contains("handl0") || n.Contains("left");
+            bool right = n.Contains("uparmr") || n.Contains("forearmr") || n.EndsWith("handr") || n.Contains("handr0") || n.Contains("right");
+            if (!left && !right)
+            {
+                // ik_hand_cntrl_l_015 and friends: fall back on the separator form
+                string raw = t.name.ToLowerInvariant();
+                left = raw.Contains("_l_") || raw.Contains(".l.") || raw.EndsWith("_l");
+                right = raw.Contains("_r_") || raw.Contains(".r.") || raw.EndsWith("_r");
+            }
+            bool ik = n.Contains("ik");
             if (n.Contains("uparm")) { if (left && upL == null) upL = t; else if (right && upR == null) upR = t; }
             else if (n.Contains("forearm")) { if (left && midL == null) midL = t; else if (right && midR == null) midR = t; }
-            else if (n.Contains("hand")) { if (left && handL == null) handL = t; else if (right && handR == null) handR = t; }
+            else if (n.Contains("hand") && !ik) { if (left && handL == null) handL = t; else if (right && handR == null) handR = t; }
+            if ((n.Contains("arm") || n.Contains("hand")) && seen.Length < 300) seen.Append(t.name).Append(' ');
         }
+        Debug.Log("SHOTS: akm rig bones [" + seen.ToString().Trim() + "]");
         if (upL == null || midL == null || handL == null || upR == null || midR == null || handR == null)
         {
             AkmHandsReport = "akm hands: bones missing L(" + (upL != null) + (midL != null) + (handL != null)
