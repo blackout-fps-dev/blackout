@@ -103,6 +103,17 @@ public class HandsRig : MonoBehaviour
     // The live build ran at 1 because only the capture-only SetBias ever wrote this field, and the phone
     // showed what the capture saw at life size: the rifle over half the frame, no hands in view.
     Vector3 bias, biasEul; float biasScale = 0.35f;
+    // CAPTURE ONLY: the framing candidates. While a weapon is held this rig is placed by driving the
+    // rear sight onto HipSight and its scale is written once when the weapon is taken, so bias alone
+    // moves nothing - which is why four different bias values produced four identical frames. These
+    // two let one build photograph four real framings instead of one.
+    Vector3 capHip; float capScale; bool capFrameOn;
+    public void CapFrame(Vector3 hip, float scale)
+    {
+        capHip = hip; capScale = scale; capFrameOn = true;
+        transform.localScale = Vector3.one * scale;
+        Log("HANDS: capframe hip " + hip.ToString("F3") + " scale " + scale.ToString("F2"));
+    }
     float placeLogT; int placeLogs; int handLogs;
     // sight geometry, measured from the model itself at bind pose (see BindSights)
     Transform handBoneR;
@@ -1722,7 +1733,7 @@ public class HandsRig : MonoBehaviour
             }
         }
         // 3. the rear sight on the eye line for this aim: hip low and right, ADS on the centre line
-        Vector3 target = Vector3.Lerp(HipSight, AdsSight, aim);
+        Vector3 target = Vector3.Lerp(capFrameOn ? capHip : HipSight, AdsSight, aim);
         Vector3 now = camT.InverseTransformPoint(rifleBody.TransformPoint(rearLocal));
         Vector3 err = camT.TransformVector(target - now);
         // THE ALONG-VIEW PART IS BOUNDED. A clip that swings the rifle - the reload pulling the magazine in,

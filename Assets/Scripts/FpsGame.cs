@@ -760,23 +760,20 @@ public partial class FpsGame : MonoBehaviour
     public void CapWeaponPose(int v)
     {
         capWpnPose = v;
-        if (handsRig == null || !handsRig.Ready) return;
-        float[] sc = { 0.50f, 0.46f, 0.42f, 0.44f };
-        Vector3[] bp = {
-            new Vector3(0.14f, -0.18f, 0.42f),
-            new Vector3(0.17f, -0.22f, 0.52f),
-            new Vector3(0.20f, -0.26f, 0.62f),
-            new Vector3(0.16f, -0.24f, 0.56f),
-        };
-        Vector3[] eu = {
-            Vector3.zero,
-            new Vector3(0f, 6f, -3f),
-            new Vector3(0f, 9f, -4f),
-            new Vector3(2f, 7f, -2f),
+        if (handsRig == null) return;
+        // the shipped framing first: the rear sight 40 cm from the eye, rig at half size. Each candidate
+        // moves the sight further out and down the right of the frame and draws the rig smaller, which is
+        // the two things he is complaining about - too close, too big.
+        float[] sc = { 0.50f, 0.44f, 0.38f, 0.42f };
+        Vector3[] hp = {
+            new Vector3(0.09f, -0.06f, 0.40f),
+            new Vector3(0.13f, -0.09f, 0.52f),
+            new Vector3(0.16f, -0.11f, 0.62f),
+            new Vector3(0.12f, -0.10f, 0.55f),
         };
         int i = v < 0 ? 0 : Mathf.Clamp(v, 0, 3);
-        handsRig.SetBias(bp[i], sc[i], eu[i]);
-        HLog("HANDS: wpose v" + i + " pos " + bp[i].ToString("F2") + " scale " + sc[i].ToString("F2") + " eul " + eu[i].ToString("F0"));
+        handsRig.CapFrame(hp[i], sc[i]);
+        Debug.Log("SHOTS: wpose v" + i + " hip " + hp[i].ToString("F2") + " scale " + sc[i].ToString("F2"));
     }
     public void CapInput(bool on, bool forward, float ads, bool fire) { capInput = on; capForward = forward; capAds = ads; capFire = fire; }
     public void CapLook(float yawDeg, float pitchDeg) { yaw = yawDeg; pitch = pitchDeg; }
