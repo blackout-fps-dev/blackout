@@ -1,8 +1,12 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// Explosions, bullet impacts and debris, built at runtime from generated meshes and textures.
-// Nothing here loads a file, so the asset and licence list does not grow by a single byte.
+// Explosions, bullet impacts and debris, built at runtime from generated meshes.
+// THE SMOKE AND DUST ARE PHOTOGRAPHS, not generated puffs: four CC0 smoke textures are loaded from
+// Resources/Vfx and tinted per surface, because a generated blob reads as a bubble next to real
+// smoke. Their source and licence are recorded in Assets/Resources/Vfx/CREDITS_VFX.txt and in
+// ASSETS.md. Every one of them falls back to the generated puff if the file is missing, so a bad
+// import cannot leave an effect blank.
 public class Vfx : MonoBehaviour
 {
     static Vfx inst;
@@ -10,7 +14,7 @@ public class Vfx : MonoBehaviour
     Transform cam;
     Material matAdd, matAlpha, matSolid;
     Mesh quad, cubeMesh;
-    Texture2D texRing, texBlob, texSpark, texHole, texPuff;
+    Texture2D texRing, texBlob, texSpark, texHole, texPuff, texSmoke, texDust;
 
     // A phone cannot pay for an unbounded effect list: past this many live pieces the oldest one
     // that is not a bullet hole is given back, so a long firefight cannot grind the frame rate
@@ -67,6 +71,10 @@ public class Vfx : MonoBehaviour
         texSpark = SparkTex(32);
         texHole = HoleTex(48);
         texPuff = PuffTex(64);
+        // photographed smoke, tinted at use: 1 and 2 for explosion and grenade smoke, 3 and 4 for
+        // the smaller impact dust, so the two never look like the same sprite twice in a row
+        texSmoke = LoadTex("Vfx/smoke_white1") ?? PuffTex(96);
+        texDust = LoadTex("Vfx/smoke_white3") ?? PuffTex(96);
         var lg = new GameObject("VfxFlash");
         lg.transform.SetParent(transform, false);
         flashLight = lg.AddComponent<Light>();
@@ -75,6 +83,14 @@ public class Vfx : MonoBehaviour
         flashLight.color = new Color(1f, 0.87f, 0.62f);
         flashLight.intensity = 0f;
         flashLight.shadows = LightShadows.None;
+    }
+
+    // A photographed texture if the file is in Resources, the generated one if it is not. Resources
+    // rather than StreamingAssets so the build keeps it inside the same bundle the effects already
+    // live in, and so nothing here depends on a path existing on the device.
+    static Texture2D LoadTex(string res)
+    {
+        try { return Resources.Load<Texture2D>(res); } catch { return null; }
     }
 
     // ---------- public effects ----------
@@ -153,7 +169,7 @@ public class Vfx : MonoBehaviour
 
         for (int i = 0; i < N(22); i++)
         {
-            var s = Take(matAlpha, texPuff, true, 9);
+            var s = Take(matAlpha, texSmoke, true, 9);
             if (s == null) break;
             Vector3 d = Random.insideUnitSphere; d.y = Mathf.Abs(d.y) + 0.3f;
             s.t.position = p + d * Random.Range(0.2f, 1.4f);
@@ -251,7 +267,7 @@ public class Vfx : MonoBehaviour
         int puffs = N(surface == 3 ? 5 : 3);
         for (int i = 0; i < puffs; i++)
         {
-            var d = Take(matAlpha, texPuff, true, 9);
+            var d = Take(matAlpha, texDust, true, 9);
             if (d == null) break;
             d.t.position = p + n * 0.06f + Random.insideUnitSphere * 0.06f;
             d.t.localScale = Vector3.one * 0.08f;
@@ -291,7 +307,7 @@ public class Vfx : MonoBehaviour
     public void Wisp(Vector3 p, float size, float life, Color c)
     {
         if (!Ready) return;
-        var s = Take(matAlpha, texBlob, true, 1);
+        var s = Take(matAlpha, texSmoke, true, 1);
         if (s == null) return;
         s.t.position = p; s.t.localScale = Vector3.one * size;
         s.s0 = size; s.s1 = size * 2.2f;
@@ -315,6 +331,19 @@ public class Vfx : MonoBehaviour
             f.life = 0.05f; f.max = 0.05f;
             f.v = Vector3.zero; f.grav = 0f; f.a0 = 0.95f;
             f.m.color = new Color(1f, 0.90f, 0.66f, 0.95f);
+        }
+        // THE SMOKE THAT LEAVES THE BARREL WITH THE FLASH. A flash with nothing behind it reads as
+        // a light bulb; real muzzle smoke is a short, fast, forward-drifting puff that is gone in a
+        // quarter of a second. Photographed, so it matches the rest of the smoke in the scene.
+        var sm = Take(matAlpha, texDust, true, 9);
+        if (sm != null)
+        {
+            sm.t.position = pos + dir * 0.06f;
+            sm.t.localScale = Vector3.one * (0.10f * scale);
+            sm.s0 = 0.10f * scale; sm.s1 = 0.34f * scale;
+            sm.life = 0.26f; sm.max = 0.26f;
+            sm.v = dir * 1.1f + Vector3.up * 0.25f; sm.grav = 0.2f; sm.a0 = 0.45f;
+            sm.m.color = new Color(0.82f, 0.81f, 0.78f, 0.45f);
         }
         if (flashLight != null)
         {

@@ -1,0 +1,34 @@
+VFX TEXTURE CREDITS
+===================
+
+The smoke and dust in Vfx.cs are photographed textures, not generated puffs. Every file below is
+CC0 1.0 (public domain): free for commercial use, modification and redistribution, no attribution
+required. The credit here is a courtesy, and the licence line is what matters if this game is ever
+published.
+
+Files in this folder
+--------------------
+smoke_white1.png, smoke_white2.png   used for: explosion and grenade smoke column (tinted per use)
+smoke_white3.png, smoke_white4.png   used for: bullet impact dust, muzzle smoke, grenade trail wisp
+
+Source
+------
+"Smoke Vapor Particles" by Fupi
+  https://opengameart.org/content/smoke-vapor-particles
+  Licence: CC0 1.0 (public domain), stated on the page above
+  Downloaded: 2026-12-17
+  Original files: smoke1.png, smoke2.png, smoke3.png, smoke4.png (512x512 RGBA)
+
+What was changed
+----------------
+The four PNGs were kept at their original 512x512 size. Colour was bled into the fully transparent
+border of each image so bilinear filtering cannot ring a dark halo around the puff when the texture
+is imported without alpha dilation. Alpha itself is untouched.
+
+Checked and rejected
+--------------------
+Kenney "Smoke particle assets" (opengameart.org/content/smoke-particle-assets), CC0 - flat painted
+puffs and a painted orange/yellow flash. Rejected by the owner as cartoonish, which is the standard
+this game's effects are held to.
+Poly Haven and ambientCG were checked first and carry no smoke or fog particle textures at all; they
+are PBR material libraries. Their CC0 licence does not help for a puff sprite.
