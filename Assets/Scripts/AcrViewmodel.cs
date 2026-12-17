@@ -165,6 +165,9 @@ public class AcrViewmodel : MonoBehaviour
     // on the stock. These are the two chains and the two grip points, in the rig's own space, measured off
     // the rifle's own meshes: the handguard ahead of the receiver, the pistol grip behind the magazine.
     Transform akmUpL, akmMidL, akmHandL, akmUpR, akmMidR, akmHandR;
+    Transform akmCtrlL, akmCtrlR;
+    SkinnedMeshRenderer akmArmsSmr;
+    bool akmArmsTrimmed;
     Vector3 akmGripL, akmGripR;
     bool akmHandsReady, akmHandsLogged;
     public string AkmHandsReport = "akm hands: not wired";
@@ -337,25 +340,74 @@ public class AcrViewmodel : MonoBehaviour
     // the imported idle: the right hand ended 32 cm from its grip and an arm filled the frame in front of the
     // lens. The grip points and the bone chains are measured and logged, but the solve stays off until it can
     // be shown to land the hands where the grips are.
-    public bool AkmHandsSolve = false;
+    public bool AkmHandsSolve = true;
 
+    // THE CONTROLS, NOT THE FOREARMS. The hand bones hang off IK_Hand_Cntrl_L and IK_Hand_Cntrl_R, so moving
+    // the forearm chain never carried them: run 109 left the right hand 32 cm from its grip. Each frame the
+    // control is nudged by exactly the gap between where the hand is and where the grip is, which lands the
+    // hand on the grip in one step if the hand really follows the control. Both positions are logged against
+    // the grips, so the run says whether it worked instead of a frame having to.
     void SolveAkmHands()
     {
         if (!AkmHandsSolve) return;
         if (!akmHandsReady || akmRoot == null) return;
-        Vector3 up = VmCamera != null ? VmCamera.transform.up : Vector3.up;
-        Vector3 right = VmCamera != null ? VmCamera.transform.right : Vector3.right;
         Vector3 tL = akmRoot.TransformPoint(akmGripL);
         Vector3 tR = akmRoot.TransformPoint(akmGripR);
-        SolveTwoBone(akmUpL, akmMidL, akmHandL, tL, tL - up * 0.35f - right * 0.25f);
-        SolveTwoBone(akmUpR, akmMidR, akmHandR, tR, tR - up * 0.35f + right * 0.25f);
+        if (akmCtrlL != null && akmHandL != null) akmCtrlL.position += tL - akmHandL.position;
+        if (akmCtrlR != null && akmHandR != null) akmCtrlR.position += tR - akmHandR.position;
         if (!akmHandsLogged)
         {
             akmHandsLogged = true;
+            float dL = akmHandL != null ? Vector3.Distance(akmHandL.position, tL) : -1f;
+            float dR = akmHandR != null ? Vector3.Distance(akmHandR.position, tR) : -1f;
             Debug.Log("SHOTS: akm hands landed L" + akmRoot.InverseTransformPoint(akmHandL.position).ToString("F2")
                       + " R" + akmRoot.InverseTransformPoint(akmHandR.position).ToString("F2")
-                      + " for grips L" + akmGripL.ToString("F2") + " R" + akmGripR.ToString("F2"));
+                      + " for grips L" + akmGripL.ToString("F2") + " R" + akmGripR.ToString("F2")
+                      + " gapL " + (dL * 100f).ToString("F1") + "cm gapR " + (dR * 100f).ToString("F1") + "cm"
+                      + " ctrlL " + (akmCtrlL != null ? akmRoot.InverseTransformPoint(akmCtrlL.position).ToString("F2") : "none")
+                      + " ctrlR " + (akmCtrlR != null ? akmRoot.InverseTransformPoint(akmCtrlR.position).ToString("F2") : "none"));
         }
+    }
+
+    // THE FALLBACK, AND WHAT MOST SHOOTERS SHIP ANYWAY: keep the forearms and the hands, drop the upper arms so
+    // nothing reaches into the lens. The cut is on the dominant bone of each vertex, so the sleeve keeps its own
+    // cross-section instead of being sliced by a plane.
+    public void TrimAkmArms()
+    {
+        if (akmArmsTrimmed || akmArmsSmr == null || akmArmsSmr.sharedMesh == null) return;
+        akmArmsTrimmed = true;
+        var mesh = akmArmsSmr.sharedMesh;
+        var bones = akmArmsSmr.bones;
+        if (bones == null || bones.Length == 0) return;
+        bool[] keepBone = new bool[bones.Length];
+        var dropped = new System.Text.StringBuilder();
+        for (int i = 0; i < bones.Length; i++)
+        {
+            string n = bones[i] != null ? Norm(bones[i].name) : "";
+            bool upper = n.Contains("upperarm") || n.Contains("uparm") || n.Contains("clavicle")
+                         || n.Contains("shoulder") || n.Contains("root") || n.Contains("spine");
+            keepBone[i] = !upper;
+            if (upper && dropped.Length < 200) dropped.Append(n).Append(' ');
+        }
+        var bw = mesh.boneWeights;
+        var tris = mesh.triangles;
+        if (bw == null || bw.Length == 0) return;
+        bool[] keepVert = new bool[bw.Length];
+        for (int i = 0; i < bw.Length; i++)
+        {
+            int best = bw[i].boneIndex0; float w = bw[i].weight0;
+            if (bw[i].weight1 > w) { w = bw[i].weight1; best = bw[i].boneIndex1; }
+            if (bw[i].weight2 > w) { w = bw[i].weight2; best = bw[i].boneIndex2; }
+            if (bw[i].weight3 > w) { w = bw[i].weight3; best = bw[i].boneIndex3; }
+            keepVert[i] = best >= 0 && best < keepBone.Length && keepBone[best];
+        }
+        var keep = new System.Collections.Generic.List<int>(tris.Length);
+        for (int i = 0; i < tris.Length; i += 3)
+            if (keepVert[tris[i]] || keepVert[tris[i + 1]] || keepVert[tris[i + 2]])
+            { keep.Add(tris[i]); keep.Add(tris[i + 1]); keep.Add(tris[i + 2]); }
+        mesh.triangles = keep.ToArray();
+        Debug.Log("SHOTS: akm arms trimmed, kept " + (keep.Count / 3) + " of " + (tris.Length / 3)
+                  + " triangles, dropped bones [" + dropped.ToString().Trim() + "]");
     }
 
     static string Norm(string n)
@@ -830,7 +882,22 @@ public class AcrViewmodel : MonoBehaviour
             else if (n.Contains("hand") && !ik) { if (left && handL == null) handL = t; else if (right && handR == null) handR = t; }
             if ((n.Contains("arm") || n.Contains("hand")) && seen.Length < 300) seen.Append(t.name).Append(' ');
         }
-        Debug.Log("SHOTS: akm rig bones [" + seen.ToString().Trim() + "]");
+        foreach (var t in akmRoot.GetComponentsInChildren<Transform>(true))
+        {
+            string n = Norm(t.name);
+            if (n.Contains("ikhandcntrll")) akmCtrlL = t;
+            if (n.Contains("ikhandcntrlr")) akmCtrlR = t;
+        }
+        foreach (var r in akmRoot.GetComponentsInChildren<Renderer>(true))
+        {
+            string nm = Norm(r.name);
+            var sm = r as SkinnedMeshRenderer;
+            string mn = sm != null && sm.sharedMesh != null ? Norm(sm.sharedMesh.name) : "";
+            if (sm != null && (nm.Contains("arm") || mn.Contains("arms"))) akmArmsSmr = sm;
+        }
+        Debug.Log("SHOTS: akm rig bones [" + seen.ToString().Trim() + "]"
+                  + " controls L=" + (akmCtrlL != null) + " R=" + (akmCtrlR != null)
+                  + " armsMesh=" + (akmArmsSmr != null));
         if (upL == null || midL == null || handL == null || upR == null || midR == null || handR == null)
         {
             AkmHandsReport = "akm hands: bones missing L(" + (upL != null) + (midL != null) + (handL != null)

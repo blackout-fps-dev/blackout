@@ -831,6 +831,9 @@ public partial class FpsGame : MonoBehaviour
             acrVm.CapAkmEuler(rot[k]);
             acrVm.CapAkmPitch(pitch[k]);
             acrVm.SetAkmPlacement(hip[k], hip[k]);
+            // the last two candidates also drop the upper arms, so one run shows the control-driven hands on
+            // the full mesh and the trimmed fallback beside it
+            if (k >= 2) acrVm.TrimAkmArms();
             acrVm.AkmDiagNow();
             Debug.Log("SHOTS: wpose v" + k + " rot " + rot[k].ToString("F0") + " hip " + hip[k].ToString("F3"));
             if (k == 0) CapDrawDump();
