@@ -15,20 +15,15 @@ public class AbuSelimAnimImport : AssetPostprocessor
         if (assetPath == null || !assetPath.StartsWith(Dir)) return;
         var mi = assetImporter as ModelImporter;
         if (mi == null) return;
+        // ONLY THE RIG TYPE IS SET HERE. Writing clipAnimations back from OnPreprocessModel was tried and
+        // taken out again: assigning it inside the preprocess marks the importer dirty, the import runs
+        // again, the postprocessor runs again, and the editor never finishes opening the project - which is
+        // exactly how three capture runs in a row hung right after the licensing lines with no capture log
+        // at all. Bake Into Pose is set on the clips from the model's own inspector instead, where it is a
+        // stored setting rather than something a preprocessor keeps rewriting.
         mi.animationType = ModelImporterAnimationType.Human;
         mi.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
         mi.importAnimation = true;
-        var clips = mi.defaultClipAnimations;
-        foreach (var c in clips)
-        {
-            c.lockRootRotation = true;
-            c.lockRootHeightY = true;
-            c.lockRootPositionXZ = true;
-            c.keepOriginalOrientation = true;
-            c.keepOriginalPositionY = true;
-            c.keepOriginalPositionXZ = true;
-        }
-        mi.clipAnimations = clips;
-        Debug.Log("SHOTS: abu-selim import " + assetPath + " clips " + clips.Length + " humanoid " + mi.animationType);
+        Debug.Log("SHOTS: abu-selim import " + assetPath + " humanoid " + mi.animationType);
     }
 }
