@@ -43,6 +43,25 @@ public static class ShotCapture
         // paused play loop never advances the frames the sequence is waiting for: the pass then sits
         // there until the job timeout, which is exactly what happened on the first two attempts.
         Application.runInBackground = true;
+        // THE NUMBERS GO INTO THE ARTIFACT, NOT ONLY INTO THE CONSOLE. Builds/shots/arm_report.txt is
+        // already in the upload list, so every SHOTS line is written there the moment it is logged and the
+        // artifact carries the numbers the frame is judged by. walk.log came back 0 bytes on every run
+        // tonight while the container was reading 23 SHOTS lines out of that same file, and a log nobody
+        // can quote is not evidence.
+        try
+        {
+            Directory.CreateDirectory("Builds/shots");
+            string report = "Builds/shots/arm_report.txt";
+            File.WriteAllText(report, "SHOTS report " + System.DateTime.UtcNow.ToString("u")
+                                     + " isBatchMode=" + UnityEngine.Application.isBatchMode + "\n");
+            Application.logMessageReceived += delegate(string cond, string stack, LogType type)
+            {
+                if (cond == null || !cond.StartsWith("SHOTS")) return;
+                try { File.AppendAllText(report, cond + "\n"); } catch { }
+            };
+            Debug.Log("SHOTS: report file " + Path.GetFullPath(report));
+        }
+        catch (System.Exception e) { Debug.LogWarning("SHOTS: report file failed " + One(e)); }
         Debug.Log("SHOTS: runInBackground set, batchmode=" + UnityEngine.Application.isBatchMode);
         if (System.Environment.GetEnvironmentVariable("BLACKOUT_CITY") == "1") { CityRun(); return; }
         // THE LEAN IMPORT SETTINGS, WHEN THE PASS IS ASKED FOR THEM. They have to land before play mode, or
@@ -2042,6 +2061,8 @@ public static class ShotCapture
         if (vm != null)
         {
             Debug.Log("SHOTS: skvm ready " + vm.Ready + " report " + vm.Report);
+            // the numbers the frame is judged by, measured in the frame that is about to be taken
+            try { vm.Measure(); } catch (System.Exception e) { Debug.LogWarning("SHOTS: skvm measure failed " + One(e)); }
             Still(cam, 1080, 2400, "Builds/shots/skvm_phone.png");
             Still(cam, 2400, 1080, "Builds/shots/skvm_wide.png");
         }

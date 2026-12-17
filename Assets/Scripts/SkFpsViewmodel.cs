@@ -4,15 +4,19 @@ using UnityEngine.Animations.Rigging;
 // THE NEW FIRST-PERSON PAIR. Two separate files from Sketchfab: the arms (a real two-bone chain per
 // side: Arm_1 = upper, Arm_2 = forearm, Hand_1 = hand) and the AKM as its own object. That split is
 // exactly what his WeaponGrip and HandWeaponLinker assume, so the weapon sits under the camera on a
-// holder of its own and the arms are pulled onto the weapon's two grip points by Animation Rigging.
+// holder of its own and the hands are pulled onto the weapon's two grip points.
 //
 // Nothing here measures a mount the way the ACR code did. There is no axis diagnostic, no sight anchor
 // and no pose fixup: the weapon is placed once, in the camera's own frame, and the hands go where the
 // grips are. If a number in here turns out wrong it is a camera-relative offset, not a correction
 // stacked on a correction.
 //
-// This class is written but not yet wired into FpsGame. It is the replacement half of the commit that
-// deletes AcrViewmodel's ACR path; see docs/VIEWMODEL-REPLACEMENT.md.
+// THE SOLVE IS OURS, NOT THE PACKAGE'S. Three runs were spent on Animation Rigging's own machinery:
+// 1.3.0 has no Rig.AddConstraint (reflection got past that) and no RigBuilder.RigLayer (reflection got
+// past that too), and the rig only ever evaluates behind an Animator component that these arms do not
+// have. So the TwoBoneIKConstraint objects stay only because HandWeaponLinker's fields are typed as
+// them: his component writes the target and the weight, and SkTwoBoneSolve below does the arithmetic
+// the package would have done. No Animator, no Rig, no RigBuilder, nothing that can silently not run.
 public class SkFpsViewmodel : MonoBehaviour
 {
     public string ArmsPath = "Sketchfab/AkmViewmodel/arms";
@@ -25,6 +29,26 @@ public class SkFpsViewmodel : MonoBehaviour
     public float LeftGripFromRear = 0.62f;     // fraction, support hand on the handguard
     public float GripDrop = 0.055f;            // metres below the bore line
 
+    // THE ARMS ARE SCALED TO A PERSON, NOT TRUSTED AS EXPORTED. The Sketchfab file arrives at whatever
+    // scale its author used, and the arm chain is the one length in the frame that has a known truth:
+    // shoulder to hand on an adult is about 0.62 m. The reach is measured, the root scaled to it, and
+    // both numbers are logged so the next frame is checked against a measurement.
+    public float ArmReach = 0.62f;
+    // where the right shoulder sits in the camera's own frame (right, down, forward)
+    public Vector3 RightShoulder = new Vector3(0.17f, -0.26f, -0.02f);
+    // where each elbow is asked to point (right, down, forward), in the camera's frame
+    public Vector3 RightElbowHint = new Vector3(0.30f, -0.58f, 0.03f);
+    public Vector3 LeftElbowHint = new Vector3(-0.33f, -0.58f, 0.08f);
+
+    // THE HOLD, NOT A MOUNT. The first frame read as the weapon sitting at eye level, dead centre, stock
+    // left and muzzle off the right edge. A first-person hold tucks the stock toward the bottom right,
+    // keeps the receiver low, and runs the barrel up and slightly left, with about a third of the weapon
+    // in frame. That is a rotation on the holder plus a placement measured in the camera's own frame.
+    public Vector3 HoldEuler = new Vector3(-4f, -9f, 7f);
+    public float StockBehind = 0.16f;   // how far behind the camera plane the stock sits
+    public float BoreBelowEye = 0.17f;  // how far below the camera axis the bore line sits
+    public float BoreRight = 0.09f;     // how far right of the camera axis the weapon sits
+
     public Transform Root { get; private set; }
     public Transform Weapon { get; private set; }
     public WeaponGrip Grip { get; private set; }
@@ -34,7 +58,9 @@ public class SkFpsViewmodel : MonoBehaviour
 
     Camera cam;
     Transform armsRoot;
-    Animator armsAnimator;
+    Transform handR, handL;
+    TwoBoneIKConstraint rightIK, leftIK;
+    Transform rightTarget, leftTarget;
 
     public bool Build(Camera camera)
     {
@@ -62,6 +88,7 @@ public class SkFpsViewmodel : MonoBehaviour
         Weapon = rifle.transform;
         FitAndOrient(Weapon, RifleLength);
         BuildGrips(Weapon);
+        PlaceInView(holder);
 
         // the arms, beside it under the camera
         var arms = Instantiate(armsPrefab, Root, false);
@@ -69,17 +96,18 @@ public class SkFpsViewmodel : MonoBehaviour
         armsRoot = arms.transform;
         armsRoot.localPosition = Vector3.zero;
         armsRoot.localRotation = Quaternion.identity;
-        armsAnimator = arms.GetComponentInChildren<Animator>();
-        if (armsAnimator == null) { Report = "sk vm: arms have no Animator"; Debug.Log("SHOTS: " + Report); return false; }
 
-        bool rig = BuildRig();
+        bool rig = BuildRig(arms);
         Ready = rig;
-        Report = "sk vm: " + (rig ? "built" : "rig failed")
-               + " rifle length " + RifleLength.ToString("F2") + "m"
+        if (!rig) { Report = "sk vm: " + (Report.StartsWith("sk vm:") ? Report.Substring(7) : Report); return false; }
+
+        HideTheOldViewmodel(cam);
+
+        Report = "sk vm: built rifle " + RifleLength.ToString("F2") + "m"
                + " grips R" + Grip.gripRight.localPosition.ToString("F3")
                + " L" + Grip.gripLeft.localPosition.ToString("F3");
         Debug.Log("SHOTS: " + Report);
-        return Ready;
+        return true;
     }
 
     // ONE PLACEMENT, MEASURED OFF THE MESH. The rifle's longest local axis is its barrel; it is rotated
@@ -143,58 +171,88 @@ public class SkFpsViewmodel : MonoBehaviour
         return t;
     }
 
-    // HIS RIG, BUILT ON THE ARMS. Arm_1 is the upper arm, Arm_2 the forearm, Hand_1 the hand, on each
-    // side. The fields on his component are private and serialized, so they are filled by reflection and
-    // his file stays as he wrote it. He adds himself while inactive for the same reason his Awake needs:
-    // it switches the component off when a field is empty, and Awake runs the moment it is added.
-    bool BuildRig()
+    // The holder is rotated into the hold, then slid in the camera's own frame until the stock is behind
+    // the eye, the bore is below it and the weapon sits right of centre. Both the shift and the result are
+    // logged, so the next frame is compared to numbers rather than to an opinion about a picture.
+    void PlaceInView(Transform holder)
     {
-        Transform upR = FindBone("arm_1.r"), midR = FindBone("arm_2.r"), handR = FindBone("hand_1.r");
-        Transform upL = FindBone("arm_1.l"), midL = FindBone("arm_2.l"), handL = FindBone("hand_1.l");
+        holder.localRotation = Quaternion.Euler(HoldEuler);
+        Bounds b = WorldBounds(Weapon);
+        Vector3 lo = Root.InverseTransformPoint(b.min);
+        Vector3 hi = Root.InverseTransformPoint(b.max);
+        Vector3 center = (lo + hi) * 0.5f;
+        float zMin = Mathf.Min(lo.z, hi.z);
+        Vector3 shift = new Vector3(BoreRight - center.x, -BoreBelowEye - center.y, -StockBehind - zMin);
+        holder.localPosition += shift;
+        Bounds b2 = WorldBounds(Weapon);
+        Vector3 lo2 = Root.InverseTransformPoint(b2.min);
+        Vector3 hi2 = Root.InverseTransformPoint(b2.max);
+        Debug.Log("SHOTS: sk vm hold shift " + shift.ToString("F3") + " holder " + holder.localPosition.ToString("F3")
+                  + " euler " + HoldEuler.ToString("F1")
+                  + " rifle now x " + F(Mathf.Min(lo2.x, hi2.x)) + ".." + F(Mathf.Max(lo2.x, hi2.x))
+                  + " y " + F(Mathf.Min(lo2.y, hi2.y)) + ".." + F(Mathf.Max(lo2.y, hi2.y))
+                  + " z " + F(Mathf.Min(lo2.z, hi2.z)) + ".." + F(Mathf.Max(lo2.z, hi2.z)));
+    }
+
+    // HIS RIG, ON THE ARMS. Arm_1 is the upper arm, Arm_2 the forearm, Hand_1 the hand, on each side.
+    // The fields on his component are private and serialized, so they are filled by reflection and his
+    // file stays as he wrote it. He is added while inactive for the same reason his Awake needs: it
+    // switches the component off when a field is empty, and Awake runs the moment it is added.
+    bool BuildRig(GameObject arms)
+    {
+        Transform upR = FindBone("arm_1.r"), midR = FindBone("arm_2.r");
+        Transform upL = FindBone("arm_1.l"), midL = FindBone("arm_2.l");
+        handR = FindBone("hand_1.r");
+        handL = FindBone("hand_1.l");
         if (upR == null || midR == null || handR == null || upL == null || midL == null || handL == null)
         {
-            Debug.Log("SHOTS: sk vm bones missing R(" + (upR != null) + (midR != null) + (handR != null)
-                      + ") L(" + (upL != null) + (midL != null) + (handL != null) + ")");
+            Report = "sk vm bones missing R(" + (upR != null) + (midR != null) + (handR != null)
+                   + ") L(" + (upL != null) + (midL != null) + (handL != null) + ")";
+            Debug.Log("SHOTS: " + Report);
             return false;
         }
 
-        var go = armsAnimator.gameObject;
-        bool wasActive = go.activeSelf;
-        if (wasActive) go.SetActive(false);
+        // scale the chain to a person, then put the right shoulder where a shoulder belongs
+        float reach = Vector3.Distance(upR.position, handR.position);
+        if (reach > 1e-4f) armsRoot.localScale *= ArmReach / reach;
+        Vector3 wantShoulder = cam.transform.TransformPoint(RightShoulder);
+        armsRoot.position += wantShoulder - upR.position;
+        float reachNow = Vector3.Distance(upR.position, handR.position);
+        Debug.Log("SHOTS: sk vm arms reach " + reach.ToString("F3") + " scaled to " + reachNow.ToString("F3")
+                  + " shoulders R " + Cam(upR.position) + " L " + Cam(upL.position));
+
+        bool wasActive = arms.activeSelf;
+        if (wasActive) arms.SetActive(false);
         try
         {
-            var rigGo = new GameObject("SkIkRig");
-            rigGo.transform.SetParent(go.transform, false);
-            var rig = rigGo.AddComponent<Rig>();
+            // an Animator only because his component is declared as requiring one; nothing drives it
+            if (arms.GetComponent<Animator>() == null) arms.AddComponent<Animator>();
 
-            var rightTarget = Child(rigGo.transform, "RightTarget");
-            var leftTarget = Child(rigGo.transform, "LeftTarget");
-            var rightHint = Child(rigGo.transform, "RightHint");
-            var leftHint = Child(rigGo.transform, "LeftHint");
-
-            var rightIK = rigGo.AddComponent<TwoBoneIKConstraint>();
-            var leftIK = rigGo.AddComponent<TwoBoneIKConstraint>();
-            SetupIK(rightIK, upR, midR, handR, rightTarget, rightHint);
-            SetupIK(leftIK, upL, midL, handL, leftTarget, leftHint);
-            // THE CONSTRAINT LIST IS FILLED BY REFLECTION. Rig.AddConstraint does not exist in Animation
-            // Rigging 1.3.0 (the compiler said so), and the field behind it is private, so the two
-            // constraints go into that list directly rather than through an API this version does not have.
-            AddToRig(rig, rightIK);
-            AddToRig(rig, leftIK);
-
-            float armLen = (handR.position - upR.position).magnitude;
-            if (armLen < 1e-4f) armLen = 0.3f;
-            Vector3 side = armsRoot.right * (armLen * 0.9f);
-            Vector3 down = -armsRoot.up * (armLen * 0.55f);
-            rightHint.position = midR.position + side + down;
-            leftHint.position = midL.position - side + down;
+            rightTarget = Child(Root, "RightTarget");
+            leftTarget = Child(Root, "LeftTarget");
+            var rightHint = Child(Root, "RightHint");
+            var leftHint = Child(Root, "LeftHint");
+            rightHint.position = cam.transform.TransformPoint(RightElbowHint);
+            leftHint.position = cam.transform.TransformPoint(LeftElbowHint);
             rightTarget.position = Grip.gripRight.position;
             rightTarget.rotation = Grip.gripRight.rotation;
             leftTarget.position = Grip.gripLeft.position;
             leftTarget.rotation = Grip.gripLeft.rotation;
 
-            Linker = go.GetComponent<HandWeaponLinker>();
-            if (Linker == null) Linker = go.AddComponent<HandWeaponLinker>();
+            var ikGo = new GameObject("SkIk");
+            ikGo.transform.SetParent(Root, false);
+            rightIK = ikGo.AddComponent<TwoBoneIKConstraint>();
+            leftIK = ikGo.AddComponent<TwoBoneIKConstraint>();
+            SetupIK(rightIK, upR, midR, handR, rightTarget, rightHint);
+            SetupIK(leftIK, upL, midL, handL, leftTarget, leftHint);
+
+            var solve = Root.gameObject.GetComponent<SkTwoBoneSolve>();
+            if (solve == null) solve = Root.gameObject.AddComponent<SkTwoBoneSolve>();
+            solve.right = rightIK;
+            solve.left = leftIK;
+
+            Linker = arms.GetComponent<HandWeaponLinker>();
+            if (Linker == null) Linker = arms.AddComponent<HandWeaponLinker>();
             SetPrivate(Linker, "rightIK", rightIK);
             SetPrivate(Linker, "leftIK", leftIK);
             SetPrivate(Linker, "rightTarget", rightTarget);
@@ -204,43 +262,86 @@ public class SkFpsViewmodel : MonoBehaviour
             SetPrivate(Linker, "blendSpeed", 8f);
             Linker.enabled = true;
 
-            var rb = go.GetComponent<RigBuilder>();
-            if (rb == null) rb = go.AddComponent<RigBuilder>();
-            rb.layers.Clear();
-            // RigBuilder.RigLayer is not a nested type in 1.3.0 either, so the layer is built from whatever
-            // element type the list actually holds.
-            var elem = rb.layers.GetType().GetGenericArguments()[0];
-            var layer = System.Activator.CreateInstance(elem, new object[] { rig, true });
-            ((System.Collections.IList)rb.layers).Add(layer);
-            if (wasActive) go.SetActive(true);
-            rb.Build();
-            Debug.Log("SHOTS: sk vm rigbuilder built, layers " + rb.layers.Count);
-
-            Debug.Log("SHOTS: sk vm rig armLen " + armLen.ToString("F3")
-                      + " bones " + upR.name + "/" + midR.name + "/" + handR.name);
+            if (wasActive) arms.SetActive(true);
+            Debug.Log("SHOTS: sk vm linker on " + arms.name + " weapon " + Grip.name
+                      + " targets R " + Cam(rightTarget.position) + " L " + Cam(leftTarget.position));
             return true;
         }
         catch (System.Exception e)
         {
-            if (wasActive) go.SetActive(true);
-            Debug.Log("SHOTS: sk vm rig failed " + e.GetType().Name + " " + e.Message);
+            if (wasActive) arms.SetActive(true);
+            Report = "sk vm rig failed " + e.GetType().Name + " " + e.Message;
+            Debug.Log("SHOTS: " + Report);
             return false;
         }
     }
 
-    static void AddToRig(Rig rig, IRigConstraint constraint)
+    // ONLY THE PAIR RENDERS IN THIS PASS. The old ACR/AKM viewmodel is still mounted on the camera and
+    // it is what filled the last frames with an oversized rifle and a body with no hands. It is switched
+    // off, not deleted, and every renderer under the camera that is not part of this root is disabled,
+    // so a frame from this pass can only contain what this class built.
+    void HideTheOldViewmodel(Camera camera)
     {
-        try
+        int hidden = 0;
+        foreach (var r in camera.GetComponentsInChildren<Renderer>(true))
         {
-            var add = typeof(Rig).GetMethod("AddConstraint");
-            if (add != null) { add.Invoke(rig, new object[] { constraint }); return; }
-            var fld = typeof(Rig).GetField("m_Constraints", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-            var list = fld != null ? fld.GetValue(rig) as System.Collections.IList : null;
-            if (list != null) { list.Add(constraint); return; }
-            Debug.LogWarning("SHOTS: sk vm could not add a constraint to the rig");
+            if (r == null || !r.enabled) continue;
+            if (Root != null && r.transform.IsChildOf(Root)) continue;
+            r.enabled = false;
+            hidden++;
         }
-        catch (System.Exception e) { Debug.LogWarning("SHOTS: sk vm AddToRig failed " + e.Message); }
+        foreach (var vm in camera.GetComponents<AcrViewmodel>()) if (vm != null) vm.enabled = false;
+        Debug.Log("SHOTS: sk vm hid " + hidden + " renderers that were not part of the pair");
     }
+
+    // THE NUMBERS THE NEXT FRAME IS JUDGED BY, written right before the still is taken. The hand residual
+    // is the whole question: if it is near zero the solve reached the grips, and anything wrong after
+    // that is the mesh, the scale or the camera offset, not the IK.
+    public void Measure()
+    {
+        if (Root == null || Weapon == null) { Debug.Log("SHOTS: sk vm measure: not built"); return; }
+        var camT = cam.transform;
+        Bounds b = WorldBounds(Weapon);
+        Vector3 lo = camT.InverseTransformPoint(b.min);
+        Vector3 hi = camT.InverseTransformPoint(b.max);
+        Debug.Log("SHOTS: sk vm rifle in camera space x " + F(Mathf.Min(lo.x, hi.x)) + ".." + F(Mathf.Max(lo.x, hi.x))
+                  + " y " + F(Mathf.Min(lo.y, hi.y)) + ".." + F(Mathf.Max(lo.y, hi.y))
+                  + " z " + F(Mathf.Min(lo.z, hi.z)) + ".." + F(Mathf.Max(lo.z, hi.z)));
+
+        float xmin = 1f, xmax = 0f;
+        for (int i = 0; i < 8; i++)
+        {
+            Vector3 c = new Vector3((i & 1) == 0 ? b.min.x : b.max.x,
+                                    (i & 2) == 0 ? b.min.y : b.max.y,
+                                    (i & 4) == 0 ? b.min.z : b.max.z);
+            Vector3 v = cam.WorldToViewportPoint(c);
+            if (v.z < 0f) continue;
+            xmin = Mathf.Min(xmin, v.x);
+            xmax = Mathf.Max(xmax, v.x);
+        }
+        Debug.Log("SHOTS: sk vm rifle on screen " + F(xmin) + ".." + F(xmax) + " of the frame width");
+
+        if (handR != null && Grip != null && Grip.gripRight != null)
+            Debug.Log("SHOTS: sk vm hand R " + Cam(handR.position) + " grip R " + Cam(Grip.gripRight.position)
+                      + " residual " + Vector3.Distance(handR.position, Grip.gripRight.position).ToString("F3")
+                      + " ikR " + (rightIK != null ? rightIK.weight.ToString("F2") : "none"));
+        if (handL != null && Grip != null && Grip.gripLeft != null)
+            Debug.Log("SHOTS: sk vm hand L " + Cam(handL.position) + " grip L " + Cam(Grip.gripLeft.position)
+                      + " residual " + Vector3.Distance(handL.position, Grip.gripLeft.position).ToString("F3")
+                      + " ikL " + (leftIK != null ? leftIK.weight.ToString("F2") : "none"));
+
+        int on = 0;
+        foreach (var r in Root.GetComponentsInChildren<Renderer>(true)) if (r.enabled) on++;
+        Debug.Log("SHOTS: sk vm renderers visible " + on);
+    }
+
+    string Cam(Vector3 world)
+    {
+        Vector3 p = cam.transform.InverseTransformPoint(world);
+        return "(" + F(p.x) + ", " + F(p.y) + ", " + F(p.z) + ")";
+    }
+
+    static string F(float v) { return v.ToString("F3"); }
 
     Transform FindBone(string name)
     {
@@ -291,5 +392,70 @@ public class SkFpsViewmodel : MonoBehaviour
         Bounds b = rs[0].bounds;
         for (int i = 1; i < rs.Length; i++) if (rs[i] != null) b.Encapsulate(rs[i].bounds);
         return b;
+    }
+}
+
+// THE TWO-BONE SOLVE, IN PLAIN ARITHMETIC. Reads the constraint his component drives - root, mid, tip,
+// target, hint and the weight he blends - and rotates the two bones so the tip reaches the target with
+// the elbow pushed toward the hint. The weight is respected exactly the way the package would: at zero
+// nothing moves, at one the tip lands on the grip, and in between the pose is slerped.
+public class SkTwoBoneSolve : MonoBehaviour
+{
+    public TwoBoneIKConstraint right;
+    public TwoBoneIKConstraint left;
+
+    void LateUpdate()
+    {
+        Solve(right);
+        Solve(left);
+    }
+
+    static void Solve(TwoBoneIKConstraint ik)
+    {
+        if (ik == null) return;
+        float w = Mathf.Clamp01(ik.weight);
+        if (w <= 0.0001f) return;
+        var d = ik.data;
+        Transform a = d.root, b = d.mid, c = d.tip, t = d.target, hint = d.hint;
+        if (a == null || b == null || c == null || t == null) return;
+
+        Vector3 pa = a.position, pb = b.position, pc = c.position, pt = t.position;
+        float l1 = Vector3.Distance(pa, pb);
+        float l2 = Vector3.Distance(pb, pc);
+        if (l1 < 1e-5f || l2 < 1e-5f) return;
+
+        Vector3 toT = pt - pa;
+        float dist = toT.magnitude;
+        if (dist < 1e-5f) return;
+        Vector3 dir = toT / dist;
+        dist = Mathf.Clamp(dist, Mathf.Abs(l1 - l2) + 1e-3f, l1 + l2 - 1e-3f);
+
+        // the elbow angle from the law of cosines, then the elbow placed in the plane the hint defines
+        float cosA = Mathf.Clamp((l1 * l1 + dist * dist - l2 * l2) / (2f * l1 * dist), -1f, 1f);
+        float angA = Mathf.Acos(cosA);
+        Vector3 pole = hint != null ? hint.position - pa : pa + Vector3.down;
+        Vector3 perp = Vector3.ProjectOnPlane(pole, dir);
+        if (perp.sqrMagnitude < 1e-8f) perp = Vector3.ProjectOnPlane(Vector3.up, dir);
+        if (perp.sqrMagnitude < 1e-8f) perp = Vector3.ProjectOnPlane(Vector3.right, dir);
+        perp.Normalize();
+        Vector3 elbow = pa + (dir * Mathf.Cos(angA) + perp * Mathf.Sin(angA)) * l1;
+
+        // upper arm first
+        Vector3 upper = pb - pa;
+        Vector3 upperWant = elbow - pa;
+        if (upper.sqrMagnitude > 1e-10f && upperWant.sqrMagnitude > 1e-10f)
+        {
+            Quaternion want = Quaternion.FromToRotation(upper, upperWant) * a.rotation;
+            a.rotation = Quaternion.Slerp(a.rotation, want, w);
+        }
+
+        // the forearm moved with the upper arm, so read both ends again before aiming it
+        Vector3 fore = c.position - b.position;
+        Vector3 foreWant = pt - b.position;
+        if (fore.sqrMagnitude > 1e-10f && foreWant.sqrMagnitude > 1e-10f)
+        {
+            Quaternion want = Quaternion.FromToRotation(fore, foreWant) * b.rotation;
+            b.rotation = Quaternion.Slerp(b.rotation, want, w);
+        }
     }
 }
