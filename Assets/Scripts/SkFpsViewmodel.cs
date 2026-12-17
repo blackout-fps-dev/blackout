@@ -20,6 +20,8 @@ using UnityEngine.Animations.Rigging;
 public class SkFpsViewmodel : MonoBehaviour
 {
     public string ArmsPath = "Sketchfab/AkmViewmodel/arms";
+    // an empty controller, built by the editor pass: his component reads the Animator's parameter list
+    public RuntimeAnimatorController AnimatorController;
     public string RiflePath = "Sketchfab/AkmViewmodel/akm_rifle";
 
     // the weapon's place in the camera's frame, in metres, before the game-feel layer moves it
@@ -115,7 +117,12 @@ public class SkFpsViewmodel : MonoBehaviour
     // length. Both numbers are logged, so the next frame is checked against them and not against a guess.
     void FitAndOrient(Transform t, float targetLength)
     {
-        Bounds b = WorldBounds(t);
+        // THE AXIS IS CHOSEN IN THE OBJECT'S OWN FRAME, NOT IN THE WORLD. The last run measured the world
+        // box, picked the longest world axis and then transformed the matching LOCAL axis - two different
+        // frames, and on an FBX whose importer has already rotated the root they are not the same axis.
+        // The rifle came out lying across the camera instead of pointing down it, and the numbers said so:
+        // x -0.355..0.535, z -0.160..0.025 for a weapon that should be long in z.
+        Bounds b = LocalBounds(t);
         Vector3 size = b.size;
         int longest = 0;
         if (size.y > size[longest]) longest = 1;
@@ -124,6 +131,7 @@ public class SkFpsViewmodel : MonoBehaviour
         axis[longest] = 1f;
         float measured = size[longest];
         float k = measured > 1e-4f ? targetLength / measured : 1f;
+        Vector3 eulerWas = t.localEulerAngles;
         t.localScale *= k;
 
         // point that axis down the barrel line the camera looks along
@@ -132,15 +140,17 @@ public class SkFpsViewmodel : MonoBehaviour
         Quaternion fix = Quaternion.FromToRotation(worldAxis, want);
         t.rotation = fix * t.rotation;
 
-        Debug.Log("SHOTS: sk vm rifle axis " + axis + " measured " + measured.ToString("F3")
-                  + " scale " + k.ToString("F3") + " bounds " + size.ToString("F3"));
+        Debug.Log("SHOTS: sk vm rifle local axis " + axis + " measured " + measured.ToString("F3")
+                  + " scale " + k.ToString("F3") + " local bounds " + size.ToString("F3")
+                  + " root euler was " + eulerWas.ToString("F1")
+                  + " now " + t.localEulerAngles.ToString("F1"));
     }
 
     void BuildGrips(Transform weapon)
     {
-        Bounds b = WorldBounds(weapon);
-        Vector3 localMin = weapon.InverseTransformPoint(b.min);
-        Vector3 localMax = weapon.InverseTransformPoint(b.max);
+        Bounds b = LocalBounds(weapon);
+        Vector3 localMin = b.min;
+        Vector3 localMax = b.max;
         Vector3 ext = localMax - localMin;
         float len = Mathf.Max(ext.x, Mathf.Max(ext.y, ext.z));
         // the barrel runs along whichever local axis the fit chose; work in that axis
@@ -225,8 +235,14 @@ public class SkFpsViewmodel : MonoBehaviour
         if (wasActive) arms.SetActive(false);
         try
         {
-            // an Animator only because his component is declared as requiring one; nothing drives it
-            if (arms.GetComponent<Animator>() == null) arms.AddComponent<Animator>();
+            // AN ANIMATOR WITH A CONTROLLER, AND NOTHING DRIVING IT. His component is declared as requiring
+            // an Animator and its Awake reads animator.parameters, which throws when there is no controller
+            // at all. The controller is built by the editor pass and handed in; it has no states, so it
+            // animates nothing, and the bones are moved only by the solve below.
+            var anim = arms.GetComponent<Animator>();
+            if (anim == null) anim = arms.AddComponent<Animator>();
+            if (AnimatorController != null) anim.runtimeAnimatorController = AnimatorController;
+            else Debug.Log("SHOTS: sk vm: no animator controller handed in, his Awake will throw on parameters");
 
             rightTarget = Child(Root, "RightTarget");
             leftTarget = Child(Root, "LeftTarget");
@@ -239,10 +255,16 @@ public class SkFpsViewmodel : MonoBehaviour
             leftTarget.position = Grip.gripLeft.position;
             leftTarget.rotation = Grip.gripLeft.rotation;
 
-            var ikGo = new GameObject("SkIk");
-            ikGo.transform.SetParent(Root, false);
-            rightIK = ikGo.AddComponent<TwoBoneIKConstraint>();
-            leftIK = ikGo.AddComponent<TwoBoneIKConstraint>();
+            // ONE CONSTRAINT PER OBJECT. TwoBoneIKConstraint does not allow two on the same object, so the
+            // second AddComponent returned null, the next line dereferenced it and the whole build died
+            // with a NullReferenceException. That is what killed the last run, and it is why the log has
+            // "ikL none" and no line after the arms reach.
+            var rightGo = new GameObject("SkIkRight");
+            rightGo.transform.SetParent(Root, false);
+            rightIK = rightGo.AddComponent<TwoBoneIKConstraint>();
+            var leftGo = new GameObject("SkIkLeft");
+            leftGo.transform.SetParent(Root, false);
+            leftIK = leftGo.AddComponent<TwoBoneIKConstraint>();
             SetupIK(rightIK, upR, midR, handR, rightTarget, rightHint);
             SetupIK(leftIK, upL, midL, handL, leftTarget, leftHint);
 
@@ -383,6 +405,30 @@ public class SkFpsViewmodel : MonoBehaviour
                                           | System.Reflection.BindingFlags.Public);
         if (f != null) f.SetValue(o, value);
         else Debug.Log("SHOTS: sk vm: no field " + field + " on " + o.GetType().Name);
+    }
+
+    // THE BOX IN THE OBJECT'S OWN FRAME. Every renderer's world box is brought into t's space corner by
+    // corner, so a rotation anywhere above the mesh cannot make the measurement disagree with the axis it
+    // is used to choose.
+    static Bounds LocalBounds(Transform t)
+    {
+        bool any = false;
+        Bounds local = new Bounds(Vector3.zero, Vector3.one * 0.01f);
+        foreach (var r in t.GetComponentsInChildren<Renderer>(true))
+        {
+            if (r == null) continue;
+            Bounds w = r.bounds;
+            for (int i = 0; i < 8; i++)
+            {
+                Vector3 corner = new Vector3((i & 1) == 0 ? w.min.x : w.max.x,
+                                             (i & 2) == 0 ? w.min.y : w.max.y,
+                                             (i & 4) == 0 ? w.min.z : w.max.z);
+                Vector3 p = t.InverseTransformPoint(corner);
+                if (!any) { local = new Bounds(p, Vector3.zero); any = true; }
+                else local.Encapsulate(p);
+            }
+        }
+        return local;
     }
 
     static Bounds WorldBounds(Transform t)

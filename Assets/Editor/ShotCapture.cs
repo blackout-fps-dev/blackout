@@ -2052,6 +2052,10 @@ public static class ShotCapture
         {
             var go = new GameObject("SkViewmodel");
             vm = go.AddComponent<SkFpsViewmodel>();
+            // HIS COMPONENT READS THE ANIMATOR'S PARAMETER LIST IN AWAKE, AND THAT THROWS WHEN THE ARMS
+            // HAVE NO CONTROLLER AT ALL. The controller is made here, in the editor, where an
+            // AnimatorController can be built; the runtime class only assigns it.
+            vm.AnimatorController = SkVmController();
             bool built = vm.Build(cam);
             Debug.Log("SHOTS: skvm build " + built + " :: " + vm.Report);
         }
@@ -2084,6 +2088,22 @@ public static class ShotCapture
         catch (System.Exception e) { Debug.LogWarning("SHOTS: customize failed " + One(e)); }
         foreach (var f in Frames(20)) yield return null;
         Debug.Log("SHOTS: skvm pass done");
+    }
+
+    static RuntimeAnimatorController skVmController;
+    static RuntimeAnimatorController SkVmController()
+    {
+        if (skVmController != null) return skVmController;
+        try
+        {
+            const string path = "Assets/SkVmDummy.controller";
+            skVmController = AssetDatabase.LoadAssetAtPath<UnityEditor.Animations.AnimatorController>(path);
+            if (skVmController == null)
+                skVmController = UnityEditor.Animations.AnimatorController.CreateAnimatorControllerAtPath(path);
+            Debug.Log("SHOTS: skvm animator controller " + (skVmController != null ? "ready" : "NULL"));
+        }
+        catch (System.Exception e) { Debug.LogWarning("SHOTS: skvm animator controller failed " + One(e)); }
+        return skVmController;
     }
 
     static void Still(Camera cam, int w, int h, string path)
