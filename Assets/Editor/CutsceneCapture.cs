@@ -241,15 +241,32 @@ public static class CutsceneCapture
 
         // a chapter opening may be a walk sequence (WalkDirector) or a camera cutscene (CutscenePlayer);
         // the opening the story actually plays is whichever of the two took the data
-        int wait = 0;
-        while (!CutscenePlayer.IsPlaying && !WalkDirector.IsPlaying && wait < FPS * 40)
+        // THE OPENING IS STARTED HERE, NOT WAITED FOR. The level is built once, at the first match
+        // start, and the front end stomps that one; the second start reuses the built level, so
+        // Level.Build never runs again and the chapter's opening is never fired by the map. Every take
+        // so far waited 40 s for something that had already had its one chance. So: if nothing is
+        // playing, start the chapter's own opening directly, from its own data.
+        if (!CutscenePlayer.IsPlaying && !WalkDirector.IsPlaying)
         {
-            wait++;
-            yield return null;
+            CutsceneData opening = CutscenePlayer.Load("chapter_01");
+            if (opening == null) { Debug.LogWarning("CUTCAP: no chapter_01 data"); Time.captureFramerate = savedFramerate; yield break; }
+            if (opening.walkMode)
+            {
+                bool started = WalkDirector.Play("chapter_01");
+                Debug.Log("CUTCAP: started the opening as a walk directly: " + started);
+                if (!started) { Time.captureFramerate = savedFramerate; yield break; }
+            }
+            else
+            {
+                bool started = CutscenePlayer.Play("chapter_01");
+                Debug.Log("CUTCAP: started the opening as a cutscene directly: " + started);
+                if (!started) { Time.captureFramerate = savedFramerate; yield break; }
+            }
+            for (int f = 0; f < 3; f++) yield return null;
         }
         if (!CutscenePlayer.IsPlaying && !WalkDirector.IsPlaying)
         {
-            Debug.LogWarning("CUTCAP: no cutscene started within 40 s of the match start");
+            Debug.LogWarning("CUTCAP: the opening did not start");
             Time.captureFramerate = savedFramerate;
             yield break;
         }
