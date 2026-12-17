@@ -1803,6 +1803,38 @@ public static class ShotCapture
         }
         game.CapInput(false, false, 0f, false);
 
+        // THE FOUR CANDIDATE FRAMINGS, photographed in the same street from the same camera, hip and aimed,
+        // so the placement is chosen from pictures instead of guessed. CapWeaponPose is the one switch that
+        // moves the rig, turns it and scales it; -1 puts it back. This lives in the walk pass because that
+        // is the pass this workflow actually runs - the same block in the long sequence never executes here.
+        for (int v = 0; v < 4; v++)
+        {
+            try { game.CapWeaponPose(v); } catch (System.Exception e) { Debug.LogWarning("SHOTS: weapon pose " + One(e)); }
+            for (int a = 0; a < 2; a++)
+            {
+                float adsV = a == 0 ? 0f : 1f;
+                game.CapInput(true, false, adsV, false);
+                game.CapPose(game.CapPlayerPos, yaw0, -4f, adsV);
+                foreach (var f in Frames(10)) yield return null;
+                try
+                {
+                    cam.targetTexture = rt;
+                    cam.Render();
+                    RenderTexture.active = rt;
+                    RenderOverlayCameras(cam, rt);
+                    tex.ReadPixels(new Rect(0, 0, CW, CH), 0, 0);
+                    tex.Apply();
+                    cam.targetTexture = null;
+                    RenderTexture.active = null;
+                    File.WriteAllBytes("Shots/walk/" + (a == 0 ? "60_wpose_v" : "61_wpose_v") + v + (a == 0 ? "_hip" : "_ads") + ".png", tex.EncodeToPNG());
+                    Debug.Log("SHOTS: wpose v" + v + (a == 0 ? " hip" : " ads") + " written on " + Level.Name);
+                }
+                catch (System.Exception e) { Debug.LogWarning("SHOTS: wpose v" + v + " failed " + e.Message); }
+            }
+        }
+        try { game.CapWeaponPose(-1); } catch { }
+        game.CapInput(false, false, 0f, false);
+
         Time.captureFramerate = saved;
         try
         {

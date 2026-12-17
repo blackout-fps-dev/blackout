@@ -120,6 +120,8 @@ jobs:
               cp Shots/walk/f0000.png Builds/shots/first.png 2>/dev/null || true
               # the four measured stills: two weapons, hip and aimed, from the same build
               for f in rifle_hip rifle_ads rifle_fire rifle_return; do cp "Shots/walk/$f.png" "Builds/shots/$f.png" 2>/dev/null || true; done
+              # the four candidate framings, hip and aimed, from the same camera
+              for v in 0 1 2 3; do for a in hip ads; do cp "Shots/walk/wpose_v${v}_${a}.png" "Builds/shots/wpose_v${v}_${a}.png" 2>/dev/null || true; done; done
               ls -la Builds Builds/shots || true
             '
 
