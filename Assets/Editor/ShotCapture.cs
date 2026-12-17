@@ -1491,6 +1491,31 @@ public static class ShotCapture
         }
         catch (System.Exception e) { Debug.LogWarning("SHOTS: env hide failed " + One(e)); }
 
+        // WHAT IS ACTUALLY IN FRONT OF THE LENS. A frame that is one flat colour can come from a surface the
+        // map drew on purpose, from a fallback material, or from something that is not the map at all, and
+        // the picture cannot tell them apart. This names the renderers and materials within twelve metres,
+        // so the next frame comes with the answer instead of another guess.
+        try
+        {
+            var nearList = new List<KeyValuePair<float, Renderer>>();
+            foreach (var r4 in Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+            {
+                if (r4 == null || !r4.enabled) continue;
+                float dd = Vector3.Distance(r4.bounds.ClosestPoint(cam.transform.position), cam.transform.position);
+                if (dd <= 12f) nearList.Add(new KeyValuePair<float, Renderer>(dd, r4));
+            }
+            nearList.Sort((a, b) => a.Key.CompareTo(b.Key));
+            for (int i = 0; i < nearList.Count && i < 8; i++)
+            {
+                var rr = nearList[i].Value;
+                var mm = rr.sharedMaterial;
+                Debug.Log("SHOTS: env surf " + i + " " + rr.name + " " + nearList[i].Key.ToString("F2") + "m mat "
+                          + (mm != null ? mm.name : "NULL") + " shader " + (mm != null && mm.shader != null ? mm.shader.name : "NULL")
+                          + " inside " + (rr.bounds.Contains(cam.transform.position) ? "yes" : "no"));
+            }
+        }
+        catch (System.Exception e) { Debug.LogWarning("SHOTS: env surf failed " + One(e)); }
+
         Vector3 real = game.CapPlayerPos;
         Debug.Log("SHOTS: env hid " + hidden.Count + " near renderer(s): " + string.Join(",", hiddenNames.ToArray()));
 
