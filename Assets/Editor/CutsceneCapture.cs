@@ -195,20 +195,28 @@ public static class CutsceneCapture
         // of the story, so the capture ends it the way the capture API already allows and waits for the
         // match itself to be playing.
         {
-            int guard = 0;
-            while (guard < 600)
+            // PLAYING HAS TO HOLD. The front end starts its launch video on its own clock, and ending
+            // it once was not enough: the state read Playing for two frames and then went back to
+            // IntroVideo, which is why the body never moved in the run before this one. So this waits
+            // for Playing to survive a stretch of frames, and ends the intro again if it comes back.
+            int guard = 0, held = 0;
+            while (guard < 1200)
             {
                 guard++;
                 string st = game.CapStateName;
-                if (st == "Playing") break;
-                if (st == "IntroVideo" || st == "Intro")
+                if (st == "Playing") { held++; if (held >= 90) break; }
+                else
                 {
-                    Debug.Log("CUTCAP: ending the intro (state " + st + ") so the match can start");
-                    try { game.CapEndIntro(); } catch (System.Exception e) { Debug.LogWarning("CUTCAP: end intro failed " + e.Message); }
+                    held = 0;
+                    if (st == "IntroVideo" || st == "Intro")
+                    {
+                        Debug.Log("CUTCAP: ending the intro (state " + st + ") so the match can start");
+                        try { game.CapEndIntro(); } catch (System.Exception e) { Debug.LogWarning("CUTCAP: end intro failed " + e.Message); }
+                    }
                 }
                 yield return null;
             }
-            Debug.Log("CUTCAP: game state is " + game.CapStateName + " after " + guard + " frames");
+            Debug.Log("CUTCAP: game state is " + game.CapStateName + " and held Playing for " + held + " frames after " + guard);
         }
 
         // a chapter opening may be a walk sequence (WalkDirector) or a camera cutscene (CutscenePlayer);
@@ -323,7 +331,7 @@ public static class CutsceneCapture
                     }
                     else stalled = 0;
                     lastPos = p;
-                    Debug.Log("CUTCAP: frame " + written + " position " + p.ToString("F1") + " stalled " + stalled
+                    Debug.Log("CUTCAP: frame " + written + " state " + game.CapStateName + " position " + p.ToString("F1") + " stalled " + stalled
                         + " s, walk pace " + WalkDirector.SpeedTarget.ToString("F2")
                         + " m/s, control return " + WalkDirector.ControlReturn.ToString("F2")
                         + ", walk running " + WalkDirector.IsPlaying);
