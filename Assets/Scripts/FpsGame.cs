@@ -802,19 +802,23 @@ public partial class FpsGame : MonoBehaviour
             // Unity builds Euler(x, y, z) as yaw applied last, so (90, 90, 0) is the pitch of 90 followed by
             // a quarter turn about the lens's up, and (90, -90, 0) is the same turn the other way. One of
             // them lays the barrel down the view; the other points it at the camera.
+            // SETTLED BY MEASUREMENT IN RUN 108: (90, 90, 0) puts the drawn barrel at angle 0.0 to the camera
+            // forward and 28 per cent of the frame width; the shipped (90, 0, 0) was 90.0 and 74 per cent, and
+            // (90, -90, 0) was 180.0, the muzzle at the camera. All four candidates now carry the right turn
+            // and move only the placement.
             Vector3[] rot = {
                 new Vector3(90f, 90f, 0f),
-                new Vector3(90f, -90f, 0f),
                 new Vector3(90f, 90f, 0f),
-                new Vector3(90f, -90f, 0f),
+                new Vector3(90f, 90f, 0f),
+                new Vector3(90f, 90f, 0f),
             };
             // where the pair's middle sits in the lens's own space: x right, y up, z forward. The first two
             // keep the shipped point, the last two pull the rifle in and out so the stock distance reads.
             Vector3[] hip = {
-                new Vector3(0.05f, -0.18f, 0.55f),
-                new Vector3(0.05f, -0.18f, 0.55f),
-                new Vector3(0.16f, -0.26f, 0.66f),
-                new Vector3(0.16f, -0.26f, 0.66f),
+                new Vector3(0.06f, -0.18f, 0.55f),
+                new Vector3(0.14f, -0.24f, 0.62f),
+                new Vector3(0.20f, -0.30f, 0.70f),
+                new Vector3(0.10f, -0.20f, 0.48f),
             };
             // the euler pitch rolls the rifle about its own barrel once the yaw is on, so the muzzle is
             // lowered here instead, by a world pitch about the camera's right axis

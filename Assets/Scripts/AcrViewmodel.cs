@@ -118,7 +118,12 @@ public class AcrViewmodel : MonoBehaviour
     // magazine at z +3.7 puts the model's up at -Z. A yaw of 90 turns a +Y barrel about its own axis, which
     // is why five runs of yaw and pitch sweeps barely moved it: the one rotation that points the barrel at
     // the view is a pitch of +90 about X, which sends +Y to +Z (the camera's forward) and -Z to +Y (up).
-    Vector3 capAkmEuler = new Vector3(90f, 0f, 0f);
+    // MEASURED, NOT ASSUMED. Run 108 printed the drawn rifle's own long axis against the camera forward for
+    // each candidate: the shipped mount read angle 90.0 and 74 per cent of the frame width, which is the rifle
+    // lying across the screen; (90, 90, 0) read angle 0.0 and 28 per cent, which is the barrel down the view;
+    // (90, -90, 0) read 180, the muzzle pointing at the camera. So the quarter turn is needed and this is its
+    // sign.
+    Vector3 capAkmEuler = new Vector3(90f, 90f, 0f);
     // CAPTURE ONLY: a pitch about the camera's right axis, applied AFTER the yaw. The euler's own pitch is
     // applied before the yaw, so on a rig yawed 90 degrees it rolls the rifle about its own barrel instead of
     // lowering the muzzle - which is why -12 and +12 changed almost nothing. A world-space pitch after the
@@ -715,7 +720,7 @@ public class AcrViewmodel : MonoBehaviour
         // about its own barrel and left it standing on end - the muzzle at the sky in every frame. A pitch
         // of +90 about X points +Y down the lens and stands the model's -Z up, which is the pose a first
         // person weapon needs. Measured from acr.glb: silencer y 65.9 against body centre y 7.6.
-        akmRoot.localRotation = Quaternion.Euler(90f, 0f, 0f);
+        akmRoot.localRotation = Quaternion.Euler(90f, 90f, 0f);
         akmRoot.localScale = Vector3.one;
         akmBaseLongest = 0f;
         akmBarrelLogged = false;
@@ -801,8 +806,10 @@ public class AcrViewmodel : MonoBehaviour
             string n = Norm(t.name);
             // the rig's own skeleton names are UpArm_L_03, Forearm_L_04, Hand_L_016, so the side is the single
             // l or r that follows the bone's name once the separators are gone
-            bool left = n.Contains("uparml") || n.Contains("forearml") || n.EndsWith("handl") || n.Contains("handl0") || n.Contains("left");
-            bool right = n.Contains("uparmr") || n.Contains("forearmr") || n.EndsWith("handr") || n.Contains("handr0") || n.Contains("right");
+            // the rig calls them UpperArm.L, LowerArm.L, Hand.L and UpperArm.R.001 and so on, so the side is
+            // the letter that follows the bone word once the separators are stripped
+            bool left = n.Contains("upperarml") || n.Contains("lowerarml") || n.Contains("forearml") || n.Contains("handl");
+            bool right = n.Contains("upperarmr") || n.Contains("lowerarmr") || n.Contains("forearmr") || n.Contains("handr");
             if (!left && !right)
             {
                 // ik_hand_cntrl_l_015 and friends: fall back on the separator form
@@ -811,8 +818,8 @@ public class AcrViewmodel : MonoBehaviour
                 right = raw.Contains("_r_") || raw.Contains(".r.") || raw.EndsWith("_r");
             }
             bool ik = n.Contains("ik");
-            if (n.Contains("uparm")) { if (left && upL == null) upL = t; else if (right && upR == null) upR = t; }
-            else if (n.Contains("forearm")) { if (left && midL == null) midL = t; else if (right && midR == null) midR = t; }
+            if (n.Contains("upperarm")) { if (left && upL == null) upL = t; else if (right && upR == null) upR = t; }
+            else if (n.Contains("lowerarm") || n.Contains("forearm")) { if (left && midL == null) midL = t; else if (right && midR == null) midR = t; }
             else if (n.Contains("hand") && !ik) { if (left && handL == null) handL = t; else if (right && handR == null) handR = t; }
             if ((n.Contains("arm") || n.Contains("hand")) && seen.Length < 300) seen.Append(t.name).Append(' ');
         }
