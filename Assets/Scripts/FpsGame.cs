@@ -1508,6 +1508,14 @@ public partial class FpsGame : MonoBehaviour
         if (sunLight != null) Destroy(sunLight.gameObject);
         BuildLighting();
         try { ApplySky(); } catch (System.Exception e) { Debug.LogWarning("RELIGHT: sky " + e.Message); }
+        // THE CAMERA'S CLEAR COLOUR BELONGS TO BuildPlayer, WHICH DOES NOT RUN AGAIN. Without this the day
+        // keeps the night sky it was booted with: the first day frame came out with a dark band above the
+        // buildings for exactly that reason. Same two lines as BuildPlayer, so there is one answer per hour.
+        if (camComp != null)
+        {
+            camComp.clearFlags = RenderSettings.skybox != null ? CameraClearFlags.Skybox : CameraClearFlags.SolidColor;
+            camComp.backgroundColor = DayLight ? new Color(0.66f, 0.73f, 0.82f) : new Color(0.03f, 0.04f, 0.08f);
+        }
         if (camComp != null) MetroGrade.Apply(camComp.gameObject);
         ApplyPost();
         Debug.Log("RELIGHT: " + (DayLight ? "day" : "night")
