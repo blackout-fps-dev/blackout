@@ -1220,8 +1220,11 @@ public static class ShotCapture
         game.CapInput(false, false, 0f, false);
 
         // THE HOUR, TWICE, FROM THE SAME CAMERA AND THE SAME SPOT: the evidence that one switch now decides
-        // the light, taken at the pose the rifle stills were just shot from.
-        yield return TimeOfDayPair(cam, game.CapPlayerPos, yaw0, -4f);
+        // the light, taken at the pose the rifle stills were just shot from. Driven by hand, because this
+        // sequence is stepped by ShotCapture.Tick and not by Unity: a bare `yield return <IEnumerator>`
+        // hands the nested routine to a scheduler that is not running, and it silently never executes.
+        var pair = TimeOfDayPair(cam, game.CapPlayerPos, yaw0, -4f);
+        while (pair.MoveNext()) yield return pair.Current;
 
         Time.captureFramerate = saved;
         try
