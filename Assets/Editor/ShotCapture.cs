@@ -1750,6 +1750,17 @@ public static class ShotCapture
         }
         catch (System.Exception e) { Debug.LogWarning("SHOTS: capture fill failed " + One(e)); }
 
+        // THE WALK PASS RUNS AT THE FOV THE PHONE SHIPS WITH. An earlier capture pass leaves FpsSettings.fov
+        // at 55, which puts the viewmodel camera at 40 degrees; the game's default setting is 65, which puts
+        // it at 50. PinAkm scales the rig's distance by tan(32.5)/tan(fov/2) to hold its size steady, so the
+        // same placement lands 0.96 m from the eye at 40 and 0.75 m at 50 - the weapon is about 28 per cent
+        // bigger on his phone than in any frame this pass has produced. A still that does not match the
+        // phone cannot be used to judge placement.
+        int fovWas = Mathf.RoundToInt(FpsSettings.fov);
+        FpsSettings.fov = 65f;
+        Debug.Log("SHOTS: walk pass at the shipped fov " + FpsSettings.fov.ToString("F0") + " (viewmodel "
+                  + Mathf.Clamp(FpsSettings.fov - 15f, 40f, 100f).ToString("F0") + "), capture had it at "
+                  + fovWas.ToString("F0"));
         // four seconds, not six: under software GL every frame costs about a second to render, and the whole
         // capture has a wall-clock budget
         const int FPS = 30, SECONDS = 4, CW = 1280, CH = 720;
@@ -1823,6 +1834,12 @@ public static class ShotCapture
         // so the placement is chosen from pictures instead of guessed. CapWeaponPose is the one switch that
         // moves the rig, turns it and scales it; -1 puts it back. This lives in the walk pass because that
         // is the pass this workflow actually runs - the same block in the long sequence never executes here.
+        // AND AT A PHONE'S SHAPE, not sixteen by nine: Unity keeps the vertical fov, so on a tall screen the
+        // horizontal field narrows and a weapon at a fixed angle off the axis sits further out and fills more
+        // of the width. One extra hip still per candidate at 1080x2400 is the frame he actually sees.
+        const int PW = 1080, PH = 2400;
+        var rtPhone = new RenderTexture(PW, PH, 24, RenderTextureFormat.ARGB32);
+        var texPhone = new Texture2D(PW, PH, TextureFormat.RGB24, false);
         for (int v = 0; v < 4; v++)
         {
             try { game.CapWeaponPose(v); } catch (System.Exception e) { Debug.LogWarning("SHOTS: weapon pose " + One(e)); }
@@ -1846,8 +1863,26 @@ public static class ShotCapture
                     Debug.Log("SHOTS: wpose v" + v + (a == 0 ? " hip" : " ads") + " written on " + Level.Name);
                 }
                 catch (System.Exception e) { Debug.LogWarning("SHOTS: wpose v" + v + " failed " + e.Message); }
+                if (a == 0)
+                {
+                    try
+                    {
+                        cam.targetTexture = rtPhone;
+                        cam.Render();
+                        RenderTexture.active = rtPhone;
+                        RenderOverlayCameras(cam, rtPhone);
+                        texPhone.ReadPixels(new Rect(0, 0, PW, PH), 0, 0);
+                        texPhone.Apply();
+                        cam.targetTexture = null;
+                        RenderTexture.active = null;
+                        File.WriteAllBytes("Shots/walk/60_wpose_v" + v + "_hip_phone.png", texPhone.EncodeToPNG());
+                        Debug.Log("SHOTS: wpose v" + v + " hip phone " + PW + "x" + PH + " written on " + Level.Name);
+                    }
+                    catch (System.Exception e) { Debug.LogWarning("SHOTS: wpose v" + v + " phone failed " + e.Message); }
+                }
             }
         }
+        FpsSettings.fov = fovWas;
         try { game.CapWeaponPose(-1); } catch { }
         game.CapInput(false, false, 0f, false);
 

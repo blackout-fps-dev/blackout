@@ -147,6 +147,14 @@ public class AcrViewmodel : MonoBehaviour
     // 28 joints, complete left and right chains. Our own weapon is switched off and this takes its place.
     Transform akmRoot;
     bool akmBarrelLogged;
+    // THE HANDS ARE BONES IN THE SAME RIG, SO THEY CAN BE MOVED. The pair is one skinned mesh on one
+    // skeleton and the imported idle leaves the support hand at the magazine well and the trigger hand out
+    // on the stock. These are the two chains and the two grip points, in the rig's own space, measured off
+    // the rifle's own meshes: the handguard ahead of the receiver, the pistol grip behind the magazine.
+    Transform akmUpL, akmMidL, akmHandL, akmUpR, akmMidR, akmHandR;
+    Vector3 akmGripL, akmGripR;
+    bool akmHandsReady, akmHandsLogged;
+    public string AkmHandsReport = "akm hands: not wired";
     float akmBaseLongest;   // longest side of the rig measured once at scale 1
     float akmScaleK;        // the scale the rig is currently drawn at
     // THE SIGHT ANCHOR IS THE AIM. An empty at the rear sight, with +Z down the barrel and +Y up: aiming
@@ -279,6 +287,7 @@ public class AcrViewmodel : MonoBehaviour
     void LateUpdate()
     {
         PinAkm();
+        SolveAkmHands();
         AlignWrad();
         // AFTER the Animator has written its pose, or it simply overwrites this every frame.
         if (ikUpperL == null || ikMidL == null || ikEndL == null || ikTargetL == null) return;
@@ -307,6 +316,27 @@ public class AcrViewmodel : MonoBehaviour
         }
         IkReport = "left hand gap " + Vector3.Distance(ikEndL.position, t).ToString("F3");
     }
+    // THE HANDS ONTO THE WEAPON, AFTER THE ANIMATION HAS WRITTEN ITS POSE. Two-bone solves on the rig's own
+    // arms, elbows out and down so the arms do not read as sticks, and the hand position logged in the rig's
+    // space so a frame can be checked by number against the rifle's own bounds.
+    void SolveAkmHands()
+    {
+        if (!akmHandsReady || akmRoot == null) return;
+        Vector3 up = VmCamera != null ? VmCamera.transform.up : Vector3.up;
+        Vector3 right = VmCamera != null ? VmCamera.transform.right : Vector3.right;
+        Vector3 tL = akmRoot.TransformPoint(akmGripL);
+        Vector3 tR = akmRoot.TransformPoint(akmGripR);
+        SolveTwoBone(akmUpL, akmMidL, akmHandL, tL, tL - up * 0.35f - right * 0.25f);
+        SolveTwoBone(akmUpR, akmMidR, akmHandR, tR, tR - up * 0.35f + right * 0.25f);
+        if (!akmHandsLogged)
+        {
+            akmHandsLogged = true;
+            Debug.Log("SHOTS: akm hands landed L" + akmRoot.InverseTransformPoint(akmHandL.position).ToString("F2")
+                      + " R" + akmRoot.InverseTransformPoint(akmHandR.position).ToString("F2")
+                      + " for grips L" + akmGripL.ToString("F2") + " R" + akmGripR.ToString("F2"));
+        }
+    }
+
     public Transform SwappedRoot { get { return swapRoot; } }
 
     static Transform FindNamed(Transform root, string a, string b)
@@ -646,10 +676,78 @@ public class AcrViewmodel : MonoBehaviour
         // bounds - a rifle thirty-four metres long, which is the black mass filling every frame. AkmFit
         // exists for exactly this and is never called, so the fit runs here, once, after the rig is mounted.
         FitAkmScale(0.88f);
-        AkmReport = "akm: " + off + " old renderers off [" + killed.ToString().Trim() + "], " + clips + " clips, meshes "
+        WireAkmHands();
+        AkmReport = "akm hands " + (akmHandsReady ? "wired" : "NOT wired") + "; akm: " + off + " old renderers off [" + killed.ToString().Trim() + "], " + clips + " clips, meshes "
                   + go.GetComponentsInChildren<Renderer>(true).Length + ", idle " + (an.isPlaying ? an.clip.name : "none")
                   + ", scale " + akmRoot.localScale.x.ToString("F4");
         return AkmReport;
+    }
+
+    // THE TWO GRIP POINTS, MEASURED OFF THE RIFLE'S OWN MESHES. The rig's own skeleton names its arms:
+    // UpArm_L_03, Forearm_L_04, Hand_L_016 and the same on the right, so the two chains can be solved onto
+    // points on the weapon instead of trusting the imported idle. In the rig's space the barrel is +Y, up is
+    // -Z, and the muzzle is the +Y end (the silencer), so every grip point is a fraction back from that end
+    // and a fraction down the rifle's height. The numbers are logged, so the next frame is checked against
+    // them rather than against an opinion.
+    void WireAkmHands()
+    {
+        akmHandsReady = false;
+        if (akmRoot == null) { AkmHandsReport = "akm hands: no rig"; return; }
+        Transform upL = null, midL = null, handL = null, upR = null, midR = null, handR = null;
+        foreach (var t in akmRoot.GetComponentsInChildren<Transform>(true))
+        {
+            string n = t.name.ToLowerInvariant();
+            bool left = n.Contains("_l") || n.Contains(".l");
+            bool right = n.Contains("_r") || n.Contains(".r");
+            if (n.Contains("uparm")) { if (left && upL == null) upL = t; else if (right && upR == null) upR = t; }
+            else if (n.Contains("forearm")) { if (left && midL == null) midL = t; else if (right && midR == null) midR = t; }
+            else if (n.Contains("hand")) { if (left && handL == null) handL = t; else if (right && handR == null) handR = t; }
+        }
+        if (upL == null || midL == null || handL == null || upR == null || midR == null || handR == null)
+        {
+            AkmHandsReport = "akm hands: bones missing L(" + (upL != null) + (midL != null) + (handL != null)
+                           + ") R(" + (upR != null) + (midR != null) + (handR != null) + ")";
+            Debug.Log("SHOTS: " + AkmHandsReport);
+            return;
+        }
+
+        // the rifle without the arms, in the rig's own space
+        var rs = akmRoot.GetComponentsInChildren<Renderer>(true);
+        var rifleRs = new System.Collections.Generic.List<Renderer>();
+        foreach (var r in rs)
+        {
+            bool hand = false;
+            foreach (var m in r.sharedMaterials) if (IsHandMaterial(m)) hand = true;
+            if (!hand) rifleRs.Add(r);
+        }
+        if (rifleRs.Count == 0) { AkmHandsReport = "akm hands: no rifle meshes"; return; }
+        Bounds wb = rifleRs[0].bounds;
+        for (int i = 1; i < rifleRs.Count; i++) wb.Encapsulate(rifleRs[i].bounds);
+        Vector3 mn = new Vector3(float.MaxValue, float.MaxValue, float.MaxValue);
+        Vector3 mx = new Vector3(float.MinValue, float.MinValue, float.MinValue);
+        for (int c = 0; c < 8; c++)
+        {
+            Vector3 corner = new Vector3((c & 1) == 0 ? wb.min.x : wb.max.x,
+                                         (c & 2) == 0 ? wb.min.y : wb.max.y,
+                                         (c & 4) == 0 ? wb.min.z : wb.max.z);
+            Vector3 l = akmRoot.InverseTransformPoint(corner);
+            mn = Vector3.Min(mn, l); mx = Vector3.Max(mx, l);
+        }
+        Vector3 ext = mx - mn;
+        if (ext.y < 1e-4f) { AkmHandsReport = "akm hands: empty rifle bounds"; return; }
+        float cx = (mn.x + mx.x) * 0.5f;
+        // a rifle held at the shoulder: the support hand about a third of the way back from the muzzle, on
+        // the underside of the handguard; the trigger hand about seven tenths back, on the pistol grip,
+        // which hangs below the receiver
+        akmGripL = new Vector3(cx, mx.y - ext.y * 0.34f, mn.z + ext.z * 0.44f);
+        akmGripR = new Vector3(cx, mx.y - ext.y * 0.70f, mn.z + ext.z * 0.82f);
+        akmUpL = upL; akmMidL = midL; akmHandL = handL;
+        akmUpR = upR; akmMidR = midR; akmHandR = handR;
+        akmHandsReady = true;
+        AkmHandsReport = "akm hands: L grip " + akmGripL.ToString("F2") + " R grip " + akmGripR.ToString("F2")
+                       + " rifle y " + mn.y.ToString("F1") + ".." + mx.y.ToString("F1")
+                       + " z " + mn.z.ToString("F1") + ".." + mx.z.ToString("F1");
+        Debug.Log("SHOTS: " + AkmHandsReport);
     }
 
     // ONE SCALE, MEASURED AFTER MOUNTING. A real AKM is 0.88 m; the longest thing in the rig is the rifle,
