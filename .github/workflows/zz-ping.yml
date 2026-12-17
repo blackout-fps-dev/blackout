@@ -1,0 +1,11 @@
+name: zz-ping
+on:
+  push:
+    branches: [capture/opening]
+    paths:
+      - '.github/workflows/zz-ping.yml'
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "ping ok"
