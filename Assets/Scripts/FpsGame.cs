@@ -774,6 +774,9 @@ public partial class FpsGame : MonoBehaviour
     public Vector3 CapPlayerPos { get { return cc != null ? cc.transform.position : transform.position; } }
     public float CapYaw { get { return yaw; } }
     public void CapPlay() { StartGame(); }
+    // Capture only: which screen the game thinks it is on. A capture that films a match has to know
+    // whether the match is actually playing, because a body that is not in Playing never moves.
+    public string CapStateName { get { return state.ToString(); } }
     // Capture only: what the body you play is doing and what it costs in the frame, so the capture log
     // carries the number instead of an estimate.
     public string CapBodyReport()

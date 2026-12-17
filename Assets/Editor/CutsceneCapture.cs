@@ -231,10 +231,22 @@ public static class CutsceneCapture
         // looking at the inside of a wall. This asks the physics the same question the movement does.
         {
             Vector3 p0 = game.CapPlayerPos;
-            bool inside = Physics.CheckSphere(p0 + Vector3.up * 0.9f, 0.35f);
+            // the body's own CharacterController is a collider, so a plain CheckSphere at the body
+            // always says "inside". Ask what else is there, and ignore the player.
+            Collider[] around = Physics.OverlapSphere(p0 + Vector3.up * 0.9f, 0.35f);
+            int others = 0;
+            string first = "";
+            for (int i = 0; i < around.Length; i++)
+            {
+                if (around[i] == null) continue;
+                if (around[i].transform == game.transform) continue;
+                others++;
+                if (first.Length == 0) first = around[i].name;
+            }
+            bool inside = others > 0;
             RaycastHit hit;
             bool ahead = Physics.Raycast(p0 + Vector3.up * 1.6f, cam.transform.forward, out hit, 3f);
-            Debug.Log("CUTCAP: spawn " + p0.ToString("F2") + " inside collider " + inside
+            Debug.Log("CUTCAP: spawn " + p0.ToString("F2") + " state " + game.CapStateName + " other colliders " + others + " (" + first + ") inside collider " + inside
                 + " | map start " + Level.PlayerStart.ToString("F2")
                 + " | wall ahead " + (ahead ? (hit.distance.ToString("F2") + " m, " + hit.collider.name) : "none within 3 m")
                 + " | cam at " + cam.transform.position.ToString("F2") + " facing " + cam.transform.forward.ToString("F2"));
