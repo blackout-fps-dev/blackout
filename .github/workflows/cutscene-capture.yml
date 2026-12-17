@@ -2,17 +2,16 @@
 # cutscene play, and writes the frames off the player's own camera. No apk is built and nothing is
 # published: this job exists so the opening can be looked at as a video before anyone is shown it.
 #
-# Dispatch only, on its own branch, for the same reason shots-story.yml lives on one: GitHub will only
-# dispatch a workflow by name if the file is on the default branch, so a push to this branch with the
-# file changed is how it runs.
+# On its own branch, for the same reason shots-story.yml lives on one: GitHub will only dispatch a
+# workflow by name if the file is on the default branch, so a push to this branch is how it runs.
+# EVERY push to the branch films, not only a push that touches this file: the picture depends on the
+# game's light and grade as much as on the capture, and a merge from the look lane is a push with
+# neither of those two files in it.
 name: cutscene-capture
 
 on:
   push:
     branches: [capture/opening]
-    paths:
-      - '.github/workflows/cutscene-capture.yml'
-      - 'Assets/Editor/CutsceneCapture.cs'
   workflow_dispatch:
 
 concurrency:
