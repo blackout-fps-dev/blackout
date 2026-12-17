@@ -773,8 +773,8 @@ public partial class FpsGame : MonoBehaviour
             Vector3[] extra = {
                 Vector3.zero,
                 Vector3.zero,
-                new Vector3(0.06f, -0.03f, 0.12f),
                 Vector3.zero,
+                new Vector3(0.05f, -0.02f, 0.08f),
             };
             // WHAT THE LAST RUN TAUGHT: with the yaw at 90 the pitch only lays the rifle sideways across the
             // frame - -90 put the barrel along the camera's right, +90 along its left, and the yaw is what
@@ -794,7 +794,10 @@ public partial class FpsGame : MonoBehaviour
             };
             // the euler pitch rolls the rifle about its own barrel once the yaw is on, so the muzzle is
             // lowered here instead, by a world pitch about the camera's right axis
-            float[] pitch = { 0f, -12f, -24f, 12f };
+            // THE SIGN IS SETTLED: +12 is the one that lowered the muzzle, -12 and -24 stood it up more.
+            // So the sweep continues upward from the winner, with one candidate that also moves the pair
+            // down and to the right, which is where a Battlefield weapon sits.
+            float[] pitch = { 12f, 20f, 28f, 20f };
             int k = v < 0 ? 0 : Mathf.Clamp(v, 0, 3);
             acrVm.CapExtra = extra[k];
             acrVm.CapAkmEuler(rot[k]);
