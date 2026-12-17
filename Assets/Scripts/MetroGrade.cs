@@ -112,9 +112,13 @@ public static class MetroGrade
         }
         else
         {
-            RenderSettings.ambientSkyColor = Hex(0x0B1016);
-            RenderSettings.ambientEquatorColor = Hex(0x070A0E);
-            RenderSettings.ambientGroundColor = Hex(0x040508);
+            // 18 Dec 2026: at 0x0B1016 the facades were black silhouettes - the night frame had a blown
+            // road and nothing readable between it and the dark. A night sky still puts light on a wall:
+            // this is the same blue lean, lifted until a facade, a car roof and a kerb read without a lamp
+            // pointing at them. The lamps stay the brightest thing in the frame.
+            RenderSettings.ambientSkyColor = Hex(0x151D26);
+            RenderSettings.ambientEquatorColor = Hex(0x0F1418);
+            RenderSettings.ambientGroundColor = Hex(0x090A0C);
         }
         RenderSettings.ambientIntensity = 1f;
         // reflections: by day the sky is what a road and a painted wall reflect, so the reflection probe
@@ -371,7 +375,7 @@ public static class MetroGrade
             // sunlight reflection. The measured night variant was being used for noon: minus twelve
             // saturation, a warm-brown filter and a curve that flattened the top. A day grade keeps its
             // colour, keeps its contrast and lets the top of the frame be bright.
-            cg.contrast.Override(14f);
+            cg.contrast.Override(10f);
             cg.colorFilter.Override(new Color(1.03f, 1.00f, 0.96f));
             cg.saturation.Override(8f);
             cg.temperature.Override(8f);
@@ -379,9 +383,13 @@ public static class MetroGrade
         }
         else
         {
-            cg.contrast.Override(24f);
+            // 18 Dec 2026: 24 contrast over a near-black ambient is what turned the night into two
+            // values - a white road and black buildings. And saturation 2 is why the frame measured
+            // chroma 2.0 of 255: the map does carry colour (the brick texture's centre pixel is
+            // RGBA(0.40,0.28,0.13)), the grade was taking it out. Both move, neither to an extreme.
+            cg.contrast.Override(14f);
             cg.colorFilter.Override(new Color(1.00f, 0.98f, 0.95f));
-            cg.saturation.Override(2f);
+            cg.saturation.Override(18f);
             cg.temperature.Override(4f);
             cg.tint.Override(2f);
         }
@@ -408,12 +416,15 @@ public static class MetroGrade
         // the master curve: the variant's four points by day, and at night a black point at zero, a
         // midtone that stays down, and a top at 0.78 instead of clipping flat at 0.862
         var mc = FpsGame.DayLight
+            // day: the top came down from 0.900 because 21.7% of the day frame sat above 200 - a
+            // bleached street, not a sunlit one. night: the low end lifts and the mids rise so a
+            // facade has a value between black and the road, which is what the frame was missing.
             ? new AnimationCurve(
-                new Keyframe(0f, 0.020f), new Keyframe(0.12f, 0.110f),
-                new Keyframe(0.50f, 0.500f), new Keyframe(1f, 0.900f))
+                new Keyframe(0f, 0.020f), new Keyframe(0.12f, 0.100f),
+                new Keyframe(0.50f, 0.460f), new Keyframe(1f, 0.840f))
             : new AnimationCurve(
-                new Keyframe(0f, 0.000f), new Keyframe(0.10f, 0.050f),
-                new Keyframe(0.45f, 0.340f), new Keyframe(1f, 0.820f));
+                new Keyframe(0f, 0.012f), new Keyframe(0.10f, 0.075f),
+                new Keyframe(0.45f, 0.400f), new Keyframe(1f, 0.840f));
         cg.masterCurve.Override(new Spline(mc, 0f, false, new Vector2(0f, 1f)));
 
         // ---- bloom: the lamps, not the sky

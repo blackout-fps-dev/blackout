@@ -78,8 +78,11 @@ public static class Look
     // 5.2 on the post itself blew every flat wall to white: these surfaces are one flat colour with no
     // texture to break the light, so the pool has to be aimed at the road (StreetLights.Inset) and kept
     // modest. The first night capture without any pool was a black band; this is the middle.
-    public static float LampIntensity { get { return !Enabled ? 0f : FpsGame.DayLight ? 1.7f : (Tier >= 2 ? 5.0f : 4.2f); } }
-    public static float LampRange { get { return FpsGame.DayLight ? 11f : (Tier >= 2 ? 12f : 11f); } }
+    // 18 Dec 2026: at 4.2 in an 11 m range the pool was a spotlight with no falloff on a flat road -
+    // the bottom half of the night frame was one blown polygon. Half the strength in a shorter range
+    // reads as a pool of light on a street instead of a lit plane.
+    public static float LampIntensity { get { return !Enabled ? 0f : FpsGame.DayLight ? 1.7f : (Tier >= 2 ? 2.2f : 1.9f); } }
+    public static float LampRange { get { return FpsGame.DayLight ? 11f : (Tier >= 2 ? 10f : 9f); } }
     public static float LampInset { get { return FpsGame.DayLight ? 0f : 3.2f; } }
 
     // The pool is driven from the play loop, which a capture camera does not run the same way. This

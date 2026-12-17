@@ -72,7 +72,8 @@ public static class StreetMap
         // came out a black rectangle. One post of its own at the spawn, with a practical that is always on
         // and aimed at the road: the shot has somewhere for the eye to land, and no other street changes.
         MapKit.Lamp(-40f, HZ - 1.2f);
-        var opening = MapKit.Point(new Vector3(-40f, 5.9f, HZ - 4.5f), 18f, 3.4f, new Color(1f, 0.70f, 0.40f));
+        // 1.5 in a 12 m range: it has to reach the road under the film's camera, not flood it
+        var opening = MapKit.Point(new Vector3(-40f, 5.9f, HZ - 4.5f), 12f, 1.5f, new Color(1f, 0.70f, 0.40f));
         opening.name = "OpeningLamp";
         opening.shadows = LightShadows.None;
         // lane markings: flat, no collision
