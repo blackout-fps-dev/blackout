@@ -775,11 +775,19 @@ public partial class FpsGame : MonoBehaviour
             // the pair in the lens instead of turning it. What is left to choose is where a rifle sits in
             // the frame: the stock far enough from the eye that the receiver is not in his face, and the
             // whole thing down and to the right, which is where a Battlefield weapon sits.
+            // THE MOUNT IS RIGHT AND THE AXIS IS NOT. Run 104 printed the residual it was built to print -
+            // barrel world (0.000, 0.000, 1.000) against the lens forward, 0.0 deg, up 0.0 deg - so the
+            // rig's local +Y really does point down the view now. The frame still shows the rifle side-on
+            // with the muzzle at the left edge, which means the barrel is NOT the model's +Y once Unity has
+            // imported it: the visible long axis is the rig's X, and the model's up survived the import as
+            // -Z, because the sights sit on top and the magazine hangs below. So the mount needs one more
+            // turn about the lens's up axis, and the only thing left unknown is which way: the muzzle could
+            // be +X or -X. Two candidates each way, and a placement pair, so one run answers both.
             Vector3[] extra = {
                 Vector3.zero,
-                new Vector3(0.05f, -0.03f, 0.10f),
-                new Vector3(0.09f, -0.06f, 0.20f),
-                new Vector3(0.02f, -0.08f, 0.32f),
+                Vector3.zero,
+                Vector3.zero,
+                Vector3.zero,
             };
             // WHAT THE LAST RUN TAUGHT: with the yaw at 90 the pitch only lays the rifle sideways across the
             // frame - -90 put the barrel along the camera's right, +90 along its left, and the yaw is what
@@ -791,11 +799,22 @@ public partial class FpsGame : MonoBehaviour
             // barrel really does run away from the eye. What is wrong is the pitch - the barrel climbs, so
             // from behind it reads as a rifle standing upright - and where it sits. So these keep the yaw and
             // sweep the pitch, with one candidate that also pushes the pair down and to the right.
+            // Unity builds Euler(x, y, z) as yaw applied last, so (90, 90, 0) is the pitch of 90 followed by
+            // a quarter turn about the lens's up, and (90, -90, 0) is the same turn the other way. One of
+            // them lays the barrel down the view; the other points it at the camera.
             Vector3[] rot = {
-                new Vector3(90f, 0f, 0f),
-                new Vector3(90f, 0f, 0f),
-                new Vector3(90f, 0f, 0f),
-                new Vector3(90f, 0f, 0f),
+                new Vector3(90f, 90f, 0f),
+                new Vector3(90f, -90f, 0f),
+                new Vector3(90f, 90f, 0f),
+                new Vector3(90f, -90f, 0f),
+            };
+            // where the pair's middle sits in the lens's own space: x right, y up, z forward. The first two
+            // keep the shipped point, the last two pull the rifle in and out so the stock distance reads.
+            Vector3[] hip = {
+                new Vector3(0.05f, -0.18f, 0.55f),
+                new Vector3(0.05f, -0.18f, 0.55f),
+                new Vector3(0.16f, -0.26f, 0.66f),
+                new Vector3(0.16f, -0.26f, 0.66f),
             };
             // the euler pitch rolls the rifle about its own barrel once the yaw is on, so the muzzle is
             // lowered here instead, by a world pitch about the camera's right axis
@@ -807,7 +826,8 @@ public partial class FpsGame : MonoBehaviour
             acrVm.CapExtra = extra[k];
             acrVm.CapAkmEuler(rot[k]);
             acrVm.CapAkmPitch(pitch[k]);
-            Debug.Log("SHOTS: wpose v" + k + " acr extra " + extra[k].ToString("F3"));
+            acrVm.SetAkmPlacement(hip[k], hip[k]);
+            Debug.Log("SHOTS: wpose v" + k + " rot " + rot[k].ToString("F0") + " hip " + hip[k].ToString("F3"));
             if (k == 0) CapDrawDump();
             return;
         }
