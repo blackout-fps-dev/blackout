@@ -530,10 +530,48 @@ public static class MetroGrade
         // TEST: the LUT off entirely. The walls carry a tinted texture and the frame still measures
         // neutral, and the LUT is the only thing between the lit surfaces and the screen, so this run
         // answers whether the table is what is pulling the colour out.
-        float contrib = FpsGame.DayLight ? 0.85f : 0.85f;
+        // WHAT THE TABLE ACTUALLY DOES, MEASURED ON THE ONE THAT LOADED. 18 Dec 2026: a LUT that costs the
+        // frame 60% of its light is a dimmer, not a grade, and the same PNG can become a dark table through
+        // its import settings alone (GradeImport pins sRGB off, uncompressed, no mips, clamp, bilinear).
+        // So the table is read here and the contribution follows what it is: a lifting table keeps its
+        // strength, a dark one is held back instead of the picture going out, and the log carries the
+        // number either way.
+        float lutMean = LutMean(lut);
+        float contrib = 0.85f;
+        if (lutMean > 0f && lutMean < 0.25f)
+        {
+            contrib = 0.45f;
+            Debug.LogWarning("METROGRADE: the LUT loaded dark (mean " + lutMean.ToString("F3")
+                             + "), contribution held at " + contrib + " - check the import (GradeImport)");
+        }
         cg.ldrLutContribution.Override(contrib);
         LutNote = "lut MetroDarkWarmLean " + lut.width + "x" + lut.height + " -> ldrLut, width==height^2 "
-                + (lut.width == lut.height * lut.height) + ", contribution " + contrib;
+                + (lut.width == lut.height * lut.height) + ", table mean " + lutMean.ToString("F3")
+                + ", contribution " + contrib;
+    }
+
+    // the mean of the table as it was imported: what it does to the frame, before the contribution decides
+    // how much of it lands. 0 means it could not be read, and nothing is decided from that.
+    static float LutMean(Texture2D t)
+    {
+        if (t == null) return 0f;
+        try
+        {
+            var px = t.GetPixels32();
+            if (px == null || px.Length == 0) return 0f;
+            double sum = 0; int n = 0;
+            for (int i = 0; i < px.Length; i += 8)
+            {
+                sum += (px[i].r + px[i].g + px[i].b) / 3.0;
+                n++;
+            }
+            return n > 0 ? (float)(sum / n / 255.0) : 0f;
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogWarning("METROGRADE: the LUT is not readable (" + e.GetType().Name + "), no table check");
+            return 0f;
+        }
     }
 #endif
 }
