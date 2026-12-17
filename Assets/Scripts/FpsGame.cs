@@ -1467,7 +1467,9 @@ public partial class FpsGame : MonoBehaviour
             RenderSettings.fogEndDistance = 148f;
             FpsSettings.ApplySceneShadows(FpsSettings.MoodDay);
             sun.color = new Color(1f, 0.93f, 0.86f);
-            sun.intensity = 1.12f;
+            // 18 Dec 2026: 1.12 with this sky put 21.7% of the frame above 200 - a bleached street. The
+            // sun still has to cast a hard shadow, which it does at 0.9; what it stops doing is clipping.
+            sun.intensity = 0.90f;
             sun.shadowStrength = 0.72f;
             sunGo.transform.rotation = Quaternion.Euler(58f, 32f, 0f);
         }
