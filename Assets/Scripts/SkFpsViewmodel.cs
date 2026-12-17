@@ -176,8 +176,11 @@ public class SkFpsViewmodel : MonoBehaviour
             var leftIK = rigGo.AddComponent<TwoBoneIKConstraint>();
             SetupIK(rightIK, upR, midR, handR, rightTarget, rightHint);
             SetupIK(leftIK, upL, midL, handL, leftTarget, leftHint);
-            rig.AddConstraint(rightIK);
-            rig.AddConstraint(leftIK);
+            // THE CONSTRAINT LIST IS FILLED BY REFLECTION. Rig.AddConstraint does not exist in Animation
+            // Rigging 1.3.0 (the compiler said so), and the field behind it is private, so the two
+            // constraints go into that list directly rather than through an API this version does not have.
+            AddToRig(rig, rightIK);
+            AddToRig(rig, leftIK);
 
             float armLen = (handR.position - upR.position).magnitude;
             if (armLen < 1e-4f) armLen = 0.3f;
@@ -204,9 +207,14 @@ public class SkFpsViewmodel : MonoBehaviour
             var rb = go.GetComponent<RigBuilder>();
             if (rb == null) rb = go.AddComponent<RigBuilder>();
             rb.layers.Clear();
-            rb.layers.Add(new RigBuilder.RigLayer(rig, true));
+            // RigBuilder.RigLayer is not a nested type in 1.3.0 either, so the layer is built from whatever
+            // element type the list actually holds.
+            var elem = rb.layers.GetType().GetGenericArguments()[0];
+            var layer = System.Activator.CreateInstance(elem, new object[] { rig, true });
+            ((System.Collections.IList)rb.layers).Add(layer);
             if (wasActive) go.SetActive(true);
             rb.Build();
+            Debug.Log("SHOTS: sk vm rigbuilder built, layers " + rb.layers.Count);
 
             Debug.Log("SHOTS: sk vm rig armLen " + armLen.ToString("F3")
                       + " bones " + upR.name + "/" + midR.name + "/" + handR.name);
@@ -218,6 +226,20 @@ public class SkFpsViewmodel : MonoBehaviour
             Debug.Log("SHOTS: sk vm rig failed " + e.GetType().Name + " " + e.Message);
             return false;
         }
+    }
+
+    static void AddToRig(Rig rig, IRigConstraint constraint)
+    {
+        try
+        {
+            var add = typeof(Rig).GetMethod("AddConstraint");
+            if (add != null) { add.Invoke(rig, new object[] { constraint }); return; }
+            var fld = typeof(Rig).GetField("m_Constraints", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            var list = fld != null ? fld.GetValue(rig) as System.Collections.IList : null;
+            if (list != null) { list.Add(constraint); return; }
+            Debug.LogWarning("SHOTS: sk vm could not add a constraint to the rig");
+        }
+        catch (System.Exception e) { Debug.LogWarning("SHOTS: sk vm AddToRig failed " + e.Message); }
     }
 
     Transform FindBone(string name)
