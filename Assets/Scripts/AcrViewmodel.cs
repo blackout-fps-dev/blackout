@@ -113,7 +113,12 @@ public class AcrViewmodel : MonoBehaviour
     // CAPTURE ONLY: the euler PinAkm applies. PinAkm rewrites the rig's rotation every frame, so setting
     // akmRoot.localRotation from outside is overwritten within one frame - which is why the last run's four
     // rotations all photographed the same upright rifle.
-    Vector3 capAkmEuler = new Vector3(0f, 90f, 0f);
+    // THE BARREL IS THE MODEL'S LOCAL +Y, measured from the file rather than guessed: the silencer sits at
+    // y 65.9 and the body centre at y 7.6, so the rifle runs along +Y, and the scope at z -18.7 against the
+    // magazine at z +3.7 puts the model's up at -Z. A yaw of 90 turns a +Y barrel about its own axis, which
+    // is why five runs of yaw and pitch sweeps barely moved it: the one rotation that points the barrel at
+    // the view is a pitch of +90 about X, which sends +Y to +Z (the camera's forward) and -Z to +Y (up).
+    Vector3 capAkmEuler = new Vector3(90f, 0f, 0f);
     // CAPTURE ONLY: a pitch about the camera's right axis, applied AFTER the yaw. The euler's own pitch is
     // applied before the yaw, so on a rig yawed 90 degrees it rolls the rifle about its own barrel instead of
     // lowering the muzzle - which is why -12 and +12 changed almost nothing. A world-space pitch after the
@@ -141,6 +146,7 @@ public class AcrViewmodel : MonoBehaviour
     // already carries both arms, both hands and the AKM, with Idle, Reload and Shoot clips. 7,679 triangles,
     // 28 joints, complete left and right chains. Our own weapon is switched off and this takes its place.
     Transform akmRoot;
+    bool akmBarrelLogged;
     float akmBaseLongest;   // longest side of the rig measured once at scale 1
     float akmScaleK;        // the scale the rig is currently drawn at
     // THE SIGHT ANCHOR IS THE AIM. An empty at the rear sight, with +Z down the barrel and +Y up: aiming
@@ -212,6 +218,21 @@ public class AcrViewmodel : MonoBehaviour
         // ---- THE HIP POSE, AS BEFORE: turned to face the lens with its middle on the hip point.
         Vector3 want = VmCamera.transform.TransformPoint(akmHipPoint * distScale);
         akmRoot.rotation = VmCamera.transform.rotation * Quaternion.Euler(capAkmEuler);
+        // THE NUMBER THAT SAYS THE MOUNT IS RIGHT, PRINTED RATHER THAN ASSUMED. The barrel is the model's
+        // local +Y; after the rotation it should lie along the lens's forward axis, and the model's -Z should
+        // be the lens's up. Both angles are logged once per mount, so a run either shows 0.0 and 0.0 or
+        // shows exactly how far off the mount is.
+        if (!akmBarrelLogged)
+        {
+            akmBarrelLogged = true;
+            Vector3 camF = VmCamera.transform.forward, camU = VmCamera.transform.up;
+            Vector3 bWorld = akmRoot.rotation * Vector3.up;
+            Vector3 uWorld = akmRoot.rotation * Vector3.back;
+            Debug.Log("SHOTS: akm barrel local (0.000, 1.000, 0.000) world " + bWorld.ToString("F3")
+                      + " residual " + Vector3.Angle(bWorld, camF).ToString("F1")
+                      + " deg, up world " + uWorld.ToString("F3")
+                      + " residual " + Vector3.Angle(uWorld, camU).ToString("F1") + " deg");
+        }
         if (Mathf.Abs(capPitchDeg) > 0.01f)
             akmRoot.rotation = Quaternion.AngleAxis(capPitchDeg, VmCamera.transform.right) * akmRoot.rotation;
         Bounds b = rs[0].bounds;
@@ -559,11 +580,14 @@ public class AcrViewmodel : MonoBehaviour
         akmRoot = go.transform;
         akmRoot.SetParent(Root, false);
         akmRoot.localPosition = Vector3.zero;
-        // THE FILE FACES SIDEWAYS AT ZERO. Shot from all four yaws, zero showed the rifle broadside across
-        // the frame and ninety showed it pointing away down the street, which is the one a viewmodel wants.
-        akmRoot.localRotation = Quaternion.Euler(0f, 90f, 0f);
+        // THE MOUNT IS A PITCH, NOT A YAW. The barrel is the model's local +Y, so a yaw of 90 spun the rifle
+        // about its own barrel and left it standing on end - the muzzle at the sky in every frame. A pitch
+        // of +90 about X points +Y down the lens and stands the model's -Z up, which is the pose a first
+        // person weapon needs. Measured from acr.glb: silencer y 65.9 against body centre y 7.6.
+        akmRoot.localRotation = Quaternion.Euler(90f, 0f, 0f);
         akmRoot.localScale = Vector3.one;
         akmBaseLongest = 0f;
+        akmBarrelLogged = false;
 
         // THE WEAPON WE HAD IS OFF. The asset carries its own AKM, so leaving ours on would draw two rifles.
         int off = 0;
@@ -1046,7 +1070,16 @@ public class AcrViewmodel : MonoBehaviour
         }
         Vector3 ext = mx - mn;
         Vector3 pos; Quaternion rot;
-        if (ext.x >= ext.z)
+        if (ext.y >= ext.x && ext.y >= ext.z)
+        {
+            // THE BARREL RUNS ALONG +Y, WHICH IS THIS RIG. The file says so: the silencer is the far +Y end
+            // and the scope is the -Z side, so the muzzle is at mx.y and the top of the receiver is mn.z.
+            // The anchor sits a sixth of the way back from the muzzle and just under that top surface, with
+            // +Z down the barrel and +Y up, which is the convention the aim maths expects.
+            pos = new Vector3((mn.x + mx.x) * 0.5f, mx.y - ext.y * 0.16f, mn.z + ext.z * 0.06f);
+            rot = Quaternion.Euler(-90f, 0f, 0f);
+        }
+        else if (ext.x >= ext.z)
         {
             // the barrel runs along -X in the rig's own space
             pos = new Vector3(mx.x - ext.x * 0.16f, mx.y - ext.y * 0.04f, (mn.z + mx.z) * 0.5f);

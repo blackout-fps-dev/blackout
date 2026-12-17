@@ -770,11 +770,16 @@ public partial class FpsGame : MonoBehaviour
             // forward gives right 175.5, up 85.5, fwd 89.8 - so the long axis of the model is its local up,
             // which is why the rifle stands on end in the middle of the screen. Two candidates pitch it flat,
             // one each way, because the log cannot say which end is the muzzle; the frames will.
+            // THE ROTATION IS SETTLED BY THE FILE, NOT BY A SWEEP: the barrel is the model's local +Y (the
+            // silencer is the far +Y end), so the mount is a pitch of +90 and the four candidates now move
+            // the pair in the lens instead of turning it. What is left to choose is where a rifle sits in
+            // the frame: the stock far enough from the eye that the receiver is not in his face, and the
+            // whole thing down and to the right, which is where a Battlefield weapon sits.
             Vector3[] extra = {
                 Vector3.zero,
-                Vector3.zero,
-                Vector3.zero,
-                new Vector3(0.05f, -0.02f, 0.08f),
+                new Vector3(0.05f, -0.03f, 0.10f),
+                new Vector3(0.09f, -0.06f, 0.20f),
+                new Vector3(0.02f, -0.08f, 0.32f),
             };
             // WHAT THE LAST RUN TAUGHT: with the yaw at 90 the pitch only lays the rifle sideways across the
             // frame - -90 put the barrel along the camera's right, +90 along its left, and the yaw is what
@@ -787,17 +792,17 @@ public partial class FpsGame : MonoBehaviour
             // from behind it reads as a rifle standing upright - and where it sits. So these keep the yaw and
             // sweep the pitch, with one candidate that also pushes the pair down and to the right.
             Vector3[] rot = {
-                new Vector3(0f, 90f, 0f),
-                new Vector3(0f, 90f, 0f),
-                new Vector3(0f, 90f, 0f),
-                new Vector3(0f, 90f, 0f),
+                new Vector3(90f, 0f, 0f),
+                new Vector3(90f, 0f, 0f),
+                new Vector3(90f, 0f, 0f),
+                new Vector3(90f, 0f, 0f),
             };
             // the euler pitch rolls the rifle about its own barrel once the yaw is on, so the muzzle is
             // lowered here instead, by a world pitch about the camera's right axis
             // THE SIGN IS SETTLED: +12 is the one that lowered the muzzle, -12 and -24 stood it up more.
             // So the sweep continues upward from the winner, with one candidate that also moves the pair
             // down and to the right, which is where a Battlefield weapon sits.
-            float[] pitch = { 12f, 20f, 28f, 20f };
+            float[] pitch = { 0f, 0f, 0f, 0f };
             int k = v < 0 ? 0 : Mathf.Clamp(v, 0, 3);
             acrVm.CapExtra = extra[k];
             acrVm.CapAkmEuler(rot[k]);
