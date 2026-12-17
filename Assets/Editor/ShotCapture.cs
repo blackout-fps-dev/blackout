@@ -1714,7 +1714,7 @@ public static class ShotCapture
         // THE PICTURE HAS TO BE LEGIBLE. Night in this game is dark on purpose, but a frame nobody can read
         // is not evidence of anything: a fill light rides on the capture camera and the ambient is raised
         // for the length of this pass only, then both are put back. None of it is in the game.
-        Light fill = null;
+        Light fill = null, fillBack = null;
         Color ambientWas = RenderSettings.ambientLight;
         try
         {
@@ -1739,6 +1739,7 @@ public static class ShotCapture
             backGo.transform.SetParent(cam.transform, false);
             backGo.transform.localPosition = new Vector3(-0.4f, 0.5f, -0.6f);
             var back = backGo.AddComponent<Light>();
+            fillBack = back;
             back.type = LightType.Point;
             back.range = 70f;
             back.intensity = 1.4f;
@@ -1854,6 +1855,7 @@ public static class ShotCapture
         try
         {
             if (fill != null) Object.DestroyImmediate(fill.gameObject);
+            if (fillBack != null) Object.DestroyImmediate(fillBack.gameObject);
             RenderSettings.ambientLight = ambientWas;
         }
         catch (System.Exception) { }

@@ -621,6 +621,15 @@ public class AcrViewmodel : MonoBehaviour
         akmScaleK = akmRoot.localScale.x;
         b = rs[0].bounds;
         foreach (var r in rs) if (r != null) b.Encapsulate(r.bounds);
+        // WHICH WAY IS THE RIFLE POINTING. He saw it standing upright in the middle of the screen with the
+        // muzzle at the sky, so the model's own axes are suspect: a Z-up mesh mounted with a yaw-only
+        // rotation stands on end. These three numbers say which of the rig's axes lines up with the
+        // camera's forward, instead of another guess about a rotation offset.
+        Vector3 cf = VmCamera != null ? VmCamera.transform.forward : Vector3.forward;
+        Debug.Log("SHOTS: akm axes euler " + akmRoot.eulerAngles.ToString("F1")
+                  + " vs camForward: right " + Vector3.Angle(akmRoot.right, cf).ToString("F1")
+                  + " up " + Vector3.Angle(akmRoot.up, cf).ToString("F1")
+                  + " fwd " + Vector3.Angle(akmRoot.forward, cf).ToString("F1"));
         Debug.Log("SHOTS: akm fit measured " + longest.ToString("F2") + " m, scaled by " + k.ToString("F5")
                   + " to " + Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z)).ToString("F2") + " m, localScale now "
                   + akmRoot.localScale.x.ToString("F4"));
