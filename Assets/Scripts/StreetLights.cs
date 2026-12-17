@@ -10,7 +10,14 @@ using UnityEngine;
 public static class StreetLights
 {
     const int Pool = 6;
-    const float Range = 11f;
+    // range and strength are the look's, not this file's: at night the pool IS the street, and the
+    // night values are set in Look next to the fog and the grade so one switch moves the whole look.
+    public static float Range = 11f;
+    public static float Intensity = 1.7f;
+    // A post stands on the pavement a metre from the building face, so a light hung on the post itself
+    // throws its whole output at the wall and almost none at the road. The pool sits inside the kerb,
+    // toward the middle of the map, where the street is: same light, aimed at what it is for.
+    public static float Inset = 0f;
     const float ReachSq = 45f * 45f;
 
     static Light[] lights;
@@ -29,7 +36,7 @@ public static class StreetLights
             var l = go.AddComponent<Light>();
             l.type = LightType.Point;
             l.range = Range;
-            l.intensity = 1.7f;
+            l.intensity = Intensity;
             l.color = new Color(1f, 0.72f, 0.42f);
             l.shadows = LightShadows.None;
             l.enabled = false;
@@ -70,7 +77,15 @@ public static class StreetLights
             }
             if (best < 0) { lights[k].enabled = false; continue; }
             used[best] = true;
-            lights[k].transform.position = lamps[best];
+            Vector3 p = lamps[best];
+            if (Inset != 0f)
+            {
+                Vector3 inward = new Vector3(-p.x, 0f, -p.z);
+                if (inward.sqrMagnitude > 0.01f) p += inward.normalized * Inset;
+            }
+            lights[k].transform.position = p;
+            lights[k].range = Range;
+            lights[k].intensity = Intensity;
             lights[k].enabled = bestD < ReachSq;
         }
     }
