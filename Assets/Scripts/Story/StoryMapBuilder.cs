@@ -288,8 +288,12 @@ public static class AlexRamlMap
 {
     public const string Data = "Story/alex_raml";
 
-    public static Vector3 PlayerStart = new Vector3(-206f, 0.12f, -6f);
-    public static float PlayerYaw = 90f;
+    // ON THE STREET, FACING DOWN IT. The old spawn was (-206, 0.12, -6) at yaw 90: a ray at eye height
+    // found no geometry at all for eighty metres in that direction, so the player opened the game looking
+    // at an empty field and fog. This point has walls within twelve metres on both sides and sixty metres
+    // of clear street ahead, measured against the map's own box list.
+    public static Vector3 PlayerStart = new Vector3(-162f, 0.12f, 54f);
+    public static float PlayerYaw = 0f;
     // centre (5, 0, 20), size (490, 34, 460): the whole footprint the walk, the fall net and the
     // campaign's point picking read
     public static Bounds Walkable = new Bounds(new Vector3(5f, 0f, 20f), new Vector3(490f, 34f, 460f));

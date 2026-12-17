@@ -655,8 +655,10 @@ def main():
 
     route = ROUTE_PTS
     m.route = [(float(x), 0.12, float(z)) for (x, z) in route]
-    m.player_start = [route[0][0], 0.12, route[0][1]]
-    m.player_yaw = 90.0
+    # the spawn is its own point, not the first point of the film route: the route opens on the
+    # empty square and the player must not open the game looking at it.
+    m.player_start = [-162.0, 0.12, 54.0]
+    m.player_yaw = 0.0
 
     # Every hand-placed node has to be somewhere a soldier can stand. The flights are solid boxes and
     # the buildings have walls, so a chain node that lands inside one is a node nothing can reach; they
