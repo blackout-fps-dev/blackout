@@ -504,6 +504,94 @@ public class AcrViewmodel : MonoBehaviour
         return "barrel angle " + ang.ToString("F1") + " screen " + px.ToString("F0");
     }
 
+    // ---- WEAPON ONLY -------------------------------------------------------------------------------
+    // No arms, no skeleton, no IK: one rifle measured on its own and put down the lens. The pack's models
+    // are plain FBX with no rig, so the mount has to come from the mesh itself - its longest axis is the
+    // barrel, the end with the smaller cross-section is the muzzle, and the side the vertex mass sits on is
+    // the bottom. All three are measured once and logged, so a wrong guess shows up as a number.
+    Transform wpnRoot;
+    public string WeaponOnlyReport = "weapon only: not mounted";
+
+    public string UseWeaponOnly(string resourcePath)
+    {
+        var prefab = Resources.Load<GameObject>(resourcePath);
+        if (prefab == null) { WeaponOnlyReport = "weapon only: " + resourcePath + " not found"; Debug.Log("SHOTS: " + WeaponOnlyReport); return WeaponOnlyReport; }
+        if (wpnRoot != null) { Object.DestroyImmediate(wpnRoot.gameObject); wpnRoot = null; }
+        var go = Object.Instantiate(prefab);
+        go.name = "WeaponOnly";
+        SetLayer(go, VMLayer);
+        wpnRoot = go.transform;
+        wpnRoot.SetParent(Root, false);
+        wpnRoot.localPosition = Vector3.zero;
+        wpnRoot.localRotation = Quaternion.identity;
+        wpnRoot.localScale = Vector3.one;
+
+        // the ACR pair goes away: one weapon in the frame, not two
+        if (akmRoot != null) { akmRoot.gameObject.SetActive(false); }
+
+        // ONE MESH, MEASURED. Bounds in the model's own space, then the vertices themselves for the two
+        // questions bounds cannot answer: which end is the muzzle and which way is down.
+        var rs = wpnRoot.GetComponentsInChildren<Renderer>(true);
+        if (rs.Length == 0) { WeaponOnlyReport = "weapon only: no renderers"; return WeaponOnlyReport; }
+        Bounds lb = rs[0].bounds;
+        for (int i = 1; i < rs.Length; i++) lb.Encapsulate(rs[i].bounds);
+        Vector3 size = lb.size;
+        int ax = size.x >= size.y && size.x >= size.z ? 0 : (size.y >= size.z ? 1 : 2);
+        Vector3 axis = ax == 0 ? Vector3.right : (ax == 1 ? Vector3.up : Vector3.forward);
+        int upAx = -1; float best = 0f;
+        for (int i = 0; i < 3; i++) if (i != ax && size[i] > best) { best = size[i]; upAx = i; }
+        if (upAx < 0) upAx = (ax + 1) % 3;
+        Vector3 upAxis = upAx == 0 ? Vector3.right : (upAx == 1 ? Vector3.up : Vector3.forward);
+
+        // the vertices, in the model's space, for the muzzle end and the down side
+        Vector3 sum = Vector3.zero; int n = 0;
+        float farPlus = 0f, farMinus = 0f;
+        var mf = wpnRoot.GetComponentInChildren<MeshFilter>();
+        if (mf != null && mf.sharedMesh != null)
+        {
+            var v = mf.sharedMesh.vertices;
+            Vector3 c = mf.sharedMesh.bounds.center;
+            for (int i = 0; i < v.Length; i += Mathf.Max(1, v.Length / 4000))
+            {
+                Vector3 d = v[i] - c;
+                sum += d; n++;
+                float along = Vector3.Dot(d, axis);
+                float radial = (d - axis * along).magnitude;
+                if (along > 0f) farPlus = Mathf.Max(farPlus, radial); else farMinus = Mathf.Max(farMinus, radial);
+            }
+        }
+        Vector3 centroid = n > 0 ? sum / n : Vector3.zero;
+        // the muzzle is the thinner end
+        float muzzleSign = farPlus <= farMinus ? 1f : -1f;
+        // the mass hangs below the bore, so up is away from the centroid's offset on the up axis
+        float upSign = Vector3.Dot(centroid, upAxis) <= 0f ? 1f : -1f;
+        Vector3 barrelLocal = axis * muzzleSign;
+        Vector3 upLocal = upAxis * upSign;
+        upLocal = (upLocal - barrelLocal * Vector3.Dot(upLocal, barrelLocal)).normalized;
+
+        // the rotation that puts the measured barrel down the lens and the measured up on the lens's up
+        Quaternion basis = Quaternion.LookRotation(barrelLocal, upLocal);
+        Quaternion target = Quaternion.LookRotation(Vector3.forward, Vector3.up);
+        wpnRoot.localRotation = Quaternion.Inverse(basis) * target;
+
+        // the same framing point the pair was proved with, scaled the same way
+        if (VmCamera != null)
+        {
+            float fovNow = Mathf.Clamp(VmCamera.fieldOfView, 20f, 110f);
+            float distScale = Mathf.Tan(65f * 0.5f * Mathf.Deg2Rad) / Mathf.Tan(fovNow * 0.5f * Mathf.Deg2Rad);
+            Vector3 want = VmCamera.transform.TransformPoint(new Vector3(0.06f, -0.18f, 0.55f) * distScale);
+            Bounds wb2 = rs[0].bounds;
+            for (int i = 1; i < rs.Length; i++) wb2.Encapsulate(rs[i].bounds);
+            wpnRoot.position += want - wb2.center;
+        }
+        WeaponOnlyReport = "weapon only: " + resourcePath + " axis " + axis.ToString("F0") + " size " + size.ToString("F2")
+                         + " muzzleSign " + muzzleSign.ToString("F0") + " radial " + farPlus.ToString("F2") + "/" + farMinus.ToString("F2")
+                         + " upAxis " + upAxis.ToString("F0") + " upSign " + upSign.ToString("F0")
+                         + " centroid " + centroid.ToString("F2");
+        Debug.Log("SHOTS: " + WeaponOnlyReport);
+        return WeaponOnlyReport;
+    }
+
     public Transform SwappedRoot { get { return swapRoot; } }
 
     static Transform FindNamed(Transform root, string a, string b)
