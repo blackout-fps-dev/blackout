@@ -57,6 +57,16 @@ public static class CutsceneCapture
             // left on, and a chapter only plays its opening when its own map is built (Level.Build ->
             // Campaign.ChapterForMap -> CinemaHooks.PlayChapterOnce). Starting anywhere else films a
             // match with no opening in it, which is exactly what the first run did.
+            // THE BUILD PINS THE LUT'S IMPORT AND A CAPTURE HAS TO AS WELL. Assets/Editor/GradeImport.cs is
+            // run by the build scripts before anything renders: sRGB off, uncompressed, no mips, clamp,
+            // bilinear, no alpha, max 1024. The grade's low-definition-range path samples that 1024x32
+            // table directly, so Unity's default import of it is a different table - and a table decoded
+            // or compressed wrongly is a whole grading pass that comes out black while every other effect
+            // in the volume measures normal. Called here, before play mode, so the film is drawn through
+            // the same table a phone would get.
+            try { GradeImport.Run(); Debug.Log("CUTCAP: the grade's LUT import is pinned as a build pins it"); }
+            catch (Exception e) { Debug.LogWarning("CUTCAP: GradeImport failed " + One(e)); }
+
             int map = Campaign.MapOf(0);
             Level.Index = map;
             Debug.Log("CUTCAP: chapter 1 is on map " + map + " (" + Level.Name + ")");
@@ -382,7 +392,7 @@ public static class CutsceneCapture
                 if (written == 30 || written == 600)
                 {
                     DarkProbe(cam, written);
-                    if (written == 600) EffectProbe(cam);
+                    if (written == 600) { EffectProbe(cam); GradeProbe(cam); }
                 }
                 if (written % 30 == 0)
                 {
@@ -608,5 +618,71 @@ public static class CutsceneCapture
         {
             Debug.LogWarning("CUTCAP: effect probe failed " + One(e));
         }
+    }
+
+    // WHAT PART OF THE GRADING PASS IS ZERO. The effect probe showed ColorGrading alone turning a 0.051
+    // frame into 0.000 while every other effect is innocent, so this asks the grading pass two questions
+    // on the same frame: with the LUT's contribution at zero (the pass's own curve and wheels only), and
+    // with it at the value the grade set. Lit at zero and black at the set value means the table is the
+    // fault; black at both means the pass itself is.
+    static void GradeProbe(Camera cam)
+    {
+        try
+        {
+            var all = UnityEngine.Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None);
+            object cg = null;
+            string where = "-";
+            for (int i = 0; i < all.Length && cg == null; i++)
+            {
+                if (all[i] == null || all[i].GetType().Name != "PostProcessVolume") continue;
+                var prof = Member(all[i], "sharedProfile");
+                var list = Member(prof, "settings") as System.Collections.IEnumerable;
+                if (list == null) continue;
+                foreach (var st in list)
+                {
+                    if (st == null || st.GetType().Name != "ColorGrading") continue;
+                    cg = st; where = all[i].name;
+                    break;
+                }
+            }
+            if (cg == null) { Debug.Log("CUTCAP: grade probe: no ColorGrading in any volume"); return; }
+            var contrib = Member(cg, "ldrLutContribution");
+            var mode = Member(cg, "gradingMode");
+            float was = 0.85f;
+            bool hasWas = false;
+            if (contrib != null)
+            {
+                object v = Member(contrib, "value");
+                if (v is float) { was = (float)v; hasWas = true; }
+            }
+            Debug.Log("CUTCAP: grade probe: ColorGrading on '" + where + "' contribution " + was.ToString("F2")
+                + " mode " + (mode != null ? ("" + Member(mode, "value")) : "?"));
+
+            var post = cam.GetComponent<PostFX>();
+            bool postWas = post != null && post.enabled;
+            if (post != null) post.enabled = false;
+            float[] on = Shot(cam, 128);
+            bool ok = contrib != null && SetMember(contrib, "value", 0f);
+            float[] off = ok ? Shot(cam, 128) : on;
+            if (ok) SetMember(contrib, "value", was);
+            if (post != null) post.enabled = postWas;
+            Debug.Log("CUTCAP: grade probe | lut contribution as set (" + (hasWas ? was.ToString("F2") : "?") + ") mean "
+                + on[0].ToString("F3") + " max " + on[1].ToString("F3")
+                + " | contribution 0 mean " + off[0].ToString("F3") + " max " + off[1].ToString("F3")
+                + (ok ? "" : " (could not set the contribution)"));
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning("CUTCAP: grade probe failed " + One(e));
+        }
+    }
+
+    static bool SetMember(object o, string name, float v)
+    {
+        if (o == null) return false;
+        var f = o.GetType().GetField(name);
+        if (f == null) return false;
+        f.SetValue(o, v);
+        return true;
     }
 }
