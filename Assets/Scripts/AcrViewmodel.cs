@@ -387,9 +387,9 @@ public class AcrViewmodel : MonoBehaviour
             // HANDS ONLY. Dropping the upper arms was not enough: the sleeve that crosses the frame is the
             // forearm, so what is kept is the hand and nothing else - no shoulder, no upper arm, no forearm,
             // no twist bones. That leaves the weapon with the two hands on it and nothing reaching in.
-            bool keep = n.Contains("hand");
-            keepBone[i] = keep;
-            if (!keep && dropped.Length < 300) dropped.Append(n).Append(' ');
+            bool keepIt = n.Contains("hand");
+            keepBone[i] = keepIt;
+            if (!keepIt && dropped.Length < 300) dropped.Append(n).Append(' ');
         }
         var bw = mesh.boneWeights;
         var tris = mesh.triangles;
