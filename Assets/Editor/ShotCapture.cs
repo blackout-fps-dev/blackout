@@ -70,12 +70,15 @@ public static class ShotCapture
             bool arms = System.Environment.GetEnvironmentVariable("BLACKOUT_ARMSWAP") == "1";
             bool envshot = !string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("BLACKOUT_ENVSHOT"));
             bool soundtest = System.Environment.GetEnvironmentVariable("BLACKOUT_SOUNDTEST") == "1";
+            // THE SKETCHFAB PAIR HAS ITS OWN PASS. The envshot input is a free string, so the word skvm
+            // runs the new arms and AKM instead of a camera frame, and nothing in the workflow has to change.
+            bool skvm = System.Environment.GetEnvironmentVariable("BLACKOUT_ENVSHOT") == "skvm";
             // THE ONE FRAME THE MAP TEAM ASKS FOR COMES FIRST. It is a camera given as six numbers and a field
             // of view, shot in the real map, and they compare it to their own render pixel by pixel, so
             // nothing else in the pass may move that camera.
             // ONE RUN CAN DO BOTH, so a lean build's frame and the hands' stills come out of the same pass
             // instead of two jobs competing for the same runner.
-            seq = soundtest && arms ? SoundThenArms() : soundtest ? SoundPass()
+            seq = skvm ? SkVmPass() : soundtest && arms ? SoundThenArms() : soundtest ? SoundPass()
                 : envshot && arms ? EnvThenArms() : envshot && walk ? EnvThenWalk() : envshot ? EnvPass() : arms ? ArmSwapPass() : walk ? WalkPass() : (trailer ? ShotsThenTrailer() : (probe ? ProbePass() : Sequence()));
             t0 = EditorApplication.timeSinceStartup;
             EditorApplication.update += Tick;
@@ -1917,6 +1920,97 @@ public static class ShotCapture
 
 
     // Open the loadout screen on the running game and take one frame of the real backbuffer.
+    // THE SKETCHFAB PAIR, SHOT ON ITS OWN. Two separate files - the arms with a real two-bone chain per side
+    // (Arm_1, Arm_2, Hand_1) and the AKM as its own object - wired with his WeaponGrip and HandWeaponLinker
+    // as written. The weapon sits on a holder under the camera and the arms are pulled onto its two grips by
+    // Animation Rigging, which is the arrangement his scripts expect.
+    static IEnumerator SkVmPass()
+    {
+        int n = 0;
+        while (!Application.isPlaying)
+        {
+            n++;
+            if (n > 1200) { Debug.LogWarning("SHOTS: skvm play mode never started"); yield break; }
+            yield return null;
+        }
+        double boot = EditorApplication.timeSinceStartup;
+        while (!FpsGame.Ready)
+        {
+            n++;
+            if (EditorApplication.timeSinceStartup - boot > 900.0)
+            { Debug.LogWarning("SHOTS: skvm the game never finished booting"); yield break; }
+            yield return null;
+        }
+        if (game == null) game = Object.FindFirstObjectByType<FpsGame>();
+        if (game == null) { Debug.LogWarning("SHOTS: skvm no game"); yield break; }
+
+        Camera cam = null;
+        try { cam = game.CapCam != null ? game.CapCam.GetComponent<Camera>() : null; } catch { }
+        if (cam == null) { Debug.LogWarning("SHOTS: skvm no capture camera"); yield break; }
+
+        try { game.CapPlay(); } catch (System.Exception e) { Debug.LogWarning("SHOTS: skvm CapPlay " + One(e)); }
+        foreach (var f in Frames(90)) yield return null;
+
+        Directory.CreateDirectory("Builds/shots");
+        SkFpsViewmodel vm = null;
+        try
+        {
+            var go = new GameObject("SkViewmodel");
+            vm = go.AddComponent<SkFpsViewmodel>();
+            bool built = vm.Build(cam);
+            Debug.Log("SHOTS: skvm build " + built + " :: " + vm.Report);
+        }
+        catch (System.Exception e) { Debug.LogWarning("SHOTS: skvm build failed " + One(e)); }
+        foreach (var f in Frames(40)) yield return null;
+
+        if (vm != null)
+        {
+            Debug.Log("SHOTS: skvm ready " + vm.Ready + " report " + vm.Report);
+            Still(cam, 1080, 2400, "Builds/shots/skvm_phone.png");
+            Still(cam, 2400, 1080, "Builds/shots/skvm_wide.png");
+        }
+        // THE CUSTOMISATION SCREEN, FROM THE SAME RUN. Those screens are IMGUI and this launch is batchmode,
+        // so the screenshot may come back empty; the log says which it was and nothing else is affected.
+        try { game.CapFront(3); } catch (System.Exception e) { Debug.LogWarning("SHOTS: skvm CapFront " + One(e)); }
+        foreach (var f in Frames(30)) yield return null;
+        try
+        {
+            var shot = ScreenCapture.CaptureScreenshotAsTexture();
+            if (shot != null)
+            {
+                File.WriteAllBytes("Builds/shots/front_customize.png", shot.EncodeToPNG());
+                Debug.Log("SHOTS: customize " + shot.width + "x" + shot.height);
+                Object.DestroyImmediate(shot);
+            }
+            else Debug.LogWarning("SHOTS: customize screenshot returned nothing, batchmode has no backbuffer");
+        }
+        catch (System.Exception e) { Debug.LogWarning("SHOTS: customize failed " + One(e)); }
+        foreach (var f in Frames(20)) yield return null;
+        Debug.Log("SHOTS: skvm pass done");
+    }
+
+    static void Still(Camera cam, int w, int h, string path)
+    {
+        try
+        {
+            var rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32);
+            var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+            cam.targetTexture = rt;
+            cam.Render();
+            RenderTexture.active = rt;
+            RenderOverlayCameras(cam, rt);
+            tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+            tex.Apply();
+            cam.targetTexture = null;
+            RenderTexture.active = null;
+            File.WriteAllBytes(path, tex.EncodeToPNG());
+            Debug.Log("SHOTS: still " + path + " " + w + "x" + h);
+            Object.DestroyImmediate(tex);
+            Object.DestroyImmediate(rt);
+        }
+        catch (System.Exception e) { Debug.LogWarning("SHOTS: still " + path + " failed " + One(e)); }
+    }
+
     static IEnumerator LoadoutStill()
     {
         Directory.CreateDirectory("Builds/shots");
