@@ -73,12 +73,16 @@ public static class ShotCapture
             // THE SKETCHFAB PAIR HAS ITS OWN PASS. The envshot input is a free string, so the word skvm
             // runs the new arms and AKM instead of a camera frame, and nothing in the workflow has to change.
             bool skvm = System.Environment.GetEnvironmentVariable("BLACKOUT_ENVSHOT") == "skvm";
+            // THE FRONT END NEEDS A REAL WINDOW: those screens are IMGUI and batchmode has no backbuffer.
+            // This pass therefore runs in its own workflow step, windowed, with its own short timeout, so a
+            // hang there can never take the capture down with it.
+            bool front = System.Environment.GetEnvironmentVariable("BLACKOUT_FRONT") == "1";
             // THE ONE FRAME THE MAP TEAM ASKS FOR COMES FIRST. It is a camera given as six numbers and a field
             // of view, shot in the real map, and they compare it to their own render pixel by pixel, so
             // nothing else in the pass may move that camera.
             // ONE RUN CAN DO BOTH, so a lean build's frame and the hands' stills come out of the same pass
             // instead of two jobs competing for the same runner.
-            seq = skvm ? SkVmPass() : soundtest && arms ? SoundThenArms() : soundtest ? SoundPass()
+            seq = front ? FrontPass() : skvm ? SkVmPass() : soundtest && arms ? SoundThenArms() : soundtest ? SoundPass()
                 : envshot && arms ? EnvThenArms() : envshot && walk ? EnvThenWalk() : envshot ? EnvPass() : arms ? ArmSwapPass() : walk ? WalkPass() : (trailer ? ShotsThenTrailer() : (probe ? ProbePass() : Sequence()));
             t0 = EditorApplication.timeSinceStartup;
             EditorApplication.update += Tick;
@@ -1924,6 +1928,78 @@ public static class ShotCapture
     // (Arm_1, Arm_2, Hand_1) and the AKM as its own object - wired with his WeaponGrip and HandWeaponLinker
     // as written. The weapon sits on a holder under the camera and the arms are pulled onto its two grips by
     // Animation Rigging, which is the arrangement his scripts expect.
+    // THE CUSTOMISATION SCREEN, SHOT IN A WINDOW. IMGUI only exists in the window's backbuffer, so this
+    // pass runs windowed in its own step with its own timeout, and the two frames it writes are the ones the
+    // front-end line is blocked on: the swatch row, and the same screen with a different swatch selected so
+    // the picture proves the row repaints the soldier and not just the ring.
+    static IEnumerator FrontPass()
+    {
+        int n = 0;
+        while (!Application.isPlaying)
+        {
+            n++;
+            if (n > 1200) { Debug.LogWarning("SHOTS: front play mode never started"); yield break; }
+            yield return null;
+        }
+        double boot = EditorApplication.timeSinceStartup;
+        while (!FpsGame.Ready)
+        {
+            n++;
+            if (EditorApplication.timeSinceStartup - boot > 420.0)
+            { Debug.LogWarning("SHOTS: front the game never finished booting"); yield break; }
+            yield return null;
+        }
+        if (game == null) game = Object.FindFirstObjectByType<FpsGame>();
+        if (game == null) { Debug.LogWarning("SHOTS: front no game"); yield break; }
+        Directory.CreateDirectory("Builds/shots");
+        Debug.Log("SHOTS: front window " + Screen.width + "x" + Screen.height);
+
+        try { game.CapFront(3); } catch (System.Exception e) { Debug.LogWarning("SHOTS: front CapFront " + One(e)); }
+        foreach (var f in Frames(40)) yield return null;
+        FrontShot("Builds/shots/front_customize.png");
+
+        // THE SECOND SWATCH. The colour index is a private field on the front end, so it is moved by
+        // reflection rather than by editing a file another line owns.
+        try
+        {
+            var t = game.GetType();
+            var fld = t.GetField("lookColor", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
+            var colors = t.GetField("LookColors", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
+            int count = 0;
+            try { var arr = colors != null ? colors.GetValue(null) as System.Array : null; count = arr != null ? arr.Length : 0; } catch { }
+            if (fld != null)
+            {
+                int cur = System.Convert.ToInt32(fld.GetValue(game));
+                int next = count > 1 ? (cur + 1) % count : cur + 1;
+                fld.SetValue(game, next);
+                try { PlayerPrefs.SetInt("bl_look_color", next); } catch { }
+                Debug.Log("SHOTS: front swatch " + cur + " -> " + next + " of " + count);
+            }
+            else Debug.LogWarning("SHOTS: front no lookColor field to move");
+        }
+        catch (System.Exception e) { Debug.LogWarning("SHOTS: front swatch failed " + One(e)); }
+        foreach (var f in Frames(50)) yield return null;
+        FrontShot("Builds/shots/front_customize_swatch2.png");
+        Debug.Log("SHOTS: front pass done");
+    }
+
+    static void FrontShot(string path)
+    {
+        try
+        {
+            var shot = ScreenCapture.CaptureScreenshotAsTexture();
+            if (shot != null)
+            {
+                File.WriteAllBytes(path, shot.EncodeToPNG());
+                Debug.Log("SHOTS: front still " + path + " " + shot.width + "x" + shot.height);
+                Object.DestroyImmediate(shot);
+                return;
+            }
+            Debug.LogWarning("SHOTS: front still " + path + " returned nothing");
+        }
+        catch (System.Exception e) { Debug.LogWarning("SHOTS: front still " + path + " failed " + One(e)); }
+    }
+
     static IEnumerator SkVmPass()
     {
         int n = 0;
