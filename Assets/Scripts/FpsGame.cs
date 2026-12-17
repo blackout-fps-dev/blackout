@@ -751,7 +751,33 @@ public partial class FpsGame : MonoBehaviour
     // Capture only: drive the player with scripted input instead of a finger on the glass, so a
     // recorded clip shows the real movement code, bob and recoil rather than a camera on rails.
     bool capInput; bool capForward; float capAds; bool capFire; int capWpnPose = -1;
-    public void CapWeaponPose(int v) { capWpnPose = v; }
+    // CAPTURE ONLY: the four candidate framings of the viewmodel.
+    // THE RIG HOLDS THE RIFLE, SO THE FRAMING IS DECIDED ON THE RIG. While the weapon is mounted the
+    // weapon's own transform is never written by this file (see gameWeaponMounted), which is why four
+    // different capWpnPose values produced four identical frames in run 49976058007: the switch was
+    // moving a transform nothing was using. These four move the rig itself - further from the eye,
+    // lower, and to the right - and two of them also draw it smaller. -1 puts the shipped framing back.
+    public void CapWeaponPose(int v)
+    {
+        capWpnPose = v;
+        if (handsRig == null || !handsRig.Ready) return;
+        float[] sc = { 0.50f, 0.46f, 0.42f, 0.44f };
+        Vector3[] bp = {
+            new Vector3(0.14f, -0.18f, 0.42f),
+            new Vector3(0.17f, -0.22f, 0.52f),
+            new Vector3(0.20f, -0.26f, 0.62f),
+            new Vector3(0.16f, -0.24f, 0.56f),
+        };
+        Vector3[] eu = {
+            Vector3.zero,
+            new Vector3(0f, 6f, -3f),
+            new Vector3(0f, 9f, -4f),
+            new Vector3(2f, 7f, -2f),
+        };
+        int i = v < 0 ? 0 : Mathf.Clamp(v, 0, 3);
+        handsRig.SetBias(bp[i], sc[i], eu[i]);
+        HLog("HANDS: wpose v" + i + " pos " + bp[i].ToString("F2") + " scale " + sc[i].ToString("F2") + " eul " + eu[i].ToString("F0"));
+    }
     public void CapInput(bool on, bool forward, float ads, bool fire) { capInput = on; capForward = forward; capAds = ads; capFire = fire; }
     public void CapLook(float yawDeg, float pitchDeg) { yaw = yawDeg; pitch = pitchDeg; }
     bool capGren;
