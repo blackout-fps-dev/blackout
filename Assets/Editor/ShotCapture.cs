@@ -1956,16 +1956,15 @@ public static class ShotCapture
             try { game.CapFront(screens[i]); }
             catch (System.Exception e) { Debug.LogWarning("SHOTS: CapFront " + screens[i] + " " + One(e)); }
             foreach (var f in Frames(24)) yield return null;
+            Debug.Log("SHOTS: front screen " + screens[i] + " reached");
             CaptureWindow("Builds/shots/" + names[i] + ".png");
         }
 
-        // the in-game HUD, out of the same pass: the same match the player gets, not a mock-up
-        try { game.CapPlay(); }
-        catch (System.Exception e) { Debug.LogWarning("SHOTS: CapPlay " + One(e)); }
-        foreach (var f in Frames(150)) yield return null;
-        CaptureWindow("Builds/shots/hud_phone.png");
-        foreach (var f in Frames(30)) yield return null;
-        CaptureWindow("Builds/shots/hud_phone_2.png");
+        // THE IN-GAME HUD IS NOT SHOT HERE ANY MORE. Entering a match from the front end is the step
+        // that has hung this project twice, and it took the whole pass with it: run 116 sat in its render
+        // step past thirty minutes and wrote nothing that could be checked. The front end comes first,
+        // and the HUD is shot from the walk pass, which already knows how to get into a match.
+        Debug.Log("SHOTS: front pass done");
     }
 
     static void CaptureWindow(string path)
