@@ -65,13 +65,6 @@ Shader "Blackout/MapAtlas"
             float2 dx = ddx(cont), dy = ddy(cont);
             float2 uv = frac(IN.uv_MainTex) * IN.uv2_RegionTex.zw + IN.uv2_RegionTex.xy;
             fixed3 tint = lerp(fixed3(1,1,1), IN.color.rgb, _TintStrength);
-            // DIAGNOSTIC BUILD, ONE RUN ONLY: show the two per-vertex inputs directly instead of the
-            // texture. Red and green are the tiling (uv0) and blue is the rectangle origin (uv2), so a
-            // frame of this shader says which of the two actually reaches it. Reverted right after.
-            o.Albedo = float3(frac(IN.uv_MainTex), IN.uv2_RegionTex.x * 0.5 + IN.uv2_RegionTex.y);
-            o.Normal = fixed3(0,0,1);
-            o.Metallic = 0; o.Smoothness = 0; o.Alpha = 1;
-            return;
             o.Albedo = tex2Dgrad(_MainTex, uv, dx, dy).rgb * tint;
             o.Normal = (_UseNormalMap > 0.5) ? UnpackNormal(tex2Dgrad(_BumpMap, uv, dx, dy)) : fixed3(0,0,1);
             o.Metallic = _Metallic;
