@@ -1680,7 +1680,7 @@ public partial class FpsGame : MonoBehaviour
 
     public static void RelightNow()
     {
-        var g = Object.FindFirstObjectByType<FpsGame>();
+        var g = UnityEngine.Object.FindFirstObjectByType<FpsGame>();
         if (g != null) g.Relight();
     }
 
