@@ -7313,6 +7313,17 @@ public partial class FpsGame : MonoBehaviour
         if (dragging != null) tgt *= 0.5f;
         Vector3 wish = cc.transform.right * moveVec.x + cc.transform.forward * moveVec.y;
         wish = wish.sqrMagnitude > 0.0001f ? wish.normalized * tgt : Vector3.zero;
+
+        // A WALK SEQUENCE WALKS HIM. The walk director owns the pace and hands his own stick back as a
+        // ramp instead of a cut, so the chapter opening moves the player down the stairs while the look
+        // stays his the whole way. Nothing here runs unless a walk is actually playing.
+        if (Blackout.Cinematics.WalkDirector.Active)
+        {
+            float pace = Blackout.Cinematics.WalkDirector.SpeedTarget;
+            float back = Blackout.Cinematics.WalkDirector.ControlReturn;
+            if (pace > 0f) wish = cc.transform.forward * pace + wish * back;
+            else wish *= back;
+        }
         bool grounded = cc.isGrounded;
         float acc = wish.sqrMagnitude > 0f ? (sprinting ? FeelConfig.AccelSprint : FeelConfig.AccelRun) : FeelConfig.AccelStop;
         if (!grounded) acc *= FeelConfig.AirControl;

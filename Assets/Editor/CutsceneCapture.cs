@@ -140,25 +140,28 @@ public static class CutsceneCapture
         game.CapPlay();
         Debug.Log("CUTCAP: match started, waiting for the opening");
 
+        // a chapter opening may be a walk sequence (WalkDirector) or a camera cutscene (CutscenePlayer);
+        // the opening the story actually plays is whichever of the two took the data
         int wait = 0;
-        while (!CutscenePlayer.IsPlaying && wait < FPS * 40)
+        while (!CutscenePlayer.IsPlaying && !WalkDirector.IsPlaying && wait < FPS * 40)
         {
             wait++;
             yield return null;
         }
-        if (!CutscenePlayer.IsPlaying)
+        if (!CutscenePlayer.IsPlaying && !WalkDirector.IsPlaying)
         {
             Debug.LogWarning("CUTCAP: no cutscene started within 40 s of the match start");
             Time.captureFramerate = savedFramerate;
             yield break;
         }
-        Debug.Log("CUTCAP: cutscene is playing, first shot " + (CutscenePlayer.CurrentShot != null ? CutscenePlayer.CurrentShot.id : "?"));
+        Debug.Log("CUTCAP: playing as " + (WalkDirector.IsPlaying ? "a walk sequence" : "a camera cutscene")
+            + ", first shot " + (CutscenePlayer.CurrentShot != null ? CutscenePlayer.CurrentShot.id : "(walk)"));
 
         var rt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32);
         var tex = new Texture2D(W, H, TextureFormat.RGB24, false);
         int written = 0, total = FPS * MAXSECONDS;
         string lastShot = "";
-        while (CutscenePlayer.IsPlaying && written < total)
+        while ((CutscenePlayer.IsPlaying || WalkDirector.IsPlaying) && written < total)
         {
             yield return null;
             try

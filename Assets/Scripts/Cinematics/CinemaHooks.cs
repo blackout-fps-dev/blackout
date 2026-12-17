@@ -119,6 +119,18 @@ namespace Blackout.Cinematics
                 return;
             }
             if (!string.IsNullOrEmpty(data.seenKey)) PlayerPrefs.SetInt(data.seenKey, 1);
+
+            // A WALK SEQUENCE IS NOT A CUTSCENE. The chapter openings keep the camera in his eyes and
+            // let the game walk him; that is the walk director's job, and it is the only one of the two
+            // that lets the match keep ticking. Sending a walkMode file to CutscenePlayer froze the
+            // world and played the radio over a still picture.
+            if (data.walkMode)
+            {
+                Debug.Log("[CINEMA] opening " + id + " as a walk on " + Level.Name);
+                WalkDirector.Play(id);
+                return;
+            }
+
             Debug.Log("[CINEMA] opening " + id + " on " + Level.Name);
             CutscenePlayer.Play(id);
         }
