@@ -24,6 +24,10 @@ public static class CutsceneCapture
     const string ACTIVE = "CUTCAP_ACTIVE";
     const int W = 1920, H = 1080, FPS = 30;
     const int MAXSECONDS = 70;          // the opening is 40 s; this is the ceiling, not the target
+    // THE OPENING IS 40.3 s OF PICTURE AND THE WALK IS WHAT ENDS IT. The walk restarts when it
+    // finishes (the log shows it starting again after "[WALK] finished chapter_01"), so the film is
+    // cut at the length of the sound rather than left to run into a second pass.
+    const int FILMFRAMES = 1209;
     const string OUTDIR = "Shots/cut";
 
     static double t0;
@@ -336,7 +340,7 @@ public static class CutsceneCapture
         string lastShot = "";
         Vector3 lastPos = game.CapPlayerPos;
         int stalled = 0;
-        while ((CutscenePlayer.IsPlaying || WalkDirector.IsPlaying) && written < total)
+        while ((CutscenePlayer.IsPlaying || WalkDirector.IsPlaying) && written < total && written < FILMFRAMES)
         {
             yield return null;
             try
@@ -373,54 +377,10 @@ public static class CutsceneCapture
                         + " m/s, control return " + WalkDirector.ControlReturn.ToString("F2")
                         + ", walk running " + WalkDirector.IsPlaying);
                 }
-                // ONCE IN A WHILE, THE SAME FRAME THE STILLS PASS WAY: a fresh RenderTexture, one
-                // Render() call, read straight back. If that one is lit and the reused one is not, the
-                // fault is the target texture and not the scene. If both are dark, it is the look.
+                // WHY IS THE FRAME DARK? The light rig and the picture are asked the same question on
+                // the same frame, so the answers cannot differ by the weather.
                 if (written == 30 || written == 600)
-                {
-                    var fresh = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32);
-                    var ftex = new Texture2D(W, H, TextureFormat.RGB24, false);
-                    cam.targetTexture = fresh;
-                    cam.Render();
-                    RenderTexture.active = fresh;
-                    ftex.ReadPixels(new Rect(0, 0, W, H), 0, 0);
-                    ftex.Apply();
-                    cam.targetTexture = null;
-                    RenderTexture.active = null;
-                    Color fc = ftex.GetPixel(W / 2, H / 2);
-                    Color fe = ftex.GetPixel(W / 2, H / 3);
-                    float max = 0f;
-                    for (int x = 0; x < W; x += 64)
-                        for (int y = 0; y < H; y += 64)
-                        {
-                            Color p2 = ftex.GetPixel(x, y);
-                            max = Mathf.Max(max, p2.r + p2.g + p2.b);
-                        }
-                    Debug.Log("CUTCAP: fresh-RT frame " + written + " centre " + fc.r.ToString("F2") + "," + fc.g.ToString("F2")
-                        + "," + fc.b.ToString("F2") + " lower " + fe.r.ToString("F2") + "," + fe.g.ToString("F2") + "," + fe.b.ToString("F2")
-                        + " brightest sample " + max.ToString("F2")
-                        + " ambient " + RenderSettings.ambientLight.r.ToString("F2") + "," + RenderSettings.ambientLight.g.ToString("F2")
-                        + "," + RenderSettings.ambientLight.b.ToString("F2")
-                        + " ambientMode " + RenderSettings.ambientMode
-                        + " fog " + RenderSettings.fog + " density " + RenderSettings.fogDensity.ToString("F3")
-                        + " camHDR " + cam.allowHDR + " post " + (cam.GetComponent("PostFX") != null));
-                    UnityEngine.Object.DestroyImmediate(ftex);
-                    fresh.Release();
-                }
-                if (written % 300 == 0)
-                {
-                    var lights = UnityEngine.Object.FindObjectsByType<Light>(FindObjectsSortMode.None);
-                    int on = 0; float sum = 0f; string nearest = "-"; float nd = 1e9f;
-                    for (int i = 0; i < lights.Length; i++)
-                    {
-                        if (lights[i] == null || !lights[i].enabled) continue;
-                        on++; sum += lights[i].intensity;
-                        float d = Vector3.Distance(lights[i].transform.position, cam.transform.position);
-                        if (d < nd) { nd = d; nearest = lights[i].name + " " + lights[i].intensity.ToString("F2") + " at " + d.ToString("F1") + " m (" + lights[i].type + ")"; }
-                    }
-                    Debug.Log("CUTCAP: lights total " + lights.Length + " enabled " + on + " intensity sum " + sum.ToString("F1")
-                        + " nearest " + nearest + " renderMode " + RenderSettings.ambientMode);
-                }
+                    DarkProbe(cam, written);
                 if (written % 30 == 0)
                 {
                     Color c = tex.GetPixel(W / 2, H / 2);
@@ -440,5 +400,136 @@ public static class CutsceneCapture
         UnityEngine.Object.DestroyImmediate(tex);
         rt.Release();
         Debug.Log("CUTCAP: wrote " + written + " frames, " + (written / (float)FPS).ToString("F1") + " s of picture");
+    }
+
+
+    static string F(Color c) { return c.r.ToString("F2") + "," + c.g.ToString("F2") + "," + c.b.ToString("F2"); }
+
+    // mean and peak of one 128x128 render of this camera, so two settings can be compared by number
+    static float[] Shot(Camera cam, int n)
+    {
+        var rt = new RenderTexture(n, n, 24, RenderTextureFormat.ARGB32);
+        var tex = new Texture2D(n, n, TextureFormat.RGB24, false);
+        try
+        {
+            cam.targetTexture = rt;
+            cam.Render();
+            RenderTexture.active = rt;
+            tex.ReadPixels(new Rect(0, 0, n, n), 0, 0);
+            tex.Apply();
+            cam.targetTexture = null;
+            RenderTexture.active = null;
+            float sum = 0f, max = 0f;
+            int count = 0;
+            for (int x = 0; x < n; x += 4)
+                for (int y = 0; y < n; y += 4)
+                {
+                    Color c = tex.GetPixel(x, y);
+                    float v = (c.r + c.g + c.b) / 3f;
+                    sum += v; count++;
+                    if (v > max) max = v;
+                }
+            return new float[] { sum / Mathf.Max(1, count), max };
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(tex);
+            rt.Release();
+        }
+    }
+
+    // The whole question in one place: what the rig says, what the street's own lamps are, and three
+    // renders of the same frame - as the game draws it, with the post stack off, and with the rig
+    // turned up. Bright with the rig up means the geometry is fine and the light is the fault.
+    static void DarkProbe(Camera cam, int frame)
+    {
+        try
+        {
+            var sunGo = GameObject.Find("Sun");
+            if (sunGo == null) sunGo = GameObject.Find("Moon");
+            Light sun = sunGo != null ? sunGo.GetComponent<Light>() : null;
+            Debug.Log("CUTCAP: probe " + frame + " | sun " + (sun != null
+                    ? (sunGo.name + " on " + sun.enabled + " " + sun.type + " int " + sun.intensity.ToString("F2")
+                       + " col " + F(sun.color) + " rot " + sun.transform.eulerAngles.ToString("F0") + " shadows " + sun.shadows)
+                    : "NONE")
+                + " | ambient " + RenderSettings.ambientMode + " sky " + F(RenderSettings.ambientSkyColor)
+                + " eq " + F(RenderSettings.ambientEquatorColor) + " gnd " + F(RenderSettings.ambientGroundColor)
+                + " int " + RenderSettings.ambientIntensity.ToString("F2")
+                + " | fog " + RenderSettings.fog + " " + RenderSettings.fogMode + " " + F(RenderSettings.fogColor)
+                + " " + RenderSettings.fogStartDistance.ToString("F0") + "-" + RenderSettings.fogEndDistance.ToString("F0")
+                + " | cam clear " + cam.clearFlags + " bg " + F(cam.backgroundColor)
+                + " far " + cam.farClipPlane.ToString("F0") + " hdr " + cam.allowHDR + " mask " + cam.cullingMask
+                + " | quality " + QualitySettings.names[QualitySettings.GetQualityLevel()]
+                + " pixelLights " + QualitySettings.pixelLightCount + " shadows " + QualitySettings.shadows
+                + " shadowDist " + QualitySettings.shadowDistance.ToString("F0")
+                + " | timeOfDay " + FpsGame.TimeOfDay.ToString("F2") + " float " + FpsGame.TimeFloat
+                + " | nightfx " + NightFX.Active + "/" + NightFX.Tier + " effective " + NightFX.EffectiveOn);
+            var post = cam.GetComponent<PostFX>();
+            Debug.Log("CUTCAP: probe " + frame + " postfx " + (post != null
+                ? ("on " + post.enabled + " grade " + post.grade + " bloom " + post.bloom
+                   + " exposure " + post.exposure.ToString("F2") + " brightness " + post.brightness.ToString("F2")
+                   + " contrast " + post.contrast.ToString("F2") + " tint " + post.tint.ToString("F2")
+                   + " vignette " + post.vignette.ToString("F2"))
+                : "NONE"));
+
+            // the lamps that should be lighting the street: the five nearest, by distance
+            var lights = UnityEngine.Object.FindObjectsByType<Light>(FindObjectsSortMode.None);
+            int on = 0;
+            float sumI = 0f;
+            float[] d5 = new float[5];
+            string[] n5 = new string[5];
+            for (int i = 0; i < 5; i++) { d5[i] = 1e9f; n5[i] = "-"; }
+            for (int i = 0; i < lights.Length; i++)
+            {
+                var l = lights[i];
+                if (l == null || !l.enabled) continue;
+                on++; sumI += l.intensity;
+                float d = Vector3.Distance(l.transform.position, cam.transform.position);
+                for (int k = 0; k < 5; k++)
+                    if (d < d5[k])
+                    {
+                        for (int m = 4; m > k; m--) { d5[m] = d5[m - 1]; n5[m] = n5[m - 1]; }
+                        d5[k] = d; n5[k] = l.name + " " + l.type + " int " + l.intensity.ToString("F2") + " range " + l.range.ToString("F0");
+                        break;
+                    }
+            }
+            string near = "";
+            for (int k = 0; k < 5; k++) if (d5[k] < 1e8f) near += " | " + n5[k] + " @ " + d5[k].ToString("F1") + " m";
+            Debug.Log("CUTCAP: probe " + frame + " lights total " + lights.Length + " enabled " + on + " intensity sum " + sumI.ToString("F1") + near);
+
+            // what the camera is actually pointing at
+            RaycastHit fh;
+            bool hitF = Physics.Raycast(cam.transform.position, cam.transform.forward, out fh, 400f, ~0, QueryTriggerInteraction.Ignore);
+            Debug.Log("CUTCAP: probe " + frame + " forward hit " + (hitF ? (fh.distance.ToString("F1") + " m " + fh.collider.name) : "nothing within 400 m")
+                + " at " + cam.transform.position.ToString("F1") + " facing " + cam.transform.forward.ToString("F2"));
+
+            float[] a = Shot(cam, 128);
+            var beh = cam.GetComponent("PostProcessLayer") as Behaviour;
+            bool layerWas = beh != null && beh.enabled;
+            if (beh != null) beh.enabled = false;
+            if (post != null) post.enabled = false;
+            float[] b = Shot(cam, 128);
+            // and with the rig turned up, to see whether the street answers a light at all
+            float sunWas = sun != null ? sun.intensity : 0f;
+            Color sk = RenderSettings.ambientSkyColor, eq = RenderSettings.ambientEquatorColor, gd = RenderSettings.ambientGroundColor;
+            if (sun != null) sun.intensity = 3f;
+            RenderSettings.ambientSkyColor = new Color(0.7f, 0.7f, 0.7f);
+            RenderSettings.ambientEquatorColor = new Color(0.7f, 0.7f, 0.7f);
+            RenderSettings.ambientGroundColor = new Color(0.7f, 0.7f, 0.7f);
+            float[] c = Shot(cam, 128);
+            if (sun != null) sun.intensity = sunWas;
+            RenderSettings.ambientSkyColor = sk;
+            RenderSettings.ambientEquatorColor = eq;
+            RenderSettings.ambientGroundColor = gd;
+            if (post != null) post.enabled = true;
+            if (beh != null) beh.enabled = layerWas;
+            Debug.Log("CUTCAP: probe " + frame + " picture as-is mean " + a[0].ToString("F3") + " max " + a[1].ToString("F3")
+                + " | post off mean " + b[0].ToString("F3") + " max " + b[1].ToString("F3")
+                + " | rig up mean " + c[0].ToString("F3") + " max " + c[1].ToString("F3"));
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning("CUTCAP: probe failed " + One(e));
+        }
     }
 }
