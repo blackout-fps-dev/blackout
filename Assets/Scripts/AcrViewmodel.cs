@@ -110,6 +110,11 @@ public class AcrViewmodel : MonoBehaviour
     // after the IK accumulator have had their say, so nothing can overwrite it. This is the knob that
     // moves the viewmodel in the frame: PoseOffset is an accumulator the hand solve keeps writing to.
     public Vector3 CapExtra = Vector3.zero;
+    // CAPTURE ONLY: the euler PinAkm applies. PinAkm rewrites the rig's rotation every frame, so setting
+    // akmRoot.localRotation from outside is overwritten within one frame - which is why the last run's four
+    // rotations all photographed the same upright rifle.
+    Vector3 capAkmEuler = new Vector3(0f, 90f, 0f);
+    public void CapAkmEuler(Vector3 e) { capAkmEuler = e; Debug.Log("SHOTS: akm euler in use " + e.ToString("F0")); }
     // CAPTURE ONLY: the mounted rig's local rotation, so one build can photograph the rotation candidates.
     public void CapAkmRot(Vector3 euler)
     {
@@ -200,7 +205,7 @@ public class AcrViewmodel : MonoBehaviour
 
         // ---- THE HIP POSE, AS BEFORE: turned to face the lens with its middle on the hip point.
         Vector3 want = VmCamera.transform.TransformPoint(akmHipPoint * distScale);
-        akmRoot.rotation = VmCamera.transform.rotation * Quaternion.Euler(0f, 90f, 0f);
+        akmRoot.rotation = VmCamera.transform.rotation * Quaternion.Euler(capAkmEuler);
         Bounds b = rs[0].bounds;
         foreach (var r in rs) b.Encapsulate(r.bounds);
         akmRoot.position += want - b.center;

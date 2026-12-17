@@ -780,11 +780,11 @@ public partial class FpsGame : MonoBehaviour
                 new Vector3(0f, 90f, 0f),
                 new Vector3(-90f, 90f, 0f),
                 new Vector3(90f, 90f, 0f),
-                new Vector3(-90f, 90f, 0f),
+                new Vector3(0f, 90f, -90f),
             };
             int k = v < 0 ? 0 : Mathf.Clamp(v, 0, 3);
             acrVm.CapExtra = extra[k];
-            acrVm.CapAkmRot(rot[k]);
+            acrVm.CapAkmEuler(rot[k]);
             Debug.Log("SHOTS: wpose v" + k + " acr extra " + extra[k].ToString("F3"));
             if (k == 0) CapDrawDump();
             return;
