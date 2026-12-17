@@ -407,6 +407,20 @@ public static class CutsceneCapture
                     UnityEngine.Object.DestroyImmediate(ftex);
                     fresh.Release();
                 }
+                if (written % 300 == 0)
+                {
+                    var lights = UnityEngine.Object.FindObjectsByType<Light>(FindObjectsSortMode.None);
+                    int on = 0; float sum = 0f; string nearest = "-"; float nd = 1e9f;
+                    for (int i = 0; i < lights.Length; i++)
+                    {
+                        if (lights[i] == null || !lights[i].enabled) continue;
+                        on++; sum += lights[i].intensity;
+                        float d = Vector3.Distance(lights[i].transform.position, cam.transform.position);
+                        if (d < nd) { nd = d; nearest = lights[i].name + " " + lights[i].intensity.ToString("F2") + " at " + d.ToString("F1") + " m (" + lights[i].type + ")"; }
+                    }
+                    Debug.Log("CUTCAP: lights total " + lights.Length + " enabled " + on + " intensity sum " + sum.ToString("F1")
+                        + " nearest " + nearest + " renderMode " + RenderSettings.ambientMode);
+                }
                 if (written % 30 == 0)
                 {
                     Color c = tex.GetPixel(W / 2, H / 2);
