@@ -1,0 +1,200 @@
+using System;
+using System.Collections;
+using System.IO;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using Blackout.Cinematics;
+
+// CAPTURE ONLY. Films the story's opening cutscene from the game's own camera and writes the frames.
+//
+// Nothing in this file runs in a build, and it changes nothing in the game: it boots the game the way
+// the player does, lets the chapter's opening play, and reads the picture off the player's camera. The
+// one thing it touches is the "seen" flag for the cutscene it is about to film, because an opening is
+// a once-per-device thing and a capture wants to see it.
+//
+//   xvfb-run -a /opt/unity/Editor/Unity -batchmode -force-glcore -projectPath /project \
+//     -executeMethod CutsceneCapture.Run -logFile /project/Builds/cut.log
+//
+// Frames land in Shots/cut/f00000.png ... one per 1/30 s of game time, and the log says which cutscene
+// was caught, how long it ran, and what the middle pixel of every thirtieth frame was, so a black or
+// frozen picture is visible in the log and not only in the video.
+public static class CutsceneCapture
+{
+    const string ACTIVE = "CUTCAP_ACTIVE";
+    const int W = 1920, H = 1080, FPS = 30;
+    const int MAXSECONDS = 70;          // the opening is 40 s; this is the ceiling, not the target
+    const string OUTDIR = "Shots/cut";
+
+    static double t0;
+    static IEnumerator seq;
+
+    static CutsceneCapture()
+    {
+        // entering play mode reloads the script domain and empties every static here; the session flag
+        // is what survives, so the tick is re-armed from it
+        if (SessionState.GetBool(ACTIVE, false))
+        {
+            t0 = EditorApplication.timeSinceStartup;
+            if (seq == null) seq = Sequence();
+            EditorApplication.update += Tick;
+        }
+    }
+
+    public static void Run()
+    {
+        try
+        {
+            Directory.CreateDirectory(OUTDIR);
+            Directory.CreateDirectory("Builds");
+            EditorSettings.enterPlayModeOptionsEnabled = true;
+            EditorSettings.enterPlayModeOptions = EnterPlayModeOptions.DisableDomainReload;
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            var go = new GameObject("Game");
+            go.AddComponent<FpsGame>();
+            SessionState.SetBool(ACTIVE, true);
+            seq = Sequence();
+            t0 = EditorApplication.timeSinceStartup;
+            EditorApplication.update += Tick;
+            Debug.Log("CUTCAP: entering play mode");
+            EditorApplication.EnterPlaymode();
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning("CUTCAP: failed " + One(e));
+            Finish(1);
+        }
+    }
+
+    static void Tick()
+    {
+        try
+        {
+            if (EditorApplication.timeSinceStartup - t0 > 2400.0) { Debug.LogWarning("CUTCAP: timed out"); Finish(1); return; }
+            if (seq == null) return;
+            if (!seq.MoveNext()) { seq = null; Finish(0); }
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning("CUTCAP: failed " + One(e));
+            Finish(1);
+        }
+    }
+
+    static void Finish(int code)
+    {
+        SessionState.SetBool(ACTIVE, false);
+        try { EditorApplication.update -= Tick; } catch { }
+        Debug.Log("CUTCAP: exiting " + code);
+        try { EditorApplication.Exit(code); } catch { }
+    }
+
+    static string One(Exception e)
+    {
+        string st = e.StackTrace ?? "";
+        int nl = st.IndexOf('\n');
+        if (nl > 0) st = st.Substring(0, nl);
+        return e.GetType().Name + ": " + e.Message + " @ " + st.Trim();
+    }
+
+    static IEnumerator Sequence()
+    {
+        int n = 0;
+        while (!Application.isPlaying)
+        {
+            n++;
+            if (n > 1500) { Debug.LogWarning("CUTCAP: play mode never started"); yield break; }
+            yield return null;
+        }
+        Debug.Log("CUTCAP: play mode is running");
+
+        n = 0;
+        while (!FpsGame.Ready)
+        {
+            n++;
+            if (n > 9000) { Debug.LogWarning("CUTCAP: the game never finished booting, frames=" + Time.frameCount); yield break; }
+            yield return null;
+        }
+        // a domain reload empties the field above; the game object itself is still in the scene
+        FpsGame game = UnityEngine.Object.FindFirstObjectByType<FpsGame>();
+        if (game == null) { Debug.LogWarning("CUTCAP: no game in the scene"); yield break; }
+        Debug.Log("CUTCAP: ready after " + n + " frames");
+
+        var cam = game.CapCam != null ? game.CapCam.GetComponent<Camera>() : null;
+        if (cam == null) { Debug.LogWarning("CUTCAP: no capture camera"); yield break; }
+
+        // the opening is once per device. A capture wants to see it, so the flags of the cutscenes we
+        // film go, and nothing else does.
+        foreach (string id in new[] { "chapter_01", "frame_anchor", "walk_ch1_entry" })
+        {
+            CutsceneData d = CutscenePlayer.Load(id);
+            if (d != null && !string.IsNullOrEmpty(d.seenKey)) PlayerPrefs.DeleteKey(d.seenKey);
+        }
+        PlayerPrefs.Save();
+
+        // the clock is fixed from here on: every frame is 1/30 s of game time, so the cutscene runs at
+        // the speed it is authored at and not at the speed the CI machine happens to render
+        int savedFramerate = Time.captureFramerate;
+        Time.captureFramerate = FPS;
+
+        game.CapPlay();
+        Debug.Log("CUTCAP: match started, waiting for the opening");
+
+        int wait = 0;
+        while (!CutscenePlayer.IsPlaying && wait < FPS * 40)
+        {
+            wait++;
+            yield return null;
+        }
+        if (!CutscenePlayer.IsPlaying)
+        {
+            Debug.LogWarning("CUTCAP: no cutscene started within 40 s of the match start");
+            Time.captureFramerate = savedFramerate;
+            yield break;
+        }
+        Debug.Log("CUTCAP: cutscene is playing, first shot " + (CutscenePlayer.CurrentShot != null ? CutscenePlayer.CurrentShot.id : "?"));
+
+        var rt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32);
+        var tex = new Texture2D(W, H, TextureFormat.RGB24, false);
+        int written = 0, total = FPS * MAXSECONDS;
+        string lastShot = "";
+        while (CutscenePlayer.IsPlaying && written < total)
+        {
+            yield return null;
+            try
+            {
+                cam.targetTexture = rt;
+                cam.Render();
+                RenderTexture.active = rt;
+                tex.ReadPixels(new Rect(0, 0, W, H), 0, 0);
+                tex.Apply();
+                cam.targetTexture = null;
+                RenderTexture.active = null;
+                File.WriteAllBytes(OUTDIR + "/f" + written.ToString("D5") + ".png", tex.EncodeToPNG());
+                string shot = CutscenePlayer.CurrentShot != null ? CutscenePlayer.CurrentShot.id : "?";
+                if (shot != lastShot)
+                {
+                    Debug.Log("CUTCAP: shot " + shot + " at frame " + written + " (" + (written / (float)FPS).ToString("F2") + " s)");
+                    lastShot = shot;
+                }
+                if (written % 30 == 0)
+                {
+                    Color c = tex.GetPixel(W / 2, H / 2);
+                    Color e = tex.GetPixel(W / 2, H / 4);
+                    Debug.Log("CUTCAP: frame " + written + " centre " + c.r.ToString("F2") + "," + c.g.ToString("F2")
+                        + "," + c.b.ToString("F2") + " lower " + e.r.ToString("F2") + "," + e.g.ToString("F2") + "," + e.b.ToString("F2"));
+                }
+                written++;
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("CUTCAP: frame failed " + e.Message);
+            }
+        }
+
+        Time.captureFramerate = savedFramerate;
+        UnityEngine.Object.DestroyImmediate(tex);
+        rt.Release();
+        Debug.Log("CUTCAP: wrote " + written + " frames, " + (written / (float)FPS).ToString("F1") + " s of picture");
+    }
+}
