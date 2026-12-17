@@ -766,14 +766,25 @@ public partial class FpsGame : MonoBehaviour
         // has to move: further from the eye, lower, and out to the right.
         if (acrVm != null)
         {
+            // THE AXES LOG SAID THE RIG'S OWN UP IS THE BARREL: euler (0.6, 89.8, 4.5) against the camera's
+            // forward gives right 175.5, up 85.5, fwd 89.8 - so the long axis of the model is its local up,
+            // which is why the rifle stands on end in the middle of the screen. Two candidates pitch it flat,
+            // one each way, because the log cannot say which end is the muzzle; the frames will.
             Vector3[] extra = {
                 Vector3.zero,
-                new Vector3(0.03f, -0.02f, 0.10f),
-                new Vector3(0.05f, -0.03f, 0.20f),
+                Vector3.zero,
+                Vector3.zero,
                 new Vector3(0.04f, -0.025f, 0.15f),
+            };
+            Vector3[] rot = {
+                new Vector3(0f, 90f, 0f),
+                new Vector3(-90f, 90f, 0f),
+                new Vector3(90f, 90f, 0f),
+                new Vector3(-90f, 90f, 0f),
             };
             int k = v < 0 ? 0 : Mathf.Clamp(v, 0, 3);
             acrVm.CapExtra = extra[k];
+            acrVm.CapAkmRot(rot[k]);
             Debug.Log("SHOTS: wpose v" + k + " acr extra " + extra[k].ToString("F3"));
             if (k == 0) CapDrawDump();
             return;

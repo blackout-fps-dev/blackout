@@ -110,6 +110,17 @@ public class AcrViewmodel : MonoBehaviour
     // after the IK accumulator have had their say, so nothing can overwrite it. This is the knob that
     // moves the viewmodel in the frame: PoseOffset is an accumulator the hand solve keeps writing to.
     public Vector3 CapExtra = Vector3.zero;
+    // CAPTURE ONLY: the mounted rig's local rotation, so one build can photograph the rotation candidates.
+    public void CapAkmRot(Vector3 euler)
+    {
+        if (akmRoot == null) return;
+        akmRoot.localRotation = Quaternion.Euler(euler);
+        Vector3 cf = VmCamera != null ? VmCamera.transform.forward : Vector3.forward;
+        Debug.Log("SHOTS: akm rot set " + euler.ToString("F0") + " -> vs camForward right "
+                  + Vector3.Angle(akmRoot.right, cf).ToString("F1") + " up "
+                  + Vector3.Angle(akmRoot.up, cf).ToString("F1") + " fwd "
+                  + Vector3.Angle(akmRoot.forward, cf).ToString("F1"));
+    }
     // The pose code re-enables the old scope renderer every frame (HideScopeWhenAiming), which is why one
     // renderer of the old weapon kept coming back on in the aiming frames even after the rig switched it off.
     // While another viewmodel owns the frame, the old one is not touched at all.

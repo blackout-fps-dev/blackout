@@ -1730,7 +1730,7 @@ public static class ShotCapture
             // with a rifle in it, which cannot answer "is the world still readable around the weapon". This
             // is a capture-only lamp on the capture camera, it never ships, and the frame is described as
             // capture-lit when it is shown.
-            fill.intensity = 2.2f;
+            fill.intensity = 0.9f;
             fill.color = new Color(0.86f, 0.89f, 1f);
             fill.shadows = LightShadows.None;
             // a second, warmer lamp from behind and above so the street wall behind the weapon is not a
@@ -1742,10 +1742,10 @@ public static class ShotCapture
             fillBack = back;
             back.type = LightType.Point;
             back.range = 70f;
-            back.intensity = 1.4f;
+            back.intensity = 0.55f;
             back.color = new Color(1f, 0.93f, 0.84f);
             back.shadows = LightShadows.None;
-            RenderSettings.ambientLight = new Color(0.30f, 0.30f, 0.34f);
+            RenderSettings.ambientLight = new Color(0.19f, 0.20f, 0.23f);
             Debug.Log("SHOTS: capture fill on, ambient raised for the capture only");
         }
         catch (System.Exception e) { Debug.LogWarning("SHOTS: capture fill failed " + One(e)); }
