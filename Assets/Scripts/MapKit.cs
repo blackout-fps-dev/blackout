@@ -167,6 +167,7 @@ public static class MapKit
              + " concreteRect " + rect + " rects " + (atlasRect != null ? atlasRect.Count : 0)
              + " pixelAtConcrete " + PixelProbe(ct, r);
     }
+    public static bool AtlasEnabled = false;
     public static int AtlasGroups;
     static Dictionary<string, Vector4> atlasRect;      // family -> (x, y, w, h), normalised
     static bool atlasLoaded;
@@ -175,22 +176,21 @@ public static class MapKit
     {
         if (atlasLoaded) return;
         atlasLoaded = true;
+        // THE ATLAS IS OFF BY DEFAULT, BY THE OWNER'S DECISION ON 17 DEC. It is a draw-call optimisation and
+        // it currently costs the map itself: the atlas path draws 307 renderers and 30 submeshes where the
+        // plain per-key path draws 1,759 and 282, and the frame comes out a single flat colour. A game that
+        // renders slowly beats a game that does not render at all, so the plain path is what ships until the
+        // atlas is its own piece of work with its own budget. Flip AtlasEnabled to true, or put the word
+        // atlas in Resources/Story/capture_flags, to work on it.
+        if (!AtlasEnabled && !FlagsSay("atlas"))
+        {
+            Debug.Log("ATLAS: off by default, the per-key materials stand");
+            return;
+        }
         // THE A/B SWITCH. A frame that is one flat colour cannot say whether the sheet, the rectangle or the
         // tint is wrong, but the same camera with the old per-key material can: if that frame shows a street
         // and the atlas frame does not, the fault is in the atlas path and nowhere else. Off unless asked.
-        // Either the environment variable or a line in Resources/Story/capture_flags, because the CI
-        // workflow has no input for a new switch and a one-line text file needs no workflow edit at all.
-        bool noAtlas = System.Environment.GetEnvironmentVariable("BLACKOUT_NOATLAS") == "1";
-        if (!noAtlas)
-        {
-            var flags = Resources.Load<TextAsset>("Story/capture_flags");
-            if (flags != null && flags.text != null && flags.text.ToLowerInvariant().Contains("noatlas")) noAtlas = true;
-        }
-        if (noAtlas)
-        {
-            Debug.Log("ATLAS: off for this run (capture_flags), the per-key materials stand");
-            return;
-        }
+
         atlasRect = new Dictionary<string, Vector4>();
         var ta = Resources.Load<TextAsset>("Story/map_atlas");
         if (ta != null)
@@ -220,6 +220,12 @@ public static class MapKit
         if (nt != null && atlasMat.HasProperty("_BumpMap")) atlasMat.SetTexture("_BumpMap", nt);
         if (atlasMat.HasProperty("_Glossiness")) atlasMat.SetFloat("_Glossiness", 0.12f);
         if (atlasMat.HasProperty("_Metallic")) atlasMat.SetFloat("_Metallic", 0f);
+    }
+
+    static bool FlagsSay(string word)
+    {
+        var flags = Resources.Load<TextAsset>("Story/capture_flags");
+        return flags != null && flags.text != null && flags.text.ToLowerInvariant().Contains(word);
     }
 
     // -1: build the material the old way. 1: this box rides the atlas, with this rectangle and tint.
