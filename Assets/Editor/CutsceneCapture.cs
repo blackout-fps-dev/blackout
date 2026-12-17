@@ -49,6 +49,14 @@ public static class CutsceneCapture
             Directory.CreateDirectory("Builds");
             EditorSettings.enterPlayModeOptionsEnabled = true;
             EditorSettings.enterPlayModeOptions = EnterPlayModeOptions.DisableDomainReload;
+            // THE OPENING BELONGS TO THE CHAPTER'S MAP. The build opens on whatever map it was last
+            // left on, and a chapter only plays its opening when its own map is built (Level.Build ->
+            // Campaign.ChapterForMap -> CinemaHooks.PlayChapterOnce). Starting anywhere else films a
+            // match with no opening in it, which is exactly what the first run did.
+            int map = Campaign.MapOf(0);
+            Level.Index = map;
+            Debug.Log("CUTCAP: chapter 1 is on map " + map + " (" + Level.Name + ")");
+
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var go = new GameObject("Game");
             go.AddComponent<FpsGame>();
