@@ -593,9 +593,37 @@ public class AcrViewmodel : MonoBehaviour
                 break;
             }
         }
+        // THE FILE IS NOT IN METRES, AND NOTHING NORMALISED IT. Its nodes carry the 336x and 100x scales
+        // the comment above warns about, so the rig mounts at a lossy scale of 53.70 and 33.76 m of world
+        // bounds - a rifle thirty-four metres long, which is the black mass filling every frame. AkmFit
+        // exists for exactly this and is never called, so the fit runs here, once, after the rig is mounted.
+        FitAkmScale(0.88f);
         AkmReport = "akm: " + off + " old renderers off [" + killed.ToString().Trim() + "], " + clips + " clips, meshes "
-                  + go.GetComponentsInChildren<Renderer>(true).Length + ", idle " + (an.isPlaying ? an.clip.name : "none");
+                  + go.GetComponentsInChildren<Renderer>(true).Length + ", idle " + (an.isPlaying ? an.clip.name : "none")
+                  + ", scale " + akmRoot.localScale.x.ToString("F4");
         return AkmReport;
+    }
+
+    // ONE SCALE, MEASURED AFTER MOUNTING. A real AKM is 0.88 m; the longest thing in the rig is the rifle,
+    // so that one number sizes the whole thing. Logged with the SHOTS prefix so the capture console carries
+    // the before and after rather than a claim that it fitted.
+    void FitAkmScale(float targetLength)
+    {
+        if (akmRoot == null) return;
+        var rs = akmRoot.GetComponentsInChildren<Renderer>(true);
+        if (rs.Length == 0) { Debug.Log("SHOTS: akm fit skipped, no renderers"); return; }
+        Bounds b = rs[0].bounds;
+        foreach (var r in rs) if (r != null) b.Encapsulate(r.bounds);
+        float longest = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
+        if (longest < 1e-4f) { Debug.Log("SHOTS: akm fit skipped, empty bounds"); return; }
+        float k = targetLength / longest;
+        akmRoot.localScale *= k;
+        akmScaleK = akmRoot.localScale.x;
+        b = rs[0].bounds;
+        foreach (var r in rs) if (r != null) b.Encapsulate(r.bounds);
+        Debug.Log("SHOTS: akm fit measured " + longest.ToString("F2") + " m, scaled by " + k.ToString("F5")
+                  + " to " + Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z)).ToString("F2") + " m, localScale now "
+                  + akmRoot.localScale.x.ToString("F4"));
     }
 
     // Where the rig sits in the lens's own space, in metres: x right, y up, z forward.
