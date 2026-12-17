@@ -189,6 +189,28 @@ public static class CutsceneCapture
         game.CapPlay();
         Debug.Log("CUTCAP: match started, waiting for the opening");
 
+        // THE MATCH IS NOT PLAYING YET, IT IS ON THE INTRO. The probe caught the state as IntroVideo,
+        // and a game that is not in Playing never runs the movement block: the body stays at its spawn
+        // and the world behind the intro is not lit. The intro is the front end's own screen, not part
+        // of the story, so the capture ends it the way the capture API already allows and waits for the
+        // match itself to be playing.
+        {
+            int guard = 0;
+            while (guard < 600)
+            {
+                guard++;
+                string st = game.CapStateName;
+                if (st == "Playing") break;
+                if (st == "IntroVideo" || st == "Intro")
+                {
+                    Debug.Log("CUTCAP: ending the intro (state " + st + ") so the match can start");
+                    try { game.CapEndIntro(); } catch (System.Exception e) { Debug.LogWarning("CUTCAP: end intro failed " + e.Message); }
+                }
+                yield return null;
+            }
+            Debug.Log("CUTCAP: game state is " + game.CapStateName + " after " + guard + " frames");
+        }
+
         // a chapter opening may be a walk sequence (WalkDirector) or a camera cutscene (CutscenePlayer);
         // the opening the story actually plays is whichever of the two took the data
         int wait = 0;
