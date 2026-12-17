@@ -196,31 +196,28 @@ so the bed sits under the gunfire. Numbers are in Assets/Scripts/SceneMusic.cs b
 
 3h. Squad voices, decided 2026-12-11. Two sets, different jobs.
 
-  Set A - the squad's own barks. 'RADIO SOLDIER' by VoiceBosch, 27 lines, CC BY-SA 4.0.
-          Credit required. It is loud and radio-forward, so the game's own radio filter runs lighter on
-          it (low pass 5200 Hz, distortion 0.05) instead of stacking a second radio on top of the first.
+  Set A - the squad's own barks. Generated in house on 2026-12-17: fifteen English lines, one voice,
+          shouting/strained delivery. No third-party audio in the folder: the set this section
+          documented before ("RADIO SOLDIER" by VoiceBosch, CC BY-SA 4.0, plus three CC0 takes) is not
+          shipped any more - every file it had is replaced by name or removed - so nothing here carries
+          an attribution obligation.
+          Every file is baked through the radio filter at generation time (low pass 3200 Hz, Q 0.7,
+          then a soft limit), mono OGG Vorbis 24 kHz, all at one loudness (about -18 dBFS RMS). The
+          game's own radio filter still runs on top, lighter (low pass 5200 Hz, distortion 0.05),
+          instead of stacking a second radio on the first.
           Slots are named, in Resources/Audio/SoldierVoices/radiosoldier:
-            spot direction cover grenade behind hurt backup openfire reload clear down secured
-          Anything the set does not fill falls back to the boy/girl folders, so a tree without the set
-          behaves exactly as it did before.
+            spot direction cover grenade behind backup openfire reload clear down secured man_down
+            right left throw
+          The set is one voice, so a slot it does not fill stays silent rather than falling back into
+          the boy/girl folders: a second voice inside the squad reads as a bug. hurt is deliberately
+          empty - the code plays that slot when the player is hit, and a squadmate saying "I'm hit"
+          for him reads as the wrong man being hit. The game's own hurt sound plays instead.
 
   Set B - qubodup's field recordings, CC0. Distant street voices only: a man shouting two streets away,
           air-strike chatter under a night scene. Never the player's squad - the coverage is too thin.
 
-  Both are clean to ship. Set A's credit stays on the credits screen and in CREDITS.md; it is not
-  something to trim later for tidiness.
-
-  Status 2026-12-11: ten of the set's slots are in the tree (Resources/Audio/SoldierVoices/radiosoldier),
-  and three slots the set has no line for are filled with CC0 takes:
-
-    man_down.ogg   "I'm hit!"        0.73 s   CC0, TyrantTim
-    grenade.ogg    "Fire in the hole!" 1.17 s  CC0, qubodup
-    hurt.ogg       "UGH"             0.60 s   CC0, TyrantTim
-
-  CC0 needs no attribution; the credits are recorded here and on the credits screen anyway, because every
-  file in the tree should have a known origin. A take delivered for the grenade slot saying "Artillery
-  strike inbound" is NOT installed: nothing in the game calls artillery.
-
+  Set A carries no attribution obligation of its own and Set B is CC0, so neither is a licence
+  condition. Both are recorded here because every file in the tree should have a known origin.
 
 Commander voice - Resources/Audio/CommanderVoices (26 lines, in this build)
 --------------------------------------------------------------------------

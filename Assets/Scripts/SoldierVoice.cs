@@ -17,10 +17,12 @@ public static class SoldierVoice
         Hurt = 5, Backup = 6, OpenFire = 7, Reloading = 8, Clear = 9,
         // the three the squad set carries beyond the original ten, wired to events rather than to
         // states: one of theirs went down, the objective was taken, and one of ours went down
-        Down = 10, Secured = 11, ManDown = 12
+        Down = 10, Secured = 11, ManDown = 12,
+        // Appended, never inserted: the slot order is the file order, so a take lands by name.
+        Right = 13, Left = 14, Throw = 15
     }
 
-    const int Lines = 13;
+    const int Lines = 16;
 
     // The squad set is one folder of named lines, dropped in as a set. Its names are the slots, so a
     // take lands in the right event without a code change:
@@ -33,11 +35,12 @@ public static class SoldierVoice
     static readonly string[] Slot =
     {
         "spot", "direction", "cover", "grenade", "behind", "hurt",
-        "backup", "openfire", "reload", "clear", "down", "secured", "man_down"
+        "backup", "openfire", "reload", "clear", "down", "secured", "man_down",
+        "right", "left", "throw"
     };
     // the fallback clip for a slot the two-voice folders do not have, so a man-down call exists before
     // the set lands
-    static readonly string[] SlotFallback = { null, null, null, null, null, null, null, null, null, null, "Audio/voice_call_down", null, null };
+    static readonly string[] SlotFallback = { null, null, null, null, null, null, null, null, null, null, "Audio/voice_call_down", null, null, null, null, null };
     const float MinGap = 3.5f;
 
     // The loudest line is +3.5 dB, so the master sits below 0.7 to keep every one of them under 1.0.
