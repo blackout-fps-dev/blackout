@@ -773,19 +773,24 @@ public partial class FpsGame : MonoBehaviour
             Vector3[] extra = {
                 Vector3.zero,
                 Vector3.zero,
+                new Vector3(0.06f, -0.03f, 0.12f),
                 Vector3.zero,
-                new Vector3(0.04f, -0.025f, 0.15f),
             };
             // WHAT THE LAST RUN TAUGHT: with the yaw at 90 the pitch only lays the rifle sideways across the
             // frame - -90 put the barrel along the camera's right, +90 along its left, and the yaw is what
             // turned it away from the view. The composite Unity builds from Euler(x, y, z) applies the yaw
             // last, so the candidates now keep the pitch that lays the barrel flat and sweep the yaw, which is
             // the one degree of freedom that can point the barrel away from the eye.
+            // THE YAW SWEEP ANSWERED THE QUESTION. At (-90, 0, 0) the rifle is side-on across the frame, at
+            // (-90, 90, 0) we are looking at its butt: the yaw of 90 in the shipped mount is right, and the
+            // barrel really does run away from the eye. What is wrong is the pitch - the barrel climbs, so
+            // from behind it reads as a rifle standing upright - and where it sits. So these keep the yaw and
+            // sweep the pitch, with one candidate that also pushes the pair down and to the right.
             Vector3[] rot = {
-                new Vector3(-90f, 0f, 0f),
-                new Vector3(-90f, 180f, 0f),
-                new Vector3(-90f, 90f, 0f),
-                new Vector3(-90f, -90f, 0f),
+                new Vector3(0f, 90f, 0f),
+                new Vector3(-12f, 90f, 0f),
+                new Vector3(-12f, 90f, 0f),
+                new Vector3(12f, 90f, 0f),
             };
             int k = v < 0 ? 0 : Mathf.Clamp(v, 0, 3);
             acrVm.CapExtra = extra[k];
