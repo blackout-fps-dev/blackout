@@ -14,6 +14,7 @@ public static class FpsSettings
     public static bool vignette = true;
     public static bool showFps = true;
     public static float master = 0.9f, fx = 1f, music = 0.5f, voice = 1f, sens = 1f, hud = 1f;
+    public static bool musicMute = false;   // the theme's mute, separate from its slider
     public static int maxHz = 60;
     public static int perfMode = 1;        // 0 performance, 1 balanced, 2 battery, 3 auto-detect
     // gameplay, accessibility and language options
@@ -34,8 +35,29 @@ public static class FpsSettings
     public static bool viewDirty;                        // a preset moved the view distance, the camera applies it
     public static float footsteps = 1f;
     public static int bloom = 1;            // 0 off, 1 low, 2 high
+    // the HDR tier, its own control and not a side effect of the preset: 0 off (LDR, no bloom),
+    // 1 medium (HDR target, ACES, half-res bloom), 2 high (full-res bloom, five iterations).
+    // Medium is the default because he asked for HDR; Off is what he switches to if the frames drop.
+    public static int hdr = 1;
     public static int weaponAnim = 0;       // 0 FAST (shipped movement), 1 IDEAL (the authored pair, when it is in the build)
     public static bool grade = true;        // tonemap + colour grading
+    // ---- the hour --------------------------------------------------------------------------------
+    // THE ONE SWITCH THE LIGHT ANSWERS TO. It was a compile-time constant on FpsGame, so a build was one
+    // hour for ever and no setting could reach it; worse, the grade wrote the night over the day rig on
+    // every launch, which is the black picture he kept seeing. Persisted, and read by FpsGame.DayLight,
+    // BuildLighting, the grade and the post stack, so there is exactly one answer to "what hour is it".
+    public static bool nightLook = true;
+
+    // A CHANGE OF HOUR RELIGHTS THE SCENE NOW, because a light rig cannot be recoloured after the fact:
+    // the sun, the ambient, the fog and the grade were all placed at boot. FpsGame.Relight rebuilds
+    // exactly those and nothing else, and if no game is running the setting simply applies next launch.
+    public static void SetTimeOfDay(bool night)
+    {
+        nightLook = night;
+        PlayerPrefs.SetInt("night", night ? 1 : 0);
+        PlayerPrefs.Save();
+        FpsGame.RelightNow();
+    }
     public static int nativeW, nativeH;
     public static readonly List<int> caps = new List<int>();
     static int appliedW = -1, appliedH = -1;
@@ -89,6 +111,7 @@ public static class FpsSettings
         if (weaponAnim == 1 && !WeaponAnimIdeal) weaponAnim = 0;
         master = PlayerPrefs.GetFloat("master", 0.9f); fx = PlayerPrefs.GetFloat("fx", 1f);
         music = PlayerPrefs.GetFloat("music", 0.5f); voice = PlayerPrefs.GetFloat("voice", 1f);
+        musicMute = PlayerPrefs.GetInt("musicMute", 0) == 1;
         sens = PlayerPrefs.GetFloat("sens", 1f); hud = PlayerPrefs.GetFloat("hud", 1f);
         perfMode = PlayerPrefs.GetInt("perfMode", 1);
         difficulty = PlayerPrefs.GetInt("difficulty", 1); blood = PlayerPrefs.GetInt("blood", 2);
@@ -108,16 +131,20 @@ public static class FpsSettings
         hudOffX = PlayerPrefs.GetFloat("hudOffX", 0f); hudOffY = PlayerPrefs.GetFloat("hudOffY", 0f);
         viewDist = PlayerPrefs.GetFloat("viewDist", 120f); footsteps = PlayerPrefs.GetFloat("footsteps", 1f);
         bloom = PlayerPrefs.GetInt("bloom", 1); grade = PlayerPrefs.GetInt("grade", 1) == 1;
+        hdr = Mathf.Clamp(PlayerPrefs.GetInt("hdr", 1), 0, 2);
+        nightLook = PlayerPrefs.GetInt("night", 1) == 1;
         DetectDisplay();
     }
 
     public static void Save()
     {
         PlayerPrefs.SetInt("preset", preset); PlayerPrefs.SetInt("fpsCap", fpsCap); PlayerPrefs.SetFloat("resScale", resScale);
+        PlayerPrefs.SetInt("night", nightLook ? 1 : 0);
         PlayerPrefs.SetInt("shadows", shadows); PlayerPrefs.SetInt("msaa", msaa);
         PlayerPrefs.SetInt("vignette", vignette ? 1 : 0); PlayerPrefs.SetInt("showFps", showFps ? 1 : 0);
         PlayerPrefs.SetInt("weaponAnim", weaponAnim);
         PlayerPrefs.SetFloat("master", master); PlayerPrefs.SetFloat("fx", fx); PlayerPrefs.SetFloat("music", music); PlayerPrefs.SetFloat("voice", voice);
+        PlayerPrefs.SetInt("musicMute", musicMute ? 1 : 0);
         PlayerPrefs.SetFloat("sens", sens); PlayerPrefs.SetFloat("hud", hud); PlayerPrefs.SetInt("perfMode", perfMode);
         PlayerPrefs.SetInt("difficulty", difficulty); PlayerPrefs.SetInt("blood", blood);
         PlayerPrefs.SetInt("hudSize", hudSize); PlayerPrefs.SetInt("autoAim", autoAim);
@@ -135,6 +162,7 @@ public static class FpsSettings
         PlayerPrefs.SetFloat("hudOffX", hudOffX); PlayerPrefs.SetFloat("hudOffY", hudOffY);
         PlayerPrefs.SetFloat("viewDist", viewDist); PlayerPrefs.SetFloat("footsteps", footsteps);
         PlayerPrefs.SetInt("bloom", bloom); PlayerPrefs.SetInt("grade", grade ? 1 : 0);
+        PlayerPrefs.SetInt("hdr", hdr);
         PlayerPrefs.Save();
     }
 
@@ -183,7 +211,7 @@ public static class FpsSettings
         colorblind = 0; subtitles = 1; vibration = 1; language = 0; subtitleLang = 0;
         fontScale = 1f; contrast = 1f; adsSens = 1f; touchSens = 1f; fov = 65f; brightness = 1f;
         invertY = false; showHitDir = true; perfMode = 1; sens = 1f; hud = 1f;
-        hudLayout = 0; hudStyle = 0; motionFeel = 0; hudOffX = 0f; hudOffY = 0f; viewDist = 120f; footsteps = 1f; bloom = 1; grade = true;
+        hudLayout = 0; hudStyle = 0; motionFeel = 0; hudOffX = 0f; hudOffY = 0f; viewDist = 120f; footsteps = 1f; bloom = 1; grade = true; hdr = 1;
         soldierVoice = 0; SoldierVoice.Apply();
         master = 0.9f; fx = 1f; music = 0.5f; voice = 1f; showFps = true; vignette = true;
         ApplyPreset(2); Apply(); Save();
@@ -357,6 +385,11 @@ public static class FpsIcons
                 Poly(0.32f, 0.76f, 0.68f, 0.60f, 0.68f, 0.28f, 0.32f, 0.22f);
                 Disc(0.62f, 0.46f, 0.045f);
                 break;
+            // the two lean keys: an arrow for the way the view goes. Both of them used to fall through to
+            // the plain ring, so the pair read as two identical circles and nothing on screen said which
+            // one leaned which way.
+            case "leanl": Seg(0.80f, 0.50f, 0.36f, 0.50f); Tri(0.24f, 0.50f, 0.44f, 0.64f, 0.44f, 0.36f); break;
+            case "leanr": Seg(0.20f, 0.50f, 0.64f, 0.50f); Tri(0.76f, 0.50f, 0.56f, 0.64f, 0.56f, 0.36f); break;
             default: Ring(0.5f, 0.5f, 0.3f); break;
         }
     }

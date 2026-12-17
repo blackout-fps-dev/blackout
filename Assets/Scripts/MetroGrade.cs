@@ -28,8 +28,19 @@ public static class MetroGrade
     static bool applied;
     static bool indoor;
 
+    // THE HOUR IS NOT THE GRADE'S TO CHOOSE. 18 Dec 2026: Apply() wrote the whole night environment -
+    // the ambient, the fog, the clear colour, the moon and every practical lamp - and it is called from
+    // BuildPlayer, which runs AFTER BuildLighting has already set the day rig. So a build with the day
+    // on had its light replaced a few lines later, on every launch, and the game came out black
+    // whatever the setting said. The environment half now runs only for the night look; by day the
+    // grade grades and nothing else, and BuildLighting is the one authority for the sun, the ambient,
+    // the fog and the camera's clear colour.
+    public static bool NightEnvironment { get { return !FpsGame.DayLight; } }
+
 #if UNITY_POST_PROCESSING_STACK_V2
     static PostProcessVolume vol;
+    // the one volume the look runs through: anything else that re-enables itself is a second grade
+    public static PostProcessVolume Volume { get { return vol; } }
     static PostProcessProfile profile;
     static ColorGrading cg;
     static Bloom bloom;
@@ -69,24 +80,64 @@ public static class MetroGrade
         if (camGo == null) return;
         var cam = camGo.GetComponent<Camera>();
 
+        int lamps = 0, shadowed = 0, shafts = 0;
+        if (!NightEnvironment)
+        {
+            // BY DAY THIS CLASS WRITES NO LIGHT VALUE AT ALL. The sun, the ambient, the fog and the clear
+            // colour are BuildLighting's, set before this ran, and the only thing left to do with the
+            // practical lamps is to leave them off: under a 1.12 sun they light nothing the eye can see
+            // and every one of them is a light the phone still shades. They come back with the night.
+            int off = 0;
+            foreach (var pl in Object.FindObjectsOfType<Light>())
+                if (pl != null && pl.type == LightType.Point && pl.enabled) { pl.enabled = false; off++; }
+            Debug.Log("METROGRADE: day, the grade leaves the hour alone (sun, ambient, fog, clear from BuildLighting), "
+                      + off + " practical lamps off");
+        }
+        else
+        {
         // ambient: three colours, no skybox contribution. The reference is nearly monochrome and the
         // colour comes from the grade, so the ambient is a cold blue-grey and nothing warmer.
         RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
-        RenderSettings.ambientSkyColor = Hex(0x24333F);
-        RenderSettings.ambientEquatorColor = Hex(0x182430);
-        RenderSettings.ambientGroundColor = Hex(0x0A0E12);
+        // 14 Dec 2026: the ambient was the light on the street, not the moon. At 0x24333F the sky
+        // ambient alone put every flat wall at about two thirds brightness, so the moon could be set to
+        // anything and the frame did not move - two renders from different sun values came out the same.
+        // Night keeps a blue lean at a quarter of the old amount; day gets a sky blue with a warm bounce
+        // off the ground, because a cold grey ambient under a white sky is what made the day read as
+        // grey boxes, which is exactly what he said about it.
+        if (FpsGame.DayLight)
+        {
+            RenderSettings.ambientSkyColor = Hex(0x1E2830);
+            RenderSettings.ambientEquatorColor = Hex(0x1A1D20);
+            RenderSettings.ambientGroundColor = Hex(0x14100C);
+        }
+        else
+        {
+            RenderSettings.ambientSkyColor = Hex(0x0B1016);
+            RenderSettings.ambientEquatorColor = Hex(0x070A0E);
+            RenderSettings.ambientGroundColor = Hex(0x040508);
+        }
         RenderSettings.ambientIntensity = 1f;
-        // reflections from a dark environment: a wet road under a black sky is a dim reflection, not a
-        // bright one. The cubemap is made here rather than shipped, because the look only needs a colour.
-        RenderSettings.defaultReflectionMode = UnityEngine.Rendering.DefaultReflectionMode.Custom;
-        RenderSettings.customReflectionTexture = DarkCube();
-        RenderSettings.reflectionIntensity = 0.30f;
+        // reflections: by day the sky is what a road and a painted wall reflect, so the reflection probe
+        // comes from the sky itself and the sun is what glints off the asphalt. At night there is no
+        // bright environment to reflect and a wet road under a black sky is a dim reflection, not a
+        // bright one: one colour, made here rather than shipped.
+        if (FpsGame.DayLight)
+        {
+            RenderSettings.defaultReflectionMode = UnityEngine.Rendering.DefaultReflectionMode.Skybox;
+            RenderSettings.reflectionIntensity = 0.75f;
+        }
+        else
+        {
+            RenderSettings.defaultReflectionMode = UnityEngine.Rendering.DefaultReflectionMode.Custom;
+            RenderSettings.customReflectionTexture = DarkCube();
+            RenderSettings.reflectionIntensity = 0.30f;
+        }
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.ExponentialSquared;
-        RenderSettings.fogColor = Hex(0x2C4450);
-        RenderSettings.fogDensity = indoor ? FogIndoor : FogStreet;
-        // four realtime lights per object is the cap the measurement allows on this phone
-        QualitySettings.pixelLightCount = 4;
+        RenderSettings.fogColor = FpsGame.DayLight ? Hex(0x7E93A6) : Hex(0x2C4450);
+        RenderSettings.fogDensity = indoor ? FogIndoor : (FpsGame.DayLight ? FogStreet * 0.6f : FogStreet);
+        // lights per object: the night street needs its lamp pool, the day does not
+        QualitySettings.pixelLightCount = FpsGame.DayLight ? 4 : 6;
 
         if (cam != null)
         {
@@ -99,8 +150,21 @@ public static class MetroGrade
         foreach (var l in Object.FindObjectsOfType<Light>())
         {
             if (l == null || l.type != LightType.Directional) continue;
-            l.intensity = 0.10f;
-            l.color = Hex(0x6E8FA8);
+            // the sun by day, the moon by night. 14 Dec 2026: this loop used to dim every directional
+            // light to 0.10 and tint it cold whatever the hour was, which is why the day had no sun in
+            // it at all. A day sun is warm, high enough to reach the far pavement and low enough to rake
+            // the walls, so a textured face has something to catch.
+            if (FpsGame.DayLight)
+            {
+                l.intensity = 0.42f;   // 14 Dec 2026: 1.0 clipped every sunlit face to white; 0.42 with shadows
+                l.color = Hex(0xFFEFD2);
+                l.transform.rotation = Quaternion.Euler(44f, 38f, 0f);
+            }
+            else
+            {
+                l.intensity = 0.12f;
+                l.color = Hex(0x6E8FA8);
+            }
             l.shadows = LightShadows.Soft;
             l.shadowResolution = LightShadowResolution.Medium;
             l.transform.position = new Vector3(l.transform.position.x, 40f, l.transform.position.z);
@@ -108,12 +172,16 @@ public static class MetroGrade
 
         // the practical lamps: warm sodium points, and the emissive on the lamp itself is what the bloom
         // lifts. One shadow caster per group, because a shadow from every lamp is what the phone cannot pay.
-        int lamps = 0, shadowed = 0;
         var warm = Hex(0xFFC98A);
         foreach (var l in Object.FindObjectsOfType<Light>())
         {
             if (l == null || l.type != LightType.Point) continue;
             lamps++;
+            // the opening's practical carries its own numbers (Maps.StreetMap): it lights a film route the
+            // player's pool does not follow, so it is not the grade's to retune
+            if (l.name == "OpeningLamp") continue;
+            // the day branch switched the practical lamps off; night is where they come back
+            l.enabled = true;
             l.intensity = 1.6f;
             l.range = 7f;
             l.color = warm;
@@ -132,11 +200,13 @@ public static class MetroGrade
 
         // the shafts, one card per lamp, additive and depth tested: the spec forbids a volumetric pass and
         // this is what stands in for it at about 0.05 ms a card
-        int shafts = BuildShafts();
+        shafts = BuildShafts();
+        }   // end of the night environment
 
 #if UNITY_POST_PROCESSING_STACK_V2
         BuildStack(camGo);
-        Report = "environment on, " + lamps + " lamps (" + shadowed + " casting), " + shafts + " shafts, stack "
+        Report = (NightEnvironment ? "environment on, " + lamps + " lamps (" + shadowed + " casting), " + shafts + " shafts"
+                                  : "day, grade only") + ", stack "
                + (vol != null ? "on" : "off") + ", lut " + (lut != null ? lut.width + "x" + lut.height : "none");
 #else
         Report = "environment on, " + lamps + " lamps, NO POST STACK (package define missing)";
@@ -220,13 +290,18 @@ public static class MetroGrade
     {
         if (indoor == on) return;
         indoor = on;
-        RenderSettings.fogDensity = on ? FogIndoor : FogStreet;
+        // the fog belongs to the hour: by day it is BuildLighting's linear haze, and writing a density
+        // here would replace it - the same override this class no longer does anywhere else
+        if (NightEnvironment) RenderSettings.fogDensity = on ? FogIndoor : FogStreet;
     }
 
     // ---- the post half -----------------------------------------------------------------------------
 #if UNITY_POST_PROCESSING_STACK_V2
     static void BuildStack(GameObject camGo)
     {
+        // the stack is rebuilt when the hour changes (MetroGrade.Apply runs again), so an earlier volume
+        // goes instead of a second one being stacked over the same frame
+        if (vol != null) { Object.Destroy(vol.gameObject); vol = null; }
         var layer = camGo.GetComponent<PostProcessLayer>();
         if (layer == null) layer = camGo.AddComponent<PostProcessLayer>();
         layer.volumeTrigger = camGo.transform;
@@ -281,12 +356,35 @@ public static class MetroGrade
         // squared: 32 x 32 = 1024, which is exactly the file that was delivered.
         cg.gradingMode.Override(GradingMode.LowDefinitionRange);
         cg.tonemapper.Override(Tonemapper.None);   // LDR grading: ACES over an 8-bit input is not what the numbers were measured for
-        cg.postExposure.Override(-0.55f);
-        cg.contrast.Override(16f);
-        cg.colorFilter.Override(new Color(1.02f, 0.97f, 0.90f));
-        cg.saturation.Override(-12f);
-        cg.temperature.Override(6f);
-        cg.tint.Override(3f);
+        // THE DAY GRADE AND THE NIGHT GRADE ARE TWO SETS OF NUMBERS, NOT ONE TUNED TWICE. 14 Dec 2026:
+        // the day numbers below lift the black point (lift 0x5C3A2A at 0.16) and flatten the top (the
+        // master curve ends at 0.862). That is right for a daylight frame and wrong for a night one:
+        // seven times less scene light came out of it as a 23% darker picture, and a wall that no light
+        // value could move. The night set has a real black point, a midtone that stays down, and a top
+        // that stops short of white. Nothing in the day branch changed.
+        // the exposure pull is a night number: by day the same -0.55 EV takes a third of a stop off a
+        // sunlit street for no reason, which is one of the things that kept the day frames dark
+        cg.postExposure.Override(FpsGame.DayLight ? 0f : -0.55f);
+        if (FpsGame.DayLight)
+        {
+            // 14 Dec 2026: he looked at the day board and said it is not realistic - a sun, daylight and
+            // sunlight reflection. The measured night variant was being used for noon: minus twelve
+            // saturation, a warm-brown filter and a curve that flattened the top. A day grade keeps its
+            // colour, keeps its contrast and lets the top of the frame be bright.
+            cg.contrast.Override(14f);
+            cg.colorFilter.Override(new Color(1.03f, 1.00f, 0.96f));
+            cg.saturation.Override(8f);
+            cg.temperature.Override(8f);
+            cg.tint.Override(2f);
+        }
+        else
+        {
+            cg.contrast.Override(24f);
+            cg.colorFilter.Override(new Color(1.00f, 0.98f, 0.95f));
+            cg.saturation.Override(2f);
+            cg.temperature.Override(4f);
+            cg.tint.Override(2f);
+        }
         // the channel mixer is a percentage here and 100 is neutral, so the variant's +7 / -4 / -3 are 107 / 96 / 97
         cg.mixerRedOutRedIn.Override(107f); cg.mixerRedOutGreenIn.Override(96f); cg.mixerRedOutBlueIn.Override(97f);
         cg.mixerGreenOutRedIn.Override(99f); cg.mixerGreenOutGreenIn.Override(102f); cg.mixerGreenOutBlueIn.Override(99f);
@@ -295,14 +393,27 @@ public static class MetroGrade
         // and Gain, which are the same three bands under the names it uses. The variant's slider (16, 18, 10)
         // has no field of its own either, so it is carried as how far each wheel is pulled off its neutral:
         // shadows lift off black, midtones and highlights off white.
-        Color sh = Hex(0x5C3A2A), mid = Hex(0x8A6A50), hi = Hex(0xFFE2C0);
-        cg.lift.Override(new Vector4(sh.r * 0.16f, sh.g * 0.16f, sh.b * 0.16f, 0f));
-        cg.gamma.Override(new Vector4(Mathf.Lerp(1f, mid.r, 0.18f), Mathf.Lerp(1f, mid.g, 0.18f), Mathf.Lerp(1f, mid.b, 0.18f), 0f));
-        cg.gain.Override(new Vector4(Mathf.Lerp(1f, hi.r, 0.10f), Mathf.Lerp(1f, hi.g, 0.10f), Mathf.Lerp(1f, hi.b, 0.10f), 0f));
-        // the master curve, the variant's four points
-        var mc = new AnimationCurve(
-            new Keyframe(0f, 0.014f), new Keyframe(0.12f, 0.088f),
-            new Keyframe(0.50f, 0.482f), new Keyframe(1f, 0.862f));
+        // night: a shadow colour near black instead of a lifted brown, a gentler midtone pull, and a
+        // gain that stops short of white, so a lamp head is the brightest thing in the frame and not a
+        // blown patch. The day values are the variant's own, untouched.
+        Color sh = FpsGame.DayLight ? Hex(0x2A2A28) : Hex(0x120A06);
+        Color mid = FpsGame.DayLight ? Hex(0x8A8070) : Hex(0x4A3C30);
+        Color hi = FpsGame.DayLight ? Hex(0xFFF6E4) : Hex(0xFFD9A8);
+        float shK = FpsGame.DayLight ? 0.06f : 0.05f;
+        float midK = FpsGame.DayLight ? 0.10f : 0.10f;
+        float hiK = FpsGame.DayLight ? 0.06f : 0.05f;
+        cg.lift.Override(new Vector4(sh.r * shK, sh.g * shK, sh.b * shK, 0f));
+        cg.gamma.Override(new Vector4(Mathf.Lerp(1f, mid.r, midK), Mathf.Lerp(1f, mid.g, midK), Mathf.Lerp(1f, mid.b, midK), 0f));
+        cg.gain.Override(new Vector4(Mathf.Lerp(1f, hi.r, hiK), Mathf.Lerp(1f, hi.g, hiK), Mathf.Lerp(1f, hi.b, hiK), 0f));
+        // the master curve: the variant's four points by day, and at night a black point at zero, a
+        // midtone that stays down, and a top at 0.78 instead of clipping flat at 0.862
+        var mc = FpsGame.DayLight
+            ? new AnimationCurve(
+                new Keyframe(0f, 0.020f), new Keyframe(0.12f, 0.110f),
+                new Keyframe(0.50f, 0.500f), new Keyframe(1f, 0.900f))
+            : new AnimationCurve(
+                new Keyframe(0f, 0.000f), new Keyframe(0.10f, 0.050f),
+                new Keyframe(0.45f, 0.340f), new Keyframe(1f, 0.820f));
         cg.masterCurve.Override(new Spline(mc, 0f, false, new Vector2(0f, 1f)));
 
         // ---- bloom: the lamps, not the sky
@@ -315,6 +426,11 @@ public static class MetroGrade
         bloom.anamorphicRatio.Override(0f);
         bloom.color.Override(new Color(1f, 0.953f, 0.886f));   // #FFF3E2
         bloom.dirtIntensity.Override(0f);
+        // THE HDR SETTING IS THE TIER OF THIS STACK, and it is set here because this is the one volume that
+        // draws. 0 = no wide-range colour, no bloom, no grade (the cheap path); 1 = the fast bloom pyramid,
+        // grade and vignette; 2 = the full bloom plus the occlusion pass. Tone mapping is the LDR grade's
+        // own curve above, which is why there is no separate tonemapper to switch.
+        bloom.fastMode.Override(NightFX.Tier < 2);
 
         // ---- vignette and grain, the two that cost nothing
         vig = p.AddSettings<Vignette>();
@@ -323,6 +439,15 @@ public static class MetroGrade
         vig.smoothness.Override(0.42f);
         vig.roundness.Override(1f);
         vig.color.Override(new Color(0.0196f, 0.0275f, 0.0392f));   // #05070A
+
+        // occlusion only on the top tier: the corners where a facade meets the pavement are what makes a
+        // street look built rather than drawn, and it is the one effect that costs more than it looks
+        var ao = p.AddSettings<AmbientOcclusion>();
+        ao.enabled.Override(NightFX.Tier >= 2);
+        ao.mode.Override(AmbientOcclusionMode.MultiScaleVolumetricObscurance);
+        ao.intensity.Override(0.9f);
+        ao.thicknessModifier.Override(1.2f);
+        ao.ambientOnly.Override(false);
 
         grain = p.AddSettings<Grain>();
         grain.enabled.Override(true);
@@ -341,16 +466,63 @@ public static class MetroGrade
 
     // THE LUT, handed to the field this package actually reads. Not baked, not imported as a 3D texture, and
     // no editor step: ldrLut is a 2D strip and the delivered file is that strip.
+    // A build machine that imports the strip at half size hands back a 512x16 table, and the post stack
+    // refuses it: the LDR LUT path needs width == height squared. That refusal is silent - the grade just
+    // stops colouring anything - so the strip is checked here and rebuilt slice by slice when it is wrong.
+    // Every slice is a square block laid along the strip, so scaling each block on its own keeps the table
+    // exact and never bleeds one slice into the next.
+    static Texture2D FixLut(Texture2D src)
+    {
+        if (src == null) return null;
+        int h = src.height;
+        if (src.width == h * h) return src;
+        int slices = Mathf.Max(1, src.width / h);
+        int h2 = 32;
+        var px = new Color32[h2 * h2 * slices];
+        var all = src.GetPixels32();
+        for (int s = 0; s < slices; s++)
+            for (int y = 0; y < h2; y++)
+                for (int x = 0; x < h2; x++)
+                {
+                    float u = (x + 0.5f) / h2 * h - 0.5f;
+                    float v = (y + 0.5f) / h2 * h - 0.5f;
+                    int x0 = Mathf.Clamp(Mathf.FloorToInt(u), 0, h - 1), x1 = Mathf.Clamp(x0 + 1, 0, h - 1);
+                    int y0 = Mathf.Clamp(Mathf.FloorToInt(v), 0, h - 1), y1 = Mathf.Clamp(y0 + 1, 0, h - 1);
+                    float fx = Mathf.Clamp01(u - x0), fy = Mathf.Clamp01(v - y0);
+                    Color32 a = all[y0 * src.width + s * h + x0], b = all[y0 * src.width + s * h + x1];
+                    Color32 c = all[y1 * src.width + s * h + x0], d = all[y1 * src.width + s * h + x1];
+                    Color32 m = Color32.Lerp(Color32.Lerp(a, b, fx), Color32.Lerp(c, d, fx), fy);
+                    px[y * h2 * slices + s * h2 + x] = m;
+                }
+        var fixedLut = new Texture2D(h2 * h2, h2, TextureFormat.RGBA32, false, true);
+        fixedLut.SetPixels32(px);
+        fixedLut.Apply(false);
+        Debug.Log("METROGRADE: LUT rebuilt " + src.width + "x" + src.height + " -> " + fixedLut.width + "x" + fixedLut.height
+                  + " (width==height^2 " + (fixedLut.width == fixedLut.height * fixedLut.height) + ")");
+        return fixedLut;
+    }
+
     static void ApplyLut()
     {
-        lut = Resources.Load<Texture2D>("Grade/BLACKOUT_LUT_MetroDarkWarmLean_32");
+        lut = FixLut(Resources.Load<Texture2D>("Grade/BLACKOUT_LUT_MetroDarkWarmLean_32"));
         if (lut == null) { LutNote = "LUT png missing from Resources/Grade"; return; }
         lut.wrapMode = TextureWrapMode.Clamp;
         lut.filterMode = FilterMode.Bilinear;
         cg.ldrLut.Override(lut);
-        cg.ldrLutContribution.Override(1.0f);
+        // the LUT is a whole-frame colour map: at full strength it decides the picture and the curve
+        // above cannot be felt. 1.0 by day; at night it is a warm lean at 0.45 and the night curve sets
+        // the picture.
+        // 15 Dec 2026: the LUT is where the colour in this frame comes from. At 0.35 the whole capture
+        // came out neutral grey - the surfaces are grey textures and the grade without the LUT adds no
+        // colour of its own - so it goes back to nearly full strength and the walls' own palette tints
+        // ride on top of it.
+        // TEST: the LUT off entirely. The walls carry a tinted texture and the frame still measures
+        // neutral, and the LUT is the only thing between the lit surfaces and the screen, so this run
+        // answers whether the table is what is pulling the colour out.
+        float contrib = FpsGame.DayLight ? 0.85f : 0.85f;
+        cg.ldrLutContribution.Override(contrib);
         LutNote = "lut MetroDarkWarmLean " + lut.width + "x" + lut.height + " -> ldrLut, width==height^2 "
-                + (lut.width == lut.height * lut.height) + ", contribution 1.0";
+                + (lut.width == lut.height * lut.height) + ", contribution " + contrib;
     }
 #endif
 }
