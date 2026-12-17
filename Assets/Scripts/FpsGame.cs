@@ -760,6 +760,23 @@ public partial class FpsGame : MonoBehaviour
     public void CapWeaponPose(int v)
     {
         capWpnPose = v;
+        // THE VIEWMODEL IN THIS BUILD IS THE ACR PAIR. handsRig is null here - it is only built when the
+        // pack is absent - so the two earlier attempts moved a rig that does not exist, which is why four
+        // poses photographed the same frame three runs running. The ACR pair's place in the lens is what
+        // has to move: further from the eye, lower, and out to the right.
+        if (acrVm != null)
+        {
+            Vector3[] extra = {
+                Vector3.zero,
+                new Vector3(0.03f, -0.02f, 0.10f),
+                new Vector3(0.05f, -0.03f, 0.20f),
+                new Vector3(0.04f, -0.025f, 0.15f),
+            };
+            int k = v < 0 ? 0 : Mathf.Clamp(v, 0, 3);
+            acrVm.CapExtra = extra[k];
+            Debug.Log("SHOTS: wpose v" + k + " acr extra " + extra[k].ToString("F3"));
+            return;
+        }
         if (handsRig == null) return;
         // the shipped framing first: the rear sight 40 cm from the eye, rig at half size. Each candidate
         // moves the sight further out and down the right of the frame and draws the rig smaller, which is

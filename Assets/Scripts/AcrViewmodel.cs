@@ -106,6 +106,10 @@ public class AcrViewmodel : MonoBehaviour
     // weapon was authored in, which put the hands out of frame and out of the arms' reach. ApplyPose adds
     // this on top of the hip/aim pose.
     public Vector3 PoseOffset = Vector3.zero;
+    // CAPTURE ONLY: metres added to the pair's place in the lens's own space, after the pose maths and
+    // after the IK accumulator have had their say, so nothing can overwrite it. This is the knob that
+    // moves the viewmodel in the frame: PoseOffset is an accumulator the hand solve keeps writing to.
+    public Vector3 CapExtra = Vector3.zero;
     // The pose code re-enables the old scope renderer every frame (HideScopeWhenAiming), which is why one
     // renderer of the old weapon kept coming back on in the aiming frames even after the rig switched it off.
     // While another viewmodel owns the frame, the old one is not touched at all.
@@ -1951,7 +1955,7 @@ public class AcrViewmodel : MonoBehaviour
         pos += Quaternion.Euler(0f, lagYaw, 0f) * lagOffset;
         Quaternion rot = Quaternion.Slerp(hipRot, aimRot, aim01);
         rot *= Quaternion.Euler(-kick01 * Feel.KickPitch - breath * 40f, lagYaw, breath * Feel.BreathRollDeg * aim01 + lagPitch * 0.4f);
-        Root.localPosition = pos + PoseOffset;
+        Root.localPosition = pos + PoseOffset + CapExtra;
         Root.localRotation = rot;
         if (VmCamera != null) VmCamera.fieldOfView = Mathf.Lerp(HipFov, AdsFov, aim01);
         // one line per big change of the aim value, so the log of a capture says what the last frame was
