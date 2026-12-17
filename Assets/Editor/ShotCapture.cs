@@ -1725,11 +1725,26 @@ public static class ShotCapture
             // A gentle fill, not a floodlight: at 3.4 the first attempt blew the whole frame white, including
             // the viewmodel, which is the thing the still exists to show.
             fill.type = LightType.Point;
-            fill.range = 45f;
-            fill.intensity = 0.55f;
+            fill.range = 60f;
+            // RAISED. At 0.55 the last four runs came back at a mean of 9 to 11 out of 255 - a black frame
+            // with a rifle in it, which cannot answer "is the world still readable around the weapon". This
+            // is a capture-only lamp on the capture camera, it never ships, and the frame is described as
+            // capture-lit when it is shown.
+            fill.intensity = 2.2f;
             fill.color = new Color(0.86f, 0.89f, 1f);
             fill.shadows = LightShadows.None;
-            RenderSettings.ambientLight = new Color(0.17f, 0.18f, 0.22f);
+            // a second, warmer lamp from behind and above so the street wall behind the weapon is not a
+            // silhouette: the point of these frames is what the player sees around the gun, not the gun alone
+            var backGo = new GameObject("CaptureFillBack");
+            backGo.transform.SetParent(cam.transform, false);
+            backGo.transform.localPosition = new Vector3(-0.4f, 0.5f, -0.6f);
+            var back = backGo.AddComponent<Light>();
+            back.type = LightType.Point;
+            back.range = 70f;
+            back.intensity = 1.4f;
+            back.color = new Color(1f, 0.93f, 0.84f);
+            back.shadows = LightShadows.None;
+            RenderSettings.ambientLight = new Color(0.30f, 0.30f, 0.34f);
             Debug.Log("SHOTS: capture fill on, ambient raised for the capture only");
         }
         catch (System.Exception e) { Debug.LogWarning("SHOTS: capture fill failed " + One(e)); }
