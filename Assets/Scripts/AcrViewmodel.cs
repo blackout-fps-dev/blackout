@@ -333,8 +333,15 @@ public class AcrViewmodel : MonoBehaviour
     // THE HANDS ONTO THE WEAPON, AFTER THE ANIMATION HAS WRITTEN ITS POSE. Two-bone solves on the rig's own
     // arms, elbows out and down so the arms do not read as sticks, and the hand position logged in the rig's
     // space so a frame can be checked by number against the rifle's own bounds.
+    // OFF UNTIL IT IS PROVEN. Run 109 solved both arms onto the measured grips and the result was worse than
+    // the imported idle: the right hand ended 32 cm from its grip and an arm filled the frame in front of the
+    // lens. The grip points and the bone chains are measured and logged, but the solve stays off until it can
+    // be shown to land the hands where the grips are.
+    public bool AkmHandsSolve = false;
+
     void SolveAkmHands()
     {
+        if (!AkmHandsSolve) return;
         if (!akmHandsReady || akmRoot == null) return;
         Vector3 up = VmCamera != null ? VmCamera.transform.up : Vector3.up;
         Vector3 right = VmCamera != null ? VmCamera.transform.right : Vector3.right;
