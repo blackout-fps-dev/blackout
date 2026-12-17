@@ -775,6 +775,7 @@ public partial class FpsGame : MonoBehaviour
             int k = v < 0 ? 0 : Mathf.Clamp(v, 0, 3);
             acrVm.CapExtra = extra[k];
             Debug.Log("SHOTS: wpose v" + k + " acr extra " + extra[k].ToString("F3"));
+            if (k == 0) CapDrawDump();
             return;
         }
         if (handsRig == null) return;
@@ -792,6 +793,58 @@ public partial class FpsGame : MonoBehaviour
         handsRig.CapFrame(hp[i], sc[i]);
         Debug.Log("SHOTS: wpose v" + i + " hip " + hp[i].ToString("F2") + " scale " + sc[i].ToString("F2"));
     }
+    // CAPTURE ONLY, AND PRINTED WITH THE SHOTS PREFIX SO IT REACHES THE PUBLIC CONSOLE: what is actually
+    // on screen, biggest first. Four framing runs went by moving things that turned out not to be in the
+    // picture, so the next one names the object that fills the frame instead of leaving it to inference.
+    public void CapDrawDump()
+    {
+        try
+        {
+            var c = cam != null ? cam.GetComponent<Camera>() : null;
+            if (c == null) { Debug.Log("SHOTS: draw dump has no camera"); return; }
+            var all = Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None);
+            var hits = new List<Renderer>();
+            foreach (var r in all)
+            {
+                if (r == null || !r.enabled || !r.gameObject.activeInHierarchy) continue;
+                Vector3 vp = c.WorldToViewportPoint(r.bounds.center);
+                if (vp.z <= 0.05f || vp.x < -0.2f || vp.x > 1.2f || vp.y < -0.2f || vp.y > 1.2f) continue;
+                hits.Add(r);
+            }
+            hits.Sort((a, b) => SizeScore(b, c).CompareTo(SizeScore(a, c)));
+            var sb = new System.Text.StringBuilder();
+            for (int i = 0; i < hits.Count && i < 6; i++)
+            {
+                var r = hits[i];
+                Vector3 p = c.transform.InverseTransformPoint(r.bounds.center);
+                sb.Append(r.name).Append(" L").Append(r.gameObject.layer)
+                  .Append(" s").Append(r.transform.lossyScale.x.ToString("F2"))
+                  .Append(" z").Append(p.z.ToString("F2"))
+                  .Append(" sz").Append(r.bounds.size.magnitude.ToString("F2")).Append(" | ");
+            }
+            Debug.Log("SHOTS: draw " + hits.Count + " on screen :: " + sb.ToString());
+            if (acrVm != null && acrVm.Root != null)
+            {
+                var vmr = acrVm.Root.GetComponentsInChildren<Renderer>(true);
+                int on = 0;
+                foreach (var r in vmr) if (r != null && r.enabled) on++;
+                Debug.Log("SHOTS: acr ready " + acrVm.Ready + " root " + acrVm.Root.name
+                          + " scale " + acrVm.Root.lossyScale.x.ToString("F3")
+                          + " z " + c.transform.InverseTransformPoint(acrVm.Root.position).z.ToString("F2")
+                          + " renderers " + on + "/" + vmr.Length
+                          + " vmcam " + (acrVm.VmCamera != null ? ("on=" + acrVm.VmCamera.enabled + " mask=" + acrVm.VmCamera.cullingMask + " fov=" + acrVm.VmCamera.fieldOfView.ToString("F1")) : "none"));
+            }
+            else Debug.Log("SHOTS: acr missing " + (acrVm == null ? "null" : "no root"));
+        }
+        catch (System.Exception e) { Debug.Log("SHOTS: draw dump failed " + e.GetType().Name + " " + e.Message); }
+    }
+
+    static float SizeScore(Renderer r, Camera c)
+    {
+        Vector3 p = c.WorldToViewportPoint(r.bounds.center);
+        return r.bounds.size.magnitude / Mathf.Max(0.05f, p.z);
+    }
+
     public void CapInput(bool on, bool forward, float ads, bool fire) { capInput = on; capForward = forward; capAds = ads; capFire = fire; }
     public void CapLook(float yawDeg, float pitchDeg) { yaw = yawDeg; pitch = pitchDeg; }
     bool capGren;
