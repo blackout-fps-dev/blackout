@@ -225,6 +225,20 @@ public static class CutsceneCapture
             yield break;
         }
         Debug.Log("CUTCAP: opening restarted for the film");
+
+        // WHY IS HE NOT MOVING? The walk asks for 1.50 m/s and the body does not leave its spawn. A body
+        // inside a collider answers both that and the black picture: he cannot move and the camera is
+        // looking at the inside of a wall. This asks the physics the same question the movement does.
+        {
+            Vector3 p0 = game.CapPlayerPos;
+            bool inside = Physics.CheckSphere(p0 + Vector3.up * 0.9f, 0.35f);
+            RaycastHit hit;
+            bool ahead = Physics.Raycast(p0 + Vector3.up * 1.6f, cam.transform.forward, out hit, 3f);
+            Debug.Log("CUTCAP: spawn " + p0.ToString("F2") + " inside collider " + inside
+                + " | map start " + Level.PlayerStart.ToString("F2")
+                + " | wall ahead " + (ahead ? (hit.distance.ToString("F2") + " m, " + hit.collider.name) : "none within 3 m")
+                + " | cam at " + cam.transform.position.ToString("F2") + " facing " + cam.transform.forward.ToString("F2"));
+        }
         Debug.Log("CUTCAP: playing as " + (WalkDirector.IsPlaying ? "a walk sequence" : "a camera cutscene")
             + ", first shot " + (CutscenePlayer.CurrentShot != null ? CutscenePlayer.CurrentShot.id : "(walk)"));
 
