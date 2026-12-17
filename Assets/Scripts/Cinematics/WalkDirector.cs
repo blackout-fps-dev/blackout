@@ -101,6 +101,16 @@ namespace Blackout.Cinematics
             if (Instance != null) Instance.lineFinished = true;
         }
 
+        /// The clock the sequence runs on. Normally unscaled time, so a pause menu cannot stop the
+        /// radio. A capture fixes the frame rate (Time.captureFramerate) and unscaled time ignores
+        /// that, so under a capture the sequence used to run at render speed and finish in two
+        /// seconds. When a frame rate is fixed, the sequence advances on the same fixed step the rest
+        /// of the game does.
+        static float Step()
+        {
+            return Time.captureFramerate > 0 ? Time.deltaTime : Time.unscaledDeltaTime;
+        }
+
         void StartSequence(CutsceneData data, Action onDone)
         {
             if (running != null) StopCoroutine(running);
@@ -137,7 +147,7 @@ namespace Blackout.Cinematics
                 float t = 0f;
                 while (t < dur && !skipRequested)
                 {
-                    t += Time.unscaledDeltaTime;
+                    t += Step();
                     yield return null;
                 }
 
@@ -157,7 +167,7 @@ namespace Blackout.Cinematics
             float r = 0f;
             while (r < back && !skipRequested)
             {
-                r += Time.unscaledDeltaTime;
+                r += Step();
                 ControlReturn = Mathf.Clamp01(r / back);
                 yield return null;
             }

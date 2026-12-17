@@ -105,6 +105,38 @@ public static class CutsceneCapture
         return e.GetType().Name + ": " + e.Message + " @ " + st.Trim();
     }
 
+
+    // Does the camera see anything but black? A capture that starts before the match has drawn has to
+    // know, and a pixel is the only honest answer: the first run wrote 72 frames of 0.00,0.00,0.00.
+    static bool CameraSeesSomething(Camera cam)
+    {
+        var rt = new RenderTexture(16, 16, 24, RenderTextureFormat.ARGB32);
+        var tex = new Texture2D(16, 16, TextureFormat.RGB24, false);
+        try
+        {
+            cam.targetTexture = rt;
+            cam.Render();
+            RenderTexture.active = rt;
+            tex.ReadPixels(new Rect(0, 0, 16, 16), 0, 0);
+            tex.Apply();
+            cam.targetTexture = null;
+            RenderTexture.active = null;
+            for (int x = 0; x < 16; x += 4)
+                for (int y = 0; y < 16; y += 4)
+                {
+                    Color c = tex.GetPixel(x, y);
+                    if (c.r + c.g + c.b > 0.03f) return true;
+                }
+            return false;
+        }
+        catch { return false; }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(tex);
+            rt.Release();
+        }
+    }
+
     static IEnumerator Sequence()
     {
         int n = 0;
@@ -162,6 +194,37 @@ public static class CutsceneCapture
             Time.captureFramerate = savedFramerate;
             yield break;
         }
+
+        // THE OPENING STARTS INSIDE THE LEVEL BUILD, before the match has drawn a single frame: the map
+        // is still being put together when Level.Build fires the chapter's opening. Filming from there
+        // gave 72 black frames at a body that had not been placed yet. So the first play is a warm-up:
+        // wait until the camera actually sees the world, then play the same opening again from the top,
+        // with a scene that is ready, and film that.
+        int warm = 0;
+        while (warm < FPS * 20 && !CameraSeesSomething(cam))
+        {
+            warm++;
+            yield return null;
+        }
+        Debug.Log("CUTCAP: scene is drawing after " + warm + " frames");
+
+        if (WalkDirector.IsPlaying) WalkDirector.Skip();
+        if (CutscenePlayer.IsPlaying) CutscenePlayer.Skip();
+        foreach (string id in new[] { "chapter_01", "frame_anchor", "walk_ch1_entry" })
+        {
+            CutsceneData d = CutscenePlayer.Load(id);
+            if (d != null && !string.IsNullOrEmpty(d.seenKey)) PlayerPrefs.DeleteKey(d.seenKey);
+        }
+        PlayerPrefs.Save();
+        for (int f = 0; f < 6; f++) yield return null;
+
+        if (!WalkDirector.Play("chapter_01"))
+        {
+            Debug.LogWarning("CUTCAP: could not restart the opening after the warm-up");
+            Time.captureFramerate = savedFramerate;
+            yield break;
+        }
+        Debug.Log("CUTCAP: opening restarted for the film");
         Debug.Log("CUTCAP: playing as " + (WalkDirector.IsPlaying ? "a walk sequence" : "a camera cutscene")
             + ", first shot " + (CutscenePlayer.CurrentShot != null ? CutscenePlayer.CurrentShot.id : "(walk)"));
 
