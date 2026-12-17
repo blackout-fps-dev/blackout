@@ -271,6 +271,40 @@ public static class CutsceneCapture
                         + " m/s, control return " + WalkDirector.ControlReturn.ToString("F2")
                         + ", walk running " + WalkDirector.IsPlaying);
                 }
+                // ONCE IN A WHILE, THE SAME FRAME THE STILLS PASS WAY: a fresh RenderTexture, one
+                // Render() call, read straight back. If that one is lit and the reused one is not, the
+                // fault is the target texture and not the scene. If both are dark, it is the look.
+                if (written == 30 || written == 600)
+                {
+                    var fresh = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32);
+                    var ftex = new Texture2D(W, H, TextureFormat.RGB24, false);
+                    cam.targetTexture = fresh;
+                    cam.Render();
+                    RenderTexture.active = fresh;
+                    ftex.ReadPixels(new Rect(0, 0, W, H), 0, 0);
+                    ftex.Apply();
+                    cam.targetTexture = null;
+                    RenderTexture.active = null;
+                    Color fc = ftex.GetPixel(W / 2, H / 2);
+                    Color fe = ftex.GetPixel(W / 2, H / 3);
+                    float max = 0f;
+                    for (int x = 0; x < W; x += 64)
+                        for (int y = 0; y < H; y += 64)
+                        {
+                            Color p2 = ftex.GetPixel(x, y);
+                            max = Mathf.Max(max, p2.r + p2.g + p2.b);
+                        }
+                    Debug.Log("CUTCAP: fresh-RT frame " + written + " centre " + fc.r.ToString("F2") + "," + fc.g.ToString("F2")
+                        + "," + fc.b.ToString("F2") + " lower " + fe.r.ToString("F2") + "," + fe.g.ToString("F2") + "," + fe.b.ToString("F2")
+                        + " brightest sample " + max.ToString("F2")
+                        + " ambient " + RenderSettings.ambientLight.r.ToString("F2") + "," + RenderSettings.ambientLight.g.ToString("F2")
+                        + "," + RenderSettings.ambientLight.b.ToString("F2")
+                        + " ambientMode " + RenderSettings.ambientMode
+                        + " fog " + RenderSettings.fog + " density " + RenderSettings.fogDensity.ToString("F3")
+                        + " camHDR " + cam.allowHDR + " post " + (cam.GetComponent("PostFX") != null));
+                    UnityEngine.Object.DestroyImmediate(ftex);
+                    fresh.Release();
+                }
                 if (written % 30 == 0)
                 {
                     Color c = tex.GetPixel(W / 2, H / 2);
