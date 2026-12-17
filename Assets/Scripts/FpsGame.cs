@@ -8390,12 +8390,18 @@ public partial class FpsGame : MonoBehaviour
         // left of the weapon even when it landed exactly on the crosshair.
         // BF3 carry: the rifle sits close to the body and a little canted, right hand on the grip and
         // the left out on the fore-end, instead of lying square across the view.
+        float wpnScale = 1f;
         Vector3 hip = new Vector3(0.06f, -0.19f, 0.33f), ads = new Vector3(0f, (curW == 0 || curW == 3) ? -0.085f : -0.075f, 0.47f), spr = new Vector3(0.12f, -0.27f, 0.32f);
         // capture only: four candidate weapon poses, so one run can show which one stops the rifle
         // lying across the screen at the hip and filling it with the receiver when aiming
-        if (capWpnPose == 1) { hip = new Vector3(0.17f, -0.19f, 0.40f); ads = new Vector3(0f, -0.070f, 0.46f); }
-        else if (capWpnPose == 2) { hip = new Vector3(0.15f, -0.18f, 0.44f); ads = new Vector3(0f, -0.060f, 0.52f); }
-        else if (capWpnPose == 3) { hip = new Vector3(0.20f, -0.20f, 0.34f); ads = new Vector3(0f, -0.055f, 0.58f); }
+        // THE FRAMING THE OWNER ASKED FOR, MEASURED AGAINST THE REFERENCE GAMES. In Battlefield and CoD the
+        // weapon sits in the lower-right third with the muzzle pointing up towards the middle, and the world
+        // keeps the rest of the frame. Ours sat 33 cm from the eye on the centre line, so the rifle covered
+        // half the screen. These four candidates move it out, down and to the right, and two of them also
+        // draw it slightly smaller; one run photographs all four so the choice is made from frames.
+        if (capWpnPose == 1) { hip = new Vector3(0.15f, -0.24f, 0.52f); wpnScale = 0.95f; }
+        else if (capWpnPose == 2) { hip = new Vector3(0.18f, -0.27f, 0.62f); wpnScale = 0.90f; }
+        else if (capWpnPose == 3) { hip = new Vector3(0.13f, -0.22f, 0.45f); wpnScale = 1.00f; }
         float ae = Mathf.SmoothStep(0, 1, adsT);
         Vector3 pos = Vector3.Lerp(hip, ads, ae); pos = Vector3.Lerp(pos, spr, sprintT);
         // walking rocks the rifle; aimed, it nearly stops. The aim factor carries it, so the hip pose
@@ -8408,9 +8414,9 @@ public partial class FpsGame : MonoBehaviour
         float rx = Mathf.Lerp(-1.0f + sprintT * 35f, 0f, ae);
         float ry = Mathf.Lerp(3.0f - sprintT * 17f, 0f, ae);
         float rz = Mathf.Lerp(-4.0f - sprintT * 4f, 0f, ae);
-        if (capWpnPose == 1) ry += 4f;
-        else if (capWpnPose == 2) { ry += 5f; rz -= 1f; }
-        else if (capWpnPose == 3) { ry += 6f; rz -= 2f; }
+        if (capWpnPose == 1) { ry += 7f; rz -= 2f; }
+        else if (capWpnPose == 2) { ry += 9f; rz -= 3f; }
+        else if (capWpnPose == 3) { ry += 6f; rz -= 1f; }
         float rpr = (reloadT > 0f && reloadTotal > 0.01f) ? 1f - reloadT / reloadTotal : -1f;
         if (rpr >= 0f)
         {
@@ -8482,7 +8488,7 @@ public partial class FpsGame : MonoBehaviour
         // belongs to the hands' animation; writing it here every frame would drag it back out of the grip.
         if (!gameWeaponMounted)
         {
-            if (weapon != null) weapon.localScale = Vector3.one * (ViewmodelK() * vmBase);
+            if (weapon != null) weapon.localScale = Vector3.one * (ViewmodelK() * vmBase * wpnScale);
             Vector3 sightFix = ae > 0.02f ? CenterSightFix(ae) : Vector3.zero;
             weapon.localPosition = Vector3.Lerp(weapon.localPosition, pos + sightFix, 1f - Mathf.Exp(-WeaponFollow * dt));
             weapon.localRotation = Quaternion.Euler(rx + swayY * (1f - 0.85f * ae), ry + swayX * (1f - 0.85f * ae), rz);
