@@ -816,9 +816,9 @@ public partial class FpsGame : MonoBehaviour
             // keep the shipped point, the last two pull the rifle in and out so the stock distance reads.
             Vector3[] hip = {
                 new Vector3(0.06f, -0.18f, 0.55f),
-                new Vector3(0.14f, -0.24f, 0.62f),
-                new Vector3(0.20f, -0.30f, 0.70f),
-                new Vector3(0.10f, -0.20f, 0.48f),
+                new Vector3(0.10f, -0.20f, 0.60f),
+                new Vector3(0.13f, -0.23f, 0.65f),
+                new Vector3(0.16f, -0.26f, 0.70f),
             };
             // the euler pitch rolls the rifle about its own barrel once the yaw is on, so the muzzle is
             // lowered here instead, by a world pitch about the camera's right axis

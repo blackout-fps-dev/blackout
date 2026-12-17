@@ -340,7 +340,7 @@ public class AcrViewmodel : MonoBehaviour
     // the imported idle: the right hand ended 32 cm from its grip and an arm filled the frame in front of the
     // lens. The grip points and the bone chains are measured and logged, but the solve stays off until it can
     // be shown to land the hands where the grips are.
-    public bool AkmHandsSolve = true;
+    public bool AkmHandsSolve = false;
 
     // THE CONTROLS, NOT THE FOREARMS. The hand bones hang off IK_Hand_Cntrl_L and IK_Hand_Cntrl_R, so moving
     // the forearm chain never carried them: run 109 left the right hand 32 cm from its grip. Each frame the
@@ -384,10 +384,12 @@ public class AcrViewmodel : MonoBehaviour
         for (int i = 0; i < bones.Length; i++)
         {
             string n = bones[i] != null ? Norm(bones[i].name) : "";
-            bool upper = n.Contains("upperarm") || n.Contains("uparm") || n.Contains("clavicle")
-                         || n.Contains("shoulder") || n.Contains("root") || n.Contains("spine");
-            keepBone[i] = !upper;
-            if (upper && dropped.Length < 200) dropped.Append(n).Append(' ');
+            // HANDS ONLY. Dropping the upper arms was not enough: the sleeve that crosses the frame is the
+            // forearm, so what is kept is the hand and nothing else - no shoulder, no upper arm, no forearm,
+            // no twist bones. That leaves the weapon with the two hands on it and nothing reaching in.
+            bool keep = n.Contains("hand");
+            keepBone[i] = keep;
+            if (!keep && dropped.Length < 300) dropped.Append(n).Append(' ');
         }
         var bw = mesh.boneWeights;
         var tris = mesh.triangles;
