@@ -161,6 +161,8 @@ public static class CutsceneCapture
         var tex = new Texture2D(W, H, TextureFormat.RGB24, false);
         int written = 0, total = FPS * MAXSECONDS;
         string lastShot = "";
+        Vector3 lastPos = game.CapPlayerPos;
+        int stalled = 0;
         while ((CutscenePlayer.IsPlaying || WalkDirector.IsPlaying) && written < total)
         {
             yield return null;
@@ -179,6 +181,21 @@ public static class CutsceneCapture
                 {
                     Debug.Log("CUTCAP: shot " + shot + " at frame " + written + " (" + (written / (float)FPS).ToString("F2") + " s)");
                     lastShot = shot;
+                }
+                // the body, once a second: a walk that stops moving is walking into something, and the
+                // log has to say so rather than leaving it to be spotted in the film
+                if (written % FPS == 0)
+                {
+                    Vector3 p = game.CapPlayerPos;
+                    if (Vector3.Distance(p, lastPos) < 0.05f)
+                    {
+                        stalled++;
+                        Debug.LogWarning("CUTCAP: no movement at frame " + written + " (" + (written / (float)FPS).ToString("F1")
+                            + " s), position " + p.ToString("F1") + " for " + stalled + " s");
+                    }
+                    else stalled = 0;
+                    lastPos = p;
+                    Debug.Log("CUTCAP: frame " + written + " position " + p.ToString("F1") + " stalled " + stalled + " s");
                 }
                 if (written % 30 == 0)
                 {
