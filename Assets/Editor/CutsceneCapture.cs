@@ -186,6 +186,22 @@ public static class CutsceneCapture
         int savedFramerate = Time.captureFramerate;
         Time.captureFramerate = FPS;
 
+        // THE FRONT END OWNS THE STATE UNTIL ITS LAUNCH VIDEO IS DONE. Starting the match before that
+        // is what every failed take had in common: the match was built, and then the video ended and
+        // put the game back on the Title screen, so the film was taken over a title screen with a body
+        // that never moved. Wait for the front end to settle first, then start the match.
+        {
+            double frontFrom = EditorApplication.timeSinceStartup;
+            while (EditorApplication.timeSinceStartup - frontFrom < 240.0)
+            {
+                string st = game.CapStateName;
+                if (st == "Title" || st == "Menu") break;
+                yield return null;
+            }
+            Debug.Log("CUTCAP: front end settled on " + game.CapStateName + " after "
+                + (EditorApplication.timeSinceStartup - frontFrom).ToString("F1") + " s");
+        }
+
         game.CapPlay();
         Debug.Log("CUTCAP: match started, waiting for the opening");
 
