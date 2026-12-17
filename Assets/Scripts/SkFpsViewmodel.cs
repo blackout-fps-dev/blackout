@@ -46,10 +46,20 @@ public class SkFpsViewmodel : MonoBehaviour
     // left and muzzle off the right edge. A first-person hold tucks the stock toward the bottom right,
     // keeps the receiver low, and runs the barrel up and slightly left, with about a third of the weapon
     // in frame. That is a rotation on the holder plus a placement measured in the camera's own frame.
-    public Vector3 HoldEuler = new Vector3(-4f, -9f, 7f);
-    public float StockBehind = 0.16f;   // how far behind the camera plane the stock sits
+    // Main read the wide still as the muzzle leaving the right edge, while the portrait still read
+    // correctly: the same placement looks different because the wide frame crops the top and bottom and
+    // squeezes the horizontal. The weapon is brought nearer the centre line, yawed further toward it and
+    // pushed a little further forward, which is what the landscape frame needs.
+    public Vector3 HoldEuler = new Vector3(-4f, -13f, 7f);
+    public float StockBehind = 0.09f;   // how far behind the camera plane the stock sits
     public float BoreBelowEye = 0.17f;  // how far below the camera axis the bore line sits
-    public float BoreRight = 0.09f;     // how far right of the camera axis the weapon sits
+    public float BoreRight = 0.055f;    // how far right of the camera axis the weapon sits
+
+    // THE HAND'S OWN ORIENTATION. A bone at the right place with its exported rotation still reads as a
+    // floating open hand, so the hand bone is turned to the weapon's own frame plus a per-side offset.
+    // These two are the knobs the next frame is tuned with, and both are logged.
+    public Vector3 HandOffsetR = new Vector3(0f, 0f, 0f);
+    public Vector3 HandOffsetL = new Vector3(0f, 0f, 0f);
 
     public Transform Root { get; private set; }
     public Transform Weapon { get; private set; }
@@ -163,6 +173,12 @@ public class SkFpsViewmodel : MonoBehaviour
         Grip.gripRight = GripPoint(weapon, "GripRight", axis, localMin, ext, len, RightGripFromRear);
         Grip.gripLeft = GripPoint(weapon, "GripLeft", axis, localMin, ext, len, LeftGripFromRear);
         Grip.gripPose = 0;
+        // IF THE FILE CARRIES A GRIP OR MAGAZINE NODE, IT BEATS ANY MEASUREMENT. The names are printed so
+        // the next run can use one instead of a fraction of a box.
+        string names = "";
+        foreach (var t in weapon.GetComponentsInChildren<Transform>(true))
+            if (t != weapon && names.Length < 220) names += t.name + " ";
+        Debug.Log("SHOTS: sk vm akm children " + names);
     }
 
     Transform GripPoint(Transform weapon, string name, int axis, Vector3 localMin, Vector3 ext, float len, float fromRear)
@@ -171,11 +187,14 @@ public class SkFpsViewmodel : MonoBehaviour
         t.SetParent(weapon, false);
         Vector3 p = Vector3.zero;
         p[axis] = localMin[axis] + ext[axis] * fromRear;
-        // drop below the bore line: the vertical local axis is the smallest one
+        // A HAND WRAPS THE WEAPON FROM UNDERNEATH, IT DOES NOT SIT INSIDE IT. The first grips were a third
+        // of the way down the box, which put the hand bones inside the receiver; the left hand was behind
+        // the weapon geometry and never appeared in the frame at all. The point is now just below the
+        // lowest surface, so the hand closes around the underside.
         int up = 0;
         for (int i = 1; i < 3; i++) if (i != axis && ext[i] < ext[up]) up = i;
         if (up == axis) up = (axis + 1) % 3;
-        p[up] = localMin[up] + ext[up] * 0.35f;
+        p[up] = localMin[up] - ext[up] * 0.12f;
         t.localPosition = p;
         t.localRotation = Quaternion.identity;
         return t;
@@ -276,6 +295,9 @@ public class SkFpsViewmodel : MonoBehaviour
             solve.rightTarget = rightTarget; solve.rightHint = rightHint;
             solve.leftRoot = upL; solve.leftMid = midL; solve.leftTip = handL;
             solve.leftTarget = leftTarget; solve.leftHint = leftHint;
+            solve.weapon = Weapon;
+            solve.handOffsetR = HandOffsetR;
+            solve.handOffsetL = HandOffsetL;
             // THE CHAIN MATTERS AS MUCH AS THE BONES. Rotating the upper arm only moves the hand if the
             // hand hangs under the forearm, so the parent chain is printed once and the next run can be
             // read instead of argued about.
@@ -363,6 +385,9 @@ public class SkFpsViewmodel : MonoBehaviour
                       + " residual " + Vector3.Distance(handL.position, Grip.gripLeft.position).ToString("F3")
                       + " ikL " + (leftIK != null ? leftIK.weight.ToString("F2") : "none"));
 
+        Debug.Log("SHOTS: sk vm hand offsets R " + HandOffsetR.ToString("F1") + " L " + HandOffsetL.ToString("F1")
+                  + " hold euler " + HoldEuler.ToString("F1") + " stock behind " + StockBehind.ToString("F2")
+                  + " bore right " + BoreRight.ToString("F2"));
         int on = 0;
         foreach (var r in Root.GetComponentsInChildren<Renderer>(true)) if (r.enabled) on++;
         Debug.Log("SHOTS: sk vm renderers visible " + on);
@@ -473,18 +498,20 @@ public class SkTwoBoneSolve : MonoBehaviour
     public TwoBoneIKConstraint rightIK, leftIK;
     public Transform rightRoot, rightMid, rightTip, rightTarget, rightHint;
     public Transform leftRoot, leftMid, leftTip, leftTarget, leftHint;
+    public Transform weapon;
+    public Vector3 handOffsetR, handOffsetL;
 
     int frames;
 
     void LateUpdate()
     {
         frames++;
-        Solve(rightIK, rightRoot, rightMid, rightTip, rightTarget, rightHint, frames, "R");
-        Solve(leftIK, leftRoot, leftMid, leftTip, leftTarget, leftHint, frames, "L");
+        Solve(rightIK, rightRoot, rightMid, rightTip, rightTarget, rightHint, frames, "R", handOffsetR);
+        Solve(leftIK, leftRoot, leftMid, leftTip, leftTarget, leftHint, frames, "L", handOffsetL);
     }
 
     void Solve(TwoBoneIKConstraint ik, Transform a, Transform b, Transform c, Transform t, Transform hint,
-               int frame, string side)
+               int frame, string side, Vector3 handOffset)
     {
         float w = ik != null ? Mathf.Clamp01(ik.weight) : 0f;
         if (frame == 30 || frame == 60)
@@ -531,6 +558,14 @@ public class SkTwoBoneSolve : MonoBehaviour
         {
             Quaternion want = Quaternion.FromToRotation(fore, foreWant) * b.rotation;
             b.rotation = Quaternion.Slerp(b.rotation, want, w);
+        }
+
+        // AND THE HAND IS TURNED TO THE WEAPON. Position alone leaves the exported bind rotation, which is
+        // an open hand pointing at nothing. The offset is per side and is logged with the rest.
+        if (weapon != null)
+        {
+            Quaternion want = weapon.rotation * Quaternion.Euler(handOffset);
+            c.rotation = Quaternion.Slerp(c.rotation, want, w);
         }
     }
 }
