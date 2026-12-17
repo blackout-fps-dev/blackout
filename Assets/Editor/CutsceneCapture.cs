@@ -174,12 +174,6 @@ public static class CutsceneCapture
 
         // the opening is once per device. A capture wants to see it, so the flags of the cutscenes we
         // film go, and nothing else does.
-        foreach (string id in new[] { "chapter_01", "frame_anchor", "walk_ch1_entry" })
-        {
-            CutsceneData d = CutscenePlayer.Load(id);
-            if (d != null && !string.IsNullOrEmpty(d.seenKey)) PlayerPrefs.DeleteKey(d.seenKey);
-        }
-        PlayerPrefs.Save();
 
         // the clock is fixed from here on: every frame is 1/30 s of game time, so the cutscene runs at
         // the speed it is authored at and not at the speed the CI machine happens to render
@@ -201,6 +195,16 @@ public static class CutsceneCapture
             Debug.Log("CUTCAP: front end settled on " + game.CapStateName + " after "
                 + (EditorApplication.timeSinceStartup - frontFrom).ToString("F1") + " s");
         }
+
+        // THE SEEN FLAG GOES BEFORE THE MATCH STARTS, NOT AFTER. A first start that the front end then
+        // stomped still wrote the flag, and the second start then refused to play the opening at all:
+        // "no cutscene started within 40 s" with the game finally in Playing.
+        foreach (string id in new[] { "chapter_01", "frame_anchor", "walk_ch1_entry" })
+        {
+            CutsceneData d = CutscenePlayer.Load(id);
+            if (d != null && !string.IsNullOrEmpty(d.seenKey)) PlayerPrefs.DeleteKey(d.seenKey);
+        }
+        PlayerPrefs.Save();
 
         game.CapPlay();
         Debug.Log("CUTCAP: match started, waiting for the opening");
