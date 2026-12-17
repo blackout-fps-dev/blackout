@@ -67,6 +67,14 @@ public static class StreetMap
         MapKit.Barrels(34f, -6f, 3, false);
         // street lamps down the middle of the pavement
         for (float x = -48f; x <= 48f; x += 16f) { MapKit.Lamp(x, HZ - 1.2f); MapKit.Lamp(x + 8f, -HZ + 1.2f); }
+        // THE OPENING'S LAMP. The trailer walks out from the spawn end and the pool of lights follows the
+        // player, not the camera the film uses, so the first stretch of the route had nothing on it and
+        // came out a black rectangle. One post of its own at the spawn, with a practical that is always on
+        // and aimed at the road: the shot has somewhere for the eye to land, and no other street changes.
+        MapKit.Lamp(-40f, HZ - 1.2f);
+        var opening = MapKit.Point(new Vector3(-40f, 5.9f, HZ - 4.5f), 18f, 3.4f, new Color(1f, 0.70f, 0.40f));
+        opening.name = "OpeningLamp";
+        opening.shadows = LightShadows.None;
         // lane markings: flat, no collision
         for (float x = -HX; x < HX; x += 8f) MapKit.B(x, x + 4f, 0.02f, 0.03f, -0.12f, 0.12f, "Lamp", false);
 

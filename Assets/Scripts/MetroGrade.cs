@@ -177,6 +177,9 @@ public static class MetroGrade
         {
             if (l == null || l.type != LightType.Point) continue;
             lamps++;
+            // the opening's practical carries its own numbers (Maps.StreetMap): it lights a film route the
+            // player's pool does not follow, so it is not the grade's to retune
+            if (l.name == "OpeningLamp") continue;
             // the day branch switched the practical lamps off; night is where they come back
             l.enabled = true;
             l.intensity = 1.6f;
