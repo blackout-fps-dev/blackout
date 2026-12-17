@@ -70,12 +70,13 @@ public static class ShotCapture
             bool arms = System.Environment.GetEnvironmentVariable("BLACKOUT_ARMSWAP") == "1";
             bool envshot = !string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("BLACKOUT_ENVSHOT"));
             bool soundtest = System.Environment.GetEnvironmentVariable("BLACKOUT_SOUNDTEST") == "1";
+            bool front = System.Environment.GetEnvironmentVariable("BLACKOUT_FRONT") == "1";
             // THE ONE FRAME THE MAP TEAM ASKS FOR COMES FIRST. It is a camera given as six numbers and a field
             // of view, shot in the real map, and they compare it to their own render pixel by pixel, so
             // nothing else in the pass may move that camera.
             // ONE RUN CAN DO BOTH, so a lean build's frame and the hands' stills come out of the same pass
             // instead of two jobs competing for the same runner.
-            seq = soundtest && arms ? SoundThenArms() : soundtest ? SoundPass()
+            seq = front ? FrontPass() : soundtest && arms ? SoundThenArms() : soundtest ? SoundPass()
                 : envshot && arms ? EnvThenArms() : envshot && walk ? EnvThenWalk() : envshot ? EnvPass() : arms ? ArmSwapPass() : walk ? WalkPass() : (trailer ? ShotsThenTrailer() : (probe ? ProbePass() : Sequence()));
             t0 = EditorApplication.timeSinceStartup;
             EditorApplication.update += Tick;
@@ -1917,6 +1918,69 @@ public static class ShotCapture
 
 
     // Open the loadout screen on the running game and take one frame of the real backbuffer.
+    // THE FRONT END AND THE HUD, AT A PHONE'S SHAPE. These screens are drawn with IMGUI, which goes to
+    // the window's backbuffer and never into a camera's render texture, so the only honest way to get
+    // them is ScreenCapture at the window's own size: this pass runs under a 1080x2400 xvfb screen and
+    // these are the pixels the window actually showed.
+    static IEnumerator FrontPass()
+    {
+        Directory.CreateDirectory("Builds/shots");
+        int n = 0;
+        while (!Application.isPlaying)
+        {
+            n++;
+            if (n > 1200) { Debug.LogWarning("SHOTS: play mode never started"); yield break; }
+            yield return null;
+        }
+        double bootStart = EditorApplication.timeSinceStartup;
+        while (!FpsGame.Ready)
+        {
+            n++;
+            if (EditorApplication.timeSinceStartup - bootStart > 900.0)
+            { Debug.LogWarning("SHOTS: the game never finished booting (900 s)"); yield break; }
+            yield return null;
+        }
+        if (game == null) game = Object.FindFirstObjectByType<FpsGame>();
+        if (game == null) { Debug.LogWarning("SHOTS: no game"); yield break; }
+        Debug.Log("SHOTS: front pass at " + Screen.width + "x" + Screen.height);
+
+        foreach (var f in Frames(30)) yield return null;
+        int[] screens = { 3, 1, 2 };
+        string[] names = { "front_customize", "front_menu", "front_settings" };
+        for (int i = 0; i < screens.Length; i++)
+        {
+            try { game.CapFront(screens[i]); }
+            catch (System.Exception e) { Debug.LogWarning("SHOTS: CapFront " + screens[i] + " " + One(e)); }
+            foreach (var f in Frames(24)) yield return null;
+            CaptureWindow("Builds/shots/" + names[i] + ".png");
+        }
+
+        // the in-game HUD, out of the same pass: the same match the player gets, not a mock-up
+        try { game.CapPlay(); }
+        catch (System.Exception e) { Debug.LogWarning("SHOTS: CapPlay " + One(e)); }
+        foreach (var f in Frames(150)) yield return null;
+        CaptureWindow("Builds/shots/hud_phone.png");
+        foreach (var f in Frames(30)) yield return null;
+        CaptureWindow("Builds/shots/hud_phone_2.png");
+    }
+
+    static void CaptureWindow(string path)
+    {
+        try
+        {
+            var shot = ScreenCapture.CaptureScreenshotAsTexture();
+            if (shot != null)
+            {
+                File.WriteAllBytes(path, shot.EncodeToPNG());
+                Debug.Log("SHOTS: window still " + path + " " + shot.width + "x" + shot.height);
+                Object.DestroyImmediate(shot);
+                return;
+            }
+        }
+        catch (System.Exception e) { Debug.LogWarning("SHOTS: window still " + path + " failed " + One(e)); }
+        Debug.LogWarning("SHOTS: window still " + path + " MISSING");
+    }
+
     static IEnumerator LoadoutStill()
     {
         Directory.CreateDirectory("Builds/shots");
