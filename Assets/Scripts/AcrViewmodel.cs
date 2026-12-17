@@ -114,7 +114,13 @@ public class AcrViewmodel : MonoBehaviour
     // akmRoot.localRotation from outside is overwritten within one frame - which is why the last run's four
     // rotations all photographed the same upright rifle.
     Vector3 capAkmEuler = new Vector3(0f, 90f, 0f);
+    // CAPTURE ONLY: a pitch about the camera's right axis, applied AFTER the yaw. The euler's own pitch is
+    // applied before the yaw, so on a rig yawed 90 degrees it rolls the rifle about its own barrel instead of
+    // lowering the muzzle - which is why -12 and +12 changed almost nothing. A world-space pitch after the
+    // yaw is the one that tips the barrel down.
+    float capPitchDeg;
     public void CapAkmEuler(Vector3 e) { capAkmEuler = e; Debug.Log("SHOTS: akm euler in use " + e.ToString("F0")); }
+    public void CapAkmPitch(float deg) { capPitchDeg = deg; Debug.Log("SHOTS: akm world pitch " + deg.ToString("F1")); }
     // CAPTURE ONLY: the mounted rig's local rotation, so one build can photograph the rotation candidates.
     public void CapAkmRot(Vector3 euler)
     {
@@ -206,6 +212,8 @@ public class AcrViewmodel : MonoBehaviour
         // ---- THE HIP POSE, AS BEFORE: turned to face the lens with its middle on the hip point.
         Vector3 want = VmCamera.transform.TransformPoint(akmHipPoint * distScale);
         akmRoot.rotation = VmCamera.transform.rotation * Quaternion.Euler(capAkmEuler);
+        if (Mathf.Abs(capPitchDeg) > 0.01f)
+            akmRoot.rotation = Quaternion.AngleAxis(capPitchDeg, VmCamera.transform.right) * akmRoot.rotation;
         Bounds b = rs[0].bounds;
         foreach (var r in rs) b.Encapsulate(r.bounds);
         akmRoot.position += want - b.center;

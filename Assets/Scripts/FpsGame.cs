@@ -788,13 +788,17 @@ public partial class FpsGame : MonoBehaviour
             // sweep the pitch, with one candidate that also pushes the pair down and to the right.
             Vector3[] rot = {
                 new Vector3(0f, 90f, 0f),
-                new Vector3(-12f, 90f, 0f),
-                new Vector3(-12f, 90f, 0f),
-                new Vector3(12f, 90f, 0f),
+                new Vector3(0f, 90f, 0f),
+                new Vector3(0f, 90f, 0f),
+                new Vector3(0f, 90f, 0f),
             };
+            // the euler pitch rolls the rifle about its own barrel once the yaw is on, so the muzzle is
+            // lowered here instead, by a world pitch about the camera's right axis
+            float[] pitch = { 0f, -12f, -24f, 12f };
             int k = v < 0 ? 0 : Mathf.Clamp(v, 0, 3);
             acrVm.CapExtra = extra[k];
             acrVm.CapAkmEuler(rot[k]);
+            acrVm.CapAkmPitch(pitch[k]);
             Debug.Log("SHOTS: wpose v" + k + " acr extra " + extra[k].ToString("F3"));
             if (k == 0) CapDrawDump();
             return;
