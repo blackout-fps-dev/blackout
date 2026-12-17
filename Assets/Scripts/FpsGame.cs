@@ -157,7 +157,12 @@ public partial class FpsGame : MonoBehaviour
     public static readonly bool FriendlyFire = false;
     // He asked for the yard in daylight and for the soldiers to stop talking. Both are one switch so
     // either can be put back without hunting through the file.
-    public static readonly bool DayLight = true;
+    // 18 Dec 2026: the hour is a setting now, not a constant. It was a compile-time flag, so a build was
+    // one hour for ever and no setting could reach it - and MetroGrade.Apply wrote the night over the day
+    // rig a few lines after BuildLighting set it, which is the black picture on the phone. FpsSettings
+    // .nightLook is the switch, the settings row writes it, and Relight() rebuilds the light when it
+    // changes. DayLight stays the name every existing caller reads, so one switch moves all of them.
+    public static bool DayLight { get { return !FpsSettings.nightLook; } }
     const bool SquadVoiceOn = true;
     // how many soldiers a side has. This is the single most expensive thing on a phone, so it is
     // what the quality preset scales: 3 a side on the lowest, 6 on ultra. Set from FpsSettings.preset
@@ -1493,6 +1498,33 @@ public partial class FpsGame : MonoBehaviour
         sunLight = sun;
         // pixel light count belongs to the quality preset (FpsSettings), which runs before this and
         // would otherwise be overwritten here, pinning every phone to eight lights.
+    }
+
+    // ONE PLACE THAT REBUILDS THE LIGHT FOR THE HOUR THAT IS SET NOW. The hour is a setting, so changing
+    // it has to relight the scene: the sun, the ambient, the fog and the grade were all placed at boot
+    // and none of them can be recoloured afterwards. Everything here is already-owned code called again
+    // in the right order, and the order is the point - the light first, the grade last, so the grade can
+    // never replace the hour again.
+    public void Relight()
+    {
+        // the sun/moon object belongs to BuildLighting, which makes a new one on every call
+        if (sunLight != null) Destroy(sunLight.gameObject);
+        BuildLighting();
+        try { ApplySky(); } catch (System.Exception e) { Debug.LogWarning("RELIGHT: sky " + e.Message); }
+        if (camComp != null) MetroGrade.Apply(camComp.gameObject);
+        ApplyPost();
+        Debug.Log("RELIGHT: " + (DayLight ? "day" : "night")
+                  + " | sun " + (sunLight != null ? sunLight.intensity.ToString("F2") + " " + sunLight.color : "none")
+                  + " | ambient " + RenderSettings.ambientSkyColor
+                  + " | fog " + RenderSettings.fogColor + " " + RenderSettings.fogMode
+                  + " | clear " + (camComp != null ? camComp.backgroundColor.ToString() : "-")
+                  + " | post " + (post != null ? ("grade=" + post.grade + " bloom=" + post.bloom) : "none"));
+    }
+
+    public static void RelightNow()
+    {
+        var g = UnityEngine.Object.FindFirstObjectByType<FpsGame>();
+        if (g != null) g.Relight();
     }
 
     GameObject Box(string n, Vector3 pos, Vector3 size, Material m, bool collide = true)
@@ -10440,6 +10472,12 @@ public partial class FpsGame : MonoBehaviour
         // ---------------------------------------------------------- video
         else if (tab == 1)
         {
+            // THE HOUR, FIRST, because it is what the frame is: the grade grades it, it does not choose it
+            Row(lx, y, Loc.L("TIME OF DAY"));
+            int tod = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { Loc.L("DAY"), Loc.L("NIGHT") }, FpsSettings.nightLook ? 1 : 0);
+            if ((tod == 1) != FpsSettings.nightLook) { FpsSettings.SetTimeOfDay(tod == 1); changed = true; }
+            y += rh * 1.14f;
+
             Row(lx, y, Loc.L("QUALITY PRESET")); int ps = Seg(new Rect(cx, y, cw, rh * 0.8f), new[] { Loc.L("LOW"), Loc.L("MEDIUM"), Loc.L("HIGH"), Loc.L("ULTRA") }, FpsSettings.preset > 3 ? -1 : FpsSettings.preset);
             if (ps != (FpsSettings.preset > 3 ? -1 : FpsSettings.preset) && ps >= 0) { FpsSettings.ApplyPreset(ps); FpsSettings.Apply(); FpsSettings.ApplyResolution(); ApplyPost(); changed = true; ResetStats(); }
             if (FpsSettings.preset > 3) Txt(new Rect(cx + cw + 4, y, W * 0.1f, rh * 0.8f), Loc.L("custom"), sSmall, FS(0.024f), Accent, TextAnchor.MiddleLeft);
