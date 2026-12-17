@@ -41,6 +41,23 @@ public static class FpsSettings
     public static int hdr = 1;
     public static int weaponAnim = 0;       // 0 FAST (shipped movement), 1 IDEAL (the authored pair, when it is in the build)
     public static bool grade = true;        // tonemap + colour grading
+    // ---- the hour --------------------------------------------------------------------------------
+    // THE ONE SWITCH THE LIGHT ANSWERS TO. It was a compile-time constant on FpsGame, so a build was one
+    // hour for ever and no setting could reach it; worse, the grade wrote the night over the day rig on
+    // every launch, which is the black picture he kept seeing. Persisted, and read by FpsGame.DayLight,
+    // BuildLighting, the grade and the post stack, so there is exactly one answer to "what hour is it".
+    public static bool nightLook = true;
+
+    // A CHANGE OF HOUR RELIGHTS THE SCENE NOW, because a light rig cannot be recoloured after the fact:
+    // the sun, the ambient, the fog and the grade were all placed at boot. FpsGame.Relight rebuilds
+    // exactly those and nothing else, and if no game is running the setting simply applies next launch.
+    public static void SetTimeOfDay(bool night)
+    {
+        nightLook = night;
+        PlayerPrefs.SetInt("night", night ? 1 : 0);
+        PlayerPrefs.Save();
+        FpsGame.RelightNow();
+    }
     public static int nativeW, nativeH;
     public static readonly List<int> caps = new List<int>();
     static int appliedW = -1, appliedH = -1;
@@ -115,12 +132,14 @@ public static class FpsSettings
         viewDist = PlayerPrefs.GetFloat("viewDist", 120f); footsteps = PlayerPrefs.GetFloat("footsteps", 1f);
         bloom = PlayerPrefs.GetInt("bloom", 1); grade = PlayerPrefs.GetInt("grade", 1) == 1;
         hdr = Mathf.Clamp(PlayerPrefs.GetInt("hdr", 1), 0, 2);
+        nightLook = PlayerPrefs.GetInt("night", 1) == 1;
         DetectDisplay();
     }
 
     public static void Save()
     {
         PlayerPrefs.SetInt("preset", preset); PlayerPrefs.SetInt("fpsCap", fpsCap); PlayerPrefs.SetFloat("resScale", resScale);
+        PlayerPrefs.SetInt("night", nightLook ? 1 : 0);
         PlayerPrefs.SetInt("shadows", shadows); PlayerPrefs.SetInt("msaa", msaa);
         PlayerPrefs.SetInt("vignette", vignette ? 1 : 0); PlayerPrefs.SetInt("showFps", showFps ? 1 : 0);
         PlayerPrefs.SetInt("weaponAnim", weaponAnim);

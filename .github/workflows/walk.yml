@@ -10,6 +10,11 @@ name: walk
 
 on:
   workflow_dispatch:
+    inputs:
+      time:
+        description: 'day or night (empty keeps the saved setting)'
+        required: false
+        default: 'night'
   push:
     branches: [anim-v1]
     paths:
@@ -33,6 +38,8 @@ jobs:
       # the cheapest shadow level that still casts: hard shadows, one cascade, 20 m. The adaptation is
       # switched off for a still, so this is the level the picture is taken at.
       BLACKOUT_CAPTURE_SHADOWS: '1'
+      # the hour the stills are taken at: day or night. Empty keeps whatever the settings hold.
+      BLACKOUT_TIME: ${{ github.event.inputs.time }}
     steps:
       - uses: actions/checkout@v4
 
@@ -64,7 +71,7 @@ jobs:
           docker run --rm --user root \
             -v "$PWD:/project" -w /project \
             -e UNITY_EMAIL -e UNITY_PASSWORD -e BLACKOUT_WALK -e BLACKOUT_CAPTURE_MAP -e BLACKOUT_CAPTURE_LIT \
-            -e BLACKOUT_CAPTURE_SHADOWS \
+            -e BLACKOUT_CAPTURE_SHADOWS -e BLACKOUT_TIME \
             -e LIBGL_ALWAYS_SOFTWARE=1 -e GALLIUM_DRIVER=llvmpipe \
             "$IMAGE" bash -lc '
               set -o pipefail
@@ -111,7 +118,7 @@ jobs:
               mkdir -p Builds/shots && cp Shots/walk/hand.png Builds/shots/hand.png 2>/dev/null || true
               cp Shots/walk/f0000.png Builds/shots/first.png 2>/dev/null || true
               # the four measured stills: two weapons, hip and aimed, from the same build
-              for f in rifle_hip rifle_ads rifle_fire rifle_return; do cp "Shots/walk/$f.png" "Builds/shots/$f.png" 2>/dev/null || true; done
+              for f in rifle_hip rifle_ads rifle_fire rifle_return tod_day tod_night; do cp "Shots/walk/$f.png" "Builds/shots/$f.png" 2>/dev/null || true; done
               ls -la Builds Builds/shots || true
             '
 

@@ -39,6 +39,16 @@ public static class ShotCapture
     {
         if (System.Environment.GetEnvironmentVariable("BLACKOUT_CITY") == "1") { CityRun(); return; }
         ApplyMapEnv();
+        // THE HOUR FOR A CAPTURE. It is a persisted setting now, so a capture sets it the same way the
+        // settings row does, before the scene is built: BLACKOUT_TIME=day|night.
+        string todEnv = System.Environment.GetEnvironmentVariable("BLACKOUT_TIME");
+        if (!string.IsNullOrEmpty(todEnv))
+        {
+            bool night = todEnv.Trim().ToLowerInvariant().StartsWith("n");
+            FpsSettings.nightLook = night;
+            PlayerPrefs.SetInt("night", night ? 1 : 0);
+            Debug.Log("SHOTS: time of day forced to " + (night ? "night" : "day") + " by BLACKOUT_TIME");
+        }
         try
         {
             Directory.CreateDirectory("Shots");
@@ -1011,6 +1021,50 @@ public static class ShotCapture
     // number read from the frame afterwards costs another turn; this reads the frame it just drew and
     // prints how much colour is in it, which is the one thing every colour change so far had to be
     // judged on from outside.
+    // THE HOUR, TWICE, FROM THE SAME CAMERA AND THE SAME SPOT. The time of day is a setting now and the
+    // grade no longer overwrites it, so this pair is the evidence: same map, same position, same yaw and
+    // pitch, same build - only the switch differs. Each frame prints its own measurement, so the log
+    // carries the numbers beside the picture.
+    static IEnumerator TimeOfDayPair(Camera cam, Vector3 pos, float yaw, float pitch)
+    {
+        if (game == null || cam == null) { Debug.LogWarning("SHOTS: no camera for the time of day pair"); yield break; }
+        const int CW = 1280, CH = 720;
+        var rt = new RenderTexture(CW, CH, 24, RenderTextureFormat.ARGB32);
+        var tex = new Texture2D(CW, CH, TextureFormat.RGB24, false);
+        bool wasNight = FpsSettings.nightLook;
+        bool[] hours = { true, false };
+        for (int i = 0; i < hours.Length; i++)
+        {
+            FpsSettings.nightLook = hours[i];
+            try { game.Relight(); }
+            catch (System.Exception e) { Debug.LogWarning("SHOTS: relight failed " + One(e)); }
+            foreach (var f in Frames(10)) yield return null;
+            game.CapInput(false, false, 0f, false);
+            game.CapPose(pos, yaw, pitch, 0f);
+            foreach (var f in Frames(6)) yield return null;
+            Debug.Log("SHOTS: time of day " + (hours[i] ? "NIGHT" : "DAY") + " from " + pos.ToString("F1")
+                      + " yaw " + yaw.ToString("F0") + " pitch " + pitch.ToString("F0") + ", map " + Level.Name);
+            ChromaReport(cam);
+            try
+            {
+                cam.targetTexture = rt;
+                cam.Render();
+                RenderTexture.active = rt;
+                tex.ReadPixels(new Rect(0, 0, CW, CH), 0, 0);
+                tex.Apply();
+                cam.targetTexture = null;
+                RenderTexture.active = null;
+                File.WriteAllBytes("Shots/walk/" + (hours[i] ? "tod_night" : "tod_day") + ".png", tex.EncodeToPNG());
+            }
+            catch (System.Exception e) { Debug.LogWarning("SHOTS: time of day still failed " + e.Message); }
+        }
+        FpsSettings.nightLook = wasNight;
+        try { game.Relight(); } catch (System.Exception) { }
+        Object.DestroyImmediate(tex);
+        rt.Release();
+        Debug.Log("SHOTS: time of day pair done, hour put back to " + (wasNight ? "night" : "day"));
+    }
+
     static void ChromaReport(Camera cam)
     {
         if (cam == null) return;
@@ -1031,6 +1085,9 @@ public static class ShotCapture
         var px = tex.GetPixels();
         double sum = 0, chroma = 0, lum = 0; int n = px.Length;
         double bandSum = 0; int bandN = 0;
+        // the brightness half of the same frame: how much of it is blown out, and how bright the right
+        // quarter is. He judges by sight, and these two are what the sight reads first.
+        double over = 0, rq = 0; int rqN = 0;
         for (int i = 0; i < n; i++)
         {
             Color c = px[i];
@@ -1038,11 +1095,15 @@ public static class ShotCapture
             float l = (c.r + c.g + c.b) / 3f;
             sum += mx - mn; lum += l;
             if (l > 0.35f && l < 0.75f) { bandSum += mx - mn; bandN++; }
+            if (l * 255f > 200f) over++;
+            if ((i % w) >= w * 3 / 4) { rq += l; rqN++; }
         }
         chroma = sum / n * 255.0; lum = lum / n * 255.0;
         double band = bandN > 0 ? bandSum / bandN * 255.0 : -1;
         Debug.Log("CHROMA: mean " + chroma.ToString("F1") + " of 255, luminance " + lum.ToString("F1")
-                  + ", mid-band chroma " + band.ToString("F1") + " (" + bandN + " px of " + n + ")");
+                  + ", mid-band chroma " + band.ToString("F1") + " (" + bandN + " px of " + n + ")"
+                  + ", " + (over / n * 100.0).ToString("F1") + "% above 200"
+                  + ", right quarter mean " + (rqN > 0 ? (rq / rqN * 255.0).ToString("F1") : "-"));
         UnityEngine.Object.DestroyImmediate(tex);
     }
 
@@ -1157,6 +1218,10 @@ public static class ShotCapture
             if (fireAt[pi]) game.CapInput(true, false, adsAt[pi], false);
         }
         game.CapInput(false, false, 0f, false);
+
+        // THE HOUR, TWICE, FROM THE SAME CAMERA AND THE SAME SPOT: the evidence that one switch now decides
+        // the light, taken at the pose the rifle stills were just shot from.
+        yield return TimeOfDayPair(cam, game.CapPlayerPos, yaw0, -4f);
 
         Time.captureFramerate = saved;
         try

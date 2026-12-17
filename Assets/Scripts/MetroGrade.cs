@@ -28,6 +28,15 @@ public static class MetroGrade
     static bool applied;
     static bool indoor;
 
+    // THE HOUR IS NOT THE GRADE'S TO CHOOSE. 18 Dec 2026: Apply() wrote the whole night environment -
+    // the ambient, the fog, the clear colour, the moon and every practical lamp - and it is called from
+    // BuildPlayer, which runs AFTER BuildLighting has already set the day rig. So a build with the day
+    // on had its light replaced a few lines later, on every launch, and the game came out black
+    // whatever the setting said. The environment half now runs only for the night look; by day the
+    // grade grades and nothing else, and BuildLighting is the one authority for the sun, the ambient,
+    // the fog and the camera's clear colour.
+    public static bool NightEnvironment { get { return !FpsGame.DayLight; } }
+
 #if UNITY_POST_PROCESSING_STACK_V2
     static PostProcessVolume vol;
     // the one volume the look runs through: anything else that re-enables itself is a second grade
@@ -71,6 +80,21 @@ public static class MetroGrade
         if (camGo == null) return;
         var cam = camGo.GetComponent<Camera>();
 
+        int lamps = 0, shadowed = 0, shafts = 0;
+        if (!NightEnvironment)
+        {
+            // BY DAY THIS CLASS WRITES NO LIGHT VALUE AT ALL. The sun, the ambient, the fog and the clear
+            // colour are BuildLighting's, set before this ran, and the only thing left to do with the
+            // practical lamps is to leave them off: under a 1.12 sun they light nothing the eye can see
+            // and every one of them is a light the phone still shades. They come back with the night.
+            int off = 0;
+            foreach (var pl in Object.FindObjectsOfType<Light>())
+                if (pl != null && pl.type == LightType.Point && pl.enabled) { pl.enabled = false; off++; }
+            Debug.Log("METROGRADE: day, the grade leaves the hour alone (sun, ambient, fog, clear from BuildLighting), "
+                      + off + " practical lamps off");
+        }
+        else
+        {
         // ambient: three colours, no skybox contribution. The reference is nearly monochrome and the
         // colour comes from the grade, so the ambient is a cold blue-grey and nothing warmer.
         RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
@@ -148,12 +172,13 @@ public static class MetroGrade
 
         // the practical lamps: warm sodium points, and the emissive on the lamp itself is what the bloom
         // lifts. One shadow caster per group, because a shadow from every lamp is what the phone cannot pay.
-        int lamps = 0, shadowed = 0;
         var warm = Hex(0xFFC98A);
         foreach (var l in Object.FindObjectsOfType<Light>())
         {
             if (l == null || l.type != LightType.Point) continue;
             lamps++;
+            // the day branch switched the practical lamps off; night is where they come back
+            l.enabled = true;
             l.intensity = 1.6f;
             l.range = 7f;
             l.color = warm;
@@ -172,11 +197,13 @@ public static class MetroGrade
 
         // the shafts, one card per lamp, additive and depth tested: the spec forbids a volumetric pass and
         // this is what stands in for it at about 0.05 ms a card
-        int shafts = BuildShafts();
+        shafts = BuildShafts();
+        }   // end of the night environment
 
 #if UNITY_POST_PROCESSING_STACK_V2
         BuildStack(camGo);
-        Report = "environment on, " + lamps + " lamps (" + shadowed + " casting), " + shafts + " shafts, stack "
+        Report = (NightEnvironment ? "environment on, " + lamps + " lamps (" + shadowed + " casting), " + shafts + " shafts"
+                                  : "day, grade only") + ", stack "
                + (vol != null ? "on" : "off") + ", lut " + (lut != null ? lut.width + "x" + lut.height : "none");
 #else
         Report = "environment on, " + lamps + " lamps, NO POST STACK (package define missing)";
@@ -260,13 +287,18 @@ public static class MetroGrade
     {
         if (indoor == on) return;
         indoor = on;
-        RenderSettings.fogDensity = on ? FogIndoor : FogStreet;
+        // the fog belongs to the hour: by day it is BuildLighting's linear haze, and writing a density
+        // here would replace it - the same override this class no longer does anywhere else
+        if (NightEnvironment) RenderSettings.fogDensity = on ? FogIndoor : FogStreet;
     }
 
     // ---- the post half -----------------------------------------------------------------------------
 #if UNITY_POST_PROCESSING_STACK_V2
     static void BuildStack(GameObject camGo)
     {
+        // the stack is rebuilt when the hour changes (MetroGrade.Apply runs again), so an earlier volume
+        // goes instead of a second one being stacked over the same frame
+        if (vol != null) { Object.Destroy(vol.gameObject); vol = null; }
         var layer = camGo.GetComponent<PostProcessLayer>();
         if (layer == null) layer = camGo.AddComponent<PostProcessLayer>();
         layer.volumeTrigger = camGo.transform;
@@ -327,7 +359,9 @@ public static class MetroGrade
         // seven times less scene light came out of it as a 23% darker picture, and a wall that no light
         // value could move. The night set has a real black point, a midtone that stays down, and a top
         // that stops short of white. Nothing in the day branch changed.
-        cg.postExposure.Override(-0.55f);
+        // the exposure pull is a night number: by day the same -0.55 EV takes a third of a stop off a
+        // sunlit street for no reason, which is one of the things that kept the day frames dark
+        cg.postExposure.Override(FpsGame.DayLight ? 0f : -0.55f);
         if (FpsGame.DayLight)
         {
             // 14 Dec 2026: he looked at the day board and said it is not realistic - a sun, daylight and
