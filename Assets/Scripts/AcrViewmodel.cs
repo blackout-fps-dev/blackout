@@ -147,6 +147,14 @@ public class AcrViewmodel : MonoBehaviour
     // 28 joints, complete left and right chains. Our own weapon is switched off and this takes its place.
     Transform akmRoot;
     bool akmBarrelLogged;
+    // THE BARREL, MEASURED ON THE THING THAT IS ACTUALLY DRAWN. The residual that was printed before was
+    // built from an assumption about which local axis is the barrel, so it could read 0.0 while the rifle lay
+    // across the screen. This measures the vector between two mesh centres that cannot be argued with - the
+    // silencer minus the body - in world space, against the camera's forward, and projects the same pair onto
+    // the screen so the number is pixels of frame width.
+    Transform akmBodyPart, akmSilPart;
+    bool akmPartsFound;
+    float akmDiagAt = -999f;
     // THE HANDS ARE BONES IN THE SAME RIG, SO THEY CAN BE MOVED. The pair is one skinned mesh on one
     // skeleton and the imported idle leaves the support hand at the magazine well and the trigger hand out
     // on the stock. These are the two chains and the two grip points, in the rig's own space, measured off
@@ -243,6 +251,7 @@ public class AcrViewmodel : MonoBehaviour
         }
         if (Mathf.Abs(capPitchDeg) > 0.01f)
             akmRoot.rotation = Quaternion.AngleAxis(capPitchDeg, VmCamera.transform.right) * akmRoot.rotation;
+        if (Time.time - akmDiagAt > 1f) { akmDiagAt = Time.time; AkmBarrelReport(); }
         Bounds b = rs[0].bounds;
         foreach (var r in rs) b.Encapsulate(r.bounds);
         akmRoot.position += want - b.center;
@@ -335,6 +344,52 @@ public class AcrViewmodel : MonoBehaviour
                       + " R" + akmRoot.InverseTransformPoint(akmHandR.position).ToString("F2")
                       + " for grips L" + akmGripL.ToString("F2") + " R" + akmGripR.ToString("F2"));
         }
+    }
+
+    void FindAkmParts()
+    {
+        akmPartsFound = false;
+        if (akmRoot == null) return;
+        foreach (var mf in akmRoot.GetComponentsInChildren<MeshFilter>(true))
+        {
+            string n = (mf.sharedMesh != null ? mf.sharedMesh.name : mf.name).ToLowerInvariant();
+            if (mf.GetComponent<Renderer>() == null) continue;
+            if (akmSilPart == null && n.Contains("silenc")) akmSilPart = mf.transform;
+            bool isBody = n.Contains("rifle") && !n.Contains("silenc") && !n.Contains("scope") && !n.Contains("pmag");
+            if (akmBodyPart == null && isBody) akmBodyPart = mf.transform;
+        }
+        akmPartsFound = akmSilPart != null && akmBodyPart != null;
+        if (!akmPartsFound)
+            Debug.Log("SHOTS: akm barrel diag parts missing body=" + (akmBodyPart != null) + " silencer=" + (akmSilPart != null));
+    }
+
+    // Ask for one report on the next frame, from a pose that has just been set.
+    public void AkmDiagNow() { akmDiagAt = -999f; }
+
+    public string AkmBarrelReport()
+    {
+        if (!akmPartsFound) FindAkmParts();
+        if (!akmPartsFound || VmCamera == null) return "barrel diag: parts missing";
+        var br = akmBodyPart.GetComponent<Renderer>();
+        var sr = akmSilPart.GetComponent<Renderer>();
+        if (br == null || sr == null) return "barrel diag: no renderer";
+        Vector3 bc = br.bounds.center, sc = sr.bounds.center;
+        Vector3 vec = sc - bc;
+        float len = vec.magnitude;
+        Vector3 dir = len > 1e-6f ? vec / len : Vector3.forward;
+        var cam = VmCamera.transform;
+        float ang = Vector3.Angle(dir, cam.forward);
+        float sx = Vector3.Dot(dir, cam.right), sy = Vector3.Dot(dir, cam.up);
+        float signed = Mathf.Atan2(sx, sy) * Mathf.Rad2Deg;
+        Vector3 pb = VmCamera.WorldToScreenPoint(bc), ps = VmCamera.WorldToScreenPoint(sc);
+        float px = Vector2.Distance(new Vector2(pb.x, pb.y), new Vector2(ps.x, ps.y));
+        float w = Mathf.Max(1f, VmCamera.pixelWidth), h = Mathf.Max(1f, VmCamera.pixelHeight);
+        Debug.Log("SHOTS: akm barrel diag vec " + vec.ToString("F3") + " len " + len.ToString("F2")
+                  + " camFwd " + cam.forward.ToString("F3")
+                  + " angle " + ang.ToString("F1") + " signed " + signed.ToString("F1")
+                  + " screen " + px.ToString("F0") + "px of " + w.ToString("F0") + "x" + h.ToString("F0")
+                  + " = " + (px / w * 100f).ToString("F0") + "% width");
+        return "barrel angle " + ang.ToString("F1") + " screen " + px.ToString("F0");
     }
 
     public Transform SwappedRoot { get { return swapRoot; } }

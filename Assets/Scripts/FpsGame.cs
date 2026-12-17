@@ -827,6 +827,7 @@ public partial class FpsGame : MonoBehaviour
             acrVm.CapAkmEuler(rot[k]);
             acrVm.CapAkmPitch(pitch[k]);
             acrVm.SetAkmPlacement(hip[k], hip[k]);
+            acrVm.AkmDiagNow();
             Debug.Log("SHOTS: wpose v" + k + " rot " + rot[k].ToString("F0") + " hip " + hip[k].ToString("F3"));
             if (k == 0) CapDrawDump();
             return;
