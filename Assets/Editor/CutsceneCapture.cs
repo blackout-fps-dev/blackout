@@ -380,7 +380,10 @@ public static class CutsceneCapture
                 // WHY IS THE FRAME DARK? The light rig and the picture are asked the same question on
                 // the same frame, so the answers cannot differ by the weather.
                 if (written == 30 || written == 600)
+                {
                     DarkProbe(cam, written);
+                    if (written == 600) EffectProbe(cam);
+                }
                 if (written % 30 == 0)
                 {
                     Color c = tex.GetPixel(W / 2, H / 2);
@@ -530,6 +533,80 @@ public static class CutsceneCapture
         catch (Exception e)
         {
             Debug.LogWarning("CUTCAP: probe failed " + One(e));
+        }
+    }
+
+    static object Member(object o, string name)
+    {
+        if (o == null) return null;
+        var t = o.GetType();
+        var p = t.GetProperty(name);
+        if (p != null) return p.GetValue(o, null);
+        var f = t.GetField(name);
+        return f != null ? f.GetValue(o) : null;
+    }
+
+    static void SetActive(object settings, bool on)
+    {
+        if (settings == null) return;
+        var f = settings.GetType().GetField("active");
+        if (f != null) f.SetValue(settings, on);
+    }
+
+    // WHICH EFFECT EATS THE PICTURE. The volume and its effects are the package's own types, which this
+    // editor assembly need not reference, so they are walked by name and by reflection: every effect in
+    // every volume is switched off, the frame is measured, then one effect at a time is switched back on.
+    // The number that moves is the one that is turning a visible street into black.
+    static void EffectProbe(Camera cam)
+    {
+        try
+        {
+            var all = UnityEngine.Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None);
+            var vols = new System.Collections.Generic.List<MonoBehaviour>();
+            for (int i = 0; i < all.Length; i++)
+                if (all[i] != null && all[i].GetType().Name == "PostProcessVolume") vols.Add(all[i]);
+            if (vols.Count == 0) { Debug.Log("CUTCAP: effect probe: no PostProcessVolume found"); return; }
+
+            var sets = new System.Collections.Generic.List<object>();
+            var names = new System.Collections.Generic.List<string>();
+            for (int v = 0; v < vols.Count; v++)
+            {
+                var prof = Member(vols[v], "sharedProfile");
+                var list = Member(prof, "settings") as System.Collections.IEnumerable;
+                if (list == null) continue;
+                foreach (var st in list)
+                {
+                    if (st == null) continue;
+                    sets.Add(st);
+                    names.Add(vols[v].name + "/" + st.GetType().Name);
+                }
+            }
+            Debug.Log("CUTCAP: effect probe: " + vols.Count + " volume(s), " + sets.Count + " effect(s): " + string.Join(", ", names.ToArray()));
+
+            float[] baseShot = Shot(cam, 128);
+            var post = cam.GetComponent<PostFX>();
+            bool postWas = post != null && post.enabled;
+            if (post != null) post.enabled = false;
+
+            for (int i = 0; i < sets.Count; i++) SetActive(sets[i], false);
+            float[] none = Shot(cam, 128);
+
+            string report = "CUTCAP: effect probe | volume effects off mean " + none[0].ToString("F3") + " max " + none[1].ToString("F3")
+                + " | as the game draws it mean " + baseShot[0].ToString("F3") + " max " + baseShot[1].ToString("F3");
+            for (int i = 0; i < sets.Count; i++)
+            {
+                SetActive(sets[i], true);
+                float[] one = Shot(cam, 128);
+                report += " | " + names[i] + " alone mean " + one[0].ToString("F3") + " max " + one[1].ToString("F3");
+                SetActive(sets[i], false);
+            }
+            for (int i = 0; i < sets.Count; i++) SetActive(sets[i], true);
+            if (post != null) post.enabled = postWas;
+            Debug.Log(report);
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning("CUTCAP: effect probe failed " + One(e));
         }
     }
 }
