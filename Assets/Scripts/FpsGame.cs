@@ -943,9 +943,9 @@ public partial class FpsGame : MonoBehaviour
             rainGo.transform.localPosition = new Vector3(0f, 9f, 0f);
             var ps = rainGo.AddComponent<ParticleSystem>();
             var main = ps.main;
-            main.startLifetime = 1.1f;
+            main.startLifetime = 1.4f;
             main.startSpeed = 0f;
-            main.startSize = new ParticleSystem.MinMaxCurve(0.012f, 0.03f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.02f, 0.05f);
             main.maxParticles = 6000;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             var em = ps.emission;
@@ -958,12 +958,23 @@ public partial class FpsGame : MonoBehaviour
             vel.space = ParticleSystemSimulationSpace.World;
             vel.y = new ParticleSystem.MinMaxCurve(-13f, -17f);
             var r = rainGo.GetComponent<ParticleSystemRenderer>();
-            var mat = new Material(Shader.Find("Particles/Standard Unlit"));
-            mat.SetColor("_Color", new Color(0.78f, 0.82f, 0.9f, 0.5f));
+            // THE RAIN HAS TO BE DRAWN WITH A SHADER THAT IS ALWAYS IN THE BUILD. Particles/Standard Unlit is
+            // a built-in shader that a stripped player can lose, and a material with no shader draws nothing
+            // at all - which is exactly what run 177 showed: the system running, the log saying so, and not
+            // one streak in six seconds. Sprites/Default is in every build and takes vertex colour.
+            Shader rainShader = Shader.Find("Sprites/Default");
+            if (rainShader == null) rainShader = Shader.Find("Unlit/Transparent");
+            if (rainShader == null) rainShader = Shader.Find("Sprites/Default");
+            var mat = new Material(rainShader);
+            if (mat.HasProperty("_Color")) mat.SetColor("_Color", new Color(0.85f, 0.88f, 0.95f, 0.75f));
             r.sharedMaterial = mat;
+            r.trailMaterial = mat;
             r.renderMode = ParticleSystemRenderMode.Stretch;
-            r.lengthScale = 9f;
-            r.velocityScale = 0.08f;
+            r.lengthScale = 14f;
+            r.velocityScale = 0.12f;
+            r.sortingFudge = 0f;
+            Debug.Log("SHOTS: rain shader " + (rainShader != null ? rainShader.name : "NONE FOUND")
+                      + " material " + (r.sharedMaterial != null ? r.sharedMaterial.name : "none"));
         }
         Debug.Log("SHOTS: wet night, roads " + roads + " made glossy, rain on");
         return roads;
