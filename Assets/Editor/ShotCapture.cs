@@ -1785,6 +1785,9 @@ public static class ShotCapture
         // same placement lands 0.96 m from the eye at 40 and 0.75 m at 50 - the weapon is about 28 per cent
         // bigger on his phone than in any frame this pass has produced. A still that does not match the
         // phone cannot be used to judge placement.
+        // the wet street, before the first frame of the clip is recorded
+        try { game.CapWetNight(); }
+        catch (System.Exception e) { Debug.LogWarning("SHOTS: wet night failed " + One(e)); }
         int fovWas = Mathf.RoundToInt(FpsSettings.fov);
         FpsSettings.fov = 65f;
         Debug.Log("SHOTS: walk pass at the shipped fov " + FpsSettings.fov.ToString("F0") + " (viewmodel "

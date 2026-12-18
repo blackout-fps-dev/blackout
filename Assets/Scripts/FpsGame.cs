@@ -912,6 +912,63 @@ public partial class FpsGame : MonoBehaviour
     }
 
     public void CapInput(bool on, bool forward, float ads, bool fire) { capInput = on; capForward = forward; capAds = ads; capFire = fire; }
+
+    // A WET STREET, WHICH IS WHAT TURNS A NIGHT SCENE FROM SHAPES INTO A PLACE. Two things do it and they
+    // are one change because neither reads without the other: the ground goes glossy, so every lamp lands
+    // on the road as a stretched highlight, and rain falls through the frame so the gloss has a cause.
+    // It is called by the capture, not by the map: the map does not carry weather yet, and pretending it
+    // does would be a lie in a frame that is meant to be what the game looks like.
+    public int CapWetNight()
+    {
+        int roads = 0;
+        foreach (var r in Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+        {
+            if (r == null || r.sharedMaterial == null) continue;
+            string mn = r.sharedMaterial.name.ToLower();
+            bool isRoad = mn.Contains("asphalt") || mn.Contains("road") || mn.Contains("street")
+                          || mn.Contains("tarmac") || mn.Contains("ground");
+            if (!isRoad) continue;
+            var m = new Material(r.sharedMaterial);
+            if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.82f);
+            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.82f);
+            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0.25f);
+            if (m.HasProperty("_Color")) { var c = m.GetColor("_Color"); m.SetColor("_Color", c * 0.55f); }
+            r.sharedMaterial = m;
+            roads++;
+        }
+        if (rainGo == null)
+        {
+            rainGo = new GameObject("Rain");
+            rainGo.transform.SetParent(cam != null ? cam.transform : transform, false);
+            rainGo.transform.localPosition = new Vector3(0f, 9f, 0f);
+            var ps = rainGo.AddComponent<ParticleSystem>();
+            var main = ps.main;
+            main.startLifetime = 1.1f;
+            main.startSpeed = 0f;
+            main.startSize = new ParticleSystem.MinMaxCurve(0.012f, 0.03f);
+            main.maxParticles = 6000;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            var em = ps.emission;
+            em.rateOverTime = 4200f;
+            var sh = ps.shape;
+            sh.shapeType = ParticleSystemShapeType.Box;
+            sh.scale = new Vector3(26f, 0.2f, 26f);
+            var vel = ps.velocityOverLifetime;
+            vel.enabled = true;
+            vel.space = ParticleSystemSimulationSpace.World;
+            vel.y = new ParticleSystem.MinMaxCurve(-13f, -17f);
+            var r = rainGo.GetComponent<ParticleSystemRenderer>();
+            var mat = new Material(Shader.Find("Particles/Standard Unlit"));
+            mat.SetColor("_Color", new Color(0.78f, 0.82f, 0.9f, 0.5f));
+            r.sharedMaterial = mat;
+            r.renderMode = ParticleSystemRenderMode.Stretch;
+            r.lengthScale = 9f;
+            r.velocityScale = 0.08f;
+        }
+        Debug.Log("SHOTS: wet night, roads " + roads + " made glossy, rain on");
+        return roads;
+    }
+    GameObject rainGo;
     public void CapLook(float yawDeg, float pitchDeg) { yaw = yawDeg; pitch = pitchDeg; }
     bool capGren;
     public void CapGrenade() { capGren = true; }
