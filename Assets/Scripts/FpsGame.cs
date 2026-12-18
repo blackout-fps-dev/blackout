@@ -2063,7 +2063,6 @@ public partial class FpsGame : MonoBehaviour
                     if (cc != null) PlayerBody.CollapseArmsNow(cc.transform, skVm.transform);
                     HLog("SKVM: no second rig attached, the game weapon renderers are off and the body arms are collapsed");
                 }
-                }
             }
         }
         catch (Exception e) { BlackoutDiag.Record("FPArmsRig", e); fpArms = null; }

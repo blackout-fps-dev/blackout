@@ -46,6 +46,14 @@ public class SkFpsViewmodel : MonoBehaviour
     // where the arms ENTER the picture, not where they attach; the joint is about 20 cm below the eye and
     // 10 cm behind it, and the arms then rise into the bottom of the frame from further down.
     public Vector3 ShoulderCentre = new Vector3(0f, -0.22f, -0.10f);
+    // THE PAIR SITS WHERE THE ARMS OF A PERSON ACTUALLY SIT. Measured at 0.207 m from the lens the drawn arms
+    // are 0.451 m tall and 0.879 m wide while a 65 degree lens shows 0.264 m of height at that distance,
+    // so the arm crosses the whole near field and the forearm fills the frame. Nothing is scaled wrongly -
+    // the arms root is 1.167, every ancestor is 1.000, and the centimetre mesh is compensated by the 116.7
+    // on the armature. The fault is distance. This one number pushes the arms and the weapon out together,
+    // so the hands stay on the grips, and at 0.40 m the same arms cover about 60 percent of the frame
+    // height instead of 180. It is applied in exactly two places and the log prints both.
+    public float PairForward = 0.40f;
     // where each elbow is asked to point (right, down, forward), in the camera's frame
     public Vector3 RightElbowHint = new Vector3(0.30f, -0.58f, 0.03f);
     public Vector3 LeftElbowHint = new Vector3(-0.33f, -0.58f, 0.08f);
@@ -361,7 +369,8 @@ public class SkFpsViewmodel : MonoBehaviour
         Vector3 hi = Root.InverseTransformPoint(b.max);
         Vector3 center = (lo + hi) * 0.5f;
         float zMin = Mathf.Min(lo.z, hi.z);
-        Vector3 shift = new Vector3(BoreRight - center.x, -BoreBelowEye - center.y, -StockBehind - zMin);
+        Vector3 shift = new Vector3(BoreRight - center.x, -BoreBelowEye - center.y,
+                                     -StockBehind - zMin + PairForward);
         holder.localPosition += shift;
         Bounds b2 = WorldBounds(Weapon);
         Vector3 lo2 = Root.InverseTransformPoint(b2.min);
@@ -396,7 +405,7 @@ public class SkFpsViewmodel : MonoBehaviour
         if (reach > 1e-4f) armsRoot.localScale *= ArmReach / reach;
         // the pair is placed by the middle of the two shoulders, not by one of them
         Vector3 mid = (upR.position + upL.position) * 0.5f;
-        Vector3 want = cam.transform.TransformPoint(ShoulderCentre);
+        Vector3 want = cam.transform.TransformPoint(ShoulderCentre + Vector3.forward * PairForward);
         armsRoot.position += want - mid;
         float reachNow = Vector3.Distance(upR.position, handR.position);
         Debug.Log("SHOTS: sk vm arms reach " + reach.ToString("F3") + " scaled to " + reachNow.ToString("F3")
