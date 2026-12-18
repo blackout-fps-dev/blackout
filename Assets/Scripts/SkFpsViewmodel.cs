@@ -479,13 +479,16 @@ public class SkFpsViewmodel : MonoBehaviour
     void HideTheOldViewmodel(Camera camera)
     {
         int hidden = 0;
+        string names = "";
         foreach (var r in camera.GetComponentsInChildren<Renderer>(true))
         {
             if (r == null || !r.enabled) continue;
             if (Root != null && r.transform.IsChildOf(Root)) continue;
             r.enabled = false;
             hidden++;
+            if (names.Length < 200) names += r.name + " ";
         }
+        Debug.Log("SHOTS: sk vm hid by name " + names);
         foreach (var vm in camera.GetComponents<AcrViewmodel>()) if (vm != null) vm.enabled = false;
         Debug.Log("SHOTS: sk vm hid " + hidden + " renderers that were not part of the pair");
     }
@@ -549,7 +552,16 @@ public class SkFpsViewmodel : MonoBehaviour
                   + " hold euler " + HoldEuler.ToString("F1") + " stock behind " + StockBehind.ToString("F2")
                   + " bore right " + BoreRight.ToString("F2"));
         int on = 0;
-        foreach (var r in Root.GetComponentsInChildren<Renderer>(true)) if (r.enabled) on++;
+        string mine = "";
+        foreach (var r in Root.GetComponentsInChildren<Renderer>(true))
+        {
+            if (!r.enabled) continue;
+            on++;
+            if (mine.Length < 240)
+                mine += r.name + "(on," + (r is SkinnedMeshRenderer ? "skinned" : "mesh") + ","
+                      + (r.bounds.size.ToString("F2")) + ") ";
+        }
+        Debug.Log("SHOTS: sk vm pair renderers " + mine);
         Debug.Log("SHOTS: sk vm renderers visible " + on);
     }
 
