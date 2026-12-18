@@ -187,19 +187,27 @@ public class SkFpsViewmodel : MonoBehaviour
         // also the only honest way to know which end of the box is the muzzle.
         Transform trigger = FindIn(weapon, "Trigger");
         Transform stock = FindIn(weapon, "Base_stok_details");
+        Debug.Log("SHOTS: sk vm nodes trigger " + (trigger != null ? trigger.localPosition.ToString("F4") : "not found")
+                  + " stock " + (stock != null ? stock.localPosition.ToString("F4") : "not found")
+                  + " axis " + axis + " ext " + ext.ToString("F4"));
         int up = 0;
         for (int i = 1; i < 3; i++) if (i != axis && ext[i] < ext[up]) up = i;
         if (up == axis) up = (axis + 1) % 3;
         Vector3 dir = Vector3.zero; dir[axis] = 1f;
         bool fromNodes = false;
-        if (trigger != null && stock != null)
+        if (trigger != null)
         {
-            // the direction from the stock to the trigger is the direction of the barrel, with the
-            // weapon's own up component projected out so a tilted model cannot tilt the answer
-            Vector3 d = trigger.localPosition - stock.localPosition;
-            Vector3 upLocal = Vector3.zero; upLocal[up] = 1f;
-            d -= Vector3.Project(d, upLocal);
-            if (d.sqrMagnitude > 1e-6f) { dir = d.normalized; fromNodes = true; }
+            // THE TRIGGER SAYS WHICH END IS THE MUZZLE, AND IT DOES NOT NEED THE STOCK TO DO IT. The trigger
+            // sits near the stock end of a rifle, so the barrel runs away from it along the long axis. The
+            // first attempt asked for the stock node as well and gave up when the two positions were nearly
+            // the same point; one node and a fraction along the box is enough.
+            float frac = ext[axis] > 1e-5f ? (trigger.localPosition[axis] - localMin[axis]) / ext[axis] : 0.5f;
+            bool muzzleAtMax = frac < 0.5f;
+            dir = Vector3.zero;
+            dir[axis] = muzzleAtMax ? 1f : -1f;
+            fromNodes = true;
+            Debug.Log("SHOTS: sk vm trigger at " + frac.ToString("F3") + " of the length, muzzle at "
+                      + (muzzleAtMax ? "the max end" : "the min end"));
         }
         // which end is the muzzle, in the weapon's own frame
         Vector3 dirWorld = weapon.TransformDirection(dir);
@@ -214,12 +222,16 @@ public class SkFpsViewmodel : MonoBehaviour
             // weapon's frame.
             Vector3 downLocal = weapon.InverseTransformDirection(-cam.transform.up);
             Grip.gripRight = NodeGrip(weapon, "GripRight", trigger.localPosition + downLocal * 0.045f);
-            Vector3 left = stock.localPosition + dir * (len * 0.70f);
-            left += downLocal * 0.03f;
+            // the support hand goes up the handguard from the trigger, toward the muzzle
+            Vector3 rear = Vector3.zero;
+            for (int i = 0; i < 3; i++) rear[i] = dir[i] > 0f ? localMin[i] : localMax[i];
+            Vector3 left = trigger.localPosition + dir * (len * 0.34f);
+            left += downLocal * 0.035f;
             Grip.gripLeft = NodeGrip(weapon, "GripLeft", left);
             Debug.Log("SHOTS: sk vm grips from the model trigger " + trigger.localPosition.ToString("F3")
                       + " barrel dir " + dir.ToString("F3") + " muzzle forward " + MuzzleForward
-                      + " stock " + stock.localPosition.ToString("F3"));
+                      + " right " + Grip.gripRight.localPosition.ToString("F3")
+                      + " left " + Grip.gripLeft.localPosition.ToString("F3"));
         }
         else
         {
