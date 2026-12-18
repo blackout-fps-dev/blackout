@@ -132,6 +132,18 @@ public class SkFpsViewmodel : MonoBehaviour
         // the arms, beside it under the camera
         var arms = Instantiate(armsPrefab, Root, false);
         arms.name = "Arms";
+        // THE ARMS ARE NOT CULLED FOR BEING OFF SCREEN. A skinned mesh is culled against the bounds it was
+        // imported with, and those bounds belong to the pose the model was exported in, not to the pose the
+        // solve puts it in. With the hands on the grips at residual 0.000 and no arm anywhere in the frame,
+        // a culled renderer is the first thing to rule out, and this rules it out in one line.
+        int skinned = 0;
+        foreach (var r in arms.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+        {
+            if (r == null) continue;
+            r.updateWhenOffscreen = true;
+            skinned++;
+        }
+        Debug.Log("SHOTS: sk vm arms skinned renderers " + skinned + " set to draw when off screen");
         armsRoot = arms.transform;
         armsRoot.localPosition = Vector3.zero;
         armsRoot.localRotation = Quaternion.identity;
