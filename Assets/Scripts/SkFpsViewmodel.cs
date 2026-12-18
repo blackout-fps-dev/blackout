@@ -36,6 +36,8 @@ public class SkFpsViewmodel : MonoBehaviour
     // shoulder to hand on an adult is about 0.62 m. The reach is measured, the root scaled to it, and
     // both numbers are logged so the next frame is checked against a measurement.
     public float ArmReach = 0.62f;
+    // how far the fingers close on the grip, 0 keeps the exported pose, 1 closes them onto the palm
+    public float FingerCurl = 1f;
     // where the right shoulder sits in the camera's own frame (right, down, forward)
     public Vector3 RightShoulder = new Vector3(0.17f, -0.26f, -0.02f);
     // where each elbow is asked to point (right, down, forward), in the camera's frame
@@ -257,6 +259,20 @@ public class SkFpsViewmodel : MonoBehaviour
         Vector3 a = Vector3.zero; a[i] = v; return a;
     }
 
+    Transform[] Fingers(bool right)
+    {
+        var list = new System.Collections.Generic.List<Transform>();
+        string suffix = right ? ".r" : ".l";
+        foreach (var t in armsRoot.GetComponentsInChildren<Transform>(true))
+        {
+            string n = t.name.ToLowerInvariant();
+            if (!n.StartsWith("finger")) continue;
+            if (!n.EndsWith(suffix) && !n.EndsWith(suffix.Replace(".", "_"))) continue;
+            list.Add(t);
+        }
+        return list.ToArray();
+    }
+
     static Transform FindIn(Transform root, string name)
     {
         foreach (var t in root.GetComponentsInChildren<Transform>(true))
@@ -390,6 +406,11 @@ public class SkFpsViewmodel : MonoBehaviour
             solve.weapon = Weapon;
             solve.handOffsetR = HandOffsetR;
             solve.handOffsetL = HandOffsetL;
+            solve.fingersR = Fingers(true);
+            solve.fingersL = Fingers(false);
+            solve.fingerCurl = FingerCurl;
+            Debug.Log("SHOTS: sk vm finger bones R " + (solve.fingersR != null ? solve.fingersR.Length : 0)
+                      + " L " + (solve.fingersL != null ? solve.fingersL.Length : 0));
             // THE CHAIN MATTERS AS MUCH AS THE BONES. Rotating the upper arm only moves the hand if the
             // hand hangs under the forearm, so the parent chain is printed once and the next run can be
             // read instead of argued about.
@@ -592,6 +613,11 @@ public class SkTwoBoneSolve : MonoBehaviour
     public Transform leftRoot, leftMid, leftTip, leftTarget, leftHint;
     public Transform weapon;
     public Vector3 handOffsetR, handOffsetL;
+    // THE FINGERS CLOSE. A wrist at the right place still reads as an open hand in the air, because the
+    // fingers are exactly as they were exported. Each finger bone is turned so it points at the middle of
+    // its own palm, which closes the hand without needing to know which axis this rig bends on.
+    public Transform[] fingersR, fingersL;
+    public float fingerCurl = 1f;
 
     int frames;
 
@@ -600,6 +626,30 @@ public class SkTwoBoneSolve : MonoBehaviour
         frames++;
         Solve(rightIK, rightRoot, rightMid, rightTip, rightTarget, rightHint, frames, "R", handOffsetR);
         Solve(leftIK, leftRoot, leftMid, leftTip, leftTarget, leftHint, frames, "L", handOffsetL);
+        Curl(rightTip, fingersR, frames, "R");
+        Curl(leftTip, fingersL, frames, "L");
+    }
+
+    void Curl(Transform hand, Transform[] fingers, int frame, string side)
+    {
+        if (hand == null || fingers == null || fingers.Length == 0 || fingerCurl <= 0.001f) return;
+        Vector3 palm = hand.position;
+        int n = 0;
+        for (int i = 0; i < fingers.Length; i++) if (fingers[i] != null) { palm += fingers[i].position; n++; }
+        if (n == 0) return;
+        palm /= (n + 1);
+        if (frame == 30) Debug.Log("SHOTS: sk vm curl " + side + " fingers " + n + " palm " + palm.ToString("F3"));
+        for (int i = 0; i < fingers.Length; i++)
+        {
+            Transform f = fingers[i];
+            if (f == null) continue;
+            Vector3 tip = f.childCount > 0 ? f.GetChild(0).position : f.position + f.forward * 0.02f;
+            Vector3 cur = tip - f.position;
+            Vector3 want = palm - f.position;
+            if (cur.sqrMagnitude < 1e-8f || want.sqrMagnitude < 1e-8f) continue;
+            Quaternion turn = Quaternion.FromToRotation(cur, want);
+            f.rotation = Quaternion.Slerp(f.rotation, turn * f.rotation, Mathf.Clamp01(fingerCurl));
+        }
     }
 
     void Solve(TwoBoneIKConstraint ik, Transform a, Transform b, Transform c, Transform t, Transform hint,
