@@ -2066,6 +2066,10 @@ public static class ShotCapture
         if (vm != null)
         {
             Debug.Log("SHOTS: skvm ready " + vm.Ready + " report " + vm.Report);
+            // THE SAME FIVE NUMBERS THE GAME PRINTS, from the capture camera, in the same format, so the two
+            // lines can be read side by side instead of compared through two different pictures.
+            try { vm.FiveNumbers("capture"); }
+            catch (System.Exception e) { Debug.LogWarning("SHOTS: skvm five capture failed " + One(e)); }
             // the numbers the frame is judged by, measured in the frame that is about to be taken
             try { vm.Measure(); } catch (System.Exception e) { Debug.LogWarning("SHOTS: skvm measure failed " + One(e)); }
             Still(cam, 1080, 2400, "Builds/shots/skvm_phone.png");

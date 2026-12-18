@@ -624,12 +624,81 @@ public class SkFpsViewmodel : MonoBehaviour
                       + " x " + F(Mathf.Min(lo.x, hi.x)) + ".." + F(Mathf.Max(lo.x, hi.x))
                       + " root localPos " + (Root != null ? Root.localPosition.ToString("F3") : "none"));
             Debug.Log("SHOTS: sk vm game probe chain " + chain);
+            FiveNumbers("game f" + probeFrames);
             if (handR != null && Grip != null && Grip.gripRight != null)
                 Debug.Log("SHOTS: sk vm game probe hand R residual "
                           + Vector3.Distance(handR.position, Grip.gripRight.position).ToString("F3")
                           + " ikR " + (rightIK != null ? rightIK.weight.ToString("F2") : "none"));
         }
         catch (System.Exception e) { Debug.LogWarning("SHOTS: sk vm game probe failed " + e.Message); }
+    }
+
+    // THE FIVE NUMBERS, MEASURED THE SAME WAY IN BOTH PLACES. Main asked for these side by side: the arms
+    // skinned renderer runtime world bounds, the lossy scale of the arms root, the local scale of every
+    // ancestor,
+    // the field of view and near clip of the camera, and the local pose of the arms root once the pose
+    // is applied.
+    // The same method prints in the game and in the capture pass, so the difference is a diff of two log
+    // lines instead of an argument about which picture looks right. The bind poses and the imported
+    // bounds of the mesh itself
+    // imported bounds come along, because a model authored in centimetres shows up as a bind pose scale
+    // or an imported bound that is a hundred times the skeleton, with every pose number unchanged.
+    public string FiveNumbers(string tag)
+    {
+        var sb = new System.Text.StringBuilder();
+        sb.Append("SHOTS: sk vm five ").Append(tag);
+        if (cam == null) { sb.Append(" NO CAMERA"); Debug.Log(sb.ToString()); return sb.ToString(); }
+        var camT = cam.transform;
+        sb.Append(" fov ").Append(cam.fieldOfView.ToString("F2"))
+          .Append(" near ").Append(cam.nearClipPlane.ToString("F3"))
+          .Append(" far ").Append(cam.farClipPlane.ToString("F1"))
+          .Append(" aspect ").Append(cam.aspect.ToString("F3"))
+          .Append(" camLossy ").Append(camT.lossyScale.ToString("F4"))
+          .Append(" camLocal ").Append(camT.localScale.ToString("F4"))
+          .Append(" camPos ").Append(camT.position.ToString("F3"));
+        Debug.Log(sb.ToString());
+
+        if (armsRoot != null)
+        {
+            Debug.Log("SHOTS: sk vm five " + tag + " armsRoot " + armsRoot.name
+                      + " lossyScale " + armsRoot.lossyScale.ToString("F4")
+                      + " localScale " + armsRoot.localScale.ToString("F4")
+                      + " localPos " + armsRoot.localPosition.ToString("F3")
+                      + " localEuler " + armsRoot.localRotation.eulerAngles.ToString("F2")
+                      + " inCam " + Cam(armsRoot.position)
+                      + " fwdInCam " + Dir(camT.InverseTransformDirection(armsRoot.forward)));
+            string up = "";
+            for (var t = armsRoot.parent; t != null; t = t.parent)
+            {
+                up += " < " + t.name + " ls " + t.localScale.ToString("F4") + " lossy " + t.lossyScale.ToString("F3");
+                if (up.Length > 300) break;
+            }
+            Debug.Log("SHOTS: sk vm five " + tag + " ancestors" + up);
+            foreach (var r in armsRoot.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                var m = r.sharedMesh;
+                string bind = "none";
+                if (m != null && m.bindposes != null && m.bindposes.Length > 0)
+                    bind = m.bindposes.Length + " first " + m.bindposes[0].lossyScale.ToString("F4");
+                Debug.Log("SHOTS: sk vm five " + tag + " skin " + r.name
+                          + " worldBounds " + r.bounds.size.ToString("F4") + " centreInCam " + Cam(r.bounds.center)
+                          + " localBounds " + r.localBounds.size.ToString("F4")
+                          + " meshBounds " + (m != null ? m.bounds.size.ToString("F4") : "none")
+                          + " rootBone " + (r.rootBone != null ? r.rootBone.name + " lossy " + r.rootBone.lossyScale.ToString("F4") : "none")
+                          + " bind " + bind
+                          + " on " + r.enabled + " offscreen " + r.updateWhenOffscreen);
+            }
+        }
+        if (Weapon != null)
+        {
+            Debug.Log("SHOTS: sk vm five " + tag + " weapon " + Weapon.name
+                      + " lossyScale " + Weapon.lossyScale.ToString("F4")
+                      + " localEuler " + Weapon.localRotation.eulerAngles.ToString("F2")
+                      + " fwdInCam " + Dir(camT.InverseTransformDirection(Weapon.forward))
+                      + " holderLocalEuler " + (Weapon.parent != null ? Weapon.parent.localRotation.eulerAngles.ToString("F2") : "none")
+                      + " holderLocalPos " + (Weapon.parent != null ? Weapon.parent.localPosition.ToString("F3") : "none"));
+        }
+        return sb.ToString();
     }
 
     string Cam(Vector3 world)
@@ -639,6 +708,7 @@ public class SkFpsViewmodel : MonoBehaviour
     }
 
     static string F(float v) { return v.ToString("F3"); }
+    static string Dir(Vector3 v) { return "(" + F(v.x) + ", " + F(v.y) + ", " + F(v.z) + ")"; }
 
     Transform FindBone(string name)
     {
