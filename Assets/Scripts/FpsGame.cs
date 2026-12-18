@@ -2065,7 +2065,15 @@ public partial class FpsGame : MonoBehaviour
                     gameWeaponHidden = true;
                     if (cc != null) PlayerBody.CollapseArmsNow(cc.transform, skVm.transform);
                     skVmOwnsFrame = true;
-                    HLog("SKVM: no second rig attached, the game weapon renderers are off and the body arms are collapsed");
+                    // THE GAME WEAPON OBJECT IS SWITCHED OFF WHOLE, NOT JUST ITS RENDERERS. It is rebuilt during
+                    // play - "the game weapon renderers off again" is that rebuild - and every rebuild builds
+                    // parts, a muzzle, a fill light and attachments under it. The pair does not need any of
+                    // that, and while it stayed live the rifle of the pair came back from a frame with a box
+                    // twice as wide as the one it was built with, which is something inside it moving rather
+                    // than the root turning. Its transform is left intact, so the muzzle and the ammo path
+                    // still read a position.
+                    if (weapon != null) weapon.gameObject.SetActive(false);
+                    HLog("SKVM: no second rig attached, the game weapon object is off and the body arms are collapsed");
                 }
 
                 // ONE OWNER, ENFORCED EVERY FRAME. Whatever the branches above built, exactly one of these

@@ -109,6 +109,8 @@ public class SkFpsViewmodel : MonoBehaviour
     Quaternion holdRot = Quaternion.identity;
     Quaternion weaponLocalRot = Quaternion.identity;
     Vector3 BarrelDir = Vector3.forward;
+    Vector3 buildLocalBox;
+    int buildRenderers, buildChildren;
     Transform armsRoot;
     Transform handR, handL;
     TwoBoneIKConstraint rightIK, leftIK;
@@ -152,6 +154,14 @@ public class SkFpsViewmodel : MonoBehaviour
         holdPos = holder.localPosition;
         holdRot = holder.localRotation;
         weaponLocalRot = Weapon.localRotation;
+        // THE RIFLE AS BUILT, RECORDED SO THE GAME CAN BE COMPARED WITH IT LATER. The local box cannot be
+        // changed by any rotation of the root, so if the game shows a different local box then something
+        // inside the rifle moved, and the count says whether something was added to it.
+        buildLocalBox = LocalBounds(Weapon).size;
+        buildRenderers = Weapon.GetComponentsInChildren<Renderer>(true).Length;
+        buildChildren = Weapon.GetComponentsInChildren<Transform>(true).Length;
+        Debug.Log("SHOTS: sk vm rifle as built local " + buildLocalBox.ToString("F3")
+                  + " renderers " + buildRenderers + " transforms " + buildChildren);
 
         // the arms, beside it under the camera
         var arms = Instantiate(armsPrefab, Root, false);
@@ -747,6 +757,12 @@ public class SkFpsViewmodel : MonoBehaviour
                 if (kids.Length > 600) break;
             }
             Debug.Log("SHOTS: sk vm five " + tag + " rifleParts " + kids);
+            Debug.Log("SHOTS: sk vm five " + tag + " rifleVsBuild localWas " + buildLocalBox.ToString("F3")
+                      + " localNow " + lb.size.ToString("F3")
+                      + " renderersWas " + buildRenderers
+                      + " renderersNow " + Weapon.GetComponentsInChildren<Renderer>(true).Length
+                      + " transformsWas " + buildChildren
+                      + " transformsNow " + Weapon.GetComponentsInChildren<Transform>(true).Length);
         }
         return sb.ToString();
     }
