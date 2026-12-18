@@ -481,17 +481,11 @@ public class SkFpsViewmodel : MonoBehaviour
             }
             if (!posedByClip)
                 Debug.Log("SHOTS: sk vm no clip in the asset, the IK solver is built instead");
-            var solve = posedByClip ? null : Root.gameObject.GetComponent<SkTwoBoneSolve>();
-            if (!posedByClip && solve == null) solve = Root.gameObject.AddComponent<SkTwoBoneSolve>();
+            var solve = Root.gameObject.GetComponent<SkTwoBoneSolve>();
+            if (solve == null) solve = Root.gameObject.AddComponent<SkTwoBoneSolve>();
             Debug.Log("SHOTS: sk vm solve component " + (solve != null)
                       + (solve != null ? " enabled " + solve.enabled + " active " + solve.gameObject.activeInHierarchy
                          + " on " + solve.gameObject.name : " NOT ADDED"));
-            if (solve == null)
-            {
-                // posed by the clip: nothing to wire, and the targets stay where the arms' own pose puts them
-                if (wasActive) arms.SetActive(true);
-                return true;
-            }
             solve.rightIK = rightIK;
             solve.leftIK = leftIK;
             solve.rightRoot = upR; solve.rightMid = midR; solve.rightTip = handR;
@@ -503,7 +497,11 @@ public class SkFpsViewmodel : MonoBehaviour
             solve.handOffsetL = HandOffsetL;
             solve.fingersR = Fingers(true);
             solve.fingersL = Fingers(false);
-            solve.fingerCurl = FingerCurl;
+            // THE CLIP POSES THE HANDS, THE SOLVE PLACES THE ARMS. The clip on its own puts the hands closed but
+            // also throws the arms back to the pose the author exported them in, which is nowhere near a weapon
+            // - the side view showed the rifle floating on its own. So the clip supplies the fingers and the
+            // solve supplies the placement, and the finger curl is switched off so the two cannot argue.
+            solve.fingerCurl = posedByClip ? 0f : FingerCurl;
             Debug.Log("SHOTS: sk vm finger bones R " + (solve.fingersR != null ? solve.fingersR.Length : 0)
                       + " L " + (solve.fingersL != null ? solve.fingersL.Length : 0));
             // THE CHAIN MATTERS AS MUCH AS THE BONES. Rotating the upper arm only moves the hand if the
