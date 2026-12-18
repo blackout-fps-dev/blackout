@@ -900,6 +900,7 @@ public class SkTwoBoneSolve : MonoBehaviour
     // its own palm, which closes the hand without needing to know which axis this rig bends on.
     public Transform[] fingersR, fingersL;
     Quaternion[] restFingerR, restFingerL;
+    Quaternion[] restWorldR, restWorldL;
     public float fingerCurl = 1f;
 
     int frames;
@@ -930,12 +931,19 @@ public class SkTwoBoneSolve : MonoBehaviour
         // that grows down the finger, so the proximal segment lays over the grip and the next two close
         // around it. Same pose on frame 1 and frame 600.
         bool first = false;
-        if (restFingerR == null || restFingerR.Length != fingersR.Length) { restFingerR = new Quaternion[fingersR.Length]; first = true; }
-        if (restFingerL == null || restFingerL.Length != fingersL.Length) { restFingerL = new Quaternion[fingersL.Length]; first = true; }
-        Quaternion[] rest = side == "R" ? restFingerR : restFingerL;
+        if (restWorldR == null || restWorldR.Length != fingersR.Length) { restWorldR = new Quaternion[fingersR.Length]; first = true; }
+        if (restWorldL == null || restWorldL.Length != fingersL.Length) { restWorldL = new Quaternion[fingersL.Length]; first = true; }
+        if (restFingerR == null || restFingerR.Length != fingersR.Length) restFingerR = new Quaternion[fingersR.Length];
+        if (restFingerL == null || restFingerL.Length != fingersL.Length) restFingerL = new Quaternion[fingersL.Length];
+        Quaternion[] rest = side == "R" ? restWorldR : restWorldL;
         if (first)
             for (int i = 0; i < fingers.Length; i++)
-                if (fingers[i] != null) rest[i] = fingers[i].localRotation;
+                if (fingers[i] != null) rest[i] = fingers[i].rotation;
+        // THE BEND AXIS IS THE ONE PERPENDICULAR TO THE FINGER AND TO THE PALM. Turning about the bone own
+        // right axis did nothing but twist it, because on this rig that axis runs along the finger - which is
+        // why the fingers stayed splayed. This bends each segment about the axis that actually closes it,
+        // by a fixed angle from the rest pose, growing down the finger so the proximal lays over the grip
+        // and the next two close around it.
         for (int i = 0; i < fingers.Length; i++)
         {
             Transform f = fingers[i];
@@ -943,8 +951,14 @@ public class SkTwoBoneSolve : MonoBehaviour
             int depth = 0;
             for (Transform p2 = f.parent; p2 != null && depth < 3; p2 = p2.parent)
                 for (int k = 0; k < fingers.Length; k++) if (fingers[k] == p2) { depth++; break; }
-            float angle = fingerCurl * (30f + 18f * depth);
-            f.localRotation = rest[i] * Quaternion.AngleAxis(angle, Vector3.right);
+            Vector3 tip = f.childCount > 0 ? f.GetChild(0).position : f.position + f.forward * 0.02f;
+            Vector3 dir = tip - f.position;
+            Vector3 toPalm = palm - f.position;
+            if (dir.sqrMagnitude < 1e-8f || toPalm.sqrMagnitude < 1e-8f) continue;
+            Vector3 axis = Vector3.Cross(dir, toPalm);
+            if (axis.sqrMagnitude < 1e-8f) continue;
+            float angle = fingerCurl * (55f + 12f * depth);
+            f.rotation = Quaternion.AngleAxis(angle, axis.normalized) * restWorld[i];
         }
     }
 
