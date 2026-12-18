@@ -2104,6 +2104,14 @@ public static class ShotCapture
             sideCam.fieldOfView = 50f;
             sideCam.nearClipPlane = 0.01f;
             Still(sideCam, 1080, 1080, "Builds/shots/pair_side.png");
+            // AND THE HANDS CLOSE UP, from the same side, because the question the report has to answer is
+            // whether the fingers curl around the grip and that cannot be read from a frame three metres of
+            // arm away. One still per hand, framed on the grip the hand is supposed to be holding.
+            if (vm.Grip != null && vm.Grip.gripRight != null && vm.Grip.gripLeft != null)
+            {
+                HandShot(cam, vm.Grip.gripRight.position, "Builds/shots/pair_handR.png");
+                HandShot(cam, vm.Grip.gripLeft.position, "Builds/shots/pair_handL.png");
+            }
             // AND THE SAME PAIR TURNED ROUND, so the two pictures settle which end belongs at the camera.
             // The pin that holds the pose is switched off first, or it re-asserts the built rotation every
             // frame and the turned still comes out identical to the one before it - which is what happened
@@ -2117,6 +2125,27 @@ public static class ShotCapture
             Still(cam, 1920, 1080, "Builds/shots/pair_turned_wide.png");
         }
         Debug.Log("SHOTS: pair pass done");
+    }
+
+    // A CLOSE SIDE VIEW OF ONE HAND ON ITS GRIP. The camera sits to the side of the hand and looks at it,
+    // so the fingers are seen across the grip rather than end on.
+    static void HandShot(Camera cam, Vector3 target, string path)
+    {
+        try
+        {
+            var go = new GameObject("PairHandCam");
+            go.transform.position = target + cam.transform.right * 0.40f + cam.transform.up * 0.04f
+                                    - cam.transform.forward * 0.05f;
+            go.transform.LookAt(target);
+            var hc = go.AddComponent<Camera>();
+            hc.clearFlags = CameraClearFlags.SolidColor;
+            hc.backgroundColor = new Color(0.22f, 0.22f, 0.24f);
+            hc.fieldOfView = 32f;
+            hc.nearClipPlane = 0.01f;
+            hc.farClipPlane = 20f;
+            Still(hc, 1080, 1080, path);
+        }
+        catch (System.Exception e) { Debug.LogWarning("SHOTS: pair hand shot failed " + One(e)); }
     }
 
     static IEnumerator SkVmPass()

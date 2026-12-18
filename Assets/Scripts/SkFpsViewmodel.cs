@@ -899,6 +899,7 @@ public class SkTwoBoneSolve : MonoBehaviour
     // fingers are exactly as they were exported. Each finger bone is turned so it points at the middle of
     // its own palm, which closes the hand without needing to know which axis this rig bends on.
     public Transform[] fingersR, fingersL;
+    Quaternion[] restFingerR, restFingerL;
     public float fingerCurl = 1f;
 
     int frames;
@@ -921,16 +922,29 @@ public class SkTwoBoneSolve : MonoBehaviour
         if (n == 0) return;
         palm /= (n + 1);
         if (frame == 30) Debug.Log("SHOTS: sk vm curl " + side + " fingers " + n + " palm " + palm.ToString("F3"));
+        // THE FINGERS CLOSE AROUND THE GRIP, THEY DO NOT POINT AT THE PALM. The first version turned each
+        // finger so it aimed at the middle of the palm, which reads as a claw: every finger straight and
+        // splayed, none of them wrapped. It also applied the turn to the finger CURRENT rotation every
+        // frame, so the pose depended on how many frames had passed. This one bends each finger about the
+        // bone own bend axis, from the rest rotation captured once after the hand is posed, by an angle
+        // that grows down the finger, so the proximal segment lays over the grip and the next two close
+        // around it. Same pose on frame 1 and frame 600.
+        bool first = false;
+        if (restFingerR == null || restFingerR.Length != fingersR.Length) { restFingerR = new Quaternion[fingersR.Length]; first = true; }
+        if (restFingerL == null || restFingerL.Length != fingersL.Length) { restFingerL = new Quaternion[fingersL.Length]; first = true; }
+        Quaternion[] rest = side == "R" ? restFingerR : restFingerL;
+        if (first)
+            for (int i = 0; i < fingers.Length; i++)
+                if (fingers[i] != null) rest[i] = fingers[i].localRotation;
         for (int i = 0; i < fingers.Length; i++)
         {
             Transform f = fingers[i];
             if (f == null) continue;
-            Vector3 tip = f.childCount > 0 ? f.GetChild(0).position : f.position + f.forward * 0.02f;
-            Vector3 cur = tip - f.position;
-            Vector3 want = palm - f.position;
-            if (cur.sqrMagnitude < 1e-8f || want.sqrMagnitude < 1e-8f) continue;
-            Quaternion turn = Quaternion.FromToRotation(cur, want);
-            f.rotation = Quaternion.Slerp(f.rotation, turn * f.rotation, Mathf.Clamp01(fingerCurl));
+            int depth = 0;
+            for (Transform p2 = f.parent; p2 != null && depth < 3; p2 = p2.parent)
+                for (int k = 0; k < fingers.Length; k++) if (fingers[k] == p2) { depth++; break; }
+            float angle = fingerCurl * (30f + 18f * depth);
+            f.localRotation = rest[i] * Quaternion.AngleAxis(angle, Vector3.right);
         }
     }
 
