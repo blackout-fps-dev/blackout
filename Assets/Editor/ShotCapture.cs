@@ -2156,6 +2156,19 @@ public static class ShotCapture
             sideCam.fieldOfView = 50f;
             sideCam.nearClipPlane = 0.01f;
             Still(sideCam, 1080, 1080, "Builds/shots/pair_side.png");
+            // AND THE OTHER SIDE, because the one question a single side view cannot answer is whether the
+            // mesh is mirrored: an AK ejects and charges on its RIGHT, so the right side must show the port
+            // and the lever and the left side must not. Two pictures, same distance, and the mirroring is
+            // either there or it is not.
+            var sideGoL = new GameObject("PairSideCamL");
+            sideGoL.transform.position = cam.transform.position - cam.transform.right * 1.15f - cam.transform.up * 0.12f;
+            sideGoL.transform.LookAt(vm.Weapon.position);
+            var sideCamL = sideGoL.AddComponent<Camera>();
+            sideCamL.clearFlags = CameraClearFlags.SolidColor;
+            sideCamL.backgroundColor = cam.backgroundColor;
+            sideCamL.fieldOfView = 50f;
+            sideCamL.nearClipPlane = 0.01f;
+            Still(sideCamL, 1080, 1080, "Builds/shots/pair_side_left.png");
             // AND THE HANDS CLOSE UP, from the same side, because the question the report has to answer is
             // whether the fingers curl around the grip and that cannot be read from a frame three metres of
             // arm away. One still per hand, framed on the grip the hand is supposed to be holding.
