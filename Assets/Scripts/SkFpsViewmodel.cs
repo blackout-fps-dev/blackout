@@ -500,19 +500,19 @@ public class SkFpsViewmodel : MonoBehaviour
         // cannot flatter a weapon that is off the side of the real frame.
         float halfV = cam.fieldOfView * 0.5f * Mathf.Deg2Rad;
         float halfH = Mathf.Atan(Mathf.Tan(halfV) * (9f / 16f));
-        float lo = 999f, hi = -999f;
+        float angMin = 999f, angMax = -999f;
         for (int i = 0; i < 8; i++)
         {
-            Vector3 c = new Vector3((i & 1) == 0 ? b.min.x : b.max.x,
-                                    (i & 2) == 0 ? b.min.y : b.max.y,
-                                    (i & 4) == 0 ? b.min.z : b.max.z);
-            Vector3 p = camT.InverseTransformPoint(c);
+            Vector3 corner = new Vector3((i & 1) == 0 ? b.min.x : b.max.x,
+                                         (i & 2) == 0 ? b.min.y : b.max.y,
+                                         (i & 4) == 0 ? b.min.z : b.max.z);
+            Vector3 p = camT.InverseTransformPoint(corner);
             if (p.z <= 0.01f) continue;
             float a = Mathf.Atan2(p.x, p.z);
-            lo = Mathf.Min(lo, a); hi = Mathf.Max(hi, a);
+            angMin = Mathf.Min(angMin, a); angMax = Mathf.Max(angMax, a);
         }
-        if (hi > lo)
-            Debug.Log("SHOTS: sk vm rifle spans " + F((hi - lo) / (2f * halfH) * 100f)
+        if (angMax > angMin)
+            Debug.Log("SHOTS: sk vm rifle spans " + F((angMax - angMin) / (2f * halfH) * 100f)
                       + " percent of a 9:16 frame width (half angle " + F(halfH * Mathf.Rad2Deg) + " deg)");
 
         if (handR != null && Grip != null && Grip.gripRight != null)
