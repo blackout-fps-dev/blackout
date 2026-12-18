@@ -229,13 +229,28 @@ public static class MetroMap
             r.sharedMaterial = d.m;
             g.isStatic = true;
             // THE COLOUR EACH CHUNK IS ACTUALLY DRAWN WITH. Every surface in this map ends up as one of
-            // these, so this list is the map's whole palette: the key, the colour the material carries, and
+            // these, so this list is the whole palette of the map: the key, the colour the material carries, and
             // whether it is wearing a texture. If the tints are arriving, the colours here will be the ones
             // the map authored. If every line is white or grey, the tint is lost before the draw.
             var mm = d.m;
+            // THE TEXTURE MEAN, BECAUSE A TINT MULTIPLIES. A saturated blue multiplied into a dark concrete
+            // sheet comes out near grey, and no amount of tint measurement shows that - so the sheet is
+            // sampled here and printed beside the tint. Readable only on a texture the build kept readable,
+            // which is why the catch is a word rather than a crash.
+            string tmean = "no texture";
+            if (mm != null && mm.mainTexture is Texture2D t2 && t2.isReadable)
+            {
+                float acc = 0f; int n2 = 0;
+                for (int yy = 0; yy < t2.height; yy += Mathf.Max(1, t2.height / 16))
+                    for (int xx = 0; xx < t2.width; xx += Mathf.Max(1, t2.width / 16))
+                    { var cc = t2.GetPixel(xx, yy); acc += (cc.r + cc.g + cc.b) / 3f; n2++; }
+                tmean = (n2 > 0 ? (acc / n2).ToString("F3") : "unreadable");
+            }
             Debug.Log("SHOTS: metro chunk " + kv.Key + " verts " + d.v.Count
                       + " colour " + (mm != null ? mm.color.ToString("F3") : "no material")
                       + " texture " + (mm != null && mm.mainTexture != null ? mm.mainTexture.name : "none")
+                      + " texmean " + tmean
+                      + " staticBatched " + g.isStatic
                       + " shader " + (mm != null && mm.shader != null ? mm.shader.name : "none"));
         }
         md.Clear();
