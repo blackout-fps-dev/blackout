@@ -33,6 +33,15 @@ public class SkTwoBoneSolve : MonoBehaviour
         if (frames < 3) Debug.Log("SHOTS: sk vm solve alive frame " + frames + " on " + gameObject.name
                                   + " active " + gameObject.activeInHierarchy + " enabled " + enabled);
         frames++;
+        Pose();
+    }
+
+    // THE POSE, CALLABLE ON DEMAND. In batchmode the player loop runs a handful of frames while an editor
+    // coroutine yields, so a capture that waits "ninety frames" can leave this component on its third tick
+    // and shoot the untouched export pose. The pass calls this directly before every still, so the pose in
+    // the picture is the pose the code computes, whatever the frame rate is doing.
+    public void Pose()
+    {
         Solve(rightIK, rightRoot, rightMid, rightTip, rightTarget, rightHint, frames, "R", handOffsetR);
         Solve(leftIK, leftRoot, leftMid, leftTip, leftTarget, leftHint, frames, "L", handOffsetL);
         Curl(rightTip, fingersR, frames, "R");

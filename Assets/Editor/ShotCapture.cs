@@ -2101,6 +2101,14 @@ public static class ShotCapture
 
         if (vm != null && vm.Weapon != null)
         {
+            // the pose is computed here, not left to the frame loop: in batchmode the loop barely ticks
+            var solver = vm.Root != null ? vm.Root.GetComponent<SkTwoBoneSolve>() : null;
+            if (solver != null)
+            {
+                for (int i = 0; i < 3; i++) { solver.Pose(); }
+                Debug.Log("SHOTS: pair pose forced " + (solver != null));
+            }
+            else Debug.LogWarning("SHOTS: pair no solver on the root");
             Debug.Log("SHOTS: pair as built weapon fwd in cam "
                       + (cam.transform.InverseTransformDirection(vm.Weapon.forward)).ToString("F3"));
             Still(cam, 1080, 2400, "Builds/shots/pair_phone.png");
