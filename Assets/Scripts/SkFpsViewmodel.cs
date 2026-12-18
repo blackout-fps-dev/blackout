@@ -56,10 +56,15 @@ public class SkFpsViewmodel : MonoBehaviour
     // goes forward, which is fine in a narrow portrait frame and puts the barrel across the corner in a
     // wide one. Main read that difference as a placement problem, and the honest fix is to make the barrel
     // come back toward the centre as it goes forward, so the same placement reads in both frames.
+    // THE HOLD IS NOW SET FOR A TRUE 9:16 FRAME. Until this run every still was the game projection
+    // squeezed into the file shape, so the weapon looked reasonable in a picture that was not the phone
+    // frame. At the real portrait aspect a 65 degree vertical field of view leaves about 30 degrees
+    // across, and the weapon that filled a sixth of the distorted frame fills most of the honest one. It
+    // is pushed forward so the whole rifle sits in front of the lens instead of beside it.
     public Vector3 HoldEuler = new Vector3(-4f, 7f, 7f);
-    public float StockBehind = 0.09f;   // how far behind the camera plane the stock sits
-    public float BoreBelowEye = 0.17f;  // how far below the camera axis the bore line sits
-    public float BoreRight = 0.055f;    // how far right of the camera axis the weapon sits
+    public float StockBehind = -0.12f;  // how far behind the camera plane the stock sits (negative: in front)
+    public float BoreBelowEye = 0.20f;  // how far below the camera axis the bore line sits
+    public float BoreRight = 0.09f;     // how far right of the camera axis the weapon sits
 
     // THE HAND'S OWN ORIENTATION. A bone at the right place with its exported rotation still reads as a
     // floating open hand, so the hand bone is turned to the weapon's own frame plus a per-side offset.
@@ -488,6 +493,27 @@ public class SkFpsViewmodel : MonoBehaviour
             xmax = Mathf.Max(xmax, v.x);
         }
         Debug.Log("SHOTS: sk vm rifle on screen " + F(xmin) + ".." + F(xmax) + " of the frame width");
+
+        // THE HONEST WIDTH, IN THE FRAME THE PHONE ACTUALLY SHOWS. The viewport fraction above is measured
+        // at the game aspect; the still is 9:16. The horizontal half angle for that shape is computed here
+        // from the field of view, and the weapon is reported as a share of that width, so the number
+        // cannot flatter a weapon that is off the side of the real frame.
+        float halfV = cam.fieldOfView * 0.5f * Mathf.Deg2Rad;
+        float halfH = Mathf.Atan(Mathf.Tan(halfV) * (9f / 16f));
+        float lo = 999f, hi = -999f;
+        for (int i = 0; i < 8; i++)
+        {
+            Vector3 c = new Vector3((i & 1) == 0 ? b.min.x : b.max.x,
+                                    (i & 2) == 0 ? b.min.y : b.max.y,
+                                    (i & 4) == 0 ? b.min.z : b.max.z);
+            Vector3 p = camT.InverseTransformPoint(c);
+            if (p.z <= 0.01f) continue;
+            float a = Mathf.Atan2(p.x, p.z);
+            lo = Mathf.Min(lo, a); hi = Mathf.Max(hi, a);
+        }
+        if (hi > lo)
+            Debug.Log("SHOTS: sk vm rifle spans " + F((hi - lo) / (2f * halfH) * 100f)
+                      + " percent of a 9:16 frame width (half angle " + F(halfH * Mathf.Rad2Deg) + " deg)");
 
         if (handR != null && Grip != null && Grip.gripRight != null)
             Debug.Log("SHOTS: sk vm hand R " + Cam(handR.position) + " grip R " + Cam(Grip.gripRight.position)
