@@ -2177,6 +2177,37 @@ public static class ShotCapture
                 HandShot(cam, vm.Grip.gripRight.position, "Builds/shots/pair_handR.png");
                 HandShot(cam, vm.Grip.gripLeft.position, "Builds/shots/pair_handL.png");
             }
+            // MARKED ENDS. Reading a silhouette has now been wrong three times in one day, so the ends get
+            // labelled: a red ball on the muzzle end and a blue ball on the stock end, placed from the same
+            // barrel direction the grips are placed from. After this a frame cannot be misread - if the red
+            // ball is nearer the arms than the blue one, the rifle is pointing at the shooter, and there is
+            // nothing left to interpret.
+            var markRed = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            var markBlue = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            markRed.transform.SetParent(vm.Weapon, false);
+            markBlue.transform.SetParent(vm.Weapon, false);
+            var b = new Bounds(vm.Weapon.position, Vector3.zero);
+            foreach (var r in vm.Weapon.GetComponentsInChildren<Renderer>(true))
+                if (r.enabled && r.gameObject != markRed && r.gameObject != markBlue) b.Encapsulate(r.bounds);
+            Vector3 axisW = vm.Weapon.TransformDirection(vm.BarrelDir).normalized;
+            float half = Vector3.Dot(b.extents, new Vector3(Mathf.Abs(axisW.x), Mathf.Abs(axisW.y), Mathf.Abs(axisW.z)));
+            markRed.transform.position = b.center + axisW * half;
+            markBlue.transform.position = b.center - axisW * half;
+            markRed.transform.localScale = Vector3.one * 0.035f;
+            markBlue.transform.localScale = Vector3.one * 0.035f;
+            var mr = markRed.GetComponent<Renderer>(); var mb = markBlue.GetComponent<Renderer>();
+            var shR = new Material(Shader.Find("Unlit/Color")); shR.color = Color.red; mr.sharedMaterial = shR;
+            var shB = new Material(Shader.Find("Unlit/Color")); shB.color = Color.blue; mb.sharedMaterial = shB;
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            mb.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            Debug.Log("SHOTS: pair marked muzzle red at " + cam.transform.InverseTransformPoint(markRed.transform.position).ToString("F3")
+                      + " stock blue at " + cam.transform.InverseTransformPoint(markBlue.transform.position).ToString("F3")
+                      + " barrel dir " + vm.BarrelDir.ToString("F3"));
+            foreach (var f in Frames(2)) yield return null;
+            Still(sideCam, 1080, 1080, "Builds/shots/pair_marked_side.png");
+            Still(cam, 1080, 2400, "Builds/shots/pair_marked_phone.png");
+            markRed.SetActive(false);
+            markBlue.SetActive(false);
             // AND THE SAME PAIR TURNED ROUND, so the two pictures settle which end belongs at the camera.
             // The pin that holds the pose is switched off first, or it re-asserts the built rotation every
             // frame and the turned still comes out identical to the one before it - which is what happened
