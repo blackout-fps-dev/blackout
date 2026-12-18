@@ -69,6 +69,8 @@ public class SkFpsViewmodel : MonoBehaviour
     public bool Ready { get; private set; }
 
     Camera cam;
+    public bool MuzzleForward { get; private set; } = true;
+    Vector3 BarrelDir = Vector3.forward;
     Transform armsRoot;
     Transform handR, handL;
     TwoBoneIKConstraint rightIK, leftIK;
@@ -100,6 +102,14 @@ public class SkFpsViewmodel : MonoBehaviour
         Weapon = rifle.transform;
         FitAndOrient(Weapon, RifleLength);
         BuildGrips(Weapon);
+        // THE MUZZLE GOES DOWN THE CAMERA, NOT THE STOCK. The fit aligns the longest axis, and the box
+        // cannot say which end is which; the stock node can. If the model came in backwards the weapon is
+        // turned round here, once, and the log says which happened.
+        if (!MuzzleForward)
+        {
+            Weapon.rotation = Quaternion.AngleAxis(180f, cam.transform.up) * Weapon.rotation;
+            Debug.Log("SHOTS: sk vm rifle was backwards, turned round to put the muzzle forward");
+        }
         PlaceInView(holder);
 
         // the arms, beside it under the camera
@@ -170,8 +180,53 @@ public class SkFpsViewmodel : MonoBehaviour
 
         Grip = weapon.GetComponent<WeaponGrip>();
         if (Grip == null) Grip = weapon.gameObject.AddComponent<WeaponGrip>();
-        Grip.gripRight = GripPoint(weapon, "GripRight", axis, localMin, ext, len, RightGripFromRear);
-        Grip.gripLeft = GripPoint(weapon, "GripLeft", axis, localMin, ext, len, LeftGripFromRear);
+
+        // THE FILE NAMES ITS OWN PARTS, SO THE GRIPS COME FROM THE MODEL. The last log printed the AKM
+        // children: Base_body, Base_stok_details, Bolt, Fire switch, Trigger. A trigger node is the exact
+        // place a trigger hand belongs, and the stock node gives the direction the barrel runs, which is
+        // also the only honest way to know which end of the box is the muzzle.
+        Transform trigger = FindIn(weapon, "Trigger");
+        Transform stock = FindIn(weapon, "Base_stok_details");
+        int up = 0;
+        for (int i = 1; i < 3; i++) if (i != axis && ext[i] < ext[up]) up = i;
+        if (up == axis) up = (axis + 1) % 3;
+        Vector3 dir = Vector3.zero; dir[axis] = 1f;
+        bool fromNodes = false;
+        if (trigger != null && stock != null)
+        {
+            // the direction from the stock to the trigger is the direction of the barrel, with the
+            // weapon's own up component projected out so a tilted model cannot tilt the answer
+            Vector3 d = trigger.localPosition - stock.localPosition;
+            Vector3 upLocal = Vector3.zero; upLocal[up] = 1f;
+            d -= Vector3.Project(d, upLocal);
+            if (d.sqrMagnitude > 1e-6f) { dir = d.normalized; fromNodes = true; }
+        }
+        // which end is the muzzle, in the weapon's own frame
+        Vector3 dirWorld = weapon.TransformDirection(dir);
+        MuzzleForward = Vector3.Dot(dirWorld, cam.transform.forward) >= 0f;
+        if (!MuzzleForward) { dir = -dir; dirWorld = -dirWorld; }
+        BarrelDir = dir;
+
+        if (fromNodes)
+        {
+            // DOWN IS DOWN ON SCREEN. The weapon's local axes are the model author's, so the few centimetres
+            // that put the hand under the trigger are taken from the camera's own down, brought into the
+            // weapon's frame.
+            Vector3 downLocal = weapon.InverseTransformDirection(-cam.transform.up);
+            Grip.gripRight = NodeGrip(weapon, "GripRight", trigger.localPosition + downLocal * 0.045f);
+            Vector3 left = stock.localPosition + dir * (len * 0.70f);
+            left += downLocal * 0.03f;
+            Grip.gripLeft = NodeGrip(weapon, "GripLeft", left);
+            Debug.Log("SHOTS: sk vm grips from the model trigger " + trigger.localPosition.ToString("F3")
+                      + " barrel dir " + dir.ToString("F3") + " muzzle forward " + MuzzleForward
+                      + " stock " + stock.localPosition.ToString("F3"));
+        }
+        else
+        {
+            Grip.gripRight = GripPoint(weapon, "GripRight", axis, localMin, ext, len, RightGripFromRear);
+            Grip.gripLeft = GripPoint(weapon, "GripLeft", axis, localMin, ext, len, LeftGripFromRear);
+            Debug.Log("SHOTS: sk vm grips from the box, no Trigger or stock node found");
+        }
         Grip.gripPose = 0;
         // IF THE FILE CARRIES A GRIP OR MAGAZINE NODE, IT BEATS ANY MEASUREMENT. The names are printed so
         // the next run can use one instead of a fraction of a box.
@@ -179,6 +234,27 @@ public class SkFpsViewmodel : MonoBehaviour
         foreach (var t in weapon.GetComponentsInChildren<Transform>(true))
             if (t != weapon && names.Length < 220) names += t.name + " ";
         Debug.Log("SHOTS: sk vm akm children " + names);
+    }
+
+    static Vector3 LocalAxis(int i, float v)
+    {
+        Vector3 a = Vector3.zero; a[i] = v; return a;
+    }
+
+    static Transform FindIn(Transform root, string name)
+    {
+        foreach (var t in root.GetComponentsInChildren<Transform>(true))
+            if (t != root && t.name.ToLowerInvariant() == name.ToLowerInvariant()) return t;
+        return null;
+    }
+
+    Transform NodeGrip(Transform weapon, string name, Vector3 localPos)
+    {
+        var t = new GameObject(name).transform;
+        t.SetParent(weapon, false);
+        t.localPosition = localPos;
+        t.localRotation = Quaternion.identity;
+        return t;
     }
 
     Transform GripPoint(Transform weapon, string name, int axis, Vector3 localMin, Vector3 ext, float len, float fromRear)
