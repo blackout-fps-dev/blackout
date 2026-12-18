@@ -360,21 +360,6 @@ public class SkFpsViewmodel : MonoBehaviour
             foreach (var r in rends) lb.Encapsulate(weapon.InverseTransformPoint(r.bounds.center));
             Debug.Log("SHOTS: sk vm part " + t.name + " centre in weapon " + lb.center.ToString("F3"));
         }
-        Vector3 axisL = Vector3.zero;
-        for (int i = 0; i < 3; i++) if (Mathf.Abs(BarrelDir[i]) > 0.5f) axisL[i] = 1f;
-        float stockEnd = float.NaN;
-        foreach (var t in weapon.GetComponentsInChildren<Transform>(true))
-        {
-            if (t == weapon || t.name.ToLower().IndexOf("stok") < 0) continue;
-            var rends = t.GetComponentsInChildren<Renderer>(true);
-            if (rends.Length == 0) continue;
-            Vector3 c = Vector3.zero;
-            foreach (var r in rends) c += weapon.InverseTransformPoint(r.bounds.center);
-            c /= rends.Length;
-            stockEnd = Vector3.Dot(c, axisL);
-        }
-        Debug.Log("SHOTS: sk vm stock mesh along the barrel axis " + stockEnd.ToString("F3")
-                  + " (the muzzle end is " + (Vector3.Dot(BarrelDir, axisL) > 0f ? "positive" : "negative") + ")");
     }
 
     static Vector3 LocalAxis(int i, float v)
