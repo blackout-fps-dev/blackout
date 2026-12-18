@@ -2112,22 +2112,18 @@ public static class ShotCapture
             // THE POSE MAY ALREADY EXIST IN THE ASSET. This arms model ships with an animation take; if that
             // take holds the hands on a weapon, then the grip does not need to be solved at all, it needs to
             // be played. The clips are sampled straight onto the hierarchy, no controller needed, and a still
-            // is taken of each so the answer is a picture.
-            try
+            // is taken of each so the answer is a picture. No try block anywhere near a yield: an iterator
+            // cannot yield inside a try that has a catch, which stopped two runs compiling today.
+            var clips = Resources.LoadAll<AnimationClip>("Sketchfab/AkmViewmodel/arms");
+            string clipNames = "";
+            foreach (var c in clips) clipNames += c.name + " ";
+            Debug.Log("SHOTS: pair arms clips " + clips.Length + " :: " + clipNames);
+            for (int ci = 0; ci < clips.Length && ci < 4; ci++)
             {
-                var clips = Resources.LoadAll<AnimationClip>("Sketchfab/AkmViewmodel/arms");
-                string names = "";
-                foreach (var c in clips) names += c.name + " ";
-                Debug.Log("SHOTS: pair arms clips " + clips.Length + " :: " + names);
-                for (int ci = 0; ci < clips.Length && ci < 4; ci++)
-                {
-                    try { clips[ci].SampleAnimation(vm.Root.GetChild(0).gameObject, 0f); }
-                    catch (System.Exception ce) { Debug.LogWarning("SHOTS: pair clip sample failed " + ce.Message); }
-                    foreach (var f in Frames(2)) yield return null;
-                    Still(cam, 1080, 2400, "Builds/shots/pair_clip" + ci + ".png");
-                }
+                clips[ci].SampleAnimation(vm.Root.GetChild(0).gameObject, 0f);
+                foreach (var f in Frames(2)) yield return null;
+                Still(cam, 1080, 2400, "Builds/shots/pair_clip" + ci + ".png");
             }
-            catch (System.Exception e) { Debug.LogWarning("SHOTS: pair clips failed " + One(e)); }
             Debug.Log("SHOTS: pair as built weapon fwd in cam "
                       + (cam.transform.InverseTransformDirection(vm.Weapon.forward)).ToString("F3"));
             Still(cam, 1080, 2400, "Builds/shots/pair_phone.png");
