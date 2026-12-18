@@ -186,7 +186,27 @@ public partial class FpsGame
             if (skyRefresh <= 0f) { ApplySky(); skyRefresh = 0.5f; }
         }
         TickFlash();
+        // THE NIGHT LIFT, APPLIED AFTER EVERYTHING ELSE HAS HAD ITS SAY. The atmosphere preset is the last
+        // writer of the ambient and the sun, so raising the numbers in BuildLighting changed nothing at all -
+        // run 175 came back pixel for pixel identical to run 174, which is how this was found rather than
+        // guessed. This runs on the fifth frame, after the preset has applied, multiplies whatever is
+        // actually in RenderSettings, and happens once.
+        if (!nightLiftDone && Time.frameCount > 4)
+        {
+            nightLiftDone = true;
+            RenderSettings.ambientSkyColor *= NightLift;
+            RenderSettings.ambientEquatorColor *= NightLift;
+            RenderSettings.ambientGroundColor *= NightLift;
+            if (sunLight != null) sunLight.intensity *= NightLift;
+            Debug.Log("SHOTS: night lift " + NightLift.ToString("F2") + " applied after the preset, sky ambient now "
+                      + RenderSettings.ambientSkyColor.ToString("F3") + " sun "
+                      + (sunLight != null ? sunLight.intensity.ToString("F2") : "none"));
+        }
     }
+
+    // one number, applied once, after the preset: 1 leaves the frame exactly as it was
+    public static float NightLift = 2.0f;
+    bool nightLiftDone;
 
     // For a menu row or a cinematic: set the hour outright. With the preset owning the sky this moves
     // a number nothing reads, so it says so once instead of looking like it worked.
