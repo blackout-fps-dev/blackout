@@ -1802,7 +1802,13 @@ public static class ShotCapture
         Still(cam, 1920, 1080, "Builds/shots/grade_off.png");
         MetroGrade.SetGrade(0.35f, -2f);
         Still(cam, 1920, 1080, "Builds/shots/grade_lean.png");
-        Debug.Log("SHOTS: grade frames written asis off lean");
+        // AND THE WHOLE POST STACK OFF, because the map carries real tints at draw time and none of them
+        // reach the frame. If colour appears here, post is eating it. If it does not, the colour never
+        // reaches the pixel and the fault is in the material or the light.
+        MetroGrade.SetPost(false);
+        Still(cam, 1920, 1080, "Builds/shots/post_off.png");
+        MetroGrade.SetPost(true);
+        Debug.Log("SHOTS: grade frames written asis off lean postoff");
         // the wet street, before the first frame of the clip is recorded
         try { game.CapWetNight(); }
         catch (System.Exception e) { Debug.LogWarning("SHOTS: wet night failed " + One(e)); }

@@ -30,6 +30,7 @@ public static class MetroGrade
 
 #if UNITY_POST_PROCESSING_STACK_V2
     static PostProcessVolume vol;
+    static PostProcessLayer layer;
     static PostProcessProfile profile;
     static ColorGrading cg;
     static Bloom bloom;
@@ -227,7 +228,7 @@ public static class MetroGrade
 #if UNITY_POST_PROCESSING_STACK_V2
     static void BuildStack(GameObject camGo)
     {
-        var layer = camGo.GetComponent<PostProcessLayer>();
+        layer = camGo.GetComponent<PostProcessLayer>();
         if (layer == null) layer = camGo.AddComponent<PostProcessLayer>();
         layer.volumeTrigger = camGo.transform;
         layer.volumeLayer = ~0;
@@ -344,6 +345,17 @@ public static class MetroGrade
     // are shot from the same camera: the grade as it is, the LUT off entirely, and the same warm lean at a
     // third of its strength so the mood survives and the hue survives with it. Nothing is deleted: this
     // takes a contribution and a saturation, and the look stays a setting.
+    // THE WHOLE POST STACK, OFF FOR ONE FRAME. The map carries real tints - a third of its vertices are
+    // strongly coloured at draw time - and the frame shows none of them, so the question is whether the
+    // post stack is eating the colour or whether the colour never reaches the pixel. This switches the
+    // whole layer off rather than the LUT, which is the only way to tell those two apart.
+    public static void SetPost(bool on)
+    {
+        if (layer == null) { Report = "post toggle: no layer"; return; }
+        layer.enabled = on;
+        LutNote = "post " + (on ? "on" : "off");
+    }
+
     public static void SetGrade(float lutContribution, float saturation)
     {
         if (cg == null) { Report = "grade override: no ColorGrading"; return; }
@@ -370,5 +382,6 @@ public static class MetroGrade
     // NO POST STACK, NO GRADE TO OVERRIDE. The capture calls this either way, so the stub keeps it
     // compiling on a build without the package instead of taking the whole capture down with it.
     public static void SetGrade(float lutContribution, float saturation) { }
+    public static void SetPost(bool on) { }
 #endif
 }
