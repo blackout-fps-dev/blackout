@@ -1930,7 +1930,30 @@ public partial class FpsGame : MonoBehaviour
                 // the branch below and nothing changes.
                 // THE ACR IS THE VIEWMODEL. It is tried first and the other two are only fallbacks, so a
                 // build without the model in Resources behaves exactly as it did before.
-                var acrPrefab = AcrViewmodel.LoadPrefab();
+                // THE SKETCHFAB PAIR IS THE VIEWMODEL WHEN THE BUILD HAS IT, AND THE OLD ONE IS NOT BUILT AT
+                // ALL. Until this line the game never created SkFpsViewmodel - only the capture pass did -
+                // so every normal frame, and every frame the story branch films, drew the old ACR path. The
+                // pair is two CC-BY files, the arms and the AKM, and its build either succeeds and reports
+                // its own numbers or fails and falls back, so a build without them behaves as before.
+                SkFpsViewmodel skVm = null;
+                if (Resources.Load<GameObject>("Sketchfab/AkmViewmodel/arms") != null
+                    && Resources.Load<GameObject>("Sketchfab/AkmViewmodel/akm_rifle") != null)
+                {
+                    var vmCam = cam.GetComponent<Camera>();
+                    skVm = cam.gameObject.GetComponent<SkFpsViewmodel>();
+                    if (skVm == null) skVm = cam.gameObject.AddComponent<SkFpsViewmodel>();
+                    bool skOk = false;
+                    try { skOk = skVm.Build(vmCam); }
+                    catch (System.Exception e) { HLog("SKVM: build threw " + e.Message); }
+                    if (!skOk)
+                    {
+                        HLog("SKVM: build failed, the ACR is built instead: " + skVm.Report);
+                        try { Object.Destroy(skVm); } catch { }
+                        skVm = null;
+                    }
+                    else HLog("SKVM: the sketchfab pair is the viewmodel, " + skVm.Report);
+                }
+                var acrPrefab = skVm != null ? null : AcrViewmodel.LoadPrefab();
                 var acrClips = acrPrefab != null ? AcrViewmodel.LoadClipsFromResources() : null;
                 if (acrPrefab != null && acrClips != null && acrClips.Length > 0)
                 {
