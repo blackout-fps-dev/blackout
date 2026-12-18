@@ -280,6 +280,35 @@ public class SkFpsViewmodel : MonoBehaviour
         // which end is the muzzle, in the weapon's own frame
         Vector3 dirWorld = weapon.TransformDirection(dir);
         MuzzleForward = Vector3.Dot(dirWorld, cam.transform.forward) >= 0f;
+        // THE STOCK MESH BEATS EVERY NODE IN THIS MODEL. The Trigger and Stock nodes both sit at the origin,
+        // so the direction taken from them is a guess wearing a straight face - and it pointed this rifle at
+        // the shooter for a whole morning while the check that exists to catch exactly that reported success.
+        // The stock is its own mesh here, so where its centre falls along the barrel axis is a measurement:
+        // if it falls on the side the barrel direction points to, then that direction is pointing at the
+        // stock, and the rifle has to be turned round.
+        Vector3 axisL = Vector3.zero;
+        for (int i = 0; i < 3; i++) if (Mathf.Abs(dir[i]) > 0.5f) axisL[i] = 1f;
+        float stockAlong = float.NaN;
+        int stockMeshes = 0;
+        foreach (var t in weapon.GetComponentsInChildren<Transform>(true))
+        {
+            if (t == weapon || t.name.ToLower().IndexOf("stok") < 0) continue;
+            var rends = t.GetComponentsInChildren<Renderer>(true);
+            if (rends.Length == 0) continue;
+            Vector3 c = Vector3.zero;
+            foreach (var r in rends) c += weapon.InverseTransformPoint(r.bounds.center);
+            c /= rends.Length;
+            stockAlong = Vector3.Dot(c, axisL);
+            stockMeshes++;
+        }
+        if (stockMeshes > 0 && !float.IsNaN(stockAlong) && Mathf.Abs(stockAlong) > 0.02f)
+        {
+            bool stockIsWhereTheBarrelPoints = stockAlong * Vector3.Dot(dir, axisL) > 0f;
+            Debug.Log("SHOTS: sk vm stock mesh " + stockAlong.ToString("F3") + " along the axis, barrel dir "
+                      + dir.ToString("F3") + ", so the barrel direction points at the "
+                      + (stockIsWhereTheBarrelPoints ? "stock" : "muzzle"));
+            if (stockIsWhereTheBarrelPoints) { dir = -dir; dirWorld = -dirWorld; MuzzleForward = false; }
+        }
         if (!MuzzleForward) { dir = -dir; dirWorld = -dirWorld; }
         BarrelDir = dir;
 
