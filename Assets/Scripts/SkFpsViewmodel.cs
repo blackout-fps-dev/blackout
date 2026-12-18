@@ -35,14 +35,17 @@ public class SkFpsViewmodel : MonoBehaviour
     // scale its author used, and the arm chain is the one length in the frame that has a known truth:
     // shoulder to hand on an adult is about 0.62 m. The reach is measured, the root scaled to it, and
     // both numbers are logged so the next frame is checked against a measurement.
-    public float ArmReach = 0.70f;
+    public float ArmReach = 0.62f;
     // how far the fingers close on the grip, 0 keeps the exported pose, 1 closes them onto the palm
     public float FingerCurl = 1f;
     // WHERE THE ARMS COME FROM. A first person arm rig enters the frame from below, not from the sides:
     // the two shoulders are placed by their midpoint, 42 cm under the eye and a little behind it, so both
     // arms sweep up into the picture. Placing only the right shoulder left the left one 40 cm off to the
     // right of the camera, which is why the left arm was never in a frame.
-    public Vector3 ShoulderCentre = new Vector3(0f, -0.42f, -0.10f);
+    // A SHOULDER IS NOT HALF A METRE UNDER THE EYE. The first placement put the pair 42 cm down, which is
+    // where the arms ENTER the picture, not where they attach; the joint is about 20 cm below the eye and
+    // 10 cm behind it, and the arms then rise into the bottom of the frame from further down.
+    public Vector3 ShoulderCentre = new Vector3(0f, -0.22f, -0.10f);
     // where each elbow is asked to point (right, down, forward), in the camera's frame
     public Vector3 RightElbowHint = new Vector3(0.30f, -0.58f, 0.03f);
     public Vector3 LeftElbowHint = new Vector3(-0.33f, -0.58f, 0.08f);
@@ -65,7 +68,7 @@ public class SkFpsViewmodel : MonoBehaviour
     // across, and the weapon that filled a sixth of the distorted frame fills most of the honest one. It
     // is pushed forward so the whole rifle sits in front of the lens instead of beside it.
     public Vector3 HoldEuler = new Vector3(-4f, 7f, 7f);
-    public float StockBehind = -0.12f;  // how far behind the camera plane the stock sits (negative: in front)
+    public float StockBehind = -0.02f;  // how far behind the camera plane the stock sits (negative: in front)
     public float BoreBelowEye = 0.20f;  // how far below the camera axis the bore line sits
     public float BoreRight = 0.09f;     // how far right of the camera axis the weapon sits
 
@@ -239,7 +242,10 @@ public class SkFpsViewmodel : MonoBehaviour
             // the support hand goes up the handguard from the trigger, toward the muzzle
             Vector3 rear = Vector3.zero;
             for (int i = 0; i < 3; i++) rear[i] = dir[i] > 0f ? localMin[i] : localMax[i];
-            Vector3 left = trigger.localPosition + dir * (len * 0.34f);
+            // THE SUPPORT HAND IS NOT AT ARM STRETCH. 34 percent of the length ahead of the trigger put it
+            // 0.79 m from the eye, which a 0.62 m arm cannot reach from a shoulder behind the lens - that was
+            // the 0.087 residual. 22 percent puts it where a hand actually goes on a handguard.
+            Vector3 left = trigger.localPosition + dir * (len * 0.22f);
             left += downLocal * 0.035f;
             Grip.gripLeft = NodeGrip(weapon, "GripLeft", left);
             Debug.Log("SHOTS: sk vm grips from the model trigger " + trigger.localPosition.ToString("F3")
