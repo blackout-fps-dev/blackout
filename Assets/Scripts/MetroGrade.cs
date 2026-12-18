@@ -45,6 +45,11 @@ public static class MetroGrade
     // field declared inside that block cannot be seen from the capture script - which is what stopped run
     // 185 compiling. The switch lives out here and the post code reads it from inside.
     public static bool LutOn = true;
+    // CONTRAST IS THE NEXT SUSPECT, AND IT IS ONE NUMBER. Everything else in this grade is a modest
+    // adjustment; 16 is not. The capture sets it flat for one frame and the frame says whether the colour
+    // was being crushed into the midtones by it.
+    static float contrastWanted = -999f;
+    public static void SetContrast(float v) { contrastWanted = v; ApplyContrastNow(); }
 
     static Cubemap darkCube;
     // a one-pixel-per-face cube of the ambient ground colour: the reflection the grade was measured against
@@ -344,6 +349,11 @@ public static class MetroGrade
         return p;
     }
 
+    static void ApplyContrastNow()
+    {
+        if (cg != null && contrastWanted > -900f) { cg.contrast.Override(contrastWanted); LutNote = "contrast " + contrastWanted.ToString("F1"); }
+    }
+
     // THE CAPTURE NEEDS TO SEE THE MAP WITHOUT THE GRADE AND WITH A GENTLER ONE. The LUT at full
     // contribution maps red, green and blue to the same warm grey - measured, not guessed - so three frames
     // are shot from the same camera: the grade as it is, the LUT off entirely, and the same warm lean at a
@@ -392,5 +402,6 @@ public static class MetroGrade
     // compiling on a build without the package instead of taking the whole capture down with it.
     public static void SetGrade(float lutContribution, float saturation) { }
     public static void SetPost(bool on) { }
+    static void ApplyContrastNow() { }
 #endif
 }

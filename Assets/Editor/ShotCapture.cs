@@ -1814,6 +1814,12 @@ public static class ShotCapture
         MetroGrade.SetGrade(1.0f, -12f);
         Still(cam, 1920, 1080, "Builds/shots/lut_none.png");
         MetroGrade.LutOn = true;
+        // AND WITH THE GRADE ON BUT CONTRAST FLAT. The LUT was not it - the frame with the LUT never handed
+        // over has the same zero coloured pixels as the one with it at zero contribution - so the next
+        // suspect is the one number in this grade that is not a modest adjustment.
+        MetroGrade.SetContrast(0f);
+        Still(cam, 1920, 1080, "Builds/shots/contrast_flat.png");
+        MetroGrade.SetContrast(16f);
         Debug.Log("SHOTS: grade frames written asis off lean postoff");
         // the wet street, before the first frame of the clip is recorded
         try { game.CapWetNight(); }
