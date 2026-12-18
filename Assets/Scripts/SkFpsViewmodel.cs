@@ -464,6 +464,9 @@ public class SkFpsViewmodel : MonoBehaviour
 
             var solve = Root.gameObject.GetComponent<SkTwoBoneSolve>();
             if (solve == null) solve = Root.gameObject.AddComponent<SkTwoBoneSolve>();
+            Debug.Log("SHOTS: sk vm solve component " + (solve != null)
+                      + (solve != null ? " enabled " + solve.enabled + " active " + solve.gameObject.activeInHierarchy
+                         + " on " + solve.gameObject.name : " NOT ADDED"));
             solve.rightIK = rightIK;
             solve.leftIK = leftIK;
             solve.rightRoot = upR; solve.rightMid = midR; solve.rightTip = handR;

@@ -22,8 +22,16 @@ public class SkTwoBoneSolve : MonoBehaviour
 
     int frames;
 
+    // IF THIS NEVER PRINTS, THE COMPONENT IS NOT ALIVE. Three runs changed the code inside a component whose
+    // own log lines never appeared once, and nobody checked that the component was running at all. These two
+    // lines make that impossible to miss again.
+    void Awake() { Debug.Log("SHOTS: sk vm solve awake on " + gameObject.name + " enabled " + enabled); }
+    void OnEnable() { Debug.Log("SHOTS: sk vm solve enabled on " + gameObject.name); }
+
     void LateUpdate()
     {
+        if (frames < 3) Debug.Log("SHOTS: sk vm solve alive frame " + frames + " on " + gameObject.name
+                                  + " active " + gameObject.activeInHierarchy + " enabled " + enabled);
         frames++;
         Solve(rightIK, rightRoot, rightMid, rightTip, rightTarget, rightHint, frames, "R", handOffsetR);
         Solve(leftIK, leftRoot, leftMid, leftTip, leftTarget, leftHint, frames, "L", handOffsetL);
