@@ -462,11 +462,36 @@ public class SkFpsViewmodel : MonoBehaviour
             SetupIK(rightIK, upR, midR, handR, rightTarget, rightHint);
             SetupIK(leftIK, upL, midL, handL, leftTarget, leftHint);
 
-            var solve = Root.gameObject.GetComponent<SkTwoBoneSolve>();
-            if (solve == null) solve = Root.gameObject.AddComponent<SkTwoBoneSolve>();
+            // THE GRIP IS ALREADY IN THE ASSET. This arms model ships one animation take and that take has the
+            // hands posed on a weapon - the author closed them, we do not have to. Sampling it onto the
+            // hierarchy is the whole pose, so the IK solver and the finger curl are not built at all: with no
+            // component there is nothing left that can fight the animation on a later frame.
+            var armClips = Resources.LoadAll<AnimationClip>(ArmsPath);
+            bool posedByClip = false;
+            if (armClips != null && armClips.Length > 0)
+            {
+                try
+                {
+                    armClips[0].SampleAnimation(arms, 0f);
+                    posedByClip = true;
+                    Debug.Log("SHOTS: sk vm arms posed by the clip " + armClips[0].name
+                              + " (" + armClips.Length + " clip" + (armClips.Length == 1 ? "" : "s") + " in the asset)");
+                }
+                catch (System.Exception e) { Debug.LogWarning("SHOTS: sk vm clip sample failed " + e.Message); }
+            }
+            if (!posedByClip)
+                Debug.Log("SHOTS: sk vm no clip in the asset, the IK solver is built instead");
+            var solve = posedByClip ? null : Root.gameObject.GetComponent<SkTwoBoneSolve>();
+            if (!posedByClip && solve == null) solve = Root.gameObject.AddComponent<SkTwoBoneSolve>();
             Debug.Log("SHOTS: sk vm solve component " + (solve != null)
                       + (solve != null ? " enabled " + solve.enabled + " active " + solve.gameObject.activeInHierarchy
                          + " on " + solve.gameObject.name : " NOT ADDED"));
+            if (solve == null)
+            {
+                // posed by the clip: nothing to wire, and the targets stay where the arms' own pose puts them
+                if (wasActive) arms.SetActive(true);
+                return true;
+            }
             solve.rightIK = rightIK;
             solve.leftIK = leftIK;
             solve.rightRoot = upR; solve.rightMid = midR; solve.rightTip = handR;
