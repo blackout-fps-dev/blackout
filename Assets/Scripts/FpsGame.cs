@@ -921,7 +921,7 @@ public partial class FpsGame : MonoBehaviour
     public int CapWetNight()
     {
         int roads = 0;
-        foreach (var r in Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+        foreach (var r in UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
         {
             if (r == null || r.sharedMaterial == null) continue;
             string mn = r.sharedMaterial.name.ToLower();
