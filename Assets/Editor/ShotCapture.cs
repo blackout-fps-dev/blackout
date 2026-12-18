@@ -2042,8 +2042,16 @@ public static class ShotCapture
         // the game is switched off, not merely hidden: its Update poses weapons and lights
         int off = 0;
         foreach (var g in Object.FindObjectsByType<FpsGame>(FindObjectsSortMode.None))
-            if (g != null && g.enabled) { g.enabled = false; off++; }
-        Debug.Log("SHOTS: pair game components switched off " + off);
+        {
+            if (g == null) continue;
+            // A DISABLED COMPONENT STILL RUNS THE COROUTINE IT ALREADY STARTED. The game boot is a coroutine,
+            // and it was still building its own viewmodel while this pass built another - which is how the
+            // pair here got switched off three frames after it was made. Stopping the coroutines is what
+            // actually stops the game.
+            if (g.enabled) { g.enabled = false; off++; }
+            g.StopAllCoroutines();
+        }
+        Debug.Log("SHOTS: pair game components switched off " + off + " and their coroutines stopped");
 
         var camGo = new GameObject("PairCam");
         camGo.transform.position = new Vector3(0f, 1.6f, 0f);
@@ -2066,7 +2074,16 @@ public static class ShotCapture
             Debug.Log("SHOTS: pair build " + built + " :: " + vm.Report);
         }
         catch (System.Exception e) { Debug.LogWarning("SHOTS: pair build failed " + One(e)); }
-        foreach (var f in Frames(90)) yield return null;
+        // AND IT STAYS ON. Whatever is left of the game must not be able to switch this off mid-pass; the
+        // root is asserted every frame of the settle, and the log says if it ever had to be put back.
+        int restored = 0;
+        for (int i = 0; i < 90; i++)
+        {
+            if (vm != null && vm.Root != null && !vm.Root.gameObject.activeSelf)
+            { vm.Root.gameObject.SetActive(true); restored++; }
+            yield return null;
+        }
+        Debug.Log("SHOTS: pair settle done, root put back " + restored + " times");
 
         // everything that is not the pair goes dark, so nothing else can be in the picture
         int hidden = 0;
