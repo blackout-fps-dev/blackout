@@ -60,6 +60,34 @@ public static class MetroMap
     static Dictionary<string, float> tile;
     static Material Grey;
 
+    static Texture2D TexFor(string key)
+    {
+        switch (key)
+        {
+            case "Plaster": return Resources.Load<Texture2D>("Tex/PaintedPlaster017.color");
+            case "TileWall": return Resources.Load<Texture2D>("Tex/Tiles074.color");
+            case "TileFloor": return Resources.Load<Texture2D>("Tex/Tiles138.color");
+            case "Metal": return Resources.Load<Texture2D>("Tex/DiamondPlate009.color");
+            case "Brick": return Resources.Load<Texture2D>("Tex/Bricks105.color");
+            case "Concrete": return Resources.Load<Texture2D>("Tex/Concrete034.color");
+            default: return null;
+        }
+    }
+
+    static Texture2D NormalFor(string key)
+    {
+        switch (key)
+        {
+            case "Plaster": return Resources.Load<Texture2D>("Tex/PaintedPlaster017.normal");
+            case "TileWall": return Resources.Load<Texture2D>("Tex/Tiles074.normal");
+            case "TileFloor": return Resources.Load<Texture2D>("Tex/Tiles138.normal");
+            case "Metal": return Resources.Load<Texture2D>("Tex/DiamondPlate009.normal");
+            case "Brick": return Resources.Load<Texture2D>("Tex/Bricks105.normal");
+            case "Concrete": return Resources.Load<Texture2D>("Tex/Concrete034.normal");
+            default: return null;
+        }
+    }
+
     static Material M(string key)
     {
         Material m;
@@ -79,6 +107,32 @@ public static class MetroMap
         m = Resources.Load<Material>("FpsMats/" + key);
         bool found = m != null;
         if (m == null) m = Resources.Load<Material>("FpsMats/Grey");
+        // THE TEXTURES WERE ALWAYS IN THE PROJECT; THIS MAP NEVER ASKED FOR THEM. FpsMats has never existed
+        // in this repository, so every surface fell through to a flat grey Standard material and the only
+        // colour on the map was the hex tint. The ambientCG sheets have been sitting in Resources/Tex the
+        // whole time, so each surface key now takes the sheet its name says it should: plaster walls get
+        // painted plaster, tile walls get tiles, metal gets diamond plate, brick gets brick, concrete gets
+        // concrete. A key with no honest match stays grey and says so in the log rather than being given
+        // something that only looks like a texture from a distance.
+        if (m == null)
+        {
+            var tex = TexFor(key);
+            if (tex != null)
+            {
+                m = new Material(Shader.Find("Standard") ?? Shader.Find("Sprites/Default"));
+                m.mainTexture = tex;
+                float t = Tile(key);
+                m.mainTextureScale = new Vector2(t, t);
+                var nrm = NormalFor(key);
+                if (nrm != null && m.HasProperty("_BumpMap"))
+                {
+                    m.SetTexture("_BumpMap", nrm);
+                    m.EnableKeyword("_NORMALMAP");
+                }
+                if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.18f);
+                if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", key.StartsWith("Metal") ? 0.65f : 0.0f);
+            }
+        }
         if (m == null) { m = new Material(Shader.Find("Standard") ?? Shader.Find("Sprites/Default")); m.color = Color.gray; }
         // WHAT THE MAP ACTUALLY ASKED FOR AND WHAT IT GOT. Every surface in this map comes through here, so
         // one line per key is the whole material story of the map: the name it wanted, whether that name
