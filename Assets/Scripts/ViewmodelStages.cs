@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
-
 // WHICH WRITER MOVES THE PAIR. The same build drew correctly on the capture camera and wrong in the game,
 // and every measurement so far was taken at one moment, which cannot tell an Animator from a script. This
 // samples the pair at three points of every frame - after the Update scripts, right after the Animator has
@@ -15,19 +14,15 @@ using UnityEngine;
 public class ViewmodelStages : MonoBehaviour
 {
     sealed class Rec { public Transform t; public string path; public Vector3 p, s; public Quaternion r; }
-
     public Transform target;
     public int reportFrame = 120;
-
     readonly List<Rec> recs = new List<Rec>();
     Renderer[] rends;
     int startFrame, reported;
     int firstDriftFrame = -1, firstDriftPhase = -1, firstBoundsFrame = -1, firstBoundsPhase = -1;
     Vector3 lastCloud, lastBounds;
     bool inited;
-
     static readonly string[] PhaseName = { "build", "after Update scripts", "right after the Animator", "end of LateUpdate" };
-
     public static ViewmodelStages Attach(Transform target, int reportFrame)
     {
         if (target == null) return null;
@@ -37,7 +32,6 @@ public class ViewmodelStages : MonoBehaviour
         p.Init();
         return p;
     }
-
     void Init()
     {
         if (inited || target == null) return;
@@ -54,7 +48,6 @@ public class ViewmodelStages : MonoBehaviour
         gameObject.AddComponent<StagesAfterAnimator>().o = this;
         gameObject.AddComponent<StagesEndOfLate>().o = this;
     }
-
     public void Sample(int phase)
     {
         if (!inited || target == null) return;
@@ -82,7 +75,6 @@ public class ViewmodelStages : MonoBehaviour
         lastCloud = cloud; lastBounds = rb;
         if (reported == 0 && frame >= reportFrame && phase == 3) { reported = 1; Report(frame, drift); }
     }
-
     int CountDrift(out string worst, out float worstDist)
     {
         int n = 0; worst = "-"; worstDist = 0f;
@@ -97,7 +89,6 @@ public class ViewmodelStages : MonoBehaviour
         }
         return n;
     }
-
     Vector3 CloudSize()
     {
         bool any = false; Bounds b = new Bounds();
@@ -109,7 +100,6 @@ public class ViewmodelStages : MonoBehaviour
         }
         return b.size;
     }
-
     Vector3 RendererSize()
     {
         bool any = false; Bounds b = new Bounds();
@@ -126,7 +116,6 @@ public class ViewmodelStages : MonoBehaviour
         }
         return b.size;
     }
-
     void Report(int frame, int drift)
     {
         var sb = new StringBuilder();
@@ -172,9 +161,7 @@ public class ViewmodelStages : MonoBehaviour
         else
             Debug.Log("SHOTS: stages VERDICT nothing under the weapon moved");
     }
-
     static string F(Vector3 v) { return "(" + v.x.ToString("F3") + "," + v.y.ToString("F3") + "," + v.z.ToString("F3") + ")"; }
-
     string PathOf(Transform t)
     {
         if (t == target) return target.name;
@@ -183,12 +170,3 @@ public class ViewmodelStages : MonoBehaviour
         return target.name + "/" + sb;
     }
 }
-
-[DefaultExecutionOrder(32000)]
-public class StagesAfterUpdate : MonoBehaviour { public ViewmodelStages o; void Update() { if (o != null) o.Sample(1); } }
-
-[DefaultExecutionOrder(-32000)]
-public class StagesAfterAnimator : MonoBehaviour { public ViewmodelStages o; void LateUpdate() { if (o != null) o.Sample(2); } }
-
-[DefaultExecutionOrder(32000)]
-public class StagesEndOfLate : MonoBehaviour { public ViewmodelStages o; void LateUpdate() { if (o != null) o.Sample(3); } }
