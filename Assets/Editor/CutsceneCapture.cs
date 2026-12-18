@@ -755,7 +755,7 @@ public static class CutsceneCapture
 
     // THE MAP HAS A ROUTE AND THE FILM WAS NOT WALKING IT. Ostervik is a station, not a street: the
     // pavilion at z = 88, the stairs down at z = 47, the ticket hall, the platform, the service level.
-    // StoryMapBuilder.CaptureRoute() is that path, written by the map itself, and a body walking
+    // StoryMaps.CaptureRoute() is that path, written by the map itself, and a body walking
     // straight down -Z from the spawn hits the stairwell and stops there - which is the seven second
     // stall and the teleport to x = -47 the last take shows. So the capture steers: each frame the body
     // is turned to face the next route point, the game walks him forward at the pace the sequence asks
@@ -764,7 +764,7 @@ public static class CutsceneCapture
     {
         try
         {
-            var route = StoryMapBuilder.CaptureRoute();
+            var route = StoryMaps.CaptureRoute();
             if (route == null || route.Count == 0) return;
             Vector3 p = game.CapPlayerPos;
             while (routeIdx < route.Count - 1)
