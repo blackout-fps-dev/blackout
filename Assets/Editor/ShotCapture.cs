@@ -2088,6 +2088,20 @@ public static class ShotCapture
                       + (cam.transform.InverseTransformDirection(vm.Weapon.forward)).ToString("F3"));
             Still(cam, 1080, 2400, "Builds/shots/pair_phone.png");
             Still(cam, 1920, 1080, "Builds/shots/pair_wide.png");
+            // AND THE SAME PAIR WITH THE ANIMATOR SWITCHED OFF. If the fingers close the moment the Animator
+            // stops, the Animator was writing those bones after the curl every frame - which would explain
+            // three attempts at the angle and the axis that all changed nothing on screen.
+            try
+            {
+                var anims = vm.Root.GetComponentsInChildren<Animator>(true);
+                int offA = 0;
+                foreach (var a in anims) if (a != null && a.enabled) { a.enabled = false; offA++; }
+                Debug.Log("SHOTS: pair animators switched off " + offA);
+                foreach (var f in Frames(15)) yield return null;
+                Still(cam, 1080, 2400, "Builds/shots/pair_noanim.png");
+                foreach (var a in anims) if (a != null) a.enabled = true;
+            }
+            catch (System.Exception e) { Debug.LogWarning("SHOTS: pair noanim failed " + One(e)); }
             // WHERE THE TWO HANDS ARE ALONG THE VIEW AXIS, which settles which end of the rifle is forward
             // without anyone having to read a silhouette: the left hand holds the handguard, which is in front
             // of the trigger hand, so if the left hand is further from the lens the muzzle is too.
