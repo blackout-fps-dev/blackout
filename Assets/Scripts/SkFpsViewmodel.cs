@@ -162,6 +162,10 @@ public class SkFpsViewmodel : MonoBehaviour
         buildChildren = Weapon.GetComponentsInChildren<Transform>(true).Length;
         Debug.Log("SHOTS: sk vm rifle as built local " + buildLocalBox.ToString("F3")
                   + " renderers " + buildRenderers + " transforms " + buildChildren);
+        // and the staged probe on the same object, so the frame that shows it wrong also says which writer
+        // moved it: after Update, after the Animator, or at the end of LateUpdate
+        try { ViewmodelStages.Attach(Weapon, 120); }
+        catch (System.Exception e) { Debug.LogWarning("SHOTS: stages attach failed " + e.Message); }
 
         // the arms, beside it under the camera
         var arms = Instantiate(armsPrefab, Root, false);
