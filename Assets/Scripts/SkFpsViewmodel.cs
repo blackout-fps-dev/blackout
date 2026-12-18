@@ -187,6 +187,30 @@ public class SkFpsViewmodel : MonoBehaviour
             skinned++;
         }
         Debug.Log("SHOTS: sk vm arms skinned renderers " + skinned + " set to draw when off screen");
+        // WHY THE ARMS GLOW WHITE. The hands and the weapon come out at 220 on a street that is otherwise
+        // reading 40 to 110, so something about the material is not answering to the light the rest of the
+        // scene answers to. This prints what the material actually is - shader, colour, emission - so the
+        // fix is a reading rather than a guess, the same way the stock mesh settled which end is which.
+        foreach (var r in arms.GetComponentsInChildren<Renderer>(true))
+        {
+            var m = r.sharedMaterial;
+            if (m == null) { Debug.Log("SHOTS: sk vm arm material none on " + r.name); continue; }
+            string em = m.HasProperty("_EmissionColor") ? m.GetColor("_EmissionColor").ToString("F2") : "no emission slot";
+            string col = m.HasProperty("_Color") ? m.GetColor("_Color").ToString("F2") : "no colour slot";
+            string met = m.HasProperty("_Metallic") ? m.GetFloat("_Metallic").ToString("F2") : "-";
+            string smo = m.HasProperty("_Glossiness") ? m.GetFloat("_Glossiness").ToString("F2")
+                       : (m.HasProperty("_Smoothness") ? m.GetFloat("_Smoothness").ToString("F2") : "-");
+            Debug.Log("SHOTS: sk vm arm material " + r.name + " shader " + m.shader.name + " colour " + col
+                      + " emission " + em + " metallic " + met + " smooth " + smo);
+        }
+        foreach (var r in Weapon.GetComponentsInChildren<Renderer>(true))
+        {
+            var m = r.sharedMaterial;
+            if (m == null) continue;
+            string em = m.HasProperty("_EmissionColor") ? m.GetColor("_EmissionColor").ToString("F2") : "no emission slot";
+            string col = m.HasProperty("_Color") ? m.GetColor("_Color").ToString("F2") : "no colour slot";
+            Debug.Log("SHOTS: sk vm rifle material " + r.name + " shader " + m.shader.name + " colour " + col + " emission " + em);
+        }
         armsRoot = arms.transform;
         armsRoot.localPosition = Vector3.zero;
         armsRoot.localRotation = Quaternion.identity;
