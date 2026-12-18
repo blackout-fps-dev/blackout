@@ -2088,7 +2088,27 @@ public static class ShotCapture
                       + (cam.transform.InverseTransformDirection(vm.Weapon.forward)).ToString("F3"));
             Still(cam, 1080, 2400, "Builds/shots/pair_phone.png");
             Still(cam, 1920, 1080, "Builds/shots/pair_wide.png");
-            // AND THE SAME PAIR TURNED ROUND, so the two pictures settle which end belongs at the camera
+            // WHERE THE TWO HANDS ARE ALONG THE VIEW AXIS, which settles which end of the rifle is forward
+            // without anyone having to read a silhouette: the left hand holds the handguard, which is in front
+            // of the trigger hand, so if the left hand is further from the lens the muzzle is too.
+            if (vm.Grip != null && vm.Grip.gripRight != null && vm.Grip.gripLeft != null)
+                Debug.Log("SHOTS: pair grips in cam R " + cam.transform.InverseTransformPoint(vm.Grip.gripRight.position).ToString("F3")
+                          + " L " + cam.transform.InverseTransformPoint(vm.Grip.gripLeft.position).ToString("F3"));
+            // AND A SIDE VIEW, where which way the rifle faces is not a matter of reading foreshortening
+            var sideGo = new GameObject("PairSideCam");
+            sideGo.transform.position = cam.transform.position + cam.transform.right * 1.15f - cam.transform.up * 0.12f;
+            sideGo.transform.LookAt(vm.Weapon.position);
+            var sideCam = sideGo.AddComponent<Camera>();
+            sideCam.clearFlags = CameraClearFlags.SolidColor;
+            sideCam.backgroundColor = cam.backgroundColor;
+            sideCam.fieldOfView = 50f;
+            sideCam.nearClipPlane = 0.01f;
+            Still(sideCam, 1080, 1080, "Builds/shots/pair_side.png");
+            // AND THE SAME PAIR TURNED ROUND, so the two pictures settle which end belongs at the camera.
+            // The pin that holds the pose is switched off first, or it re-asserts the built rotation every
+            // frame and the turned still comes out identical to the one before it - which is what happened
+            // in the first pair run.
+            vm.HoldLock = false;
             vm.Weapon.rotation = Quaternion.AngleAxis(180f, cam.transform.up) * vm.Weapon.rotation;
             foreach (var f in Frames(20)) yield return null;
             Debug.Log("SHOTS: pair turned weapon fwd in cam "
