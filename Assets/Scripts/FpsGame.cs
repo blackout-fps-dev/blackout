@@ -1760,14 +1760,18 @@ public partial class FpsGame : MonoBehaviour
             if (skyMat != null) { RenderSettings.skybox = skyMat; }
             // The game wears the menu's palette: a near-black night, a cold sky above and a warm red
             // bounce from the ground, so the shadows carry the same crimson the interface does.
-            RenderSettings.ambientSkyColor = new Color(0.12f, 0.105f, 0.13f);
-            RenderSettings.ambientEquatorColor = new Color(0.115f, 0.085f, 0.085f);
-            RenderSettings.ambientGroundColor = new Color(0.085f, 0.05f, 0.048f);
+            // A NIGHT THAT CAN BE SEEN. The old numbers put the ambient at a tenth of white and the sun at
+            // 0.46, which is dark enough that every surface facing away from the sun came out at 7 per cent
+            // grey - a black shape against whatever was behind it. The palette is the same; the level it is
+            // played at is not. One change, so the next frame says whether this was the fault.
+            RenderSettings.ambientSkyColor = new Color(0.24f, 0.21f, 0.26f);
+            RenderSettings.ambientEquatorColor = new Color(0.23f, 0.17f, 0.17f);
+            RenderSettings.ambientGroundColor = new Color(0.17f, 0.10f, 0.096f);
             RenderSettings.fogColor = new Color(0.075f, 0.048f, 0.050f);
             RenderSettings.fogStartDistance = 35f;
             RenderSettings.fogEndDistance = 115f;
             sun.color = new Color(0.50f, 0.55f, 0.68f);
-            sun.intensity = 0.46f;
+            sun.intensity = 0.92f;
             sun.shadowStrength = 0.85f;
             sunGo.transform.rotation = Quaternion.Euler(52f, -35f, 0f);
         }
