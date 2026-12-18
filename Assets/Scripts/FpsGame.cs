@@ -2063,6 +2063,33 @@ public partial class FpsGame : MonoBehaviour
                     if (cc != null) PlayerBody.CollapseArmsNow(cc.transform, skVm.transform);
                     HLog("SKVM: no second rig attached, the game weapon renderers are off and the body arms are collapsed");
                 }
+
+                // ONE OWNER, ENFORCED EVERY FRAME. Whatever the branches above built, exactly one of these
+                // roots may draw. The others are switched off and the log says so, so two rigs can no longer
+                // coexist by accident the way they did for a week.
+                try
+                {
+                    var vo = cam.gameObject.GetComponent<ViewmodelOwner>();
+                    if (vo == null) vo = cam.gameObject.AddComponent<ViewmodelOwner>();
+                    Transform live = skVm != null ? skVm.transform
+                        : acrVm != null ? acrVm.transform
+                        : packVm != null ? packVm.transform
+                        : fpArms != null ? fpArms.transform : null;
+                    string liveName = skVm != null ? "the sketchfab pair"
+                        : acrVm != null ? "the ACR pair"
+                        : packVm != null ? "the pack pair"
+                        : fpArms != null ? "FPArmsRig" : "none";
+                    vo.Take(live, liveName, new Transform[]
+                    {
+                        skVm != null ? skVm.transform : null,
+                        acrVm != null ? acrVm.transform : null,
+                        packVm != null ? packVm.transform : null,
+                        fpArms != null ? fpArms.transform : null,
+                        handsRig != null ? handsRig.transform : null
+                    });
+                    HLog("VIEWMODEL: owner " + liveName + " | one rig only " + vo.OneRigOnly());
+                }
+                catch (Exception e) { BlackoutDiag.Record("ViewmodelOwner", e); }
             }
         }
         catch (Exception e) { BlackoutDiag.Record("FPArmsRig", e); fpArms = null; }
