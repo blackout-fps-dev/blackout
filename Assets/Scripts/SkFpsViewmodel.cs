@@ -317,6 +317,35 @@ public class SkFpsViewmodel : MonoBehaviour
         foreach (var t in weapon.GetComponentsInChildren<Transform>(true))
             if (t != weapon && names.Length < 220) names += t.name + " ";
         Debug.Log("SHOTS: sk vm akm children " + names);
+        // WHICH END IS THE STOCK, MEASURED ON THE MESH AND NOT ON A NODE. The trigger and stock nodes both sit
+        // at the model origin, so anything that asks them which way the rifle faces is guessing with a straight
+        // face - which is how a reversed rifle passed a check that was supposed to catch exactly that. The
+        // stock is a separate mesh in this model, so its own centre along the barrel axis says which end it is
+        // on, and the centre of the bolt mesh across that axis says which side the charging handle is on.
+        foreach (var t in weapon.GetComponentsInChildren<Transform>(true))
+        {
+            if (t == weapon) continue;
+            var rends = t.GetComponentsInChildren<Renderer>(true);
+            if (rends.Length == 0) continue;
+            Bounds lb = new Bounds(t.localPosition, Vector3.zero);
+            foreach (var r in rends) lb.Encapsulate(weapon.InverseTransformPoint(r.bounds.center));
+            Debug.Log("SHOTS: sk vm part " + t.name + " centre in weapon " + lb.center.ToString("F3"));
+        }
+        Vector3 axisL = Vector3.zero;
+        for (int i = 0; i < 3; i++) if (Mathf.Abs(BarrelDir[i]) > 0.5f) axisL[i] = 1f;
+        float stockEnd = float.NaN;
+        foreach (var t in weapon.GetComponentsInChildren<Transform>(true))
+        {
+            if (t == weapon || t.name.ToLower().IndexOf("stok") < 0) continue;
+            var rends = t.GetComponentsInChildren<Renderer>(true);
+            if (rends.Length == 0) continue;
+            Vector3 c = Vector3.zero;
+            foreach (var r in rends) c += weapon.InverseTransformPoint(r.bounds.center);
+            c /= rends.Length;
+            stockEnd = Vector3.Dot(c, axisL);
+        }
+        Debug.Log("SHOTS: sk vm stock mesh along the barrel axis " + stockEnd.ToString("F3")
+                  + " (the muzzle end is " + (Vector3.Dot(BarrelDir, axisL) > 0f ? "positive" : "negative") + ")");
     }
 
     static Vector3 LocalAxis(int i, float v)
