@@ -12,13 +12,9 @@ public class SkTwoBoneSolve : MonoBehaviour
     public Transform leftRoot, leftMid, leftTip, leftTarget, leftHint;
     public Transform weapon;
     public Vector3 handOffsetR, handOffsetL;
-    // THE FINGERS CLOSE. A wrist at the right place still reads as an open hand in the air, because the
-    // fingers are exactly as they were exported. Each finger bone is turned so it points at the middle of
-    // its own palm, which closes the hand without needing to know which axis this rig bends on.
-    public Transform[] fingersR, fingersL;
-    Quaternion[] restFingerR, restFingerL;
-    Quaternion[] restWorldR, restWorldL;
-    public float fingerCurl = 1f;
+    // THE FINGERS ARE NOT HERE ANY MORE. They are posed by the animation the arms asset ships, and the
+    // curl that used to live here is deleted rather than disabled: two things writing the same bones is
+    // how a hand ends up half closed, and the code that lost does not get to stay in the file.
 
     int frames;
 
@@ -44,72 +40,6 @@ public class SkTwoBoneSolve : MonoBehaviour
     {
         Solve(rightIK, rightRoot, rightMid, rightTip, rightTarget, rightHint, frames, "R", handOffsetR);
         Solve(leftIK, leftRoot, leftMid, leftTip, leftTarget, leftHint, frames, "L", handOffsetL);
-        Curl(rightTip, fingersR, frames, "R");
-        Curl(leftTip, fingersL, frames, "L");
-    }
-
-    void Curl(Transform hand, Transform[] fingers, int frame, string side)
-    {
-        if (hand == null || fingers == null || fingers.Length == 0 || fingerCurl <= 0.001f) return;
-        Vector3 palm = hand.position;
-        int n = 0;
-        for (int i = 0; i < fingers.Length; i++) if (fingers[i] != null) { palm += fingers[i].position; n++; }
-        if (n == 0) return;
-        palm /= (n + 1);
-        if (frame == 30) Debug.Log("SHOTS: sk vm curl " + side + " fingers " + n + " palm " + palm.ToString("F3"));
-        // THE FINGERS CLOSE AROUND THE GRIP, THEY DO NOT POINT AT THE PALM. The first version turned each
-        // finger so it aimed at the middle of the palm, which reads as a claw: every finger straight and
-        // splayed, none of them wrapped. It also applied the turn to the finger CURRENT rotation every
-        // frame, so the pose depended on how many frames had passed. This one bends each finger about the
-        // bone own bend axis, from the rest rotation captured once after the hand is posed, by an angle
-        // that grows down the finger, so the proximal segment lays over the grip and the next two close
-        // around it. Same pose on frame 1 and frame 600.
-        bool first = false;
-        if (restWorldR == null || restWorldR.Length != fingersR.Length) { restWorldR = new Quaternion[fingersR.Length]; first = true; }
-        if (restWorldL == null || restWorldL.Length != fingersL.Length) { restWorldL = new Quaternion[fingersL.Length]; first = true; }
-        if (restFingerR == null || restFingerR.Length != fingersR.Length) restFingerR = new Quaternion[fingersR.Length];
-        if (restFingerL == null || restFingerL.Length != fingersL.Length) restFingerL = new Quaternion[fingersL.Length];
-        Quaternion[] rest = side == "R" ? restWorldR : restWorldL;
-        if (first)
-            for (int i = 0; i < fingers.Length; i++)
-                if (fingers[i] != null) rest[i] = fingers[i].rotation;
-        // THE BEND AXIS IS THE ONE PERPENDICULAR TO THE FINGER AND TO THE PALM. Turning about the bone own
-        // right axis did nothing but twist it, because on this rig that axis runs along the finger - which is
-        // why the fingers stayed splayed. This bends each segment about the axis that actually closes it,
-        // by a fixed angle from the rest pose, growing down the finger so the proximal lays over the grip
-        // and the next two close around it.
-        for (int i = 0; i < fingers.Length; i++)
-        {
-            Transform f = fingers[i];
-            if (f == null) continue;
-            int depth = 0;
-            for (Transform p2 = f.parent; p2 != null && depth < 3; p2 = p2.parent)
-                for (int k = 0; k < fingers.Length; k++) if (fingers[k] == p2) { depth++; break; }
-            Vector3 tip = f.childCount > 0 ? f.GetChild(0).position : f.position + f.forward * 0.02f;
-            Vector3 dir = tip - f.position;
-            Vector3 toPalm = palm - f.position;
-            if (dir.sqrMagnitude < 1e-8f || toPalm.sqrMagnitude < 1e-8f) continue;
-            Vector3 axis = Vector3.Cross(dir, toPalm);
-            if (axis.sqrMagnitude < 1e-8f) continue;
-            float angle = fingerCurl * (55f + 12f * depth);
-            Quaternion was = f.rotation;
-            f.rotation = Quaternion.AngleAxis(angle, axis.normalized) * rest[i];
-            // DID THE BONE ACTUALLY MOVE. Two runs were spent changing the angle and the axis on a hand that
-            // looked identical, and neither run could say whether the bone had turned at all. This says it,
-            // once per hand, with the chain the bone hangs from, so a finger that does not follow the mesh
-            // can be told apart from a finger that is not being turned.
-            if (i == 0 && frame < 6)
-            {
-                string ch = f.name;
-                for (Transform pp = f.parent; pp != null && ch.Length < 90; pp = pp.parent) ch += " < " + pp.name;
-                Debug.Log("SHOTS: sk vm finger " + side + " " + f.name + " restWorld "
-                          + rest[i].eulerAngles.ToString("F1") + " was " + was.eulerAngles.ToString("F1")
-                          + " now " + f.rotation.eulerAngles.ToString("F1")
-                          + " turned " + Quaternion.Angle(was, f.rotation).ToString("F1")
-                          + " axis " + axis.normalized.ToString("F2") + " angle " + angle.ToString("F1")
-                          + " chain " + ch);
-            }
-        }
     }
 
     void Solve(TwoBoneIKConstraint ik, Transform a, Transform b, Transform c, Transform t, Transform hint,

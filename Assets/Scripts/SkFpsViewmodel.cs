@@ -37,7 +37,6 @@ public class SkFpsViewmodel : MonoBehaviour
     // both numbers are logged so the next frame is checked against a measurement.
     public float ArmReach = 0.62f;
     // how far the fingers close on the grip, 0 keeps the exported pose, 1 closes them onto the palm
-    public float FingerCurl = 1f;
     // WHERE THE ARMS COME FROM. A first person arm rig enters the frame from below, not from the sides:
     // the two shoulders are placed by their midpoint, 42 cm under the eye and a little behind it, so both
     // arms sweep up into the picture. Placing only the right shoulder left the left one 40 cm off to the
@@ -323,20 +322,6 @@ public class SkFpsViewmodel : MonoBehaviour
         Vector3 a = Vector3.zero; a[i] = v; return a;
     }
 
-    Transform[] Fingers(bool right)
-    {
-        var list = new System.Collections.Generic.List<Transform>();
-        string suffix = right ? ".r" : ".l";
-        foreach (var t in armsRoot.GetComponentsInChildren<Transform>(true))
-        {
-            string n = t.name.ToLowerInvariant();
-            if (!n.StartsWith("finger")) continue;
-            if (!n.EndsWith(suffix) && !n.EndsWith(suffix.Replace(".", "_"))) continue;
-            list.Add(t);
-        }
-        return list.ToArray();
-    }
-
     static Transform FindIn(Transform root, string name)
     {
         foreach (var t in root.GetComponentsInChildren<Transform>(true))
@@ -495,15 +480,10 @@ public class SkFpsViewmodel : MonoBehaviour
             solve.weapon = Weapon;
             solve.handOffsetR = HandOffsetR;
             solve.handOffsetL = HandOffsetL;
-            solve.fingersR = Fingers(true);
-            solve.fingersL = Fingers(false);
             // THE CLIP POSES THE HANDS, THE SOLVE PLACES THE ARMS. The clip on its own puts the hands closed but
             // also throws the arms back to the pose the author exported them in, which is nowhere near a weapon
             // - the side view showed the rifle floating on its own. So the clip supplies the fingers and the
-            // solve supplies the placement, and the finger curl is switched off so the two cannot argue.
-            solve.fingerCurl = posedByClip ? 0f : FingerCurl;
-            Debug.Log("SHOTS: sk vm finger bones R " + (solve.fingersR != null ? solve.fingersR.Length : 0)
-                      + " L " + (solve.fingersL != null ? solve.fingersL.Length : 0));
+            // solve supplies the placement, and the finger curl is gone entirely so the two cannot argue.
             // THE CHAIN MATTERS AS MUCH AS THE BONES. Rotating the upper arm only moves the hand if the
             // hand hangs under the forearm, so the parent chain is printed once and the next run can be
             // read instead of argued about.
