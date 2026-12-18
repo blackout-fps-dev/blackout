@@ -33,6 +33,11 @@ def load(mid):
 def solids(d):
     out = []
     for b in d["boxes"]:
+        # a pitched box is a ramp: the walkable surface of a stair, not an obstacle. Its own-frame
+        # extents would read as a wall across the flight, so it is left out of the obstacle list -
+        # check_walk.py is what tests whether a body can walk it.
+        if abs(b.get("pitch", 0.0) or 0.0) > 0.01:
+            continue
         if b["c"]:
             out.append(b["b"])
     return out

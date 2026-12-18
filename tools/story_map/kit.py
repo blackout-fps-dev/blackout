@@ -49,6 +49,31 @@ class Map:
         self.boxes.append({"b": [round(v, 3) for v in (x0, x1, y0, y1, z0, z1)],
                            "k": key, "c": 1 if collide else 0, "r": 1 if render else 0})
 
+    def slope(self, x0, x1, z_top, z_bot, y_top, y_bot, key, thick=0.35, render=False, collide=True):
+        """A sloped collider: one box turned about X so its top surface runs in a straight line from
+        (z_top, y_top) down to (z_bot, y_bot). A CharacterController reads a slope it can follow
+        instead of a flight of 0.27 m drops, which is what a filmed walk down stairs needs.
+
+        The box is stored in its own frame (length along z) with the pitch that places it, and
+        StoryMapBuilder turns it with Quaternion.Euler(pitch, 0, 0).
+        """
+        dz = z_top - z_bot
+        dy = y_top - y_bot
+        if abs(dz) < 0.01 or abs(dy) < 0.001:
+            return None
+        length = math.hypot(dz, dy)
+        pitch = -math.degrees(math.atan2(dy, dz))      # the +z end is the high end
+        th = math.radians(pitch)
+        cx = (x0 + x1) * 0.5
+        cz = (z_top + z_bot) * 0.5 - (thick * 0.5) * math.sin(th)
+        cy = (y_top + y_bot) * 0.5 - (thick * 0.5) * math.cos(th)
+        hx, hy, hz = (x1 - x0) * 0.5, thick * 0.5, length * 0.5
+        self.boxes.append({"b": [round(cx - hx, 3), round(cx + hx, 3), round(cy - hy, 3), round(cy + hy, 3),
+                                 round(cz - hz, 3), round(cz + hz, 3)],
+                           "k": key, "c": 1 if collide else 0, "r": 1 if render else 0,
+                           "pitch": round(pitch, 2)})
+        return self.boxes[-1]
+
     def slab(self, x0, x1, z0, z1, key, top=0.0, thick=0.4):
         self.B(x0, x1, top - thick, top, z0, z1, key)
 

@@ -16,7 +16,7 @@ using UnityEngine;
 // per level, the story anchors (one per mission beat) and the capture route.
 
 [System.Serializable]
-public class StoryBox { public float[] b; public string k; public int c; public int r; }
+public class StoryBox { public float[] b; public string k; public int c; public int r; public float pitch; }
 [System.Serializable]
 public class StoryRect { public float[] r; public int kind; public string label; public int floor; }
 [System.Serializable]
@@ -93,8 +93,18 @@ public static class StoryMapBuilder
 
         for (int i = 0; i < d.boxes.Length; i++)
         {
-            var b = d.boxes[i].b;
-            MapKit.B(b[0], b[1], b[2], b[3], b[4], b[5], d.boxes[i].k, d.boxes[i].c != 0, d.boxes[i].r != 0);
+            var bx = d.boxes[i];
+            var b = bx.b;
+            if (bx.pitch > 0.01f || bx.pitch < -0.01f)
+            {
+                // a tilted box is a ramp: the collider a CharacterController walks down a flight of
+                // stairs on, instead of dropping off every tread. Same call MapKit already takes for a
+                // hinged door leaf, so a ramp costs what a straight box costs.
+                var c = new Vector3((b[0] + b[1]) * 0.5f, (b[2] + b[3]) * 0.5f, (b[4] + b[5]) * 0.5f);
+                var s = new Vector3(b[1] - b[0], b[3] - b[2], b[5] - b[4]);
+                MapKit.Box(c, s, bx.k, Quaternion.Euler(bx.pitch, 0f, 0f), bx.c != 0, bx.r != 0);
+            }
+            else MapKit.B(b[0], b[1], b[2], b[3], b[4], b[5], bx.k, bx.c != 0, bx.r != 0);
         }
 
         if (d.cars != null)

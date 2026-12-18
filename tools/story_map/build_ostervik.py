@@ -64,12 +64,12 @@ def floor_slab(m, x0, x1, z0, z1, top, key, holes=()):
             m.B(ax, bx, top - T, top, az, bz, key)
 
 
-def stairs_down(m, x0, x1, z_top, z_bot, y_top, y_bot, n, key=CONC2):
+def stairs_down(m, x0, x1, z_top, z_bot, y_top, y_bot, n, key=CONC2, collide=True):
     """Stairs that descend as z decreases, from z_top (y_top) to z_bot (y_bot)."""
     dz = (z_bot - z_top) / n
     dy = (y_bot - y_top) / n
     for i in range(n):
-        m.B(x0, x1, y_bot, y_top + dy * (i + 1), z_top + dz * i, z_top + dz * (i + 1), key)
+        m.B(x0, x1, y_bot, y_top + dy * (i + 1), z_top + dz * i, z_top + dz * (i + 1), key, collide)
 
 
 # ================================================================ street
@@ -98,11 +98,24 @@ def street(m):
     m.B(-7.5, 7.5, L0 + 3.15, L0 + 3.75, 57.66, 57.72, SIGN_BLUE, False)
     m.B(-7.0, 7.0, L0 + 3.25, L0 + 3.65, 57.73, 57.76, LAMP_COLD, False)
 
+    # The floor of the entrance porches. The plaza slab starts at z=50 and the first tread is at z=44,
+    # so without this there is six metres of nothing between the street and the top of the stairs: a
+    # body walking the capture route stepped off the plaza edge at z=50 and fell past the ticket hall.
+    m.slab(-16, 16, 44, 50.2, CONC2, L0, 0.6)
+    m.slab(-44, -34, 44, 50.2, CONC2, L0, 0.6)
+
     # the stair shaft down to the ticket hall, and the second entrance beside it
     for sx0, sx1, _zt, _zb in (STAIR_A, STAIR_B):
         m.B(sx0 - 0.4, sx0, L1, L0, _zb, _zt, TILE_DARK)
         m.B(sx1, sx1 + 0.4, L1, L0, _zb, _zt, TILE_DARK)
-        stairs_down(m, sx0, sx1, _zt, _zb, L0, L1, 24)
+        # The treads are the look; the slope is what a body walks. A CharacterController does not
+        # follow a flight of 0.27 m risers - it drops off each one - and a filmed walk cannot afford
+        # 24 drops. The slope runs half a riser inside the treads, so the body is never more than
+        # 0.135 m off the visible surface and the ends are a step the controller takes easily.
+        n_steps = 24
+        rise = (L0 - L1) / n_steps
+        stairs_down(m, sx0, sx1, _zt, _zb, L0, L1, n_steps, collide=False)
+        m.slope(sx0, sx1, _zt, _zb, L0 - rise * 0.5, L1 + rise * 0.5, "Concrete2#A8A49A")
         for hx in (sx0 + 0.2, sx1 - 0.2):
             m.B(hx - 0.06, hx + 0.06, L0 + 0.9, L0 + 1.0, _zb + 0.6, _zt - 0.4, STEEL, False)
     # the second entrance's own head house
@@ -203,11 +216,14 @@ def ticket_hall(m):
         m.B(sx - 0.4, sx, L2, C1, -4.0, ESC[3], TILE_WALL)
     m.B(ESC[0], ESC[1], L2, C1, ESC[2], ESC[3], CONC_DARK, False)
 
-    # the two side stairs
+    # the two side stairs, with the same slope collider the street stairs carry
     for sx0, sx1, zt, zb in (STAIR_E, STAIR_W):
         m.B(sx0 - 0.4, sx0, L2, L1, zb, zt, TILE_WALL)
         m.B(sx1, sx1 + 0.4, L2, L1, zb, zt, TILE_WALL)
-        stairs_down(m, sx0, sx1, zt, zb, L1, L2, 22)
+        n_steps = 22
+        rise = (L1 - L2) / n_steps
+        stairs_down(m, sx0, sx1, zt, zb, L1, L2, n_steps, collide=False)
+        m.slope(sx0, sx1, zt, zb, L1 - rise * 0.5, L2 + rise * 0.5, "Concrete2#A8A49A")
         m.B(sx0, sx1, C1 - 0.4, C1, zb, zt, CONC_DARK, False)
 
     # lights, signs
@@ -252,6 +268,10 @@ def platform_hall(m):
     TRACK2 = (-58.0, -48.0)
 
     m.B(-80, 80, L2 - T, L2, PLAT_A[0], PLAT_A[1], TILE_FLOOR)
+    # The concourse in front of the stair mouths. The flight ends at z=-12 and the platform slab
+    # starts at z=-20, so this strip had nothing under it: a body that walked down either side stair
+    # fell eight metres onto the track bed, and the capture route crosses it diagonally.
+    m.B(-80, 80, L2 - T, L2, PLAT_A[1], -12.0, TILE_FLOOR)
     m.B(40, 80, L2 - T, L2, -24.0, -20.0, TILE_FLOOR)
     m.B(40, 80, L2 - 1.2 - T, L2 - 1.2, PLAT_A[0], -24.0, "TileFloor#9A9484")
     m.B(40, 80, L2 - 0.42, L2 - 0.38, PLAT_A[0], -24.0, WATER, False)
@@ -320,9 +340,16 @@ def platform_hall(m):
         m.B(x, x + 1.6, C2 - 0.3, C2 - 0.16, -34.5, -34.0, LAMP_WARM, False)
         m.point(x + 0.8, C2 - 0.5, -34.2, 12, 0.55, (1.0, 0.85, 0.62))
 
+    # the landing in front of the service stair head: the platform slab is cut away for the stair
+    # mouth from z=-40, so the two metres between the platform edge and the first tread had nothing
+    # under them and a body walking to the stair stepped into a six metre drop
+    m.B(STAIR_S[0], STAIR_S[1], L2 - T, L2, STAIR_S[2], PLAT_B[1], TILE_FLOOR)
     m.B(STAIR_S[0] - 0.4, STAIR_S[0], L3, L2, STAIR_S[3], STAIR_S[2], TILE_WALL)
     m.B(STAIR_S[1], STAIR_S[1] + 0.4, L3, L2, STAIR_S[3], STAIR_S[2], TILE_WALL)
-    stairs_down(m, STAIR_S[0], STAIR_S[1], STAIR_S[2], STAIR_S[3], L2, L3, 24)
+    n_steps = 24
+    rise = (L2 - L3) / n_steps
+    stairs_down(m, STAIR_S[0], STAIR_S[1], STAIR_S[2], STAIR_S[3], L2, L3, n_steps, collide=False)
+    m.slope(STAIR_S[0], STAIR_S[1], STAIR_S[2], STAIR_S[3], L2 - rise * 0.5, L3 + rise * 0.5, "Concrete2#A8A49A")
     m.B(STAIR_S[0], STAIR_S[1], C2 - 0.4, C2, STAIR_S[3], STAIR_S[2], CONC_DARK, False)
 
     m.rect(-80, 80, -30, -20, 2, "platform south")
