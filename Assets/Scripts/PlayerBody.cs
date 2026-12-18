@@ -115,6 +115,13 @@ public class PlayerBody : MonoBehaviour
             KeepArms = arms != null && arms.ok;
         }
         CutOk = CutArms(h.visual);
+        // THE BODY IS SIZED HERE, FROM ITS OWN RENDERERS, AFTER EVERYTHING IS ON IT.
+        // Models.Human normalises the skinned height once, before the arms are attached and before the
+        // head is cut, and in this build the body still came out 2.89 m tall and 3.24 m wide. A camera at
+        // 1.62 m then sits inside the chest, which is the black film the cutscene line measured, and it is
+        // also why an arm holding a 0.88 m rifle reads like a flagpole. Measured here instead of trusted:
+        // the number before and the number after both go in the log.
+        NormalizeHeight(h.visual, 1.82f);
         SetBodyLayer(h.visual, BodyLayer);
         // A body that could not be cut is not drawn at all: shadows only. A layer the camera skips would
         // depend on that camera's mask, and a mask that carries every layer draws the body anyway; this
@@ -139,6 +146,30 @@ public class PlayerBody : MonoBehaviour
     // Casts the shadow and draws nothing. This is the state of a body whose arms and head could not be
     // removed: the mesh is still there for the light, and no camera of any kind can put it in front of
     // the lens.
+    // Scales the whole body so its own renderers stand a real man tall. Nothing else about the rig is
+    // touched: the bones, the clips and the arms stay exactly as they are, only the scale changes.
+    static void NormalizeHeight(Transform visual, float metres)
+    {
+        if (visual == null) return;
+        Bounds b = new Bounds();
+        bool first = true;
+        foreach (var r in visual.GetComponentsInChildren<Renderer>(true))
+        {
+            if (r == null) continue;
+            if (first) { b = r.bounds; first = false; } else b.Encapsulate(r.bounds);
+        }
+        if (first) { Debug.LogWarning("PLAYERBODY: no renderer to measure, height not set"); return; }
+        float ht = b.size.y;
+        Debug.Log("PLAYERBODY: measured " + b.size.ToString("F2") + " m, height " + ht.ToString("F2"));
+        if (ht > 0.05f && Mathf.Abs(ht - metres) > 0.05f)
+        {
+            float k = metres / ht;
+            visual.localScale = visual.localScale * k;
+            Debug.Log("PLAYERBODY: scaled by " + k.ToString("F3") + " to put him at " + metres.ToString("F2")
+                      + " m, scale now " + visual.localScale.ToString("F3"));
+        }
+    }
+
     static void ShadowsOnly(Transform visual)
     {
         if (visual == null) return;
