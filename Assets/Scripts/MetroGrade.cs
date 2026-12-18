@@ -416,15 +416,6 @@ public static class MetroGrade
     // compiling on a build without the package instead of taking the whole capture down with it.
     public static void SetGrade(float lutContribution, float saturation) { }
     public static void SetPost(bool on) { }
-    static void ApplyWheelsNow()
-    {
-        if (cg == null || !wheelsNeutral) return;
-        cg.lift.Override(Vector4.zero);
-        cg.gamma.Override(new Vector4(1f, 1f, 1f, 0f));
-        cg.gain.Override(new Vector4(1f, 1f, 1f, 0f));
-        LutNote = "wheels neutral";
-    }
-
     static void ApplyContrastNow() { }
     static void ApplyWheelsNow() { }
 #endif
