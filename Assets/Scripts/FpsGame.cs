@@ -234,6 +234,9 @@ public partial class FpsGame : MonoBehaviour
     readonly List<Glow> glows = new List<Glow>();
     Transform flashQuad;
     Transform handR, handL; Light vmLight;
+    // the sketchfab pair carries its own materials and was lit correctly in the capture pass, so the fill
+    // light that exists for the old weapon is not created when that pair owns the frame
+    bool skVmOwnsFrame;
     // The on-screen size he was promised stays constant. Measured in pixels off the camera projection at
     // three moments - at the hip, down the sights, and halfway through a reload - and printed on the
     // overlay, because "it still grows" is a number and this is where it gets written down.
@@ -2061,6 +2064,7 @@ public partial class FpsGame : MonoBehaviour
                             if (r != null) r.enabled = false;
                     gameWeaponHidden = true;
                     if (cc != null) PlayerBody.CollapseArmsNow(cc.transform, skVm.transform);
+                    skVmOwnsFrame = true;
                     HLog("SKVM: no second rig attached, the game weapon renderers are off and the body arms are collapsed");
                 }
 
@@ -7109,7 +7113,7 @@ public partial class FpsGame : MonoBehaviour
         // the weapon sits in the darkest corner of the frame, and in a night street it read as a
         // black shape. A short-range fill light rides with the gun: it lifts the metal without
         // touching the level, because its range ends before the wall in front of the player.
-        if (vmLight == null)
+        if (vmLight == null && !skVmOwnsFrame)
         {
             var vl = new GameObject("VmLight");
             vl.transform.SetParent(weapon, false);
