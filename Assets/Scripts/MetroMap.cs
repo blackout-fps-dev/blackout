@@ -228,6 +228,15 @@ public static class MetroMap
             var r = g.AddComponent<MeshRenderer>();
             r.sharedMaterial = d.m;
             g.isStatic = true;
+            // THE COLOUR EACH CHUNK IS ACTUALLY DRAWN WITH. Every surface in this map ends up as one of
+            // these, so this list is the map's whole palette: the key, the colour the material carries, and
+            // whether it is wearing a texture. If the tints are arriving, the colours here will be the ones
+            // the map authored. If every line is white or grey, the tint is lost before the draw.
+            var mm = d.m;
+            Debug.Log("SHOTS: metro chunk " + kv.Key + " verts " + d.v.Count
+                      + " colour " + (mm != null ? mm.color.ToString("F3") : "no material")
+                      + " texture " + (mm != null && mm.mainTexture != null ? mm.mainTexture.name : "none")
+                      + " shader " + (mm != null && mm.shader != null ? mm.shader.name : "none"));
         }
         md.Clear();
     }
