@@ -92,6 +92,9 @@ public static class ShotCapture
             // THE SKETCHFAB PAIR HAS ITS OWN PASS. The envshot input is a free string, so the word skvm
             // runs the new arms and AKM instead of a camera frame, and nothing in the workflow has to change.
             bool skvm = System.Environment.GetEnvironmentVariable("BLACKOUT_ENVSHOT") == "skvm";
+            // THE PAIR ON ITS OWN. One camera, one pair, nothing else in the scene, so the question the picture
+            // answers is about BuildRig itself and not about the game around it.
+            bool pair = System.Environment.GetEnvironmentVariable("BLACKOUT_ENVSHOT") == "pair";
             // THE FRONT END NEEDS A REAL WINDOW: those screens are IMGUI and batchmode has no backbuffer.
             // This pass therefore runs in its own workflow step, windowed, with its own short timeout, so a
             // hang there can never take the capture down with it.
@@ -101,7 +104,7 @@ public static class ShotCapture
             // nothing else in the pass may move that camera.
             // ONE RUN CAN DO BOTH, so a lean build's frame and the hands' stills come out of the same pass
             // instead of two jobs competing for the same runner.
-            seq = front ? FrontPass() : skvm ? SkVmPass() : soundtest && arms ? SoundThenArms() : soundtest ? SoundPass()
+            seq = pair ? PairPass() : front ? FrontPass() : skvm ? SkVmPass() : soundtest && arms ? SoundThenArms() : soundtest ? SoundPass()
                 : envshot && arms ? EnvThenArms() : envshot && walk ? EnvThenWalk() : envshot ? EnvPass() : arms ? ArmSwapPass() : walk ? WalkPass() : (trailer ? ShotsThenTrailer() : (probe ? ProbePass() : Sequence()));
             t0 = EditorApplication.timeSinceStartup;
             EditorApplication.update += Tick;
@@ -2017,6 +2020,83 @@ public static class ShotCapture
             Debug.LogWarning("SHOTS: front still " + path + " returned nothing");
         }
         catch (System.Exception e) { Debug.LogWarning("SHOTS: front still " + path + " failed " + One(e)); }
+    }
+
+    // THE PAIR WITH NOTHING ELSE IN THE ROOM. Every still so far was judged inside the game, with a body, a
+    // second weapon, a fill light and a rig owner in the same frame, and each of those was blamed in turn.
+    // This pass takes them all away: it switches the game off, hides every renderer that is not part of the
+    // pair, builds the pair on a plain camera at the origin, and shoots it twice - once as it is built and
+    // once turned round - so the question of which end of the rifle faces the camera is answered by two
+    // pictures of the same object in the same light instead of by an argument about a frame full of things.
+    static IEnumerator PairPass()
+    {
+        int n = 0;
+        while (!Application.isPlaying)
+        {
+            n++;
+            if (n > 1200) { Debug.LogWarning("SHOTS: pair play mode never started"); yield break; }
+            yield return null;
+        }
+        foreach (var f in Frames(30)) yield return null;
+
+        // the game is switched off, not merely hidden: its Update poses weapons and lights
+        int off = 0;
+        foreach (var g in Object.FindObjectsByType<FpsGame>(FindObjectsSortMode.None))
+            if (g != null && g.enabled) { g.enabled = false; off++; }
+        Debug.Log("SHOTS: pair game components switched off " + off);
+
+        var camGo = new GameObject("PairCam");
+        camGo.transform.position = new Vector3(0f, 1.6f, 0f);
+        camGo.transform.rotation = Quaternion.identity;
+        var cam = camGo.AddComponent<Camera>();
+        cam.clearFlags = CameraClearFlags.SolidColor;
+        cam.backgroundColor = new Color(0.22f, 0.22f, 0.24f);
+        cam.fieldOfView = 65f;
+        cam.nearClipPlane = 0.01f;
+        cam.farClipPlane = 100f;
+        cam.cullingMask = ~0;
+
+        SkFpsViewmodel vm = null;
+        try
+        {
+            var go = new GameObject("PairViewmodel");
+            vm = go.AddComponent<SkFpsViewmodel>();
+            vm.AnimatorController = SkVmController();
+            bool built = vm.Build(cam);
+            Debug.Log("SHOTS: pair build " + built + " :: " + vm.Report);
+        }
+        catch (System.Exception e) { Debug.LogWarning("SHOTS: pair build failed " + One(e)); }
+        foreach (var f in Frames(90)) yield return null;
+
+        // everything that is not the pair goes dark, so nothing else can be in the picture
+        int hidden = 0;
+        Transform pairRoot = vm != null && vm.Root != null ? vm.Root : null;
+        if (pairRoot != null)
+        {
+            foreach (var r in Object.FindObjectsByType<Renderer>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                if (r == null) continue;
+                if (r.transform.IsChildOf(pairRoot)) continue;
+                if (r.enabled) { r.enabled = false; hidden++; }
+            }
+        }
+        Debug.Log("SHOTS: pair hid " + hidden + " renderers that are not part of it");
+
+        if (vm != null && vm.Weapon != null)
+        {
+            Debug.Log("SHOTS: pair as built weapon fwd in cam "
+                      + (cam.transform.InverseTransformDirection(vm.Weapon.forward)).ToString("F3"));
+            Still(cam, 1080, 2400, "Builds/shots/pair_phone.png");
+            Still(cam, 1920, 1080, "Builds/shots/pair_wide.png");
+            // AND THE SAME PAIR TURNED ROUND, so the two pictures settle which end belongs at the camera
+            vm.Weapon.rotation = Quaternion.AngleAxis(180f, cam.transform.up) * vm.Weapon.rotation;
+            foreach (var f in Frames(20)) yield return null;
+            Debug.Log("SHOTS: pair turned weapon fwd in cam "
+                      + (cam.transform.InverseTransformDirection(vm.Weapon.forward)).ToString("F3"));
+            Still(cam, 1080, 2400, "Builds/shots/pair_turned_phone.png");
+            Still(cam, 1920, 1080, "Builds/shots/pair_turned_wide.png");
+        }
+        Debug.Log("SHOTS: pair pass done");
     }
 
     static IEnumerator SkVmPass()
