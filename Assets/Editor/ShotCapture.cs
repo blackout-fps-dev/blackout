@@ -1820,6 +1820,12 @@ public static class ShotCapture
         MetroGrade.SetContrast(0f);
         Still(cam, 1920, 1080, "Builds/shots/contrast_flat.png");
         MetroGrade.SetContrast(16f);
+        // AND WITH THE THREE WHEELS NEUTRAL. Contrast was not it either, so the next suspect is the lift -
+        // a warm colour added to every pixel, blacks included, which is what turns a coloured wall into a
+        // brown-grey one.
+        MetroGrade.SetWheelsNeutral(true);
+        Still(cam, 1920, 1080, "Builds/shots/wheels_neutral.png");
+        MetroGrade.SetWheelsNeutral(false);
         Debug.Log("SHOTS: grade frames written asis off lean postoff");
         // the wet street, before the first frame of the clip is recorded
         try { game.CapWetNight(); }

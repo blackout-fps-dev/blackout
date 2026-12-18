@@ -50,6 +50,11 @@ public static class MetroGrade
     // was being crushed into the midtones by it.
     static float contrastWanted = -999f;
     public static void SetContrast(float v) { contrastWanted = v; ApplyContrastNow(); }
+    // THE THREE WHEELS ARE THE LAST BIG SUSPECT. A lift of a warm colour is added to every pixel including
+    // the blacks, which is exactly what turns a coloured surface into a brown-grey one. Neutral wheels for
+    // one frame, nothing else touched.
+    static bool wheelsNeutral;
+    public static void SetWheelsNeutral(bool on) { wheelsNeutral = on; ApplyWheelsNow(); }
 
     static Cubemap darkCube;
     // a one-pixel-per-face cube of the ambient ground colour: the reflection the grade was measured against
@@ -349,6 +354,15 @@ public static class MetroGrade
         return p;
     }
 
+    static void ApplyWheelsNow()
+    {
+        if (cg == null || !wheelsNeutral) return;
+        cg.lift.Override(Vector4.zero);
+        cg.gamma.Override(new Vector4(1f, 1f, 1f, 0f));
+        cg.gain.Override(new Vector4(1f, 1f, 1f, 0f));
+        LutNote = "wheels neutral";
+    }
+
     static void ApplyContrastNow()
     {
         if (cg != null && contrastWanted > -900f) { cg.contrast.Override(contrastWanted); LutNote = "contrast " + contrastWanted.ToString("F1"); }
@@ -402,6 +416,16 @@ public static class MetroGrade
     // compiling on a build without the package instead of taking the whole capture down with it.
     public static void SetGrade(float lutContribution, float saturation) { }
     public static void SetPost(bool on) { }
+    static void ApplyWheelsNow()
+    {
+        if (cg == null || !wheelsNeutral) return;
+        cg.lift.Override(Vector4.zero);
+        cg.gamma.Override(new Vector4(1f, 1f, 1f, 0f));
+        cg.gain.Override(new Vector4(1f, 1f, 1f, 0f));
+        LutNote = "wheels neutral";
+    }
+
     static void ApplyContrastNow() { }
+    static void ApplyWheelsNow() { }
 #endif
 }
