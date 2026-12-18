@@ -1911,6 +1911,19 @@ public static class ShotCapture
                 }
             }
         }
+        // ONE FRAME WITH THE CAPTURE FILL OFF. The fill raises the ambient for its own stills, which is why
+        // the arms come out white and the weapon disappears into them - and the white is a property of the
+        // capture, not of the game. This is the frame the player actually sees, so it is the frame the
+        // viewmodel has to be judged in.
+        try
+        {
+            if (fill != null) Object.DestroyImmediate(fill.gameObject);
+            if (fillBack != null) Object.DestroyImmediate(fillBack.gameObject);
+            RenderSettings.ambientLight = ambientWas;
+            Still(cam, 1080, 2400, "Builds/shots/game_fill_off.png");
+            Debug.Log("SHOTS: game fill off still written, the weapon as the player sees it");
+        }
+        catch (System.Exception e) { Debug.LogWarning("SHOTS: game fill off still failed " + One(e)); }
         FpsSettings.fov = fovWas;
         try { game.CapWeaponPose(-1); } catch { }
         game.CapInput(false, false, 0f, false);
