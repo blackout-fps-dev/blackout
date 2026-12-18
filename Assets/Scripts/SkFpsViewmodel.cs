@@ -958,7 +958,23 @@ public class SkTwoBoneSolve : MonoBehaviour
             Vector3 axis = Vector3.Cross(dir, toPalm);
             if (axis.sqrMagnitude < 1e-8f) continue;
             float angle = fingerCurl * (55f + 12f * depth);
+            Quaternion was = f.rotation;
             f.rotation = Quaternion.AngleAxis(angle, axis.normalized) * rest[i];
+            // DID THE BONE ACTUALLY MOVE. Two runs were spent changing the angle and the axis on a hand that
+            // looked identical, and neither run could say whether the bone had turned at all. This says it,
+            // once per hand, with the chain the bone hangs from, so a finger that does not follow the mesh
+            // can be told apart from a finger that is not being turned.
+            if (i == 0 && frame == 30)
+            {
+                string ch = f.name;
+                for (Transform pp = f.parent; pp != null && ch.Length < 90; pp = pp.parent) ch += " < " + pp.name;
+                Debug.Log("SHOTS: sk vm finger " + side + " " + f.name + " restWorld "
+                          + rest[i].eulerAngles.ToString("F1") + " was " + was.eulerAngles.ToString("F1")
+                          + " now " + f.rotation.eulerAngles.ToString("F1")
+                          + " turned " + Quaternion.Angle(was, f.rotation).ToString("F1")
+                          + " axis " + axis.normalized.ToString("F2") + " angle " + angle.ToString("F1")
+                          + " chain " + ch);
+            }
         }
     }
 
