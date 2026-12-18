@@ -31,7 +31,6 @@ public static class MetroGrade
 #if UNITY_POST_PROCESSING_STACK_V2
     static PostProcessVolume vol;
     static PostProcessLayer layer;
-    public static bool LutOn = true;
     static PostProcessProfile profile;
     static ColorGrading cg;
     static Bloom bloom;
@@ -42,6 +41,10 @@ public static class MetroGrade
 
     public static string Report = "not applied";
     public static string LutNote = "-";
+    // OUTSIDE THE #if ON PURPOSE. The editor assembly does not define the post-processing symbol, so a
+    // field declared inside that block cannot be seen from the capture script - which is what stopped run
+    // 185 compiling. The switch lives out here and the post code reads it from inside.
+    public static bool LutOn = true;
 
     static Cubemap darkCube;
     // a one-pixel-per-face cube of the ambient ground colour: the reflection the grade was measured against
