@@ -395,7 +395,7 @@ public static class CutsceneCapture
                     DarkProbe(cam, written);
                     if (written == 600) { EffectProbe(cam); GradeProbe(cam); }
                 }
-                if (written == 30) CacheNearRenderers(cam);
+                if (written == 30) { CacheNearRenderers(cam); CacheBody(cam); }
                 if (WalkDirector.IsPlaying) SteerRoute(game, written);
                 if (written % 30 == 0)
                 {
@@ -746,7 +746,11 @@ public static class CutsceneCapture
             Debug.Log("CUTCAP: lens " + frame + " cam " + cam.transform.position.ToString("F2")
                 + " fwd " + cam.transform.forward.ToString("F2")
                 + " | 6 m ray " + (hit ? (h.distance.ToString("F2") + " m " + h.collider.name) : "nothing")
-                + " | nearest of the near set " + near);
+                + " | nearest of the near set " + near
+                + " | body " + (bodyRoot != null ? ("scale " + bodyRoot.lossyScale.ToString("F2") + " y " + bodyRoot.position.y.ToString("F2")) : "-")
+                + " head " + (headBone != null ? headBone.position.y.ToString("F2") : "-")
+                + " chest " + (chestBone != null ? chestBone.position.y.ToString("F2") : "-")
+                + " camY " + cam.transform.position.y.ToString("F2"));
         }
         catch (Exception e) { Debug.LogWarning("CUTCAP: lens log failed " + One(e)); }
     }
@@ -783,5 +787,37 @@ public static class CutsceneCapture
                     + " body " + p.ToString("F1") + " yaw " + game.CapYaw.ToString("F0"));
         }
         catch (Exception e) { Debug.LogWarning("CUTCAP: steer failed " + One(e)); }
+    }
+
+    static Transform bodyRoot, headBone, chestBone;
+
+    // IS THE MAN THE RIGHT SIZE. The body's own log says its bounds are (3.24, 2.89, 0.83) m against a
+    // man's 1.8, and a SkinnedMeshRenderer's bounds are computed from the bind pose, so that number is
+    // evidence and not proof. This asks the transform itself: the world scale of the player root, and
+    // the world height of the head and chest bones next to the camera's. A body at scale one has its
+    // head at about 1.7 m and the camera at 1.62; a body at the wrong scale says so in both numbers.
+    static void CacheBody(Camera cam)
+    {
+        try
+        {
+            Transform t = cam.transform;
+            while (t.parent != null) t = t.parent;
+            bodyRoot = t;
+            var all = bodyRoot.GetComponentsInChildren<Transform>(true);
+            for (int i = 0; i < all.Length; i++)
+            {
+                var c = all[i];
+                if (c == null) continue;
+                string n = c.name.ToLowerInvariant();
+                if (headBone == null && (n == "head" || n.EndsWith("_head") || n.EndsWith("head"))) headBone = c;
+                if (chestBone == null && (n == "chest" || n == "upperchest" || n == "spine01" || n == "spine1")) chestBone = c;
+            }
+            Debug.Log("CUTCAP: body root '" + bodyRoot.name + "' world scale " + bodyRoot.lossyScale.ToString("F3")
+                + " at " + bodyRoot.position.ToString("F2") + " camY " + cam.transform.position.y.ToString("F2")
+                + " | head bone " + (headBone != null ? (headBone.name + " y " + headBone.position.y.ToString("F2")) : "none")
+                + " | chest bone " + (chestBone != null ? (chestBone.name + " y " + chestBone.position.y.ToString("F2")) : "none")
+                + " | bones under the player " + all.Length);
+        }
+        catch (Exception e) { Debug.LogWarning("CUTCAP: body cache failed " + One(e)); }
     }
 }
