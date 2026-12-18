@@ -1012,7 +1012,7 @@ public static class ShotCapture
         try { BuildScript.ExtractArmsClips(); Debug.Log("SHOTS: arm clips extracted"); }
         catch (System.Exception e) { Debug.LogWarning("SHOTS: arm clip extraction failed " + One(e)); }
 
-        const int CW = 1280, CH = 720;
+        const int CW = 1920, CH = 1080;
         Directory.CreateDirectory("Shots/arms");
         var rt = new RenderTexture(CW, CH, 24, RenderTextureFormat.ARGB32);
         var tex = new Texture2D(CW, CH, TextureFormat.RGB24, false);
@@ -1650,7 +1650,7 @@ public static class ShotCapture
                   + " camfov " + (cam != null ? cam.fieldOfView.ToString("F1") : "?")
                   + " yaw " + yawDeg.ToString("F2") + " pitch " + pitchDeg.ToString("F2"));
 
-        const int CW = 1280, CH = 720;
+        const int CW = 1920, CH = 1080;
         Directory.CreateDirectory("Shots/arms");
         var rt = new RenderTexture(CW, CH, 24, RenderTextureFormat.ARGB32);
         var tex = new Texture2D(CW, CH, TextureFormat.RGB24, false);
@@ -1790,9 +1790,10 @@ public static class ShotCapture
         Debug.Log("SHOTS: walk pass at the shipped fov " + FpsSettings.fov.ToString("F0") + " (viewmodel "
                   + Mathf.Clamp(FpsSettings.fov - 15f, 40f, 100f).ToString("F0") + "), capture had it at "
                   + fovWas.ToString("F0"));
-        // four seconds, not six: under software GL every frame costs about a second to render, and the whole
-        // capture has a wall-clock budget
-        const int FPS = 30, SECONDS = 4, CW = 1280, CH = 720;
+        // SIX SECONDS AT 1080P, because that is what the trailer asked for. Under software GL a frame costs
+        // about a second, so this is roughly three minutes of wall clock in the clip alone - affordable once,
+        // which is why the resolution and the length move together rather than in two runs.
+        const int FPS = 30, SECONDS = 6, CW = 1920, CH = 1080;
         Directory.CreateDirectory("Shots/walk");
         int saved = Time.captureFramerate;
         Time.captureFramerate = FPS;
