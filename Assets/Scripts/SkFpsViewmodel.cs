@@ -732,6 +732,21 @@ public class SkFpsViewmodel : MonoBehaviour
                       + " fwdInCam " + Dir(camT.InverseTransformDirection(Weapon.forward))
                       + " holderLocalEuler " + (Weapon.parent != null ? Weapon.parent.localRotation.eulerAngles.ToString("F2") : "none")
                       + " holderLocalPos " + (Weapon.parent != null ? Weapon.parent.localPosition.ToString("F3") : "none"));
+            // THE CONTENT OF THE RIFLE, NOT ITS ROOT. The root points down the camera axis to within seven
+            // degrees and the box does not, so the thing that is turned is inside the root. The local box
+            // cannot be changed by any rotation of the root, and the child list names whichever part moved
+            // between the build and this frame instead of leaving it to be guessed.
+            Bounds lb = LocalBounds(Weapon);
+            Debug.Log("SHOTS: sk vm five " + tag + " rifleLocal " + lb.size.ToString("F4")
+                      + " rootToCam " + Vector3.Angle(Weapon.forward, camT.forward).ToString("F2"));
+            string kids = "";
+            foreach (var r in Weapon.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r == null) continue;
+                kids += r.name + (r.enabled ? "+" : "-") + "(" + r.bounds.size.ToString("F2") + ") ";
+                if (kids.Length > 600) break;
+            }
+            Debug.Log("SHOTS: sk vm five " + tag + " rifleParts " + kids);
         }
         return sb.ToString();
     }
