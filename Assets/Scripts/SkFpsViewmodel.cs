@@ -90,6 +90,16 @@ public class SkFpsViewmodel : MonoBehaviour
     // set by the game when it builds this itself, so the probe below runs only in a real game boot and
     // never in the capture pass, which takes its own measurements
     public bool GameProbe;
+    // THE PAIR IS PINNED TO THE CAMERA. The game and the capture pass disagreed: same field of view (65 in
+    // both), same scales (arms 1.167, weapon 0.767), but in the game the rifle's own box came back rotated
+    // in the camera's frame - x span 0.52 against the capture's 0.16, z span 0.77 against 0.885 - which is
+    // a rotation applied to the pair after it was built, not a scale or a field of view difference. The
+    // pose this class computed is therefore re-asserted every frame, so whoever else turns the viewmodel
+    // cannot leave the hold somewhere else.
+    public bool HoldLock = true;
+    Vector3 holdPos;
+    Quaternion holdRot = Quaternion.identity;
+    Quaternion weaponLocalRot = Quaternion.identity;
     Vector3 BarrelDir = Vector3.forward;
     Transform armsRoot;
     Transform handR, handL;
@@ -131,6 +141,9 @@ public class SkFpsViewmodel : MonoBehaviour
             Debug.Log("SHOTS: sk vm rifle was backwards, turned round to put the muzzle forward");
         }
         PlaceInView(holder);
+        holdPos = holder.localPosition;
+        holdRot = holder.localRotation;
+        weaponLocalRot = Weapon.localRotation;
 
         // the arms, beside it under the camera
         var arms = Instantiate(armsPrefab, Root, false);
@@ -574,6 +587,20 @@ public class SkFpsViewmodel : MonoBehaviour
     // arms, the parent chain, and where the rifle actually sits in the camera's frame, at two moments after
     // the game has settled. Whatever differs from the capture run is the answer.
     int probeFrames;
+
+    void LateUpdate()
+    {
+        if (!HoldLock || Root == null) return;
+        Root.localPosition = Vector3.zero;
+        Root.localRotation = Quaternion.identity;
+        var holder = Weapon != null ? Weapon.parent : null;
+        if (holder != null)
+        {
+            holder.localPosition = holdPos;
+            holder.localRotation = holdRot;
+            Weapon.localRotation = weaponLocalRot;
+        }
+    }
 
     void Update()
     {
