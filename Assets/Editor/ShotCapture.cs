@@ -1808,6 +1808,12 @@ public static class ShotCapture
         MetroGrade.SetPost(false);
         Still(cam, 1920, 1080, "Builds/shots/post_off.png");
         MetroGrade.SetPost(true);
+        // AND WITH POST ON BUT THE LUT NEVER HANDED OVER. The contribution switch did nothing, so this is
+        // the same question asked in the only way the package cannot ignore.
+        MetroGrade.LutOn = false;
+        MetroGrade.SetGrade(1.0f, -12f);
+        Still(cam, 1920, 1080, "Builds/shots/lut_none.png");
+        MetroGrade.LutOn = true;
         Debug.Log("SHOTS: grade frames written asis off lean postoff");
         // the wet street, before the first frame of the clip is recorded
         try { game.CapWetNight(); }

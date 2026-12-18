@@ -31,6 +31,7 @@ public static class MetroGrade
 #if UNITY_POST_PROCESSING_STACK_V2
     static PostProcessVolume vol;
     static PostProcessLayer layer;
+    public static bool LutOn = true;
     static PostProcessProfile profile;
     static ColorGrading cg;
     static Bloom bloom;
@@ -369,6 +370,11 @@ public static class MetroGrade
     // no editor step: ldrLut is a 2D strip and the delivered file is that strip.
     static void ApplyLut()
     {
+        // THE LUT CAN BE LEFT OFF ENTIRELY, WHICH IS NOT THE SAME AS SETTING ITS CONTRIBUTION TO ZERO.
+        // Turning the contribution to zero changed nothing measurable, so either this package ignores it or
+        // it is applied somewhere the parameter does not reach. This switch does not hand the texture to the
+        // field at all, which is the only version of "off" that cannot be argued with.
+        if (!LutOn) { LutNote = "lut left off (not handed to ldrLut)"; return; }
         lut = Resources.Load<Texture2D>("Grade/BLACKOUT_LUT_MetroDarkWarmLean_32");
         if (lut == null) { LutNote = "LUT png missing from Resources/Grade"; return; }
         lut.wrapMode = TextureWrapMode.Clamp;
