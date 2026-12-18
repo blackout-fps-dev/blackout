@@ -77,8 +77,22 @@ public static class MetroMap
             mats[key] = m; return m;
         }
         m = Resources.Load<Material>("FpsMats/" + key);
+        bool found = m != null;
         if (m == null) m = Resources.Load<Material>("FpsMats/Grey");
         if (m == null) { m = new Material(Shader.Find("Standard") ?? Shader.Find("Sprites/Default")); m.color = Color.gray; }
+        // WHAT THE MAP ACTUALLY ASKED FOR AND WHAT IT GOT. Every surface in this map comes through here, so
+        // one line per key is the whole material story of the map: the name it wanted, whether that name
+        // resolved to a real material, and whether the thing it fell back to has a texture on it at all.
+        // A map that reads white is either a texture that did not load or a texture that was never asked for,
+        // and these numbers tell the two apart without anyone looking at a picture.
+        int keys = mats.Count + 1;
+        int missing = 0;
+        foreach (var kv in mats) if (kv.Value == null) missing++;
+        Debug.Log("SHOTS: metro material " + key + " asked FpsMats/" + key + " resolved " + found
+                  + " shader " + (m != null && m.shader != null ? m.shader.name : "none")
+                  + " hasTexture " + (m != null && m.mainTexture != null)
+                  + " colour " + (m != null ? m.color.ToString("F2") : "none")
+                  + " | keys so far " + keys);
         mats[key] = m;
         return m;
     }
