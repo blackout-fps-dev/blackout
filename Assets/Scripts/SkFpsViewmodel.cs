@@ -689,6 +689,32 @@ public class SkFpsViewmodel : MonoBehaviour
                           + " on " + r.enabled + " offscreen " + r.updateWhenOffscreen);
             }
         }
+        // EVERY OTHER SKINNED MESH UNDER THE CAMERA. The five numbers above measure this pair and this pair
+        // only, so a second viewmodel drawn into the same frame is invisible to them - and that is exactly
+        // how a correct pair and a wrong picture can both be true at once. This names every other skinned
+        // renderer that is on under the camera, with its layer and its size, so the log says how many
+        // viewmodels the frame holds instead of leaving it to be guessed from the picture.
+        try
+        {
+            var all = cam.transform.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            string oth = "";
+            int oc = 0;
+            foreach (var r in all)
+            {
+                if (r == null || !r.enabled) continue;
+                if (armsRoot != null && r.transform.IsChildOf(armsRoot)) continue;
+                oc++;
+                if (oth.Length < 500)
+                {
+                    Transform top = r.transform;
+                    while (top.parent != null && top.parent != cam.transform) top = top.parent;
+                    oth += r.name + "(layer " + r.gameObject.layer + ", " + r.bounds.size.ToString("F2")
+                         + ", under " + top.name + ") ";
+                }
+            }
+            Debug.Log("SHOTS: sk vm five " + tag + " otherSkinned " + oc + " " + oth);
+        }
+        catch (System.Exception e) { Debug.LogWarning("SHOTS: sk vm five census failed " + e.Message); }
         if (Weapon != null)
         {
             Debug.Log("SHOTS: sk vm five " + tag + " weapon " + Weapon.name

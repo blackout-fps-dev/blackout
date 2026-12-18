@@ -2024,25 +2024,44 @@ public partial class FpsGame : MonoBehaviour
                     gameWeaponHidden = true;
                     if (cc != null) PlayerBody.CollapseArmsNow(cc.transform, packVm.transform);
                 }
+                else if (skVm == null)
+                {
+                    fpArms = cam.gameObject.GetComponent<FPArmsRig>();
+                    if (fpArms == null) fpArms = cam.gameObject.AddComponent<FPArmsRig>();
+                    if (fpArms != null)
+                    {
+                        fpArms.DriveFromGame = true;
+                        // THE LAB ROOM IS NOT PART OF THE GAME. This rig builds a wall, a floor, a car, a door and
+                        // two directional lights around itself when TestScene is on, and it is on by default: the
+                        // lab was the burnt-out white surface on the right of the capture frames and it draws a
+                        // pair of hands of its own, which is the glove that kept showing up in the middle of the
+                        // picture. The game builds the world; the rig only builds the arms.
+                        fpArms.TestScene = false;
+                        if (armRoot != null) armRoot.gameObject.SetActive(false);
+                        if (weapon != null)
+                            foreach (var r in weapon.GetComponentsInChildren<Renderer>(true))
+                                if (r != null) r.enabled = false;
+                        gameWeaponHidden = true;
+                        if (cc != null) PlayerBody.CollapseArmsNow(cc.transform, fpArms.transform);
+                    }
+                }
                 else
                 {
-                fpArms = cam.gameObject.GetComponent<FPArmsRig>();
-                if (fpArms == null) fpArms = cam.gameObject.AddComponent<FPArmsRig>();
-                if (fpArms != null)
-                {
-                    fpArms.DriveFromGame = true;
-                    // THE LAB ROOM IS NOT PART OF THE GAME. This rig builds a wall, a floor, a car, a door and
-                    // two directional lights around itself when TestScene is on, and it is on by default: the
-                    // lab was the burnt-out white surface on the right of the capture frames and it draws a
-                    // pair of hands of its own, which is the glove that kept showing up in the middle of the
-                    // picture. The game builds the world; the rig only builds the arms.
-                    fpArms.TestScene = false;
+                    // THE SKETCHFAB PAIR IS THE ONLY VIEWMODEL IN THE FRAME. This branch used to fall through
+                    // to the arms rig above whenever the ACR and the pack were absent - and the sketchfab
+                    // pair is built on that same path, so the game attached a SECOND viewmodel on top of it
+                    // and drew it with its own camera at 0.36 scale. Every number the pair reported was
+                    // right and the picture was wrong, because the forearm in the picture belonged to the
+                    // other rig. The pair is in the frame, so nothing else is built: the weapon of the game
+                    // itself goes dark and the body arms collapse into the shoulders, exactly as the other
+                    // three branches do, and no rig is attached.
                     if (armRoot != null) armRoot.gameObject.SetActive(false);
                     if (weapon != null)
                         foreach (var r in weapon.GetComponentsInChildren<Renderer>(true))
                             if (r != null) r.enabled = false;
                     gameWeaponHidden = true;
-                    if (cc != null) PlayerBody.CollapseArmsNow(cc.transform, fpArms.transform);
+                    if (cc != null) PlayerBody.CollapseArmsNow(cc.transform, skVm.transform);
+                    HLog("SKVM: no second rig attached, the game weapon renderers are off and the body arms are collapsed");
                 }
                 }
             }
@@ -2050,7 +2069,8 @@ public partial class FpsGame : MonoBehaviour
         catch (Exception e) { BlackoutDiag.Record("FPArmsRig", e); fpArms = null; }
         HLog("HANDS: viewmodel " + (acrVm != null ? "the ACR pair, ACR VM Cam, body arms collapsed"
             : packVm != null ? "the pack's own pair, P_LPSP_FP_CH, body arms collapsed"
-            : fpArms != null ? "FPArmsRig attached, body arms collapsed" : "FAILED to attach a viewmodel"));
+            : fpArms != null ? "FPArmsRig attached, body arms collapsed"
+            : "the sketchfab pair alone, no second rig"));
         // the viewmodel arms wear the chosen character's colour: the body under the camera is him, and
         // hands in somebody else's sleeve read as two people in one frame
         if (handsRig != null) handsRig.SetUniform(LookUniform);
