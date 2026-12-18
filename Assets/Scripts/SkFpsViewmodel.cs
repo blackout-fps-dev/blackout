@@ -958,7 +958,7 @@ public class SkTwoBoneSolve : MonoBehaviour
             Vector3 axis = Vector3.Cross(dir, toPalm);
             if (axis.sqrMagnitude < 1e-8f) continue;
             float angle = fingerCurl * (55f + 12f * depth);
-            f.rotation = Quaternion.AngleAxis(angle, axis.normalized) * restWorld[i];
+            f.rotation = Quaternion.AngleAxis(angle, axis.normalized) * rest[i];
         }
     }
 
