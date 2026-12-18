@@ -35,11 +35,14 @@ public class SkFpsViewmodel : MonoBehaviour
     // scale its author used, and the arm chain is the one length in the frame that has a known truth:
     // shoulder to hand on an adult is about 0.62 m. The reach is measured, the root scaled to it, and
     // both numbers are logged so the next frame is checked against a measurement.
-    public float ArmReach = 0.62f;
+    public float ArmReach = 0.70f;
     // how far the fingers close on the grip, 0 keeps the exported pose, 1 closes them onto the palm
     public float FingerCurl = 1f;
-    // where the right shoulder sits in the camera's own frame (right, down, forward)
-    public Vector3 RightShoulder = new Vector3(0.17f, -0.26f, -0.02f);
+    // WHERE THE ARMS COME FROM. A first person arm rig enters the frame from below, not from the sides:
+    // the two shoulders are placed by their midpoint, 42 cm under the eye and a little behind it, so both
+    // arms sweep up into the picture. Placing only the right shoulder left the left one 40 cm off to the
+    // right of the camera, which is why the left arm was never in a frame.
+    public Vector3 ShoulderCentre = new Vector3(0f, -0.42f, -0.10f);
     // where each elbow is asked to point (right, down, forward), in the camera's frame
     public Vector3 RightElbowHint = new Vector3(0.30f, -0.58f, 0.03f);
     public Vector3 LeftElbowHint = new Vector3(-0.33f, -0.58f, 0.08f);
@@ -357,8 +360,10 @@ public class SkFpsViewmodel : MonoBehaviour
         // scale the chain to a person, then put the right shoulder where a shoulder belongs
         float reach = Vector3.Distance(upR.position, handR.position);
         if (reach > 1e-4f) armsRoot.localScale *= ArmReach / reach;
-        Vector3 wantShoulder = cam.transform.TransformPoint(RightShoulder);
-        armsRoot.position += wantShoulder - upR.position;
+        // the pair is placed by the middle of the two shoulders, not by one of them
+        Vector3 mid = (upR.position + upL.position) * 0.5f;
+        Vector3 want = cam.transform.TransformPoint(ShoulderCentre);
+        armsRoot.position += want - mid;
         float reachNow = Vector3.Distance(upR.position, handR.position);
         Debug.Log("SHOTS: sk vm arms reach " + reach.ToString("F3") + " scaled to " + reachNow.ToString("F3")
                   + " shoulders R " + Cam(upR.position) + " L " + Cam(upL.position));
@@ -500,20 +505,18 @@ public class SkFpsViewmodel : MonoBehaviour
         // cannot flatter a weapon that is off the side of the real frame.
         float halfV = cam.fieldOfView * 0.5f * Mathf.Deg2Rad;
         float halfH = Mathf.Atan(Mathf.Tan(halfV) * (9f / 16f));
-        float angMin = 999f, angMax = -999f;
-        for (int i = 0; i < 8; i++)
+        // THE BOX CORNERS ARE NOT THE WEAPON. The first version of this took the angular width of the
+        // bounding box corners and reported 139 percent for a rifle that takes a quarter of the frame,
+        // because the corner nearest the lens subtends 55 degrees by itself. The width is now the weapon's
+        // own size divided by its own distance, which is the number a person reading the frame would guess.
+        Vector3 wc = camT.InverseTransformPoint(b.center);
+        if (wc.z > 0.05f)
         {
-            Vector3 corner = new Vector3((i & 1) == 0 ? b.min.x : b.max.x,
-                                         (i & 2) == 0 ? b.min.y : b.max.y,
-                                         (i & 4) == 0 ? b.min.z : b.max.z);
-            Vector3 p = camT.InverseTransformPoint(corner);
-            if (p.z <= 0.01f) continue;
-            float a = Mathf.Atan2(p.x, p.z);
-            angMin = Mathf.Min(angMin, a); angMax = Mathf.Max(angMax, a);
+            float wAng = 2f * Mathf.Atan((b.size.x * 0.5f) / wc.z);
+            Debug.Log("SHOTS: sk vm rifle width " + F(wAng / (2f * halfH) * 100f)
+                      + " percent of a 9:16 frame width (half angle " + F(halfH * Mathf.Rad2Deg)
+                      + " deg, at " + F(wc.z) + " m)");
         }
-        if (angMax > angMin)
-            Debug.Log("SHOTS: sk vm rifle spans " + F((angMax - angMin) / (2f * halfH) * 100f)
-                      + " percent of a 9:16 frame width (half angle " + F(halfH * Mathf.Rad2Deg) + " deg)");
 
         if (handR != null && Grip != null && Grip.gripRight != null)
             Debug.Log("SHOTS: sk vm hand R " + Cam(handR.position) + " grip R " + Cam(Grip.gripRight.position)
