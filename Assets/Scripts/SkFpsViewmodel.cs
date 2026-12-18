@@ -52,7 +52,11 @@ public class SkFpsViewmodel : MonoBehaviour
     // on the armature. The fault is distance. This one number pushes the arms and the weapon out together,
     // so the hands stay on the grips, and at 0.40 m the same arms cover about 60 percent of the frame
     // height instead of 180. It is applied in exactly two places and the log prints both.
-    public float PairForward = 0.40f;
+    // HOW FAR IN FRONT OF THE EYE THE BUTT PLATE SITS. 0.40 put it 42 cm from the lens, which at a 50
+    // degree viewmodel fov fills the bottom of the frame with stock and reads as a rifle pressed into the
+    // camera. A rifle held at the shoulder puts the butt plate about half a metre from the eye, so this
+    // moves it to 0.56 and the change is one number rather than a nudge by eye.
+    public float PairForward = 0.56f;
     // where each elbow is asked to point (right, down, forward), in the camera's frame
     public Vector3 RightElbowHint = new Vector3(0.30f, -0.58f, 0.03f);
     public Vector3 LeftElbowHint = new Vector3(-0.33f, -0.58f, 0.08f);
