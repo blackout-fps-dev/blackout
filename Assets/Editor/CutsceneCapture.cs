@@ -315,6 +315,17 @@ public static class CutsceneCapture
             yield break;
         }
         routeIdx = 0;
+        // THE CAMERA MUST NOT DRAW THE MAN IT IS INSIDE. The game cuts the head off the player's mesh so
+        // that its own camera can be where a head is; on this branch that cut leaves a renderer whose
+        // bounds sit 0.11 m from the lens with its node at ankle height, and the whole frame comes back
+        // black. A first-person camera does not draw the player's body, so the capture takes the body's
+        // own layer out of the camera's mask - the layer the game itself puts it on, PlayerBody.BodyLayer.
+        {
+            int before = cam.cullingMask;
+            cam.cullingMask &= ~(1 << PlayerBody.BodyLayer);
+            Debug.Log("CUTCAP: the camera no longer draws the player's body: layer " + PlayerBody.BodyLayer
+                + " mask " + before + " -> " + cam.cullingMask);
+        }
         Debug.Log("CUTCAP: opening restarted for the film");
 
         // WHY IS HE NOT MOVING? The walk asks for 1.50 m/s and the body does not leave its spawn. A body
