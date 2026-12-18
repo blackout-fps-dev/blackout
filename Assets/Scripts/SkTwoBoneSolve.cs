@@ -98,7 +98,7 @@ public class SkTwoBoneSolve : MonoBehaviour
             // looked identical, and neither run could say whether the bone had turned at all. This says it,
             // once per hand, with the chain the bone hangs from, so a finger that does not follow the mesh
             // can be told apart from a finger that is not being turned.
-            if (i == 0 && frame == 30)
+            if (i == 0 && frame < 6)
             {
                 string ch = f.name;
                 for (Transform pp = f.parent; pp != null && ch.Length < 90; pp = pp.parent) ch += " < " + pp.name;
