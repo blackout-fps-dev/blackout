@@ -699,6 +699,22 @@ public class SkFpsViewmodel : MonoBehaviour
                 string bind = "none";
                 if (m != null && m.bindposes != null && m.bindposes.Length > 0)
                     bind = m.bindposes.Length + " first " + m.bindposes[0].lossyScale.ToString("F4");
+                string mat = "none";
+                if (r.sharedMaterial != null)
+                {
+                    var mm = r.sharedMaterial;
+                    mat = mm.name + " shader " + (mm.shader != null ? mm.shader.name : "none")
+                        + " tex " + (mm.HasProperty("_MainTex") && mm.GetTexture("_MainTex") != null)
+                        + " color " + mm.color.ToString("F2");
+                }
+                int nb = (r.bones != null ? r.bones.Length : -1);
+                string b0 = (r.bones != null && r.bones.Length > 0 && r.bones[0] != null) ? r.bones[0].name : "none";
+                var an = r.GetComponent<Animator>();
+                Debug.Log("SHOTS: sk vm five " + tag + " armMat " + mat
+                          + " bones " + nb + " bones0 " + b0
+                          + " animator " + (an == null ? "none" : (an.enabled ? "on" : "off")
+                              + " ctrl " + (an.runtimeAnimatorController != null ? an.runtimeAnimatorController.name : "none")
+                              + " speed " + an.speed.ToString("F2")));
                 Debug.Log("SHOTS: sk vm five " + tag + " skin " + r.name
                           + " worldBounds " + r.bounds.size.ToString("F4") + " centreInCam " + Cam(r.bounds.center)
                           + " localBounds " + r.localBounds.size.ToString("F4")
