@@ -107,7 +107,9 @@ public class SkFpsViewmodel : MonoBehaviour
     Vector3 holdPos;
     Quaternion holdRot = Quaternion.identity;
     Quaternion weaponLocalRot = Quaternion.identity;
-    Vector3 BarrelDir = Vector3.forward;
+    // public so the capture pass can label the muzzle end: which way this points is the one fact a
+    // silhouette has repeatedly failed to convey
+    public Vector3 BarrelDir = Vector3.forward;
     Vector3 buildLocalBox;
     int buildRenderers, buildChildren;
     Transform armsRoot;
