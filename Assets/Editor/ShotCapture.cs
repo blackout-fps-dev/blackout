@@ -1790,23 +1790,19 @@ public static class ShotCapture
         // the game gives the player, and the grade comparison below is only honest because of it.
         if (fill != null) fill.enabled = false;
         if (fillBack != null) fillBack.enabled = false;
-        // THE GRADE, TWO WAYS, FROM THE SAME CAMERA. One frame with the LUT off entirely so the map shows
-        // its own colour, one with the same warm lean at a third strength so the mood stays and the hue
-        // survives. Same pose, same time of day, same frame size, one after the other.
-        try
-        {
-            MetroGrade.SetGrade(1.0f, -12f);
-            foreach (var f in Frames(3)) yield return null;
-            Still(cam, 1920, 1080, "Builds/shots/grade_asis.png");
-            MetroGrade.SetGrade(0f, 0f);
-            foreach (var f in Frames(3)) yield return null;
-            Still(cam, 1920, 1080, "Builds/shots/grade_off.png");
-            MetroGrade.SetGrade(0.35f, -2f);
-            foreach (var f in Frames(3)) yield return null;
-            Still(cam, 1920, 1080, "Builds/shots/grade_lean.png");
-            Debug.Log("SHOTS: grade frames written asis off lean");
-        }
-        catch (System.Exception e) { Debug.LogWarning("SHOTS: grade frames failed " + One(e)); }
+        // THE GRADE, THREE WAYS, FROM THE SAME CAMERA. One frame with the LUT at full strength, one with it
+        // off entirely so the map shows its own colour, one with the same warm lean at a third so the mood
+        // stays and the hue survives. Same pose, same time of day, same frame size, one after the other.
+        // NO try BLOCK ANYWHERE NEAR A yield. An iterator cannot yield inside a try that has a catch, and
+        // that rule has now cost this project three runs - so the three frames are taken with no yields at
+        // all, straight after the grade is set, because Still renders on the spot.
+        MetroGrade.SetGrade(1.0f, -12f);
+        Still(cam, 1920, 1080, "Builds/shots/grade_asis.png");
+        MetroGrade.SetGrade(0f, 0f);
+        Still(cam, 1920, 1080, "Builds/shots/grade_off.png");
+        MetroGrade.SetGrade(0.35f, -2f);
+        Still(cam, 1920, 1080, "Builds/shots/grade_lean.png");
+        Debug.Log("SHOTS: grade frames written asis off lean");
         // the wet street, before the first frame of the clip is recorded
         try { game.CapWetNight(); }
         catch (System.Exception e) { Debug.LogWarning("SHOTS: wet night failed " + One(e)); }
