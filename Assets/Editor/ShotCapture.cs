@@ -2111,6 +2111,16 @@ public static class ShotCapture
     {
         try
         {
+            // THE SAME PLACEMENT LANDS IN A DIFFERENT PART OF THE PICTURE WHEN THE ASPECT CHANGES. The
+            // horizontal half angle at 16:9 is much wider than at 9:16, so an offset fixed in camera space
+            // covers a different share of the frame in each still. The aspect, the field of view and the
+            // projection's horizontal scale are printed for both, so the difference is measured instead of
+            // argued about.
+            Matrix4x4 pm = cam.projectionMatrix;
+            Debug.Log("SHOTS: still " + path + " aspect " + cam.aspect.ToString("F3")
+                      + " fov " + cam.fieldOfView.ToString("F2")
+                      + " proj00 " + pm.m00.ToString("F3") + " proj11 " + pm.m11.ToString("F3")
+                      + " cam euler " + cam.transform.eulerAngles.ToString("F1"));
             var rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32);
             var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
             cam.targetTexture = rt;

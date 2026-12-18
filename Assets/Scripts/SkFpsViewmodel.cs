@@ -50,7 +50,11 @@ public class SkFpsViewmodel : MonoBehaviour
     // correctly: the same placement looks different because the wide frame crops the top and bottom and
     // squeezes the horizontal. The weapon is brought nearer the centre line, yawed further toward it and
     // pushed a little further forward, which is what the landscape frame needs.
-    public Vector3 HoldEuler = new Vector3(-4f, -13f, 7f);
+    // THE HOLD CONVERGES. With the weapon yawed away from the centre line the muzzle drifts right as it
+    // goes forward, which is fine in a narrow portrait frame and puts the barrel across the corner in a
+    // wide one. Main read that difference as a placement problem, and the honest fix is to make the barrel
+    // come back toward the centre as it goes forward, so the same placement reads in both frames.
+    public Vector3 HoldEuler = new Vector3(-4f, 7f, 7f);
     public float StockBehind = 0.09f;   // how far behind the camera plane the stock sits
     public float BoreBelowEye = 0.17f;  // how far below the camera axis the bore line sits
     public float BoreRight = 0.055f;    // how far right of the camera axis the weapon sits
