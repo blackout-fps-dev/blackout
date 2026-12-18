@@ -1948,7 +1948,9 @@ public partial class FpsGame : MonoBehaviour
                     if (!skOk)
                     {
                         HLog("SKVM: build failed, the ACR is built instead: " + skVm.Report);
-                        try { Object.Destroy(skVm); } catch { }
+                        // plain Destroy: "Object" is ambiguous in this file, which is how run 141 failed to
+                        // compile. The file's own style is Destroy(x) with no qualifier.
+                        try { Destroy(skVm); } catch { }
                         skVm = null;
                     }
                     else HLog("SKVM: the sketchfab pair is the viewmodel, " + skVm.Report);
