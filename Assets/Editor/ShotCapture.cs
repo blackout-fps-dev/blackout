@@ -2116,6 +2116,13 @@ public static class ShotCapture
             // covers a different share of the frame in each still. The aspect, the field of view and the
             // projection's horizontal scale are printed for both, so the difference is measured instead of
             // argued about.
+            // THE STILL IS TAKEN AT THE SHAPE IT CLAIMS. The camera kept the game aspect for both stills -
+            // both logged aspect 1.333 - so a 1080x2400 still was a 4:3 projection squeezed into a tall
+            // frame, and the wide still was the same picture stretched the other way. That is why the
+            // weapon pointed two different ways in two stills of one frame, and why the framing was judged
+            // against a distorted picture all night. The aspect is set for the render and restored after.
+            float oldAspect = cam.aspect;
+            cam.aspect = (float)w / h;
             Matrix4x4 pm = cam.projectionMatrix;
             Debug.Log("SHOTS: still " + path + " aspect " + cam.aspect.ToString("F3")
                       + " fov " + cam.fieldOfView.ToString("F2")
@@ -2131,6 +2138,7 @@ public static class ShotCapture
             tex.Apply();
             cam.targetTexture = null;
             RenderTexture.active = null;
+            cam.aspect = oldAspect;
             File.WriteAllBytes(path, tex.EncodeToPNG());
             Debug.Log("SHOTS: still " + path + " " + w + "x" + h);
             Object.DestroyImmediate(tex);
