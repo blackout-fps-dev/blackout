@@ -2098,7 +2098,7 @@ public partial class FpsGame : MonoBehaviour
                         packVm != null ? packVm.transform : null,
                         fpArms != null ? fpArms.transform : null,
                         handsRig != null ? handsRig.transform : null
-                    });
+                    }, cc != null ? cc.transform : null);
                     HLog("VIEWMODEL: owner " + liveName + " | one rig only " + vo.OneRigOnly());
                 }
                 catch (Exception e) { BlackoutDiag.Record("ViewmodelOwner", e); }

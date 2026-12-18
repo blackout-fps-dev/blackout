@@ -13,16 +13,18 @@ public class ViewmodelOwner : MonoBehaviour
 {
     public Transform Owner;
     public string OwnerName = "none";
+    public Transform Player;
 
     Transform[] roots = new Transform[0];
     int checkedFrames;
     int reported;
 
-    public void Take(Transform owner, string ownerName, Transform[] candidates)
+    public void Take(Transform owner, string ownerName, Transform[] candidates, Transform player)
     {
         Owner = owner;
         OwnerName = ownerName;
         roots = candidates ?? new Transform[0];
+        Player = player;
         Enforce();
     }
 
@@ -32,7 +34,26 @@ public class ViewmodelOwner : MonoBehaviour
         // the first four seconds: late rigs build in Start, and a single check at build time would miss
         // exactly the case this exists for
         if (checkedFrames++ < 240) Enforce();
+        // THE BODY ARMS GO WHEN THE BODY EXISTS, NOT WHEN THIS WAS WRITTEN. The player body builds in its
+        // own Start, so the one attempt made while the viewmodel was chosen came back with "no body visual
+        // found" and the arms of the body stayed in the frame - two lit forearms with no hands, floating in
+        // front of the camera, which is what the picture showed. A handful of retries over the first four
+        // seconds catches the body whichever order it builds in, and it stops as soon as one works.
+        if (!armsCollapsed && Player != null && attempts < 8 && checkedFrames == retryAt[attempts])
+        {
+            attempts++;
+            int n = PlayerBody.CollapseArmsNow(Player, Owner);
+            if (n > 0)
+            {
+                armsCollapsed = true;
+                Debug.Log("VIEWMODEL: body arms collapsed into the shoulders, " + n + " on attempt " + attempts);
+            }
+        }
     }
+
+    bool armsCollapsed;
+    int attempts;
+    static readonly int[] retryAt = { 2, 8, 20, 45, 90, 150, 210, 300 };
 
     public void Enforce()
     {
