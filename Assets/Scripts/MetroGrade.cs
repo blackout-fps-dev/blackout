@@ -216,6 +216,19 @@ public static class MetroGrade
         return made;
     }
 
+    // THE CAPTURE NEEDS TO SEE THE MAP WITHOUT THE GRADE AND WITH A GENTLER ONE. The LUT at full
+    // contribution maps red, green and blue to the same warm grey - measured, not guessed - so two frames
+    // are shot from the same camera: one with no LUT at all, and one with the same warm lean at a third of
+    // its strength so the mood survives and the hue survives with it. Neither deletes the look; the setting
+    // stays, and the frame says what it costs.
+    public static void SetGrade(float lutContribution, float saturation)
+    {
+        if (cg == null) { Report = "grade override: no ColorGrading"; return; }
+        cg.ldrLutContribution.Override(lutContribution);
+        cg.saturation.Override(saturation);
+        LutNote = "override lut contribution " + lutContribution.ToString("F2") + " saturation " + saturation.ToString("F1");
+    }
+
     public static void SetIndoor(bool on)
     {
         if (indoor == on) return;

@@ -1785,6 +1785,28 @@ public static class ShotCapture
         // same placement lands 0.96 m from the eye at 40 and 0.75 m at 50 - the weapon is about 28 per cent
         // bigger on his phone than in any frame this pass has produced. A still that does not match the
         // phone cannot be used to judge placement.
+        // THE FILL OFF FOR THE WHOLE PASS. Every frame this morning was lit by a lamp the player never has,
+        // which is why the arms came out white and the walls came out pale. From here the pass records what
+        // the game gives the player, and the grade comparison below is only honest because of it.
+        if (fill != null) fill.enabled = false;
+        if (fillBack != null) fillBack.enabled = false;
+        // THE GRADE, TWO WAYS, FROM THE SAME CAMERA. One frame with the LUT off entirely so the map shows
+        // its own colour, one with the same warm lean at a third strength so the mood stays and the hue
+        // survives. Same pose, same time of day, same frame size, one after the other.
+        try
+        {
+            MetroGrade.SetGrade(1.0f, -12f);
+            foreach (var f in Frames(3)) yield return null;
+            Still(cam, 1920, 1080, "Builds/shots/grade_asis.png");
+            MetroGrade.SetGrade(0f, 0f);
+            foreach (var f in Frames(3)) yield return null;
+            Still(cam, 1920, 1080, "Builds/shots/grade_off.png");
+            MetroGrade.SetGrade(0.35f, -2f);
+            foreach (var f in Frames(3)) yield return null;
+            Still(cam, 1920, 1080, "Builds/shots/grade_lean.png");
+            Debug.Log("SHOTS: grade frames written asis off lean");
+        }
+        catch (System.Exception e) { Debug.LogWarning("SHOTS: grade frames failed " + One(e)); }
         // the wet street, before the first frame of the clip is recorded
         try { game.CapWetNight(); }
         catch (System.Exception e) { Debug.LogWarning("SHOTS: wet night failed " + One(e)); }
