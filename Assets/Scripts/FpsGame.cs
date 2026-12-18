@@ -1953,7 +1953,12 @@ public partial class FpsGame : MonoBehaviour
                         try { Destroy(skVm); } catch { }
                         skVm = null;
                     }
-                    else HLog("SKVM: the sketchfab pair is the viewmodel, " + skVm.Report);
+                    else
+                    {
+                        skVm.GameProbe = true;
+                        HLog("SKVM: the sketchfab pair is the viewmodel, " + skVm.Report
+                             + " | world fov " + (vmCam != null ? vmCam.fieldOfView.ToString("F0") : "none"));
+                    }
                 }
                 var acrPrefab = skVm != null ? null : AcrViewmodel.LoadPrefab();
                 var acrClips = acrPrefab != null ? AcrViewmodel.LoadClipsFromResources() : null;

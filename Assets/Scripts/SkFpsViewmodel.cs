@@ -87,6 +87,9 @@ public class SkFpsViewmodel : MonoBehaviour
 
     Camera cam;
     public bool MuzzleForward { get; private set; } = true;
+    // set by the game when it builds this itself, so the probe below runs only in a real game boot and
+    // never in the capture pass, which takes its own measurements
+    public bool GameProbe;
     Vector3 BarrelDir = Vector3.forward;
     Transform armsRoot;
     Transform handR, handL;
@@ -563,6 +566,43 @@ public class SkFpsViewmodel : MonoBehaviour
         }
         Debug.Log("SHOTS: sk vm pair renderers " + mine);
         Debug.Log("SHOTS: sk vm renderers visible " + on);
+    }
+
+    // THE SAME NUMBERS, MEASURED INSIDE THE GAME. The capture camera and the game camera are not the same
+    // camera: different field of view, and the game may put its own transform on the viewmodel after boot.
+    // Rather than guess which, this prints the field of view, the aspect, the scale of the root and of the
+    // arms, the parent chain, and where the rifle actually sits in the camera's frame, at two moments after
+    // the game has settled. Whatever differs from the capture run is the answer.
+    int probeFrames;
+
+    void Update()
+    {
+        if (!GameProbe) return;
+        probeFrames++;
+        if (probeFrames != 120 && probeFrames != 240) return;
+        try
+        {
+            var camT = cam.transform;
+            string chain = Root != null ? Root.name : "none";
+            for (var t = Root != null ? Root.parent : null; t != null; t = t.parent)
+            { chain += " < " + t.name; if (chain.Length > 120) break; }
+            Bounds b = Weapon != null ? WorldBounds(Weapon) : new Bounds();
+            Vector3 lo = camT.InverseTransformPoint(b.min), hi = camT.InverseTransformPoint(b.max);
+            Debug.Log("SHOTS: sk vm game probe frame " + probeFrames
+                      + " fov " + cam.fieldOfView.ToString("F1") + " aspect " + cam.aspect.ToString("F3")
+                      + " rootScale " + (Root != null ? Root.lossyScale.ToString("F3") : "none")
+                      + " armsScale " + (armsRoot != null ? armsRoot.lossyScale.ToString("F3") : "none")
+                      + " weaponScale " + (Weapon != null ? Weapon.lossyScale.ToString("F3") : "none")
+                      + " rifle z " + F(Mathf.Min(lo.z, hi.z)) + ".." + F(Mathf.Max(lo.z, hi.z))
+                      + " x " + F(Mathf.Min(lo.x, hi.x)) + ".." + F(Mathf.Max(lo.x, hi.x))
+                      + " root localPos " + (Root != null ? Root.localPosition.ToString("F3") : "none"));
+            Debug.Log("SHOTS: sk vm game probe chain " + chain);
+            if (handR != null && Grip != null && Grip.gripRight != null)
+                Debug.Log("SHOTS: sk vm game probe hand R residual "
+                          + Vector3.Distance(handR.position, Grip.gripRight.position).ToString("F3")
+                          + " ikR " + (rightIK != null ? rightIK.weight.ToString("F2") : "none"));
+        }
+        catch (System.Exception e) { Debug.LogWarning("SHOTS: sk vm game probe failed " + e.Message); }
     }
 
     string Cam(Vector3 world)
